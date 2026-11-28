@@ -104,10 +104,10 @@ h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;letter-spacing:-.035em;marg
 h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--dragon));-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p.sub{font-size:clamp(17px,1.6vw,20px);color:var(--text-2);margin:0 0 32px;max-width:560px}
 .cta{display:flex;gap:12px;flex-wrap:wrap}
-.hero-caption{position:absolute;right:24px;bottom:28px;font:500 13px/1.4 "JetBrains Mono",monospace;color:var(--text-2);background:color-mix(in srgb,var(--surface) 85%,transparent);border:1px solid var(--border);border-radius:10px;padding:10px 14px;max-width:calc(100% - 48px);pointer-events:none;display:flex;gap:10px;align-items:center}
+.hero-caption{position:absolute;left:50%;transform:translateX(-50%);bottom:28px;white-space:nowrap;font:500 13px/1.4 "JetBrains Mono",monospace;color:var(--text-2);background:color-mix(in srgb,var(--surface) 85%,transparent);border:1px solid var(--border);border-radius:10px;padding:10px 14px;max-width:calc(100% - 48px);pointer-events:none;display:flex;gap:10px;align-items:center}
 .hero-caption .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);flex:none;animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.35}}
-@media (max-width:640px){.hero-caption{left:16px;right:16px;bottom:16px;font-size:11px}}
+@media (max-width:640px){.hero-caption{left:16px;right:16px;transform:none;white-space:normal;justify-content:center;bottom:16px;font-size:11px}}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;font-size:13px;color:var(--text-3)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
