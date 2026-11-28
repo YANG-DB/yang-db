@@ -5,6 +5,8 @@
 /*/*.iml
 *.iml
 fuse-dispatcher/target/
+# line coverage report from .github/scripts/coverage.sh
+/coverage/
 fuse-model/target/
 fuse-service/target/
 fuse-unipop/target/

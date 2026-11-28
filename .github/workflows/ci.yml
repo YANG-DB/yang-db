@@ -1,5 +1,6 @@
 # Every pull request to main or a release branch (and every push to main) is checked twice, in parallel:
-#   1. "Build & test": the full Maven build with unit and integration tests (embedded OpenSearch node)
+#   1. "Build & test": the full Maven build with unit and integration tests (embedded OpenSearch node), and line
+#      coverage across all modules (.github/scripts/coverage.sh)
 #   2. "Docker e2e": the distribution is built into the Docker image, started next to OpenSearch, loaded with the
 #      Dragons tutorial data, and every documented query, regression query and GraphQL example is checked against
 #      results computed from the stored data (docker/e2e/doc_queries.py)
@@ -75,6 +76,19 @@ jobs:
               e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
           print(f"### Tests: {t} run, {f} failures, {e} errors, {s} skipped")
           EOF
+
+      # Line coverage of the tests above, every module's results merged (.github/scripts/coverage.sh). Reported in
+      # the run summary and as an artifact; not enforced. The figure on the landing page (docs/index.html) comes from
+      # a run on main.
+      - name: Coverage
+        run: bash .github/scripts/coverage.sh >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 30
 
       - name: Upload test reports on failure
         if: failure()
