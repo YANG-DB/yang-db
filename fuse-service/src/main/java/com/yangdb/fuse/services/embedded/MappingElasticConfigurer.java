@@ -25,7 +25,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import javaslang.collection.Stream;
 import org.opensearch.ResourceAlreadyExistsException;
 import org.opensearch.action.admin.indices.create.CreateIndexRequestBuilder;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 
 import java.io.IOException;

@@ -20,7 +20,7 @@ import org.opensearch.action.search.ClearScrollResponse;
 import org.opensearch.action.search.MultiSearchResponse;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.support.WriteRequest;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.cluster.metadata.IndexMetadata;
 import org.opensearch.cluster.metadata.MappingMetadata;
 import org.opensearch.common.settings.Settings;
@@ -33,7 +33,7 @@ import org.opensearch.node.InternalSettingsPreparer;
 import org.opensearch.node.Node;
 import org.opensearch.plugins.Plugin;
 import org.opensearch.search.SearchHit;
-import org.opensearch.transport.Netty4Plugin;
+import org.opensearch.transport.Netty4ModulePlugin;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -75,9 +75,22 @@ public class RestBridgeClientRemoteIT {
 
     private static class PluginConfigurableNode extends Node {
         PluginConfigurableNode(Settings settings, Collection<Class<? extends Plugin>> plugins, Path path) {
-            super(InternalSettingsPreparer.prepareEnvironment(settings, new HashMap<>(), path, () -> CLUSTER), plugins, false);
+            super(InternalSettingsPreparer.prepareEnvironment(settings, new HashMap<>(), path, () -> CLUSTER), asPluginInfos(plugins), false);
         }
-    }
+
+
+        /**
+         * OpenSearch 3.x takes plugins on the classpath as {@link org.opensearch.plugins.PluginInfo}s, not classes
+         * (2.x: {@code Collection<Class<? extends Plugin>>}).
+         */
+        static java.util.List<org.opensearch.plugins.PluginInfo> asPluginInfos(Collection<Class<? extends Plugin>> plugins) {
+            java.util.List<org.opensearch.plugins.PluginInfo> infos = new java.util.ArrayList<>();
+            for (Class<? extends Plugin> plugin : plugins) {
+                infos.add(new org.opensearch.plugins.PluginInfo(plugin.getName(), "classpath plugin", "NA",
+                        org.opensearch.Version.CURRENT, "21", plugin.getName(), java.util.Collections.emptyList(), false));
+            }
+            return infos;
+        }    }
 
     @BeforeClass
     public static void setUp() throws Exception {
@@ -95,7 +108,7 @@ public class RestBridgeClientRemoteIT {
                     .put("http.type", "netty4")
                     .put("cluster.routing.allocation.disk.threshold_enabled", false)
                     .build();
-            node = new PluginConfigurableNode(settings, Collections.singletonList(Netty4Plugin.class), Paths.get(DATA_DIR));
+            node = new PluginConfigurableNode(settings, Collections.singletonList(Netty4ModulePlugin.class), Paths.get(DATA_DIR));
             node.start();
             client = ClientFactory.remote(new String[]{"localhost"}, HTTP_PORT, Settings.builder().put("cluster.name", CLUSTER).build());
         } else {
@@ -163,7 +176,7 @@ public class RestBridgeClientRemoteIT {
         SearchResponse first = client.prepareSearch(INDEX)
                 .setQuery(QueryBuilders.prefixQuery("name", "dragon-"))
                 .setSize(10).setScroll(TimeValue.timeValueMinutes(1)).get();
-        assertEquals(25, first.getHits().getTotalHits().value);
+        assertEquals(25, first.getHits().getTotalHits().value());
 
         Set<String> ids = new HashSet<>();
         SearchResponse page = first;
@@ -196,7 +209,7 @@ public class RestBridgeClientRemoteIT {
                 .add(client.prepareSearch(INDEX).setQuery(QueryBuilders.termQuery("name", "Rhaegal")))
                 .get();
         assertEquals(2, msearch.getResponses().length);
-        assertEquals(1, msearch.getResponses()[0].getResponse().getHits().getTotalHits().value);
+        assertEquals(1, msearch.getResponses()[0].getResponse().getHits().getTotalHits().value());
 
         ExplainResponse explain = client.prepareExplain(INDEX, "m-1").setQuery(QueryBuilders.termQuery("name", "Viserion")).get();
         assertTrue(explain.isMatch());

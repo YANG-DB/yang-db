@@ -26,7 +26,7 @@ import com.google.inject.name.Named;
 import com.yangdb.fuse.executor.mock.opensearch.MockClient;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
 import com.yangdb.fuse.unipop.controller.OpensearchGraphConfiguration;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 
 /**

@@ -22,7 +22,7 @@ package com.yangdb.fuse.unipop.controller.search;
 
 import javaslang.collection.Stream;
 import org.opensearch.action.search.SearchRequestBuilder;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.search.aggregations.bucket.composite.CompositeAggregationBuilder;
 import org.opensearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 

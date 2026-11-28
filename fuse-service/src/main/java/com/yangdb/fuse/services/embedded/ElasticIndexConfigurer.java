@@ -20,7 +20,7 @@ package com.yangdb.fuse.services.embedded;
  * #L%
  */
 
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 /**
  * Created by moti on 3/21/2017.

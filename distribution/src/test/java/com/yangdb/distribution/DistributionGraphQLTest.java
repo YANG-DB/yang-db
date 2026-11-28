@@ -119,7 +119,7 @@ public class DistributionGraphQLTest {
 
     @Test
     public void theShippedAntlrRuntimeIsTheOnePainlessWasGeneratedWith() {
-        // lang-painless 2.19.7's parser is generated with ANTLR 4.13.1 (the serialized ATN changed in 4.10, so
+        // lang-painless 3.10.1's parser is generated with ANTLR 4.13.1 (the serialized ATN changed in 4.10, so
         // older runtimes cannot load it); graphql-java no longer competes for this artifact
         Assert.assertTrue(org.antlr.v4.runtime.RuntimeMetaData.getRuntimeVersion(),
                 org.antlr.v4.runtime.RuntimeMetaData.getRuntimeVersion().startsWith("4.13"));

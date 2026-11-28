@@ -50,8 +50,8 @@ import org.opensearch.action.termvectors.*;
 import org.opensearch.action.update.UpdateRequest;
 import org.opensearch.action.update.UpdateRequestBuilder;
 import org.opensearch.action.update.UpdateResponse;
-import org.opensearch.client.AdminClient;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.AdminClient;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.threadpool.ThreadPool;
 
@@ -206,6 +206,12 @@ public class TimeoutClientAdvisor implements Client {
     public void search(SearchRequest searchRequest, ActionListener<SearchResponse> actionListener) {
         checkTime();
         client.search(searchRequest, actionListener);
+    }
+
+    @Override
+    public SearchRequestBuilder prepareStreamSearch(String... strings) {
+        checkTime();
+        return client.prepareStreamSearch(strings);
     }
 
     @Override

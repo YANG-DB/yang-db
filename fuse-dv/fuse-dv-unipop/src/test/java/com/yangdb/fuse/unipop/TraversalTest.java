@@ -21,7 +21,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSo
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.opensearch.action.search.SearchType;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;

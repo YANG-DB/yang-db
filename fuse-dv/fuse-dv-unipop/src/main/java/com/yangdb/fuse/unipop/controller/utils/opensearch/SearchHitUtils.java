@@ -59,7 +59,7 @@ public class SearchHitUtils {
                 input = bytes.streamInput();
             }
             contentType = xContentType != null ? xContentType : (XContentType) MediaTypeRegistry.xContentType(input);
-            return new Tuple<>(Objects.requireNonNull(contentType), convertToMap(FuseJsonXContent.fuseJsonXContent, input, ordered));
+            return new Tuple<>(Objects.requireNonNull(contentType), convertToMap(org.opensearch.common.xcontent.json.JsonXContent.jsonXContent, input, ordered));
         } catch (IOException e) {
             throw new OpenSearchParseException("Failed to parse content to map", e);
         }
