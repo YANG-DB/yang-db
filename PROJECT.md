@@ -86,8 +86,12 @@ embedded OpenSearch node in the same Maven run (surefire runs every test class; 
 `verify` step). The embedded node uses ports 9200/9300 by default, and the suites refuse to run if an OpenSearch is
 already listening there, to protect its data: stop it, or pick free ports with
 `-Dfuse.test.http.port=19200 -Dfuse.test.transport.port=19300`. CI runs `mvn clean test` and the Docker end-to-end
-suite on every pull request and shows the test counts in each run's summary. Every ignored test states its reason,
-which CI checks: see [IGNORED_TESTS.md](docs/revival/IGNORED_TESTS.md).
+suite on every pull request and shows the test counts and the line coverage in each run's summary. Every ignored test
+states its reason, which CI checks: see [IGNORED_TESTS.md](docs/revival/IGNORED_TESTS.md).
+
+**Coverage.** Every test JVM runs the JaCoCo agent. After `mvn test`, `.github/scripts/coverage.sh` merges the results
+of all modules into one report in `coverage/` (HTML, XML, and `coverage.json` with the percentages), so code that one
+module's tests exercise in another module counts too.
 
 | Module | What it contains |
 |---|---|
