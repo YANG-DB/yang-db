@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
+**Project site:** [yang-db.github.io/yang-db](https://yang-db.github.io/yang-db/): an interactive query explorer, the architecture, notes for Amazon OpenSearch Service users and a quickstart.
+
 **YetAnotherNonNativeGraph-DB** — a graph query engine that adds an ontology-driven property-graph layer on top of
 [OpenSearch](https://opensearch.org/) indices. Model your domain as entities and relationships, map them onto
 existing (or generated) OpenSearch indices, and query them as a graph, without moving the data into a separate

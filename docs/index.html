@@ -259,6 +259,16 @@ td{color:var(--text-2)}
 .bars{display:flex;flex-direction:column;gap:16px;margin-top:18px}
 .bar-row .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--text-2);margin-bottom:6px}
 .bar-row .lbl b{color:var(--text);font-variant-numeric:tabular-nums}
+.bar-row{position:relative}
+.qid{display:inline-flex;align-items:center;gap:6px}
+.qi{all:unset;cursor:pointer;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:var(--text-3)}
+.qi:hover,.qi[aria-expanded="true"]{color:var(--accent);background:var(--accent-soft)}
+.qi:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.qi svg{width:15px;height:15px}
+.qpop{position:absolute;left:0;right:0;top:26px;z-index:5;background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+.qpop[hidden]{display:none}
+.qpop p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--text)}
+.qpop .code{font-size:12px;padding:10px 12px}
 .track{height:12px;border-radius:6px;background:var(--surface-2);overflow:hidden;margin-bottom:4px}
 .fill{height:100%;width:0;border-radius:6px;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
 .fill.old{background:var(--border-2)}
@@ -601,7 +611,7 @@ footer a{color:var(--text-2)}
       </div>
       <div class="card reveal">
         <h3 style="margin:0 0 4px;font-size:17px">Requests per query, heaviest queries</h3>
-        <p class="small" style="margin:0">The more complex the query, the bigger the saving.</p>
+        <p class="small" style="margin:0">The more complex the query, the bigger the saving. Hover over or tap <span aria-hidden="true">ⓘ</span> to see a query.</p>
         <div class="bars" id="perq"></div>
         <div class="bench-key"><span><i style="background:var(--border-2)"></i>0.9.1</span><span><i style="background:var(--accent)"></i>0.10.0</span></div>
       </div>
@@ -958,15 +968,39 @@ document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", () =
 }));
 
 /* ---------- per-query bars ---------- */
-const PQ = [["Q6",405,117],["Q9",636,330],["QG",309,105],["Q5",180,108],["Q2a",48,24]];
+const fromQ = id => { const q = Q.find(x => x.id === id); return [q.t, q.q]; };
+const PQ = [
+  ["Q6", 405, 117, "Women who own a black dragon that fought a male dragon, and a horse from a kingdom with funds", fromQ("Q6")[1]],
+  ["Q9", 636, 330, "Each pair of dragons that fired on each other, once", "MATCH (d1:Dragon)-[f:Fire]->(d2:Dragon)\nRETURN d1, distinct(f), d2"],
+  ["QG", 309, 105, "Owners of dragons that exchanged very hot fire (> 600)", fromQ("QG")[1]],
+  ["Q5", 180, 108, "Dragons that fired on, or were fired on by, a black dragon", fromQ("Q5")[1]],
+  ["Q2a", 48, 24, "Who knows whom, in either direction", "MATCH (p1:Person)-[know:Know]-(p2:Person)\nRETURN *"]
+];
 const max = 636, perq = document.getElementById("perq");
-PQ.forEach(([id,a,b]) => {
-  const row = document.createElement("div"); row.className="bar-row";
-  row.innerHTML = `<div class="lbl"><span class="mono">${id}</span><b>${a} → ${b} (−${Math.round((1-b/a)*100)}%)</b></div>
+const info = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.5"/></svg>';
+PQ.forEach(([id, a, b, title, text]) => {
+  const row = document.createElement("div"); row.className = "bar-row";
+  row.innerHTML = `<div class="lbl"><span class="qid"><span class="mono">${id}</span><button type="button" class="qi" aria-label="Show query ${id}" aria-expanded="false" aria-controls="qpop-${id}">${info}</button></span><b>${a} → ${b} (−${Math.round((1-b/a)*100)}%)</b></div>
+    <div class="qpop" id="qpop-${id}" role="region" aria-label="Query ${id}" hidden><p>${esc(title)}</p><pre class="code">${hl(text, "cypher")}</pre></div>
     <div class="track"><div class="fill old" data-w="${(a/max*100).toFixed(1)}"></div></div>
     <div class="track"><div class="fill new" data-w="${(b/max*100).toFixed(1)}"></div></div>`;
   perq.appendChild(row);
 });
+/* query popovers: hover or focus shows one; a click pins it open until another click, Escape or a click elsewhere */
+let pinned = null;
+const pops = [...perq.querySelectorAll(".qi")].map(btn => ({btn, pop: document.getElementById(btn.getAttribute("aria-controls"))}));
+const show = (p, on) => { p.pop.hidden = !on; p.btn.setAttribute("aria-expanded", on ? "true" : "false"); };
+const closeAll = except => pops.forEach(p => { if (p !== except) show(p, false); });
+pops.forEach(p => {
+  const wrap = p.btn.parentElement;
+  wrap.addEventListener("mouseenter", () => { if (!pinned) { closeAll(p); show(p, true); } });
+  wrap.addEventListener("mouseleave", () => { if (pinned !== p) show(p, false); });
+  p.btn.addEventListener("focus", () => { if (!pinned) { closeAll(p); show(p, true); } });
+  p.btn.addEventListener("blur", () => { if (pinned !== p) show(p, false); });
+  p.btn.addEventListener("click", e => { e.stopPropagation(); pinned = pinned === p ? null : p; closeAll(p); show(p, pinned === p || p.btn.matches(":hover")); });
+});
+document.addEventListener("click", e => { if (pinned && !pinned.pop.contains(e.target)) { pinned = null; closeAll(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (pinned || pops.some(p => !p.pop.hidden))) { pinned = null; closeAll(); } });
 
 /* ---------- reveal, counters, bars ---------- */
 const io = new IntersectionObserver(es => es.forEach(en => {
