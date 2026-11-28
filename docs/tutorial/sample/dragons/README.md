@@ -18,7 +18,7 @@ each step links to a detailed page.
 
 ## Prerequisites
 - **Docker** with the `docker compose` plugin, and at least **6 GB of memory** for Docker.
-- **JDK 11** and **Maven 3.6+**: the image is built from source.
+- **JDK 21** and **Maven 3.6+**: the image is built from source.
 - **Python 3**, optional, for the one-command loader and the verification script (standard library only).
 - **On Linux**, OpenSearch needs `sudo sysctl -w vm.max_map_count=262144`. Docker Desktop on macOS and Windows
   already sets it. With colima on macOS, run `colima ssh -- sudo sysctl -w vm.max_map_count=262144` after
@@ -29,7 +29,7 @@ each step links to a detailed page.
 git clone https://github.com/YANG-DB/yang-db.git
 cd yang-db/docker
 ./buildDocker.sh Dragons                         # Maven build (skips tests) + Docker image yangdb/yang.db:Dragons
-docker compose -f docker-compose-os.yml up -d    # OpenSearch 2.19.7, OpenSearch Dashboards, YANG-DB
+docker compose -f docker-compose-os.yml up -d    # OpenSearch 3.10.1, OpenSearch Dashboards, YANG-DB
 curl http://localhost:8888/fuse/health           # "Alive And Well..." once YANG-DB is up (about a minute)
 ```
 

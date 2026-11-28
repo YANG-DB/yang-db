@@ -29,7 +29,7 @@ import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import org.apache.tinkerpop.gremlin.process.traversal.Path;
 import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;

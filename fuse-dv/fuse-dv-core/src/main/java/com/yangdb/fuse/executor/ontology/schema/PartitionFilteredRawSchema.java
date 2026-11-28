@@ -26,7 +26,7 @@ import com.google.inject.name.Named;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.IndexPartitions;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.TimeSeriesIndexPartitions;
 import javaslang.collection.Stream;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 import java.util.List;
 

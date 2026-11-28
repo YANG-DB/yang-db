@@ -47,8 +47,8 @@ import org.opensearch.action.termvectors.*;
 import org.opensearch.action.update.UpdateRequest;
 import org.opensearch.action.update.UpdateRequestBuilder;
 import org.opensearch.action.update.UpdateResponse;
-import org.opensearch.client.AdminClient;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.AdminClient;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.threadpool.ThreadPool;
 
@@ -201,6 +201,11 @@ public class MockClient implements Client {
     @Override
     public void search(SearchRequest searchRequest, ActionListener<SearchResponse> actionListener) {
 
+    }
+
+    @Override
+    public SearchRequestBuilder prepareStreamSearch(String... strings) {
+        return null;
     }
 
     @Override

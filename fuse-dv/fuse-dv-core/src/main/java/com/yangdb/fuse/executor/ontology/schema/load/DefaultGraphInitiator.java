@@ -38,7 +38,7 @@ import javaslang.collection.Stream;
 import org.opensearch.action.admin.indices.delete.DeleteIndexRequest;
 import org.opensearch.action.admin.indices.exists.indices.IndicesExistsRequest;
 import org.opensearch.action.admin.indices.refresh.RefreshRequest;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 import java.util.List;
 

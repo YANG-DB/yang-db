@@ -39,7 +39,7 @@ import com.typesafe.config.Config;
 import javaslang.collection.Stream;
 import org.opensearch.action.search.SearchResponse;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.index.query.QueryBuilder;
 import org.opensearch.index.query.QueryBuilders;

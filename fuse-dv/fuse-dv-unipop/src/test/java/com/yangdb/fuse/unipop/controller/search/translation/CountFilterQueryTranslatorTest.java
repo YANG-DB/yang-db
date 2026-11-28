@@ -9,7 +9,7 @@ import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
 import org.mockito.stubbing.Answer;
 import org.opensearch.action.search.SearchAction;
 import org.opensearch.action.search.SearchRequestBuilder;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.script.Script;
 import org.opensearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 import org.unipop.process.predicate.CountFilterP;

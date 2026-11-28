@@ -9,7 +9,7 @@ import org.junit.Test;
 import org.opensearch.action.DocWriteResponse;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.support.WriteRequest;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.xcontent.XContentType;
 import org.opensearch.index.query.QueryBuilders;
 
@@ -55,7 +55,7 @@ public class ClientProviderBridgeIT {
             assertTrue(indexed.getResult() == DocWriteResponse.Result.CREATED || indexed.getResult() == DocWriteResponse.Result.UPDATED);
 
             SearchResponse viaBridge = bridge.prepareSearch(INDEX).setQuery(QueryBuilders.matchAllQuery()).get();
-            assertEquals(1, viaBridge.getHits().getTotalHits().value);
+            assertEquals(1, viaBridge.getHits().getTotalHits().value());
 
             // the suite's own client sees the document the bridge wrote: same cluster
             Client suiteClient = TestSuiteIndexProviderSuite.client;

@@ -22,7 +22,7 @@ package com.yangdb.test;
 
 import com.yangdb.fuse.test.framework.index.ElasticEmbeddedNode;
 import com.yangdb.fuse.test.framework.index.GlobalElasticEmbeddedNode;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 public abstract class TestSetupBase {
     protected ElasticEmbeddedNode instance;

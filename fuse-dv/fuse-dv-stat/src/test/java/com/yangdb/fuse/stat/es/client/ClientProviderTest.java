@@ -9,7 +9,7 @@ import org.apache.commons.configuration.Configuration;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.opensearch.action.support.WriteRequest;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.xcontent.XContentType;
 
 import static org.junit.Assert.assertEquals;
@@ -64,7 +64,7 @@ public class ClientProviderTest {
             data.prepareIndex(index).setId("1").setSource("{\"name\":\"Meraxes\"}", XContentType.JSON)
                     .setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE).get();
             assertTrue("cluster state over the bridge", EsUtil.isIndexExists(stat, index));
-            assertEquals(1, stat.prepareSearch(index).get().getHits().getTotalHits().value);
+            assertEquals(1, stat.prepareSearch(index).get().getHits().getTotalHits().value());
             assertTrue(data.admin().indices().prepareDelete(index).get().isAcknowledged());
         }
     }

@@ -22,7 +22,7 @@ package com.yangdb.fuse.epb.plan.statistics.provider;
 
 import com.yangdb.fuse.epb.plan.statistics.configuration.StatConfig;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 
 /**

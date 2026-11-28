@@ -22,7 +22,7 @@ package com.yangdb.fuse.stat.es.client;
 
 import com.yangdb.fuse.opensearch.client.ClientFactory;
 import org.apache.commons.configuration.Configuration;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 
 import java.net.UnknownHostException;

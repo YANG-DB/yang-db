@@ -24,7 +24,7 @@ import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.unipop.controller.OpensearchGraphConfiguration;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import org.apache.tinkerpop.gremlin.structure.Element;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.unipop.query.search.SearchQuery;
 import org.unipop.structure.UniGraph;
 

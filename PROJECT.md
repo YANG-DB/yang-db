@@ -22,7 +22,7 @@ graph database.
 - **REST API with Swagger UI**, paged cursors, and query-result projections.
 
 > **Status (2026):** the project is being revived after a few quiet years. `main` builds against
-> OpenSearch **2.19.7** (upgraded from 1.3.0 in Phase 5; 3.x is planned). The latest release is
+> OpenSearch **3.10.1** (Phase 6; JDK 21). 0.10.x runs on 2.19.7. The latest release is
 > [0.10.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.0) (OpenSearch 2.19.7: faster, consistent cursors, the V1 spec); [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0)
 > is the last on OpenSearch 1.3. Each has a ready-built distribution attached. The full build is green (about 1,300 tests, integration suites
 > included; each [CI run](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml) shows the exact count), and
@@ -34,7 +34,7 @@ graph database.
 
 | | |
 |---|---|
-| Java | **JDK 11 or 21** for building, testing and running (the code compiles to Java 11). CI builds and tests on both on every pull request, and the Docker image runs the engine on Temurin **JDK 21**. OpenSearch 3.x (Phase 6 of the [roadmap](docs/revival/ROADMAP.md)) will require JDK 21 |
+| Java | **JDK 21** for building, testing and running: the code compiles to Java 21, as OpenSearch 3.x's client does. CI builds and tests on it on every pull request, and the Docker image runs the engine on Temurin JDK 21. Releases up to 0.10.x also run on JDK 11 |
 | Maven | 3.6 or later (CI uses 3.9) |
 | OpenSearch | **2.19.x** for 0.9 and `main`; 1.3 for the 0.8 line. See [Limitations](#limitations) |
 | Docker | with `docker compose`, for the quickstart |
@@ -43,15 +43,15 @@ graph database.
 ## Quickstart
 
 Run the prebuilt image (published to the GitHub container registry for each release from 0.9.1 on) next to
-OpenSearch 2.19.7 and OpenSearch Dashboards:
+OpenSearch 2.19.7 (the version 0.10.0 runs on) and OpenSearch Dashboards:
 
 ```bash
 cd docker
-YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.10.0 docker compose -f docker-compose-os.yml up -d
+OS_VERSION=2.19.7 OSD_VERSION=2.19.7 YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.10.0 docker compose -f docker-compose-os.yml up -d
 curl http://localhost:8888/fuse/health
 ```
 
-Or build the image yourself from this checkout (JDK 11 or 21, and Maven). The build takes a couple of minutes once Maven has
+Or build the image yourself from this checkout (JDK 21 and Maven); it runs on OpenSearch 3.10.1. The build takes a couple of minutes once Maven has
 downloaded the dependencies. Measured disk use: about 0.8 GB for the Maven repository, 0.9 GB for the build, and
 about 5 GB of images (OpenSearch 2 GB, Dashboards 2.4 GB, YANG-DB 0.8 GB):
 
@@ -78,7 +78,7 @@ and the [Dragons tutorial](docs/tutorial/sample/dragons/README.md) walks through
 ## Building from source
 
 ```bash
-mvn clean install                          # core modules, with tests (JDK 11)
+mvn clean install                          # core modules, with tests (JDK 21)
 mvn clean install -P core,dragons-assembly # also builds examples/ and the distribution into distrib/dragon
 mvn clean install -DskipTests -P core,dragons-assembly   # the distribution only, about 2 minutes
 ```
@@ -136,8 +136,8 @@ Each module's purpose and key classes, and the path of a query through them, are
 
 ## Limitations
 
-- **OpenSearch versions.** `main` and 0.9.x run on OpenSearch **2.19.x** (built and tested against 2.19.7), over its
-  REST API. 0.8.x runs on 1.3 (transport client). OpenSearch 3.x is planned (Phase 6). Elasticsearch is no longer
+- **OpenSearch versions.** `main` runs on OpenSearch **3.10.x** (built and tested against 3.10.1, JDK 21); 0.9.x and
+  0.10.x run on **2.19.x** (tested against 2.19.7). All of them use the REST API. 0.8.x runs on 1.3 (transport client). Elasticsearch is no longer
   supported; the last Elasticsearch-based code is the frozen `master` branch.
 - **Query languages.** All front-ends are **read-only**: data is loaded through the load API (CSV files or a JSON graph), not
   through queries.

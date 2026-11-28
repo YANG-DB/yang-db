@@ -108,7 +108,7 @@ public class IndexProviderBasedCSVLoaderIT implements BaseITMarker {
         SearchRequestBuilder builder = client.prepareSearch();
         builder.setIndices("dragon");
         SearchResponse resp = builder.setSize(1000).setQuery(new MatchAllQueryBuilder()).get();
-        Assert.assertEquals(3,resp.getHits().getTotalHits().value);
+        Assert.assertEquals(3,resp.getHits().getTotalHits().value());
 
     }
     @Test
@@ -137,7 +137,7 @@ public class IndexProviderBasedCSVLoaderIT implements BaseITMarker {
         SearchRequestBuilder builder = client.prepareSearch();
         builder.setIndices("idx_fire*");
         SearchResponse resp = builder.setSize(1000).setQuery(new MatchAllQueryBuilder()).get();
-        Assert.assertEquals(4,resp.getHits().getTotalHits().value);
+        Assert.assertEquals(4,resp.getHits().getTotalHits().value());
 
     }
 
@@ -180,8 +180,8 @@ public class IndexProviderBasedCSVLoaderIT implements BaseITMarker {
                 .setQuery(QueryBuilders.rangeQuery("date").gte("1200-01-01 00:00:00.000")).setSize(100).get();
         SearchResponse inAll = client.prepareSearch("idx_fire*")
                 .setQuery(QueryBuilders.rangeQuery("date").gte("1200-01-01 00:00:00.000")).setSize(100).get();
-        Assert.assertEquals(6, inAll.getHits().getTotalHits().value);
-        Assert.assertEquals(inAll.getHits().getTotalHits().value, inSelected.getHits().getTotalHits().value);
+        Assert.assertEquals(6, inAll.getHits().getTotalHits().value());
+        Assert.assertEquals(inAll.getHits().getTotalHits().value(), inSelected.getHits().getTotalHits().value());
     }
 
     /**
@@ -218,7 +218,7 @@ public class IndexProviderBasedCSVLoaderIT implements BaseITMarker {
     }
 
     private static long count(String index) {
-        return client.prepareSearch(index).setQuery(new MatchAllQueryBuilder()).setSize(0).get().getHits().getTotalHits().value;
+        return client.prepareSearch(index).setQuery(new MatchAllQueryBuilder()).setSize(0).get().getHits().getTotalHits().value();
     }
 
     private static Set<String> selectFireIndices(P<?> predicate) {
