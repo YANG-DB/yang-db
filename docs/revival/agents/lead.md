@@ -28,7 +28,7 @@ Then push the batch (`S14`), but only after the maintainer confirms.
 Then: merge B → full `mvn clean test` (Docker stopped) → rebuild image → e2e `--load --reset`.
 
 ## ▶ RESUME HERE (updated 2026-11-28, Phase 6 on OpenSearch 3.10.1)
-**Phase 6.0–6.2 and 6.5 done:**
+**Phase 6.0–6.3 and 6.5 done:**
 - **6.0 (PR #208):** JDK 21.
 - **6.1/6.2 (branch `phase6-1-census`, stacked on #208):** OpenSearch 3.10.1, Lucene 10, compiled for Java 21. See
   [os3-census.md](../os3-census.md).
@@ -38,8 +38,7 @@ Then: merge B → full `mvn clean test` (Docker stopped) → rebuild image → e
   - **CI:** JDK 21 only.
 
 **Next:**
-- **6.3:** rehearse the in-place upgrade. Open 0.10.0's data (2.19.7 volume) with 3.10.1, then compare `snapshot.py`
-  results.
+- **6.3 (done):** 0.10.0's data opened in place by 3.10.1 gives all 31 responses identical.
 - **6.4:** benchmark at scale 10 vs 0.10.0, then release 0.11.0.
 
 **Gotchas:**

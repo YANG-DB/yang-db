@@ -2,7 +2,7 @@
 
 > **Status (2026-11-23):** the 2.19 part (Phase 5) is done and released as
 > [v0.9.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.9.0). This page is kept as the execution record. The
-> 3.x part (Phase 6) is under way: 6.0 (JDK 21), 6.1/6.2 (builds and runs on 3.10.1) and 6.5 are done (2026-11-28).
+> 3.x part (Phase 6) is under way: 6.0 (JDK 21), 6.1/6.2 (builds and runs on 3.10.1), 6.3 (in-place upgrade) and 6.5 are done (2026-11-28).
 
 Background, conclusions and the breaking-change catalog: [OPENSEARCH_MIGRATION.md](OPENSEARCH_MIGRATION.md).
 
@@ -94,7 +94,7 @@ path in 5.5 and the remote IT in 5.7.
 | 6.0 JDK 21 | Phase 5 | **Done (2026-11-28)**: build, tests and engine on JDK 21, still on OpenSearch 2.19 and compiled for Java 11. Only two things broke: Mockito 3.12's byte-buddy couldn't read Java 21 classes (31 bridge tests; byte-buddy raised to 1.18.17), and the engine didn't start without `--add-opens` (J1; the start script passes them now). CI checks JDK 11 and 21; the Docker image runs on 21 |
 | 6.1 Lucene 10 / 3.x API census | 6.0 | **Done (2026-11-28)**: [os3-census.md](os3-census.md). 25 compiler errors after a scripted `org.opensearch.client` → `org.opensearch.transport.client` rename (76 files); no runtime dependency conflict |
 | 6.2 Bridge on 3.x | 6.1 | **Done (2026-11-28)**: the bridge stays on the RHLC 3.10.1 (deprecated since 3.0, still published), now on HttpClient 5. All tests, e2e and the benchmark pass on 3.10.1; compiled for Java 21. Moving to `opensearch-java` is a separate decision |
-| 6.3 Data path | 6.1 | 3.x reads only 2.x-created indices: document "upgrade to 2.19 first, or reindex" |
+| 6.3 Data path | 6.1 | **Done (2026-11-28)**: 0.10.0's data on 2.19.7, opened in place by 3.10.1, gives byte-for-byte the same 31 responses ([os3-census.md §4](os3-census.md#4-63-in-place-upgrade-rehearsal-2026-11-28)). 3.x reads only 2.x-created indices: data from 0.8.x (1.3) needs 2.19 and a reindex first, or a reload |
 | 6.4 Verify and release | 6.2, 6.3, 6.5 | Same gate as 5.7 and 5.8 |
 | 6.5 Point in Time per cursor | **Done (2026-11-28)**: the `_id` sort works on 3.10.1. Done on 2.19 as ROADMAP 7.8 (opt-in); on 3.x check that sorting on `_id` still works (`indices.id_field_data.enabled`, deprecated) or use `_shard_doc` if OpenSearch adds it | One PIT per cursor with `search_after` paging instead of per-search scrolls, so a whole query reads one snapshot. PIT is unchanged in 3.x. Design and limits: [OPENSEARCH_MIGRATION.md §10](OPENSEARCH_MIGRATION.md#10-next-consistent-query-snapshots-with-point-in-time-planned) |
 

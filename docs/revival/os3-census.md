@@ -63,10 +63,30 @@ both pass, so no `_shard_doc` change is needed.
 - OpenSearch Dashboards publishes no patch releases, so `OSD_VERSION=3.10.0` is separate. Dashboards works with any
   OpenSearch of its minor version.
 
-## 4. Left for 6.3 and 6.4
+## 4. 6.3: in-place upgrade rehearsal (2026-11-28)
 
-- **6.3:** OpenSearch 3.x opens only indices created on 2.x. Rehearse opening 0.10.0's data (written on 2.19.7) with
-  3.10.1 and compare the results.
-- **6.4:** benchmark at scale 10 against 0.10.0, write the release notes, and release.
+The rehearsal ran in its own compose project, with no reload between the two steps:
+1. Released **0.10.0 on OpenSearch 2.19.7** loaded the tutorial data (e2e ALL PASS), and `snapshot.py` recorded every
+   response.
+2. The stack was stopped. On the same data volume, OpenSearch was started at **3.10.1** and the engine from this
+   branch.
+
+| check | result |
+|---|---|
+| indices and document counts | the same 25 indices, 44,686 documents |
+| cluster health | yellow, as before: a single node with replicas configured |
+| e2e, without reloading | ALL PASS |
+| responses (`snapshot.py`, 31 queries) | **all 31 byte-for-byte identical** to 0.10.0 on 2.19.7 |
+| OpenSearch / engine log | no warnings about the indices; 0 engine exceptions |
+
+**Upgrade path for users:**
+- **From 0.9.x or 0.10.x (OpenSearch 2.19):** stop the stack, start OpenSearch 3.10.1 on the same data, then start
+  the new engine. No reindex is needed.
+- **From 0.8.x (OpenSearch 1.3):** OpenSearch 3.x opens only indices created on 2.x. Either upgrade to 2.19 and
+  reindex there, or reload the data.
+
+## 5. Left for 6.4
+
+- Benchmark at scale 10 against 0.10.0, write the release notes, and release.
 - The RHLC is deprecated since 3.0 but is still published for 3.10.1, and the bridge stays on it. Moving to
   `opensearch-java` is a separate decision.
