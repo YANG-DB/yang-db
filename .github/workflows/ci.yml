@@ -78,8 +78,8 @@ jobs:
           EOF
 
       # Line coverage of the tests above, every module's results merged (.github/scripts/coverage.sh). Reported in
-      # the run summary and as an artifact; not enforced. The figure on the landing page (docs/index.html) comes from
-      # a run on main.
+      # the run summary and as an artifact; not enforced. After a passing run on main, the Pages workflow
+      # (pages.yml) publishes this artifact's coverage.json with the site, for the landing page's coverage figure.
       - name: Coverage
         run: bash .github/scripts/coverage.sh >> "$GITHUB_STEP_SUMMARY"
 
