@@ -7,6 +7,8 @@
 fuse-dispatcher/target/
 # line coverage report from .github/scripts/coverage.sh
 /coverage/
+# written by the Pages workflow at deploy time
+/docs/coverage.json
 fuse-model/target/
 fuse-service/target/
 fuse-unipop/target/
