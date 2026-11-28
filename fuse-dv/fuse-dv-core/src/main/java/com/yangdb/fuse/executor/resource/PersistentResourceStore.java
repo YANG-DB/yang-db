@@ -45,7 +45,7 @@ import org.opensearch.action.index.IndexResponse;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.support.ActiveShardCount;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.core.rest.RestStatus;
 

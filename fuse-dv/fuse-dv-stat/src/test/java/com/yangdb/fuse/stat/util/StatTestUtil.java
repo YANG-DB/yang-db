@@ -9,7 +9,7 @@ import com.yangdb.fuse.stat.model.configuration.Type;
 import com.yangdb.fuse.stat.model.histogram.Histogram;
 import javaslang.collection.Stream;
 import org.opensearch.action.search.SearchResponse;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.SearchHit;
 import org.junit.Assert;

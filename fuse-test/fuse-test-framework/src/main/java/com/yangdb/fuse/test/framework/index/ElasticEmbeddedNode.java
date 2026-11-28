@@ -21,13 +21,13 @@ package com.yangdb.fuse.test.framework.index;
  */
 
 import com.yangdb.fuse.opensearch.client.ClientFactory;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.client.core.MainResponse;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.node.InternalSettingsPreparer;
 import org.opensearch.node.Node;
 import org.opensearch.plugins.Plugin;
-import org.opensearch.transport.Netty4Plugin;
+import org.opensearch.transport.Netty4ModulePlugin;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -55,9 +55,22 @@ public class ElasticEmbeddedNode implements AutoCloseable {
     //region PluginConfigurableNode Implementation
     private static class PluginConfigurableNode extends Node {
         public PluginConfigurableNode(Settings settings, Collection<Class<? extends Plugin>> classpathPlugins, Path path, String nodeName) {
-            super(InternalSettingsPreparer.prepareEnvironment(settings, new HashMap<>(), path, () -> nodeName), classpathPlugins, false);
+            super(InternalSettingsPreparer.prepareEnvironment(settings, new HashMap<>(), path, () -> nodeName), asPluginInfos(classpathPlugins), false);
         }
 
+
+        /**
+         * OpenSearch 3.x takes plugins on the classpath as {@link org.opensearch.plugins.PluginInfo}s, not classes
+         * (2.x: {@code Collection<Class<? extends Plugin>>}).
+         */
+        static java.util.List<org.opensearch.plugins.PluginInfo> asPluginInfos(Collection<Class<? extends Plugin>> plugins) {
+            java.util.List<org.opensearch.plugins.PluginInfo> infos = new java.util.ArrayList<>();
+            for (Class<? extends Plugin> plugin : plugins) {
+                infos.add(new org.opensearch.plugins.PluginInfo(plugin.getName(), "classpath plugin", "NA",
+                        org.opensearch.Version.CURRENT, "21", plugin.getName(), java.util.Collections.emptyList(), false));
+            }
+            return infos;
+        }
 /*
         @Override
         protected void registerDerivedNodeNameWithLogger(String nodeName) {
@@ -193,7 +206,7 @@ public class ElasticEmbeddedNode implements AutoCloseable {
 
         System.out.println("Setting E/S embedded "+nodeName);
         Collection<Class<? extends Plugin>> plugins = new ArrayList<>();
-        plugins.add(Netty4Plugin.class);
+        plugins.add(Netty4ModulePlugin.class);
         this.node = new PluginConfigurableNode(settings, plugins, Paths.get(esWorkingDir), nodeName);
         this.node = this.node.start();
         System.out.println("Started E/S Embedded");

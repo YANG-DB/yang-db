@@ -1,8 +1,8 @@
 package com.yangdb.fuse.opensearch.client;
 
-import org.apache.http.HttpHost;
+import org.apache.hc.core5.http.HttpHost;
 import org.junit.Test;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 
 import java.util.Arrays;
@@ -31,10 +31,10 @@ public class ClientFactoryTest {
 
     @Test
     public void hostsParse() {
-        assertEquals(new HttpHost("opensearch", 9200, "http"), ClientFactory.toHttpHost("opensearch", 9200));
-        assertEquals(new HttpHost("10.0.0.1", 9201, "http"), ClientFactory.toHttpHost(" 10.0.0.1:9201 ", 9200));
-        assertEquals(new HttpHost("os.example", 443, "https"), ClientFactory.toHttpHost("https://os.example:443", 9200));
-        assertEquals(new HttpHost("os.example", 9200, "https"), ClientFactory.toHttpHost("https://os.example", 9200));
+        assertEquals(new HttpHost("http", "opensearch", 9200), ClientFactory.toHttpHost("opensearch", 9200));
+        assertEquals(new HttpHost("http", "10.0.0.1", 9201), ClientFactory.toHttpHost(" 10.0.0.1:9201 ", 9200));
+        assertEquals(new HttpHost("https", "os.example", 443), ClientFactory.toHttpHost("https://os.example:443", 9200));
+        assertEquals(new HttpHost("https", "os.example", 9200), ClientFactory.toHttpHost("https://os.example", 9200));
     }
 
     @Test

@@ -27,7 +27,7 @@ import org.opensearch.action.ListenableActionFuture;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.search.SearchScrollAction;
 import org.opensearch.action.search.SearchScrollRequestBuilder;
-import org.opensearch.client.OpenSearchClient;
+import org.opensearch.transport.client.OpenSearchClient;
 
 import java.io.Closeable;
 import java.io.IOException;

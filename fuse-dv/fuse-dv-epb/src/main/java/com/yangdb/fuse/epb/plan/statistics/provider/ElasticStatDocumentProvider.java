@@ -30,7 +30,7 @@ import com.yangdb.fuse.unipop.controller.search.SearchOrderProvider;
 import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import javaslang.collection.Stream;
 import org.opensearch.action.search.SearchType;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.search.SearchHit;
 
 import java.util.Map;

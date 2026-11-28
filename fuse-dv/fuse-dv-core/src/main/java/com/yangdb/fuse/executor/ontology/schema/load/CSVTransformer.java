@@ -44,7 +44,7 @@ import javaslang.Tuple2;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 import java.io.IOException;
 import java.io.Reader;

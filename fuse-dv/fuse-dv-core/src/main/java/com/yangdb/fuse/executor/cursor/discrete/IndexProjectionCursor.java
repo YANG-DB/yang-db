@@ -37,7 +37,7 @@ import com.yangdb.fuse.model.results.LoadResponse.LoadResponseImpl;
 import javaslang.Tuple2;
 import org.opensearch.action.bulk.BulkRequestBuilder;
 import org.opensearch.action.index.IndexRequest;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 import java.util.Collections;
 import java.util.List;

@@ -20,8 +20,9 @@ package com.yangdb.fuse.opensearch.client;
  * #L%
  */
 
-import org.apache.http.HttpHost;
-import org.opensearch.client.Client;
+import org.apache.hc.core5.http.HttpHost;
+import org.apache.hc.core5.util.Timeout;
+import org.opensearch.transport.client.Client;
 import org.opensearch.client.RestClient;
 import org.opensearch.client.RestClientBuilder;
 import org.opensearch.client.RestHighLevelClient;
@@ -81,9 +82,10 @@ public final class ClientFactory {
         int socketTimeout = settings.getAsInt(SOCKET_TIMEOUT_MS, DEFAULT_SOCKET_TIMEOUT_MS);
         int connectTimeout = settings.getAsInt(CONNECT_TIMEOUT_MS, DEFAULT_CONNECT_TIMEOUT_MS);
         RestClientBuilder builder = RestClient.builder(hosts.toArray(new HttpHost[0]))
+                // HttpClient 5 (OpenSearch 3.x): the socket timeout is the response timeout
                 .setRequestConfigCallback(config -> config
-                        .setConnectTimeout(connectTimeout)
-                        .setSocketTimeout(socketTimeout));
+                        .setConnectTimeout(Timeout.ofMilliseconds(connectTimeout))
+                        .setResponseTimeout(Timeout.ofMilliseconds(socketTimeout)));
         logger.info("OpenSearch REST bridge client to {} (cluster.name={})", hosts, settings.get("cluster.name", ""));
         return new RestBridgeClient(new RestHighLevelClient(builder), settings);
     }
@@ -99,9 +101,9 @@ public final class ClientFactory {
         }
         int colon = value.lastIndexOf(':');
         if (colon > 0 && value.indexOf(':') == colon) {
-            return new HttpHost(value.substring(0, colon), Integer.parseInt(value.substring(colon + 1)), scheme);
+            return new HttpHost(scheme, value.substring(0, colon), Integer.parseInt(value.substring(colon + 1)));
         }
-        return new HttpHost(value, defaultPort, scheme);
+        return new HttpHost(scheme, value, defaultPort);
     }
 
     /**

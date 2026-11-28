@@ -27,7 +27,7 @@ import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.results.LoadResponse;
 import javaslang.Tuple2;
 import org.opensearch.action.bulk.BulkRequestBuilder;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 
 import java.io.*;
 import java.nio.file.Files;

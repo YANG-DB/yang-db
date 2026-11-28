@@ -52,8 +52,8 @@
         <version.major>1</version.major>
         <version.minor>11</version.minor>
 
-        <maven.compiler.source>11</maven.compiler.source>
-        <maven.compiler.target>11</maven.compiler.target>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
         <!-- test JVMs: the packages older libraries reach into by reflection (cglib's ClassLoader.defineClass, netty,
              collections). JDK 11 only warns without them; JDK 17 refuses (J1 in docs/revival/KNOWN_ISSUES.md) -->
         <test.jvm.opens>--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.util.regex=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.nio=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED</test.jvm.opens>
@@ -91,7 +91,7 @@
         <!-- netty: one version for every netty artifact (netty-bom, which also manages netty-tcnative 2.0.84), the one
              transport-netty4-client 2.19.7 declares. Jooby 1.x (jooby-netty, built on 4.1.43) links on it. Never let two
              netty versions meet on one classpath: that broke every HTTP request once (A1). -->
-        <netty.version>4.1.139.Final</netty.version>
+        <netty.version>4.2.20.Final</netty.version>
         <!-- antlr4-runtime: the version lang-painless 2.19.7's parser is generated with. graphql-java (>= 20) shades its
              own ANTLR under graphql.org.antlr, so it no longer competes for this one. -->
         <antlr4.version>4.13.1</antlr4.version>
@@ -135,12 +135,12 @@
         <caffeine.version>2.6.2</caffeine.version>
 
         <!-- opensearch -->
-        <opensearch.version>2.19.7</opensearch.version>
-        <opensearch.client.version>2.19.7</opensearch.client.version>
+        <opensearch.version>3.10.1</opensearch.version>
+        <opensearch.client.version>3.10.1</opensearch.client.version>
         <elasticsearch.client.version>6.5.4</elasticsearch.client.version>
 
         <!-- lucene -->
-        <lucene.version>9.12.3</lucene.version>
+        <lucene.version>10.6.0</lucene.version>
 
         <!-- vividsolutions -->
         <vividsolutions.version>1.13</vividsolutions.version>

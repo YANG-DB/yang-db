@@ -53,7 +53,7 @@ import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.apache.tinkerpop.gremlin.structure.VertexProperty;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.unipop.process.predicate.DistinctFilterP;
 import org.unipop.query.search.SearchVertexQuery;
 import org.unipop.structure.UniGraph;

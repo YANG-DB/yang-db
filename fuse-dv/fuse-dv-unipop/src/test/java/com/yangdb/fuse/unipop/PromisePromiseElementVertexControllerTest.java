@@ -20,7 +20,7 @@ import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.opensearch.action.ListenableActionFuture;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.index.query.QueryBuilder;
 import org.opensearch.search.SearchHit;
@@ -74,13 +74,13 @@ public class PromisePromiseElementVertexControllerTest {
         Terms.Bucket sourceBucket = mock(Terms.Bucket.class);
         when(sourceBucket.getKeyAsString()).thenReturn("source1");
         when(sourceBucket.getDocCount()).thenReturn(1L);
-        when(sourceBucket.getAggregations()).thenReturn(new InternalAggregations(Collections.singletonList(destLayer),null));
+        when(sourceBucket.getAggregations()).thenReturn(InternalAggregations.from(Collections.singletonList(destLayer)));
 
         InternalTerms sourceLayer = mock(InternalTerms.class);
         when(sourceLayer.getName()).thenReturn(GlobalConstants.EdgeSchema.SOURCE);
         when(sourceLayer.getBuckets()).then(invocationOnMock -> Collections.singletonList(sourceBucket));
 
-        Aggregations aggregations = new InternalAggregations(Arrays.asList(sourceLayer, destLayer)  ,null  );
+        Aggregations aggregations = InternalAggregations.from(Arrays.asList(sourceLayer, destLayer));
 
         when(responseMock.getAggregations()).thenReturn(aggregations);
 

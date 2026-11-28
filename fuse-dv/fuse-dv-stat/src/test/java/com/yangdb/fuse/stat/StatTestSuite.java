@@ -3,7 +3,7 @@ package com.yangdb.fuse.stat;
 import com.yangdb.fuse.test.framework.index.ElasticEmbeddedNode;
 import com.yangdb.fuse.test.framework.index.GlobalElasticEmbeddedNode;
 import com.yangdb.test.BaseSuiteMarker;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.runner.RunWith;
