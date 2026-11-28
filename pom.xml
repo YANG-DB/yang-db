@@ -77,7 +77,11 @@
         <maven-shade-plugin.version>3.1.0</maven-shade-plugin.version>
         <maven-site-plugin.version>3.7.1</maven-site-plugin.version>
         <maven-pmd-plugin.version>3.10.0</maven-pmd-plugin.version>
-        <jacoco-maven-plugin.version>0.8.2</jacoco-maven-plugin.version>
+        <!-- 0.8.11+ reads Java 21 class files; CI's coverage step uses the matching org.jacoco.cli -->
+        <jacoco-maven-plugin.version>0.8.12</jacoco-maven-plugin.version>
+        <!-- JaCoCo's prepare-agent fills this with its -javaagent option before the tests run; surefire's argLine
+             reads it late as @{surefireArgLine}. Empty by default, so a build that skips the agent still starts tests -->
+        <surefireArgLine></surefireArgLine>
         <snapshot-replace-maven-plugin.version>1.0</snapshot-replace-maven-plugin.version>
 
         <!-- fuse -->
@@ -1101,6 +1105,7 @@
                             <exclude>**/._*</exclude>
                         </excludes>
                         <argLine>
+                            @{surefireArgLine}
                             -Xmx1536m -Duser.timezone=${user.timezone} ${test.jvm.opens}
                             -Dio.netty.tryReflectionSetAccessible=true
                             --add-opens java.base/jdk.internal.misc=ALL-UNNAMED
