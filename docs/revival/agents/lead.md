@@ -39,7 +39,17 @@ Then: merge B → full `mvn clean test` (Docker stopped) → rebuild image → e
 
 **Next:**
 - **6.3 (done):** 0.10.0's data opened in place by 3.10.1 gives all 31 responses identical.
-- **6.4:** benchmark at scale 10 vs 0.10.0, then release 0.11.0.
+- **6.4 (done):** **v0.11.0** released (see the note below).
+
+### Note (2026-11-28): v0.11.0 released
+**v0.11.0** is out: branch `release/0.11.x` (cut from main `f35c8c7d9`, the #210 merge; poms `0.11.0`), tag `v0.11.0`,
+marked latest. CI was run on the release branch by hand (`gh workflow run ci.yml --ref release/0.11.x`: pushes to
+release branches don't trigger it) and passed before tagging. The Release workflow attached the distribution and
+published `ghcr.io/yang-db/yang.db:0.11.0` (+ `latest`, amd64 and arm64). Not re-run: the scale-10 benchmark against
+0.10.0 (scale 1 equals 2.19.7). **Version split:** `main` and 0.11.x on OpenSearch 3.x (JDK 21); 2.19 on
+`release/0.10.x`, patch releases as for 0.9.1. Main is `0.12.0-SNAPSHOT`. Also landed: the project site (#211, Pages
+deployed by `.github/workflows/pages.yml` after CI on main, #213), line coverage in CI (#212, 52.1%). **Next:** ROADMAP
+7.11 (Cypher RETURN), 7.5 (parallel OR branches on virtual threads, now possible on 21), L5, Q18–Q20, 7.12.
 
 **Gotchas:**
 - `mvn -rf :module` resolves the upstream modules from `~/.m2`, which may hold stale 2.x jars. Run the full reactor
