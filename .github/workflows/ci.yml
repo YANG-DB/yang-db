@@ -81,7 +81,7 @@ jobs:
       # the run summary and as an artifact; not enforced. The figure on the landing page (docs/index.html) comes from
       # a run on main.
       - name: Coverage
-        run: .github/scripts/coverage.sh >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/coverage.sh >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4

@@ -89,7 +89,7 @@ already listening there, to protect its data: stop it, or pick free ports with
 suite on every pull request and shows the test counts and the line coverage in each run's summary. Every ignored test
 states its reason, which CI checks: see [IGNORED_TESTS.md](docs/revival/IGNORED_TESTS.md).
 
-**Coverage.** Every test JVM runs the JaCoCo agent. After `mvn test`, `.github/scripts/coverage.sh` merges the results
+**Coverage.** Every test JVM runs the JaCoCo agent. After `mvn test`, `bash .github/scripts/coverage.sh` merges the results
 of all modules into one report in `coverage/` (HTML, XML, and `coverage.json` with the percentages), so code that one
 module's tests exercise in another module counts too.
 
