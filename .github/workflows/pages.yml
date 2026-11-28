@@ -1,0 +1,77 @@
+# Publishes docs/ to GitHub Pages (https://yang-db.github.io/yang-db/) after CI passes on main, with that run's line
+# coverage: CI's Build & test job uploads coverage/coverage.json as the "coverage" artifact, and this workflow puts
+# it at docs/coverage.json, which the landing page (docs/index.html) reads for its coverage figure.
+#
+# The site is built with GitHub's Jekyll action, the same github-pages gem the old "deploy from a branch" build used,
+# so Markdown pages render as before. Requires Settings → Pages → Source: "GitHub Actions".
+name: Pages
+
+on:
+  workflow_run:
+    workflows: [ CI ]
+    types: [ completed ]
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read     # download the coverage artifact from the CI run
+  pages: write
+  id-token: write
+
+# one deployment at a time; a newer one waits instead of cancelling a deployment in progress
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    # after a CI run on a push to main that passed, or by hand
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the commit CI tested, not whatever main is now
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # Missing coverage doesn't stop the deployment: the page then shows the figure written into it.
+      - name: Coverage from CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          if [ -z "$RUN_ID" ]; then   # run by hand: the latest passing CI run on a push to main
+            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+              --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          fi
+          if gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n coverage -D "$RUNNER_TEMP/coverage" \
+             && [ -f "$RUNNER_TEMP/coverage/coverage.json" ]; then
+            cp "$RUNNER_TEMP/coverage/coverage.json" docs/coverage.json
+            echo "### Coverage on the site: $(python3 -c 'import json;print(json.load(open("docs/coverage.json"))["line"])')% of lines (CI run $RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::no coverage artifact in CI run $RUN_ID; the page keeps its built-in figure"
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs
+          destination: ./_site
+
+      - uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

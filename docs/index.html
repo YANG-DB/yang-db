@@ -379,7 +379,7 @@ footer a{color:var(--text-2)}
   <div class="wrap">
     <div class="stat"><div class="n" data-count="4">4</div><div class="l">query front-ends: Cypher, GraphQL, SPARQL and the native V1</div></div>
     <div class="stat"><div class="n">0</div><div class="l">copies of your data: queries read the indices in place</div></div>
-    <div class="stat"><div class="n"><span data-count="52">52</span>%</div><div class="l">line coverage from unit and integration tests, measured in CI</div></div>
+    <div class="stat"><div class="n"><span id="covPct" data-count="52">52</span>%</div><div class="l">line coverage from unit and integration tests, measured in CI</div></div>
     <div class="stat"><div class="n"><span data-count="61">61</span>%</div><div class="l">fewer OpenSearch operations in 0.10 than in 0.9.1</div></div>
     <div class="stat"><div class="n">~<span data-count="1300">1,300</span></div><div class="l">tests, integration suites included, on JDK 11 and 17</div></div>
   </div>
@@ -979,12 +979,22 @@ if (reduce) document.querySelectorAll(".fill").forEach(f => f.style.width = f.da
 
 const cio = new IntersectionObserver(es => es.forEach(en => {
   if (!en.isIntersecting) return; cio.unobserve(en.target);
-  const el = en.target, end = +el.dataset.count, t0 = performance.now(), dur = 1100;
+  const el = en.target, t0 = performance.now(), dur = 1100;
   if (reduce) return;
-  const tick = t => { const p = Math.min((t-t0)/dur,1), v = Math.round(end*(1-Math.pow(1-p,3))); el.textContent = v.toLocaleString("en-US"); if (p<1) requestAnimationFrame(tick); };
+  const tick = t => { const end = +el.dataset.count, p = Math.min((t-t0)/dur,1), v = Math.round(end*(1-Math.pow(1-p,3))); el.textContent = v.toLocaleString("en-US"); if (p<1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }), {threshold:.6});
 document.querySelectorAll("[data-count]").forEach(el => cio.observe(el));
+
+/* ---------- coverage from the latest CI run on main ----------
+   The Pages workflow (.github/workflows/pages.yml) puts CI's coverage.json next to this page on every deploy.
+   The 52 in the HTML is only the fallback, for a local file or a missing report. */
+fetch("coverage.json", {cache:"no-store"}).then(r => r.ok ? r.json() : null).then(d => {
+  if (!d || typeof d.line !== "number") return;
+  const el = document.getElementById("covPct"), v = Math.round(d.line);
+  el.dataset.count = v; el.textContent = v;
+  el.parentElement.title = d.line + "% of lines" + (typeof d.branch === "number" ? ", " + d.branch + "% of branches" : "") + ", from CI on main";
+}).catch(() => {});
 })();
 </script>
 </body>
