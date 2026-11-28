@@ -24,7 +24,7 @@ import com.yangdb.fuse.unipop.controller.search.SearchOrderProvider;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.search.SearchType;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.search.SearchHit;
 
 import java.util.ArrayList;

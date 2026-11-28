@@ -2,23 +2,24 @@
 This is the quickstart for YANG-DB: it runs the Dragons sample graph on top of OpenSearch using docker compose.
 
 [docker-compose-os.yml](docker-compose-os.yml) starts three services:
- - OpenSearch 2.19.7 (single node, security plugin disabled - for local testing only)
- - OpenSearch Dashboards 2.19.7
+ - OpenSearch 3.10.1 (single node, security plugin disabled - for local testing only)
+ - OpenSearch Dashboards 3.10.0 (Dashboards has no patch releases; any 3.10.x OpenSearch works with it)
  - Fuse - the YANG-DB graph engine, preloaded with the Dragons ontology
 
 ## Prerequisites
 - Docker with the `docker compose` plugin
-- To build the image yourself: JDK 11 or 21, and Maven 3.6+ (see Requirements in [PROJECT.md](../PROJECT.md#requirements))
+- To build the image yourself: JDK 21 and Maven 3.6+ (see Requirements in [PROJECT.md](../PROJECT.md#requirements))
 
 ## Prebuilt image
 Each release from 0.9.1 on publishes `ghcr.io/yang-db/yang.db:<version>` (linux/amd64 and linux/arm64; `latest` is
 the latest release). Run it without building anything:
 ```bash
-YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.10.0 docker compose -f docker-compose-os.yml up -d
+OS_VERSION=2.19.7 OSD_VERSION=2.19.7 YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.10.0 docker compose -f docker-compose-os.yml up -d
 ```
 The `yangdb/yang.db` images on Docker Hub are from 2020 (Elasticsearch era) and are not updated.
 
-The OpenSearch version is set by `OS_VERSION` in [.env](.env) and must match `<opensearch.version>` in the root `pom.xml`.
+The OpenSearch version is set by `OS_VERSION` in [.env](.env) and must match `<opensearch.version>` in the root `pom.xml`;
+`OSD_VERSION` sets Dashboards. Released images run on the OpenSearch they were built for: 0.10.0 on 2.19.7 (as above).
 
 ## Building
 From this `docker/` folder run:

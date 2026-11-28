@@ -15,7 +15,7 @@ import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.IndexPartitions;
 import com.yangdb.test.BaseSuiteMarker;
 import org.opensearch.Version;
 import org.opensearch.action.main.MainResponse;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.jooby.Jooby;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;

@@ -20,7 +20,7 @@ package com.yangdb.fuse.test.framework.index;
  * #L%
  */
 
-import org.apache.http.HttpHost;
+import org.apache.hc.core5.http.HttpHost;
 import org.opensearch.client.Node;
 import org.opensearch.client.RequestOptions;
 import org.opensearch.client.RestClient;
@@ -39,7 +39,7 @@ public class GlobalElasticEmbeddedNode {
 
     public static Optional<MainResponse> isRunningLocally() {
         try {
-            final RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(new HttpHost("localhost", ElasticEmbeddedNode.HTTP_PORT, "http")));
+            final RestHighLevelClient client = new RestHighLevelClient(RestClient.builder(new HttpHost("http", "localhost", ElasticEmbeddedNode.HTTP_PORT)));
             MainResponse response = client.info(RequestOptions.DEFAULT);
             return Optional.of(response);
         } catch (Throwable err) {

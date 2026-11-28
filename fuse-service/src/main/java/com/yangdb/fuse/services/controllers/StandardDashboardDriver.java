@@ -35,7 +35,7 @@ import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.IndexPartitions;
 import org.apache.commons.collections4.IteratorUtils;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.Client;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.aggregations.bucket.histogram.DateHistogramAggregationBuilder;
 import org.opensearch.search.aggregations.bucket.histogram.Histogram;
@@ -234,7 +234,7 @@ public class StandardDashboardDriver implements DashboardDriver {
         builder.setQuery(SystemResourceKind.filter(SystemResourceKind.NODE));
         builder.setSize(0);
         SearchResponse response = builder.get();
-        return node.put("count", response.getHits().getTotalHits().value);
+        return node.put("count", response.getHits().getTotalHits().value());
     }
 
     //enStridregion

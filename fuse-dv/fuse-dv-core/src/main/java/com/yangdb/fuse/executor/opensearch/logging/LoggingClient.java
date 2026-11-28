@@ -52,8 +52,8 @@ import org.opensearch.action.termvectors.*;
 import org.opensearch.action.update.UpdateRequest;
 import org.opensearch.action.update.UpdateRequestBuilder;
 import org.opensearch.action.update.UpdateResponse;
-import org.opensearch.client.AdminClient;
-import org.opensearch.client.Client;
+import org.opensearch.transport.client.AdminClient;
+import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.threadpool.ThreadPool;
 import org.slf4j.Logger;
@@ -225,7 +225,7 @@ public class LoggingClient implements Client {
                     (response -> new LogMessage.Impl(this.logger, trace, "#{} finish search", sequence, LogType.of(success), search,
                             ElapsedFrom.now(),
                             ElasticElapsed.of(response.getTook().duration()), ElasticElapsed.add(response.getTook().duration()),
-                            ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value),
+                            ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value()),
                             ElasticResults.hitsWriter(response.getHits().getHits().length),
                             ElasticResults.shardsWrite(response.getTotalShards()),
                             ElasticResults.scrollIdWriter(response.getScrollId()),
@@ -266,7 +266,7 @@ public class LoggingClient implements Client {
                                     ElapsedFrom.now(),
                                     ElasticElapsed.of(response.getTook().duration()), ElasticElapsed.add(response.getTook().duration()),
                                     NetworkElasticElapsed.stop(), NetworkElasticElapsed.stopTotal(),
-                                    ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value),
+                                    ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value()),
                                     ElasticResults.hitsWriter(response.getHits().getHits().length),
                                     ElasticResults.shardsWrite(response.getTotalShards()),
                                     ElasticResults.scrollIdWriter(response.getScrollId())
@@ -291,6 +291,12 @@ public class LoggingClient implements Client {
     }
 
     @Override
+    public SearchRequestBuilder prepareStreamSearch(String... strings) {
+        // not logged: the engine never uses stream search
+        return client.prepareStreamSearch(strings);
+    }
+
+    @Override
     public SearchRequestBuilder prepareSearch(String... strings) {
         int operationId = this.operationId++;
 
@@ -305,7 +311,7 @@ public class LoggingClient implements Client {
                 (response -> new LogMessage.Impl(this.logger, trace, "#{} finish search", sequence, LogType.of(success), search,
                         ElapsedFrom.now(),
                         ElasticElapsed.of(response.getTook().duration()), ElasticElapsed.add(response.getTook().duration()),
-                        ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value),
+                        ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value()),
                         ElasticResults.hitsWriter(response.getHits().getHits().length),
                         ElasticResults.shardsWrite(response.getTotalShards()),
                         ElasticResults.scrollIdWriter(response.getScrollId()),
@@ -337,7 +343,7 @@ public class LoggingClient implements Client {
                     (response -> new LogMessage.Impl(this.logger, trace, "#{} finish searchScroll", sequence, LogType.of(success), searchScroll,
                             ElapsedFrom.now(),
                             ElasticElapsed.of(response.getTook().duration()), ElasticElapsed.add(response.getTook().duration()),
-                            ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value),
+                            ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value()),
                             ElasticResults.hitsWriter(response.getHits().getHits().length),
                             ElasticResults.shardsWrite(response.getTotalShards()),
                             ElasticResults.scrollIdWriter(response.getScrollId()),
@@ -376,7 +382,7 @@ public class LoggingClient implements Client {
                             (response -> new LogMessage.Impl(this.logger, trace, "#{} finish searchScroll", sequence, LogType.of(success), searchScroll,
                                     ElapsedFrom.now(),
                                     ElasticElapsed.of(response.getTook().duration()), ElasticElapsed.add(response.getTook().duration()),
-                                    ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value),
+                                    ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value()),
                                     ElasticResults.hitsWriter(response.getHits().getHits().length),
                                     ElasticResults.shardsWrite(response.getTotalShards()),
                                     ElasticResults.scrollIdWriter(response.getScrollId()),
@@ -417,7 +423,7 @@ public class LoggingClient implements Client {
                 (response -> new LogMessage.Impl(this.logger, trace, "#{} finish searchScroll", sequence, LogType.of(success), searchScroll,
                         ElapsedFrom.now(),
                         ElasticElapsed.of(response.getTook().duration()), ElasticElapsed.add(response.getTook().duration()),
-                        ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value),
+                        ElasticResults.totalHitsWriter(response.getHits().getTotalHits().value()),
                         ElasticResults.hitsWriter(response.getHits().getHits().length),
                         ElasticResults.shardsWrite(response.getTotalShards()),
                         ElasticResults.scrollIdWriter(response.getScrollId()),

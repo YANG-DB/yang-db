@@ -87,7 +87,7 @@ import org.opensearch.client.RequestOptions;
 import org.opensearch.client.Response;
 import org.opensearch.client.ResponseListener;
 import org.opensearch.client.RestHighLevelClient;
-import org.opensearch.client.support.AbstractClient;
+import org.opensearch.transport.client.support.AbstractClient;
 import org.opensearch.cluster.ClusterName;
 import org.opensearch.cluster.ClusterState;
 import org.opensearch.cluster.metadata.IndexMetadata;
@@ -125,7 +125,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * An {@link org.opensearch.client.Client} for a <b>remote</b> cluster, implemented on top of the
+ * An {@link org.opensearch.transport.client.Client} for a <b>remote</b> cluster, implemented on top of the
  * {@link RestHighLevelClient}. It replaces the {@code TransportClient}, which OpenSearch 2.x no longer ships, so the
  * code that only knows the {@code Client} interface (request builders, {@code admin().indices()}, ...) keeps working.
  * <p>
