@@ -27,7 +27,27 @@ Then push the batch (`S14`), but only after the maintainer confirms.
 **When stream B reports, migrate Docker (colima) to the external drive FIRST, before merging B or anything else.**
 Then: merge B → full `mvn clean test` (Docker stopped) → rebuild image → e2e `--load --reset`.
 
-## ▶ RESUME HERE (updated 2026-11-23, after bug-fix round 2)
+## ▶ RESUME HERE (updated 2026-11-28, Phase 6 on OpenSearch 3.10.1)
+**Phase 6.0–6.2 and 6.5 done:**
+- **6.0 (PR #208):** JDK 21.
+- **6.1/6.2 (branch `phase6-1-census`, stacked on #208):** OpenSearch 3.10.1, Lucene 10, compiled for Java 21. See
+  [os3-census.md](../os3-census.md).
+  - **Tests:** 1,358, 0 failures.
+  - **Docker:** e2e ALL PASS, and the benchmark matches 2.19.7.
+  - **PIT mode:** works on 3.10.1.
+  - **CI:** JDK 21 only.
+
+**Next:**
+- **6.3:** rehearse the in-place upgrade. Open 0.10.0's data (2.19.7 volume) with 3.10.1, then compare `snapshot.py`
+  results.
+- **6.4:** benchmark at scale 10 vs 0.10.0, then release 0.11.0.
+
+**Gotchas:**
+- `mvn -rf :module` resolves the upstream modules from `~/.m2`, which may hold stale 2.x jars. Run the full reactor
+  instead.
+- The compose `container_name`s collide across projects. Take the other project `down` (without `-v`) first.
+
+### Earlier (2026-11-23, after bug-fix round 2)
 **Bug-fix round 2 done** (branch `bugfix-round-2`, PR to main): every open KNOWN_ISSUES entry fixed (A2, A4–A10, C3,
 G4, M1, M2, P2, Q11, Q13) plus T3; full test suite **1,316 tests / 0 failures**; Docker e2e ALL PASS (with GQ4 and
 the new C3 regressions R9/R10). Agent handoff files: `agents/bugfix2-{service,data,query,graphql}.md`. Open: **B1**

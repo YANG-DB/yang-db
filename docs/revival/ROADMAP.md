@@ -183,11 +183,14 @@ Target: OpenSearch **3.10.1** (latest, 2026-11-28). Its REST client is compiled 
 JDK 21 first. Stages, per [OPENSEARCH_UPGRADE.md](OPENSEARCH_UPGRADE.md#phase-6--opensearch-3x-after-phase-5-ships):
 - [x] 6.0 **JDK 21** (2026-11-28), still on OpenSearch 2.19: build, all 1,358 tests and the engine run on JDK 21 (byte-buddy
       for Mockito, `--add-opens` in the start script); CI checks JDK 11 and 21; the Docker image runs on 21
-- [ ] 6.1 census: OpenSearch 3.10.1, every compile and test break listed
-- [ ] 6.2 fix the breaks; the bridge stays on the 3.10 REST client; compile for Java 21
+- [x] 6.1 census: OpenSearch 3.10.1, every compile and test break listed (2026-11-28,
+      [os3-census.md](os3-census.md)): 25 compiler errors after one scripted package rename; no dependency conflict
+- [x] 6.2 fix the breaks; the bridge stays on the 3.10 REST client (HttpClient 5); compile for Java 21. All 1,358
+      tests pass on 3.10.1; Docker e2e ALL PASS; benchmark equal to 2.19.7 (same 724 operations); 25/31 responses
+      byte-for-byte identical, the rest in another order (Q9: another of the parallel edges). CI is JDK 21 only
 - [ ] 6.3 in-place upgrade rehearsal: data from 0.10.0 on 2.19 opened by 3.10.1, same results
 - [ ] 6.4 verify (e2e, benchmark against 0.10.0) and release
-- [ ] 6.5 PIT mode on 3.x: check the `_id` sort
+- [x] 6.5 PIT mode on 3.x: the `_id` sort works on a default 3.10.1 cluster (bench, e2e and `PointInTimeConsistencyIT`; 0 PITs left open)
 - [ ] **Point in Time per cursor**: moved to Phase 7 as **7.8** (it runs on 2.19 already; 3.x keeps the same API).
 
 ## Phase 7 — Speed and efficiency (7.1–7.8 and the first round of 7.12 released in **[v0.10.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.0)**, 2026-11-28)
@@ -269,7 +272,7 @@ Items, in the recommended order:
       PIT it is), e2e ALL PASS in both modes, 0 PIT contexts left. Scale 10: default responses byte-for-byte identical
       to main; PIT mode −10% OpenSearch operations, latency within noise
       ([docs/benchmark.md](../benchmark.md#phase-78-point-in-time-opt-in)). Phase 6 note: the `_id` sort needs
-      `indices.id_field_data.enabled` (on in 2.19, deprecated).
+      `indices.id_field_data.enabled` (on in 2.19, deprecated); still works on 3.10.1 (6.5).
 - [ ] 7.9 **Route edge lookups to one shard** by source vertex id (`SearchBuilder` already supports routing): a hop
       touches one shard instead of all. Needs a reindex, so it comes last, and only if 7.1 shows hops dominate. *(large)*
 - [ ] 7.10 **Try concurrent segment search** (an OpenSearch cluster setting) on the benchmark; helps large single
