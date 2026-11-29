@@ -1,7 +1,8 @@
 # F4: Gremlin front-end (design note)
 
-Status: **plan, waiting for the maintainer's go-ahead** (2026-11-28). Roadmap entry: [ROADMAP.md, Phase 9, F4](ROADMAP.md).
-Step IDs are `F4.0`–`F4.8`. They avoid `G1`–`G3`, which [KNOWN_ISSUES.md](KNOWN_ISSUES.md) already uses for GraphQL.
+Status: **plan approved; F4.0 spike done** (2026-11-28, [results below](#f40-spike-results-2026-11-28)). Roadmap
+entry: [ROADMAP.md, Phase 9, F4](ROADMAP.md). Step IDs are `F4.0`–`F4.9`. They avoid `G1`–`G3`, which
+[KNOWN_ISSUES.md](KNOWN_ISSUES.md) already uses for GraphQL.
 
 ## Goal
 
@@ -63,12 +64,12 @@ gateway:
 - ships as one more container in the compose stack and the Helm chart;
 - can move to TinkerPop 4 without touching the engine.
 
-Shading the serializers into the engine is the fallback. F4.0 makes the final decision.
+F4.0 settled this: a separate gateway. Shading would mean relocating all of gremlin-core 3.8 (spike result 5).
 
 **Why the parser is generated in the extension.** The extension generates its parser from `Gremlin.g4` (Apache-2.0)
 with `antlr4-maven-plugin` 4.13.1, from a pinned TinkerPop tag, rather than depending on the `gremlin-language` jar.
-That jar brings a current gremlin-core, which would clash with 3.2.5, and its generated parser may need a different
-ANTLR runtime. F4.0 checks both points.
+F4.0 confirmed this: the jar doesn't bring gremlin-core, but its parser is built with ANTLR 4.9.1 and fails to
+load on our 4.13.1 runtime (spike result 2).
 
 ### Choosing the ontology
 
@@ -103,13 +104,17 @@ A Gremlin traversal source name maps to an ontology:
 | `path()` | path result (paths cursor) |
 | `count()` | count cursor |
 | `limit(n)` | page size of the first page |
-| `dedup()` | distinct results |
+| `dedup()`, `dedup('f')` | distinct results, or distinct by tag |
+| `P.gt(a).and(P.lt(b))`, `P.lt(a).or(P.gt(b))` | composed constraints (Bytecode sends `between` this way) |
+| variables such as `has('name', n)` | values from `bindings` (Gremlin Server) or REST parameters |
+| `select('x')` followed by more steps | the pattern continues from tag `x`, another branch of the same pattern |
 
 ### Tier B: branching and ordering (F4.5)
 
 | Gremlin | ASG / V1 element |
 |---|---|
 | `where(__.out('Own'))`, `where(__.not(...))` | `Quant1` branch (`all`), with a negated branch for `not` |
+| `where(__.outE('Know').count().is(P))` | the count constraint behind Cypher's `WHERE count(k) > 15` (Q7, Q8, R1–R3, R9, R10) |
 | `and(__.has(...), __.has(...))`, `or(...)` | `EPropGroup` with `all` / `some` quantifiers (`or` over branches maps to `Quant1` `some`) |
 | `match(__.as('a').out('Fire').as('b'), ...)` | pattern with several branches. This is the closest match to Cypher's `MATCH`. |
 | `order().by('k', asc/desc)` | sort, if the engine supports it. Otherwise it is rejected until it does. |
@@ -139,9 +144,93 @@ F2)`. The position comes from the ANTLR parse tree.
 - **Property cardinality.** `valueMap()` returns lists, as Gremlin does, even though YANG-DB properties have a single
   value.
 
+## F4.0 spike results (2026-11-28)
+
+The code and how to rerun it are in [f4-spike/](f4-spike/README.md).
+
+**1. Parser: generate it ourselves, from the 3.8.2 grammar, with ANTLR 4.13.1.**
+- **It works.** A parser generated from `Gremlin.g4` at tag 3.8.2 with `antlr4-maven-plugin` 4.13.1 compiles under
+  Java 11 and parses all 30 Gremlin versions of the Dragons queries
+  ([dragons.gremlin](f4-spike/src/main/resources/dragons.gremlin)). It also parses queries with bindings
+  (`has('name', n)`) and the queries that must be rejected (`repeat`, `addV`, `groupCount`). A Groovy lambda
+  (`map{ it.get() }`) is a syntax error, reported with its position: `1:10 no viable alternative`.
+- **Speed.** The first parse takes about 90 ms while ANTLR loads its tables; after that, parsing takes 0.03–10 ms.
+  The extension should parse one query at startup to warm up.
+- **Using the parse tree.** ANTLR names a context class after each step and argument signature, such as
+  `TraversalMethod_has_String_P`, `TraversalMethod_where_Traversal` and `TraversalPredicate_gt`. The translator can
+  visit these classes directly and doesn't need its own table of steps.
+- **Which grammar version.** 3.8.2 is the newest one published to Maven Central. 3.8.3 is tagged with the same
+  grammar but not yet released.
+
+**2. The `gremlin-language` jar can't be used directly.**
+- TinkerPop 3.8.x builds it with ANTLR **4.9.1**. On our 4.13.1 runtime, loading its parser fails with
+  `Could not deserialize ATN with version 3 (expected 4)`; it only loads on a 4.9.1 runtime.
+- Its dependencies are small (`antlr4-runtime`, `javatuples`, `commons-text`, no gremlin-core), so the ANTLR version
+  is the only obstacle.
+- 4.0.0-beta builds with ANTLR 4.13.2. Once TinkerPop 4 is GA, the jar could replace our generated copy.
+
+**3. What clients send.** Captured with gremlin-python 3.8.2 ([capture.py](f4-spike/capture.py)); Graph Explorer
+v3.3.2 and graph-notebook 5.3.0 were read from source.
+
+| Client | Transport | Format | Request |
+|---|---|---|---|
+| gremlin-python `client.submit` | WebSocket `/gremlin` | **GraphBinary 1 by default**; GraphSON 3 if configured | `op: "eval"`, `processor: ""`, `args: {gremlin, aliases: {g: <source>}, bindings?}`. **No `language` field.** |
+| gremlin-python code-built traversal | WebSocket `/gremlin` | the same | `op: "bytecode"`, `processor: "traversal"`, `args.gremlin` = `g:Bytecode` (`step: [[name, args...]]`). `__` sub-traversals arrive as nested Bytecode; `P` and `TextP` arrive as `{predicate, value}`. |
+| Gremlin console 3.8.2 (`conf/remote.yaml`) | WebSocket | GraphBinary 1 with **`serializeResultToString: true`** (`application/vnd.graphbinary-v1.0-stringd`) | `eval`. Results are returned as strings, which makes them easy to produce. |
+| graph-notebook `%%gremlin` (non-Neptune host) | WebSocket | **GraphSON 3 by default**; GraphSON 2 or GraphBinary 1 can be configured | `eval` only, **never Bytecode**. `aliases` comes from `gremlin.traversal_source`, and SASL authentication follows a 407 response. `path()` results must be typed `g:Path`. |
+| AWS Graph Explorer | **HTTP `POST /gremlin` only** (never WebSocket) | typed GraphSON 3 (`Accept: application/vnd.gremlin-v3.0+json`) | Body `{"gremlin": "..."}`, plus `queryId` when sent through its proxy. A direct connection sends `Content-Type: text/plain` but the body is still JSON. It first tries the Neptune-only `GET /pg/statistics/summary`, and falls back to Gremlin when that returns any error. |
+
+**4. Graph Explorer needs more than Tier A/B.** Its queries come from fixed templates in
+`packages/graph-explorer/src/connector/gremlin/`:
+- **Schema:** `g.V().groupCount().by(label)`, `g.E().groupCount().by(label)`, and per-label samples such as
+  `g.V().limit(1).project('a',...).by(V().hasLabel('a').limit(1))`, plus a `union(...).group()...` query for edge
+  connections.
+- **Exploring:** `g.V(ids)`, `g.E(ids)`, keyword search with `or(has(k, containing(t)), ...)` and `range`,
+  one-hop expansion with `project('vertex','edges')` and `where(eq('neighbor'))`, and neighbour counts with
+  `group().by(id).by(both().dedup().groupCount().by(label))`.
+
+Most of these steps are outside the subset: `groupCount`, `group`, `fold`, `union`, `V()` in mid-traversal, `g.E()`
+and `label()`. They are fixed templates, though, not open-ended queries. The gateway can recognise each template and
+answer it with dedicated code: the schema from the ontology, counts with one count query per type, and expansion with
+a one-hop pattern query. That gets its own step, **F4.9**. Its raw-query tab passes user text through like any other
+client.
+
+**5. Decision: a separate gateway, built on TinkerPop's serializer library.**
+- **Shading into the engine is ruled out.** `gremlin-util` 3.8.2, which holds the serializers, depends on
+  `gremlin-core` 3.8.2, in the same `org.apache.tinkerpop.gremlin.*` packages as the engine's 3.2.5. Shading would
+  mean relocating all of gremlin-core.
+- **Stock Gremlin Server plus our own request handler is ruled out too.** Gremlin Server 3.8 loads request handlers
+  (`OpProcessor`) through `ServiceLoader`, and `OpLoader` throws on a duplicate name (`There is a naming conflict
+  with the ... OpProcessor implementations`). The standard `""` and `traversal` handlers are always registered, so
+  ours can't replace them. TinkerPop 4.0 removes `OpProcessor` altogether.
+- **So:** `gremlin-gateway` is a small standalone service (Java 21) on `gremlin-util` 3.8.x, which provides the
+  GraphBinary 1 and GraphSON 2/3 message serializers, with a Netty WebSocket and HTTP front end. It forwards Gremlin
+  text to `POST /fuse/query/gremlin/run`.
+
+**6. Bytecode: the gateway writes its own Gremlin text.**
+- TinkerPop's `GroovyTranslator` writes Groovy, which isn't always valid gremlin-lang: `P.gt((int) 2)` and
+  `range(0L,10L)` ([bytecode/](f4-spike/bytecode/)). The grammar rejects the `(int)` casts.
+- The same traversals with plain literals (`2`, `5L`, `600.5d`) parse.
+- So F4.7 adds a small Bytecode-to-gremlin-lang writer to the gateway: steps, nested `__`, `P`/`TextP` including
+  `and`/`or`, and literals with suffixes.
+- The translator also sees `between` arrive as `P.gte(a).and(P.lt(b))`, so **composed predicates** (`and`/`or` on
+  `P`) are part of Tier A.
+
+**7. Changes to the plan that follow from the spike:**
+- **Tier A** gains bindings (variables bound from `bindings` or REST parameters), composed `P` predicates, and
+  `select('x')` followed by more steps. That last one continues the pattern from an earlier tag; QF-linear in the
+  spike file uses it.
+- **Tier B** gains `where(__.outE('Know').count().is(P))`, which maps to the count constraint the Cypher translator
+  already builds for `WHERE count(k) > 15`. It covers Q7, Q8, R1–R3, R9 and R10. The spike file marks Q8 as needing
+  checking: in YANG-DB, does `count(k)` count only the relationships whose other end matches `p2`'s filter?
+- **F4.6** has to serve both WebSocket (console, notebooks, drivers) and HTTP `POST /gremlin` (Graph Explorer). It
+  must accept a JSON body sent as `text/plain`, ignore unknown fields like `queryId`, and return 404 for Neptune-only
+  paths (`/pg/statistics/summary`, `/gremlin/explain`, `/gremlin/profile`).
+- **F4.9** is new: support for Graph Explorer's templates.
+
 ## Steps
 
-- [ ] **F4.0 Spike** *(small)*. Answers the open questions before any feature work starts:
+- [x] **F4.0 Spike** *(small)*, done 2026-11-28; results above. It answered these questions:
   1. Generate the parser from `Gremlin.g4` (pinned to a 3.7.x/3.8.x tag) with ANTLR 4.13.1, and parse all 31 Dragons
      queries written in Gremlin.
   2. Check whether the `gremlin-language` jar can be used directly: which ANTLR version its parser needs, and what it
@@ -181,21 +270,36 @@ F2)`. The position comes from the ANTLR parse tree.
   the same two kinds of tests as F4.4.
 - [ ] **F4.6 Gremlin Server compatibility, text** *(medium–large)*. Build `gremlin-gateway` (a container next to the
   engine):
+  - **Built on** `gremlin-util` 3.8.x and Netty; see spike result 5.
   - **Protocol.** The 3.x WebSocket `/gremlin` endpoint with the `eval` op, and the 3.x HTTP `POST /gremlin`
-    endpoint. The `language` field (`gremlin-groovy`) is accepted, but the text is always parsed with the grammar.
-  - **Serializers.** GraphSON 3 and GraphBinary 1.
-  - **Graph Explorer.** Its schema-discovery queries (such as `groupCount().by(label)`) are answered from the
-    ontology, or with a count per type, until F18 adds aggregations.
-  - **Verified clients.** The Gremlin console, gremlin-python `client.submit`, graph-notebook, G.V() and Graph
-    Explorer, each with a smoke test in the Docker e2e job.
+    endpoint. A missing or `gremlin-groovy` `language` field is accepted, but the text is always parsed with the
+    grammar. `aliases` picks the ontology, and `bindings` fill the query's variables. The HTTP endpoint accepts a
+    JSON body sent as `text/plain` and ignores unknown fields (`queryId`). Neptune-only paths return 404.
+  - **Serializers.** GraphBinary 1 (the driver default, including the console's `-stringd` variant), GraphSON 3
+    (graph-notebook's default) and GraphSON 2.
+  - **Verified clients.** The Gremlin console, gremlin-python `client.submit` and graph-notebook, each with a smoke
+    test in the Docker e2e job. G.V() is checked by hand, because it is not open source.
   - **Authentication.** Follows F1. Until then, the gateway has the same "run it on a private network" note as the
     engine.
 - [ ] **F4.7 Bytecode** *(medium)*. Add the `bytecode` op, for code-built traversals from 3.x drivers. The gateway
   decodes the Bytecode (a list of steps and arguments) and writes it out as gremlin-lang text for the translator, so
-  translation happens in one place. Test it with gremlin-python, gremlin-javascript and the Java driver.
+  translation happens in one place. The writer is our own, because `GroovyTranslator` writes `(int)` casts the
+  grammar rejects (spike result 6). Test it with gremlin-python, gremlin-javascript and the Java driver.
 - [ ] **F4.8 TinkerPop 4 protocol** *(small–medium, once 4.0 is GA)*. Add HTTP `POST /gremlin` with
   `{"gremlin": "...", "g": "..."}` and the 4.0 serializers. 4.x clients send text, so no translator change is
-  expected.
+  expected. At that point the `gremlin-language` jar (built with ANTLR 4.13.2) could replace the generated parser.
+- [ ] **F4.9 AWS Graph Explorer** *(medium)*. The gateway recognises Graph Explorer v3's fixed query templates (spike
+  result 4) and answers each with dedicated code:
+  - vertex and edge labels with counts: the ontology, plus one count query per type;
+  - property names per label: the ontology;
+  - edge connections: the ontology's relationship pairs;
+  - `g.V(ids)` / `g.E(ids)`: lookups by id;
+  - keyword search: a filter query;
+  - one-hop expansion and neighbour counts: one-hop pattern queries.
+
+  Results are returned as typed GraphSON 3 (`g:List`, `g:Map`, `g:Vertex` with `g:VertexProperty`, and `g:Edge` with
+  `outV`/`inV`). Pin the supported Graph Explorer version, and add an e2e check that connects, loads the schema and
+  expands a vertex.
 
 **Where Gremlin becomes usable:** F4.1–F4.4 give Gremlin over REST. F4.6 is the step that lets people use their
 existing Gremlin tools. F4.7 adds support for application code written with 3.x drivers.
@@ -209,14 +313,16 @@ existing Gremlin tools. F4.7 adds support for application code written with 3.x 
 - **Groovy.** No code path evaluates Gremlin text as Groovy. A test checks that `gremlin-groovy` and
   `GremlinGroovyScriptEngine` are not on the classpath.
 - **Clients (F4.6).** The Gremlin console and graph-notebook connect to the gateway and run the Dragons Gremlin
-  queries. Graph Explorer connects, shows the schema, and expands a vertex.
+  queries.
+- **Graph Explorer (F4.9).** It connects, shows the schema, and expands a vertex.
 
 ## Risks and open questions
 
 | Risk | Mitigation |
 |---|---|
-| The ANTLR runtime clash (the jar is built with ANTLR 4.9 or older, against runtime 4.13.1) | Generate the parser ourselves (F4.0). |
-| Graph Explorer and notebooks send queries outside the subset (aggregations, `project`, `coalesce`) | F4.0 records their exact queries. Answer the schema queries from the ontology; list everything else in the docs. |
+| The ANTLR runtime clash (the jar is built with ANTLR 4.9.1, against runtime 4.13.1) | **Confirmed and resolved** in F4.0: we generate the parser ourselves. |
+| Graph Explorer sends queries outside the subset | **Confirmed** in F4.0: they are fixed templates, handled in F4.9. graph-notebook sends only what the user types. |
+| A new Graph Explorer release changes its templates | Pin the supported version; the e2e check in F4.9 catches changes. Unknown queries fall through to the translator and get its normal error. |
 | Users expect full Gremlin semantics (duplicates, multi-valued properties) | The "How results differ" section goes in the user docs, and the tests compare results with Cypher. |
 | `g.V()` with no label is expensive | Allowed, with a warning in the response and the docs. F3 (profiling) shows the cost. |
 | TinkerPop 4 changes the protocol again before GA | F4.8 stays separate and waits for GA. The engine side is text-based, so it isn't affected. |

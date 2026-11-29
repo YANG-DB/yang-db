@@ -372,8 +372,13 @@ ideas below should give it up.
       Cypher is, inside an `extensions/gremlin` module. It is never evaluated as Groovy, and raw Gremlin is never
       run on `FuseUniGraph` (the controllers would silently drop plain `has()` filters). A separate
       `gremlin-gateway` speaks the Gremlin Server protocol. The old `gremlin-server` branch has nothing to reuse.
-  - [ ] F4.0 Spike: generate the parser from `Gremlin.g4` with ANTLR 4.13.1; record what the console,
-        gremlin-python, graph-notebook and Graph Explorer send; decide between the gateway and shading *(small)*
+  - [x] F4.0 Spike, done 2026-11-28 ([results](F4_GREMLIN.md#f40-spike-results-2026-11-28)):
+        - The parser generated from the 3.8.2 `Gremlin.g4` with ANTLR 4.13.1 parses all 30 Dragons queries written
+          in Gremlin.
+        - TinkerPop's `gremlin-language` jar fails on our runtime (it is built with ANTLR 4.9.1).
+        - Client requests recorded: drivers default to GraphBinary over WebSocket; graph-notebook uses GraphSON 3
+          over WebSocket and sends text only; Graph Explorer uses HTTP POST with typed GraphSON 3.
+        - Decided: a separate gateway built on `gremlin-util` 3.8, with its own Bytecode-to-text writer.
   - [ ] F4.1 `extensions/gremlin` skeleton: language `gremlin`, the generic `/fuse/query/gremlin[/run]` routes,
         syntax and unsupported-step errors with positions *(small)*
   - [ ] F4.2 Tier A translator: `V`/`hasLabel`/`has` with `P` and `TextP` predicates, `out`/`in`/`both`, edge steps,
@@ -382,10 +387,12 @@ ideas below should give it up.
   - [ ] F4.4 Tests and docs: ASG equal to the Cypher translator's; Dragons Gremlin queries in e2e with the same rows
         as Cypher; tutorial page, playground, site, OpenAPI. **Gremlin over REST is usable from here.** *(medium)*
   - [ ] F4.5 Tier B: `where`/`not`/`and`/`or`, `match()`, `order`, `project`, `range`/`skip` *(medium)*
-  - [ ] F4.6 `gremlin-gateway`: 3.x WebSocket `eval` and HTTP `/gremlin`, GraphSON 3 and GraphBinary 1; the console,
-        notebooks, G.V() and Graph Explorer verified in e2e. **Existing Gremlin tools work from here.** *(medium–large)*
+  - [ ] F4.6 `gremlin-gateway`: 3.x WebSocket `eval` and HTTP `/gremlin`, GraphBinary 1 and GraphSON 2/3; the
+        console, notebooks and `client.submit` verified in e2e. **Existing Gremlin tools work from here.** *(medium–large)*
   - [ ] F4.7 Bytecode op, for code-built traversals from 3.x drivers *(medium)*
   - [ ] F4.8 TinkerPop 4 HTTP protocol, once 4.0 is GA *(small–medium)*
+  - [ ] F4.9 AWS Graph Explorer: recognise its fixed schema, search and expansion queries and answer them from the
+        ontology and pattern queries, as typed GraphSON 3 *(medium)*
 - [ ] F5 **Indexes for vertices with very many edges**: sorted, filterable edges per vertex for hub vertices (nested
       documents, or routing per vertex as in 7.9), the counterpart of JanusGraph's vertex-centric index. *(large)*
 
