@@ -87,7 +87,6 @@
 
 
     <properties>
-        <checkstyle.skip>true</checkstyle.skip>
     </properties>
 
     <build>
@@ -107,10 +106,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-checkstyle-plugin</artifactId>
             </plugin>
         </plugins>
 

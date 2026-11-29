@@ -14,7 +14,6 @@
     <artifactId>fuse-domain-dragons-assembly</artifactId>
 
     <properties>
-        <checkstyle.skip>true</checkstyle.skip>
         <assembly>dragon</assembly>
         <!-- the assembled engine goes to <repo>/distrib, where docker/buildDocker.sh picks it up -->
         <distr.dir>${project.basedir}/../distrib</distr.dir>

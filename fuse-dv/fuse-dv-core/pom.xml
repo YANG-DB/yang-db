@@ -12,7 +12,6 @@
 
     <properties>
         <top.dir>${project.basedir}/..</top.dir>
-        <checkstyle.skip>true</checkstyle.skip>
         <build.timestamp>${maven.build.timestamp}</build.timestamp>
     </properties>
 
@@ -129,10 +128,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-checkstyle-plugin</artifactId>
             </plugin>
         </plugins>
 

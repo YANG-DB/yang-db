@@ -289,8 +289,6 @@ Test infrastructure:
 - index and mapping configurers
 - CSV and JSON data populators
 
-`es-plugins/` is a leftover directory, not a module: no profile builds it.
-
 ---
 
 ## Configuration: how the pieces are chosen at runtime

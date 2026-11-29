@@ -10,7 +10,6 @@
     <artifactId>fuse-dv</artifactId>
     <packaging>pom</packaging>
     <properties>
-        <checkstyle.skip>true</checkstyle.skip>
     </properties>
     <modules>
         <module>fuse-dv-core</module>
