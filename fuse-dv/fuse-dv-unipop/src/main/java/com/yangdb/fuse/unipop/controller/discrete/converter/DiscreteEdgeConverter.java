@@ -288,7 +288,9 @@ public class DiscreteEdgeConverter<E extends Element> implements ElementConverte
     }
 
     private Map<String, Object> createVertexProperties(GraphEdgeSchema.End endSchema, Map<String, Object> properties) {
-        Optional<GraphRedundantPropertySchema> partitionField = endSchema.getIndexPartitions().isPresent() ?
+        // a static index (e.g. an existing event index, ROADMAP F21) has no partition field
+        Optional<GraphRedundantPropertySchema> partitionField =
+                endSchema.getIndexPartitions().isPresent() && endSchema.getIndexPartitions().get().getPartitionField().isPresent() ?
                 Optional.of(new GraphRedundantPropertySchema.Impl(
                         endSchema.getIndexPartitions().get().getPartitionField().get(),
                         endSchema.getIndexPartitions().get().getPartitionField().get(),

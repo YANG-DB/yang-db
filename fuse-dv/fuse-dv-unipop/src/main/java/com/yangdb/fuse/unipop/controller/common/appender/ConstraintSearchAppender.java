@@ -38,6 +38,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
 import com.yangdb.fuse.unipop.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.process.traversal.step.filter.AndStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.filter.HasStep;
+import org.apache.tinkerpop.gremlin.process.traversal.step.util.HasContainer;
 import org.apache.tinkerpop.gremlin.structure.Element;
 import org.apache.tinkerpop.gremlin.structure.T;
 
@@ -74,11 +75,23 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
                                     .toJavaList();
 
         if (!elementConstraints.isEmpty()) {
-            List<HasStep> labelHasSteps = Stream.ofAll(new TraversalHasStepFinder(step -> step.getHasContainers().get(0).getKey().equals(T.label.getAccessor()))
+            // the schemas' own constraints replace the label conditions. Remove every T.label condition, wherever
+            // it sits: when a has-step folds the label together with other conditions (has(label).has(id)), only
+            // the label goes, and a schema that doesn't match by a type field (an event index, ROADMAP F21) doesn't
+            // get a type-field filter its documents can't satisfy.
+            List<HasStep> labelHasSteps = Stream.ofAll(new TraversalHasStepFinder(step -> Stream.ofAll(step.getHasContainers())
+                    .exists(container -> container.getKey().equals(T.label.getAccessor())))
                     .getValue(newConstraint)).toJavaList();
 
-            if (!labelHasSteps.isEmpty()) {
-                labelHasSteps.get(0).getTraversal().removeStep(labelHasSteps.get(0));
+            for (HasStep labelHasStep : labelHasSteps) {
+                List<HasContainer> labelContainers = Stream.ofAll((List<HasContainer>) labelHasStep.getHasContainers())
+                        .filter(container -> container.getKey().equals(T.label.getAccessor()))
+                        .toJavaList();
+                if (labelContainers.size() == labelHasStep.getHasContainers().size()) {
+                    labelHasStep.getTraversal().removeStep(labelHasStep);
+                } else {
+                    labelContainers.forEach(labelHasStep::removeHasContainer);
+                }
             }
 
             Traversal elementConstraintsTraversal = elementConstraints.size() > 1 ?

@@ -443,7 +443,10 @@ ideas below should give it up.
         allows any id fields and an optional direction field. F21 adds `Field` / `Event` relationships (one stored
         document, expandable from either end) and `Derived` entities (no documents of their own; read through
         aggregations).
-  - [ ] F21.0 Spike: the Flights schema built by hand over the raw sample index *(small–medium)*
+  - [x] F21.0 Spike (2026-11-29, [results](F21_EVENT_INDICES.md#f210-spike-results-2026-11-29)): Flight → Airport →
+        Flights over the unchanged sample works in unipop after four small fixes (label from the index, Q22, an
+        inverted check, a static-index partition field). Next: the schemas from mappings (F21.2–F21.3) and derived
+        entities as starting points (F21.4)
   - [ ] F21.1 Per-request ontology: fix L6 (only the assembly's ontology works) *(medium)*
   - [ ] F21.2 Index provider: `idField`, a `fields` map, and the `Field` / `Event` / `Derived` mapping kinds *(small–medium)*
   - [ ] F21.3 `Field` and `Event` relationships *(medium)*

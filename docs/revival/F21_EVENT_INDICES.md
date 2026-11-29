@@ -1,6 +1,6 @@
 # F21: Map event indices directly (design note)
 
-Status: **draft, waiting for the maintainer's go-ahead** (2026-11-28). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
+Status: **F21.0 spike done** (2026-11-29, [results below](#f210-spike-results-2026-11-29)); next is F21.1. Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
 Step IDs are `F21.0`–`F21.7`.
 
 ## Goal
@@ -143,9 +143,58 @@ The ids of a derived entity are the field values themselves (`SYD`, `OpenSearch-
 - Loaded data with today's `entityA` / `entityB` layout keeps its own mapping kind. Event mappings are additive.
 - Writes (F6) aren't affected. Event indices stay read-only to YANG-DB.
 
+## F21.0 spike results (2026-11-29)
+
+Test: [`FlightsEventIndexTraversalTest`](../../fuse-dv/fuse-dv-unipop/src/test/java/com/yangdb/fuse/unipop/controller/discrete/FlightsEventIndexTraversalTest.java),
+7 tests.
+
+**What was tested.** 200 documents of the Dashboards flight sample, indexed **exactly as they ship**: one document
+per flight, airports inline, no `type` field and no `entityA`/`entityB`/`direction`. A hand-built schema defines:
+- `Flight` as one vertex per document;
+- `DepartsFrom` and `ArrivesAt` as relationships stored once in the flight document. End A is `_id`, end B is the
+  `OriginAirportID` / `DestAirportID` field, and `Application {endA, endB}` registers each schema for both
+  directions;
+- `Airport` with no documents of its own. Its `city` and `country` are redundant properties read from the flight's
+  side fields.
+
+Expected values are computed from the fixture.
+
+**What works after four small engine fixes:**
+- **flights by id**, with the conditions in either order;
+- **flight to airport**, read from the document without a search;
+- **airport to its departing flights**, one search on `OriginAirportID`;
+- **two hops**, the connections at a flight's destination.
+
+**What was already there.** `GraphEdgeSchema.Application` registers one schema from both ends, with the ends
+swapped and the direction reversed. That is section 2's "one document, expandable from either end", already
+implemented in unipop. `DiscreteTraversalTest` already used it for documents stored once (`FireSingular`) and for a
+relationship read from an entity's own field (`hasCoin`).
+
+**What broke, and was fixed:**
+
+| # | Where | Problem | Fix |
+|---|---|---|---|
+| 1 | `DiscreteVertexConverter` | A document's label comes only from a `type` field matched against each schema's `has(T.label, …)` constraint. A schema matched any other way (here, `exists(FlightNum)`) crashed the converter (`get(0) on Nil`). | Schemas without a label constraint are skipped in that map. A document with no known type takes the label of the only vertex schema that maps to its index. |
+| 2 | `ConstraintSearchAppender` | The schema constraint replaced the label condition only when the label was the *first* condition of a has-step. `has(label).has(id)` folds into one step and lost the id filter (Q22), while `has(id).has(label)` kept a label filter translated to a `type` term the documents can't match. | Every `T.label` condition is removed wherever it sits, because the schema constraints replace it. Type-field schemas still enforce the label through their own `has(T.label, …)` constraint. |
+| 3 | `EdgeSourceRoutingSearchAppender` | Inverted check: it returned early when the other end *had* a vertex schema, and called `get(0)` on an empty list when it had none. The code was dead for Dragons and crashed for a derived end like `Airport`. | The check is the right way round. |
+| 4 | `DiscreteEdgeConverter.createVertexProperties` | `getPartitionField().get()` on any index partitions. A static index has no partition field, and the exception was swallowed, so Airport → Flights returned nothing. | Only partitions that have a partition field are used. |
+
+The existing unipop suite (170 tests, including `DiscreteTraversalTest`) passes with the four fixes.
+
+**Not covered by the spike:**
+- **The planner path.** Cypher through the ASG and the planner needs these schemas to come from an index-provider
+  mapping, which is F21.2–F21.3. `GraphElementSchemaProviderJsonFactory` only generates `entityA` / `entityB`
+  schemas today.
+- **Starting a traversal at a derived entity**, for example `MATCH (a:Airport {id:'FRA'})`. That needs the vertex
+  controller from section 3 (F21.4). In the spike, airports are reached through a flight.
+- **Airport properties by id**, also F21.4. Today they come from the edge document's side fields only.
+
+**Effect on the plan:** F21.3 is smaller than estimated. Its edge machinery exists, and the work is generating the
+schemas. F21.4, derived entities as starting points, is now the largest piece.
+
 ## Steps
 
-- [ ] **F21.0 Spike** *(small–medium)*. Build the Flights schema by hand in a test: the two per-direction
+- [x] **F21.0 Spike** *(small–medium)*, done 2026-11-29; results above. Build the Flights schema by hand in a test: the two per-direction
   `GraphEdgeSchema`s with no `DirectionSchema`, plus the existing controllers. Load the sample file into a test
   index, unchanged, and run:
   - expanding from a flight to its origin (OUT);
