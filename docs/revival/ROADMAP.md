@@ -330,7 +330,7 @@ Follow-ups (open):
       `archive/master-2019`.
 - [ ] Review the 2017–2022 branches with work that isn't on `main` (keep, tag or delete): `develop`, `sql_support`,
       `develop-es7_4_2-support`, `pgql-lang`, `query-resource-monitor`, `materialize`, `common-tasks`, `graphql`,
-      `gremlin-server`, `elastic-7.3.0`, `version_0.5_release`, `Jan-2020-RC2-fix_April_2020`, `metrics-report`,
+      `gremlin-server` (reviewed for F4: nothing to keep), `elastic-7.3.0`, `version_0.5_release`, `Jan-2020-RC2-fix_April_2020`, `metrics-report`,
       `newStructure`, and the `feature/*` branches. Recent release branches (`release/0.8.x`, `release/0.9.x`,
       `release-0.9.1`) stay
 
@@ -367,8 +367,25 @@ ideas below should give it up.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
 - [ ] F4 **Gremlin front-end**, read-only first: the most-used graph language, and the way into JanusGraph's tools
-      (Gremlin console, G.V(), graph-notebook). The engine already runs on TinkerPop (unipop); review the old
-      `gremlin-server` branch (Phase 8) first. *(medium–large)*
+      (Gremlin console, G.V(), graph-notebook, AWS Graph Explorer). *(medium–large)* **Plan:
+      [F4_GREMLIN.md](F4_GREMLIN.md)** (design note, 2026-11-28). Gremlin text is translated into the ASG, as
+      Cypher is, inside an `extensions/gremlin` module. It is never evaluated as Groovy, and raw Gremlin is never
+      run on `FuseUniGraph` (the controllers would silently drop plain `has()` filters). A separate
+      `gremlin-gateway` speaks the Gremlin Server protocol. The old `gremlin-server` branch has nothing to reuse.
+  - [ ] F4.0 Spike: generate the parser from `Gremlin.g4` with ANTLR 4.13.1; record what the console,
+        gremlin-python, graph-notebook and Graph Explorer send; decide between the gateway and shading *(small)*
+  - [ ] F4.1 `extensions/gremlin` skeleton: language `gremlin`, the generic `/fuse/query/gremlin[/run]` routes,
+        syntax and unsupported-step errors with positions *(small)*
+  - [ ] F4.2 Tier A translator: `V`/`hasLabel`/`has` with `P` and `TextP` predicates, `out`/`in`/`both`, edge steps,
+        `as`/`select`/`values`/`valueMap`, `path`/`count`/`limit`/`dedup` *(medium)*
+  - [ ] F4.3 `gremlin` cursor: results shaped as values, elements, maps, paths or counts *(small–medium)*
+  - [ ] F4.4 Tests and docs: ASG equal to the Cypher translator's; Dragons Gremlin queries in e2e with the same rows
+        as Cypher; tutorial page, playground, site, OpenAPI. **Gremlin over REST is usable from here.** *(medium)*
+  - [ ] F4.5 Tier B: `where`/`not`/`and`/`or`, `match()`, `order`, `project`, `range`/`skip` *(medium)*
+  - [ ] F4.6 `gremlin-gateway`: 3.x WebSocket `eval` and HTTP `/gremlin`, GraphSON 3 and GraphBinary 1; the console,
+        notebooks, G.V() and Graph Explorer verified in e2e. **Existing Gremlin tools work from here.** *(medium–large)*
+  - [ ] F4.7 Bytecode op, for code-built traversals from 3.x drivers *(medium)*
+  - [ ] F4.8 TinkerPop 4 HTTP protocol, once 4.0 is GA *(small–medium)*
 - [ ] F5 **Indexes for vertices with very many edges**: sorted, filterable edges per vertex for hub vertices (nested
       documents, or routing per vertex as in 7.9), the counterpart of JanusGraph's vertex-centric index. *(large)*
 
