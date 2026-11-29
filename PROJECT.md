@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-**Project site:** [yang-db.github.io/yang-db](https://yang-db.github.io/yang-db/): an interactive query explorer, the architecture, notes for Amazon OpenSearch Service users and a quickstart.
+**Project site:** [yang-db.github.io/yang-db](https://yang-db.github.io/yang-db/): an interactive query explorer, the architecture, notes for Amazon OpenSearch Service users and a quickstart. Which release runs on which OpenSearch and Java, and what each can do: [releases and compatibility](https://yang-db.github.io/yang-db/releases.html).
 
 **YetAnotherNonNativeGraph-DB** — a graph query engine that adds an ontology-driven property-graph layer on top of
 [OpenSearch](https://opensearch.org/) indices. Model your domain as entities and relationships, map them onto
@@ -20,6 +20,9 @@ graph database.
 - **Cost-based planning** — queries are compiled into an execution plan using index statistics, then translated
   into TinkerPop graph traversals executed against OpenSearch.
 - **REST API with Swagger UI**, paged cursors, and query-result projections.
+- **Saved results** — a long query can save its results in OpenSearch, then be read back page by page and
+  aggregated later without running again (0.10.1 on OpenSearch 2.19; 0.12.0 on 3.x). See the
+  [long-running queries tutorial](docs/tutorial/sample/dragons/long-running-queries.md).
 
 > **Status (2026):** the project is being revived after a few quiet years. `main` builds against
 > OpenSearch **3.10.1** (JDK 21). The latest release is
@@ -125,6 +128,8 @@ Each module's purpose and key classes, and the path of a query through them, are
 - Older component notes: [Architecture](docs/info/components/architecture.md) · [Ontology](docs/info/components/ontology.md) ·
   [Query language](docs/info/components/query_language.md) · [Execution planner](docs/info/components/execution_planner.md)
 - [REST API](docs/info/api.md)
+- **[Long-running queries](docs/tutorial/sample/dragons/long-running-queries.md)**: run once, keep the results in OpenSearch, page and aggregate them
+- **[Releases and compatibility](https://yang-db.github.io/yang-db/releases.html)**: OpenSearch, Java, Docker images and features by release
 - **[Benchmark](docs/benchmark.md)**: latency and OpenSearch work per query, compared across releases and OpenSearch versions
 - [Revival roadmap](docs/revival/ROADMAP.md) · [Known issues](docs/revival/KNOWN_ISSUES.md) ·
   [Live status](docs/revival/STATUS.md)

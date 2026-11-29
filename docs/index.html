@@ -343,6 +343,7 @@ footer a{color:var(--text-2)}
       <a href="#compare">Compare</a>
       <a href="#quickstart">Quickstart</a>
       <a href="#learn">Docs</a>
+      <a href="releases.html">Releases</a>
     </nav>
     <div class="nav-actions">
       <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">
@@ -427,7 +428,7 @@ footer a{color:var(--text-2)}
       <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg></div><h4>Four front-ends</h4><p>Cypher is the main language. GraphQL queries a schema generated from the ontology, SPARQL handles <code>SELECT</code> over triples, and V1 is the native JSON format with a published spec.</p></div>
       <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 20h18M6 16V9M11 16V5M16 16v-4M21 16v-8"/></svg></div><h4>Cost-based planner</h4><p>Counts from the indices decide where a pattern starts and which way it is walked, so the selective end goes first.</p></div>
       <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><h4>Five physical layouts</h4><p>Static, time-partitioned, unified, nested and redundant: each type maps to the index layout it already has. A filter on the partition field skips partitions that can't match.</p></div>
-      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div><h4>Paged cursors</h4><p>Results come back as paths, a graph or projections, page by page. Opt in to a Point in Time per cursor and every page reads the same snapshot.</p></div>
+      <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div><h4>Paged cursors, saved results</h4><p>Results come back as paths, a graph or projections, page by page, with an opt-in Point in Time snapshot. A long query can also save its results in OpenSearch once, then be paged and aggregated later, with no second store.</p></div>
       <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2"/></svg></div><h4>REST + OpenAPI 3.1</h4><p>Every operation is a REST call, with a Swagger UI. The Dragons playground loads the sample data and runs each tutorial query from a list.</p></div>
       <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div><h4>Explain everything</h4><p>Each query exposes its parsed V1 form, its abstract syntax graph and the plan the engine chose, as REST resources you can inspect or visualize.</p></div>
       <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div><h4>Pluggable</h4><p>Query languages and service modules are extensions. GraphQL itself ships as a plugin, built on the same contract you would use for your own.</p></div>
@@ -648,6 +649,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       <tr><td>2.19</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1">0.10.1</a></td><td>11</td><td><code>ghcr.io/yang-db/yang.db:0.10.1</code></td></tr>
       <tr><td>1.3</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0">0.8.0</a></td><td>11</td><td>distribution only</td></tr>
     </tbody></table></div>
+    <p class="small reveal" style="margin-top:12px">What each release supports, by OpenSearch, Java and feature: <a href="releases.html">releases and compatibility</a>.</p>
   </div>
 </section>
 
@@ -667,6 +669,10 @@ curl http://localhost:8888/fuse/health</pre></div>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/api.md"><span class="k">Reference</span><h4>REST API</h4><p>Catalog, query, cursor, page and load endpoints.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/benchmark.md"><span class="k">Performance</span><h4>Benchmark</h4><p>Latency and OpenSearch work per query, by release.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md"><span class="k">Honesty</span><h4>Known issues</h4><p>What doesn't work yet, with IDs and causes.</p></a>
+      <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/long-running-queries.md"><span class="k">Tutorial</span><h4>Long-running queries</h4><p>Run an expensive query once, keep its results in OpenSearch, page and aggregate them later.</p></a>
+      <a class="reveal" href="releases.html"><span class="k">Releases</span><h4>Compatibility matrix</h4><p>OpenSearch, Java, Docker images and features, release by release.</p></a>
+      <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/projection-and-count.md"><span class="k">Reference</span><h4>Projection &amp; count cursors</h4><p>Save results, read them back with <code>search_after</code>, aggregate per tag.</p></a>
+      <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F21_EVENT_INDICES.md"><span class="k">Design</span><h4>Event indices as a graph</h4><p>The plan for querying flight, log and trace indices in place.</p></a>
     </div>
   </div>
 </section>
@@ -688,8 +694,11 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Speed work</b>: plain searches, growing bulks, less engine CPU (0.10)</li>
         <li><b>Consistent cursors</b> with Point in Time, opt in (0.10)</li>
         <li><b>V1 spec</b> published with a JSON Schema (0.10)</li>
+        <li><b>Saved results</b>: read back page by page and aggregate (0.10.1; 0.12 on 3.x)</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
+        <li><b>F21</b> Query existing event indices in place (flights, logs, traces): one index holding nodes and edges</li>
+        <li><b>F4</b> Gremlin: a parser spike is done; REST first, then the Gremlin Server protocol</li>
         <li><b>Large loads</b>: big CSV files sent in pieces, not one bulk request</li>
         <li><b>Cypher <code>RETURN</code> projection</b>: return only what's asked for</li>
         <li><b>Parallel branches</b> for <code>OR</code> queries, on virtual threads</li>
@@ -698,7 +707,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>F1</b> Authentication, and SigV4 / basic auth to OpenSearch</li>
         <li><b>F2</b> Variable-length paths and <code>shortestPath()</code></li>
         <li><b>F3</b> Per-query profiling with <code>?profile=true</code></li>
-        <li><b>F4</b> A Gremlin front-end</li>
+        <li><b>F22</b> Saved results: lifecycle, and graph queries over them</li>
         <li><b>F12</b> A Python SDK from the OpenAPI spec</li>
         <li><b>F13</b> Graph exploration in OpenSearch Dashboards</li>
       </ul></div>
