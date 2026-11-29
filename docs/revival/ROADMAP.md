@@ -178,7 +178,7 @@ Every open issue in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) fixed, each with a test t
 M1, M2, P2, Q11, Q13, plus T3 (a test suite that wiped a running OpenSearch). Four agents in parallel; handoff files
 `agents/bugfix2-*.md`.
 
-## Phase 6 — OpenSearch 3.x (JDK 21, Lucene 10)
+## Phase 6 — OpenSearch 3.x (JDK 21, Lucene 10) ✅ (released as **[v0.11.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.11.0)**, 2026-11-28)
 Target: OpenSearch **3.10.1** (latest, 2026-11-28). Its REST client is compiled for Java 21, so the engine must run on
 JDK 21 first. Stages, per [OPENSEARCH_UPGRADE.md](OPENSEARCH_UPGRADE.md#phase-6--opensearch-3x-after-phase-5-ships):
 - [x] 6.0 **JDK 21** (2026-11-28), still on OpenSearch 2.19: build, all 1,358 tests and the engine run on JDK 21 (byte-buddy
@@ -190,7 +190,9 @@ JDK 21 first. Stages, per [OPENSEARCH_UPGRADE.md](OPENSEARCH_UPGRADE.md#phase-6-
       byte-for-byte identical, the rest in another order (Q9: another of the parallel edges). CI is JDK 21 only
 - [x] 6.3 in-place upgrade rehearsal: data from 0.10.0 on 2.19 opened by 3.10.1, same results (2026-11-28: all 31
       responses byte-for-byte identical, no reload; [os3-census.md §4](os3-census.md#4-63-in-place-upgrade-rehearsal-2026-11-28))
-- [ ] 6.4 verify (e2e, benchmark against 0.10.0) and release
+- [x] 6.4 released as **v0.11.0** (2026-11-28): branch `release/0.11.x`, CI green on it (Build & test, Docker e2e);
+      image `ghcr.io/yang-db/yang.db:0.11.0` = `latest` (amd64, arm64). Benchmark at scale 1 equal to 2.19.7 (724 ops);
+      the scale-10 comparison with 0.10.0 was not re-run. 2.19 stays on `release/0.10.x` (patch releases); `main` is 3.x
 - [x] 6.5 PIT mode on 3.x: the `_id` sort works on a default 3.10.1 cluster (bench, e2e and `PointInTimeConsistencyIT`; 0 PITs left open)
 - [ ] **Point in Time per cursor**: moved to Phase 7 as **7.8** (it runs on 2.19 already; 3.x keeps the same API).
 
