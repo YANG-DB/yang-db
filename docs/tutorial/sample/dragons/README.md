@@ -13,6 +13,7 @@ each step links to a detailed page.
 | 2 | Load the Dragons ontology and data | [create-ontology.md](create-ontology.md), [load-data.md](load-data.md) |
 | 3 | Ask graph questions in Cypher | [query-the-data.md](query-the-data.md), [queries/Queries.md](queries/Queries.md) |
 | 4 | Count and materialize results with cursors | [projection-and-count.md](projection-and-count.md) |
+| 5 | Run a long query once, keep its results in the engine | [long-running-queries.md](long-running-queries.md) |
 
 ---
 
