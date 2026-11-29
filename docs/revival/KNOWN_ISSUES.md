@@ -139,6 +139,15 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
+### Q21 — 0.11: queries that return few rows take 7–50 ms longer than on 0.10 · open
+Found by the scale-10 benchmark of 0.11.0 (OpenSearch 3.10.1, Java 21) against 0.10.0 (OpenSearch 2.19.7, Java 11),
+2026-11-29: QF 36 → 87 ms, R9 57 → 97 ms, R8 15 → 32 ms, R7 6 → 13 ms (p50; p95 moves the same way), with the same
+rows and exactly the same OpenSearch operations. Large queries are within run-to-run variation. So the time is spent
+in the engine or its client. Candidates: Java 21 against 11, and the REST client on HttpClient 5. At scale 1, the same
+code on Java 21 measured 1,104 ms on 2.19.7 and 1,108 ms on 3.10.1, which points at Java or the image rather than
+OpenSearch. Next step: run 0.11.0's code on Java 21 against 0.10.0 on Java 21 (the 6.0 build) at scale 10.
+Results: [benchmark.md](../benchmark.md#0110-against-0100).
+
 ### Q20 — V1: a cycle crashes instead of being reported · open
 A query whose `next` points back to an element on its path (`A -Know-> B -Know-> A`, by eNum) never reaches
 `AsgCycleValidatorStrategy`: `/run` answers `failed building the cursor request forwardPaths:

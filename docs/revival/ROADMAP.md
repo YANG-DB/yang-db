@@ -192,7 +192,8 @@ JDK 21 first. Stages, per [OPENSEARCH_UPGRADE.md](OPENSEARCH_UPGRADE.md#phase-6-
       responses byte-for-byte identical, no reload; [os3-census.md §4](os3-census.md#4-63-in-place-upgrade-rehearsal-2026-11-28))
 - [x] 6.4 released as **v0.11.0** (2026-11-28): branch `release/0.11.x`, CI green on it (Build & test, Docker e2e);
       image `ghcr.io/yang-db/yang.db:0.11.0` = `latest` (amd64, arm64). Benchmark at scale 1 equal to 2.19.7 (724 ops);
-      the scale-10 comparison with 0.10.0 was not re-run. 2.19 stays on `release/0.10.x` (patch releases); `main` is 3.x
+      scale 10 against 0.10.0 (2026-11-29): same rows, same 1,374 OpenSearch operations, latency +5.7%;
+      queries returning few rows take 7–50 ms longer (Q21). 2.19 stays on `release/0.10.x` (patch releases); `main` is 3.x
 - [x] 6.5 PIT mode on 3.x: the `_id` sort works on a default 3.10.1 cluster (bench, e2e and `PointInTimeConsistencyIT`; 0 PITs left open)
 - [ ] **Point in Time per cursor**: moved to Phase 7 as **7.8** (it runs on 2.19 already; 3.x keeps the same API).
 

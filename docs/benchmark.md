@@ -367,6 +367,16 @@ OpenSearch operations 3,543 → **1,374 (−61%)**, scroll operations 969 → 84
 **7,316 ms (−12%)**, the same rows for all 31 queries. Per query: [the 0.10.0 release notes](releases/v0.10.0.md#performance);
 raw results: `benchmark-results/0.10.0-vs-0.9.1-*.json`.
 
+## 0.11.0 against 0.10.0
+
+The OpenSearch 3.x release against the previous one (2026-11-29; scale 10, fresh clusters; 0.10.0 on OpenSearch 2.19.7
+and Java 11, 0.11.0 on 3.10.1 and Java 21): OpenSearch operations **1,374 → 1,374**, the same for every query, and the
+same rows for all 31 queries. Sum of p50 latencies 9,310 → 9,840 ms (+5.7%). Most queries are within run-to-run
+variation, but queries returning few rows take 7–50 ms longer (QF 36 → 87 ms, R9 57 → 97 ms, R8 15 → 32 ms), in the
+engine or its client; the cause isn't known yet. Per query: [the 0.11.0 release notes](releases/v0.11.0.md#against-0100-at-10-times-the-tutorial-data);
+raw results: `benchmark-results/0.11.0-vs-0.10.0-*.json`. (0.10.0 measured 7,316 ms in its own release run; compare
+latencies within one run only: they move between sessions on the same machine.)
+
 ## Rerun it
 
 ```bash
