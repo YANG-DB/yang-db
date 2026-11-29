@@ -1,8 +1,8 @@
 > **Start here:** the [architecture tutorial](../../../docs/tutorial/architecture/README.md) explains every module and follows one query through all its translations, using the current code. This page is older background material.
 
 
-> Status: this page describes the statistics (histogram) based cost estimators (`estimation/pattern/**` in fuse-dv-epb,
-> fed by the offline fuse-dv-stat tool). They exist but the shipped Dragons configuration does not use them: it uses
+> Status: this page describes the statistics (histogram) based cost estimators (`estimation/pattern/**` in [fuse-dv-epb](../../../fuse-dv/fuse-dv-epb/README.md),
+> fed by the offline [fuse-dv-stat](../../../fuse-dv/fuse-dv-stat/README.md) tool). They exist but the shipped Dragons configuration does not use them: it uses
 > `CountCostEstimator` (count queries against OpenSearch) with `NoStatsProvider`.
 
 ## Cost Estimator

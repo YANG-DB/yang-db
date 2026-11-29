@@ -19,7 +19,8 @@ Please note we have a code of conduct, please follow it in all your interactions
 
 ## Before you change engine code
 Read the [architecture tutorial](docs/tutorial/architecture/README.md). It describes every module and follows a query
-through the whole pipeline, with the classes to read for each stage.
+through the whole pipeline, with the classes to read for each stage. Then read the `README.md` in the folder of the
+module you are changing: its responsibilities, where it fits, its packages, and how to build and test it on its own.
 
 ## Writing an extension
 
@@ -28,7 +29,7 @@ without touching the application config.
 
 ### The SPI
 
-Depend on `com.yangdb:fuse-extension-api` (plus `fuse-service` if your routes reuse its controllers). It holds:
+Depend on `com.yangdb:fuse-extension-api` ([README](fuse-extension-api/README.md)) (plus `fuse-service` if your routes reuse its controllers). It holds:
 
 | Type | Package | Role |
 |---|---|---|
@@ -68,7 +69,7 @@ language is then available through the generic routes:
 The name is matched exactly first, then ignoring case. An unknown name gets a 404 that lists the available languages.
 The built-in languages are registered the same way under `cypher` and `sparql` (`CreateQueryRequestMetadata.TYPE_*`;
 `sparql` also answers to its old name, `sparkQL`);
-their original URLs (`/fuse/query/cypher/run` etc.) still work. `graphQL` is an extension (`extensions/graphql`) and
+their original URLs (`/fuse/query/cypher/run` etc.) still work. `graphQL` is an extension ([`extensions/graphql`](extensions/graphql/README.md)) and
 registers the same way. Registering a name twice fails at startup.
 
 ### Adding routes

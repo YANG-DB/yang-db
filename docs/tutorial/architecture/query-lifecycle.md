@@ -69,6 +69,9 @@ Other languages use the same pipeline. `QueryLanguageRoutesRegistrar` exposes ev
 
 ## Stage 1: Cypher text → ASG (fuse-asg)
 
+Modules: [fuse-asg](../../../fuse-asg/README.md)
+
+
 The language name `cypher` selects a transformer from the `QueryLanguages` map. `AsgCypherModule` registered
 `AsgCypherTransformer` there, and that class calls **`CypherTranslator`**:
 
@@ -104,6 +107,9 @@ to get the first page in the same response). V1 queries become ASGs through `Que
 (fuse-core) and then join the pipeline at stage 2.
 
 ## Stage 2: rewrite and validate (fuse-asg, fuse-dv-asg)
+
+Modules: [fuse-asg](../../../fuse-asg/README.md) · [fuse-dv-asg](../../../fuse-dv/fuse-dv-asg/README.md)
+
 
 **Rewrite.** `AsgQueryTransformer` applies the strategies listed by `M2AsgStrategyRegistrar` in order, changing the
 tree in place. The ones that matter for this query:
@@ -147,6 +153,9 @@ targets `name.keyword` (it's a `SchematicEProp` now), which you'll see in the tr
 
 ## Stage 3: plan (fuse-dv-epb)
 
+Modules: [fuse-dv-epb](../../../fuse-dv/fuse-dv-epb/README.md)
+
+
 The ASG says *what* to match. The **plan** says *in which order* to fetch it: which entity to start from, and which
 way to walk each relationship. The order matters a lot. Starting from one person and walking out to their dragons
 fetches a handful of documents; starting from all 1,000 dragons and walking back would fetch thousands.
@@ -176,6 +185,9 @@ Start at the filtered Person (cost 1: one match), walk `Own` outwards, and end a
 because it inherits the cost of its two-operation prefix.
 
 ## Stage 4: plan → Gremlin traversal (fuse-dv-gta)
+
+Modules: [fuse-dv-gta](../../../fuse-dv/fuse-dv-gta/README.md)
+
 
 When the cursor is created, `StandardCursorDriver` asks `M1PlanTraversalTranslator` to translate the plan. The
 translator folds each plan operation into a TinkerPop `GraphTraversal`, one strategy per operation type:
@@ -209,6 +221,9 @@ The `has` steps have been folded into the steps that use them.
 Nothing has run yet: the traversal is lazy.
 
 ## Stage 5: execute on OpenSearch (fuse-dv-unipop, unipop-core, fuse-opensearch-client)
+
+Modules: [fuse-dv-unipop](../../../fuse-dv/fuse-dv-unipop/README.md) · [unipop-core](../../../unipop-core/README.md) · [fuse-opensearch-client](../../../fuse-opensearch-client/README.md)
+
 
 The first page request (`StandardPageDriver` → the cursor's `getNextResults`) pulls results through the traversal.
 Each unipop step becomes one OpenSearch search:
@@ -300,6 +315,9 @@ Index templates and indices are created by `GET /fuse/load/ontology/Dragons/init
 package.
 
 ## Stage 6: assemble the answer (fuse-dv-core, fuse-service)
+
+Modules: [fuse-dv-core](../../../fuse-dv/fuse-dv-core/README.md) · [fuse-service](../../../fuse-service/README.md)
+
 
 `ForwardOnlyPathsTraversalCursor`, the default `forwardPaths` cursor, takes up to `pageSize` Gremlin paths from the
 traversal. For each path it:
