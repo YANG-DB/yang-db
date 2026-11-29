@@ -113,6 +113,7 @@ public class ProjectionAssignment {
     private String queryId;
     private String cursorId;
     private long timestamp;
+    private Long rowId;
 
     public ProjectionAssignment(long id,String queryId,String cursorId,long timestamp) {
         this.id = id;
@@ -154,5 +155,15 @@ public class ProjectionAssignment {
 
     public String getCursorId() {
         return cursorId;
+    }
+
+    /** the row's sequence number within its query, or null if not numbered */
+    public Long getRowId() {
+        return rowId;
+    }
+
+    public ProjectionAssignment withRowId(long rowId) {
+        this.rowId = rowId;
+        return this;
     }
 }

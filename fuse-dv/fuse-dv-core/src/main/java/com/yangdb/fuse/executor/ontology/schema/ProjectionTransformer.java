@@ -40,6 +40,7 @@ import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.Relationship;
 
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,11 +60,26 @@ import static com.yangdb.fuse.model.GlobalConstants.TYPE;
 public class ProjectionTransformer implements DataTransformer<DataTransformerContext<List<ProjectionAssignment>>, AssignmentsQueryResult<Entity, Relationship>> {
     private static ObjectMapper mapper = new ObjectMapper();
     private final Ontology.Accessor accessor;
+    private final AtomicLong nextRow;
     private static HashFunction hashFunction = Hashing.murmur3_128();
 
 
     public ProjectionTransformer(Ontology.Accessor accessor) {
+        this(accessor, 0);
+    }
+
+    /**
+     * @param firstRow the rowId of the first row this transformer numbers: rows are numbered consecutively across
+     *                 calls to {@link #transform}, so the rows of one query get 0, 1, 2, ... in result order
+     */
+    public ProjectionTransformer(Ontology.Accessor accessor, long firstRow) {
         this.accessor = accessor;
+        this.nextRow = new AtomicLong(firstRow);
+    }
+
+    /** the rowId the next transformed row will get */
+    public long nextRow() {
+        return nextRow.get();
     }
 
     @Override
@@ -87,6 +103,9 @@ public class ProjectionTransformer implements DataTransformer<DataTransformerCon
         rootEntity.put(GlobalConstants.ProjectionConfigs.QUERY_ID, row.getQueryId());
         rootEntity.put(GlobalConstants.ProjectionConfigs.CURSOR_ID, row.getCursorId());
         rootEntity.put(GlobalConstants.ProjectionConfigs.EXECUTION_TIME, row.getTimestamp());
+        if (row.getRowId() != null) {
+            rootEntity.put(GlobalConstants.ProjectionConfigs.ROW_ID, row.getRowId());
+        }
         row.getNodes().forEach(node -> translate(rootEntity, node));
 
         return new DocumentBuilder(rootEntity, String.valueOf(row.getId()), row.getType(), Optional.empty());
@@ -139,7 +158,8 @@ public class ProjectionTransformer implements DataTransformer<DataTransformerCon
 
     private ProjectionAssignment buildAssignment(String queryId, String cursorId, long timestamp, Assignment<Entity, Relationship> assignment) {
         HashCode hashCode = hashFunction.hashBytes((queryId + cursorId + assignment.toString()).getBytes());
-        ProjectionAssignment projection = new ProjectionAssignment(hashCode.asLong(), queryId, cursorId, timestamp);
+        ProjectionAssignment projection = new ProjectionAssignment(hashCode.asLong(), queryId, cursorId, timestamp)
+                .withRowId(nextRow.getAndIncrement());
         projection.withAll(assignment.getEntities().stream().map(a -> translate(a, assignment)).collect(Collectors.toList()));
         return projection;
     }

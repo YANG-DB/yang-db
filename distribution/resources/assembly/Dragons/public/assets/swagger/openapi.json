@@ -3141,6 +3141,61 @@
         }
       }
     },
+    "/query/{queryId}/projection": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Read back a query's saved (projected) results",
+        "description": "Returns the rows a query saved with `cursorType=projection`, in result order, from the `projection` index. Rows are numbered from 0 (`rowId`). Paging uses `search_after` on the row number, so it needs no server-side state, costs the same at any depth and works after the query itself has expired. Pass the previous page's `next` as `after` to read on, or `page` to jump to a page. The response holds `total` (rows saved), `returned`, `next` (absent after the last row) and `results` (the rows, as in a cursor page).",
+        "parameters": [
+          {
+            "name": "queryId",
+            "in": "path",
+            "description": "query ID.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "rows per page, 1-10000 (default 100).",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "return the rows after this row number: the `next` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "1-based page number to jump to (used when `after` is absent).",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns <code>200</code> with the page; <code>total</code> is 0 when nothing was saved for the query."
+          },
+          "400": {
+            "description": "Page size or page out of range, or results saved before row numbering (run the query again)."
+          }
+        }
+      }
+    },
     "/sparql/ontology/{id}": {
       "post": {
         "tags": [

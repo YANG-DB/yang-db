@@ -507,6 +507,7 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
         exp.mapping.props.put("queryId", "keyword");
         exp.mapping.props.put("cursorId", "keyword");
         exp.mapping.props.put("timestamp", "date");
+        exp.mapping.props.put("rowId", "long");
         for (Entity entity : provider.getEntities()) {
             Obj e = new Obj("nested");
             e.props.putAll(fields(acc, acc.entity$(entity.getType())));
