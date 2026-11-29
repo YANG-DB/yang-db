@@ -18,7 +18,6 @@
 
     <properties>
         <top.dir>${project.basedir}/..</top.dir>
-        <checkstyle.skip>true</checkstyle.skip>
     </properties>
 
     <dependencies>
