@@ -14,12 +14,12 @@ This is the quickstart for YANG-DB: it runs the Dragons sample graph on top of O
 Each release from 0.9.1 on publishes `ghcr.io/yang-db/yang.db:<version>` (linux/amd64 and linux/arm64; `latest` is
 the latest release). Run it without building anything:
 ```bash
-OS_VERSION=2.19.7 OSD_VERSION=2.19.7 YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.10.0 docker compose -f docker-compose-os.yml up -d
+OS_VERSION=2.19.7 OSD_VERSION=2.19.7 YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.10.1 docker compose -f docker-compose-os.yml up -d
 ```
 The `yangdb/yang.db` images on Docker Hub are from 2020 (Elasticsearch era) and are not updated.
 
 The OpenSearch version is set by `OS_VERSION` in [.env](.env) and must match `<opensearch.version>` in the root `pom.xml`;
-`OSD_VERSION` sets Dashboards. Released images run on the OpenSearch they were built for: 0.10.0 on 2.19.7 (as above).
+`OSD_VERSION` sets Dashboards. Released images run on the OpenSearch they were built for: 0.10.1 on 2.19.7 (as above).
 
 ## Building
 From this `docker/` folder run:

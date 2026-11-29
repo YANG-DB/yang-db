@@ -451,7 +451,7 @@ ideas below should give it up.
   - [ ] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
   - [ ] F21.6 Traces (S2) *(medium)*
   - [ ] F21.7 Docs: "Map your existing indices" *(small)*
-- [ ] F22 **Materialized query results**: save a query's results in OpenSearch, then read them back, page through them
+- [ ] F22 **Materialized query results** (F22.1–F22.2 released for OpenSearch 2.19 in **[v0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1)**, 2026-11-29; on main for 0.12.0): save a query's results in OpenSearch, then read them back, page through them
       and aggregate over them without running the query again. The write side exists already: the `projection`
       cursor (`IndexProjectionCursor`, [projection-and-count.md](../tutorial/sample/dragons/projection-and-count.md)).
       - **Checked 2026-11-28:** `cursorType=projection` writes one document per result row into the `projection`
