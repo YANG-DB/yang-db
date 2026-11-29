@@ -157,6 +157,100 @@ def expectations(os_url):
     return exp
 
 
+def projection_check(fuse, os_url):
+    """The projection cursor (projection-and-count.md) writes one document per result row into the `projection`
+    index, tagged with the query id, with the row's entities nested by type and each relationship nested under its
+    source entity. Checks the count and the shape against the same query run normally. Returns 0 or 1."""
+    q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *"
+    rows = run(fuse, q)
+    proj = run(fuse, q, "projection")
+    if rows.get("error") or proj.get("error"):
+        print(f"  FAIL  projection    {rows.get('error') or proj.get('error')}")
+        return 1
+    qid = (proj["raw"].get("data") or {}).get("resourceId")
+    term = {"query": {"term": {"queryId": qid}}}
+    http("POST", f"{os_url}/projection/_refresh")
+    stored = http("POST", f"{os_url}/projection/_count", term)["count"]
+    hit = http("POST", f"{os_url}/projection/_search?size=1", term)["hits"]["hits"]
+    doc = hit[0]["_source"] if hit else {}
+    tags = sorted(p.get("tag") for p in doc.get("Person", []))
+    knows = [k for p in doc.get("Person", []) for k in p.get("Know", [])]
+    shape = tags == ["p1", "p2"] and len(knows) == 1 and knows[0].get("entityB.type") == "Person"
+    ok = stored == rows["rels"] and shape
+    print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
+          f"shape={'ok' if shape else json.dumps(doc)[:300]}")
+    return (0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
+
+
+def projection_aggregate_check(fuse, qid, stored, raw):
+    """F22.2: GET /query/{id}/projection/aggregate counts, per tag, the saved rows it appears in and the distinct
+    elements it matched, and a field's values and statistics. Expected numbers come from the same query run normally
+    (raw). Returns 0 or 1."""
+    p2 = set()
+    def walk(o):
+        if isinstance(o, dict):
+            tags = o.get("eTag") or []
+            if "eType" in o and "p2" in (tags if isinstance(tags, list) else [tags]): p2.add(o.get("id") or o.get("eID"))
+            for v in o.values(): walk(v)
+        elif isinstance(o, list):
+            for v in o: walk(v)
+    walk(raw)
+    def get(**params):
+        return http("GET", f"{fuse}/query/{qid}/projection/aggregate?" + urllib.parse.urlencode(params))["data"]
+    try:
+        every = {(g["tag"], g["type"]): g for g in get()["groups"]}
+        k, p2g = every.get(("k", "Know"), {}), every.get(("p2", "Person"), {})
+        counts_ok = (k.get("rows") == stored and k.get("distinct") == stored and k.get("relationship") is True
+                     and p2g.get("rows") == stored and p2g.get("distinct") == len(p2))
+        gender = get(tag="p2", field="gender")["groups"][0]
+        gender_ok = [(v["value"], v["rows"], v["distinct"]) for v in gender.get("values", [])] == [("FEMALE", stored, len(p2))]
+        height = get(tag="p2", field="height")["groups"][0].get("stats") or {}
+        stats_ok = height.get("count") == stored and height.get("min", 1) <= height.get("avg", 0) <= height.get("max", -1)
+        try:
+            http("GET", f"{fuse}/query/{qid}/projection/aggregate?tag=nope")
+            bad_tag_ok = False
+        except urllib.error.HTTPError as e:
+            bad_tag_ok = e.code == 400
+        ok = counts_ok and gender_ok and stats_ok and bad_tag_ok
+        print(f"  {'PASS' if ok else 'FAIL':5} projection aggregate  tags={sorted(t for t, _ in every)} "
+              f"k={k.get('rows')}/{k.get('distinct')} p2={p2g.get('rows')}/{p2g.get('distinct')} (expected {stored}/{len(p2)}) "
+              f"gender={'ok' if gender_ok else gender.get('values')} height={'ok' if stats_ok else height} "
+              f"unknown tag={'400' if bad_tag_ok else 'NOT 400'}")
+        return 0 if ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  projection aggregate  {type(e).__name__}: {str(e)[:300]}")
+        return 1
+
+
+def projection_read_check(fuse, qid, stored, page_size=100):
+    """F22.1: GET /query/{id}/projection reads the saved rows back in pages (search_after on rowId). Paging with
+    `after` must return every row once, in order; `page=n` must return the same rows as the n-th page. Returns 0
+    or 1."""
+    def get(**params):
+        params.setdefault("pageSize", page_size)
+        return http("GET", f"{fuse}/query/{qid}/projection?" + urllib.parse.urlencode(params))["data"]
+    try:
+        pages, after, rows, rels = [], None, 0, set()
+        while True:
+            p = get(**({"after": after} if after is not None else {}))
+            pages.append(p)
+            for a in p["results"]["assignments"]:
+                rows += 1
+                rels.update(r["rID"] for r in a.get("relationships", []))
+            after = p.get("next")
+            if after is None or len(pages) > 1000:
+                break
+        third = get(page=3) if len(pages) >= 3 else None
+        same_third = third is None or json.dumps(third["results"]["assignments"]) == json.dumps(pages[2]["results"]["assignments"])
+        ok = rows == stored and len(rels) == stored and pages[0]["total"] == stored and same_third
+        print(f"  {'PASS' if ok else 'FAIL':5} projection read-back  pages={len(pages)} rows={rows} distinct Know={len(rels)} "
+              f"total={pages[0]['total']} expected={stored} page=3 {'matches' if same_third else 'DIFFERS'}")
+        return 0 if ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  projection read-back  {type(e).__name__}: {str(e)[:300]}")
+        return 1
+
+
 def run(fuse, query, cursor=None, language="cypher", page_size=100000):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
@@ -331,6 +425,7 @@ def main(argv=None):
         bad = "error" in r or r["errors"]
         failed += bool(bad)
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
+    failed += projection_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

@@ -71,7 +71,7 @@ depends on the amount of results the query returns.
 
 If you want to get notified when the projection completes - this API will soon be available under notification...
 
-### Reading the saved results back (since 0.12)
+### Reading the saved results back (since 0.10.1)
 
 Each document in the `projection` index is one result row, numbered in result order (`rowId` 0, 1, 2, ...). Read
 the rows back through YANG-DB, page by page, without running the query again:
@@ -111,10 +111,10 @@ Paging uses OpenSearch's `search_after` on the row number, which has three effec
 - **The saved results outlive the query.** They stay readable after the stored query itself has expired. Delete them
   with the index (`curl -XDELETE localhost:9200/projection`) or by `queryId` (`_delete_by_query`).
 
-`pageSize` can be 1 to 10,000 (default 100). Results saved by a version before 0.12 have no row numbers; reading them
+`pageSize` can be 1 to 10,000 (default 100). Results saved by a version before 0.10.1 have no row numbers; reading them
 answers 400 with a message to run the query again.
 
-### Aggregating the saved results (since 0.12)
+### Aggregating the saved results (since 0.10.1)
 
 YANG-DB can summarise a saved result set without reading the rows:
 

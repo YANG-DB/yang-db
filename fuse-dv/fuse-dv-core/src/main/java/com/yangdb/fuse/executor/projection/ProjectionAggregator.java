@@ -39,7 +39,7 @@ import org.opensearch.search.aggregations.bucket.terms.Terms;
 import org.opensearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 import org.opensearch.search.aggregations.metrics.Cardinality;
 import org.opensearch.search.aggregations.metrics.Stats;
-import org.opensearch.transport.client.Client;
+import org.opensearch.client.Client;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -95,7 +95,7 @@ public class ProjectionAggregator {
                     .setSize(SAMPLE_ROWS)
                     .setTrackTotalHits(true)
                     .get();
-            total = sample.getHits().getTotalHits().value();
+            total = sample.getHits().getTotalHits().value;
             locations = locate(sample.getHits().getHits());
         } catch (IndexNotFoundException e) {
             return new ProjectionAggregation(queryId, 0, field);

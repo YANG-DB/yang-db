@@ -33,7 +33,7 @@ import org.opensearch.index.query.BoolQueryBuilder;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.SearchHit;
 import org.opensearch.search.sort.SortOrder;
-import org.opensearch.transport.client.Client;
+import org.opensearch.client.Client;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -239,7 +239,7 @@ public class ProjectionReader {
     private long count(org.opensearch.index.query.QueryBuilder query) {
         try {
             return client.prepareSearch(PROJECTION).setQuery(query).setSize(0).setTrackTotalHits(true)
-                    .get().getHits().getTotalHits().value();
+                    .get().getHits().getTotalHits().value;
         } catch (IndexNotFoundException e) {
             return 0;
         }
