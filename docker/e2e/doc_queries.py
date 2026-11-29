@@ -157,6 +157,31 @@ def expectations(os_url):
     return exp
 
 
+def projection_check(fuse, os_url):
+    """The projection cursor (projection-and-count.md) writes one document per result row into the `projection`
+    index, tagged with the query id, with the row's entities nested by type and each relationship nested under its
+    source entity. Checks the count and the shape against the same query run normally. Returns 0 or 1."""
+    q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *"
+    rows = run(fuse, q)
+    proj = run(fuse, q, "projection")
+    if rows.get("error") or proj.get("error"):
+        print(f"  FAIL  projection    {rows.get('error') or proj.get('error')}")
+        return 1
+    qid = (proj["raw"].get("data") or {}).get("resourceId")
+    term = {"query": {"term": {"queryId": qid}}}
+    http("POST", f"{os_url}/projection/_refresh")
+    stored = http("POST", f"{os_url}/projection/_count", term)["count"]
+    hit = http("POST", f"{os_url}/projection/_search?size=1", term)["hits"]["hits"]
+    doc = hit[0]["_source"] if hit else {}
+    tags = sorted(p.get("tag") for p in doc.get("Person", []))
+    knows = [k for p in doc.get("Person", []) for k in p.get("Know", [])]
+    shape = tags == ["p1", "p2"] and len(knows) == 1 and knows[0].get("entityB.type") == "Person"
+    ok = stored == rows["rels"] and shape
+    print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
+          f"shape={'ok' if shape else json.dumps(doc)[:300]}")
+    return 0 if ok else 1
+
+
 def run(fuse, query, cursor=None, language="cypher", page_size=100000):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
@@ -331,6 +356,7 @@ def main(argv=None):
         bad = "error" in r or r["errors"]
         failed += bool(bad)
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
+    failed += projection_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

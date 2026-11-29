@@ -1,0 +1,236 @@
+{
+  "ont": "Flights",
+  "entityTypes": [
+    {
+      "eType": "Airport",
+      "name": "Airport",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "city",
+        "country",
+        "region",
+        "location"
+      ]
+    },
+    {
+      "eType": "Carrier",
+      "name": "Carrier",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "Flight",
+      "name": "Flight",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "flightNum",
+        "timestamp",
+        "dayOfWeek",
+        "price",
+        "distanceKm",
+        "durationMin",
+        "delayMin",
+        "delayed",
+        "delayType",
+        "cancelled",
+        "originWeather",
+        "destWeather"
+      ]
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "DepartsFrom",
+      "name": "DepartsFrom",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Flight",
+          "eTypeB": "Airport"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "ArrivesAt",
+      "name": "ArrivesAt",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Flight",
+          "eTypeB": "Airport"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "OperatedBy",
+      "name": "OperatedBy",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Flight",
+          "eTypeB": "Carrier"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "Route",
+      "name": "Route",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Airport",
+          "eTypeB": "Airport"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "flights",
+        "minPrice",
+        "avgPrice",
+        "distanceKm"
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+    },
+    {
+      "pType": "city",
+      "name": "city",
+      "type": "string"
+    },
+    {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+    },
+    {
+      "pType": "region",
+      "name": "region",
+      "type": "string"
+    },
+    {
+      "pType": "location",
+      "name": "location",
+      "type": "geo"
+    },
+    {
+      "pType": "flightNum",
+      "name": "flightNum",
+      "type": "string"
+    },
+    {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+    },
+    {
+      "pType": "dayOfWeek",
+      "name": "dayOfWeek",
+      "type": "int"
+    },
+    {
+      "pType": "price",
+      "name": "price",
+      "type": "float"
+    },
+    {
+      "pType": "distanceKm",
+      "name": "distanceKm",
+      "type": "float"
+    },
+    {
+      "pType": "durationMin",
+      "name": "durationMin",
+      "type": "float"
+    },
+    {
+      "pType": "delayMin",
+      "name": "delayMin",
+      "type": "int"
+    },
+    {
+      "pType": "delayed",
+      "name": "delayed",
+      "type": "string"
+    },
+    {
+      "pType": "delayType",
+      "name": "delayType",
+      "type": "string"
+    },
+    {
+      "pType": "cancelled",
+      "name": "cancelled",
+      "type": "string"
+    },
+    {
+      "pType": "originWeather",
+      "name": "originWeather",
+      "type": "string"
+    },
+    {
+      "pType": "destWeather",
+      "name": "destWeather",
+      "type": "string"
+    },
+    {
+      "pType": "flights",
+      "name": "flights",
+      "type": "int"
+    },
+    {
+      "pType": "minPrice",
+      "name": "minPrice",
+      "type": "float"
+    },
+    {
+      "pType": "avgPrice",
+      "name": "avgPrice",
+      "type": "float"
+    }
+  ]
+}

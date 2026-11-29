@@ -36,6 +36,29 @@ whole file fails. Found while loading 10 copies of the tutorial data for the ben
 pieces (`docker/e2e/load_tutorial.py` `chunk_rows`, which `docker/bench/bench.py` uses: 20,000 rows). Fix: submit the
 bulk in batches (by count or bytes) inside the loader.
 
+### L6 — Only the configured assembly's ontology can be initialised, loaded or queried · open
+An ontology registered at runtime (`POST /fuse/catalog/ontology`) is stored and listed, but the engine can't use it.
+Several components read the ontology and index provider of the configured `assembly` (`assembly = Dragons` in the
+image) and ignore the ontology the request names:
+- `DefaultGraphInitiator.init` / `createIndices` / `createTemplate`: `indexProviderFactory.get(assembly)`. `drop()`
+  uses the requested ontology correctly.
+- `CSVTransformer`, the CSV loader.
+- `IndexProviderRawSchema`, the query-time raw schema.
+- `GraphElementSchemaProviderJsonFactory`'s injected constructor; its `get(ontology)` ignores its argument.
+
+Found while prototyping the Flights showcase (ROADMAP S1). `GET /fuse/load/ontology/Flights/init` fails with
+`No Ontology entityType for value[...]`: it looks up the Dragons index provider's entity types in the Flights ontology.
+The CSV loads then fail with `no requests added`.
+
+Workaround: one engine instance per ontology, with `assembly = <Ontology>` and the `<Ontology>.*` settings in
+`application.conf`.
+
+Fix: resolve the ontology and index provider per request, through a factory keyed by ontology name. This is a
+prerequisite of F21 and F14 (ROADMAP).
+
+Side effect: `POST /fuse/catalog/ontology` also writes the ontology file into the container's `ontology/` directory,
+so it persists until the container is recreated.
+
 ## Query engine
 
 ### Q1 — Undirected pattern executes as directed · **fixed**
