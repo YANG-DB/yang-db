@@ -24,7 +24,7 @@ graph database.
 > **Status (2026):** the project is being revived after a few quiet years. `main` builds against
 > OpenSearch **3.10.1** (JDK 21). The latest release is
 > [0.11.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.11.0) (OpenSearch 3.10.1, Java 21). For OpenSearch 2.19, use
-> [0.10.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.0) (branch `release/0.10.x`); [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0)
+> [0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1) (branch `release/0.10.x`); [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0)
 > is the last on OpenSearch 1.3. Each has a ready-built distribution attached. The full build is green (about 1,300 tests, integration suites
 > included; each [CI run](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml) shows the exact count), and
 > every documented tutorial query passes end to end on Docker
@@ -52,7 +52,7 @@ YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.11.0 docker compose -f docker-
 curl http://localhost:8888/fuse/health
 ```
 
-On OpenSearch 2.19, run 0.10.0 instead: `OS_VERSION=2.19.7 OSD_VERSION=2.19.7 YANGDB_TAG=0.10.0` with the same command.
+On OpenSearch 2.19, run 0.10.1 instead: `OS_VERSION=2.19.7 OSD_VERSION=2.19.7 YANGDB_TAG=0.10.1` with the same command.
 
 Or build the image yourself from this checkout (JDK 21 and Maven); it runs on OpenSearch 3.10.1. The build takes a couple of minutes once Maven has
 downloaded the dependencies. Measured disk use: about 0.8 GB for the Maven repository, 0.9 GB for the build, and
