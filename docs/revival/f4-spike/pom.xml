@@ -1,0 +1,8 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+ <groupId>com.yangdb.spike</groupId><artifactId>gremlin-parse-spike</artifactId><version>0</version>
+ <properties><maven.compiler.release>11</maven.compiler.release><antlr4.version>4.13.1</antlr4.version><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+ <dependencies><dependency><groupId>org.antlr</groupId><artifactId>antlr4-runtime</artifactId><version>${antlr4.version}</version></dependency></dependencies>
+ <build><plugins>
+  <plugin><groupId>org.antlr</groupId><artifactId>antlr4-maven-plugin</artifactId><version>${antlr4.version}</version>
+   <executions><execution><goals><goal>antlr4</goal></goals><configuration><visitor>true</visitor><listener>false</listener></configuration></execution></executions></plugin>
+ </plugins></build></project>
