@@ -26,6 +26,7 @@ import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.ontology.schema.PartitionResolver;
 import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
 import com.yangdb.fuse.executor.ontology.schema.load.*;
+import com.yangdb.fuse.executor.projection.ProjectionReader;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.projection.ProjectionAssignment;
 import com.yangdb.fuse.model.query.Query;
@@ -103,7 +104,18 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     public IndexProjectionCursor(TraversalCursorContext context) {
         super(context);
         resolver = new PartitionResolver.StaticPartitionResolver(PROJECTION);
-        transformer = new ProjectionTransformer(new Ontology.Accessor(context.getOntology()));
+    }
+
+    /**
+     * The transformer, created on the first page: it numbers the rows (rowId) from one past the highest rowId already
+     * saved for this query, so a second projection cursor on the same query continues the numbering.
+     */
+    private ProjectionTransformer transformer() {
+        if (transformer == null) {
+            long firstRow = ProjectionReader.nextRowId(this.context.getClient(), context.getQueryResource().getQueryMetadata().getId());
+            transformer = new ProjectionTransformer(new Ontology.Accessor(context.getOntology()), firstRow);
+        }
+        return transformer;
     }
 
     @Override
@@ -140,7 +152,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             return projectionResult;
         }
 
-        DataTransformerContext<List<ProjectionAssignment>> context = transformer.transform(result, GraphDataLoader.Directive.INSERT);
+        DataTransformerContext<List<ProjectionAssignment>> context = transformer().transform(result, GraphDataLoader.Directive.INSERT);
         LoadResponse<String, FuseError> load = load(this.context.getClient(), context);
         //report back the projection results
         projectionResult.setAssignments(Collections.singletonList(buildAssignment(load)));

@@ -459,10 +459,12 @@ ideas below should give it up.
         relationship nested under its source entity (`entityB.id` / `entityB.type`). The documented Know→FEMALE query
         stored 245 documents for 245 rows. The e2e suite now asserts the count and the shape; before, it only checked
         that the cursor responded.
-      - **Missing:** a way to read the results back through YANG-DB. After the projection, the cursor's pages are
-        empty (`actualPageSize: 0`). The "consumption API" the tutorial describes was never built, so the only way to
-        read the results today is raw OpenSearch.
-  - [ ] F22.1 Read-back API: `GET /fuse/query/{id}/projection?pageSize=&after=` returns the stored rows in the usual
+      - **Was missing:** a way to read the results back through YANG-DB. After the projection, the cursor's pages are
+        empty (`actualPageSize: 0`), and the "consumption API" the tutorial described was never built. F22.1 adds it.
+  - [x] F22.1 Read-back API (2026-11-28, for 0.12.0): `GET /fuse/query/{id}/projection`. Rows get a `rowId` when they
+        are written, numbering continues across cursors of the same query, and pages use `search_after` on `rowId`.
+        `page=n` jumps with a range. Covered by a round-trip unit test and by e2e, which pages through every row and
+        checks that `page=3` matches. Planned shape, now built:: `GET /fuse/query/{id}/projection?pageSize=&after=` returns the stored rows in the usual
         result format.
         - **Paging:** `search_after` on a stable sort key, so pages need no server-side state, can be any size and
           go arbitrarily deep, and survive restarts. The query never runs twice, which gives smart paging for free.

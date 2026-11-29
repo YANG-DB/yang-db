@@ -179,7 +179,36 @@ def projection_check(fuse, os_url):
     ok = stored == rows["rels"] and shape
     print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
-    return 0 if ok else 1
+    return (0 if ok else 1) + projection_read_check(fuse, qid, stored)
+
+
+def projection_read_check(fuse, qid, stored, page_size=100):
+    """F22.1: GET /query/{id}/projection reads the saved rows back in pages (search_after on rowId). Paging with
+    `after` must return every row once, in order; `page=n` must return the same rows as the n-th page. Returns 0
+    or 1."""
+    def get(**params):
+        params.setdefault("pageSize", page_size)
+        return http("GET", f"{fuse}/query/{qid}/projection?" + urllib.parse.urlencode(params))["data"]
+    try:
+        pages, after, rows, rels = [], None, 0, set()
+        while True:
+            p = get(**({"after": after} if after is not None else {}))
+            pages.append(p)
+            for a in p["results"]["assignments"]:
+                rows += 1
+                rels.update(r["rID"] for r in a.get("relationships", []))
+            after = p.get("next")
+            if after is None or len(pages) > 1000:
+                break
+        third = get(page=3) if len(pages) >= 3 else None
+        same_third = third is None or json.dumps(third["results"]["assignments"]) == json.dumps(pages[2]["results"]["assignments"])
+        ok = rows == stored and len(rels) == stored and pages[0]["total"] == stored and same_third
+        print(f"  {'PASS' if ok else 'FAIL':5} projection read-back  pages={len(pages)} rows={rows} distinct Know={len(rels)} "
+              f"total={pages[0]['total']} expected={stored} page=3 {'matches' if same_third else 'DIFFERS'}")
+        return 0 if ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  projection read-back  {type(e).__name__}: {str(e)[:300]}")
+        return 1
 
 
 def run(fuse, query, cursor=None, language="cypher", page_size=100000):
