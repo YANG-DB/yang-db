@@ -88,9 +88,20 @@ public class FlightsEventIndexTraversalTest {
         if (client.admin().indices().prepareExists(INDEX).get().isExists()) {
             client.admin().indices().prepareDelete(INDEX).get();
         }
+        // the id and label fields as keyword, as an existing log index usually maps them. Explicit properties, not a
+        // dynamic template: other test classes install an index template for "*" that applies to this index too
+        List<String> keywordFields = new ArrayList<>();
+        for (String field : Arrays.asList("FlightNum", "Carrier", "OriginAirportID", "DestAirportID", "OriginCityName",
+                "DestCityName", "OriginCountry", "DestCountry", "OriginWeather", "DestWeather")) {
+            keywordFields.add(field);
+            keywordFields.add("type=keyword");
+        }
         client.admin().indices().prepareCreate(INDEX)
-                .setMapping("{\"dynamic_templates\":[{\"strings\":{\"match_mapping_type\":\"string\",\"mapping\":{\"type\":\"keyword\"}}}]}")
+                .setMapping(keywordFields.toArray(new String[0]))   // field / definition pairs
                 .get();
+        Object airportIdType = ((Map<String, Object>) ((Map<String, Object>) client.admin().indices().prepareGetMappings(INDEX).get()
+                .mappings().get(INDEX).sourceAsMap().get("properties")).get("OriginAirportID")).get("type");
+        Assert.assertEquals("OriginAirportID must be a keyword field", "keyword", airportIdType);
         BulkRequestBuilder bulk = client.prepareBulk();
         for (Map<String, Object> f : flights) {
             bulk.add(client.prepareIndex(INDEX).setId((String) f.get("FlightNum")).setSource(mapper.writeValueAsString(f), XContentType.JSON));
