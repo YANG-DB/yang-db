@@ -46,33 +46,33 @@ with understanding of the structure and funtional flow of the execution.
 
 ##### Core modules
 The core modules:
- - fuse-model :  representing the data model elements (classes) used to query, profile, analyze, process and project the data     
- - fuse-extension-api : the plugin contract (`YangDbExtension`, `QueryLanguages`), found with Java's `ServiceLoader`
- - fuse-asg :    containing the Abstract Syntax's Graph that is transformed from the query and is validated and rewritten according to rule based semantics.      
- - fuse-core  :  containing the core functionality common to all generic parts such as Query planning, Transformations, Schema provider, Drivers and more     
- - unipop-core  : tinkerpop drivers adaptation for execution of graph traversal over OpenSearch (forked from https://github.com/unipop-graph/unipop)     
- - fuse-opensearch-client : the REST (HTTP, port 9200) client the engine uses to talk to OpenSearch
- - fuse-service  :  containing the core services & controllers wrapping the Web (REST) endpoints and delivering deep traceability and logging      
- - fuse-geojson, fuse-test : geo-json support and the shared test framework
+ - [fuse-model](../../../fuse-model/README.md) :  representing the data model elements (classes) used to query, profile, analyze, process and project the data     
+ - [fuse-extension-api](../../../fuse-extension-api/README.md) : the plugin contract (`YangDbExtension`, `QueryLanguages`), found with Java's `ServiceLoader`
+ - [fuse-asg](../../../fuse-asg/README.md) :    containing the Abstract Syntax's Graph that is transformed from the query and is validated and rewritten according to rule based semantics.      
+ - [fuse-core](../../../fuse-core/README.md)  :  containing the core functionality common to all generic parts such as Query planning, Transformations, Schema provider, Drivers and more     
+ - [unipop-core](../../../unipop-core/README.md)  : tinkerpop drivers adaptation for execution of graph traversal over OpenSearch (forked from https://github.com/unipop-graph/unipop)     
+ - [fuse-opensearch-client](../../../fuse-opensearch-client/README.md) : the REST (HTTP, port 9200) client the engine uses to talk to OpenSearch
+ - [fuse-service](../../../fuse-service/README.md)  :  containing the core services & controllers wrapping the Web (REST) endpoints and delivering deep traceability and logging      
+ - [fuse-geojson](../../../fuse-geojson/README.md), [fuse-test](../../../fuse-test/README.md) : geo-json support and the shared test framework
 
 ##### Domain Specific modules
 These modules are the basic "plug-able" parts of the software allowing all the existing core functionality against OpenSearch - the default storage & indexing layer
 
--  **fuse-dv (Data Virtualization)**
-    - fuse-dv-asg :   the specific ASG behavior that is OpenSearch storage aware 
-    - fuse-dv-core :  the specific core behavior that is OpenSearch storage aware 
-    - fuse-dv-epb :   execution plan builder based on OpenSearch strong indexing and (statistics) counting capabilities 
-    - fuse-dv-gta :   graph traversal extender which translates the cost revised execution plan into a physical execution plan (based on tinkerpop graph traversal) 
-    - fuse-dv-unipop :  tinkerpop drivers adaptation for graph traversal over OpenSearch with specific changes introduced for performance 
-    - fuse-dv-stat :  statistical calculation module enabling the usage of dynamic execution planning and modeling based on pre-calculated cardinality statistics
+-  **[fuse-dv](../../../fuse-dv/README.md) (Data Virtualization)**
+    - [fuse-dv-asg](../../../fuse-dv/fuse-dv-asg/README.md) :   the specific ASG behavior that is OpenSearch storage aware 
+    - [fuse-dv-core](../../../fuse-dv/fuse-dv-core/README.md) :  the specific core behavior that is OpenSearch storage aware 
+    - [fuse-dv-epb](../../../fuse-dv/fuse-dv-epb/README.md) :   execution plan builder based on OpenSearch strong indexing and (statistics) counting capabilities 
+    - [fuse-dv-gta](../../../fuse-dv/fuse-dv-gta/README.md) :   graph traversal extender which translates the cost revised execution plan into a physical execution plan (based on tinkerpop graph traversal) 
+    - [fuse-dv-unipop](../../../fuse-dv/fuse-dv-unipop/README.md) :  tinkerpop drivers adaptation for graph traversal over OpenSearch with specific changes introduced for performance 
+    - [fuse-dv-stat](../../../fuse-dv/fuse-dv-stat/README.md) :  statistical calculation module enabling the usage of dynamic execution planning and modeling based on pre-calculated cardinality statistics
 
-- **extensions/graphql**: the GraphQL query language (language key `graphQL`) and GraphQL-schema-to-ontology
+- **[extensions/graphql](../../../extensions/graphql/README.md)**: the GraphQL query language (language key `graphQL`) and GraphQL-schema-to-ontology
   translation, as a plugin
-- **distribution**: assembles the runnable engine, with the configuration (ontology, index provider, application.conf)
+- **[distribution](../../../distribution/README.md)**: assembles the runnable engine, with the configuration (ontology, index provider, application.conf)
   of the Dragons sample, into `distrib/dragon`. The Docker image is built from it (`-P dragons-assembly`).
-- **examples** (sample domains, outside the default build)
-    - examples/dragons/ext : the Dragons service extension (`DragonsModule`), loaded by the distribution's application.conf
-    - examples/dragons/datagen : generator for the Dragons tutorial data (a fantasy world with dragons, kingdoms and more)
+- **[examples](../../../examples/README.md)** (sample domains, outside the default build)
+    - [examples/dragons/ext](../../../examples/dragons/ext/README.md) : the Dragons service extension (`DragonsModule`), loaded by the distribution's application.conf
+    - [examples/dragons/datagen](../../../examples/dragons/datagen/README.md) : generator for the Dragons tutorial data (a fantasy world with dragons, kingdoms and more)
  
 The usage of the dependency injection framework guice togather with jooby (a modern, performant and easy to use web framework) makes it easy to load the modules in the correct order to allow plug-able architecture.
 

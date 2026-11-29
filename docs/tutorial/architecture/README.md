@@ -16,11 +16,17 @@ Cypher text ─1▶ ASG ─2▶ rewritten ASG ─3▶ plan ─4▶ Gremlin trave
 ```
 
 Each numbered arrow is one translation, and the numbers are the stages of [the life of a query](query-lifecycle.md).
+The modules, each with its own README: [fuse-asg](../../../fuse-asg/README.md) ·
+[fuse-dv-asg](../../../fuse-dv/fuse-dv-asg/README.md) · [fuse-dv-epb](../../../fuse-dv/fuse-dv-epb/README.md) ·
+[fuse-dv-gta](../../../fuse-dv/fuse-dv-gta/README.md) · [fuse-dv-unipop](../../../fuse-dv/fuse-dv-unipop/README.md) ·
+[unipop-core](../../../unipop-core/README.md) · [fuse-opensearch-client](../../../fuse-opensearch-client/README.md) ·
+[fuse-dv-core](../../../fuse-dv/fuse-dv-core/README.md).
 
 ## The pages
 
 1. **[The modules](modules.md)**: what each Maven module is for, its key classes, how the modules depend on each
-   other, the build profiles, and how the configuration chooses the implementations at runtime.
+   other, the build profiles, and how the configuration chooses the implementations at runtime. Each module's section links to
+   the `README.md` in its folder.
 2. **[The life of a query](query-lifecycle.md)**: one Cypher query followed from the HTTP request to the JSON answer.
    It shows the real intermediate form after every translation (ASG, plan, traversal, the OpenSearch requests,
    result), the module responsible for each step, and how to inspect each one yourself.

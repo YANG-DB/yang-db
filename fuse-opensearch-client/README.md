@@ -1,9 +1,28 @@
 # fuse-opensearch-client
 
-A remote `org.opensearch.client.Client` over HTTP. OpenSearch 2.x has no `TransportClient`, and nothing in 2.x
-implements `Client` for a remote cluster. `RestBridgeClient` (an `AbstractClient`) fills that gap: every
-`client.prepareX(...).get()` reaches `doExecute(action, request, listener)`, which forwards the request to the REST
-high-level client (RHLC). Code that only knows `Client` keeps working unchanged.
+`fuse-opensearch-client` gives the engine a remote OpenSearch `Client` (`org.opensearch.transport.client.Client` in
+OpenSearch 3.x) that works over HTTP.
+
+The engine was written against the `TransportClient`, which OpenSearch removed in 2.x, and nothing in OpenSearch
+implements `Client` for a remote cluster any more. `RestBridgeClient` (an `AbstractClient`) fills that gap:
+- every `client.prepareX(...).get()` reaches `doExecute(action, request, listener)`;
+- `doExecute` forwards the request to the REST high-level client (RHLC, 3.10.1, on HttpClient 5);
+- so code that only knows `Client` keeps working unchanged.
+
+Maven artifact: `com.yangdb:fuse-opensearch-client`.
+Architecture layer: L0, the bottom layer; it depends on no other module in this repository.
+The full module map is in [the architecture tutorial](../docs/tutorial/architecture/modules.md).
+
+## How it fits the architecture
+
+```
+fuse-dv-core (ClientProvider), fuse-core (SnifferFuseClient), fuse-dv-stat, fuse-test-framework
+        |  Client API (search, scroll, bulk, templates, Point in Time, ...)
+fuse-opensearch-client: RestBridgeClient -> RHLC -> HTTP :9200 -> OpenSearch
+```
+
+Every request the engine sends to OpenSearch goes through this module: searches from the unipop controllers, index
+creation and bulk loading, the resource store, and statistics.
 
 Design and context: [docs/revival/OPENSEARCH_MIGRATION.md §4.1](../docs/revival/OPENSEARCH_MIGRATION.md).
 
@@ -37,7 +56,7 @@ explicit HTTP-port key. If it's absent, the old transport-port key is mapped to 
 ## Covered actions
 | Area | Action → RHLC call |
 |---|---|
-| Reads | search → `searchAsync`, scroll → `scrollAsync`, clear-scroll → `clearScrollAsync`, multi-search → `msearchAsync`, get → `getAsync`, multi-get → `mgetAsync`, explain → `explainAsync`, field caps → `fieldCapsAsync` |
+| Reads | search → `searchAsync`, scroll → `scrollAsync`, clear-scroll → `clearScrollAsync`, create / delete Point in Time → `createPitAsync` / `deletePitAsync`, multi-search → `msearchAsync`, get → `getAsync`, multi-get → `mgetAsync`, explain → `explainAsync`, field caps → `fieldCapsAsync` |
 | Writes | index → `indexAsync`, bulk → `bulkAsync`, delete → `deleteAsync`, update → `updateAsync` |
 | Indices admin | create → `indices().createAsync`, delete → `indices().deleteAsync`, exists → `indices().existsAsync` (client `GetIndexRequest`), refresh → `indices().refreshAsync`, get settings → `indices().getSettingsAsync`, put mapping → `putMappingAsync`, get mappings → `getMappingAsync`, put template → `putTemplateAsync`, get templates → `getIndexTemplateAsync` (404 → empty list, as the transport action), delete template → `deleteTemplateAsync` |
 | Cluster admin | state → low-level `GET /_cluster/state/metadata[/indices]`, rebuilt into a `ClusterState` holding the cluster name and the indices' metadata (settings, mappings, aliases). Routing, nodes, blocks and templates are not populated |
@@ -56,7 +75,7 @@ are re-created: `index_not_found_exception` → `IndexNotFoundException`, `resou
 `ResourceAlreadyExistsException`, `version_conflict_engine_exception` → `VersionConflictEngineException`. Others
 pass through unchanged.
 
-**Mapping types.** OpenSearch 2.x has no mapping types. Create index, put/get mapping and put/get template are
+**Mapping types.** OpenSearch 2.x and 3.x have no mapping types. Create index, put/get mapping and put/get template are
 translated to the RHLC's untyped `org.opensearch.client.indices.*` requests; a mapping wrapped in the single mapping
 name (`{"_doc": {...}}`) is unwrapped first, and the responses are converted back to the server types the `Client` API
 returns.
@@ -90,3 +109,10 @@ The bridge was written on OpenSearch 1.3 (with the RHLC's typed admin variants) 
 five admin handlers (`createIndex`, `putMapping`, `getMappings`, `putTemplate`, `getTemplates`) now use the untyped
 requests, the 2.x package relocations (`org.opensearch.core.*`) are applied, and the tests no longer use a mapping
 type. See [OPENSEARCH_MIGRATION.md](../docs/revival/OPENSEARCH_MIGRATION.md).
+
+In Phase 6 it moved to OpenSearch 3.10.1:
+- the `Client` classes moved to `org.opensearch.transport.client`;
+- the RHLC moved to HttpClient 5;
+- the Point in Time actions were added for consistent cursors (ROADMAP 7.8).
+
+See [os3-census.md](../docs/revival/os3-census.md).

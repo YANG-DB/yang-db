@@ -100,21 +100,22 @@ module's tests exercise in another module counts too.
 
 | Module | What it contains |
 |---|---|
-| `fuse-model` | The shared data model: ontology, index provider, V1 query, ASG, plans, REST requests, results |
-| `fuse-extension-api` | The plugin contract (`YangDbExtension`, `QueryLanguages`) |
-| `fuse-core` | Contracts and the query lifecycle (`QueryDriverBase`), ontology providers, schema importers (OWL, SQL DDL), Java client |
-| `fuse-asg` | Cypher and SPARQL → ASG translators, ASG rewrite and validation |
-| `fuse-dv` | The OpenSearch data view: schema-aware rewrites (`asg`), the cost-based planner (`epb`), plan → traversal (`gta`), traversal execution (`unipop`), drivers, cursors and loaders (`core`), offline statistics (`stat`) |
-| `unipop-core` | The TinkerPop graph that runs traversal steps through controllers |
-| `fuse-opensearch-client` | The REST bridge: the `Client` interface over OpenSearch's REST API |
-| `fuse-service` | REST server and Swagger UI |
-| `fuse-geojson` | GeoJSON support |
-| `fuse-test` | Test framework with an embedded OpenSearch node |
-| `extensions/graphql` | The GraphQL language, as a plugin |
-| `distribution` | Assembles the runnable engine (with the Dragons sample configuration) into `distrib/dragon`; the Docker image is built from it. Built with `-P dragons-assembly` |
-| `examples/dragons` | The Dragons sample domain: the `DragonsModule` service extension (`ext`) and the tutorial data generator (`datagen`). Not part of the default build |
+| [`fuse-model`](fuse-model/README.md) | The shared data model: ontology, index provider, V1 query, ASG, plans, REST requests, results |
+| [`fuse-extension-api`](fuse-extension-api/README.md) | The plugin contract (`YangDbExtension`, `QueryLanguages`) |
+| [`fuse-core`](fuse-core/README.md) | Contracts and the query lifecycle (`QueryDriverBase`), ontology providers, schema importers (OWL, SQL DDL), Java client |
+| [`fuse-asg`](fuse-asg/README.md) | Cypher and SPARQL → ASG translators, ASG rewrite and validation |
+| [`fuse-dv`](fuse-dv/README.md) | The OpenSearch data view: schema-aware rewrites (`asg`), the cost-based planner (`epb`), plan → traversal (`gta`), traversal execution (`unipop`), drivers, cursors and loaders (`core`), offline statistics (`stat`) |
+| [`unipop-core`](unipop-core/README.md) | The TinkerPop graph that runs traversal steps through controllers |
+| [`fuse-opensearch-client`](fuse-opensearch-client/README.md) | The REST bridge: the `Client` interface over OpenSearch's REST API |
+| [`fuse-service`](fuse-service/README.md) | REST server and Swagger UI |
+| [`fuse-geojson`](fuse-geojson/README.md) | GeoJSON support |
+| [`fuse-test`](fuse-test/README.md) | Test framework with an embedded OpenSearch node |
+| [`extensions/graphql`](extensions/graphql/README.md) | The GraphQL language, as a plugin |
+| [`distribution`](distribution/README.md) | Assembles the runnable engine (with the Dragons sample configuration) into `distrib/dragon`; the Docker image is built from it. Built with `-P dragons-assembly` |
+| [`examples/dragons`](examples/dragons/README.md) | The Dragons sample domain: the `DragonsModule` service extension (`ext`) and the tutorial data generator (`datagen`). Not part of the default build |
 
-Each module's purpose and key classes, and the path of a query through them, are explained in the
+Each module has a `README.md` in its folder (linked above) describing its purpose, responsibilities and place in the
+architecture. How the modules work together, and the path of a query through them, are explained in the
 [architecture tutorial](docs/tutorial/architecture/README.md).
 
 ## Documentation
