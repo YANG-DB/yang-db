@@ -290,6 +290,7 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
         rootProperties.put(QUERY_ID, parseType(ontology, "string"));
         rootProperties.put(CURSOR_ID, parseType(ontology, "string"));
         rootProperties.put(EXECUTION_TIME, parseType(ontology, "date"));
+        rootProperties.put(ROW_ID, parseType(ontology, "long"));
 
         IndexProvider projection = new IndexProvider(this.indexProvider);
         //remove nested entities since we upgraded them to the root level

@@ -44,6 +44,8 @@ public class GlobalConstants {
         public static final String QUERY_ID = "queryId";
         public static final String CURSOR_ID = "cursorId";
         public static final String EXECUTION_TIME = "timestamp";
+        /** sequence number of a projected row within its query (0, 1, 2, ...); the sort key for paging */
+        public static final String ROW_ID = "rowId";
 
     }
 

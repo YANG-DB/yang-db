@@ -73,6 +73,7 @@ The view (projection) can be of multiple types:
  - Paths (Assignments)
  - Graph 
  - Table (CSV)
+ - Projection: saves every result row into the `projection` index, to read back later (see Saved results below)
 
 Each of the cursors is the responsible for the data fetching, the page resource is the data holder .
 
@@ -107,6 +108,24 @@ matching the query fetched pattern .
 This is the actual data structure.
 
 `[GET] /fuse/query/{queryId}/cursor/{cursorId}/nextPageData` allows fetching the next page while allowing deletion of the former page is needed.
+
+### Saved results (projection)
+
+A cursor of type `projection` runs the query to the end and saves each result row as a document in the `projection`
+index, numbered in result order (`rowId`). `[GET] /fuse/query/{queryId}/projection?pageSize=&after=&page=` reads
+them back, in the same row format as a cursor page:
+- `after`: continue from the previous page's `next`;
+- `page`: jump to a 1-based page.
+
+Paging uses `search_after` on the row number, so it keeps no state on the server, costs the same at any depth, and
+works after the query itself has expired.
+
+`[GET] /fuse/query/{queryId}/projection/aggregate?tag=&field=&size=` summarises them without reading the rows:
+- per tag, the rows it appears in and the distinct elements it matched;
+- with `field`, the field's most frequent values, plus statistics for numeric fields.
+
+Plain OpenSearch aggregations work on the index too. See
+[Projection & Count Cursors](../tutorial/sample/dragons/projection-and-count.md).
 
 ### GraphApi
 This is the standard graph api that is used to ask a set of typical graph queries and operations against the DB
