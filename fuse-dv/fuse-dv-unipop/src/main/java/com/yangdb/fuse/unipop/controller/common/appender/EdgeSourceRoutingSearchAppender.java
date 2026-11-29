@@ -64,7 +64,9 @@ public class EdgeSourceRoutingSearchAppender  implements SearchAppender<VertexCo
 
         Iterable<GraphVertexSchema> otherVertexSchemas = context.getSchemaProvider().getVertexSchemas(otherEndSchema.getLabel().get());
 
-        if (!Stream.ofAll(otherVertexSchemas).isEmpty()) {
+        // the other end has no vertex schema of its own (e.g. an entity derived from a field, ROADMAP F21):
+        // nothing to route by
+        if (Stream.ofAll(otherVertexSchemas).isEmpty()) {
             return false;
         }
 

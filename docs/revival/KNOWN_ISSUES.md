@@ -162,6 +162,14 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
+### Q22 — A label condition folded with other conditions dropped them · **fixed** (F21.0, for 0.12.0)
+`ConstraintSearchAppender` replaced a constraint's label condition with the schema's own constraint by removing the
+first has-step whose *first* condition was the label. `has(T.label, X).has(T.id, Y)` folds into one has-step, so the
+id filter was removed along with the label, and the query matched every element of the type. With the id first, the
+label stayed and was translated into a `type` term, which an index without a `type` field (an event index, F21) can't
+match. Found by the F21.0 spike (`FlightsEventIndexTraversalTest`). Fix: every `T.label` condition is removed
+wherever it sits, and the schema constraints replace it.
+
 ### Q21 — 0.11: queries that return few rows take 7–50 ms longer than on 0.10 · open
 Found by the scale-10 benchmark of 0.11.0 (OpenSearch 3.10.1, Java 21) against 0.10.0 (OpenSearch 2.19.7, Java 11),
 2026-11-29: QF 36 → 87 ms, R9 57 → 97 ms, R8 15 → 32 ms, R7 6 → 13 ms (p50; p95 moves the same way), with the same
