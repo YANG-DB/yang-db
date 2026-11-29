@@ -44,6 +44,7 @@ import com.cedarsoftware.util.io.JsonWriter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.graph.Graph;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.executor.projection.ProjectionReader;
 import com.yangdb.fuse.logging.Route;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
@@ -146,6 +147,12 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
             Route.of("deleteQuery").write();
             ContentResponse response = this.getController(app).delete(req.param(QUERY_ID_KEY).value());
             return Results.with(response, response.status().getStatus());
+        });
+
+        /** read back a query's saved (projected) results, page by page (ROADMAP F22.1) */
+        app.get(appUrlSupplier.resourceUrl(":queryId") + "/projection", req -> {
+            Route.of("getProjection").write();
+            return API.projection(app, req);
         });
 
         /** get the query verbose plan */
@@ -378,6 +385,29 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                     controller.createAndFetch(createQueryRequest);
 
             return Results.with(response, response.status().getStatus());
+        }
+
+        /**
+         * GET /fuse/query/{queryId}/projection?pageSize=&after=&page= : the rows saved by cursorType=projection, in
+         * order. {@code after} is the {@code next} value of the previous page; {@code page} (1-based) jumps to a page.
+         */
+        public static Result projection(Jooby app, final Request req) {
+            String queryId = req.param(QUERY_ID_KEY).value();
+            try {
+                int pageSize = req.param("pageSize").toOptional(Integer.class).orElse(ProjectionReader.DEFAULT_PAGE_SIZE);
+                Long after = req.param("after").toOptional(Long.class).orElse(null);
+                Integer page = req.param("page").toOptional(Integer.class).orElse(null);
+                ProjectionPage data = app.require(ProjectionReader.class).read(queryId, pageSize, after, page);
+                ContentResponse<ProjectionPage> response = ContentResponse.Builder.<ProjectionPage>builder(OK, NOT_FOUND)
+                        .data(Optional.of(data))
+                        .compose();
+                return Results.with(response, OK.getStatus());
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                ContentResponse<ProjectionPage> response = ContentResponse.Builder.<ProjectionPage>builder(BAD_REQUEST, BAD_REQUEST)
+                        .error(new FuseError.FuseErrorException(new FuseError("Projection read error", e.getMessage())))
+                        .compose();
+                return Results.with(response, BAD_REQUEST.getStatus());
+            }
         }
 
         public static Result postCypher(Jooby app, final Request req, QueryController controller) throws Exception {

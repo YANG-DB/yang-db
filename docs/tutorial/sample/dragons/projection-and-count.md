@@ -71,15 +71,62 @@ depends on the amount of results the query returns.
 
 If you want to get notified when the projection completes - this API will soon be available under notification...
 
-### Consumption API
-Once the query has started materialization of the results into the projection index - we can see the amount of results (assignments) mounting up
-as shown here of the projection index aggregation of different documents per projected-query.
+### Reading the saved results back (since 0.12)
+
+Each document in the `projection` index is one result row, numbered in result order (`rowId` 0, 1, 2, ...). Read
+the rows back through YANG-DB, page by page, without running the query again:
+
+```
+GET /fuse/query/{queryId}/projection?pageSize=100
+```
+
+`{queryId}` is the `resourceId` the projection run returned. The response:
+
+```json
+{
+  "data": {
+    "queryId": "c54ccaf0-1cf3-4fa2-9322-717007ff0210",
+    "total": 245,
+    "pageSize": 100,
+    "returned": 100,
+    "next": 99,
+    "results": { "queryId": "...", "assignments": [ { "entities": [...], "relationships": [...] }, ... ] }
+  }
+}
+```
+
+- `results` holds the rows in the same format as a cursor page (`assignments` with `entities` and `relationships`).
+- `total` is the number of rows saved for the query.
+- `next` is the value to pass as `after` for the following page, and it is absent after the last row:
+
+  ```
+  GET /fuse/query/{queryId}/projection?pageSize=100&after=99
+  ```
+- `page` jumps straight to a page, so `page=3` returns rows 200–299.
+
+Paging uses OpenSearch's `search_after` on the row number, which has three effects:
+- **Nothing is held on the server between pages.** Any page can be requested at any time, by any client, in any
+  order, even after a restart.
+- **A deep page costs the same as the first.**
+- **The saved results outlive the query.** They stay readable after the stored query itself has expired. Delete them
+  with the index (`curl -XDELETE localhost:9200/projection`) or by `queryId` (`_delete_by_query`).
+
+`pageSize` can be 1 to 10,000 (default 100). Results saved by a version before 0.12 have no row numbers; reading them
+answers 400 with a message to run the query again.
+
+### Slicing the saved results with OpenSearch
+
+The saved rows are ordinary OpenSearch documents: entities sit in nested arrays named after their type, and each
+relationship is nested under its source entity. OpenSearch aggregations work on them directly. For example, the
+number of rows per female person `p2` in the query above:
+
+```
+POST /projection/_search
+{ "size": 0,
+  "query": { "term": { "queryId": "<queryId>" } },
+  "aggs": { "people": { "nested": { "path": "Person" },
+            "aggs": { "p2": { "filter": { "term": { "Person.tag": "p2" } },
+                      "aggs": { "names": { "terms": { "field": "Person.name.keyword" } } } } } } } }
+```
 
 ![projection-index-aggregation](img/projection-index-aggregation.png)
-
-
-As mentioned before - each document in the projection index represents a assignment result (a single row).
-It is possible to start consuming the results using a dedicated consume API.
-The consumption API is similar to the standard _getData_ API in that it returns paginated data from the materialized query result index.
-The difference is that the consume API is dedicated for stream like consumption from a source - in our case this source is the projection index.
-
