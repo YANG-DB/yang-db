@@ -3196,6 +3196,61 @@
         }
       }
     },
+    "/query/{queryId}/projection/aggregate": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Aggregate a query's saved (projected) results",
+        "description": "Summarises the rows a query saved with `cursorType=projection`, inside OpenSearch: one group per tag and element type, with `rows` (saved rows the tag appears in) and `distinct` (different elements it matched). With `field`, `values` lists the field's most frequent values (each with rows and distinct elements) and a numeric field gets `stats` (count, min, max, avg, sum).",
+        "parameters": [
+          {
+            "name": "queryId",
+            "in": "path",
+            "description": "query ID.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "only this tag of the query (default: every tag found).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "description": "a property of the tagged elements to aggregate.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "how many of the most frequent values to return, 1-1000 (default 10).",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns <code>200</code> with the groups; <code>total</code> is 0 when nothing was saved."
+          },
+          "400": {
+            "description": "Unknown tag, a field the tag's type doesn't have, or size out of range."
+          }
+        }
+      }
+    },
     "/sparql/ontology/{id}": {
       "post": {
         "tags": [

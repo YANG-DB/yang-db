@@ -179,7 +179,47 @@ def projection_check(fuse, os_url):
     ok = stored == rows["rels"] and shape
     print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
-    return (0 if ok else 1) + projection_read_check(fuse, qid, stored)
+    return (0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
+
+
+def projection_aggregate_check(fuse, qid, stored, raw):
+    """F22.2: GET /query/{id}/projection/aggregate counts, per tag, the saved rows it appears in and the distinct
+    elements it matched, and a field's values and statistics. Expected numbers come from the same query run normally
+    (raw). Returns 0 or 1."""
+    p2 = set()
+    def walk(o):
+        if isinstance(o, dict):
+            tags = o.get("eTag") or []
+            if "eType" in o and "p2" in (tags if isinstance(tags, list) else [tags]): p2.add(o.get("id") or o.get("eID"))
+            for v in o.values(): walk(v)
+        elif isinstance(o, list):
+            for v in o: walk(v)
+    walk(raw)
+    def get(**params):
+        return http("GET", f"{fuse}/query/{qid}/projection/aggregate?" + urllib.parse.urlencode(params))["data"]
+    try:
+        every = {(g["tag"], g["type"]): g for g in get()["groups"]}
+        k, p2g = every.get(("k", "Know"), {}), every.get(("p2", "Person"), {})
+        counts_ok = (k.get("rows") == stored and k.get("distinct") == stored and k.get("relationship") is True
+                     and p2g.get("rows") == stored and p2g.get("distinct") == len(p2))
+        gender = get(tag="p2", field="gender")["groups"][0]
+        gender_ok = [(v["value"], v["rows"], v["distinct"]) for v in gender.get("values", [])] == [("FEMALE", stored, len(p2))]
+        height = get(tag="p2", field="height")["groups"][0].get("stats") or {}
+        stats_ok = height.get("count") == stored and height.get("min", 1) <= height.get("avg", 0) <= height.get("max", -1)
+        try:
+            http("GET", f"{fuse}/query/{qid}/projection/aggregate?tag=nope")
+            bad_tag_ok = False
+        except urllib.error.HTTPError as e:
+            bad_tag_ok = e.code == 400
+        ok = counts_ok and gender_ok and stats_ok and bad_tag_ok
+        print(f"  {'PASS' if ok else 'FAIL':5} projection aggregate  tags={sorted(t for t, _ in every)} "
+              f"k={k.get('rows')}/{k.get('distinct')} p2={p2g.get('rows')}/{p2g.get('distinct')} (expected {stored}/{len(p2)}) "
+              f"gender={'ok' if gender_ok else gender.get('values')} height={'ok' if stats_ok else height} "
+              f"unknown tag={'400' if bad_tag_ok else 'NOT 400'}")
+        return 0 if ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  projection aggregate  {type(e).__name__}: {str(e)[:300]}")
+        return 1
 
 
 def projection_read_check(fuse, qid, stored, page_size=100):

@@ -470,7 +470,9 @@ ideas below should give it up.
           go arbitrarily deep, and survive restarts. The query never runs twice, which gives smart paging for free.
         - **Filtering and sorting:** by any projected property.
         *(small–medium)*
-  - [ ] F22.2 Aggregations over saved results: counts and terms per tag or property ("slice and dice", which the
+  - [x] F22.2 (2026-11-29, for 0.12.0) `GET /fuse/query/{id}/projection/aggregate?tag=&field=&size=`: per tag, rows and
+        distinct elements; with a field, its top values and numeric stats. One search with nested aggregations;
+        unit tests plus e2e, with expected numbers taken from the same query run normally. Planned as: Aggregations over saved results: counts and terms per tag or property ("slice and dice", which the
         projection index was designed for), as an endpoint or through the existing count cursor *(small–medium)*
   - [ ] F22.3 Lifecycle:
         - **Naming:** one projection index per ontology (today the mapping comes from the assembly ontology, L6), or

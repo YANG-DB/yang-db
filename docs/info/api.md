@@ -118,7 +118,13 @@ them back, in the same row format as a cursor page:
 - `page`: jump to a 1-based page.
 
 Paging uses `search_after` on the row number, so it keeps no state on the server, costs the same at any depth, and
-works after the query itself has expired. The rows can also be aggregated with plain OpenSearch requests. See
+works after the query itself has expired.
+
+`[GET] /fuse/query/{queryId}/projection/aggregate?tag=&field=&size=` summarises them without reading the rows:
+- per tag, the rows it appears in and the distinct elements it matched;
+- with `field`, the field's most frequent values, plus statistics for numeric fields.
+
+Plain OpenSearch aggregations work on the index too. See
 [Projection & Count Cursors](../tutorial/sample/dragons/projection-and-count.md).
 
 ### GraphApi

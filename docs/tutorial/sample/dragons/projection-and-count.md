@@ -114,10 +114,40 @@ Paging uses OpenSearch's `search_after` on the row number, which has three effec
 `pageSize` can be 1 to 10,000 (default 100). Results saved by a version before 0.12 have no row numbers; reading them
 answers 400 with a message to run the query again.
 
+### Aggregating the saved results (since 0.12)
+
+YANG-DB can summarise a saved result set without reading the rows:
+
+```
+GET /fuse/query/{queryId}/projection/aggregate                         every tag: rows and distinct elements
+GET /fuse/query/{queryId}/projection/aggregate?tag=p2&field=gender     the most frequent values of p2.gender
+GET /fuse/query/{queryId}/projection/aggregate?tag=p2&field=height     a numeric field also gets statistics
+```
+
+For the query above, with the tutorial data:
+
+```json
+{ "queryId": "...", "total": 245, "field": "height",
+  "groups": [ { "tag": "p2", "type": "Person", "relationship": false, "rows": 245, "distinct": 49,
+                "values": [ { "value": 180, "rows": 30, "distinct": 6 }, { "value": 174, "rows": 20, "distinct": 4 }, ... ],
+                "stats": { "count": 245, "min": 158.0, "max": 203.0, "avg": 174.9, "sum": 42850.0 } } ] }
+```
+
+There is one group per tag and element type. An untyped tag such as `(p)` can match several types.
+- `rows` is how many saved rows the tag appears in.
+- `distinct` is how many different elements it matched: here 245 rows, but only 49 different women.
+- With `field`, `values` lists the `size` most frequent values (default 10, up to 1,000), each with its rows and
+  distinct elements. Numeric fields also get `stats`.
+- Relationship tags (`k`) work the same way, with `"relationship": true`.
+
+An unknown tag, or a field the tag's type doesn't have, answers 400. The aggregation runs inside OpenSearch as one
+search with nested aggregations, and it works after the query itself has expired. `distinct` is exact up to 40,000
+and approximate above that (OpenSearch's `cardinality`).
+
 ### Slicing the saved results with OpenSearch
 
 The saved rows are ordinary OpenSearch documents: entities sit in nested arrays named after their type, and each
-relationship is nested under its source entity. OpenSearch aggregations work on them directly. For example, the
+relationship is nested under its source entity. OpenSearch aggregations work on them directly, for anything the aggregate API doesn't cover. For example, the
 number of rows per female person `p2` in the query above:
 
 ```

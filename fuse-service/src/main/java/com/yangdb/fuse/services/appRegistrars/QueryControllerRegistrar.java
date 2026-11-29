@@ -44,6 +44,7 @@ import com.cedarsoftware.util.io.JsonWriter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.graph.Graph;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.executor.projection.ProjectionAggregator;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
 import com.yangdb.fuse.logging.Route;
 import com.yangdb.fuse.model.GlobalConstants;
@@ -153,6 +154,12 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
         app.get(appUrlSupplier.resourceUrl(":queryId") + "/projection", req -> {
             Route.of("getProjection").write();
             return API.projection(app, req);
+        });
+
+        /** aggregations over a query's saved (projected) results (ROADMAP F22.2) */
+        app.get(appUrlSupplier.resourceUrl(":queryId") + "/projection/aggregate", req -> {
+            Route.of("aggregateProjection").write();
+            return API.aggregateProjection(app, req);
         });
 
         /** get the query verbose plan */
@@ -405,6 +412,30 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
             } catch (IllegalArgumentException | IllegalStateException e) {
                 ContentResponse<ProjectionPage> response = ContentResponse.Builder.<ProjectionPage>builder(BAD_REQUEST, BAD_REQUEST)
                         .error(new FuseError.FuseErrorException(new FuseError("Projection read error", e.getMessage())))
+                        .compose();
+                return Results.with(response, BAD_REQUEST.getStatus());
+            }
+        }
+
+        /**
+         * GET /fuse/query/{queryId}/projection/aggregate?tag=&field=&size= : per tag of the query, the saved rows it
+         * appears in and the distinct elements it matched; with {@code field}, the field's most frequent values (and
+         * statistics when it is numeric).
+         */
+        public static Result aggregateProjection(Jooby app, final Request req) {
+            String queryId = req.param(QUERY_ID_KEY).value();
+            try {
+                String tag = req.param("tag").toOptional().orElse(null);
+                String field = req.param("field").toOptional().orElse(null);
+                int size = req.param("size").toOptional(Integer.class).orElse(ProjectionAggregator.DEFAULT_SIZE);
+                ProjectionAggregation data = app.require(ProjectionAggregator.class).aggregate(queryId, tag, field, size);
+                ContentResponse<ProjectionAggregation> response = ContentResponse.Builder.<ProjectionAggregation>builder(OK, NOT_FOUND)
+                        .data(Optional.of(data))
+                        .compose();
+                return Results.with(response, OK.getStatus());
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                ContentResponse<ProjectionAggregation> response = ContentResponse.Builder.<ProjectionAggregation>builder(BAD_REQUEST, BAD_REQUEST)
+                        .error(new FuseError.FuseErrorException(new FuseError("Projection aggregation error", e.getMessage())))
                         .compose();
                 return Results.with(response, BAD_REQUEST.getStatus());
             }
