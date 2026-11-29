@@ -336,7 +336,7 @@ Follow-ups (open):
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F20` are for referring to them.
+before work starts. IDs `F1`–`F22` (and `S1`–`S2` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -428,9 +428,88 @@ ideas below should give it up.
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
 - [ ] F20 **Ontology import from existing indices**: infer a draft ontology from live mappings and fields that look
       like foreign keys, next to the OWL and SQL-DDL importers. *(medium)*
+- [ ] F21 **Map event indices directly**: query denormalized event indices as a graph, with no reindexing. One document
+      becomes a relationship, or an entity with relationships, and keyword fields become its ends. For example, a
+      flight document links its `OriginAirportID` and `DestAirportID` airports. Entities can be derived from the
+      distinct values of a field, with their properties taken from the same document (airport city, country,
+      location).
+      - **The gap today:** relationships must be separate documents with fixed `entityA.id` / `entityB.id` /
+        `direction` fields, stored once per direction, so every OpenSearch sample dataset and most real log and trace
+        indices need reshaping first.
+      - **Shared work:** this pairs with F20, which infers the mapping, and the showcase datasets (S1, S2) are its
+        test cases.
+      - It is what makes the "your data never moves" pitch hold for the data AWS users already have. *(large)*
+      - **Plan: [F21_EVENT_INDICES.md](F21_EVENT_INDICES.md)** (draft, 2026-11-28). The unipop edge schema already
+        allows any id fields and an optional direction field. F21 adds `Field` / `Event` relationships (one stored
+        document, expandable from either end) and `Derived` entities (no documents of their own; read through
+        aggregations).
+  - [ ] F21.0 Spike: the Flights schema built by hand over the raw sample index *(small–medium)*
+  - [ ] F21.1 Per-request ontology: fix L6 (only the assembly's ontology works) *(medium)*
+  - [ ] F21.2 Index provider: `idField`, a `fields` map, and the `Field` / `Event` / `Derived` mapping kinds *(small–medium)*
+  - [ ] F21.3 `Field` and `Event` relationships *(medium)*
+  - [ ] F21.4 `Derived` entities and their planner statistics *(medium–large)*
+  - [ ] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
+  - [ ] F21.6 Traces (S2) *(medium)*
+  - [ ] F21.7 Docs: "Map your existing indices" *(small)*
+- [ ] F22 **Materialized query results**: save a query's results in OpenSearch, then read them back, page through them
+      and aggregate over them without running the query again. The write side exists already: the `projection`
+      cursor (`IndexProjectionCursor`, [projection-and-count.md](../tutorial/sample/dragons/projection-and-count.md)).
+      - **Checked 2026-11-28:** `cursorType=projection` writes one document per result row into the `projection`
+        index. Each document holds `queryId`, `cursorId` and a timestamp, the row's entities nested by type, and each
+        relationship nested under its source entity (`entityB.id` / `entityB.type`). The documented Know→FEMALE query
+        stored 245 documents for 245 rows. The e2e suite now asserts the count and the shape; before, it only checked
+        that the cursor responded.
+      - **Missing:** a way to read the results back through YANG-DB. After the projection, the cursor's pages are
+        empty (`actualPageSize: 0`). The "consumption API" the tutorial describes was never built, so the only way to
+        read the results today is raw OpenSearch.
+  - [ ] F22.1 Read-back API: `GET /fuse/query/{id}/projection?pageSize=&after=` returns the stored rows in the usual
+        result format.
+        - **Paging:** `search_after` on a stable sort key, so pages need no server-side state, can be any size and
+          go arbitrarily deep, and survive restarts. The query never runs twice, which gives smart paging for free.
+        - **Filtering and sorting:** by any projected property.
+        *(small–medium)*
+  - [ ] F22.2 Aggregations over saved results: counts and terms per tag or property ("slice and dice", which the
+        projection index was designed for), as an endpoint or through the existing count cursor *(small–medium)*
+  - [ ] F22.3 Lifecycle:
+        - **Naming:** one projection index per ontology (today the mapping comes from the assembly ontology, L6), or
+          a name the caller picks.
+        - **Clean-up:** list and delete saved results by `queryId`, with an optional TTL (F9).
+        - **Progress:** report it while a large projection runs, instead of blocking until it finishes.
+        *(medium)*
+  - [ ] F22.4 Query saved results as a graph: describe the projection index with an F21 mapping (entities nested by
+        type, relationships nested with `entityB.id`), so a later query can run over a saved result set. Depends on
+        F21. *(medium)*
+  - [ ] F22.5 Known gaps:
+        - queries with count filters (`WHERE count(k) > n`) project nothing (documented);
+        - `type` is mapped as `text`;
+        - date fields are stored inconsistently (`deathDate` as epoch-millis strings, `birthDate` formatted).
+        *(small)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
+
+**Showcase datasets** (from the review of the OpenSearch Playground, 2026-11-28). These are graph demos on data
+OpenSearch users already have: preinstalled on playground.opensearch.org, and one click away under "Add sample data"
+in any Dashboards, including Amazon OpenSearch Service.
+- [ ] S1 **Flights** (`opensearch_dashboards_sample_data_flights`: 13,059 flights, 156 airports, 4 carriers). The
+      model is `(Airport)<-[DepartsFrom]-(Flight)-[ArrivesAt]->(Airport)` and `(Flight)-[OperatedBy]->(Carrier)`,
+      plus a derived `(Airport)-[Route]->(Airport)` with flight counts and prices.
+      - **Queries it shows off:** one-stop connections, routes that avoid bad weather, delays per hub.
+      - **Prototype:** `examples/flights/` with an extraction loader (it reshapes the data until F21 exists).
+      - **Then:** e2e queries, the site's query explorer and a playground tab.
+- [ ] S2 **OpenTelemetry traces** (`otel-v1-apm-span-sample` and `-service-map-sample` on the Playground; "Sample
+      Observability Logs, Traces, and Metrics" in Dashboards 2.x/3.x: 8,033 spans, 1,592 traces, 15 services). The
+      model is `(Service)-[Calls]->(Service)`, `(Span)-[ChildOf]->(Span)`, `(Span)-[In]->(Trace)` and
+      `(Span)-[Of]->(Service)`.
+      - **Why it matters:** the index format is the one Data Prepper writes, so a demo that works on the sample works
+        on users' real trace data.
+      - **Path depth:** deep call chains need variable-length paths (F2).
+- **Reviewed and set aside:**
+  - **eCommerce:** only 46 customers, and the products sit in an array inside each order.
+  - **Web logs:** randomly generated, so any pattern a query finds is noise.
+  - **Jaeger:** 379 spans; a smaller copy of S2.
+  - **The Playground's security audit logs:** visitor IP addresses, and not loadable elsewhere.
+  - **The VPC flow and CloudTrail integration samples:** 22 and 50 documents, too small.
 
 **Suggested order:** F1, F3 and F15 (small, unblock real users); then F2 and F16 (the clearest positioning: graph and
 vector search over the OpenSearch data you already have); then F4; then the write path (F6–F10).
