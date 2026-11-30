@@ -6,6 +6,11 @@ and the benchmark all use it.
 
 This folder holds the domain's code. It isn't a Maven module itself.
 
+**Interactive page:** [the Dragons example](https://yang-db.github.io/yang-db/examples/dragons/) shows the schema, the
+indices behind it and the tutorial's queries, runs them on your engine, and walks through a projection (save a query's
+rows, summarise, break down and page through them). Without an engine it shows recorded results. Source:
+[docs/examples/dragons](../../docs/examples/dragons/index.html); from a clone, open [tutorial.html](tutorial.html).
+
 | Module | Role |
 |---|---|
 | [ext](ext) | `DragonsModule`, which binds the Dragons index layout and id generator, and `DragonsExtension`, which adds the playground and the one-click tutorial load |

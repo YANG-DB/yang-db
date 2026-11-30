@@ -480,7 +480,9 @@ ideas below should give it up.
         projection index was designed for), as an endpoint or through the existing count cursor *(small–medium)*
   - [ ] F22.3 Lifecycle:
         - **Naming:** one projection index per ontology (today the mapping comes from the assembly ontology, L6), or
-          a name the caller picks.
+          a name the caller picks. Until then, the aggregate call fails (HTTP 500, `nested path [Flight] is not
+          nested`) for any other ontology's saved results; the read-back works. Seen on the Flights example page,
+          which computes the summary in the browser instead.
         - **Clean-up:** list and delete saved results by `queryId`, with an optional TTL (F9).
         - **Progress:** report it while a large projection runs, instead of blocking until it finishes.
         *(medium)*
@@ -504,7 +506,9 @@ in any Dashboards, including Amazon OpenSearch Service.
       plus a derived `(Airport)-[Route]->(Airport)` with flight counts and prices.
       - **Queries it shows off:** one-stop connections, routes that avoid bad weather, delays per hub.
       - **Prototype:** `examples/flights/` with an extraction loader (it reshapes the data until F21 exists).
-      - **Then:** e2e queries, the site's query explorer and a playground tab.
+      - **Then:** e2e queries, the site's query explorer and a playground tab. The example page
+        ([docs/examples/flights](../examples/flights/index.html), 2026-11-30) has the schema, the indices, live
+        queries and the projection walkthrough. One-stop connections are blocked by Q23.
 - [ ] S2 **OpenTelemetry traces** (`otel-v1-apm-span-sample` and `-service-map-sample` on the Playground; "Sample
       Observability Logs, Traces, and Metrics" in Dashboards 2.x/3.x: 8,033 spans, 1,592 traces, 15 services). The
       model is `(Service)-[Calls]->(Service)`, `(Span)-[ChildOf]->(Span)`, `(Span)-[In]->(Trace)` and

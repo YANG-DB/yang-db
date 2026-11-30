@@ -26,6 +26,17 @@ is non-zero if anything is not passing, known or not.
 
 Options: `--fuse` (default `http://localhost:8888/fuse`), `--opensearch` (default `http://localhost:9200`).
 
+## The example pages' recordings
+`record_example_pages.py` runs every query of the example pages ([docs/examples](../../docs/examples)) against a
+running engine, fails if one errors or returns nothing, and records the results into each page's `recorded.js`, which
+the page shows to visitors without an engine. Run it after changing a page's queries, with Dragons and Flights loaded:
+
+```bash
+python3 docker/e2e/load_tutorial.py --reset && python3 examples/flights/load_flights.py --reset
+python3 docker/e2e/record_example_pages.py
+```
+It writes into the `projection` index and deletes what it wrote.
+
 ## In CI
 The same suite runs on every pull request as the **Docker e2e** job of [CI](../../.github/workflows/ci.yml). On a
 failure, the job uploads the suite output and the YANG-DB and OpenSearch container logs as the `e2e-logs` artifact.

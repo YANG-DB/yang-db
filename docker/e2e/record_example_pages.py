@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Checks the queries of the example pages (docs/examples/<page>/index.html) against a running engine, and records
+their results into docs/examples/<page>/recorded.js, which the pages show to visitors who have no engine.
+
+For each page it reads data.js and:
+  - runs every query and keeps the first --page-size rows; a query that fails or returns nothing fails the script;
+  - projects the walkthrough's query (cursorType=projection), then records the aggregate call for every tag, for
+    every field of each tag, and the first three pages of saved rows. When the aggregate call fails (another
+    ontology's saved results, ROADMAP F22.3), it computes the same numbers from the saved rows, as the page does,
+    and marks them as computed;
+  - deletes the saved rows it created.
+
+The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons) and examples/flights/load_flights.py.
+
+    python3 docker/e2e/record_example_pages.py                              # both pages, default URLs
+    python3 docker/e2e/record_example_pages.py --pages flights --fuse http://localhost:8889/fuse --opensearch http://localhost:9201
+
+Python 3 standard library only.
+"""
+import argparse, collections, datetime, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+EXAMPLES = os.path.join(ROOT, "docs", "examples")
+NUMERIC = {"int", "long", "float", "double"}
+PRIMITIVE = NUMERIC | {"string", "text", "date", "boolean", "geo"}   # fields the aggregate call can group on
+
+
+def slim(assignments):
+    """Rows without the keys the page doesn't read (agg, and label/tag, which repeat eType/eTag), to keep recorded.js small."""
+    for a in assignments:
+        for e in a.get("entities", []):
+            e.pop("label", None); e.pop("tag", None)
+            for pr in e.get("properties", []): pr.pop("agg", None)
+        for r in a.get("relationships", []):
+            r.pop("agg", None)
+            for pr in r.get("properties", []): pr.pop("agg", None)
+    return assignments
+
+
+def http(method, url, body=None, timeout=600):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+    return json.loads(raw) if raw else None
+
+
+def page_data(page):
+    """window.EXAMPLE from <page>/data.js (a JSON object after the assignment)."""
+    text = open(os.path.join(EXAMPLES, page, "data.js")).read()
+    start = text.index("window.EXAMPLE = ") + len("window.EXAMPLE = ")
+    return json.loads(text[start:text.rindex(";")])
+
+
+def run(fuse, ontology, cypher, **params):
+    q = urllib.parse.urlencode(dict(cypher=cypher, ontology=ontology, **params))
+    body = http("GET", f"{fuse}/query/cypher/run?{q}")
+    d = body["data"]
+    if d.get("errorDescription") or d.get("error"):
+        raise RuntimeError(d.get("errorDescription") or d["error"])
+    cursor = d["cursorResourceInfos"][0]
+    if cursor.get("error"):
+        raise RuntimeError(cursor["error"])
+    return d["resourceId"], cursor["pageResourceInfos"][0]["data"]
+
+
+def client_aggregate(rows, props_of, tag=None, field=None, size=10):
+    """The aggregate call's answer, computed from saved rows (the same rules as example.js clientAggregate)."""
+    groups = collections.OrderedDict()
+    for a in rows:
+        seen = set()
+        items = [((e.get("eTag") or [e.get("tag")])[0], e["eType"], False, e["id"], e.get("properties") or []) for e in a.get("entities", [])]
+        items += [(r["rTag"], r["rType"], True, r["rID"], r.get("properties") or []) for r in a.get("relationships", [])]
+        for t, typ, rel, i, props in items:
+            if tag and t != tag:
+                continue
+            g = groups.setdefault((t, typ), {"tag": t, "type": typ, "relationship": rel, "rows": 0, "ids": set(), "vals": {}, "nums": []})
+            if (t, typ) not in seen:
+                g["rows"] += 1; seen.add((t, typ))
+            g["ids"].add(i)
+            if field:
+                p = next((p for p in props if p["pType"] == field), None)
+                if p is not None and p.get("value") is not None:
+                    v = g["vals"].setdefault(p["value"], {"rows": 0, "ids": set()})
+                    v["rows"] += 1; v["ids"].add(i)
+                    try: g["nums"].append(float(p["value"]))
+                    except ValueError: pass
+    out = []
+    for (t, typ), g in groups.items():
+        o = {"tag": t, "type": typ, "relationship": g["relationship"], "rows": g["rows"], "distinct": len(g["ids"])}
+        if field:
+            numeric = dict(props_of(typ)).get(field) in NUMERIC
+            vals = sorted(g["vals"].items(), key=lambda kv: -kv[1]["rows"])[:size]
+            o["values"] = [{"value": float(k) if numeric else k, "rows": v["rows"], "distinct": len(v["ids"])} for k, v in vals]
+            if numeric and g["nums"]:
+                n = g["nums"]; o["stats"] = {"count": len(n), "min": min(n), "max": max(n), "avg": sum(n) / len(n), "sum": sum(n)}
+        out.append(o)
+    return {"total": len(rows), "field": field, "computed": True, "groups": out}
+
+
+def record(page, fuse, os_url, page_size, label):
+    X = page_data(page)
+    ont = X["ontology"]
+    props = {x["type"]: [p for p in x["props"] if p[1] in PRIMITIVE] for x in X["entities"] + X["relations"]}
+    props_of = lambda t: props.get(t, [])
+    failed = 0
+    print(f"\n{page}: {len(X['queries'])} queries on {fuse} (ontology {ont})")
+    runs = {}
+    for q in X["queries"]:
+        t0 = time.time()
+        try:
+            _, data = run(fuse, ont, q["cypher"], pageSize=page_size)
+            rows = data.get("assignments") or []
+            ms = round((time.time() - t0) * 1000)
+            ok = bool(rows)
+            runs[q["id"]] = {"ms": ms, "assignments": slim(rows)}
+            print(f"  {'ok  ' if ok else 'FAIL'}  {q['id']:4} {len(rows):4} rows {ms:5} ms  {q['title']}")
+        except Exception as e:  # noqa: BLE001
+            ok = False
+            print(f"  FAIL  {q['id']:4} {type(e).__name__}: {str(e)[:200]}")
+        failed += not ok
+
+    pq = next(q for q in X["queries"] if q["id"] == X["projection"]["query"])
+    print(f"  projection of {pq['id']}: {pq['cypher']}")
+    qid, _ = run(fuse, ont, pq["cypher"], cursorType="projection")
+    total, last = 0, -1   # the rows become searchable as OpenSearch refreshes: wait until the count stops growing
+    for _ in range(30):
+        total = http("GET", f"{fuse}/query/{qid}/projection?pageSize=1")["data"]["total"]
+        if total and total == last:
+            break
+        last = total
+        time.sleep(0.7)
+    pages = [http("GET", f"{fuse}/query/{qid}/projection?pageSize=10&page={n}")["data"] for n in (1, 2, 3)]
+    pages = [p for p in pages if p.get("returned")]
+    for pg in pages: slim(pg["results"]["assignments"])
+    rows, after = [], None
+    computed = False
+    try:
+        summary = http("GET", f"{fuse}/query/{qid}/projection/aggregate")["data"]
+    except urllib.error.HTTPError as e:
+        if e.code != 500:
+            raise
+        computed = True
+    if computed:
+        while True:
+            p = http("GET", f"{fuse}/query/{qid}/projection?" + urllib.parse.urlencode({"pageSize": 1000, **({"after": after} if after is not None else {})}))["data"]
+            rows += (p.get("results") or {}).get("assignments") or []
+            after = p.get("next")
+            if after is None:
+                break
+        summary = client_aggregate(rows, props_of)
+    aggregate = {"": summary}
+    for g in summary["groups"]:
+        for field, _ in props_of(g["type"]):
+            key = f"{g['tag']}|{field}"
+            if computed:
+                aggregate[key] = client_aggregate(rows, props_of, g["tag"], field)
+            else:
+                try:
+                    aggregate[key] = http("GET", f"{fuse}/query/{qid}/projection/aggregate?" + urllib.parse.urlencode({"tag": g["tag"], "field": field, "size": 10}))["data"]
+                except urllib.error.HTTPError as e:
+                    print(f"        {key}: HTTP {e.code}, not recorded")
+    ok = total > 0 and len(pages) > 0
+    failed += not ok
+    print(f"  {'ok  ' if ok else 'FAIL'}  saved {total} rows; recorded {len(aggregate)} aggregate answers{' (computed from the rows: the aggregate call fails, F22.3)' if computed else ''} and {len(pages)} pages")
+    if os_url:   # leave no saved rows behind
+        http("POST", f"{os_url}/projection/_delete_by_query?refresh=true", {"query": {"term": {"queryId": qid}}})
+
+    out = {"recordedWith": label, "recordedAt": datetime.date.today().isoformat(), "runs": runs,
+           "projection": {"id": pq["id"], "cypher": pq["cypher"], "queryId": qid, "total": total, "computed": computed,
+                          "aggregate": aggregate, "pages": pages}}
+    path = os.path.join(EXAMPLES, page, "recorded.js")
+    with open(path, "w") as f:
+        f.write("/* Responses recorded from a real engine by docker/e2e/record_example_pages.py, shown by the page when no engine is\n"
+                "   connected. Regenerate it after changing the page's queries. */\n")
+        f.write("window.RECORDED = " + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")
+    print(f"  wrote {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KB)")
+    return failed
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--fuse", default="http://localhost:8888/fuse")
+    p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights"])
+    p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
+    a = p.parse_args(argv)
+    version = re.search(r"<version>([^<]+)</version>", open(os.path.join(ROOT, "pom.xml")).read().split("</parent>")[-1]).group(1)
+    try:
+        osv = http("GET", a.opensearch)["version"]["number"] if a.opensearch else "?"
+    except Exception:  # noqa: BLE001
+        osv = "?"
+    label = f"YANG-DB {version} on OpenSearch {osv}"
+    failed = sum(record(page, a.fuse, a.opensearch, a.page_size, label) for page in a.pages)
+    print(f"\n{'ALL OK' if not failed else f'{failed} FAILED'}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
