@@ -18,9 +18,11 @@ A graph over OpenSearch's sample flight data (`opensearch_dashboards_sample_data
 
 - **Reshaping works.** The 13,059 flights become 156 airports, 4 carriers, 13,059 flights, 3 × 13,059 flight
   relationships and 5,457 routes. The sample also has 602 flights from an airport to itself; they get no route.
-- **Loading is blocked by L6** ([KNOWN_ISSUES.md](../../docs/revival/KNOWN_ISSUES.md)). The engine only initialises,
-  loads and queries the ontology of its configured assembly (Dragons in the image), so a second ontology can't be
-  loaded into the same engine. Until F21.1 fixes that, the load needs an engine started with `assembly = Flights`.
+- **Loading works from 0.12.0** (F21.1 fixed L6, the engine's one-ontology limit). Flights loads next to Dragons in
+  the same engine, and the Docker e2e suite loads the 200-flight fixture and queries it with Cypher on every pull
+  request. Earlier releases can only load it into an engine started with `assembly = Flights`.
+  `python3 load_flights.py --sample-file ../../fuse-dv/fuse-dv-unipop/src/test/resources/flights/flights-sample-200.ndjson --reset`
+  loads the fixture; without `--sample-file` it downloads the full sample (13,059 flights).
 - **This loader is the stopgap.** The goal is F21 ([F21_EVENT_INDICES.md](../../docs/revival/F21_EVENT_INDICES.md)):
   query the sample index as it is, with no copy. The reshaped data stays useful as F21's correctness check, because
   the same queries must return the same rows on both.

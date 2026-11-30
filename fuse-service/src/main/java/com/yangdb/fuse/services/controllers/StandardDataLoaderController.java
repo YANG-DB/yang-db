@@ -77,7 +77,7 @@ public class StandardDataLoaderController implements DataLoaderController {
     public ContentResponse<LoadResponse<String, FuseError>> loadCsv(String ontology, String type, String label, String data, GraphDataLoader.Directive directive) {
         try {
             return Builder.<LoadResponse<String, FuseError>>builder(OK, NOT_FOUND)
-                    .data(Optional.of(this.csvDataLoader.load(type,label , data, directive)))
+                    .data(Optional.of(this.csvDataLoader.load(ontology, type, label, data, directive)))
                     .compose();
         } catch (IOException e) {
             return failedLoad(new FuseError(e.getMessage(), e), Optional.empty());
@@ -92,7 +92,7 @@ public class StandardDataLoaderController implements DataLoaderController {
     public ContentResponse<LoadResponse<String, FuseError>> loadCsv(String ontology, String type, String label, File data, GraphDataLoader.Directive directive) {
         try {
             return Builder.<LoadResponse<String, FuseError>>builder(OK, NOT_FOUND)
-                    .data(Optional.of(this.csvDataLoader.load(type, label, data, directive)))
+                    .data(Optional.of(this.csvDataLoader.load(ontology, type, label, data, directive)))
                     .compose();
         } catch (IOException e) {
             return failedLoad(new FuseError(e.getMessage(), e), Optional.empty());

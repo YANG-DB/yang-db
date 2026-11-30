@@ -23,6 +23,7 @@ package com.yangdb.fuse.executor.ontology.schema.load;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.driver.IdGeneratorDriver;
+import com.yangdb.fuse.executor.ontology.schema.OntologySchemas;
 import com.yangdb.fuse.executor.ontology.schema.RawSchema;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.Range;
@@ -74,21 +75,33 @@ public class IndexProviderBasedGraphLoader implements GraphDataLoader<String, Fu
     private RawSchema schema;
     private ObjectMapper mapper;
     private IdGeneratorDriver<Range> idGenerator;
+    private OntologySchemas ontologies;
 
 
     @Inject
-    public IndexProviderBasedGraphLoader(Client client, EntityTransformer transformer, RawSchema schema, IdGeneratorDriver<Range> idGenerator) {
+    public IndexProviderBasedGraphLoader(Client client, EntityTransformer transformer, RawSchema schema, IdGeneratorDriver<Range> idGenerator,
+                                         OntologySchemas ontologies) {
         this.client = client;
         this.schema = schema;
         this.transformer = transformer;
         this.idGenerator = idGenerator;
+        this.ontologies = ontologies;
         this.mapper = new ObjectMapper();
+    }
 
+    public IndexProviderBasedGraphLoader(Client client, EntityTransformer transformer, RawSchema schema, IdGeneratorDriver<Range> idGenerator) {
+        this(client, transformer, schema, idGenerator, null);
     }
 
     @Override
     public LoadResponse<String, FuseError> load(String ontology, LogicalGraphModel root, Directive directive) {
-        //todo load correct ontology graph transformer and use it to transform data to the actual schema structure
+        // another ontology than the assembly: a transformer and raw schema built for it (KNOWN_ISSUES L6)
+        if (ontologies != null && !ontologies.isAssembly(ontology)) {
+            RawSchema ontologySchema = ontologies.rawSchema(ontology);
+            return new IndexProviderBasedGraphLoader(client,
+                    new EntityTransformer(ontologies.accessor(ontology), ontologies.indexProvider(ontology), ontologySchema, idGenerator, client),
+                    ontologySchema, idGenerator).load(ontologies.assembly(), root, directive);
+        }
         BulkRequestBuilder bulk = client.prepareBulk();
         Response upload = new Response("Upload");
         DataTransformerContext<LogicalGraphModel> context = transformer.transform(root, directive);

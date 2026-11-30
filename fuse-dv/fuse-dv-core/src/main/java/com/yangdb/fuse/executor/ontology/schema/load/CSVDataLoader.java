@@ -46,4 +46,14 @@ public interface CSVDataLoader {
      */
     LoadResponse<String, FuseError> load(String type, String label, String payload, GraphDataLoader.Directive directive) throws IOException;
 
+    /** loads into the given ontology's indices; the default ignores the ontology (the assembly's) */
+    default LoadResponse<String, FuseError> load(String ontology, String type, String label, File data, GraphDataLoader.Directive directive) throws IOException {
+        return load(type, label, data, directive);
+    }
+
+    /** loads into the given ontology's indices; the default ignores the ontology (the assembly's) */
+    default LoadResponse<String, FuseError> load(String ontology, String type, String label, String payload, GraphDataLoader.Directive directive) throws IOException {
+        return load(type, label, payload, directive);
+    }
+
 }

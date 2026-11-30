@@ -47,6 +47,8 @@ import static java.util.Collections.singletonMap;
  * generate the indices according to the index provider partitions
  */
 public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerator {
+    private boolean projection = true;
+
 
     public static final String ID = "id";
     public static final String TYPE = "type";
@@ -106,6 +108,16 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
      *
      * @return
      */
+    /**
+     * whether {@link #generateMappings()} also writes the template of the shared {@code projection} index. The
+     * projection index is one index, mapped from one ontology, so only the assembly ontology writes it: initialising
+     * another ontology must not replace its mapping (ROADMAP F22.3 plans one projection index per ontology).
+     */
+    public ElasticIndexProviderMappingFactory withProjection(boolean projection) {
+        this.projection = projection;
+        return this;
+    }
+
     public List<Tuple2<String, Boolean>> generateMappings() {
         List<Tuple2<String, AcknowledgedResponse>> responses = new ArrayList<>();
         try {
@@ -114,8 +126,10 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
             Ontology.Accessor ontology = new Ontology.Accessor(this.ontology);
             mapEntities(ontology, client, requests);
             mapRelations(ontology, client, requests);
-            //map the special projection index
-            mapProjection(generateProjectionOntology(this.ontology), client, requests);
+            //map the special projection index (one shared index: only for the assembly ontology, see withProjection)
+            if (this.projection) {
+                mapProjection(generateProjectionOntology(this.ontology), client, requests);
+            }
             //execute template requesst
             responses.addAll(requests.values().stream()
                     .map(r -> new Tuple2<>(r.request().name(), r.execute().actionGet()))

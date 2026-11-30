@@ -28,8 +28,9 @@ public class StandardDataLoaderControllerTest {
         CSVDataLoader csvLoader = mock(CSVDataLoader.class);
         FuseError.FuseErrorException failure = new FuseError.FuseErrorException("Error while building graph Element from csv row ",
                 new IOException("EOF reached before encapsulated token finished"));
-        when(csvLoader.load(anyString(), anyString(), anyString(), any())).thenThrow(failure);
-        when(csvLoader.load(anyString(), anyString(), any(File.class), any())).thenThrow(failure);
+        // the controller loads into the ontology named in the URL (F21.1): load(ontology, type, label, data, directive)
+        when(csvLoader.load(anyString(), anyString(), anyString(), any(String.class), any())).thenThrow(failure);
+        when(csvLoader.load(anyString(), anyString(), anyString(), any(File.class), any())).thenThrow(failure);
         StandardDataLoaderController controller = new StandardDataLoaderController(null, null, csvLoader, null);
 
         assertFailedLoad(controller.loadCsv("Dragons", "vertex", "Dragon", "id\n\"broken", GraphDataLoader.Directive.INSERT));

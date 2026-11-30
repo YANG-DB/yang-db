@@ -82,6 +82,16 @@ public class EntityTransformer implements DataTransformer<DataTransformerContext
         this.mapper = new ObjectMapper();
     }
 
+    /** a transformer for one given ontology (not necessarily the assembly), see {@code OntologySchemas} */
+    public EntityTransformer(Ontology.Accessor accessor, IndexProvider indexProvider, RawSchema schema, IdGeneratorDriver<Range> idGenerator, Client client) {
+        this.accessor = accessor;
+        this.indexProvider = indexProvider;
+        this.schema = schema;
+        this.idGenerator = idGenerator;
+        this.client = client;
+        this.mapper = new ObjectMapper();
+    }
+
     @Override
     public DataTransformerContext<LogicalGraphModel> transform(LogicalGraphModel graph, GraphDataLoader.Directive directive) {
         DataTransformerContext<LogicalGraphModel> context = new DataTransformerContext<>(mapper);

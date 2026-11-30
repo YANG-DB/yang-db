@@ -21,6 +21,8 @@ package com.yangdb.fuse.executor.ontology.schema.load;
  */
 
 import com.google.inject.Inject;
+import com.yangdb.fuse.dispatcher.driver.IdGeneratorDriver;
+import com.yangdb.fuse.executor.ontology.schema.OntologySchemas;
 import com.yangdb.fuse.executor.ontology.schema.RawSchema;
 import com.yangdb.fuse.model.Range;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
@@ -47,14 +49,50 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
     private Client client;
     private CSVTransformer transformer;
     private RawSchema schema;
+    private OntologySchemas ontologies;
+    private IdGeneratorDriver<Range> idGenerator;
 
     @Inject
     public IndexProviderBasedCSVLoader(Client client,
                                        CSVTransformer transformer,
-                                       RawSchema schema) {
+                                       RawSchema schema,
+                                       OntologySchemas ontologies,
+                                       IdGeneratorDriver<Range> idGenerator) {
         this.client = client;
         this.transformer = transformer;
         this.schema = schema;
+        this.ontologies = ontologies;
+        this.idGenerator = idGenerator;
+    }
+
+    public IndexProviderBasedCSVLoader(Client client,
+                                       CSVTransformer transformer,
+                                       RawSchema schema) {
+        this(client, transformer, schema, null, null);
+    }
+
+    /**
+     * Loads into the named ontology. The assembly ontology uses the injected transformer and schema, as before; any
+     * other ontology gets a transformer and raw schema built for it (KNOWN_ISSUES L6).
+     */
+    @Override
+    public LoadResponse<String, FuseError> load(String ontology, String type, String label, File data, GraphDataLoader.Directive directive) throws IOException {
+        return forOntology(ontology).load(type, label, data, directive);
+    }
+
+    @Override
+    public LoadResponse<String, FuseError> load(String ontology, String type, String label, String payload, GraphDataLoader.Directive directive) throws IOException {
+        return forOntology(ontology).load(type, label, payload, directive);
+    }
+
+    private IndexProviderBasedCSVLoader forOntology(String ontology) {
+        if (ontologies == null || ontologies.isAssembly(ontology)) {
+            return this;
+        }
+        RawSchema ontologySchema = ontologies.rawSchema(ontology);
+        return new IndexProviderBasedCSVLoader(client,
+                new CSVTransformer(ontologies.accessor(ontology), ontologies.indexProvider(ontology), ontologySchema, idGenerator, client),
+                ontologySchema);
     }
 
     @Override
