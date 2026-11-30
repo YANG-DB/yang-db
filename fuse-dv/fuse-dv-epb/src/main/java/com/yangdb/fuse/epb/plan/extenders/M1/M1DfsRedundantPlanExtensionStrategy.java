@@ -65,9 +65,9 @@ public class M1DfsRedundantPlanExtensionStrategy extends CompositePlanExtensionS
     //endregion
 
     /**
-     * A pattern can only start at an entity whose documents can be searched. An entity derived from a field (ROADMAP
-     * F21, mapping "Derived") has no documents of its own and no vertex schema: it is reached through a relationship
-     * from a searchable entity, never used as the starting point.
+     * A pattern can only start at an entity that can be searched: one with documents (a vertex schema), or one
+     * derived from a field (ROADMAP F21, mapping "Derived"), whose vertices are the distinct values of the
+     * relationships that point at it (DerivedVertexSearch). An entity that is neither has no starting point.
      */
     static boolean startsAtSearchableEntity(Plan plan, AsgQuery query, OntologyProvider ontologyProvider,
                                             GraphElementSchemaProviderFactory schemaProviderFactory) {
@@ -82,6 +82,10 @@ public class M1DfsRedundantPlanExtensionStrategy extends CompositePlanExtensionS
         if (!ontology.isPresent()) {
             return true;
         }
-        return schemaProviderFactory.get(ontology.get()).getVertexSchemas(((ETyped) entity).geteType()).iterator().hasNext();
+        com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider schema = schemaProviderFactory.get(ontology.get());
+        String type = ((ETyped) entity).geteType();
+        // documents of its own, or derived from a field: found through the relationships that point at it (F21.4)
+        return schema.getVertexSchemas(type).iterator().hasNext()
+                || com.yangdb.fuse.unipop.controller.discrete.DerivedVertexSearch.isDerived(schema, type);
     }
 }

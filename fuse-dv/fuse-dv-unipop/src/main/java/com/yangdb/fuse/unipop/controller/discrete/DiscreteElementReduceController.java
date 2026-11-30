@@ -81,6 +81,21 @@ public class DiscreteElementReduceController implements ReduceQuery.SearchContro
     //region ReduceQuery.SearchController Implementation
     @Override
     public long count(ReduceQuery reduceQuery) {
+        // an entity derived from a field (ROADMAP F21.4): count its distinct values, there are no documents to count
+        if (!(reduceQuery instanceof ReduceEdgeQuery)) {
+            Optional<TraversalConstraint> derivedConstraint = Stream.ofAll(reduceQuery.getPredicates().getPredicates())
+                    .filter(hasContainer -> hasContainer.getKey().toLowerCase().equals(GlobalConstants.HasKeys.CONSTRAINT))
+                    .map(hasContainer -> (TraversalConstraint) hasContainer.getValue())
+                    .headOption().toJavaOptional();
+            if (derivedConstraint.isPresent()) {
+                java.util.Set<String> labels = new com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider()
+                        .getValueByKey(derivedConstraint.get().getTraversal(), org.apache.tinkerpop.gremlin.structure.T.label.getAccessor());
+                if (!labels.isEmpty() && Stream.ofAll(labels).forAll(label -> DerivedVertexSearch.isDerived(this.schemaProvider, label))) {
+                    return Stream.ofAll(() -> new DerivedVertexSearch(this.client, this.graph, this.schemaProvider)
+                            .search(labels, Optional.of(derivedConstraint.get().getTraversal()), 0)).size();
+                }
+            }
+        }
         SearchBuilder searchBuilder = new SearchBuilder();
         if(reduceQuery instanceof ReduceEdgeQuery){
             buildEdgeQuery((ReduceEdgeQuery) reduceQuery, searchBuilder);

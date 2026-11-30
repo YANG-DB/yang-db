@@ -250,6 +250,44 @@ public class FlightsEventIndexTraversalTest {
         Assert.assertEquals(flightsWhere("OriginAirportID", hub), ids(departing));
     }
 
+    // ---------------------------------------------------------------- starting at an airport (F21.4)
+
+    @Test
+    public void airportById() {
+        String hub = (String) flight(0).get("OriginAirportID");
+        List<Vertex> found = g.V().has(CONSTRAINT, Constraint.by(__.has(T.id, hub).has(T.label, "Airport"))).toList();
+        Assert.assertEquals(Collections.singleton(hub), ids(found));
+        Assert.assertEquals("Airport", found.get(0).label());
+        Assert.assertEquals(flight(0).get("OriginCityName"), found.get(0).value("city"));
+    }
+
+    @Test
+    public void airportsByCity() {
+        Map<String, Object> f = flight(0);
+        Set<String> expected = flights.stream()
+                .flatMap(x -> java.util.stream.Stream.of(
+                        f.get("OriginCityName").equals(x.get("OriginCityName")) ? (String) x.get("OriginAirportID") : null,
+                        f.get("OriginCityName").equals(x.get("DestCityName")) ? (String) x.get("DestAirportID") : null))
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        List<Vertex> found = g.V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Airport").has("city", f.get("OriginCityName")))).toList();
+        Assert.assertEquals(expected, ids(found));
+    }
+
+    @Test
+    public void everyAirportOnce() {
+        Set<Object> expected = new HashSet<>();
+        flights.forEach(x -> { expected.add(x.get("OriginAirportID")); expected.add(x.get("DestAirportID")); });
+        Assert.assertEquals(expected.size(), (long) g.V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Airport"))).count().next());
+    }
+
+    @Test
+    public void fromAnAirportToItsDepartures() {
+        String hub = (String) flight(0).get("OriginAirportID");
+        List<Vertex> departing = g.V().has(CONSTRAINT, Constraint.by(__.has(T.id, hub).has(T.label, "Airport")))
+                .in("DepartsFrom").toList();
+        Assert.assertEquals(flightsWhere("OriginAirportID", hub), ids(departing));
+    }
+
     // ---------------------------------------------------------------- two hops: connections at the destination
 
     @Test
