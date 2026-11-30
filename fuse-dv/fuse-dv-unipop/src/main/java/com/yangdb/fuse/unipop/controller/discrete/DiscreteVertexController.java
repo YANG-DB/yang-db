@@ -42,6 +42,7 @@ import com.yangdb.fuse.unipop.predicates.SelectP;
 import com.yangdb.fuse.unipop.promise.Constraint;
 import com.yangdb.fuse.unipop.promise.TraversalConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
+import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
@@ -286,6 +287,18 @@ public class DiscreteVertexController extends VertexControllerBase {
 
             //currently assuming a single relevant edge schema
             GraphEdgeSchema edgeSchema = Stream.ofAll(edgeSchemas).get(0);
+
+            // the far end can only be read off this vertex when the relationship is stored in this vertex's own
+            // document: end A must be the vertex's id (its _id, or its schema's id field). A relationship between two
+            // entities of the same kind (span -> parent span, F21) read from the parent's side has the far end's id
+            // field (spanId) on the vertex too, as its own id: answering from the vertex would pair it with itself.
+            List<String> endAIdFields = Stream.ofAll(edgeSchema.getEndA().get().getIdFields()).toJavaList();
+            Optional<String> vertexIdField = Stream.ofAll(this.schemaProvider.getVertexSchemas(vertexLabel))
+                    .headOption().toJavaOptional().flatMap(GraphVertexSchema::getIdField);
+            if (endAIdFields.size() != 1 || !(endAIdFields.get(0).equals(GlobalConstants._ID)
+                    || vertexIdField.map(endAIdFields.get(0)::equals).orElse(false))) {
+                return false;
+            }
 
             if (Stream.ofAll(edgeSchema.getEndB().get().getIdFields()).size() == 1) {
                 String idField = Stream.ofAll(edgeSchema.getEndB().get().getIdFields()).get(0);

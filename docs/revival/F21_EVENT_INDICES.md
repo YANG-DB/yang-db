@@ -217,7 +217,7 @@ schemas. F21.4, derived entities as starting points, is now the largest piece.
   above. The e2e job installs the sample index, unchanged, and runs the flights queries. **Correctness check:** the
   same queries run on the reshaped copy that `examples/flights/load_flights.py` produces must return the same rows.
   Add the queries to the site and the playground.
-- [ ] **F21.6 Traces showcase (S2)** *(medium)*:
+- [x] **F21.6 Traces showcase (S2)** *(medium)*, done 2026-11-30 as `examples/otel` (span → parent span is a `Field` relationship between two `Event` entities; it needed one engine fix, `canDoWithoutQuery`):
   - **Model:** `(Span)-[ChildOf]->(Span)` as a `Field` relationship (`parentSpanId` → `spanId`), `Service` and
     `Trace` as `Derived` entities, and `(Service)-[Calls]->(Service)` as an `Event` relationship from the service
     map index.

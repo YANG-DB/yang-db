@@ -611,7 +611,7 @@ in any Dashboards, including Amazon OpenSearch Service.
       - **Then:** e2e queries, the site's query explorer and a playground tab. The example page
         ([docs/examples/flights](../examples/flights/index.html), 2026-11-30) has the schema, the indices, live
         queries and the projection walkthrough. One-stop connections work from 0.12.0 (Q23 fixed).
-- [ ] S2 **OpenTelemetry traces** (`otel-v1-apm-span-sample` and `-service-map-sample` on the Playground; "Sample
+- [x] S2 **OpenTelemetry traces** (showcase, 2026-11-30: `examples/otel`, five structural queries in e2e) (`otel-v1-apm-span-sample` and `-service-map-sample` on the Playground; "Sample
       Observability Logs, Traces, and Metrics" in Dashboards 2.x/3.x: 8,033 spans, 1,592 traces, 15 services). The
       model is `(Service)-[Calls]->(Service)`, `(Span)-[ChildOf]->(Span)`, `(Span)-[In]->(Trace)` and
       `(Span)-[Of]->(Service)`.
