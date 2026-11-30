@@ -2,7 +2,8 @@
 
 Status: **F32.1 done** (2026-11-30): `extensions/mapping`, the suggest API and its plugin interface
 ([spec](../spec/mapping/SPEC.md), [API](../spec/mapping/openapi.yaml)). F32.0, the spike, recovered the hand-written
-mappings of Dragons, flights and OTel from the indices alone. Next: F32.2. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
+mappings of Dragons, flights and OTel from the indices alone. **F32.2 done** too: `POST /fuse/mapping/validate` and
+`/register` with seven built-in checks. Next: F32.3. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
 Step IDs are `F32.0`–`F32.6`.
 
 ## Goal
@@ -131,8 +132,14 @@ It is the input to F32.2 (validate) and the model behind the page.
   - "nearly determined" properties, with their consistency;
   - the alternatives list;
   - names from a small dictionary.
-- [ ] **F32.2 Validate API** *(medium)*: `POST /fuse/catalog/indexProvider/validate`, on a draft or on the
-  registered pair. Registering runs it first unless asked not to. Checks:
+- [x] **F32.2 Validate API** (2026-11-30): `POST /fuse/mapping/validate`, on a pair or a registered one. `POST
+  /fuse/mapping/register` runs it first, refuses (409) on an error unless forced, then registers and initialises.
+  The seven built-in checks are plugins (`MappingCheck`, now with a `CheckContext`) and are listed in
+  [SPEC.md §6](../spec/mapping/SPEC.md#6-checks-f322):
+  - `ontology-match`, `indices`, `fields`, `unique-ids`, `link-coverage`, `derived`, `counts`.
+
+  The counts are taken from the data, not from smoke queries. The checks pass the hand-written mappings and every
+  suggestion, and catch the seeded mistakes. Planned as:
   - every field exists and has a searchable type in every index;
   - id fields are unique, and how many documents lack one;
   - link coverage;

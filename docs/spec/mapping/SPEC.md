@@ -18,7 +18,8 @@ recommenders without changing it.
 | **Namer** | Gives names to what the rules find. |
 | **Suggestion** | The result: an ontology, an index provider, the evidence for each element, the alternatives and notes. |
 | **Alternative** | A decision the data can't settle, left to the user, with the draft's current choice. |
-| **Check**, **Recommender** | Plugins that judge a mapping against the data (F32.2) and advise beyond it (F32.3). The interfaces are defined in version 1; the engine runs them from F32.2 and F32.3 on. |
+| **Check** | Judges an ontology and index provider against the data (§6): findings of severity `ERROR` (registering would give a broken graph), `WARNING` (it works, with a cost), `INFO` (what it will hold). |
+| **Recommender** | Advises beyond the mapping (F32.3). The interface is defined; the engine runs recommenders from F32.3 on. |
 
 ### Kinds of elements
 
@@ -148,7 +149,7 @@ name:
 |---|---|
 | `SuggestionRule` | `name()` (stable, unique), `phase()`, `order()`, `description()`, `apply(SuggestionContext)`. A rule with the name of a built-in rule replaces it. |
 | `Namer` | `name()`, `priority()` (built-in: 0), and the four naming methods. `null` defers to the built-in. |
-| `MappingCheck` | `name()`, `check(ontology, indexProvider, evidence)` → findings (`ERROR`, `WARNING`, `INFO`). F32.2. |
+| `MappingCheck` | `name()` (stable, unique), `description()`, `check(CheckContext)` → findings (`ERROR`, `WARNING`, `INFO`). All checks run, in name order; a plugin check with the name of a built-in replaces it. `CheckContext` gives the pair, the evidence (cached), the settings, and helpers that read the index provider the way the engine does: a type's index names (time partitions expanded), `idField`, `targetIdField`, renamed fields, the Field relationships into an entity. |
 | `Recommender` | `name()`, `recommend(ontology, indexProvider, evidence)` → advice. F32.3. |
 | `EvidenceSource` | Not loaded as a plugin; the engine supplies the OpenSearch one. `InMemoryEvidenceSource` is for tests and offline runs. |
 
@@ -181,7 +182,40 @@ public class EntityNouns implements SuggestionRule {
 }
 ```
 
-## 6. REST API
+## 6. Checks (F32.2)
+
+`POST /fuse/mapping/validate` runs every installed check on a pair and returns a report: `ok` (no error), the counts
+by severity, the checks that ran, and the findings. Each finding has `check`, `severity`, `element`, `message` and
+`facts`. Checks read the indices; they change nothing.
+
+| Check | Finds | Severity |
+|---|---|---|
+| `ontology-match` | A provider type missing from the ontology; a relationship end that isn't an entity type; the two documents named for different ontologies | ERROR |
+| | An ontology type with no place in the provider (the engine would generate an index for it) | WARNING |
+| `indices` | An Event entity or Field relationship whose index names match no index | ERROR |
+| | Indices of YANG-DB's layout that don't exist yet, or that hold no documents | WARNING |
+| `fields` | A missing `idField` or `targetIdField`, or one mapped as `text` (term searches on analysed text miss ids) | ERROR |
+| | An id field of another non-keyword type; a field with different types in the indices of one type; a property or redundant field that is missing | WARNING |
+| `unique-ids` | An `idField` with fewer distinct values than `uniqueShare` × documents (documents with one id are one vertex) | ERROR |
+| | A few duplicate ids; documents without an id (unreachable) | WARNING |
+| `link-coverage` | A Field relationship to an Event entity where fewer than `linkCoverage` of the sampled values are target ids, with examples of dangling values | WARNING |
+| | The coverage | INFO |
+| `derived` | A Derived entity that no Field relationship points at | ERROR |
+| | A source field with more than 10,000 distinct values (what a query starting at the entity reads); a property with more than one value per entity for over 2% of entities | WARNING |
+| `counts` | Documents per entity and index, distinct values per Derived entity, documents with a value per Field relationship | INFO; WARNING when 0 |
+
+`POST /fuse/mapping/register` runs the checks first. With an error it registers nothing and answers 409 with the
+report, unless the request has `force: true`. Without errors it does three things:
+- adds the ontology (`POST /fuse/catalog/ontology`);
+- adds the index provider (`POST /fuse/catalog/indexProvider`);
+- initialises the ontology (`GET /fuse/load/ontology/{id}/init`), unless `init: false`.
+
+It answers 201 with the report.
+
+**Interface change in F32.2.** `MappingCheck.check` takes a `CheckContext`, not `(ontology, indexProvider,
+evidence)`. No release had the old form, so the extension API's version is unchanged.
+
+## 7. REST API
 
 Defined in [openapi.yaml](openapi.yaml):
 
@@ -189,17 +223,18 @@ Defined in [openapi.yaml](openapi.yaml):
 |---|---|
 | `POST /fuse/mapping/suggest` | Body `{indices, ontology?, settings?}`. Returns a suggestion. HTTP 400 when no index matches. |
 | `GET /fuse/mapping/plugins` | The installed plugins. |
-| `POST /fuse/mapping/validate` | Reserved for F32.2. |
+| `POST /fuse/mapping/validate` | Body `{ontology, indexProvider, settings?}` or `{registered: "<ontology>"}`. Returns the checks' report (§6). |
+| `POST /fuse/mapping/register` | Body `{ontology, indexProvider, force?, init?, settings?}`. Validates, then registers and initialises. 409 with the report on an error, unless forced. |
 
 The suggestion's `ontology` and `indexProvider` are the documents `POST /fuse/catalog/ontology` and
 `POST /fuse/catalog/indexProvider` take, unchanged.
 
-## 7. Versioning
+## 8. Versioning
 
 `specVersion` changes when a field of the suggestion changes meaning or goes away. New fields, rules, settings and
 evidence facts don't change it. The SPI interfaces change only with the extension API's version.
 
-## 8. Known limits (version 1)
+## 9. Known limits (version 1)
 
 | Limit | Plan |
 |---|---|

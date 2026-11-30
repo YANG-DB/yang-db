@@ -21,7 +21,11 @@ package com.yangdb.fuse.mapping.core;
  */
 
 import com.yangdb.fuse.mapping.api.*;
+import com.yangdb.fuse.mapping.spi.CheckContext;
 import com.yangdb.fuse.mapping.spi.EvidenceSource;
+import com.yangdb.fuse.mapping.spi.MappingCheck;
+import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.mapping.spi.Phase;
 import com.yangdb.fuse.mapping.spi.SuggestionContext;
 import com.yangdb.fuse.mapping.spi.SuggestionRule;
@@ -67,6 +71,29 @@ public class DefaultMappingAssistant implements MappingAssistant {
         s.alternatives.addAll(ctx.alternatives());
         s.notes.addAll(ctx.notes());
         return s;
+    }
+
+    @Override
+    public ValidationReport validate(Ontology ontology, IndexProvider indexProvider, SuggestSettings settings) {
+        if (ontology == null || indexProvider == null) {
+            throw new IllegalArgumentException("give an ontology and an index provider, or the name of a registered pair");
+        }
+        ValidationReport report = new ValidationReport();
+        report.ontology = ontology.getOnt();
+        report.ok = true;
+        CheckContext ctx = new CheckContext(ontology, indexProvider, evidence, settings != null ? settings : new SuggestSettings());
+        for (MappingCheck check : plugins.checks()) {
+            report.checks.add(check.name());
+            ctx.currentCheck(check.name());
+            try {
+                check.check(ctx).forEach(report::add);
+            } catch (RuntimeException e) {
+                // a check that fails says so; the others still run
+                report.add(ctx.finding(MappingCheck.CheckResult.Severity.ERROR, "ontology",
+                        "the check " + check.name() + " failed: " + e.getClass().getSimpleName() + ": " + e.getMessage()));
+            }
+        }
+        return report;
     }
 
     @Override

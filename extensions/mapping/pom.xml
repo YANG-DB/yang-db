@@ -38,6 +38,11 @@
             <groupId>com.yangdb</groupId>
             <artifactId>fuse-dv-core</artifactId>
         </dependency>
+        <!-- registering goes through the service's catalog and loader controllers -->
+        <dependency>
+            <groupId>com.yangdb</groupId>
+            <artifactId>fuse-service</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.atteo</groupId>
             <artifactId>evo-inflector</artifactId>

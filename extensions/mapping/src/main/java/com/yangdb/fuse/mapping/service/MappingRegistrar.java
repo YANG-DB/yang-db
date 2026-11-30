@@ -21,7 +21,14 @@ package com.yangdb.fuse.mapping.service;
  */
 
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.dispatcher.ontology.IndexProviderFactory;
+import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.mapping.api.MappingAssistant;
+import com.yangdb.fuse.mapping.api.RegisterResult;
+import com.yangdb.fuse.mapping.api.ValidateRequest;
+import com.yangdb.fuse.mapping.api.ValidationReport;
+import com.yangdb.fuse.services.controllers.CatalogController;
+import com.yangdb.fuse.services.controllers.DataLoaderController;
 import com.yangdb.fuse.mapping.api.PluginInfo;
 import com.yangdb.fuse.mapping.api.SuggestRequest;
 import com.yangdb.fuse.mapping.api.Suggestion;
@@ -43,6 +50,9 @@ import java.util.Optional;
  * The mapping assistant's routes (docs/spec/mapping/openapi.yaml):
  * <ul>
  *   <li>{@code POST /fuse/mapping/suggest}: a draft ontology and index provider for existing indices;</li>
+ *   <li>{@code POST /fuse/mapping/validate}: the checks' findings for a pair, given or registered (F32.2);</li>
+ *   <li>{@code POST /fuse/mapping/register}: validate, then register and initialise; refused (409) on an error unless
+ *   forced;</li>
  *   <li>{@code GET /fuse/mapping/plugins}: the rules, namers, checks and recommenders installed.</li>
  * </ul>
  */
@@ -63,12 +73,67 @@ public class MappingRegistrar implements AppRegistrar {
             }
         });
 
+        /* check a pair against the data: the body's ontology and index provider, or the pair registered as "registered" */
+        app.post(BASE + "/validate", req -> {
+            ValidateRequest request = req.body(ValidateRequest.class);
+            try {
+                resolveRegistered(app, request);
+                ValidationReport report = assistant(app).validate(request.ontology, request.indexProvider, request.settings);
+                ContentResponse<ValidationReport> response = ContentResponse.Builder.<ValidationReport>builder(Status.OK, Status.BAD_REQUEST)
+                        .data(Optional.of(report)).compose();
+                return Results.with(response, response.status().getStatus());
+            } catch (IllegalArgumentException e) {
+                return Results.with(new FuseError("Mapping validation failed", e.getMessage()), 400).type("application/json");
+            }
+        });
+
+        /* validate, then (no errors, or force) register the ontology and the index provider, and initialise */
+        app.post(BASE + "/register", req -> {
+            ValidateRequest request = req.body(ValidateRequest.class);
+            try {
+                if (request.ontology == null || request.indexProvider == null) {
+                    throw new IllegalArgumentException("give the ontology and the index provider to register");
+                }
+                ValidationReport report = assistant(app).validate(request.ontology, request.indexProvider, request.settings);
+                if (!report.ok && !request.force) {
+                    RegisterResult refused = new RegisterResult(report, false, false, "not registered: " + report.errors
+                            + " error(s); fix them, or register with force");
+                    return Results.with(ContentResponse.Builder.<RegisterResult>builder(Status.OK, Status.BAD_REQUEST)
+                            .data(Optional.of(refused)).compose(), 409);
+                }
+                app.require(CatalogController.class).addOntology(request.ontology);
+                app.require(IndexProviderFactory.class).add(request.indexProvider);
+                boolean initialized = false;
+                if (request.init) {
+                    app.require(DataLoaderController.class).init(request.ontology.getOnt());
+                    initialized = true;
+                }
+                RegisterResult done = new RegisterResult(report, true, initialized, "registered " + request.ontology.getOnt()
+                        + (report.ok ? "" : " with " + report.errors + " error(s), forced"));
+                ContentResponse<RegisterResult> response = ContentResponse.Builder.<RegisterResult>builder(Status.CREATED, Status.BAD_REQUEST)
+                        .data(Optional.of(done)).compose();
+                return Results.with(response, response.status().getStatus());
+            } catch (IllegalArgumentException e) {
+                return Results.with(new FuseError("Mapping registration failed", e.getMessage()), 400).type("application/json");
+            }
+        });
+
         app.get(BASE + "/plugins", req -> {
             List<PluginInfo> plugins = MappingPlugins.installed().describe();
             ContentResponse<List<PluginInfo>> response = ContentResponse.Builder.<List<PluginInfo>>builder(Status.OK, Status.NOT_FOUND)
                     .data(Optional.of(plugins)).compose();
             return Results.with(response, response.status().getStatus());
         });
+    }
+
+    /** a request naming a registered pair gets that pair */
+    private static void resolveRegistered(Jooby app, ValidateRequest request) {
+        if (request.registered == null || request.registered.isEmpty()) return;
+        request.ontology = app.require(OntologyProvider.class).get(request.registered)
+                .orElseThrow(() -> new IllegalArgumentException("no ontology " + request.registered + " is registered"));
+        request.indexProvider = app.require(IndexProviderFactory.class).get(request.registered)
+                .orElseThrow(() -> new IllegalArgumentException("no index provider is registered for " + request.registered
+                        + ": the engine generates one; nothing to check"));
     }
 
     /** an assistant over the engine's OpenSearch client, with the installed plugins */

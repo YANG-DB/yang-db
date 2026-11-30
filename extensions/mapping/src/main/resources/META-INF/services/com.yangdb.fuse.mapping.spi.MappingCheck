@@ -1,0 +1,7 @@
+com.yangdb.fuse.mapping.checks.OntologyMatchCheck
+com.yangdb.fuse.mapping.checks.IndicesCheck
+com.yangdb.fuse.mapping.checks.FieldsCheck
+com.yangdb.fuse.mapping.checks.UniqueIdsCheck
+com.yangdb.fuse.mapping.checks.LinkCoverageCheck
+com.yangdb.fuse.mapping.checks.DerivedEntitiesCheck
+com.yangdb.fuse.mapping.checks.CountsCheck

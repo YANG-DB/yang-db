@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
  */
 public class MappingPlugins {
     /** the packages of the built-in rules and namer */
-    private static final List<String> BUILT_IN = Arrays.asList("com.yangdb.fuse.mapping.rules.", "com.yangdb.fuse.mapping.naming.");
+    private static final List<String> BUILT_IN = Arrays.asList("com.yangdb.fuse.mapping.rules.", "com.yangdb.fuse.mapping.naming.",
+            "com.yangdb.fuse.mapping.checks.");
     private static volatile MappingPlugins installed;
 
     private final List<SuggestionRule> rules;
@@ -55,7 +56,12 @@ public class MappingPlugins {
         this.namers = namers.stream().sorted(Comparator.comparingInt(Namer::priority).reversed()).collect(Collectors.toList());
         Namer builtIn = namers.stream().filter(n -> n instanceof InflectorNamer).findFirst().orElseGet(InflectorNamer::new);
         this.namer = this.namers.isEmpty() ? builtIn : new FallbackNamer(this.namers.get(0), builtIn);
-        this.checks = new ArrayList<>(checks);
+        Map<String, MappingCheck> checksByName = new TreeMap<>();
+        for (MappingCheck c : checks) {
+            MappingCheck other = checksByName.get(c.name());
+            if (other == null || isBuiltIn(other) && !isBuiltIn(c)) checksByName.put(c.name(), c);
+        }
+        this.checks = new ArrayList<>(checksByName.values());
         this.recommenders = new ArrayList<>(recommenders);
     }
 

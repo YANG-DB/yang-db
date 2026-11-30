@@ -64,12 +64,69 @@ paths:
                     items: { $ref: '#/components/schemas/PluginInfo' }
   /fuse/mapping/validate:
     post:
-      summary: Check a mapping against the data (reserved, ROADMAP F32.2)
-      description: Not served in version 1. Will take an ontology and an index provider and return the findings of the installed checks.
+      summary: Check an ontology and index provider against the data (F32.2)
+      description: |
+        Runs every installed check (SPEC.md §6) on the pair in the body, or on the pair registered under
+        `registered`. Reads the indices, changes nothing.
       operationId: validateMapping
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidateRequest' }
+            examples:
+              registered:
+                summary: The registered OtelTraces pair
+                value: { registered: OtelTraces }
       responses:
-        '404':
-          description: Not served yet
+        '200':
+          description: The report (ok is false when a check found an error)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ValidationReport' }
+        '400':
+          description: No pair given, or no such registered pair
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /fuse/mapping/register:
+    post:
+      summary: Check a pair, then register and initialise it (F32.2)
+      description: |
+        Validates first. With an error, registers nothing and answers 409 with the report, unless `force` is true.
+        Otherwise adds the ontology and the index provider to the catalog and, unless `init` is false, initialises
+        the ontology.
+      operationId: registerMapping
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidateRequest' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/RegisterResult' }
+        '409':
+          description: Not registered, the checks found errors (the report is in data.report)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/RegisterResult' }
+        '400':
+          description: No pair given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 components:
   schemas:
     SuggestRequest:
@@ -141,7 +198,7 @@ components:
       type: object
       properties:
         element: { type: string, example: "property:Flight.Carrier" }
-        question: { type: string, example: Is Carrier a thing of its own, or a value of Flight? }
+        question: { type: string, example: "Is Carrier a thing of its own, or a value of Flight?" }
         chosen: { type: string, example: property }
         confidence: { $ref: '#/components/schemas/Confidence' }
         options:
@@ -163,6 +220,48 @@ components:
         phase: { type: string, nullable: true, enum: [DETECT, LINK, DERIVE, MERGE, NAME, FINISH] }
         order: { type: integer, description: "A rule's order in its phase, or a namer's priority" }
         className: { type: string }
+    ValidateRequest:
+      type: object
+      properties:
+        ontology: { type: object, description: "An ontology, as POST /fuse/catalog/ontology takes it" }
+        indexProvider: { type: object, description: "Its index provider, as POST /fuse/catalog/indexProvider takes it" }
+        registered: { type: string, description: "validate only: check the pair registered under this ontology name instead" }
+        settings: { $ref: '#/components/schemas/SuggestSettings' }
+        force: { type: boolean, default: false, description: "register only: register even with errors" }
+        init: { type: boolean, default: true, description: "register only: initialise the ontology after registering" }
+    ValidationReport:
+      type: object
+      properties:
+        specVersion: { type: string, example: "1" }
+        ontology: { type: string }
+        ok: { type: boolean, description: No finding is an error }
+        errors: { type: integer }
+        warnings: { type: integer }
+        infos: { type: integer }
+        checks:
+          type: array
+          items: { type: string }
+          example: [counts, derived, fields, indices, link-coverage, ontology-match, unique-ids]
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/CheckResult' }
+    CheckResult:
+      type: object
+      properties:
+        check: { type: string, example: unique-ids }
+        severity: { type: string, enum: [ERROR, WARNING, INFO] }
+        element: { type: string, example: "entity:Span" }
+        message: { type: string, example: "traceId is not unique: 82 distinct values in 2035 documents; documents with the same traceId are one Span" }
+        facts:
+          type: object
+          additionalProperties: true
+    RegisterResult:
+      type: object
+      properties:
+        report: { $ref: '#/components/schemas/ValidationReport' }
+        registered: { type: boolean }
+        initialized: { type: boolean }
+        message: { type: string }
     Error:
       type: object
       properties:

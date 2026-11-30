@@ -677,8 +677,12 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         F32.2/F32.3), a [spec](../spec/mapping/SPEC.md) and an [OpenAPI definition](../spec/mapping/openapi.yaml).
         Golden tests on OTel, flights, YANG-DB's layout and spans + logs; e2e registers the suggested OTel mapping
         unchanged and gets the hand-written mapping's answers.
-  - [ ] F32.2 `POST /fuse/catalog/indexProvider/validate`: the checks above on a draft, with the data; registering
-        runs them first unless asked not to *(medium)*
+  - [x] F32.2 Validate API (2026-11-30): `POST /fuse/mapping/validate` (a pair, or a registered one) and `POST
+        /fuse/mapping/register` (validates first; 409 on an error unless forced; then registers and initialises).
+        Seven built-in checks, as plugins: ontology-match, indices, fields, unique-ids, link-coverage, derived,
+        counts. Tests: the hand-written mappings and every suggestion pass; a text id, a non-unique id, a wrong
+        target field, a missing index, a type missing from the ontology, an orphan Derived entity and dangling
+        links are caught. e2e validates OtelTraces, sees a broken pair refused, and registers the suggestion.
   - [ ] F32.3 Recommendations in the validate response *(small–medium)*
   - [ ] F32.4 CLI (`tools/map_index.py`: suggest, edit, validate, register) and a "Map your index" page on the site
         *(medium)*

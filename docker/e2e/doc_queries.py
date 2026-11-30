@@ -471,10 +471,11 @@ def flights_compare_check(fuse):
 
 
 def mapping_check(fuse, os_url):
-    """ROADMAP F32.1: the mapping assistant (extensions/mapping) suggests a mapping for the OTel span index from the
-    index alone, the suggestion is registered as it is, and the graph it describes answers like the hand-written one
-    (examples/otel). Runs after otel_check, which loads otel_spans. Returns the number of failed checks."""
-    print("\nMapping assistant: suggest a mapping for otel_spans, register it, query it (F32.1)")
+    """ROADMAP F32.1-F32.2: the mapping assistant (extensions/mapping) suggests a mapping for the OTel span index from
+    the index alone; its checks pass the hand-written pair and refuse a broken one; the suggestion is registered through
+    the assistant, and the graph it describes answers like the hand-written one (examples/otel). Runs after
+    otel_check, which loads otel_spans. Returns the number of failed checks."""
+    print("\nMapping assistant: suggest a mapping for otel_spans, check it, register it, query it (F32.1-F32.2)")
     failed = 0
     try:
         plugins = http("GET", f"{fuse}/mapping/plugins")["data"]
@@ -498,10 +499,34 @@ def mapping_check(fuse, os_url):
     for title, ok in checks:
         print(f"  {'PASS' if ok else 'FAIL':5} {title}")
         failed += not ok
+    # F32.2: the checks pass the hand-written pair, refuse a broken one, and register the suggestion
     try:
-        http("POST", f"{fuse}/catalog/ontology", s["ontology"])
-        http("POST", f"{fuse}/catalog/indexProvider", s["indexProvider"])
-        http("GET", f"{fuse}/load/ontology/SuggestedTraces/init")
+        v = http("POST", f"{fuse}/mapping/validate", {"registered": "OtelTraces"})["data"]
+        ok = v["ok"] and v["errors"] == 0
+        print(f"  {'PASS' if ok else 'FAIL':5} POST /fuse/mapping/validate the registered OtelTraces: ok={v['ok']} "
+              f"errors={v['errors']} warnings={v['warnings']} checks={v['checks']}")
+        if not ok:
+            print(f"        {[f for f in v['findings'] if f['severity'] == 'ERROR'][:3]}")
+        failed += not ok
+        broken = json.loads(json.dumps(s["indexProvider"]))
+        next(e for e in broken["entities"] if e["type"] == "Span")["idField"] = "traceId"   # not unique
+        try:
+            http("POST", f"{fuse}/mapping/register", {"ontology": s["ontology"], "indexProvider": broken})
+            refused, why = False, "registered"
+        except urllib.error.HTTPError as e:
+            body = json.loads(e.read() or b"{}")
+            refused = e.code == 409
+            why = [f["message"] for f in body.get("data", {}).get("report", {}).get("findings", []) if f["severity"] == "ERROR"][:1]
+        print(f"  {'PASS' if refused else 'FAIL':5} POST /fuse/mapping/register refuses a non-unique idField (409): {why}")
+        failed += not refused
+        reg = http("POST", f"{fuse}/mapping/register", {"ontology": s["ontology"], "indexProvider": s["indexProvider"]})["data"]
+        ok = reg["registered"] and reg["initialized"]
+        print(f"  {'PASS' if ok else 'FAIL':5} POST /fuse/mapping/register the suggestion: {reg['message']}")
+        failed += not ok
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  validate / register: {type(e).__name__}: {str(e)[:300]}")
+        failed += 1
+    try:
         parent = rels["parentSpanId"]["type"]
         r = run(fuse, f"Match (c:Span)-[p:{parent}]->(s:Span) return *", ontology="SuggestedTraces")
         want = run(fuse, "Match (c:Span)-[p:ChildOf]->(s:Span) return *", ontology="OtelTraces")
