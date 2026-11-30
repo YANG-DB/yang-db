@@ -484,6 +484,8 @@ def otel_check(fuse, os_url):
     trace = collections.Counter(d["traceId"] for d in docs if svc(d, "checkoutservice")).most_common(1)[0][0]
     trace_spans = [d for d in docs if d["traceId"] == trace]
     called = {d["serviceName"] for d in docs if svc(parent(d), "checkoutservice")} | {"checkoutservice"}
+    calls = [d for d in docs if svc(parent(d), "checkoutservice")]   # one row per call; checkout calls itself too
+    in_trace = [d for d in trace_spans if parent(d) is not None and parent(d)["traceId"] == trace]
 
     checks = [
         ("checkout spans that called fraud detection",
@@ -505,12 +507,18 @@ def otel_check(fuse, os_url):
          "Match (s:Service {id: 'checkoutservice'})<-[o1:Of]-(p:Span)<-[c:ChildOf]-(x:Span) return *",
          lambda r: r["ents"].get("Span", 0),
          len({d["spanId"] for d in docs if svc(parent(d), "checkoutservice")} | {d["spanId"] for d in docs if svc(d, "checkoutservice") and any(c.get("parentSpanId") == d["spanId"] for c in docs)})),
-        ("the services checkout calls, service to service",
+        ("the services checkout calls, service to service: services, rows (Q24: a row back to checkout is kept)",
          "Match (s:Service {id: 'checkoutservice'})<-[o1:Of]-(p:Span)<-[c:ChildOf]-(x:Span)-[o2:Of]->(t:Service) return *",
-         lambda r: r["ents"].get("Service", 0), len(called)),
+         lambda r: (r["ents"].get("Service", 0), r["rows"]), (len(called), len(calls))),
+        ("... the first page of 50 rows is full (Q24: it was empty)",
+         "Match (s:Service {id: 'checkoutservice'})<-[o1:Of]-(p:Span)<-[c:ChildOf]-(x:Span)-[o2:Of]->(t:Service) return *",
+         lambda r: r["rows"], 50, 50),
+        ("a trace, its spans, their children, and back to the trace: rows",
+         f"Match (s:Trace {{id: '{trace}'}})<-[i1:In]-(p:Span)<-[c:ChildOf]-(x:Span)-[i2:In]->(t:Trace) return *",
+         lambda r: r["rows"], len(in_trace)),
     ]
-    for title, query, measure, want in checks:
-        r = run(fuse, query, ontology="OtelTraces")
+    for title, query, measure, want, *size in checks:
+        r = run(fuse, query, ontology="OtelTraces", **({"page_size": size[0]} if size else {}))
         got = r.get("error") or measure(r)
         ok = got == want
         failed += not ok
@@ -547,7 +555,11 @@ def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology=
         elif isinstance(o, list):
             for x in o: walk(x)
     walk(d)
-    return {"ents": {k: len(v) for k, v in ents.items()}, "rels": len(rels), "errors": errs, "raw": d}
+    try:
+        rows = len(d["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"].get("assignments") or [])
+    except (KeyError, IndexError, TypeError):
+        rows = None
+    return {"ents": {k: len(v) for k, v in ents.items()}, "rels": len(rels), "rows": rows, "errors": errs, "raw": d}
 
 
 def verdict(got, exp):

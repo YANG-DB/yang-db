@@ -61,6 +61,13 @@ public class ForwardOnlyPathsTraversalCursorTest {
                 .extend(b, Collections.singleton("B"));
     }
 
+    /** A -[r1]-> B <-[r2]- C */
+    private static Path path(Vertex a, Vertex b, Vertex c, String r1, String r2) {
+        return path(a, b, r1)
+                .extend(new DiscreteEdge(r2, "RegisteredIn", c, b, c, null, Collections.emptyMap()), Collections.singleton("B<--C"))
+                .extend(c, Collections.singleton("C"));
+    }
+
     private static List<String> results(Path... paths) {
         ForwardOnlyPathsTraversalCursor cursor = Mockito.mock(ForwardOnlyPathsTraversalCursor.class, Mockito.CALLS_REAL_METHODS);
         TraversalCursorContext context = Mockito.mock(TraversalCursorContext.class, Mockito.RETURNS_DEEP_STUBS);
@@ -82,8 +89,12 @@ public class ForwardOnlyPathsTraversalCursorTest {
         Map<String, EEntityBase> entities = new HashMap<>();
         entities.put("A", a);
         entities.put("B", b);
+        entities.put("C", new ETyped(5, "C", "Guild", 0));
         Map<String, Tuple3<EEntityBase, Rel, EEntityBase>> rels = new HashMap<>();
         rels.put("A-->B", new Tuple3<>(a, rel, b));
+        Rel back = new Rel(4, "RegisteredIn", Rel.Direction.L, null, 5);
+        back.seteTag("r2");
+        rels.put("B<--C", new Tuple3<>(b, back, entities.get("C")));
         cursor.eEntityBases = entities;
         cursor.eRels = rels;
         cursor.includeEntities = true;
@@ -103,8 +114,26 @@ public class ForwardOnlyPathsTraversalCursorTest {
     }
 
     @Test
-    public void testPathReturningToTheSameEntityIsDropped() {
+    public void testRelationshipFromAnEntityToItselfIsKept() {
+        // (a)-[r]->(b) matches a relationship whose ends are the same entity, as in Cypher
         Vertex guild = vertex("Guild", "0");
-        Assert.assertEquals(Collections.emptyList(), results(path(guild, guild, "RegisteredIn:r2")));
+        Assert.assertEquals(Collections.singletonList("Guild:0"), results(path(guild, guild, "RegisteredIn:r2")));
+    }
+
+    @Test
+    public void testPathReturningToAnEntityByAnotherRelationshipIsKept() {
+        // Q24: (s)<-[:Of]-(p)<-[:ChildOf]-(x)-[:Of]->(t) with t = s; here Guild 1 and Guild 2 in Kingdom 0, from Guild 1
+        Vertex guild = vertex("Guild", "1");
+        Vertex kingdom = vertex("Kingdom", "0");
+        Assert.assertEquals(Arrays.asList("Guild:1,Guild:2,Kingdom:0", "Guild:1,Kingdom:0"),
+                results(path(guild, kingdom, guild, "RegisteredIn:r1", "RegisteredIn:r1b"),
+                        path(guild, kingdom, vertex("Guild", "2"), "RegisteredIn:r1", "RegisteredIn:r2")));
+    }
+
+    @Test
+    public void testPathWalkingBackOverTheSameRelationshipIsDropped() {
+        Vertex guild = vertex("Guild", "1");
+        Vertex kingdom = vertex("Kingdom", "0");
+        Assert.assertEquals(Collections.emptyList(), results(path(guild, kingdom, guild, "RegisteredIn:r1", "RegisteredIn:r1")));
     }
 }

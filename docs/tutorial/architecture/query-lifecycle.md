@@ -321,7 +321,8 @@ Modules: [fuse-dv-core](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fus
 
 `ForwardOnlyPathsTraversalCursor`, the default `forwardPaths` cursor, takes up to `pageSize` Gremlin paths from the
 traversal. For each path it:
-- drops paths that revisit an element
+- drops paths that use the same relationship twice (walking back over the relationship they came by); a path may
+  meet the same entity again by other relationships, as in Cypher
 - turns each vertex into an `Entity`: id, type, tag, and the properties mapped back through the ontology
 - turns each edge into a `Relationship`: id, type, both ends and their tags
 
