@@ -57,7 +57,6 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
     //region ElementConverter Implementation
     @Override
     public Iterable<Edge> convert(SearchHit hit) {
-        Vertex contextVertex = context.getVertex(hit.getId());
 
         //        ##Es 5 optimization for searchHit deprecated Logger
         //        Map<String, Object> source = SearchHitUtils.convertToMap(hit);
@@ -67,6 +66,10 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
             return Collections.emptyList();
         }
         String label = schema.get().getLabel();
+        // an id and properties stored in other document fields (an existing event index, F21)
+        Object id = com.yangdb.fuse.unipop.schemaProviders.SchemaFields.id(schema.get(), hit.getId(), source);
+        source = new HashMap<>(com.yangdb.fuse.unipop.schemaProviders.SchemaFields.rename(schema.get(), source));
+        Vertex contextVertex = context.getVertex(id);
         // same id, different type (Dragon 7 found for Horse 7): not a match
         if (contextVertex == null || !label.equals(contextVertex.label())) {
             return Collections.emptyList();
@@ -80,7 +83,7 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
         profiler.get().incrementCount(stepName,1);
 
         DiscreteVertex v = new DiscreteVertex(
-                hit.getId(),
+                id,
                 label,
                 context.getGraph(),
                 contextVertexProperties);

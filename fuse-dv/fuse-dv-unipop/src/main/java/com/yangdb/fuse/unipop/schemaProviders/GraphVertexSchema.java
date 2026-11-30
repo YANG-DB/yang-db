@@ -35,6 +35,14 @@ public interface GraphVertexSchema extends GraphElementSchema {
         return Vertex.class;
     }
 
+    /**
+     * the document field holding the vertex id, when it is not the document {@code _id} (an existing event index,
+     * ROADMAP F21, index-provider {@code idField})
+     */
+    default Optional<String> getIdField() {
+        return Optional.empty();
+    }
+
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     @JsonIgnoreProperties(ignoreUnknown = true)
     class Impl extends GraphElementSchema.Impl implements GraphVertexSchema {
@@ -66,6 +74,23 @@ public interface GraphVertexSchema extends GraphElementSchema {
                     Iterable<GraphElementPropertySchema> properties) {
             super(label, constraint, routing, indexPartitions, properties);
         }
+
+        public Impl(String label,
+                    GraphElementConstraint constraint,
+                    Optional<GraphElementRouting> routing,
+                    Optional<IndexPartitions> indexPartitions,
+                    Iterable<GraphElementPropertySchema> properties,
+                    Optional<String> idField) {
+            super(label, constraint, routing, indexPartitions, properties);
+            this.idField = idField;
+        }
         //endregion
+
+        @Override
+        public Optional<String> getIdField() {
+            return idField == null ? Optional.empty() : idField;
+        }
+
+        private Optional<String> idField = Optional.empty();
     }
 }

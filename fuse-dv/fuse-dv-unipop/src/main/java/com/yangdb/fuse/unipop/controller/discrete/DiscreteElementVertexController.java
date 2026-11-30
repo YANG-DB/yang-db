@@ -134,6 +134,7 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
                         wrap(new FilterSourceRoutingSearchAppender()),
                         wrap(new ElementRoutingSearchAppender()),
                         wrap(new MustFetchSourceSearchAppender(GlobalConstants.TYPE)),
+                        wrap(new SchemaFieldsSourceSearchAppender()),
                         wrap(new NormalizeRoutingSearchAppender(50)),
                         wrap(new NormalizeIndexSearchAppender(100)));
 

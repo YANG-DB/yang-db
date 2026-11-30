@@ -67,10 +67,13 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
                 new IllegalStateException("No vertex schema for document " + searchHit.getId() + " in index "
                         + searchHit.getIndex() + ": it has no known type field and its index maps to more than one type"));
         String label = schema.getLabel();
+        // an id and properties stored in other document fields (an existing event index, F21)
+        Object id = com.yangdb.fuse.unipop.schemaProviders.SchemaFields.id(schema, searchHit.getId(), source);
+        source = new HashMap<>(com.yangdb.fuse.unipop.schemaProviders.SchemaFields.rename(schema, source));
         String stepName = context.getStepDescriptor().getDescription().orElse(label);
         profiler.get().incrementCount(stepName,1);
         return Arrays.asList((E)new DiscreteVertex(
-                searchHit.getId(),
+                id,
                 label,
                 context.getGraph(),
                 source));

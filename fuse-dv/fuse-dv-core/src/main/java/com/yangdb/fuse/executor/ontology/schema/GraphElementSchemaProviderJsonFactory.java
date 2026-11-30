@@ -168,10 +168,13 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
                     .map(source -> (GraphElementConstraint) new GraphElementConstraint.Impl(
                             __.has(EventMappings.idField(source), new org.unipop.process.predicate.ExistsP<>())))
                     .orElseGet(() -> new GraphElementConstraint.Impl(__.has(T.label, pair.geteTypeA())));
+            // the source's id: its Event idField, else the document _id
+            String sourceIdField = indexProvider.getEntity(pair.geteTypeA()).filter(EventMappings::isEvent)
+                    .map(EventMappings::idField).orElse(GlobalConstants._ID);
             return (GraphEdgeSchema) new GraphEdgeSchema.Impl(
                     r.getType(),
                     sourceConstraint,
-                    Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(GlobalConstants._ID), Optional.of(pair.geteTypeA()),
+                    Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(sourceIdField), Optional.of(pair.geteTypeA()),
                             Collections.emptyList(), Optional.empty(), Optional.of(partitions))),
                     Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(targetIdField), Optional.of(pair.geteTypeB()),
                             targetProperties, Optional.empty(), Optional.empty())),
@@ -191,12 +194,19 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
         }
         // one vertex per document of an existing index; matched by a field every document has, not by a type field
         if (EventMappings.isEvent(e)) {
+            // the vertex id is the idField's value; renamed properties ("fields") search and read their own fields
+            Map<String, String> fields = EventMappings.fields(e);
+            List<GraphElementPropertySchema> properties = getGraphElementPropertySchemas(e.getType()).stream()
+                    .map(p -> fields.containsKey(p.getName()) ?
+                            new GraphElementPropertySchema.Field(p.getName(), p.getType(), fields.get(p.getName())) : p)
+                    .collect(Collectors.toList());
             return Collections.singletonList(new GraphVertexSchema.Impl(
                     e.getType(),
                     new GraphElementConstraint.Impl(__.has(EventMappings.idField(e), new org.unipop.process.predicate.ExistsP<>())),
                     Optional.empty(),
                     Optional.of(new StaticIndexPartitions(e.getProps().getValues())),
-                    getGraphElementPropertySchemas(e.getType())));
+                    properties,
+                    Optional.of(EventMappings.idField(e))));
         }
         MappingIndexType type = MappingIndexType.valueOf(e.getPartition().toUpperCase());
         switch (type) {

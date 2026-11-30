@@ -170,6 +170,7 @@ public class DiscreteVertexFilterController extends VertexControllerBase {
                         wrap(new FilterRoutingSearchAppender()),
                         wrap(new FilterIndexSearchAppender()),
                         wrap(new MustFetchSourceSearchAppender(GlobalConstants.TYPE)),
+                        wrap(new SchemaFieldsSourceSearchAppender()),
                         wrap(new NormalizeRoutingSearchAppender(50)),
                         wrap(new NormalizeIndexSearchAppender(100)));
 

@@ -327,7 +327,8 @@ def event_index_check(fuse, os_url):
         except urllib.error.HTTPError:
             pass
         http("PUT", f"{os_url}/flights_sample", {"mappings": {"properties": keyword}})
-        bulk = "".join(json.dumps({"index": {"_index": "flights_sample", "_id": d["FlightNum"]}}) + "\n" + json.dumps(d) + "\n" for d in docs)
+        # no _id: OpenSearch generates them, so every id below comes from the mapping's idField (FlightNum)
+        bulk = "".join(json.dumps({"index": {"_index": "flights_sample"}}) + "\n" + json.dumps(d) + "\n" for d in docs)
         r = http("POST", f"{os_url}/_bulk?refresh=true", bulk.encode())
         ok = not r.get("errors")
         print(f"  {'ok  ' if ok else 'FAIL'}  indexed {len(docs)} flight documents, unchanged")
@@ -388,6 +389,28 @@ def event_index_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {label}={want}")
         if not ok:
             diagnose(r)
+    # ids from idField and renamed properties ("fields": price -> AvgTicketPrice)
+    one = docs[0]
+    r = run(fuse, f"Match (f:Flight {{id: '{one['FlightNum']}'}})-[d:DepartsFrom]->(a:Airport) return *", ontology="FlightEvents")
+    ids = {}
+    def walk(o):
+        if isinstance(o, dict):
+            if "eType" in o: ids.setdefault(o["eType"], set()).add(o.get("id") or o.get("eID"))
+            [walk(v) for v in o.values()]
+        elif isinstance(o, list):
+            [walk(v) for v in o]
+    walk(r.get("raw"))
+    ok = not r.get("error") and r["rels"] == 1 and ids.get("Flight") == {one["FlightNum"]} and ids.get("Airport") == {one["OriginAirportID"]}
+    failed += not ok
+    print(f"  {'PASS' if ok else 'FAIL':5} flight by id from idField ({one['FlightNum']}), random _id\n        got: {r.get('error') or ids}  expected: Flight={one['FlightNum']} Airport={one['OriginAirportID']}")
+    expensive = sum(1 for d in docs if d["AvgTicketPrice"] > 1000)
+    r = run(fuse, "Match (f:Flight) where f.price > 1000 return *", ontology="FlightEvents")
+    has_price = '"pType": "price"' in json.dumps(r.get("raw"))
+    ok = not r.get("error") and r["ents"].get("Flight") == expensive and has_price
+    failed += not ok
+    print(f"  {'PASS' if ok else 'FAIL':5} Match (f:Flight) where f.price > 1000 return *  (price is AvgTicketPrice)\n        got: {r.get('error') or r['ents']} price property: {has_price}  expected: Flight={expensive}")
+    if not ok:
+        diagnose(r)
     for query, want in checks:
         r = run(fuse, query, ontology="FlightEvents")
         got = r.get("error") or r["rels"]

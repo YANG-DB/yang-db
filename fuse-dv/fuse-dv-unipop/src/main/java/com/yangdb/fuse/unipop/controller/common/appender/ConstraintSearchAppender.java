@@ -44,6 +44,11 @@ import org.apache.tinkerpop.gremlin.structure.T;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+import java.util.Map;
+import java.util.ArrayList;
+import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
+import com.yangdb.fuse.unipop.schemaProviders.SchemaFields;
 import java.util.Set;
 
 import static com.yangdb.fuse.unipop.controller.common.appender.EdgeUtils.getLabel;
@@ -94,6 +99,12 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
                 }
             }
 
+            // vertices whose id or properties live in other document fields (an existing event index, F21): conditions
+            // on the id and on renamed properties search those fields
+            if (context.getElementType().equals(ElementType.vertex)) {
+                renameFields(newConstraint, SchemaFields.vertexSchemas(context.getSchemaProvider(), labels));
+            }
+
             Traversal elementConstraintsTraversal = elementConstraints.size() > 1 ?
                     __.start().or(Stream.ofAll(elementConstraints).map(GraphElementConstraint::getTraversalConstraint).toJavaArray(Traversal.class)) :
                     elementConstraints.get(0).getTraversalConstraint();
@@ -118,6 +129,28 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
     //endregion
 
     //region Private Methods
+    /** T.id -> the schemas' id field, a renamed property -> its field; in place, on the (cloned) query constraint */
+    @SuppressWarnings("unchecked")
+    private static void renameFields(Traversal constraint, List<GraphVertexSchema> schemas) {
+        Optional<String> idField = SchemaFields.idField(schemas);
+        Map<String, String> renames = SchemaFields.renames(schemas);
+        if (!idField.isPresent() && renames.isEmpty()) {
+            return;
+        }
+        for (HasStep<?> step : (List<HasStep<?>>) (List) Stream.ofAll(new TraversalHasStepFinder(any -> true).getValue(constraint)).toJavaList()) {
+            for (HasContainer container : new ArrayList<>(step.getHasContainers())) {
+                String key = container.getKey();
+                // T.id, or the "id" property (Cypher's {id: ...}), is the id field
+                String field = key.equals(T.id.getAccessor()) || key.equals(com.yangdb.fuse.model.GlobalConstants.ID) ?
+                        idField.orElse(null) : renames.get(key);
+                if (field != null && container.getPredicate() != null) {
+                    step.removeHasContainer(container);
+                    step.addHasContainer(new HasContainer(field, container.getPredicate()));
+                }
+            }
+        }
+    }
+
     private Set<String> getContextRelevantLabels(CompositeControllerContext context) {
         if (context.getVertexControllerContext().isPresent()) {
             return getVertexContextRelevantLabels(context);
