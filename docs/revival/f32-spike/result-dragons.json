@@ -1,0 +1,342 @@
+{
+ "indices": [
+  "dragon",
+  "guild",
+  "horse",
+  "idx_fire_1000",
+  "idx_fire_1500",
+  "idx_fire_2000",
+  "idx_fire_500",
+  "idx_freeze_1000",
+  "idx_freeze_1500",
+  "idx_freeze_2000",
+  "idx_freeze_500",
+  "kingdom",
+  "know",
+  "memberof",
+  "originatedin",
+  "own",
+  "person",
+  "registeredin",
+  "subjectof"
+ ],
+ "entities": [
+  {
+   "type": "Dragon",
+   "kind": "native",
+   "partition": "static",
+   "values": [
+    "dragon"
+   ],
+   "idField": "id",
+   "properties": [
+    "birthDate",
+    "color",
+    "gender",
+    "name",
+    "power"
+   ],
+   "confidence": "high",
+   "reason": "documents with a type and an id: YANG-DB's entity layout"
+  },
+  {
+   "type": "Guild",
+   "kind": "native",
+   "partition": "static",
+   "values": [
+    "guild"
+   ],
+   "idField": "id",
+   "properties": [
+    "description",
+    "establishDate",
+    "iconId",
+    "name",
+    "url"
+   ],
+   "confidence": "high",
+   "reason": "documents with a type and an id: YANG-DB's entity layout"
+  },
+  {
+   "type": "Horse",
+   "kind": "native",
+   "partition": "static",
+   "values": [
+    "horse"
+   ],
+   "idField": "id",
+   "properties": [
+    "distance",
+    "maxSpeed",
+    "name",
+    "weight"
+   ],
+   "confidence": "high",
+   "reason": "documents with a type and an id: YANG-DB's entity layout"
+  },
+  {
+   "type": "Kingdom",
+   "kind": "native",
+   "partition": "static",
+   "values": [
+    "kingdom"
+   ],
+   "idField": "id",
+   "properties": [
+    "funds",
+    "independenceDay",
+    "king",
+    "name",
+    "queen"
+   ],
+   "confidence": "high",
+   "reason": "documents with a type and an id: YANG-DB's entity layout"
+  },
+  {
+   "type": "Person",
+   "kind": "native",
+   "partition": "static",
+   "values": [
+    "person"
+   ],
+   "idField": "id",
+   "properties": [
+    "birthDate",
+    "deathDate",
+    "firstName",
+    "gender",
+    "height",
+    "lastName",
+    "name"
+   ],
+   "confidence": "high",
+   "reason": "documents with a type and an id: YANG-DB's entity layout"
+  },
+  {
+   "type": "Profession",
+   "kind": "nested",
+   "nestedIn": "Person",
+   "field": "Profession",
+   "properties": [
+    "certification",
+    "experience",
+    "name",
+    "salary"
+   ],
+   "confidence": "high",
+   "reason": "a nested field of Person with its own type and id"
+  }
+ ],
+ "relations": [
+  {
+   "type": "Fire",
+   "kind": "native",
+   "pairs": [
+    [
+     "Dragon",
+     "Dragon"
+    ]
+   ],
+   "partition": "time",
+   "values": [
+    "idx_fire_500",
+    "idx_fire_1000",
+    "idx_fire_1500",
+    "idx_fire_2000"
+   ],
+   "partition.field": "date",
+   "redundant": [
+    "color",
+    "name"
+   ],
+   "properties": [
+    "date",
+    "temperature"
+   ],
+   "symmetric": true,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  },
+  {
+   "type": "Freeze",
+   "kind": "native",
+   "pairs": [
+    [
+     "Dragon",
+     "Dragon"
+    ]
+   ],
+   "partition": "time",
+   "values": [
+    "idx_freeze_500",
+    "idx_freeze_1000",
+    "idx_freeze_1500",
+    "idx_freeze_2000"
+   ],
+   "partition.field": "date",
+   "redundant": [
+    "name"
+   ],
+   "properties": [
+    "date",
+    "temperature"
+   ],
+   "symmetric": true,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  },
+  {
+   "type": "Know",
+   "kind": "native",
+   "pairs": [
+    [
+     "Person",
+     "Person"
+    ]
+   ],
+   "partition": "static",
+   "values": [
+    "know"
+   ],
+   "redundant": [],
+   "properties": [
+    "startDate"
+   ],
+   "symmetric": true,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  },
+  {
+   "type": "MemberOf",
+   "kind": "native",
+   "pairs": [
+    [
+     "Person",
+     "Guild"
+    ]
+   ],
+   "partition": "static",
+   "values": [
+    "memberof"
+   ],
+   "redundant": [],
+   "properties": [
+    "endDate",
+    "startDate"
+   ],
+   "symmetric": false,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  },
+  {
+   "type": "OriginatedIn",
+   "kind": "native",
+   "pairs": [
+    [
+     "Dragon",
+     "Kingdom"
+    ],
+    [
+     "Horse",
+     "Kingdom"
+    ]
+   ],
+   "partition": "static",
+   "values": [
+    "originatedin"
+   ],
+   "redundant": [],
+   "properties": [
+    "startDate"
+   ],
+   "symmetric": false,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  },
+  {
+   "type": "Own",
+   "kind": "native",
+   "pairs": [
+    [
+     "Person",
+     "Dragon"
+    ],
+    [
+     "Person",
+     "Horse"
+    ]
+   ],
+   "partition": "static",
+   "values": [
+    "own"
+   ],
+   "redundant": [
+    "firstName",
+    "name"
+   ],
+   "properties": [
+    "endDate",
+    "startDate"
+   ],
+   "symmetric": false,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  },
+  {
+   "type": "HasProfession",
+   "kind": "nested",
+   "pairs": [
+    [
+     "Person",
+     "Profession"
+    ]
+   ],
+   "field": "Profession",
+   "confidence": "medium",
+   "reason": "an entity nested in another: the relationship's name is a guess"
+  },
+  {
+   "type": "RegisteredIn",
+   "kind": "native",
+   "pairs": [
+    [
+     "Guild",
+     "Kingdom"
+    ]
+   ],
+   "partition": "static",
+   "values": [
+    "registeredin"
+   ],
+   "redundant": [],
+   "properties": [
+    "startDate"
+   ],
+   "symmetric": false,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  },
+  {
+   "type": "SubjectOf",
+   "kind": "native",
+   "pairs": [
+    [
+     "Person",
+     "Kingdom"
+    ]
+   ],
+   "partition": "static",
+   "values": [
+    "subjectof"
+   ],
+   "redundant": [],
+   "properties": [
+    "startDate"
+   ],
+   "symmetric": false,
+   "confidence": "high",
+   "reason": "documents with entityA / entityB / direction: YANG-DB's relationship layout"
+  }
+ ],
+ "notes": []
+}

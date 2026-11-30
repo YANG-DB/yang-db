@@ -1,0 +1,230 @@
+{
+ "indices": [
+  "opensearch_dashboards_sample_data_flights"
+ ],
+ "entities": [
+  {
+   "type": "Airport",
+   "kind": "Derived",
+   "from": [
+    "opensearch_dashboards_sample_data_flights.DestAirportID",
+    "opensearch_dashboards_sample_data_flights.OriginAirportID"
+   ],
+   "properties": {
+    "name": [
+     "Dest",
+     "Origin"
+    ],
+    "cityName": [
+     "DestCityName",
+     "OriginCityName"
+    ],
+    "country": [
+     "DestCountry",
+     "OriginCountry"
+    ]
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "DestRegion",
+   "kind": "Derived?",
+   "from": [
+    "opensearch_dashboards_sample_data_flights.DestRegion"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "OriginRegion",
+   "kind": "Derived?",
+   "from": [
+    "opensearch_dashboards_sample_data_flights.OriginRegion"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Carrier",
+   "kind": "Derived?",
+   "from": [
+    "opensearch_dashboards_sample_data_flights.Carrier"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "DestWeather",
+   "kind": "Derived?",
+   "from": [
+    "opensearch_dashboards_sample_data_flights.DestWeather"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "FlightDelayType",
+   "kind": "Derived?",
+   "from": [
+    "opensearch_dashboards_sample_data_flights.FlightDelayType"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "OriginWeather",
+   "kind": "Derived?",
+   "from": [
+    "opensearch_dashboards_sample_data_flights.OriginWeather"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Flight",
+   "kind": "Event",
+   "index": "opensearch_dashboards_sample_data_flights",
+   "idField": "FlightNum",
+   "confidence": "high",
+   "reason": "FlightNum is unique in every document"
+  }
+ ],
+ "relations": [
+  {
+   "type": "DestAirport",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "Airport"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "DestAirportID",
+   "redundant": {
+    "name": "Dest",
+    "cityName": "DestCityName",
+    "country": "DestCountry"
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "OriginAirport",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "Airport"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "OriginAirportID",
+   "redundant": {
+    "name": "Origin",
+    "cityName": "OriginCityName",
+    "country": "OriginCountry"
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "DestRegion",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "DestRegion"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "DestRegion",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "OriginRegion",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "OriginRegion"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "OriginRegion",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Carrier",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "Carrier"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "Carrier",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "DestWeather",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "DestWeather"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "DestWeather",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "FlightDelayType",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "FlightDelayType"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "FlightDelayType",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "OriginWeather",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Flight",
+     "OriginWeather"
+    ]
+   ],
+   "index": "opensearch_dashboards_sample_data_flights",
+   "targetIdField": "OriginWeather",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  }
+ ],
+ "notes": []
+}

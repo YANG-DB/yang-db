@@ -666,6 +666,12 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - **UX:** the same flow as an API, a CLI and a page: pick an index, see the suggested graph drawn, edit it, run
         the checks, register, run the first queries. The page follows the example pages (connect to your engine, or
         try it on recorded samples).
+  - [x] F32.0 Spike (2026-11-30, [design note and results](F32_MAPPING_ASSISTANT.md)): a stdlib prototype recovers
+        Dragons (all entities and relationships, nested, time partitions, redundant fields), flights (Flight, one
+        Airport from both sides with its properties) and OTel (Span, the parent link, Service, Trace) from the indices
+        alone, and links spans and logs across indices; under a second each. It found the limits: an entity like
+        Carrier can't be told from a value like the weather by statistics, noisy data needs "nearly determined"
+        properties, geo fields need document samples, and names stay suggestions.
   - [ ] F32.1 `POST /fuse/catalog/indexProvider/suggest`: indices and patterns in; one draft ontology and index
         provider across them out, each element with a confidence and a reason, including the cross-index
         relationships *(medium–large)*
