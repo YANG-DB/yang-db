@@ -364,7 +364,9 @@ def event_index_check(fuse, os_url):
                         print(f"        {what}: {resp.read().decode(errors='replace')[:1500]}")
                 except Exception as e:  # noqa: BLE001
                     print(f"        {what}: {type(e).__name__}: {e}")
-        print(f"        raw: {json.dumps(r.get('raw'))[:800]}")
+        raw = json.dumps(r.get("raw"))
+        at = raw.find('"pageResourceInfos"')
+        print(f"        page: {raw[at:at + 1500] if at >= 0 else raw[:800]}")
 
     vertices = run(fuse, "Match (f:Flight) return *", ontology="FlightEvents")
     ok = not vertices.get("error") and vertices["ents"].get("Flight") == len(docs)
@@ -402,13 +404,17 @@ def event_index_check(fuse, os_url):
     walk(r.get("raw"))
     ok = not r.get("error") and r["rels"] == 1 and ids.get("Flight") == {one["FlightNum"]} and ids.get("Airport") == {one["OriginAirportID"]}
     failed += not ok
+    if not ok:
+        diagnose(r)
     print(f"  {'PASS' if ok else 'FAIL':5} flight by id from idField ({one['FlightNum']}), random _id\n        got: {r.get('error') or ids}  expected: Flight={one['FlightNum']} Airport={one['OriginAirportID']}")
-    expensive = sum(1 for d in docs if d["AvgTicketPrice"] > 1000)
-    r = run(fuse, "Match (f:Flight) where f.price > 1000 return *", ontology="FlightEvents")
+    median = sorted(d["AvgTicketPrice"] for d in docs)[len(docs) // 2]
+    threshold = round(median)
+    expensive = sum(1 for d in docs if d["AvgTicketPrice"] > threshold)
+    r = run(fuse, f"Match (f:Flight) where f.price > {threshold} return *", ontology="FlightEvents")
     has_price = '"pType": "price"' in json.dumps(r.get("raw"))
     ok = not r.get("error") and r["ents"].get("Flight") == expensive and has_price
     failed += not ok
-    print(f"  {'PASS' if ok else 'FAIL':5} Match (f:Flight) where f.price > 1000 return *  (price is AvgTicketPrice)\n        got: {r.get('error') or r['ents']} price property: {has_price}  expected: Flight={expensive}")
+    print(f"  {'PASS' if ok else 'FAIL':5} Match (f:Flight) where f.price > {threshold} return *  (price is AvgTicketPrice)\n        got: {r.get('error') or r['ents']} price property: {has_price}  expected: Flight={expensive}")
     if not ok:
         diagnose(r)
     for query, want in checks:
