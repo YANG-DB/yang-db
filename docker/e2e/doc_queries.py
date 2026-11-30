@@ -440,6 +440,86 @@ def _print_plan(fuse, r):
             print(f"        plan: {type(e).__name__}: {e}")
 
 
+OTEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "otel")
+
+
+def otel_check(fuse, os_url):
+    """ROADMAP S2: OpenTelemetry spans, as Data Prepper writes them (OpenSearch Dashboards' trace sample, unchanged),
+    queried as a graph: (Span)-[ChildOf]->(Span) from parentSpanId, Service and Trace derived from serviceName and
+    traceId (examples/otel). Structural questions the service map and the trace view can't ask. Expected numbers come
+    from the fixture. Returns the number of failed checks."""
+    import collections, gzip
+    print("\nOpenTelemetry traces as a graph: OtelTraces over otel_spans (S2)")
+    docs = [json.loads(line) for line in gzip.open(os.path.join(OTEL_DIR, "otel-spans-sample.ndjson.gz"), "rt") if line.strip()]
+    keyword = ["spanId", "traceId", "parentSpanId", "serviceName", "name", "kind", "traceGroup"]
+    mapping = {"dynamic": False, "properties": dict({f: {"type": "keyword"} for f in keyword},
+                                                     durationInNanos={"type": "long"}, startTime={"type": "date_nanos"})}
+    failed = 0
+    try:
+        try:
+            http("DELETE", f"{os_url}/otel_spans")
+        except urllib.error.HTTPError:
+            pass
+        http("PUT", f"{os_url}/otel_spans", {"mappings": mapping})
+        bulk = "".join(json.dumps({"index": {"_index": "otel_spans"}}) + "\n" + json.dumps(d) + "\n" for d in docs)
+        r = http("POST", f"{os_url}/_bulk?refresh=true", bulk.encode())
+        ok = not r.get("errors")
+        print(f"  {'ok  ' if ok else 'FAIL'}  indexed {len(docs)} spans of {len({d['traceId'] for d in docs})} traces, unchanged")
+        failed += not ok
+        http("POST", f"{fuse}/catalog/ontology", json.load(open(os.path.join(OTEL_DIR, "OtelTraces.json"))))
+        http("POST", f"{fuse}/catalog/indexProvider", json.load(open(os.path.join(OTEL_DIR, "OtelTraces-indexProvider.json"))))
+        http("GET", f"{fuse}/load/ontology/OtelTraces/init")
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  setup: {type(e).__name__}: {str(e)[:300]}")
+        return failed + 1
+
+    span = {d["spanId"]: d for d in docs}
+    parent = lambda d: span.get(d.get("parentSpanId"))
+    def svc(d, name):
+        return d is not None and d["serviceName"] == name
+    fraud_calls = [d for d in docs if svc(d, "frauddetectionservice") and svc(parent(d), "checkoutservice")]
+    slow = sorted(d["durationInNanos"] for d in fraud_calls)[len(fraud_calls) // 2]
+    slow_calls = [d for d in fraud_calls if d["durationInNanos"] > slow]
+    two_hop = [(parent(d), d) for d in docs if svc(d, "paymentservice") and parent(d) and svc(parent(parent(d)), "checkoutservice")]
+    trace = collections.Counter(d["traceId"] for d in docs if svc(d, "checkoutservice")).most_common(1)[0][0]
+    trace_spans = [d for d in docs if d["traceId"] == trace]
+    called = {d["serviceName"] for d in docs if svc(parent(d), "checkoutservice")} | {"checkoutservice"}
+
+    checks = [
+        ("checkout spans that called fraud detection",
+         "Match (c:Span {serviceName: 'checkoutservice'})<-[r:ChildOf]-(f:Span {serviceName: 'frauddetectionservice'}) return *",
+         lambda r: r["rels"], len(fraud_calls)),
+        (f"... where the fraud call took over {slow} ns",
+         f"Match (c:Span {{serviceName: 'checkoutservice'}})<-[r:ChildOf]-(f:Span {{serviceName: 'frauddetectionservice'}}) where f.durationInNanos > {slow} return *",
+         lambda r: r["rels"], len(slow_calls)),
+        ("two hops: checkout -> any span -> payment",
+         "Match (a:Span {serviceName: 'checkoutservice'})<-[r1:ChildOf]-(b:Span)<-[r2:ChildOf]-(c:Span {serviceName: 'paymentservice'}) return *",
+         lambda r: r["rels"], len({b["spanId"] for b, _ in two_hop} | {c["spanId"] for _, c in two_hop})),
+        ("every span of one trace, starting at the trace",
+         f"Match (t:Trace {{id: '{trace}'}})<-[i:In]-(s:Span) return *",
+         lambda r: r["ents"].get("Span", 0), len(trace_spans)),
+        ("payment spans -> their service",
+         "Match (x:Span {serviceName: 'paymentservice'})-[o:Of]->(t:Service) return *",
+         lambda r: r["rels"], sum(1 for d in docs if svc(d, "paymentservice"))),
+        ("checkout service -> its spans -> their child spans",
+         "Match (s:Service {id: 'checkoutservice'})<-[o1:Of]-(p:Span)<-[c:ChildOf]-(x:Span) return *",
+         lambda r: r["ents"].get("Span", 0),
+         len({d["spanId"] for d in docs if svc(parent(d), "checkoutservice")} | {d["spanId"] for d in docs if svc(d, "checkoutservice") and any(c.get("parentSpanId") == d["spanId"] for c in docs)})),
+        ("the services checkout calls, service to service",
+         "Match (s:Service {id: 'checkoutservice'})<-[o1:Of]-(p:Span)<-[c:ChildOf]-(x:Span)-[o2:Of]->(t:Service) return *",
+         lambda r: r["ents"].get("Service", 0), len(called)),
+    ]
+    for title, query, measure, want in checks:
+        r = run(fuse, query, ontology="OtelTraces")
+        got = r.get("error") or measure(r)
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}\n        {query}\n        got: {got}  expected: {want}")
+        if not ok:
+            _print_plan(fuse, r)
+    return failed
+
+
 def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology="Dragons"):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
@@ -617,6 +697,7 @@ def main(argv=None):
     failed += projection_check(a.fuse, a.opensearch)
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
+    failed += otel_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

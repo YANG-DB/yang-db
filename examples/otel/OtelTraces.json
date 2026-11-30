@@ -1,0 +1,150 @@
+{
+  "ont": "OtelTraces",
+  "entityTypes": [
+    {
+      "eType": "Span",
+      "name": "Span",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "spanId",
+        "traceId",
+        "parentSpanId",
+        "serviceName",
+        "name",
+        "kind",
+        "durationInNanos",
+        "startTime"
+      ]
+    },
+    {
+      "eType": "Service",
+      "name": "Service",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "eType": "Trace",
+      "name": "Trace",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "traceGroup"
+      ]
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "ChildOf",
+      "name": "ChildOf",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Span",
+          "eTypeB": "Span"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "Of",
+      "name": "Of",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Span",
+          "eTypeB": "Service"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "In",
+      "name": "In",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Span",
+          "eTypeB": "Trace"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    }
+  ],
+  "properties": [
+    {
+      "pType": "spanId",
+      "name": "spanId",
+      "type": "string"
+    },
+    {
+      "pType": "traceId",
+      "name": "traceId",
+      "type": "string"
+    },
+    {
+      "pType": "parentSpanId",
+      "name": "parentSpanId",
+      "type": "string"
+    },
+    {
+      "pType": "serviceName",
+      "name": "serviceName",
+      "type": "string"
+    },
+    {
+      "pType": "name",
+      "name": "name",
+      "type": "string"
+    },
+    {
+      "pType": "kind",
+      "name": "kind",
+      "type": "string"
+    },
+    {
+      "pType": "durationInNanos",
+      "name": "durationInNanos",
+      "type": "long"
+    },
+    {
+      "pType": "startTime",
+      "name": "startTime",
+      "type": "date"
+    },
+    {
+      "pType": "traceGroup",
+      "name": "traceGroup",
+      "type": "string"
+    },
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    }
+  ]
+}
