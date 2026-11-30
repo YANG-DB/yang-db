@@ -23,7 +23,7 @@
     </a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#connect">Connect</a>
-      <a href="#reshape-sec">Reshape</a>
+      <a href="#reshape-sec">Documents</a>
       <a href="#schema">Schema</a>
       <a href="#indices">Indices</a>
       <a href="#queries">Queries</a>
@@ -48,17 +48,19 @@
     <div class="hero-inner">
       <div class="crumbs"><a href="../../index.html">YANG-DB</a> › <span>Examples</span> › <span>Flights</span></div>
       <h1>A year of <span class="grad">flights</span>, as a graph.</h1>
-      <p class="sub">OpenSearch's own sample data: the flights index any Dashboards installs with one click, preinstalled on the OpenSearch Playground. YANG-DB reads it as airports, flights and carriers, joined by departures, arrivals and routes.</p>
+      <p class="sub">OpenSearch's own sample data: the flights index any Dashboards installs with one click, preinstalled on the OpenSearch Playground. YANG-DB reads it as airports, flights and carriers, joined by departures, arrivals and routes: from a reshaped copy, or from the sample index as it is.</p>
       <div class="cta">
         <a class="btn btn-primary" href="#schema">Explore the schema</a>
         <a class="btn btn-ghost" href="#queries">Run a query</a>
       </div>
+      <div style="margin-top:22px;display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span class="small">Layout</span><div class="layout-switch" role="group" aria-label="Which layout the page uses"></div></div>
       <div class="hstats" aria-label="The tutorial data">
         <div><b>13,059</b><span>flights</span></div>
         <div><b>156</b><span>airports</span></div>
         <div><b>4</b><span>carriers</span></div>
-        <div><b>5,457</b><span>routes</span></div>
-        <div><b>7</b><span>indices</span></div>
+        <div data-layout="reshaped"><b>5,457</b><span>routes</span></div>
+        <div data-layout="reshaped"><b>7</b><span>indices</span></div>
+        <div data-layout="inplace"><b>1</b><span>index, unchanged</span></div>
       </div>
     </div>
   </div>
@@ -68,7 +70,7 @@
   <div class="wrap">
     <nav class="toc" aria-label="Steps">
       <a href="#connect"><span class="k">Step 1</span><h4>Connect</h4><p>Point the page at your YANG-DB, or keep the recorded results.</p></a>
-      <a href="#reshape-sec"><span class="k">Step 2</span><h4>Reshape &amp; schema</h4><p>One flight document becomes a small graph.</p></a>
+      <a href="#reshape-sec"><span class="k">Step 2</span><h4>Documents &amp; schema</h4><p>One flight document becomes a small graph.</p></a>
       <a href="#indices"><span class="k">Step 3</span><h4>The indices</h4><p>Where each type lives in OpenSearch, and how.</p></a>
       <a href="#queries"><span class="k">Step 4</span><h4>Queries</h4><p>Cypher, from one type to four joined patterns.</p></a>
       <a href="#projection"><span class="k">Step 5</span><h4>Projection</h4><p>Save a query's rows; count, group and page them.</p></a>
@@ -102,12 +104,14 @@
           <li><b>Start YANG-DB 0.12 or later and OpenSearch</b> with Docker. The image is built from source (about 5 minutes the first time). Flights loads next to the Dragons tutorial in the same engine:
             <pre class="code nowrap has-copy"><button class="copy">Copy</button>cd docker &amp;&amp; ./buildDocker.sh Dragons
 docker compose -f docker-compose-os.yml up -d</pre></li>
-          <li><b>Load the flights</b>. The loader registers the ontology, creates the indices, downloads the sample (13,059 flights) and reshapes it. From the repository root:
+          <li data-layout="reshaped"><b>Load the flights</b>. The loader registers the ontology, creates the indices, downloads the sample (13,059 flights) and reshapes it. From the repository root:
             <pre class="code nowrap has-copy"><button class="copy">Copy</button>python3 examples/flights/load_flights.py --reset</pre>
             <span class="small">Already clicked "Add sample data" in Dashboards? <code>--from-index http://localhost:9200</code> reads that index instead of downloading.</span></li>
+          <li data-layout="inplace"><b>Register the mapping</b> over the sample index. Clicked "Add sample data" in Dashboards? Then the index is there and nothing is loaded; otherwise the loader creates it the way Dashboards does (13,059 flights, unchanged). From the repository root:
+            <pre class="code nowrap has-copy"><button class="copy">Copy</button>python3 examples/flights/load_flights.py --in-place</pre></li>
           <li><b>Connect</b> on the left. All set: <a href="#schema">explore the schema</a>.</li>
         </ol>
-        <p class="small" style="margin:14px 0 0">More: <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/flights/README.md">examples/flights</a>, and the plan to query the sample index in place, without the copy: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F21_EVENT_INDICES.md">F21</a>.</p>
+        <p class="small" style="margin:14px 0 0">More: <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/flights/README.md">examples/flights</a>, and how an existing index is mapped: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/components/IndexProvider.md#existing-indices-event-derived-and-field-since-0120">Event, Derived and Field</a>.</p>
       </div>
     </div>
   </div>
@@ -119,9 +123,13 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">Step 2 · From documents to a graph</div>
       <h2>One flight document becomes a small graph.</h2>
-      <p class="lead">The sample has one flat document per flight, with both airports and the carrier written inline. The loader splits each one into entities and relationships, the layout YANG-DB reads today. Hover a field to see where it lands. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F21_EVENT_INDICES.md">F21</a> reads a flat index in place instead: see the <a href="../otel/index.html">traces example</a>.</p>
+      <p class="lead">The sample has one flat document per flight, with both airports and the carrier written inline. YANG-DB reads it in either of two layouts, with the same ontology, the same queries and the same rows. Hover a field to see where it lands.</p>
+      <div class="layout-switch" role="group" aria-label="Which layout the page uses" style="margin-top:18px"></div>
+      <p class="small" data-layout="reshaped" style="margin:12px 0 0;max-width:760px"><b>Reshaped copy.</b> The loader splits each document into entities and relationships in YANG-DB's own layout: one index per type, each relationship stored from both ends. It is also the only layout with <b>Route</b>, computed from all the flights between two airports.</p>
+      <p class="small" data-layout="inplace" style="margin:12px 0 0;max-width:760px"><b>The index as it is.</b> Nothing is copied: a mapping (<a href="https://github.com/YANG-DB/yang-db/tree/main/examples/flights/event">FlightEvents</a>) says which fields make which part of the graph, and the engine reads the sample index Dashboards created. The e2e suite checks that every query here returns the same rows as on the reshaped copy. Route, an aggregate, has no equivalent.</p>
     </div>
-    <div class="split reveal" id="reshape"></div>
+    <div class="split reveal" id="reshape" data-layout="reshaped"></div>
+    <div class="split reveal" id="reading" data-layout="inplace"></div>
   </div>
 </section>
 
@@ -131,7 +139,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">The schema</div>
       <h2>The ontology the queries are written against.</h2>
-      <p class="lead">Three entity types and four relationship types (<a href="https://github.com/YANG-DB/yang-db/blob/main/examples/flights/ontology/Flights.json">Flights.json</a>). Route isn't in the sample: the loader derives it, one per origin and destination pair. Click a type to see its properties and its stored documents; drag the nodes to rearrange them.</p>
+      <p class="lead"><span data-layout="reshaped">Three entity types and four relationship types (<a href="https://github.com/YANG-DB/yang-db/blob/main/examples/flights/ontology/Flights.json">Flights.json</a>). Route isn't in the sample: the loader derives it, one per origin and destination pair.</span><span data-layout="inplace">Three entity types and three relationship types (<a href="https://github.com/YANG-DB/yang-db/blob/main/examples/flights/event/FlightEvents.json">FlightEvents.json</a>, the names of Flights.json without Route, which the reshaping loader computes), mapped onto the sample index by <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/flights/event/FlightEvents-indexProvider.json">FlightEvents-indexProvider.json</a>.</span> Click a type to see its properties and its stored documents; drag the nodes to rearrange them.</p>
     </div>
     <div class="panel schema reveal">
       <div class="stage">
@@ -150,7 +158,8 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">Step 3 · The indices</div>
       <h2>Where the graph lives in OpenSearch.</h2>
-      <p class="lead">Flights has no index provider of its own, so the engine generates the simplest one: one index per type, named after it. Every relationship is stored twice, once from each end: the 13,059 departures are 26,118 documents.</p>
+      <p class="lead" data-layout="reshaped">Flights has no index provider of its own, so the engine generates the simplest one: one index per type, named after it. Every relationship is stored twice, once from each end: the 13,059 departures are 26,118 documents.</p>
+      <p class="lead" data-layout="inplace">Every type reads one index, <code>opensearch_dashboards_sample_data_flights</code>, which YANG-DB neither created nor changed. Flights are its documents; airports and carriers are values of its fields; each relationship is one field of a flight.</p>
     </div>
     <div class="runbar reveal" style="margin-top:28px"><button class="btn btn-ghost btn-sm" id="countLive" data-live-only disabled>Count through YANG-DB</button><span id="countOut" class="status"><span class="small">Document counts are those of the tutorial data. Connect to count your engine's data.</span></span></div>
     <div class="idx-grid reveal" id="idxGrid"></div>

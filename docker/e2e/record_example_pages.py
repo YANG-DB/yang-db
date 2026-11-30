@@ -10,7 +10,8 @@ For each page it reads data.js and:
     and marks them as computed;
   - deletes the saved rows it created.
 
-The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons), examples/flights/load_flights.py and
+A page with several layouts (data.js "layouts", e.g. Flights reshaped and in place) is recorded once per layout,
+into each layout's own file. The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons), examples/flights/load_flights.py (and --in-place) and
 examples/otel/load_otel.py. The Dragons ontology must be initialised, since it writes the projection index's template.
 
     python3 docker/e2e/record_example_pages.py                              # every page, default URLs
@@ -99,13 +100,22 @@ def client_aggregate(rows, props_of, tag=None, field=None, size=10):
     return {"total": len(rows), "field": field, "computed": True, "groups": out}
 
 
-def record(page, fuse, os_url, page_size, label):
+def layouts(X):
+    """the page's layouts (data.js "layouts": the ontology, the queries it lacks, its recordings file); one by default"""
+    return X.get("layouts") or [{"id": None, "ontology": X["ontology"], "recorded": "recorded.js"}]
+
+
+def record(page, fuse, os_url, page_size, label, layout=None):
     X = page_data(page)
-    ont = X["ontology"]
+    layout = layout or layouts(X)[0]
+    drop = set(layout.get("drop") or [])
+    X["queries"] = [q for q in X["queries"] if q["id"] not in drop]
+    X["relations"] = [r for r in X["relations"] if r["type"] not in drop]
+    ont = layout.get("ontology") or X["ontology"]
     props = {x["type"]: [p for p in x["props"] if p[1] in PRIMITIVE] for x in X["entities"] + X["relations"]}
     props_of = lambda t: props.get(t, [])
     failed = 0
-    print(f"\n{page}: {len(X['queries'])} queries on {fuse} (ontology {ont})")
+    print(f"\n{page}{' (' + layout['id'] + ')' if layout.get('id') else ''}: {len(X['queries'])} queries on {fuse} (ontology {ont})")
     runs = {}
     for q in X["queries"]:
         t0 = time.time()
@@ -124,13 +134,16 @@ def record(page, fuse, os_url, page_size, label):
     pq = next(q for q in X["queries"] if q["id"] == X["projection"]["query"])
     print(f"  projection of {pq['id']}: {pq['cypher']}")
     qid, _ = run(fuse, ont, pq["cypher"], cursorType="projection")
-    total, last = 0, -1   # the rows become searchable as OpenSearch refreshes: wait until the count stops growing
-    for _ in range(30):
+    # the rows become searchable as OpenSearch refreshes, a bulk (1,000 rows) at a time: wait until the count has
+    # stayed the same for three reads in a row
+    total, last, steady = 0, -1, 0
+    for _ in range(60):
         total = http("GET", f"{fuse}/query/{qid}/projection?pageSize=1")["data"]["total"]
-        if total and total == last:
+        steady = steady + 1 if total and total == last else 0
+        if steady >= 2:
             break
         last = total
-        time.sleep(0.7)
+        time.sleep(1)
     pages = [http("GET", f"{fuse}/query/{qid}/projection?pageSize=10&page={n}")["data"] for n in (1, 2, 3)]
     pages = [p for p in pages if p.get("returned")]
     for pg in pages: slim(pg["results"]["assignments"])
@@ -170,7 +183,7 @@ def record(page, fuse, os_url, page_size, label):
     out = {"recordedWith": label, "recordedAt": datetime.date.today().isoformat(), "runs": runs,
            "projection": {"id": pq["id"], "cypher": pq["cypher"], "queryId": qid, "total": total, "computed": computed,
                           "aggregate": aggregate, "pages": pages}}
-    path = os.path.join(EXAMPLES, page, "recorded.js")
+    path = os.path.join(EXAMPLES, page, layout.get("recorded") or "recorded.js")
     with open(path, "w") as f:
         f.write("/* Responses recorded from a real engine by docker/e2e/record_example_pages.py, shown by the page when no engine is\n"
                 "   connected. Regenerate it after changing the page's queries. */\n")
@@ -192,7 +205,8 @@ def main(argv=None):
     except Exception:  # noqa: BLE001
         osv = "?"
     label = f"YANG-DB {version} on OpenSearch {osv}"
-    failed = sum(record(page, a.fuse, a.opensearch, a.page_size, label) for page in a.pages)
+    failed = sum(record(page, a.fuse, a.opensearch, a.page_size, label, layout)
+                 for page in a.pages for layout in layouts(page_data(page)))
     print(f"\n{'ALL OK' if not failed else f'{failed} FAILED'}")
     return 1 if failed else 0
 

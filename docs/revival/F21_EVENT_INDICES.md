@@ -1,6 +1,6 @@
 # F21: Map event indices directly (design note)
 
-Status: **F21.0–F21.4 done** (2026-11-30): the unchanged flight sample answers Cypher through the planner, starting at flights, airports or carriers. Next: F21.5 (F21.7 moved to ROADMAP F32). Spike results [below](#f210-spike-results-2026-11-29). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
+Status: **done** (2026-11-30, for 0.12.0): F21.0–F21.6. The unchanged flight sample answers Cypher through the planner, starting at flights, airports or carriers, with the same rows as the reshaped copy; the traces sample is queried as it is. F21.7 moved to ROADMAP F32. Spike results [below](#f210-spike-results-2026-11-29). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
 Step IDs are `F21.0`–`F21.7`.
 
 ## Goal
@@ -213,12 +213,12 @@ schemas. F21.4, derived entities as starting points, is now the largest piece.
   id, and reading end B from end A's document without a second search.
 - [x] **F21.4 `Derived` entities** *(medium–large)*, done 2026-11-30 (`DerivedVertexSearch`; planner statistics for them are still the defaults): the vertex controller from section 3 (by id, by filter, counts)
   and planner statistics.
-- [ ] **F21.5 Flights showcase (S1) on the raw sample** *(small–medium)*: `examples/flights/` gets the index provider
+- [x] **F21.5 Flights showcase (S1) on the raw sample** *(small–medium)*: `examples/flights/` gets the index provider
   above. The e2e job installs the sample index, unchanged, and runs the flights queries. **Correctness check:** the
   same queries run on the reshaped copy that `examples/flights/load_flights.py` produces must return the same rows.
   Add the queries to the site and the playground.
-  - Done 2026-11-30: the check passes (`flights_compare_check`, 11 queries, the fixture and the full sample). Left:
-    the example page in place.
+  - Done 2026-11-30: the check passes (`flights_compare_check`, 11 queries, the fixture and the full sample), and
+    the Flights example page has an in-place layout ("The index as it is").
 - [x] **F21.6 Traces showcase (S2)** *(medium)*, done 2026-11-30 as `examples/otel` (span → parent span is a `Field` relationship between two `Event` entities; it needed one engine fix, `canDoWithoutQuery`):
   - **Model:** `(Span)-[ChildOf]->(Span)` as a `Field` relationship (`parentSpanId` → `spanId`), `Service` and
     `Trace` as `Derived` entities, and `(Service)-[Calls]->(Service)` as an `Event` relationship from the service

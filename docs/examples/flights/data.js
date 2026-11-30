@@ -638,5 +638,342 @@ window.EXAMPLE = {
     "note": "Over all 5 flights from FRA to SYD in the sample."
    }
   ]
- }
+ },
+ "layouts": [
+  {
+   "id": "reshaped",
+   "label": "Reshaped copy",
+   "title": "The sample split into entity and relationship indices by examples/flights/load_flights.py",
+   "ontology": "Flights",
+   "recorded": "recorded.js"
+  },
+  {
+   "id": "inplace",
+   "label": "The index as it is",
+   "title": "The sample index Dashboards creates, queried as it is (FlightEvents, ROADMAP F21)",
+   "ontology": "FlightEvents",
+   "recorded": "recorded-inplace.js",
+   "drop": [
+    "Route",
+    "F7"
+   ],
+   "countNote": "Airports and carriers are counted as the distinct values of their fields. Each relationship is a field of a flight document, so each type counts once per flight.",
+   "types": {
+    "Flight": {
+     "index": [
+      "opensearch_dashboards_sample_data_flights"
+     ],
+     "layout": "event",
+     "idField": "FlightNum",
+     "docs": 13059,
+     "sample": {
+      "FlightNum": "9HY9SWR",
+      "DestCountry": "AU",
+      "OriginWeather": "Sunny",
+      "OriginCityName": "Frankfurt am Main",
+      "AvgTicketPrice": 841.2656419677076,
+      "DistanceMiles": 10247.856675613455,
+      "FlightDelay": false,
+      "DestWeather": "Rain",
+      "Dest": "Sydney Kingsford Smith International Airport",
+      "FlightDelayType": "No Delay",
+      "OriginCountry": "DE",
+      "dayOfWeek": 0,
+      "DistanceKilometers": 16492.32665375846,
+      "timestamp": "2018-01-01T00:00:00",
+      "DestLocation": {
+       "lat": "-33.94609833",
+       "lon": "151.177002"
+      },
+      "DestAirportID": "SYD",
+      "Carrier": "OpenSearch Dashboards Airlines",
+      "Cancelled": false,
+      "FlightTimeMin": 1030.7704158599038,
+      "Origin": "Frankfurt am Main Airport",
+      "OriginLocation": {
+       "lat": "50.033333",
+       "lon": "8.570556"
+      },
+      "DestRegion": "SE-BD",
+      "OriginAirportID": "FRA",
+      "OriginRegion": "DE-HE",
+      "DestCityName": "Sydney",
+      "FlightTimeHour": 17.179506930998397,
+      "FlightDelayMin": 0
+     },
+     "lookup": "curl 'localhost:9200/opensearch_dashboards_sample_data_flights/_search?q=FlightNum:9HY9SWR'",
+     "about": "13,059 flights, one per document of the sample index, as Dashboards writes it. A flight's id is its <code>FlightNum</code>; <code>price</code> is <code>AvgTicketPrice</code>, <code>delayType</code> is <code>FlightDelayType</code>, and so on."
+    },
+    "Airport": {
+     "index": [],
+     "docs": null,
+     "count": 156,
+     "derivedFrom": "OriginAirportID, DestAirportID",
+     "sample": null,
+     "about": "The 156 airports, each a value of <code>OriginAirportID</code> or <code>DestAirportID</code>. Name, city, country, region and location come from the flight's matching side fields."
+    },
+    "Carrier": {
+     "index": [],
+     "docs": null,
+     "count": 4,
+     "derivedFrom": "Carrier",
+     "sample": null,
+     "about": "The four carriers, each a value of <code>Carrier</code>: the id is the name."
+    },
+    "DepartsFrom": {
+     "index": [
+      "opensearch_dashboards_sample_data_flights"
+     ],
+     "layout": "field",
+     "field": "OriginAirportID",
+     "docs": null,
+     "count": 13059,
+     "sample": {
+      "FlightNum": "9HY9SWR",
+      "DestCountry": "AU",
+      "OriginWeather": "Sunny",
+      "OriginCityName": "Frankfurt am Main",
+      "AvgTicketPrice": 841.2656419677076,
+      "DistanceMiles": 10247.856675613455,
+      "FlightDelay": false,
+      "DestWeather": "Rain",
+      "Dest": "Sydney Kingsford Smith International Airport",
+      "FlightDelayType": "No Delay",
+      "OriginCountry": "DE",
+      "dayOfWeek": 0,
+      "DistanceKilometers": 16492.32665375846,
+      "timestamp": "2018-01-01T00:00:00",
+      "DestLocation": {
+       "lat": "-33.94609833",
+       "lon": "151.177002"
+      },
+      "DestAirportID": "SYD",
+      "Carrier": "OpenSearch Dashboards Airlines",
+      "Cancelled": false,
+      "FlightTimeMin": 1030.7704158599038,
+      "Origin": "Frankfurt am Main Airport",
+      "OriginLocation": {
+       "lat": "50.033333",
+       "lon": "8.570556"
+      },
+      "DestRegion": "SE-BD",
+      "OriginAirportID": "FRA",
+      "OriginRegion": "DE-HE",
+      "DestCityName": "Sydney",
+      "FlightTimeHour": 17.179506930998397,
+      "FlightDelayMin": 0
+     },
+     "lookup": "curl 'localhost:9200/opensearch_dashboards_sample_data_flights/_search?q=FlightNum:9HY9SWR'",
+     "partitions": null,
+     "about": "The airport a flight leaves from: its <code>OriginAirportID</code>."
+    },
+    "ArrivesAt": {
+     "index": [
+      "opensearch_dashboards_sample_data_flights"
+     ],
+     "layout": "field",
+     "field": "DestAirportID",
+     "docs": null,
+     "count": 13059,
+     "sample": {
+      "FlightNum": "9HY9SWR",
+      "DestCountry": "AU",
+      "OriginWeather": "Sunny",
+      "OriginCityName": "Frankfurt am Main",
+      "AvgTicketPrice": 841.2656419677076,
+      "DistanceMiles": 10247.856675613455,
+      "FlightDelay": false,
+      "DestWeather": "Rain",
+      "Dest": "Sydney Kingsford Smith International Airport",
+      "FlightDelayType": "No Delay",
+      "OriginCountry": "DE",
+      "dayOfWeek": 0,
+      "DistanceKilometers": 16492.32665375846,
+      "timestamp": "2018-01-01T00:00:00",
+      "DestLocation": {
+       "lat": "-33.94609833",
+       "lon": "151.177002"
+      },
+      "DestAirportID": "SYD",
+      "Carrier": "OpenSearch Dashboards Airlines",
+      "Cancelled": false,
+      "FlightTimeMin": 1030.7704158599038,
+      "Origin": "Frankfurt am Main Airport",
+      "OriginLocation": {
+       "lat": "50.033333",
+       "lon": "8.570556"
+      },
+      "DestRegion": "SE-BD",
+      "OriginAirportID": "FRA",
+      "OriginRegion": "DE-HE",
+      "DestCityName": "Sydney",
+      "FlightTimeHour": 17.179506930998397,
+      "FlightDelayMin": 0
+     },
+     "lookup": "curl 'localhost:9200/opensearch_dashboards_sample_data_flights/_search?q=FlightNum:9HY9SWR'",
+     "partitions": null,
+     "about": "The airport a flight lands at: its <code>DestAirportID</code>."
+    },
+    "OperatedBy": {
+     "index": [
+      "opensearch_dashboards_sample_data_flights"
+     ],
+     "layout": "field",
+     "field": "Carrier",
+     "docs": null,
+     "count": 13059,
+     "sample": {
+      "FlightNum": "9HY9SWR",
+      "DestCountry": "AU",
+      "OriginWeather": "Sunny",
+      "OriginCityName": "Frankfurt am Main",
+      "AvgTicketPrice": 841.2656419677076,
+      "DistanceMiles": 10247.856675613455,
+      "FlightDelay": false,
+      "DestWeather": "Rain",
+      "Dest": "Sydney Kingsford Smith International Airport",
+      "FlightDelayType": "No Delay",
+      "OriginCountry": "DE",
+      "dayOfWeek": 0,
+      "DistanceKilometers": 16492.32665375846,
+      "timestamp": "2018-01-01T00:00:00",
+      "DestLocation": {
+       "lat": "-33.94609833",
+       "lon": "151.177002"
+      },
+      "DestAirportID": "SYD",
+      "Carrier": "OpenSearch Dashboards Airlines",
+      "Cancelled": false,
+      "FlightTimeMin": 1030.7704158599038,
+      "Origin": "Frankfurt am Main Airport",
+      "OriginLocation": {
+       "lat": "50.033333",
+       "lon": "8.570556"
+      },
+      "DestRegion": "SE-BD",
+      "OriginAirportID": "FRA",
+      "OriginRegion": "DE-HE",
+      "DestCityName": "Sydney",
+      "FlightTimeHour": 17.179506930998397,
+      "FlightDelayMin": 0
+     },
+     "lookup": "curl 'localhost:9200/opensearch_dashboards_sample_data_flights/_search?q=FlightNum:9HY9SWR'",
+     "partitions": null,
+     "about": "The carrier that flies it: its <code>Carrier</code>."
+    }
+   },
+   "reading": {
+    "index": "opensearch_dashboards_sample_data_flights",
+    "source": {
+     "FlightNum": "9HY9SWR",
+     "DestCountry": "AU",
+     "OriginWeather": "Sunny",
+     "OriginCityName": "Frankfurt am Main",
+     "AvgTicketPrice": 841.2656419677076,
+     "DistanceMiles": 10247.856675613455,
+     "FlightDelay": false,
+     "DestWeather": "Rain",
+     "Dest": "Sydney Kingsford Smith International Airport",
+     "FlightDelayType": "No Delay",
+     "OriginCountry": "DE",
+     "dayOfWeek": 0,
+     "DistanceKilometers": 16492.32665375846,
+     "timestamp": "2018-01-01T00:00:00",
+     "DestLocation": {
+      "lat": "-33.94609833",
+      "lon": "151.177002"
+     },
+     "DestAirportID": "SYD",
+     "Carrier": "OpenSearch Dashboards Airlines",
+     "Cancelled": false,
+     "FlightTimeMin": 1030.7704158599038,
+     "Origin": "Frankfurt am Main Airport",
+     "OriginLocation": {
+      "lat": "50.033333",
+      "lon": "8.570556"
+     },
+     "DestRegion": "SE-BD",
+     "OriginAirportID": "FRA",
+     "OriginRegion": "DE-HE",
+     "DestCityName": "Sydney",
+     "FlightTimeHour": 17.179506930998397,
+     "FlightDelayMin": 0
+    },
+    "reads": [
+     {
+      "type": "Flight",
+      "title": "Flight",
+      "fields": [
+       "FlightNum",
+       "AvgTicketPrice",
+       "FlightDelayMin",
+       "FlightDelayType",
+       "FlightDelay",
+       "Cancelled",
+       "OriginWeather",
+       "DestWeather",
+       "DistanceKilometers",
+       "FlightTimeMin",
+       "timestamp",
+       "dayOfWeek"
+      ],
+      "rows": [
+       "id: FlightNum",
+       "price: AvgTicketPrice",
+       "delayMin: FlightDelayMin",
+       "delayType, cancelled, weather, …"
+      ],
+      "note": "One vertex per document, keyed by <code>FlightNum</code>; the <code>_id</code> OpenSearch generated is not used."
+     },
+     {
+      "type": "Airport",
+      "title": "DepartsFrom → Airport",
+      "fields": [
+       "OriginAirportID",
+       "Origin",
+       "OriginCityName",
+       "OriginCountry",
+       "OriginRegion",
+       "OriginLocation"
+      ],
+      "rows": [
+       "Flight → Airport",
+       "id: OriginAirportID",
+       "name, city, country, region, location"
+      ],
+      "note": "Airport is derived: each distinct airport id is a vertex. There is no airport document."
+     },
+     {
+      "type": "Airport",
+      "title": "ArrivesAt → Airport",
+      "fields": [
+       "DestAirportID",
+       "DestCityName",
+       "DestCountry",
+       "DestRegion",
+       "DestLocation"
+      ],
+      "rows": [
+       "Flight → Airport",
+       "id: DestAirportID",
+       "city, country, region, location"
+      ],
+      "note": "The same airports, from the other side of the flight."
+     },
+     {
+      "type": "Carrier",
+      "title": "OperatedBy → Carrier",
+      "fields": [
+       "Carrier"
+      ],
+      "rows": [
+       "Flight → Carrier",
+       "id and name: Carrier"
+      ],
+      "note": "Carrier is derived from the carrier's name."
+     }
+    ]
+   }
+  }
+ ]
 };

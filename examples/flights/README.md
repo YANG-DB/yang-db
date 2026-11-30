@@ -9,8 +9,9 @@ A graph over OpenSearch's sample flight data (`opensearch_dashboards_sample_data
 (Airport)-[Route {flights, minPrice, avgPrice, distanceKm}]->(Airport)
 ```
 
-**Interactive page:** [the Flights example](https://yang-db.github.io/yang-db/examples/flights/) shows how one sample
-document becomes entities and relationships, the schema and indices, live queries and a projection walkthrough. Without
+**Interactive page:** [the Flights example](https://yang-db.github.io/yang-db/examples/flights/) has both layouts, with a
+switch: the reshaped copy and the sample index as it is (`?layout=inplace`). It shows how one sample document becomes
+entities and relationships, or which of its fields make which part of the graph, the schema and indices, live queries and a projection walkthrough. Without
 an engine it shows recorded results. Source: [docs/examples/flights](../../docs/examples/flights/index.html); from a
 clone, open [tutorial.html](tutorial.html).
 

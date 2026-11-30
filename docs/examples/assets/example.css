@@ -361,3 +361,12 @@ footer a{color:var(--text-2)}
   *,*::before,*::after{animation:none!important;transition:none!important}
   .reveal{opacity:1;transform:none}
 }
+
+/* layout switch (a page with several layouts of the same data: Flights reshaped / in place) */
+.layout-switch{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--border);border-radius:999px;background:var(--surface)}
+.layout-switch button{font:600 13px/1 Inter,sans-serif;border:0;background:none;color:var(--text-2);padding:8px 14px;border-radius:999px;cursor:pointer}
+.layout-switch button:hover{color:var(--text)}
+.layout-switch button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.layout-switch button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[data-layout][hidden]{display:none !important}
+.ix .names code{overflow-wrap:anywhere}

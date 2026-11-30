@@ -9,6 +9,24 @@
 (function(){
 "use strict";
 const X = window.EXAMPLE;
+/* A page may show its data in several layouts (Flights: reshaped into YANG-DB's layout, or the sample index as it
+   is). X.layouts lists them; the chosen one (?layout=<id>, else the last one chosen, else the first) is merged into X
+   before anything is drawn: its ontology, per-type overrides, the types and queries it lacks, and its recordings. */
+const LAYOUT = (() => {
+  if (!X.layouts || !X.layouts.length) return null;
+  let id = new URLSearchParams(location.search).get("layout");
+  try { id = id || localStorage.getItem("yangdb-layout-" + X.id); } catch(e){}
+  const L = X.layouts.find(l => l.id === id) || X.layouts[0];
+  if (L.ontology) X.ontology = L.ontology;
+  const drop = new Set(L.drop || []);
+  X.relations = X.relations.filter(r => !drop.has(r.type));
+  X.entities = X.entities.filter(e => !drop.has(e.type));
+  X.queries = X.queries.filter(q => !drop.has(q.id));
+  const over = L.types || {};
+  [...X.entities, ...X.relations].forEach(x => { if (over[x.type]) Object.assign(x, over[x.type]); });
+  ["countNote", "reading"].forEach(k => { if (L[k] !== undefined) X[k] = L[k]; });
+  return L;
+})();
 const root = document.documentElement;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (s, el) => (el || document).querySelector(s);
@@ -21,6 +39,20 @@ const REL = Object.fromEntries(X.relations.map(r => [r.type, r]));
 const colorVar = t => `var(--${(ENT[t] || {}).color || "accent"})`;
 const NUMERIC = new Set(["int", "long", "float", "double"]);
 const LS = "yangdb-example-engine";
+
+/* ------------------------------------------------------------------ layout switch */
+if (LAYOUT){
+  // text that belongs to one layout: data-layout="<id>"
+  document.querySelectorAll("[data-layout]").forEach(el => { el.hidden = el.dataset.layout !== LAYOUT.id; });
+  document.querySelectorAll(".layout-switch").forEach(box => {
+    box.innerHTML = X.layouts.map(l => `<button type="button" aria-pressed="${l.id === LAYOUT.id}" data-l="${l.id}" title="${(l.title || "").replace(/"/g, "&quot;")}">${l.label}</button>`).join("");
+    box.addEventListener("click", ev => {
+      const b = ev.target.closest("button"); if (!b || b.dataset.l === LAYOUT.id) return;
+      try { localStorage.setItem("yangdb-layout-" + X.id, b.dataset.l); } catch(e){}
+      const u = new URL(location.href); u.searchParams.set("layout", b.dataset.l); location.href = u.toString();
+    });
+  });
+}
 
 /* ------------------------------------------------------------------ theme, nav, reveal */
 try { const t = localStorage.getItem("yangdb-theme"); if (t) root.dataset.theme = t; } catch(e){}
@@ -783,9 +815,34 @@ const lab = (function(){
 })();
 
 /* ------------------------------------------------------------------ one source document -> entities and relationships */
+(function reading(){
+  // the layout reads the source document as it is: which fields make which part of the graph
+  const R = X.reading, box = $("#reading");
+  if (!R || !box) return;
+  const tColor = t => ENT[t] ? colorVar(t) : "var(--accent)";
+  const byField = {};
+  R.reads.forEach((r, i) => r.fields.forEach(f => (byField[f] = byField[f] || []).push(i)));
+  const val = v => typeof v === "object" && v ? (v.lat != null ? `{lat: ${v.lat}, lon: ${v.lon}}` : JSON.stringify(v)) : JSON.stringify(v);
+  const src = Object.keys(R.source).map(k => {
+    const to = byField[k] || [];
+    return `<span class="f" tabindex="0" data-f="${esc(k)}" style="--c:${to.length ? tColor(R.reads[to[0]].type) : "var(--text-3)"}"><i>${esc(k)}</i>: <s>${esc(val(R.source[k]))}</s>${to.length ? "" : ` <span style="color:#8b949e">← not mapped</span>`}</span>`;
+  }).join("");
+  const reads = R.reads.map((r, i) => `<div class="tdoc" data-t="${i}" style="--c:${tColor(r.type)}"><h5>${esc(r.title || r.type)} <code>${esc(r.fields[0])}${r.fields.length > 1 ? ", …" : ""}</code></h5>${
+    (r.rows || []).map(x => `<span class="r">${esc(x)}</span>`).join("")}${r.note ? `<div class="small" style="margin-top:6px">${r.note}</div>` : ""}</div>`).join("");
+  box.innerHTML = `<div><div class="sec-t" style="margin-bottom:10px">One document of <code>${esc(R.index)}</code>, as it is</div><div class="srcdoc">${src}</div></div>
+    <div><div class="sec-t" style="margin-bottom:10px">Read as</div><div class="targets">${reads}</div></div>`;
+  const clear = () => $$(".f.on, .tdoc.on", box).forEach(e => e.classList.toggle("on", false));
+  const light = f => { clear(); const el = $(`.f[data-f="${CSS.escape(f)}"]`, box); el && el.classList.add("on"); (byField[f] || []).forEach(i => $(`.tdoc[data-t="${i}"]`, box).classList.add("on")); };
+  const lightRead = i => { clear(); $(`.tdoc[data-t="${i}"]`, box).classList.add("on"); R.reads[i].fields.forEach(f => { const el = $(`.f[data-f="${CSS.escape(f)}"]`, box); el && el.classList.add("on"); }); };
+  $$(".f", box).forEach(el => { el.addEventListener("mouseenter", () => light(el.dataset.f)); el.addEventListener("focus", () => light(el.dataset.f)); });
+  $$(".tdoc", box).forEach(el => el.addEventListener("mouseenter", () => lightRead(+el.dataset.t)));
+  box.addEventListener("mouseleave", clear);
+  lightRead(0);
+})();
+
 (function reshape(){
   const R = X.reshape, box = $("#reshape");
-  if (!R || !box) return;
+  if (!R || !box || X.reading) return;
   const tColor = t => ENT[t] ? colorVar(t) : "var(--accent)";
   const feeds = {};   // source field -> [target index]
   R.targets.forEach((t, i) => Object.values(t.from).forEach(f => (feeds[f] = feeds[f] || []).includes(i) || feeds[f].push(i)));
@@ -814,6 +871,6 @@ selectQuery(0);
 lab.use((X.queries.find(q => q.id === X.projection.query) || X.queries[0]).cypher);
 connect(true).then(ok => { if (ok){ selectQuery(curQ); lab.use(lab.s.query); } });
 const rs = document.createElement("script");   // recorded responses, for visitors without an engine
-rs.src = "recorded.js"; rs.onload = () => { if (!live()){ selectQuery(curQ); lab.use(lab.s.query); } };
+rs.src = (LAYOUT && LAYOUT.recorded) || "recorded.js"; rs.onload = () => { if (!live()){ selectQuery(curQ); lab.use(lab.s.query); } };
 document.head.appendChild(rs);
 })();
