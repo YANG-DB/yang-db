@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Load OpenSearch's sample flight data into YANG-DB as a graph (showcase S1, prototype).
+"""Load OpenSearch's sample flight data into YANG-DB as a graph (showcase S1), in one of two ways.
 
-The sample data has one document per flight, with both airports inline. YANG-DB needs entities and relationships as
-separate documents, so this script reshapes the data and loads it through the documented API. That is the step F21
-(map event indices directly) would remove.
+Reshaped (the default, ontology Flights): the sample has one document per flight, with both airports inline. The
+script splits it into entity and relationship documents in YANG-DB's own layout and loads them through the
+documented API. Only this layout has Route, a relationship computed from all the flights between two airports.
+
+In place (--in-place, ontology FlightEvents, ROADMAP F21.5): nothing is reshaped or copied. The sample index is
+queried as it is, through the FlightEvents index provider (examples/flights/event: Event, Derived and Field
+mappings), with the same entity, relationship and property names as Flights. If the index is missing it is created
+the way Dashboards' "Add sample data" creates it (same name, same field types); if you clicked "Add sample data", it
+is already there and only the ontology is registered.
 
     Airport  (156)    id = airport code, e.g. SYD; name, city, country, region, location
-    Carrier  (4)      id = slug of the carrier name; name
+    Carrier  (4)      id = the carrier name, e.g. Logstash Airways; name
     Flight   (13,059) id = FlightNum; timestamp, price, distanceKm, durationMin, delayMin, delayed, delayType,
                       cancelled, originWeather, destWeather, dayOfWeek
     (Flight)-[DepartsFrom]->(Airport)   (Flight)-[ArrivesAt]->(Airport)   (Flight)-[OperatedBy]->(Carrier)
@@ -19,15 +25,27 @@ The data comes from one of two places:
 
 Usage:  python3 load_flights.py [--fuse http://localhost:8888/fuse] [--opensearch http://localhost:9200] [--reset]
         python3 load_flights.py --from-index http://localhost:9200
+        python3 load_flights.py --in-place [--reset]
 Python 3 standard library only.
 """
 import argparse, collections, csv, gzip, io, json, os, re, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ONTOLOGY = os.path.join(HERE, "ontology", "Flights.json")
+EVENT_ONTOLOGY = os.path.join(HERE, "event", "FlightEvents.json")
+EVENT_PROVIDER = os.path.join(HERE, "event", "FlightEvents-indexProvider.json")
 SAMPLE_URL = ("https://raw.githubusercontent.com/opensearch-project/OpenSearch-Dashboards/2.19.0/"
               "src/plugins/home/server/services/sample_data/data_sets/flights/flights.json.gz")
 SAMPLE_INDEX = "opensearch_dashboards_sample_data_flights"
+# the sample index's field types, as OpenSearch Dashboards 2.19 creates them (flights/field_mappings.ts)
+SAMPLE_MAPPING = {"properties": dict(
+    {f: {"type": "keyword"} for f in ["Carrier", "FlightNum", "Origin", "OriginAirportID", "OriginCityName", "OriginRegion",
+                                      "OriginCountry", "Dest", "DestAirportID", "DestCityName", "DestRegion", "DestCountry",
+                                      "OriginWeather", "DestWeather", "FlightDelayType", "FlightTimeHour"]},
+    timestamp={"type": "date"}, dayOfWeek={"type": "integer"}, OriginLocation={"type": "geo_point"},
+    DestLocation={"type": "geo_point"}, AvgTicketPrice={"type": "float"}, Cancelled={"type": "boolean"},
+    DistanceMiles={"type": "float"}, DistanceKilometers={"type": "float"}, FlightDelayMin={"type": "integer"},
+    FlightDelay={"type": "boolean"}, FlightTimeMin={"type": "float"})}
 
 
 def http(method, url, body=None, timeout=600):
@@ -66,10 +84,6 @@ def read_sample_index(os_url):
 
 # ---------------------------------------------------------------- reshape into entities and relationships
 
-def slug(s):
-    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
-
-
 def geo(loc):
     return f"{float(loc['lat'])},{float(loc['lon'])}" if loc else ""
 
@@ -85,7 +99,7 @@ def reshape(docs):
         for side in ("Origin", "Dest"):
             airports[d[side + "AirportID"]][(d[side], d[side + "CityName"], d[side + "Country"], d[side + "Region"],
                                              geo(d.get(side + "Location")))] += 1
-        cid = slug(d["Carrier"])
+        cid = d["Carrier"]   # the same id the in-place mapping reads from the Carrier field
         carriers[cid] = d["Carrier"]
         flights.append([fid, fid, d["timestamp"], d["dayOfWeek"], round(d["AvgTicketPrice"], 2),
                         round(d["DistanceKilometers"], 1), round(d["FlightTimeMin"], 1), d["FlightDelayMin"],
@@ -198,6 +212,41 @@ def load(fuse, os_url, data, reset, chunk_rows):
     return problems
 
 
+def load_in_place(fuse, os_url, docs, reset):
+    """The sample index as it is, plus the FlightEvents ontology and index provider. Returns the number of problems."""
+    problems = 0
+    exists = True
+    try:
+        http("HEAD", f"{os_url}/{SAMPLE_INDEX}")
+    except urllib.error.HTTPError:
+        exists = False
+    if exists and reset:
+        http("DELETE", f"{os_url}/{SAMPLE_INDEX}")
+        exists = False
+    print(f"In place against {fuse}")
+    if exists:
+        print(f"  ok    {SAMPLE_INDEX} exists; using it as it is (--reset to index the sample again)")
+    else:
+        http("PUT", f"{os_url}/{SAMPLE_INDEX}", {"mappings": SAMPLE_MAPPING})
+        for i in range(0, len(docs), 5000):
+            bulk = "".join(json.dumps({"index": {"_index": SAMPLE_INDEX}}) + "\n" + json.dumps(d) + "\n" for d in docs[i:i + 5000])
+            req = urllib.request.Request(f"{os_url}/_bulk", data=bulk.encode(), method="POST",
+                                         headers={"Content-Type": "application/x-ndjson", "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=600) as r:
+                problems += sum(1 for item in json.loads(r.read())["items"] if item["index"].get("error"))
+        http("POST", f"{os_url}/{SAMPLE_INDEX}/_refresh")
+        print(f"  {'ok  ' if not problems else 'FAIL'}  indexed {len(docs) - problems} flights into {SAMPLE_INDEX}, unchanged")
+    for name, path, body in [("POST catalog/ontology (FlightEvents)", "/catalog/ontology", json.load(open(EVENT_ONTOLOGY))),
+                             ("POST catalog/indexProvider (FlightEvents)", "/catalog/indexProvider", json.load(open(EVENT_PROVIDER)))]:
+        http("POST", fuse + path, body)
+        print(f"  ok    {name}")
+    http("GET", f"{fuse}/load/ontology/FlightEvents/init")
+    print("  ok    GET load/ontology/FlightEvents/init (creates nothing: the index is the sample's)")
+    count = http("GET", f"{os_url}/{SAMPLE_INDEX}/_count")["count"]
+    print(f"  ok    {count} flights in {SAMPLE_INDEX}")
+    return problems
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse", help="YANG-DB base URL")
@@ -209,7 +258,26 @@ def main(argv=None):
     p.add_argument("--reset", action="store_true", help="drop the Flights indices first (INSERT rejects existing ids)")
     p.add_argument("--chunk-rows", type=int, default=5000, help="rows per load request (bulk size limit, L5)")
     p.add_argument("--csv-dir", help="also write the reshaped CSV files here")
+    p.add_argument("--in-place", action="store_true",
+                   help=f"query the sample index as it is ({SAMPLE_INDEX}, ontology FlightEvents) instead of reshaping it")
     a = p.parse_args(argv)
+
+    if a.in_place:
+        docs = []
+        try:
+            http("HEAD", f"{a.opensearch}/{SAMPLE_INDEX}")
+            present = not a.reset
+        except urllib.error.HTTPError:
+            present = False
+        if not present:
+            docs = read_sample_ndjson(a.sample_file) if a.sample_file else read_sample_file(a.sample_url)
+        try:
+            problems = load_in_place(a.fuse, a.opensearch, docs, a.reset)
+        except Exception as e:  # noqa: BLE001
+            print(f"  FAIL  {type(e).__name__}: {str(e)[:300]}")
+            problems = 1
+        print(f"\n{'LOAD OK' if not problems else f'LOAD FAILED: {problems} problem(s)'}")
+        return 1 if problems else 0
 
     docs = read_sample_index(a.from_index) if a.from_index else \
         read_sample_ndjson(a.sample_file) if a.sample_file else read_sample_file(a.sample_url)

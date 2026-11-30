@@ -277,24 +277,31 @@ mapping kinds let YANG-DB query such an index **as it is**, with no reindexing:
 
 None of them writes templates or creates indices. `GET /fuse/load/ontology/{id}/init` leaves the index alone.
 
-Example: the OpenSearch Dashboards flight sample (one document per flight, airports inline), from
-[examples/flights/event](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/event):
+Example: the OpenSearch Dashboards flight sample (one document per flight, airports inline), read in the index
+"Add sample data" creates. The ontology uses the same names as the reshaped [Flights](https://github.com/YANG-DB/yang-db/blob/main/examples/flights/ontology/Flights.json)
+ontology, so the same Cypher runs on both layouts and returns the same rows; `fields` maps those names onto the
+sample's. Abridged from [examples/flights/event](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/event):
 
 ```json
 {
   "ontology": "FlightEvents",
   "entities": [
-    {"type": "Flight", "partition": "static", "mapping": "Event", "idField": "FlightNum", "props": {"values": ["flights_sample"]},
-     "fields": {"price": "AvgTicketPrice", "delayMin": "FlightDelayMin"}},
+    {"type": "Flight", "partition": "static", "mapping": "Event", "idField": "FlightNum",
+     "props": {"values": ["opensearch_dashboards_sample_data_flights"]},
+     "fields": {"flightNum": "FlightNum", "price": "AvgTicketPrice", "delayMin": "FlightDelayMin",
+                "delayType": "FlightDelayType", "cancelled": "Cancelled", "originWeather": "OriginWeather"}},
     {"type": "Airport", "partition": "static", "mapping": "Derived", "props": {"values": []}},
     {"type": "Carrier", "partition": "static", "mapping": "Derived", "props": {"values": []}}
   ],
   "relations": [
     {"type": "DepartsFrom", "partition": "static", "mapping": "Field", "targetIdField": "OriginAirportID",
-     "props": {"values": ["flights_sample"]},
-     "redundant": [{"side": ["entityB"], "name": "city", "redundant_name": "OriginCityName", "type": "string"},
+     "props": {"values": ["opensearch_dashboards_sample_data_flights"]},
+     "redundant": [{"side": ["entityB"], "name": "name", "redundant_name": "Origin", "type": "string"},
+                   {"side": ["entityB"], "name": "city", "redundant_name": "OriginCityName", "type": "string"},
                    {"side": ["entityB"], "name": "country", "redundant_name": "OriginCountry", "type": "string"}]},
-    {"type": "OperatedBy", "partition": "static", "mapping": "Field", "targetIdField": "Carrier", "props": {"values": ["flights_sample"]}}
+    {"type": "OperatedBy", "partition": "static", "mapping": "Field", "targetIdField": "Carrier",
+     "props": {"values": ["opensearch_dashboards_sample_data_flights"]},
+     "redundant": [{"side": ["entityB"], "name": "name", "redundant_name": "Carrier", "type": "string"}]}
   ]
 }
 ```
@@ -307,6 +314,9 @@ POST /fuse/catalog/indexProvider   FlightEvents-indexProvider.json
 GET  /fuse/load/ontology/FlightEvents/init
 GET  /fuse/query/cypher/run?ontology=FlightEvents&cypher=MATCH (f:Flight)-[:DepartsFrom]->(a:Airport {id:'AICM'}) RETURN *
 ```
+
+`python3 examples/flights/load_flights.py --in-place` runs these steps, and first creates the sample index the way
+Dashboards does when it is missing.
 
 `GET /fuse/catalog/indexProvider/{ontology}` shows the registered provider. Register it before the ontology is first
 initialised, loaded or queried.

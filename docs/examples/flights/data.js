@@ -75,7 +75,7 @@ window.EXAMPLE = {
    "nested": [],
    "docs": 4,
    "sample": {
-    "id": "opensearch-air",
+    "id": "OpenSearch-Air",
     "type": "Carrier",
     "name": "OpenSearch-Air"
    },
@@ -256,7 +256,7 @@ window.EXAMPLE = {
      "type": "Flight"
     },
     "entityB": {
-     "id": "logstash-airways",
+     "id": "Logstash Airways",
      "type": "Carrier"
     }
    },
@@ -535,7 +535,7 @@ window.EXAMPLE = {
     "type": "Carrier",
     "index": "carrier",
     "doc": {
-     "id": "opensearch-dashboards-airlines",
+     "id": "OpenSearch Dashboards Airlines",
      "type": "Carrier",
      "name": "OpenSearch Dashboards Airlines"
     },
@@ -598,7 +598,7 @@ window.EXAMPLE = {
       "type": "Flight"
      },
      "entityB": {
-      "id": "opensearch-dashboards-airlines",
+      "id": "OpenSearch Dashboards Airlines",
       "type": "Carrier"
      }
     },
