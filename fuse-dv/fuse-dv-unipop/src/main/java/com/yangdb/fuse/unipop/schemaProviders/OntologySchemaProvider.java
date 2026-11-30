@@ -133,11 +133,21 @@ public class OntologySchemaProvider implements GraphElementSchemaProvider {
                         .filter(Optional::isPresent)
                         .map(property -> (GraphElementPropertySchema)
                                 (vertexSchema.getProperty(property.get().getName()).isPresent() ?
-                                new GraphElementPropertySchema.Impl(
-                                        property.get().getName(),
-                                        property.get().getType(),
-                                        vertexSchema.getProperty(property.get().getName()).get().getIndexingSchemes()) :
-                                new GraphElementPropertySchema.Impl(property.get().getName(), property.get().getType())))));
+                                withOntologyType(vertexSchema.getProperty(property.get().getName()).get(), property.get().getType()) :
+                                new GraphElementPropertySchema.Impl(property.get().getName(), property.get().getType()))),
+                // where the vertex id lives (an existing event index's idField, F21) is part of the schema too
+                vertexSchema.getIdField()));
+    }
+
+    /**
+     * the underlying property schema with the ontology's type; a property stored under another field name (F21) stays
+     * one, so its results keep its name and its conditions search its field
+     */
+    private static GraphElementPropertySchema withOntologyType(GraphElementPropertySchema property, String type) {
+        if (property instanceof GraphElementPropertySchema.Field) {
+            return new GraphElementPropertySchema.Field(property.getName(), type, ((GraphElementPropertySchema.Field) property).getField());
+        }
+        return new GraphElementPropertySchema.Impl(property.getName(), type, property.getIndexingSchemes());
     }
 
     private Optional<GraphEdgeSchema> getRelationSchema(

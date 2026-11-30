@@ -11,8 +11,8 @@
       "properties": [
         "FlightNum",
         "Carrier",
-        "AvgTicketPrice",
-        "FlightDelayMin",
+        "price",
+        "delayMin",
         "OriginWeather",
         "DestWeather",
         "DistanceKilometers",
@@ -103,16 +103,6 @@
       "type": "string"
     },
     {
-      "pType": "AvgTicketPrice",
-      "name": "AvgTicketPrice",
-      "type": "float"
-    },
-    {
-      "pType": "FlightDelayMin",
-      "name": "FlightDelayMin",
-      "type": "int"
-    },
-    {
       "pType": "OriginWeather",
       "name": "OriginWeather",
       "type": "string"
@@ -151,6 +141,16 @@
       "pType": "type",
       "name": "type",
       "type": "string"
+    },
+    {
+      "pType": "price",
+      "name": "price",
+      "type": "float"
+    },
+    {
+      "pType": "delayMin",
+      "name": "delayMin",
+      "type": "int"
     }
   ]
 }

@@ -10,6 +10,10 @@
         "values": [
           "flights_sample"
         ]
+      },
+      "fields": {
+        "price": "AvgTicketPrice",
+        "delayMin": "FlightDelayMin"
       }
     },
     {

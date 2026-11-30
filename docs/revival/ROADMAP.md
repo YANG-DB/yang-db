@@ -452,7 +452,7 @@ ideas below should give it up.
   - [x] F21.2–F21.3 (2026-11-30): the `Event` / `Derived` / `Field` mapping kinds, and `POST /fuse/catalog/indexProvider`.
         The unchanged flight sample answers Cypher through the planner (e2e: 200 / 200 / 56 / 8 rows). The planner
         never starts at a `Derived` entity; a typed `Derived` end is filtered in memory (`InMemoryConstraint`).
-        Still open: a `fields` rename map, and ids from `idField` instead of `_id`
+        Since 2026-11-30 also: `fields` renames and the vertex id from `idField` (#241)
   - [x] F21.4 (2026-11-30): a pattern can start at a `Derived` entity (`DerivedVertexSearch`: a `terms` aggregation
         per Field relationship, conditions narrowed in the search and checked in memory; count too). Planner
         statistics for derived entities are still the defaults

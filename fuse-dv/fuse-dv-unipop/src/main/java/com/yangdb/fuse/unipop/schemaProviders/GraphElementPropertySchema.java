@@ -166,4 +166,28 @@ public interface GraphElementPropertySchema {
         private Map<IndexingSchema.Type, IndexingSchema> indexingSchemes;
         //endregion
     }
+
+    /**
+     * A property stored under another field name in the document (an existing event index, ROADMAP F21,
+     * index-provider {@code fields}). Conditions on the property search the field; results carry the property name.
+     */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    class Field extends Impl {
+        public Field(String name, String type, String field) {
+            super(name, type, Collections.singletonList(new ExactIndexingSchema.Impl(field)));
+            this.field = field;
+        }
+
+        public String getField() {
+            return field;
+        }
+
+        private final String field;
+    }
+
+    /** the document field a property is stored in: its own name, unless it is a renamed {@link Field} */
+    static String fieldOf(GraphElementPropertySchema property) {
+        return property instanceof Field ? ((Field) property).getField() : property.getName();
+    }
 }

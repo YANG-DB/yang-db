@@ -40,7 +40,7 @@ public class FilterBulkSearchAppender implements SearchAppender<VertexController
     //region SearchAppender Implementation
     @Override
     public boolean append(SearchBuilder searchBuilder, VertexControllerContext context) {
-        Traversal traversal = buildStartVerticesConstraint(context.getBulkVertices());
+        Traversal traversal = buildStartVerticesConstraint(context.getBulkVertices(), idField(context));
 
         QueryBuilder queryBuilder = searchBuilder.getQueryBuilder().seekRoot().query().bool().filter().bool().must();
         AggregationBuilder aggregationBuilder = searchBuilder.getAggregationBuilder().seekRoot();
@@ -53,8 +53,16 @@ public class FilterBulkSearchAppender implements SearchAppender<VertexController
     //endregion
 
     //region Private Methods
-    private Traversal buildStartVerticesConstraint(Iterable<Vertex> vertices) {
-        return __.start().has(T.id, P.within(Stream.ofAll(vertices).map(Element::id).toJavaList()));
+    private Traversal buildStartVerticesConstraint(Iterable<Vertex> vertices, java.util.Optional<String> idField) {
+        java.util.List<Object> ids = Stream.ofAll(vertices).map(Element::id).toJavaList();
+        // vertices whose id is a document field (an existing event index, ROADMAP F21), not the document _id
+        return idField.isPresent() ? __.start().has(idField.get(), P.within(ids)) : __.start().has(T.id, P.within(ids));
+    }
+
+    private static java.util.Optional<String> idField(VertexControllerContext context) {
+        return com.yangdb.fuse.unipop.schemaProviders.SchemaFields.idField(
+                com.yangdb.fuse.unipop.schemaProviders.SchemaFields.vertexSchemas(context.getSchemaProvider(),
+                        Stream.ofAll(context.getBulkVertices()).map(Vertex::label).distinct().toJavaList()));
     }
     //endregion
 }

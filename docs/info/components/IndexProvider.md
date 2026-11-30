@@ -271,7 +271,7 @@ mapping kinds let YANG-DB query such an index **as it is**, with no reindexing:
 
 | `mapping` | On | Meaning |
 |---|---|---|
-| `Event` | entity | One vertex per document of an existing index (`props.values`). The documents need no `type` field; `idField` names a field every document has. The vertex id is the document `_id`. |
+| `Event` | entity | One vertex per document of an existing index (`props.values`). The documents need no `type` field. `idField` names the field that holds the vertex id; every document must have it. `fields` maps ontology property names to differently named document fields. |
 | `Derived` | entity | No documents of its own. It exists as the target of `Field` relationships: its id is read from their `targetIdField`, and its properties from their `entityB` redundant fields. |
 | `Field` | relation | Stored once, in the document of the pair's source entity (`eTypeA`), with the target's id in `targetIdField`. It can be followed from either end. |
 
@@ -284,7 +284,8 @@ Example: the OpenSearch Dashboards flight sample (one document per flight, airpo
 {
   "ontology": "FlightEvents",
   "entities": [
-    {"type": "Flight", "partition": "static", "mapping": "Event", "idField": "FlightNum", "props": {"values": ["flights_sample"]}},
+    {"type": "Flight", "partition": "static", "mapping": "Event", "idField": "FlightNum", "props": {"values": ["flights_sample"]},
+     "fields": {"price": "AvgTicketPrice", "delayMin": "FlightDelayMin"}},
     {"type": "Airport", "partition": "static", "mapping": "Derived", "props": {"values": []}},
     {"type": "Carrier", "partition": "static", "mapping": "Derived", "props": {"values": []}}
   ],
@@ -316,6 +317,7 @@ Current limits (ROADMAP F21):
   narrowed by the id and simple `eq` / `in` property conditions, with every condition then checked in memory. At most
   10,000 distinct values are read per relationship. The planner may start a pattern there when that's cheapest,
   e.g. one airport by id, then its flights.
-- **Field names.** Property names are the index's field names; renaming them is not supported yet.
-- **Ids.** An `Event` vertex's id is the document `_id`, not `idField`.
+- **Ids and field names.** An `Event` vertex's id is its `idField` value (`{id: '9HY9SWR'}` finds the flight with that
+  `FlightNum`, whatever the document `_id`). A property listed in `fields` is searched in its field and returned under
+  its property name (`WHERE f.price > 570` searches `AvgTicketPrice`). Other properties are named like their fields.
 - **Read only.** The loaders don't write to these mappings.

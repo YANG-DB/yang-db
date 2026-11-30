@@ -32,7 +32,8 @@ import java.util.Map;
  * <ul>
  *   <li>{@code "Event"} (entity): one vertex per document of an existing index ({@code props.values}). The documents
  *       carry no {@code type} field; the entity's {@code idField} must exist in each of them, which is how they are
- *       matched. The vertex id is the document {@code _id}.</li>
+ *       matched, and it holds the vertex id. {@code "fields"} maps property names to
+ *       differently named document fields.</li>
  *   <li>{@code "Derived"} (entity): no documents of its own. It exists only as the end of a {@code Field}
  *       relationship, its id read from the relationship's {@code targetIdField}, its properties from the
  *       relationship's {@code entityB} redundant fields.</li>
@@ -47,6 +48,7 @@ public final class EventMappings {
     public static final String FIELD = "field";
     public static final String ID_FIELD = "idField";
     public static final String TARGET_ID_FIELD = "targetIdField";
+    public static final String FIELDS = "fields";
 
     private EventMappings() {
     }
@@ -74,6 +76,25 @@ public final class EventMappings {
 
     public static String idField(Entity entity) {
         return required(entity.getAdditionalProperties(), ID_FIELD, "entity " + entity.getType());
+    }
+
+    /**
+     * an Event entity's renamed properties, {@code "fields": {"price": "AvgTicketPrice"}}: ontology property name ->
+     * document field. Empty when the properties are named like their fields.
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, String> fields(Entity entity) {
+        Object fields = entity.getAdditionalProperties() == null ? null : entity.getAdditionalProperties().get(FIELDS);
+        if (fields == null) {
+            return java.util.Collections.emptyMap();
+        }
+        if (!(fields instanceof Map)) {
+            throw new FuseError.FuseErrorException(new FuseError("Index provider error",
+                    "entity " + entity.getType() + ": \"" + FIELDS + "\" must map property names to field names"));
+        }
+        Map<String, String> result = new java.util.LinkedHashMap<>();
+        ((Map<Object, Object>) fields).forEach((property, field) -> result.put(property.toString(), field.toString()));
+        return result;
     }
 
     public static String targetIdField(Relation relation) {

@@ -38,6 +38,17 @@ public class EventMappingsSchemaTest {
     }
 
     @Test
+    public void eventEntityIdAndRenamedProperties() {
+        com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema flight = schema.getVertexSchemas("Flight").iterator().next();
+        Assert.assertEquals(java.util.Optional.of("FlightNum"), flight.getIdField());
+        com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema price = flight.getProperty("price").get();
+        Assert.assertEquals("AvgTicketPrice", com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.fieldOf(price));
+        Assert.assertEquals("AvgTicketPrice", price.getIndexingSchema(
+                com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.IndexingSchema.Type.exact).get().getName());
+        Assert.assertEquals("Carrier", com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.fieldOf(flight.getProperty("Carrier").get()));
+    }
+
+    @Test
     public void derivedEntitiesHaveNoVertexSchema() {
         Assert.assertTrue(Iterables.isEmpty(schema.getVertexSchemas("Airport")));
         Assert.assertTrue(Iterables.isEmpty(schema.getVertexSchemas("Carrier")));
@@ -46,7 +57,8 @@ public class EventMappingsSchemaTest {
     @Test
     public void fieldRelationshipFromTheDocument() {
         GraphEdgeSchema out = Iterables.getOnlyElement(schema.getEdgeSchemas("Flight", Direction.OUT, "DepartsFrom"));
-        Assert.assertEquals(Collections.singletonList("_id"), com.google.common.collect.Lists.newArrayList(out.getEndA().get().getIdFields()));
+        // the flight's id is its idField (FlightNum), not the document _id
+        Assert.assertEquals(Collections.singletonList("FlightNum"), com.google.common.collect.Lists.newArrayList(out.getEndA().get().getIdFields()));
         Assert.assertEquals(Collections.singletonList("OriginAirportID"), com.google.common.collect.Lists.newArrayList(out.getEndB().get().getIdFields()));
         Assert.assertEquals("Airport", out.getEndB().get().getLabel().get());
         Assert.assertFalse("stored once: no direction field", out.getDirectionSchema().isPresent());

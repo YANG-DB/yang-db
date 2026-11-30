@@ -206,7 +206,7 @@ schemas. F21.4, derived entities as starting points, is now the largest piece.
 - [x] **F21.1 Per-request ontology** *(medium)*, done 2026-11-29 (#229): fix **L6**. The ontology and index provider are resolved per query
   and per load, from the ontology's name, instead of from `assembly`. This is also a prerequisite of F14
   (multi-tenancy).
-- [x] **F21.2 Index provider** *(small–medium)*, done 2026-11-30 without the `fields` rename map (still open): `idField`, the `fields` map and the `Field` / `Event` / `Derived`
+- [x] **F21.2 Index provider** *(small–medium)*, done 2026-11-30; `fields` renames and ids from `idField` followed (#241): `idField`, the `fields` map and the `Field` / `Event` / `Derived`
   mapping kinds. Validate them against the ontology and the live index mapping at `init`. With event mappings, `init`
   creates no indices, because they exist already.
 - [x] **F21.3 `Field` and `Event` relationships** *(medium)*, done 2026-11-30. It also needed: the planner never starts at a `Derived` entity, and a `Derived` end is filtered in memory (`InMemoryConstraint`, including `id` as the element id): the per-direction edge schemas from section 2, the edge
