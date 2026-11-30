@@ -170,15 +170,27 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
-### Q23 — Filters on both ends of a two-hop chain: the first node's filter lands on the middle node · open
-Found while building the Flights example page (2026-11-30). "One-stop connections from SYD to ZRH":
-`Match (a:Airport {id: 'SYD'})-[r1:Route]->(b:Airport)-[r2:Route]->(c:Airport {id: 'ZRH'}) return *` should return
-the 16 airports with a route from SYD and a route to ZRH. It returns 93 rows in which `b` is always SYD and `a` is every
-airport with a route into SYD: the `{id: 'SYD'}` filter is applied to `b` instead of `a`. `c` = ZRH is kept. Writing the
-chain as two patterns joined on `b` gives the same rows. With a filter on one end only the result is right (`SYD -> b
--> c`: 124 rows, as the data says; Dragons `Person {name} -Know-> p2 -Know-> p3` keeps `p1`). So it is probably the
-planner, when it starts from the far end of a chain whose two ends are both filtered. ROADMAP S1's "one-stop
-connections" depends on it.
+### Q23 — A hop's target filters were applied to the entity the hop came from · **fixed** (for 0.12.0)
+Found while building the Flights example page (2026-11-30): "one-stop connections from SYD to ZRH",
+`Match (a:Airport {id: 'SYD'})-[r1:Route]->(b:Airport)-[r2:Route]->(c:Airport {id: 'ZRH'}) return *`, returned 93 rows
+with `b` = SYD instead of the 16 airports between them. The cause was broader than chains: any hop with `id` filters on
+both ends could fail, depending on where the planner started. `(p:Person {id:'69'})-[:Own]->(d:Dragon {id:'1'})`
+returned 0 rows instead of 1, and so did `p1 {id:'0'} -Know-> p2 -Know-> p3 {id:'9'}` instead of 2. 0.10 has it too.
+
+`RedundantFilterPlanExtensionStrategy` moves the filters on a hop's target onto the target's fields stored in the
+relationship document. It chose the end of the document by comparing the target's type with the relationship's first
+side. But a hop always reads the copy whose `entityB` is its target, because the `.in` copy swaps the two side objects,
+redundant fields included. So on a backward hop into the first side, and on every hop between two entities of the same
+type, the filters landed on `entityA`, the entity the hop came from. `id` is always redundant, so `id` filters hit it
+first.
+
+Fix: the end follows the hop's direction:
+- R: the second side's fields, as stored;
+- L: the first side's fields, under `entityB`;
+- RL: only the fields both sides carry.
+
+Fields that can't be renamed safely stay entity filters. Covered by `RedundantFilterPlanExtensionStrategyTest`, by
+e2e R11 and R12 (Dragons), and by a one-stop-connection check on Flights.
 
 ### Q22 — A label condition folded with other conditions dropped them · **fixed** (F21.0, for 0.12.0)
 `ConstraintSearchAppender` replaced a constraint's label condition with the schema's own constraint by removing the
@@ -402,13 +414,14 @@ sequence), and when the clock steps back it keeps counting from its last timesta
 `SnowflakeRequestIdSupplierTest` (a 52-second step back; 200,000 ids within one millisecond). The benchmark waits out
 the refusal when measuring releases up to 0.9.1.
 
-### A12 — Error responses without CORS headers: a browser can't read a 404 or a 500 · open
+### A12 — Error responses without CORS headers: a browser can't read a 404 or a 500 · **fixed** (for 0.12.0)
 `CorsAppRegistrar` adds `Access-Control-Allow-Origin: *` to the responses of the routes, but the 404 for an unknown
 route and the 500 of an uncaught exception come from Jooby's error handler, which doesn't pass through it. A browser
 page on another origin then sees a failed request instead of the error, with no status and no message. Found by the
 example pages (`docs/examples`), whose projection walkthrough had to treat "the request failed" as "probably a 500"
 (the aggregate call on another ontology's saved results, ROADMAP F22.3). Errors that a route builds itself (the 400s
-of the projection API, for example) do carry the header. Fix: set the CORS headers in the error handler too.
+of the projection API, for example) do carry the header. Fixed: an `err` handler in `CorsAppRegistrar` sets the
+headers before Jooby's default handler renders the error (`CorsAppRegistrarTest`).
 
 ### A1 — Non-JSON responses by default · **fixed**
 Query and load endpoints return a Java `toString()` (e.g. `QueryResourceInfo@48764515`) unless the request sends
