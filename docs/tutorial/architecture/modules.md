@@ -212,7 +212,7 @@ Module README: [fuse-dv/fuse-dv-core/README.md](https://github.com/YANG-DB/yang-
 
   | Cursor type | Class | Returns |
   |---|---|---|
-  | `forwardPaths` (default) | `ForwardOnlyPathsTraversalCursor` | assignments, one per matched path; drops paths that revisit an element, and duplicates |
+  | `forwardPaths` (default) | `ForwardOnlyPathsTraversalCursor` | assignments, one per matched path; drops paths that use a relationship twice, and duplicates |
   | `paths` | `PathsTraversalCursor` | the same, but keeps every path |
   | `graph` | `GraphTraversalCursor` | the matched subgraph |
   | `count` | `CountTraversalCursor` | counts only |

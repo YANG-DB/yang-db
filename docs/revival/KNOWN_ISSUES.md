@@ -170,15 +170,21 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
-### Q24 — Three hops from a derived entity lose rows, and all of them on a small page · open
+### Q24 — Rows that come back to an entity were dropped · **fixed** (for 0.12.0)
 Found while recording the OpenTelemetry example page (2026-11-30). On the S2 sample,
 `Match (s:Service {id: 'checkoutservice'})<-[o1:Of]-(p:Span)<-[c:ChildOf]-(x:Span)-[o2:Of]->(t:Service) return *`
-returns 533 rows instead of 1,067, 466 with `pageSize=1000`, and none with `pageSize` 25 to 500. The same pattern
-without the last hop returns all 1,067 rows at every page size. So does the same question asked from the span,
-`(p:Span {serviceName: 'checkoutservice'})<-[c:ChildOf]-(x:Span)-[o:Of]->(t:Service)`. Two hops from the derived
-Service (`Of`, then `In` to the derived Trace) are right. The e2e check counts distinct services (9), so it
-passes. Likely place: the step after a hop that started at a derived vertex (`DerivedVertexSearch`, the bulk of the
-second `Of` hop). The example page asks the question from the span until this is fixed.
+returned 533 rows instead of 1,067, 466 with `pageSize=1000`, and none with `pageSize` 25 to 500. The missing rows
+were exactly those whose `t` is checkoutservice: checkout calling itself. A trace, its spans, their children and back
+to the trace lost every row.
+
+The traversal was right. The default `forwardPaths` cursor (`ForwardOnlyPathsTraversalCursor`) dropped every path that
+met the same element twice, as a "circle". It did so after taking a page's paths, so a small page could come back
+empty. Cypher only forbids using a relationship twice in a pattern. An entity can be matched again: the same node
+in two places, or a relationship from an entity to itself.
+
+Fix: a path is dropped only when it uses the same relationship (type and id) twice. Covered by
+`ForwardOnlyPathsTraversalCursorTest` and by e2e checks on the OTel sample: rows, a full first page, and the trace
+round trip. Patterns that can close a cycle may return more rows than in 0.11 (release notes).
 
 ### Q23 — A hop's target filters were applied to the entity the hop came from · **fixed** (for 0.12.0)
 Found while building the Flights example page (2026-11-30): "one-stop connections from SYD to ZRH",

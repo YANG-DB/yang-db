@@ -32,7 +32,13 @@ import com.yangdb.fuse.model.query.quant.Quant1;
 import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
+import com.yangdb.fuse.model.GlobalConstants;
+import org.apache.tinkerpop.gremlin.process.traversal.Path;
+import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.unipop.structure.UniElement;
+
+import java.util.HashSet;
+import java.util.List;
 
 import java.util.stream.Collectors;
 
@@ -63,9 +69,7 @@ public class ForwardOnlyPathsTraversalCursor extends PathsTraversalCursor {
         final Query pattern = getContext().getQueryResource().getQuery();
         builder.withPattern(pattern);
         (getContext().getTraversal().next(numResults)).forEach(path -> {
-            //makes sure no circle exists in path (no getting back - forward only assignments)
-            //an element is its kind, type and id: Guild 0 -> Kingdom 0 is not a circle
-            if (path.objects().stream().map(p -> elementKey((UniElement) p)).collect(Collectors.toSet()).size() == path.objects().size())
+            if (usesEachRelationshipOnce(path))
                 builder.withAssignment(toAssignment(path));
         });
         return AssignmentsQueryResult.distinct(builder
@@ -73,6 +77,23 @@ public class ForwardOnlyPathsTraversalCursor extends PathsTraversalCursor {
                 .withCursorId(context.getQueryResource().getCurrentCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime())
                 .build());
+    }
+
+    /**
+     * A pattern matches each relationship at most once, as in Cypher: a path that walks back over the relationship it
+     * came by ({@code (a)-[r1]->(b)<-[r2]-(c)} with r2 = r1) is not a match. An entity may appear more than once:
+     * {@code (s:Service)<-[:Of]-(p)<-[:ChildOf]-(x)-[:Of]->(t:Service)} has t = s whenever a service calls itself
+     * (KNOWN_ISSUES Q24; these rows were dropped as circles). A relationship is its type and id, so relationships of
+     * different types read from one document (a span's ChildOf and Of) are different.
+     */
+    static boolean usesEachRelationshipOnce(Path path) {
+        List<String> relationships = path.objects().stream()
+                .filter(element -> element instanceof Edge)
+                .map(element -> (UniElement) element)
+                .filter(edge -> !GlobalConstants.Labels.PROMISE_FILTER.equals(edge.label()))
+                .map(ForwardOnlyPathsTraversalCursor::elementKey)
+                .collect(Collectors.toList());
+        return new HashSet<>(relationships).size() == relationships.size();
     }
 
     private static String elementKey(UniElement element) {

@@ -62,7 +62,5 @@ It complements them; it doesn't replace them.
   (ROADMAP F2).
 - Each hop is one search per batch of spans, so start from something selective: a service, a trace, a time window.
 - The sample has no error spans (`status.code` is 0 or 1), so the queries use structure and latency.
-- Three hops that start at a derived Service lose rows (KNOWN_ISSUES Q24): ask from the span
-  (`(p:Span {serviceName: ...})`), as above.
 - Projection (`cursorType=projection`) writes into the engine's `projection` index, whose template the assembly
   ontology (Dragons) creates; per-ontology projection indices are ROADMAP F22.3.
