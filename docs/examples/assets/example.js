@@ -263,7 +263,7 @@ function schemaGraph(svg, opts){
     svgEl("circle", {class: "halo", r: R}, g);
     svgEl("circle", {class: "bg", r: R}, g);
     const t = svgEl("text", {y: opts.sub === false ? 5 : -1}, g); t.textContent = ent.type;
-    if (opts.sub !== false){ const s = svgEl("text", {class: "sub", y: 15}, g); s.textContent = ent.docs != null ? fmt(ent.docs) : "nested"; ent._sub = s; }
+    if (opts.sub !== false){ const s = svgEl("text", {class: "sub", y: 15}, g); s.textContent = ent.docs != null ? fmt(ent.docs) : ent.derivedFrom ? "derived" : "nested"; ent._sub = s; }
     nodeEls[ent.type] = g;
     if (opts.interactive){
       let drag = null;
@@ -328,14 +328,18 @@ const inspector = $("#inspector");
 const schema = schemaGraph($("#schemaSvg"), {id: "sg", interactive: true, viewBox: X.viewBox, loopAngle: X.loopAngle, onNode: t => inspect("e", t), onEdge: r => inspect("r", r)});
 $("#schemaReset").addEventListener("click", () => schema.reset());
 function propChips(props){ return props.length ? `<div class="props">${props.map(([p, t]) => `<span class="prop">${esc(p)} <em>${esc(t || "")}</em></span>`).join("")}</div>` : `<p class="small" style="margin:0">No properties.</p>`; }
-function partitionPill(x){ return x.partition === "time" ? `<span class="pill warn">time partition</span>` : x.partition === "nested" ? `<span class="pill c4">nested</span>` : `<span class="pill">one index</span>`; }
+function partitionPill(x){ return x.derivedFrom ? `<span class="pill c4">derived</span>` : x.layout === "field" ? `<span class="pill c4">a field</span>` : x.layout === "event" ? `<span class="pill good">as is</span>` : x.partition === "time" ? `<span class="pill warn">time partition</span>` : x.partition === "nested" ? `<span class="pill c4">nested</span>` : `<span class="pill">one index</span>`; }
 function physicalOf(kind, x){
   const idx = x.index.map(i => `<code>${esc(i)}</code>`).join(" ");
   const parts = [];
-  if (kind === "e" && x.nestedIn) parts.push(`Stored inside each <b>${esc(x.nestedIn)}</b> document, as a nested field.`);
+  const host = X.entities.find(e => e.docs != null) || {index: []}, hostIdx = host.index.map(i => `<code>${esc(i)}</code>`).join(" ");
+  if (kind === "e" && x.derivedFrom) parts.push(`No documents and no index: each distinct value of <code>${esc(x.derivedFrom)}</code> in ${hostIdx} is one ${esc(x.type)}, and that value is its id.`);
+  else if (kind === "e" && x.nestedIn) parts.push(`Stored inside each <b>${esc(x.nestedIn)}</b> document, as a nested field.`);
+  else if (kind === "e" && x.layout === "event") parts.push(`One document per ${esc(x.type)} in ${idx}, as the source wrote it. Its id is the <code>${esc(x.idField)}</code> field, not the document <code>_id</code>.`);
   else if (kind === "e") parts.push(`One document per ${esc(x.type)} in ${idx}.`);
   if (kind === "e" && x.nested && x.nested.length) parts.push(`Carries nested ${x.nested.map(n => `<b>${esc(n)}</b>`).join(", ")} entities inside each document.`);
-  if (kind === "r" && x.partition === "nested") parts.push(`A nested field of ${idx}: no documents of its own.`);
+  if (kind === "r" && x.layout === "field") parts.push(`No documents of its own: the <code>${esc(x.field)}</code> field of each ${esc(x.pairs[0][0])} document in ${idx}. Stored once, followed either way: outwards it reads the field, inwards it searches it.`);
+  else if (kind === "r" && x.partition === "nested") parts.push(`A nested field of ${idx}: no documents of its own.`);
   else if (kind === "r"){
     parts.push(`Each relationship is stored <b>twice</b>, as <code>&lt;id&gt;.out</code> and <code>&lt;id&gt;.in</code>, so it can be found from either end.`);
     if (x.partition === "time") parts.push(`Split by year of <code>${esc(x.time["partition.field"])}</code> into ${idx}. A query filtered on the date reads only the partitions that can match.`);
@@ -363,7 +367,7 @@ function inspect(kind, name){
     </dl>
     <div class="sec-t">Properties</div>${propChips(x.props)}
     <div class="sec-t">In OpenSearch</div>${physicalOf(kind, x)}
-    ${x.sample ? `<div class="sec-t">A stored document${kind === "r" ? " (the .out copy)" : ""}</div>${codeBlock(hlJson(x.sample), JSON.stringify(x.sample, null, 2))}` : ""}
+    ${x.sample ? `<div class="sec-t">${kind === "r" && x.layout === "field" ? "A document it is read from" : `A stored document${kind === "r" ? " (the .out copy)" : ""}`}</div>${codeBlock(hlJson(x.sample), JSON.stringify(x.sample, null, 2))}` : ""}
     ${q ? `<div><button class="btn btn-ghost btn-sm" id="tryQ">Try a query: ${esc(q.title)} →</button></div>` : ""}`;
   const b = $("#tryQ", inspector);
   if (b) b.addEventListener("click", () => { selectQuery(X.queries.indexOf(q)); $("#queries").scrollIntoView({behavior: reduce ? "auto" : "smooth"}); });
@@ -380,15 +384,15 @@ const countOf = (data, type) => { const a = (data.assignments || [])[0] || {}; r
   grid.innerHTML = items.map(({kind, x}) => `
     <button class="ix" aria-pressed="false" data-k="${kind}" data-t="${esc(x.type)}" style="--c:${kind === "e" ? colorVar(x.type) : "var(--accent)"}">
       <div class="top"><span class="name">${esc(x.type)}</span>${partitionPill(x)}</div>
-      <div class="names">${x.nestedIn ? `<code>${esc(x.nestedIn.toLowerCase())} › ${esc(x.type)}</code>` : x.index.map(i => `<code>${esc(i)}</code>`).join("")}</div>
-      <div class="count">${x.docs != null ? fmt(x.docs) : "–"}<small>${x.docs != null ? "documents" : "nested, none loaded"}</small><span class="live" data-live="${esc(x.type)}"></span></div>
+      <div class="names">${x.derivedFrom ? `<span class="small">from <code>${esc(x.derivedFrom)}</code></span>` : x.layout === "field" ? `<code>${esc(x.index[0])}</code><span class="small"> › <code>${esc(x.field)}</code></span>` : x.nestedIn ? `<code>${esc(x.nestedIn.toLowerCase())} › ${esc(x.type)}</code>` : x.index.map(i => `<code>${esc(i)}</code>`).join("")}</div>
+      <div class="count">${x.docs != null ? fmt(x.docs) : x.count != null && (x.derivedFrom || x.layout === "field") ? fmt(x.count) : "–"}<small>${x.docs != null ? "documents" : x.derivedFrom ? "values, no documents" : x.layout === "field" ? "from a field, no documents" : "nested, none loaded"}</small><span class="live" data-live="${esc(x.type)}"></span></div>
       <div class="meter"><i data-w="${x.docs ? Math.max(3, 100 * Math.log10(x.docs + 1) / Math.log10(max + 1)) : 0}"></i></div>
     </button>`).join("");
   const show = (kind, t) => {
     $$(".ix", grid).forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t && b.dataset.k === kind ? "true" : "false"));
     const x = kind === "e" ? ENT[t] : REL[t], view = $("#docView");
     let twin = "";
-    if (kind === "r" && x.sample){
+    if (kind === "r" && x.sample && x.layout !== "field"){
       const out = x.sample, inn = Object.assign({}, out, {direction: "in", entityA: out.entityB, entityB: out.entityA});
       const short = d => `<b>${esc(out.id)}.${esc(d.direction)}</b><br>direction: ${esc(d.direction)}<br>entityA: ${esc(d.entityA.type)} ${esc(d.entityA.id)}<br>entityB: ${esc(d.entityB.type)} ${esc(d.entityB.id)}`;
       twin = `<div class="sec-t" style="margin-top:14px">One relationship, two documents</div><div class="twin"><div class="doc">${short(out)}</div><div class="arrow" aria-hidden="true">⇄</div><div class="doc">${short(inn)}</div></div>
@@ -396,9 +400,9 @@ const countOf = (data, type) => { const a = (data.assignments || [])[0] || {}; r
     }
     let parts = "";
     if (x.partitions) parts = `<div class="sec-t" style="margin-top:14px">Partitions</div><div class="hbars" style="margin-top:10px">${x.partitions.map(([n, c, l]) => `<div class="hbar"><span class="lbl"><code>${esc(n)}</code></span><span class="bar" style="--c:var(--warn)"><i data-w="${c ? Math.max(2, 100 * c / Math.max(...x.partitions.map(p => p[1]))) : 0}"></i></span><span class="val">${fmt(c)} <span class="small">${esc(l || "")}</span></span></div>`).join("")}</div>`;
-    view.innerHTML = `<div class="card"><div class="eyebrow">${kind === "e" ? "Entity index" : "Relationship index"}</div><h3 style="margin:10px 0 8px">${esc(t)}</h3>${physicalOf(kind, x)}${parts}${twin}</div>
-      <div class="card"><div class="eyebrow">Stored document${kind === "r" ? " (.out)" : ""}</div>${x.sample ? codeBlock(hlJson(x.sample), JSON.stringify(x.sample, null, 2)) : `<p class="muted">${x.nestedIn ? `No document of its own: it would sit inside a ${esc(x.nestedIn)} document. The tutorial data has none.` : "No documents."}</p>`}
-        ${x.sample ? `<p class="small" style="margin:10px 0 0">Look it up yourself: <code>curl localhost:9200/${esc(x.index[x.index.length - 1])}/_doc/${esc(x.sample.id + (kind === "r" ? ".out" : ""))}</code></p>` : ""}</div>`;
+    view.innerHTML = `<div class="card"><div class="eyebrow">${x.derivedFrom ? "Derived entity" : kind === "e" ? "Entity index" : x.layout === "field" ? "Relationship from a field" : "Relationship index"}</div><h3 style="margin:10px 0 8px">${esc(t)}</h3>${physicalOf(kind, x)}${parts}${twin}</div>
+      <div class="card"><div class="eyebrow">${kind === "r" && x.layout === "field" ? "The document it is read from" : `Stored document${kind === "r" ? " (.out)" : ""}`}</div>${x.sample ? codeBlock(hlJson(x.sample), JSON.stringify(x.sample, null, 2)) : `<p class="muted">${x.derivedFrom ? `No document of its own: a ${esc(x.type)} is a value of <code>${esc(x.derivedFrom)}</code>, read from the documents that carry it.` : x.nestedIn ? `No document of its own: it would sit inside a ${esc(x.nestedIn)} document. The tutorial data has none.` : "No documents."}</p>`}
+        ${x.sample ? `<p class="small" style="margin:10px 0 0">Look it up yourself: <code>${x.lookup ? esc(x.lookup) : `curl localhost:9200/${esc(x.index[x.index.length - 1])}/_doc/${esc(x.sample.id + (kind === "r" ? ".out" : ""))}`}</code></p>` : ""}</div>`;
     requestAnimationFrame(() => $$("[data-w]", view).forEach(i => i.style.width = i.dataset.w + "%"));
   };
   grid.addEventListener("click", e => { const b = e.target.closest(".ix"); if (b) show(b.dataset.k, b.dataset.t); });
@@ -412,7 +416,7 @@ const countOf = (data, type) => { const a = (data.assignments || [])[0] || {}; r
     btn.disabled = true; out.innerHTML = `<span class="spin"></span> Counting through YANG-DB…`;
     let done = 0;
     try {
-      for (const e of X.entities.filter(e => e.docs != null)){
+      for (const e of X.entities.filter(e => e.docs != null || e.derivedFrom)){
         liveCounts[e.type] = countOf(cursorPage(await runQuery(`Match (x:${e.type}) return *`, {cursorType: "count"})).data, e.type);
         $(`[data-live="${e.type}"]`, grid).textContent = "live " + fmt(liveCounts[e.type]); schema.setSub(e.type, fmt(liveCounts[e.type])); done++;
       }
@@ -421,7 +425,7 @@ const countOf = (data, type) => { const a = (data.assignments || [])[0] || {}; r
         for (const [a, b] of r.pairs) n += countOf(cursorPage(await runQuery(`Match (a:${a})-[r:${r.type}]->(b:${b}) return *`, {cursorType: "count"})).data, r.type);
         liveCounts[r.type] = n; $(`[data-live="${r.type}"]`, grid).textContent = `live ${fmt(n)} rel.`; done++;
       }
-      out.innerHTML = `<span class="status ok"><b>Counted ${done} types</b> by traversing them. A relationship is counted once (it is stored as two documents), and only when both its ends exist: the tutorial data has relationships to missing entities, which a traversal never reaches.</span>`;
+      out.innerHTML = `<span class="status ok"><b>Counted ${done} types</b> by traversing them. ${X.countNote || "A relationship is counted once (it is stored as two documents), and only when both its ends exist: the tutorial data has relationships to missing entities, which a traversal never reaches."}</span>`;
     } catch(e){ out.innerHTML = `<span class="status err">${esc(e.message)}</span>`; }
     btn.disabled = !live();
   });
@@ -463,7 +467,7 @@ function ResultGraph(box){
     links.forEach(l => { const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, d = Math.hypot(dx, dy) || 1, f = (d - 46) * .05 * alpha; l.a.vx += dx / d * f; l.a.vy += dy / d * f; l.b.vx -= dx / d * f; l.b.vy -= dy / d * f; });
     nodes.forEach(n => { if (n.fixed) { n.vx = n.vy = 0; return; } const g = n.deg ? .012 : .05; n.vx += -n.x * g * alpha; n.vy += -n.y * g * alpha; n.vx *= .62; n.vy *= .62; n.x += n.vx; n.y += n.vy; });
     alpha = Math.max(.02, alpha * .985);
-    if (!touched && nodes.length){ let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; nodes.forEach(n => { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }); const k = Math.min(2, Math.min((W - 60) / (x1 - x0 + 1), (H - 60) / (y1 - y0 + 1))); tf.k += (k - tf.k) * .2; tf.x = W / 2 - (x0 + x1) / 2 * tf.k; tf.y = H / 2 - (y0 + y1) / 2 * tf.k; }
+    if (!touched && nodes.length && W > 80 && H > 80){ let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; nodes.forEach(n => { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }); const k = Math.min(2, Math.min((W - 60) / (x1 - x0 + 1), (H - 60) / (y1 - y0 + 1))); tf.k += (k - tf.k) * .2; tf.x = W / 2 - (x0 + x1) / 2 * tf.k; tf.y = H / 2 - (y0 + y1) / 2 * tf.k; }
   }
   function draw(){
     ctx.clearRect(0, 0, W, H);

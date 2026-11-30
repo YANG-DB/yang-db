@@ -15,7 +15,7 @@
 [![Contributors](https://img.shields.io/github/contributors/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/graphs/contributors)
 [![Stars](https://img.shields.io/github/stars/YANG-DB/yang-db?style=flat)](https://github.com/YANG-DB/yang-db/stargazers)
 
-**Project site:** [yang-db.github.io/yang-db](https://yang-db.github.io/yang-db/): an interactive query explorer, the architecture, notes for Amazon OpenSearch Service users and a quickstart. Which release runs on which OpenSearch and Java, and what each can do: [releases and compatibility](https://yang-db.github.io/yang-db/releases.html).
+**Project site:** [yang-db.github.io/yang-db](https://yang-db.github.io/yang-db/): an interactive query explorer, interactive examples ([Dragons](https://yang-db.github.io/yang-db/examples/dragons/), [Flights](https://yang-db.github.io/yang-db/examples/flights/) and [OpenTelemetry traces](https://yang-db.github.io/yang-db/examples/otel/)), the architecture, notes for Amazon OpenSearch Service users and a quickstart. Which release runs on which OpenSearch and Java, and what each can do: [releases and compatibility](https://yang-db.github.io/yang-db/releases.html).
 
 **YetAnotherNonNativeGraph-DB** — a graph query engine that adds an ontology-driven property-graph layer on top of
 [OpenSearch](https://opensearch.org/) indices. Model your domain as entities and relationships, map them onto

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traces example · YANG-DB</title>
+<meta name="description" content="OpenTelemetry traces as a graph in YANG-DB: the span index Data Prepper writes, queried in place as spans, services and traces, with live Cypher queries and a projection walkthrough.">
+<meta property="og:title" content="Traces example · YANG-DB">
+<meta property="og:description" content="2,035 OpenTelemetry spans of 82 traces, queried as a graph where they lie: no copy, no reshaping. Explore the schema, run Cypher and project the results, on your own YANG-DB or with recorded results.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%2358a6ff' stroke-width='2'%3E%3Cline x1='8' y1='9' x2='23' y2='8'/%3E%3Cline x1='8' y1='9' x2='16' y2='24'/%3E%3Cline x1='23' y1='8' x2='16' y2='24'/%3E%3C/g%3E%3Ccircle cx='8' cy='9' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='23' cy='8' r='4' fill='%23f0883e'/%3E%3Ccircle cx='16' cy='24' r='4' fill='%233fb950'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/example.css">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html" aria-label="YANG-DB home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2" opacity=".55"><line x1="8" y1="9" x2="23" y2="8"/><line x1="8" y1="9" x2="16" y2="24"/><line x1="23" y1="8" x2="16" y2="24"/></g><circle cx="8" cy="9" r="4" fill="var(--c1)"/><circle cx="23" cy="8" r="4" fill="var(--c2)"/><circle cx="16" cy="24" r="4" fill="var(--c3)"/></svg>
+      YANG-DB <small>/ examples / traces</small>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#connect">Connect</a>
+      <a href="#inplace">In place</a>
+      <a href="#schema">Schema</a>
+      <a href="#indices">Index</a>
+      <a href="#queries">Queries</a>
+      <a href="#projection">Projection</a>
+      <a href="../flights/index.html">Flights</a>
+      <a href="../dragons/index.html">Dragons</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="conn" id="conn" data-state="demo"><i></i><span>Recorded results</span></button>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero" id="hero">
+  <canvas id="heroGraph" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="hero-inner">
+      <div class="crumbs"><a href="../../index.html">YANG-DB</a> › <span>Examples</span> › <span>Traces</span></div>
+      <h1>OpenTelemetry <span class="grad">traces</span>, queried where they lie.</h1>
+      <p class="sub">The span index Data Prepper writes for OpenSearch trace analytics, unchanged. YANG-DB reads it as spans calling spans, services and traces, and asks across every trace at once what the trace view shows one trace at a time.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#schema">Explore the schema</a>
+        <a class="btn btn-ghost" href="#queries">Run a query</a>
+      </div>
+      <div class="hstats" aria-label="The sample data">
+        <div><b>2,035</b><span>spans</span></div>
+        <div><b>82</b><span>traces</span></div>
+        <div><b>15</b><span>services</span></div>
+        <div><b>1,952</b><span>calls</span></div>
+        <div><b>1</b><span>index, yours</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding:48px 0 0">
+  <div class="wrap">
+    <nav class="toc" aria-label="Steps">
+      <a href="#connect"><span class="k">Step 1</span><h4>Connect</h4><p>Point the page at your YANG-DB, or keep the recorded results.</p></a>
+      <a href="#inplace"><span class="k">Step 2</span><h4>In place &amp; schema</h4><p>One span document is already a piece of the graph.</p></a>
+      <a href="#indices"><span class="k">Step 3</span><h4>The index</h4><p>One index, written by Data Prepper, read as four types.</p></a>
+      <a href="#queries"><span class="k">Step 4</span><h4>Queries</h4><p>Cypher across traces: calls, hops, services.</p></a>
+      <a href="#projection"><span class="k">Step 5</span><h4>Projection</h4><p>Save a query's rows; count, group and page them.</p></a>
+    </nav>
+  </div>
+</section>
+
+<!-- CONNECT -->
+<section id="connect">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 1 · Connect</div>
+      <h2>Run everything on your own engine.</h2>
+      <p class="lead">The page talks to YANG-DB's REST API straight from your browser. Without an engine it shows results recorded from a real one, marked <span class="demo-flag">recorded</span>, so you can explore first and run later.</p>
+    </div>
+    <div class="connect">
+      <div class="card reveal">
+        <h3 style="margin:0">Your engine</h3>
+        <form class="field" id="connectForm">
+          <label class="sr" for="engineUrl">YANG-DB URL</label>
+          <input id="engineUrl" spellcheck="false" autocomplete="off" placeholder="http://localhost:8888/fuse">
+          <button class="btn btn-primary btn-sm" type="submit">Connect</button>
+        </form>
+        <ul class="checks" id="checks"><li>The engine answers at <code>/health</code></li><li>The <b>OtelTraces</b> ontology is registered</li><li>The Span index has data</li></ul>
+        <div id="connNote" style="margin-top:14px"></div>
+        <p class="small" style="margin:14px 0 0">The engine allows requests from any origin, so this works from <code>yang-db.github.io</code> to <code>localhost</code>. If your browser blocks it (Safari blocks <code>http://</code> from an <code>https://</code> page), open a local copy instead: <code>docs/examples/otel/index.html</code> in a clone of the repository. <button class="btn btn-ghost btn-sm" id="demoBtn" type="button" style="margin-top:8px">Keep recorded results</button></p>
+      </div>
+      <div class="card reveal">
+        <h3 style="margin:0">Start it and load the data</h3>
+        <ol class="steps-list">
+          <li><b>Start YANG-DB 0.12 or later and OpenSearch</b> with Docker. The image is built from source (about 5 minutes the first time). The traces load next to the Dragons tutorial in the same engine:
+            <pre class="code nowrap has-copy"><button class="copy">Copy</button>cd docker &amp;&amp; ./buildDocker.sh Dragons
+docker compose -f docker-compose-os.yml up -d</pre></li>
+          <li><b>Load the spans</b>. The loader indexes the sample (2,035 spans, in the repository) into <code>otel_spans</code> as Data Prepper writes them, then registers the ontology and the index provider. From the repository root:
+            <pre class="code nowrap has-copy"><button class="copy">Copy</button>python3 examples/otel/load_otel.py --reset</pre>
+            <span class="small">Your own spans already in OpenSearch? Point the index provider at your index instead: nothing is copied or reshaped.</span></li>
+          <li><b>For projection</b> (step 5), the engine's <code>projection</code> index is set up by the Dragons tutorial: <code>python3 docker/e2e/load_tutorial.py</code> once.</li>
+          <li><b>Connect</b> on the left. All set: <a href="#schema">explore the schema</a>.</li>
+        </ol>
+        <p class="small" style="margin:14px 0 0">More: <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/otel/README.md">examples/otel</a>, and how event indices are mapped: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F21_EVENT_INDICES.md">F21</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- IN PLACE -->
+<section id="inplace" class="alt">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 2 · No reshaping</div>
+      <h2>One span document is already a piece of the graph.</h2>
+      <p class="lead">The flights example copies its sample into entity and relationship indices. Here nothing is copied: the index provider says which field is what, and the engine reads the graph from the spans as they are. Four fields carry it.</p>
+    </div>
+    <div class="split reveal">
+      <div><div class="sec-t" style="margin-bottom:10px">One document of <code>otel_spans</code></div>
+        <div class="srcdoc">
+          <span class="f" style="--c:var(--c1)"><i>spanId</i>: <s>"744bc1422ae9d08d"</s></span>
+          <span class="f" style="--c:var(--accent)"><i>parentSpanId</i>: <s>"fed3ff2085dbc875"</s></span>
+          <span class="f" style="--c:var(--c2)"><i>serviceName</i>: <s>"frauddetectionservice"</s></span>
+          <span class="f" style="--c:var(--c3)"><i>traceId</i>: <s>"48c1123005aff7a16c8c9e9f20e8ee93"</s></span>
+          <span class="f" style="--c:var(--c1)"><i>name</i>: <s>"orders process"</s></span>
+          <span class="f" style="--c:var(--c1)"><i>kind</i>: <s>"SPAN_KIND_CONSUMER"</s></span>
+          <span class="f" style="--c:var(--c1)"><i>durationInNanos</i>: <s>3215417</s></span>
+          <span class="f" style="--c:var(--c1)"><i>startTime</i>: <s>"2024-10-16T03:09:14.607710543Z"</s></span>
+          <span class="f" style="--c:var(--c3)"><i>traceGroup</i>: <s>"HTTP POST"</s></span>
+        </div>
+      </div>
+      <div><div class="sec-t" style="margin-bottom:10px">Read as</div>
+        <div class="targets">
+          <div class="tdoc" style="--c:var(--c1)"><h5>Span <code>the document</code></h5><span class="r">id: spanId</span><span class="r">name, kind, durationInNanos, …</span><div class="small" style="margin-top:6px">One vertex per document, keyed by <code>spanId</code> (<code>idField</code>); the <code>_id</code> OpenSearch generated is not used.</div></div>
+          <div class="tdoc" style="--c:var(--accent)"><h5>ChildOf <code>parentSpanId</code></h5><span class="r">Span → Span</span><div class="small" style="margin-top:6px">A relationship stored as a field. Followed outwards, it reads the field; inwards, it searches it.</div></div>
+          <div class="tdoc" style="--c:var(--c2)"><h5>Of → Service <code>serviceName</code></h5><span class="r">Span → Service</span><div class="small" style="margin-top:6px">Service is derived: each distinct value is a vertex. There is no service document.</div></div>
+          <div class="tdoc" style="--c:var(--c3)"><h5>In → Trace <code>traceId</code></h5><span class="r">Span → Trace</span><div class="small" style="margin-top:6px">Trace is derived too; <code>traceGroup</code> rides along as its property.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SCHEMA -->
+<section id="schema">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">The schema</div>
+      <h2>The ontology the queries are written against.</h2>
+      <p class="lead">Three entity types and three relationship types (<a href="https://github.com/YANG-DB/yang-db/blob/main/examples/otel/OtelTraces.json">OtelTraces.json</a>), mapped onto the span index by <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/otel/OtelTraces-indexProvider.json">OtelTraces-indexProvider.json</a>. Click a type to see its properties and where it comes from; drag the nodes to rearrange them.</p>
+    </div>
+    <div class="panel schema reveal">
+      <div class="stage">
+        <svg id="schemaSvg" role="img" aria-label="The OtelTraces ontology: entity types as nodes, relationship types as arrows"></svg>
+        <div class="tools"><button class="btn btn-ghost btn-sm" id="schemaReset">Reset layout</button></div>
+        <div class="hint">Click a node or an arrow · drag to move</div>
+      </div>
+      <div class="inspector" id="inspector" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- INDICES -->
+<section id="indices" class="alt">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 3 · The index</div>
+      <h2>Six types, one index, created by someone else.</h2>
+      <p class="lead">Every type below reads <code>otel_spans</code>. YANG-DB creates no index and writes no document: initialising the ontology only registers the mapping. Relationships are not stored twice here: each is one field of one span.</p>
+    </div>
+    <div class="runbar reveal" style="margin-top:28px"><button class="btn btn-ghost btn-sm" id="countLive" data-live-only disabled>Count through YANG-DB</button><span id="countOut" class="status"><span class="small">Counts are those of the sample. Connect to count your engine's data.</span></span></div>
+    <div class="idx-grid reveal" id="idxGrid"></div>
+    <div class="doc-view" id="docView" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- QUERIES -->
+<section id="queries">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 4 · Queries</div>
+      <h2>Ask across every trace in Cypher.</h2>
+      <p class="lead">Pick a query, edit it if you like, and run it. The result is drawn as a graph, listed as rows, or shown as the JSON the API returns. Each query's answer was checked against the sample data itself.</p>
+    </div>
+    <div class="panel bench reveal">
+      <div class="qlist" role="tablist" aria-label="Example queries" id="qlist"></div>
+      <div class="qmain">
+        <div class="qhead">
+          <div style="min-width:0;flex:1">
+            <span class="pill" id="qId">O1</span>
+            <h3 id="qTitle"></h3>
+            <p id="qAbout"></p>
+          </div>
+          <div class="mini"><svg id="miniSvg" role="img" aria-label="The types this query uses"></svg></div>
+        </div>
+        <div class="ta-wrap"><pre id="qPre" aria-hidden="true"></pre><textarea id="qText" spellcheck="false" aria-label="Cypher query"></textarea></div>
+        <div class="runbar">
+          <button class="btn btn-primary btn-sm" id="qRun">Run</button>
+          <label>Page size <select class="select" id="qSize"><option>25</option><option selected>50</option><option>100</option><option>500</option></select></label>
+          <span class="sp"></span>
+          <button class="btn btn-ghost btn-sm" id="qReset">Reset</button>
+          <button class="btn btn-ghost btn-sm" id="qCurl">Copy as curl</button>
+          <button class="btn btn-ghost btn-sm" id="qProject">Project this query →</button>
+        </div>
+        <div class="callout" id="qPhys" hidden></div>
+        <div class="status" id="qStatus" aria-live="polite"></div>
+        <div class="tabs" role="tablist"><button class="tab" data-tab="graph">Graph</button><button class="tab" data-tab="table">Rows</button><button class="tab" data-tab="json">JSON</button></div>
+        <div class="tabpanel" id="qPanel"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROJECTION -->
+<section id="projection" class="alt">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 5 · Projection</div>
+      <h2>Save a query's results, then slice them.</h2>
+      <p class="lead">With the projection cursor, the engine writes every result row into an OpenSearch index. Here: every call made from a checkout span, 1,067 rows. Break them down by service, operation and duration, and page through them, without running the query again. <span class="demo-flag">recorded</span></p>
+    </div>
+    <div class="panel lab reveal">
+      <div class="lab-steps" role="tablist" aria-label="Projection steps">
+        <button class="lstep"><span class="n">1</span><div><h4>Project</h4><p>Run it with <code>cursorType=projection</code></p></div></button>
+        <button class="lstep"><span class="n">2</span><div><h4>Summarise</h4><p>Rows and distinct elements per tag</p></div></button>
+        <button class="lstep"><span class="n">3</span><div><h4>Break down</h4><p>Top values of a field, with statistics</p></div></button>
+        <button class="lstep"><span class="n">4</span><div><h4>Read back</h4><p>Page through the saved rows</p></div></button>
+        <button class="lstep"><span class="n">5</span><div><h4>Slice &amp; clean up</h4><p>OpenSearch aggregations, then delete</p></div></button>
+      </div>
+      <div class="lab-body" id="labBody" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0;max-width:520px">YANG-DB: a graph query engine on OpenSearch. Apache 2.0. The spans are OpenSearch Dashboards' trace analytics sample, recorded from the OpenTelemetry demo shop; the ontology, the index provider and the loader are in <a href="https://github.com/YANG-DB/yang-db/tree/main/examples/otel">examples/otel</a>.</p>
+    <nav aria-label="Footer">
+      <a href="../../index.html">Home</a>
+      <a href="../flights/index.html">Flights example</a>
+      <a href="../dragons/index.html">Dragons example</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/otel/README.md">examples/otel</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md">Known issues</a>
+      <a href="https://github.com/YANG-DB/yang-db">GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="../assets/example.js"></script>
+</body>
+</html>
