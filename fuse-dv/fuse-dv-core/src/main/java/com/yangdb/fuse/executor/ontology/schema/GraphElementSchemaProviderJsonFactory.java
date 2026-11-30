@@ -68,6 +68,8 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
 
     private IndexProvider indexProvider;
     private Ontology.Accessor accessor;
+    /** set only by the injected constructor: resolves the index provider of an ontology other than the assembly */
+    private IndexProviderFactory indexProviderFactory;
 
     @Inject
     public GraphElementSchemaProviderJsonFactory(Config config, IndexProviderFactory indexProvider, OntologyProvider ontologyProvider) {
@@ -79,7 +81,7 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
         //if no index provider found with assembly name - generate default one accoring to ontology and simple Static Index Partitioning strategy
         this.indexProvider = indexProvider.get(assembly).orElseGet(() ->
                 IndexProvider.Builder.generate(accessor.get()));
-
+        this.indexProviderFactory = indexProvider;
     }
 
     public GraphElementSchemaProviderJsonFactory(IndexProviderFactory indexProviderFactory, Ontology ontology) {
@@ -95,6 +97,13 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
 
     @Override
     public GraphElementSchemaProvider get(Ontology ontology) {
+        // another ontology than the one this factory was built for (an ontology registered at runtime, not the
+        // assembly): build its schema from its own index provider (KNOWN_ISSUES L6)
+        if (ontology != null && this.indexProviderFactory != null && !ontology.getOnt().equals(this.accessor.name())) {
+            IndexProvider provider = this.indexProviderFactory.get(ontology.getOnt())
+                    .orElseGet(() -> IndexProvider.Builder.generate(ontology));
+            return new GraphElementSchemaProviderJsonFactory(provider, ontology).get(ontology);
+        }
         return new GraphElementSchemaProvider.Impl(
                 getVertexSchemas(),
                 getEdgeSchemas());

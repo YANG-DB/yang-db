@@ -36,7 +36,7 @@ whole file fails. Found while loading 10 copies of the tutorial data for the ben
 pieces (`docker/e2e/load_tutorial.py` `chunk_rows`, which `docker/bench/bench.py` uses: 20,000 rows). Fix: submit the
 bulk in batches (by count or bytes) inside the loader.
 
-### L6 — Only the configured assembly's ontology can be initialised, loaded or queried · open
+### L6 — Only the configured assembly's ontology can be initialised, loaded or queried · **fixed** (F21.1, for 0.12.0)
 An ontology registered at runtime (`POST /fuse/catalog/ontology`) is stored and listed, but the engine can't use it.
 Several components read the ontology and index provider of the configured `assembly` (`assembly = Dragons` in the
 image) and ignore the ontology the request names:
@@ -53,8 +53,16 @@ The CSV loads then fail with `no requests added`.
 Workaround: one engine instance per ontology, with `assembly = <Ontology>` and the `<Ontology>.*` settings in
 `application.conf`.
 
-Fix: resolve the ontology and index provider per request, through a factory keyed by ontology name. This is a
-prerequisite of F21 and F14 (ROADMAP).
+Fixed by F21.1: `OntologySchemas` resolves an ontology's accessor, index provider (registered or generated), schema
+provider and raw schema by name, cached per name and rebuilt when the ontology is registered again.
+- `DefaultGraphInitiator` uses the requested ontology's index provider.
+- The CSV loader takes the ontology from the URL (`CSVDataLoader.load(ontology, …)`), and so does the graph (JSON)
+  loader. Both build their transformer and raw schema for any ontology other than the assembly.
+- `GraphElementSchemaProviderJsonFactory.get(ontology)` builds the given ontology's schema, so queries work too.
+- Initialising another ontology no longer rewrites the shared `projection` template; only the assembly's mapping
+  writes it (one projection index per ontology is F22.3).
+
+The Docker e2e suite registers, loads and queries Flights next to Dragons.
 
 Side effect: `POST /fuse/catalog/ontology` also writes the ontology file into the container's `ontology/` directory,
 so it persists until the container is recreated.

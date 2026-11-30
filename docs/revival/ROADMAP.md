@@ -447,7 +447,8 @@ ideas below should give it up.
         Flights over the unchanged sample works in unipop after four small fixes (label from the index, Q22, an
         inverted check, a static-index partition field). Next: the schemas from mappings (F21.2–F21.3) and derived
         entities as starting points (F21.4)
-  - [ ] F21.1 Per-request ontology: fix L6 (only the assembly's ontology works) *(medium)*
+  - [x] F21.1 Per-request ontology (2026-11-29): L6 fixed. Initialising, loading (CSV and JSON) and querying use the
+        named ontology (`OntologySchemas`); the e2e suite loads and queries Flights next to Dragons
   - [ ] F21.2 Index provider: `idField`, a `fields` map, and the `Field` / `Event` / `Derived` mapping kinds *(small–medium)*
   - [ ] F21.3 `Field` and `Event` relationships *(medium)*
   - [ ] F21.4 `Derived` entities and their planner statistics *(medium–large)*

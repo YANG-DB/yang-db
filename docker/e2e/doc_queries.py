@@ -251,10 +251,49 @@ def projection_read_check(fuse, qid, stored, page_size=100):
         return 1
 
 
-def run(fuse, query, cursor=None, language="cypher", page_size=100000):
+FLIGHTS_FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fuse-dv", "fuse-dv-unipop", "src",
+                               "test", "resources", "flights", "flights-sample-200.ndjson")
+
+
+def flights_check(fuse, os_url):
+    """KNOWN_ISSUES L6 / ROADMAP F21.1: a second ontology next to the engine's assembly ontology (Dragons). Registers
+    the Flights ontology, initialises its indices and loads 200 flights through the CSV loader (examples/flights),
+    then queries it with Cypher. Before F21.1, init failed and every load answered "no requests added". Expected
+    numbers come from the fixture. Returns the number of failed checks."""
+    import collections
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "flights"))
+    import load_flights
+    print("\nSecond ontology: Flights next to Dragons (F21.1)")
+    docs = load_flights.read_sample_ndjson(FLIGHTS_FIXTURE)
+    data = load_flights.reshape(docs)
+    problems = load_flights.load(fuse, os_url, data, reset=True, chunk_rows=5000)
+    print(f"  {'PASS' if not problems else 'FAIL':5} register, init and load Flights ({problems} problem(s))")
+    failed = int(problems > 0)
+
+    by_origin = collections.Counter(d["OriginAirportID"] for d in docs)
+    hub, hub_flights = by_origin.most_common(1)[0]
+    checks = [
+        (f"Match (f:Flight)-[d:DepartsFrom]->(a:Airport {{id: '{hub}'}}) return *", "rels", hub_flights),
+        ("Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", "rels", len(docs)),
+    ]
+    for query, what, want in checks:
+        r = run(fuse, query, ontology="Flights")
+        got = r.get("error") or r[what]
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {want}")
+    # Dragons still answers after the second ontology was initialised and loaded
+    r = run(fuse, "Match (d:Dragon) return *")
+    ok = not r.get("error") and r["ents"].get("Dragon", 0) > 0
+    failed += not ok
+    print(f"  {'PASS' if ok else 'FAIL':5} Dragons still answers: {r.get('error') or r['ents']}")
+    return failed
+
+
+def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology="Dragons"):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
-    params = {language: query, "ontology": "Dragons", "pageSize": str(page_size)}
+    params = {language: query, "ontology": ontology, "pageSize": str(page_size)}
     if cursor: params["cursorType"] = cursor
     try:
         d = http("GET", f"{fuse}/query/{language}/run?" + urllib.parse.urlencode(params))
@@ -426,6 +465,7 @@ def main(argv=None):
         failed += bool(bad)
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
     failed += projection_check(a.fuse, a.opensearch)
+    failed += flights_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

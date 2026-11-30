@@ -82,6 +82,16 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
 
     }
 
+    /** a transformer for one given ontology (not necessarily the assembly), see {@code OntologySchemas} */
+    public CSVTransformer(Ontology.Accessor accessor, IndexProvider indexProvider, RawSchema schema, IdGeneratorDriver<Range> idGenerator, Client client) {
+        this.accessor = accessor;
+        this.indexProvider = indexProvider;
+        this.schema = schema;
+        this.idGenerator = idGenerator;
+        this.client = client;
+        this.mapper = new ObjectMapper();
+    }
+
     @Override
     public DataTransformerContext transform(CSVTransformer.CsvElement data, GraphDataLoader.Directive directive) {
         DataTransformerContext context = new DataTransformerContext(mapper);

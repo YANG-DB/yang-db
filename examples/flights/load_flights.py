@@ -48,6 +48,12 @@ def read_sample_file(url):
     return [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
 
 
+def read_sample_ndjson(path):
+    """A local copy of the sample (one JSON document per line), e.g. the 200-flight test fixture."""
+    with open(path) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
 def read_sample_index(os_url):
     """Every document of the sample index, with the scroll API."""
     docs = []
@@ -153,13 +159,13 @@ def load(fuse, os_url, data, reset, chunk_rows):
             problems += 1
 
     print(f"Init sequence against {fuse}")
-    if reset:
-        step("GET load/ontology/Flights/drop (reset)", lambda: http("GET", f"{fuse}/load/ontology/Flights/drop"))
     step("GET idgen/init", lambda: http("GET", f"{fuse}/idgen/init?names=Entity,Relation,Evalue,Rvalue,workerId"),
          tolerate="already exists")
     with open(ONTOLOGY) as f:
         onto = json.load(f)
     step("POST catalog/ontology (Flights)", lambda: http("POST", f"{fuse}/catalog/ontology", onto))
+    if reset:  # after registering: drop needs the ontology to know which indices are its
+        step("GET load/ontology/Flights/drop (reset)", lambda: http("GET", f"{fuse}/load/ontology/Flights/drop"))
     step("GET load/ontology/Flights/init", lambda: http("GET", f"{fuse}/load/ontology/Flights/init"))
 
     print("\nCSV load (directive=INSERT)")
@@ -199,12 +205,14 @@ def main(argv=None):
     p.add_argument("--from-index", metavar="OPENSEARCH_URL",
                    help=f"read the {SAMPLE_INDEX} index of this cluster instead of downloading the sample file")
     p.add_argument("--sample-url", default=SAMPLE_URL)
+    p.add_argument("--sample-file", help="a local NDJSON copy of the sample instead of downloading it")
     p.add_argument("--reset", action="store_true", help="drop the Flights indices first (INSERT rejects existing ids)")
     p.add_argument("--chunk-rows", type=int, default=5000, help="rows per load request (bulk size limit, L5)")
     p.add_argument("--csv-dir", help="also write the reshaped CSV files here")
     a = p.parse_args(argv)
 
-    docs = read_sample_index(a.from_index) if a.from_index else read_sample_file(a.sample_url)
+    docs = read_sample_index(a.from_index) if a.from_index else \
+        read_sample_ndjson(a.sample_file) if a.sample_file else read_sample_file(a.sample_url)
     data = reshape(docs)
     print(f"Read {len(docs)} flight documents -> " +
           ", ".join(f"{label} {len(rows)}" for label, (_, _, rows) in data.items()))

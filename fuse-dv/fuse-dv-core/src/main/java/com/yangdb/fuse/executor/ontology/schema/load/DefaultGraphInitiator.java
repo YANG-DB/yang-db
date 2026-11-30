@@ -123,12 +123,14 @@ public class DefaultGraphInitiator implements GraphInitiator {
                 .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology present for name",
                         "No Ontology present for name" + ontology)));
 
-        IndexProvider provider = indexProviderFactory.get(assembly)
+        // the requested ontology's own index provider, not the assembly's (KNOWN_ISSUES L6)
+        IndexProvider provider = indexProviderFactory.get(ontology)
                 .orElseGet(() -> IndexProvider.Builder.generate(ont));
         //generate index raw schema
         IndexProviderRawSchema rawSchema = new IndexProviderRawSchema(ont, new GraphElementSchemaProviderJsonFactory(provider, ont));
         //generate E/S mapping factory
-        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider);
+        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider)
+                .withProjection(ontology.equals(assembly));
         //generate mappings
         return mappingFactory.generateMappings().size();
     }
@@ -156,12 +158,14 @@ public class DefaultGraphInitiator implements GraphInitiator {
                 .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology present for name",
                         "No Ontology present for name" + ontology)));
 
-        IndexProvider provider = indexProviderFactory.get(assembly)
+        // the requested ontology's own index provider, not the assembly's (KNOWN_ISSUES L6)
+        IndexProvider provider = indexProviderFactory.get(ontology)
                 .orElseGet(() -> IndexProvider.Builder.generate(ont));
         //generate index raw schema
         IndexProviderRawSchema rawSchema = new IndexProviderRawSchema(ont, new GraphElementSchemaProviderJsonFactory(provider, ont));
         //generate E/S mapping factory
-        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider);
+        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider)
+                .withProjection(ontology.equals(assembly));
         //create indices
         List<Tuple2<Boolean, String>> indices = mappingFactory.createIndices();
         //refresh cluster
@@ -193,12 +197,14 @@ public class DefaultGraphInitiator implements GraphInitiator {
                 .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology present for name",
                         "No Ontology present for name" + ontology)));
 
-        IndexProvider provider = indexProviderFactory.get(assembly)
+        // the requested ontology's own index provider, not the assembly's (KNOWN_ISSUES L6)
+        IndexProvider provider = indexProviderFactory.get(ontology)
                 .orElseGet(() -> IndexProvider.Builder.generate(ont));
         //generate index raw schema
         IndexProviderRawSchema rawSchema = new IndexProviderRawSchema(ont, new GraphElementSchemaProviderJsonFactory(provider, ont));
         //generate E/S mapping factory
-        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider);
+        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider)
+                .withProjection(ontology.equals(assembly));
         //generate mappings
         List<Tuple2<String, Boolean>> mappingResults = mappingFactory.generateMappings();
         //create indices

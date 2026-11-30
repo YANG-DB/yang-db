@@ -161,7 +161,7 @@ and deleting saved results, with an optional expiry, is planned (ROADMAP F22.3).
 - **Rows can be appended to a run.** A second projection cursor on the same `id` appends its rows and continues the
   numbering. To keep runs apart, give each run its own `id`.
 - **The index holds one ontology's mapping.** The `projection` index template is built from the engine's configured
-  ontology (KNOWN_ISSUES L6).
+  (assembly) ontology. Other ontologies don't rewrite it; one projection index per ontology is planned (ROADMAP F22.3).
 - **What's next** (ROADMAP F22.3–F22.4):
   - an asynchronous start with progress reporting;
   - listing, deleting and expiring saved results through the API;
