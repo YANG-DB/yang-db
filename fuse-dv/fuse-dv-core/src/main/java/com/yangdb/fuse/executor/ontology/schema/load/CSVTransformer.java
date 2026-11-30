@@ -53,6 +53,7 @@ import java.util.*;
 import static com.yangdb.fuse.executor.opensearch.ElasticIndexProviderMappingFactory.*;
 import static com.yangdb.fuse.executor.ontology.DataTransformer.Utils.TYPE;
 import static com.yangdb.fuse.executor.ontology.DataTransformer.Utils.sdf;
+import static com.yangdb.fuse.executor.ontology.schema.load.DataLoaderUtils.documentValue;
 import static com.yangdb.fuse.executor.ontology.schema.load.DataLoaderUtils.parseValue;
 import static com.yangdb.fuse.executor.ontology.schema.load.DataLoaderUtils.validateValue;
 import static com.yangdb.fuse.model.GlobalConstants.EdgeSchema.DEST_TYPE;
@@ -200,7 +201,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
                 .filter(m -> accessor.$relation$(relation.getType()).containsMetadata(m.getKey()))
                 .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf).toString()));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
     }
 
 
@@ -217,7 +218,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
                 .filter(m -> accessor.$relation$(relation.getType()).containsProperty(m.getKey()))
                 .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf).toString()));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
 
         RelationshipType relationshipType = accessor.$relation$(relation.getType());
         EPair pair = matchingPair(relationshipType, node);
@@ -293,7 +294,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
                 .filter(m -> accessor.$entity$(entity.getType()).containsMetadata(m.getKey()))
                 .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf).toString()));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
     }
 
 
@@ -309,7 +310,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
                 .filter(m -> accessor.$entity$(entity.getType()).containsProperty(m.getKey()))
                 .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf).toString()));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
     }
 
 

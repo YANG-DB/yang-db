@@ -177,6 +177,18 @@ public interface DataLoaderUtils {
         return stream;
     }
 
+    /**
+     * a parsed value as the text a document field takes. A geo point is written as {@code "lat,lon"}, the string form
+     * OpenSearch accepts for {@code geo_point}; {@code Point.toString()} is not a value it can parse.
+     */
+    static String documentValue(Object parsed) {
+        if (parsed instanceof Point) {
+            Point point = (Point) parsed;
+            return point.getCoordinates().getLatitude() + "," + point.getCoordinates().getLongitude();
+        }
+        return parsed.toString();
+    }
+
     static Object parseValue(String explicitType, Object value, DateFormat sdf) {
         switch (explicitType) {
             case "text":
