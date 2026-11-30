@@ -20,10 +20,12 @@ package com.yangdb.fuse.services.appRegistrars;
  * #L%
  */
 
+import com.yangdb.fuse.dispatcher.ontology.IndexProviderFactory;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.logging.Route;
 import com.yangdb.fuse.model.execution.plan.descriptors.OntologyDescriptor;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.Status;
 import com.yangdb.fuse.rendering.SVGGraphRenderer;
@@ -35,6 +37,7 @@ import org.jooby.Results;
 
 import java.io.File;
 import java.util.List;
+import java.util.Optional;
 
 import static org.jooby.Status.NOT_FOUND;
 import static org.jooby.Status.OK;
@@ -76,6 +79,27 @@ public class CatalogControllerRegistrar extends AppControllerRegistrarBase<Catal
         /** get the ontology by id */
         app.get("/fuse/catalog/ontology/:id/visualize",
                      (req,resp) -> API.dataView(app,req,resp,this));
+
+        /** register an index provider: how an ontology's types map onto indices (ROADMAP F21). Register it before
+         *  the ontology is initialised, loaded or queried; it replaces one with the same "ontology". */
+        app.post("/fuse/catalog/indexProvider"
+                ,req -> {
+                    Route.of("postIndexProvider").write();
+                    IndexProvider provider = req.body(IndexProvider.class);
+                    IndexProvider added = app.require(IndexProviderFactory.class).add(provider);
+                    ContentResponse<IndexProvider> response = ContentResponse.Builder.<IndexProvider>builder(Status.CREATED, Status.BAD_REQUEST)
+                            .data(Optional.of(added)).compose();
+                    return Results.with(response, response.status().getStatus());
+                });
+
+        /** get the index provider of an ontology (registered, or none: then the engine generates one) */
+        app.get("/fuse/catalog/indexProvider/:id"
+                ,req -> {
+                    Optional<IndexProvider> provider = app.require(IndexProviderFactory.class).get(req.param("id").value());
+                    ContentResponse<IndexProvider> response = ContentResponse.Builder.<IndexProvider>builder(Status.OK, Status.NOT_FOUND)
+                            .data(provider).compose();
+                    return Results.with(response, response.status().getStatus());
+                });
 
         /** get available schemas **/
         app.get("/fuse/catalog/schema"

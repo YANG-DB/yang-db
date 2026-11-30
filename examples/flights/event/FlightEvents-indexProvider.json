@@ -1,0 +1,103 @@
+{
+  "ontology": "FlightEvents",
+  "entities": [
+    {
+      "type": "Flight",
+      "partition": "static",
+      "mapping": "Event",
+      "idField": "FlightNum",
+      "props": {
+        "values": [
+          "flights_sample"
+        ]
+      }
+    },
+    {
+      "type": "Airport",
+      "partition": "static",
+      "mapping": "Derived",
+      "props": {
+        "values": []
+      }
+    },
+    {
+      "type": "Carrier",
+      "partition": "static",
+      "mapping": "Derived",
+      "props": {
+        "values": []
+      }
+    }
+  ],
+  "relations": [
+    {
+      "type": "DepartsFrom",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "OriginAirportID",
+      "props": {
+        "values": [
+          "flights_sample"
+        ]
+      },
+      "redundant": [
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "city",
+          "redundant_name": "OriginCityName",
+          "type": "string"
+        },
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "country",
+          "redundant_name": "OriginCountry",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "ArrivesAt",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "DestAirportID",
+      "props": {
+        "values": [
+          "flights_sample"
+        ]
+      },
+      "redundant": [
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "city",
+          "redundant_name": "DestCityName",
+          "type": "string"
+        },
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "country",
+          "redundant_name": "DestCountry",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "OperatedBy",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "Carrier",
+      "props": {
+        "values": [
+          "flights_sample"
+        ]
+      }
+    }
+  ]
+}

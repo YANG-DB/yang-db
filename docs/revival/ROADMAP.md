@@ -449,8 +449,10 @@ ideas below should give it up.
         entities as starting points (F21.4)
   - [x] F21.1 Per-request ontology (2026-11-29): L6 fixed. Initialising, loading (CSV and JSON) and querying use the
         named ontology (`OntologySchemas`); the e2e suite loads and queries Flights next to Dragons
-  - [ ] F21.2 Index provider: `idField`, a `fields` map, and the `Field` / `Event` / `Derived` mapping kinds *(small–medium)*
-  - [ ] F21.3 `Field` and `Event` relationships *(medium)*
+  - [x] F21.2–F21.3 (2026-11-30): the `Event` / `Derived` / `Field` mapping kinds, and `POST /fuse/catalog/indexProvider`.
+        The unchanged flight sample answers Cypher through the planner (e2e: 200 / 200 / 56 / 8 rows). The planner
+        never starts at a `Derived` entity; a typed `Derived` end is filtered in memory (`InMemoryConstraint`).
+        Still open: a `fields` rename map, and ids from `idField` instead of `_id`
   - [ ] F21.4 `Derived` entities and their planner statistics *(medium–large)*
   - [ ] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
   - [ ] F21.6 Traces (S2) *(medium)*

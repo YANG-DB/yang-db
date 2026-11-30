@@ -38,6 +38,7 @@ import org.unipop.process.Profiler;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Created by Roman on 11/15/2017.
@@ -46,14 +47,7 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
     //region Constructor
     public DiscreteVertexFilterConverter(VertexControllerContext context,Profiler profiler) {
         this.context = context;
-        this.typeToLabelVertexSchemas = Stream.ofAll(context.getSchemaProvider().getVertexSchemas())
-                .toJavaMap(vertexSchema ->
-                        new Tuple2<>(
-                                Stream.ofAll(new TraversalValuesByKeyProvider().getValueByKey(
-                                        vertexSchema.getConstraint().getTraversalConstraint(),
-                                        T.label.getAccessor()))
-                                        .get(0),
-                                vertexSchema));
+        this.labels = new VertexSchemaLabels(context.getSchemaProvider());
         this.profiler = profiler;
         context.getStepDescriptor().getDescription()
                 .ifPresent(v->this.profiler.get().setCount(v,0));
@@ -68,7 +62,11 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
         //        ##Es 5 optimization for searchHit deprecated Logger
         //        Map<String, Object> source = SearchHitUtils.convertToMap(hit);
         Map<String, Object> source = new HashMap<>(hit.getSourceAsMap());
-        String label = this.typeToLabelVertexSchemas.get(source.get("type")).getLabel();
+        Optional<GraphVertexSchema> schema = this.labels.schemaOf(source.get("type"), hit.getIndex());
+        if (!schema.isPresent()) {
+            return Collections.emptyList();
+        }
+        String label = schema.get().getLabel();
         // same id, different type (Dragon 7 found for Horse 7): not a match
         if (contextVertex == null || !label.equals(contextVertex.label())) {
             return Collections.emptyList();
@@ -112,6 +110,6 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
     //region Fields
     private Profiler profiler = Profiler.Noop.instance ;
     private VertexControllerContext context;
-    private Map<String, GraphVertexSchema> typeToLabelVertexSchemas;
+    private VertexSchemaLabels labels;
     //endregion
 }

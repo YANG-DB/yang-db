@@ -1,6 +1,6 @@
 # F21: Map event indices directly (design note)
 
-Status: **F21.0 spike done** (2026-11-29, [results below](#f210-spike-results-2026-11-29)); next is F21.1. Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
+Status: **F21.0–F21.3 done** (2026-11-30): the unchanged flight sample answers Cypher through the planner. Next: F21.4 (derived entities as a starting point). Spike results [below](#f210-spike-results-2026-11-29). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
 Step IDs are `F21.0`–`F21.7`.
 
 ## Goal
@@ -203,13 +203,13 @@ schemas. F21.4, derived entities as starting points, is now the largest piece.
 
   Record what breaks: end A being the expanded side, edge ids, promise vertices. That decides how much of section 2
   works as is.
-- [ ] **F21.1 Per-request ontology** *(medium)*: fix **L6**. The ontology and index provider are resolved per query
+- [x] **F21.1 Per-request ontology** *(medium)*, done 2026-11-29 (#229): fix **L6**. The ontology and index provider are resolved per query
   and per load, from the ontology's name, instead of from `assembly`. This is also a prerequisite of F14
   (multi-tenancy).
-- [ ] **F21.2 Index provider** *(small–medium)*: `idField`, the `fields` map and the `Field` / `Event` / `Derived`
+- [x] **F21.2 Index provider** *(small–medium)*, done 2026-11-30 without the `fields` rename map (still open): `idField`, the `fields` map and the `Field` / `Event` / `Derived`
   mapping kinds. Validate them against the ontology and the live index mapping at `init`. With event mappings, `init`
   creates no indices, because they exist already.
-- [ ] **F21.3 `Field` and `Event` relationships** *(medium)*: the per-direction edge schemas from section 2, the edge
+- [x] **F21.3 `Field` and `Event` relationships** *(medium)*, done 2026-11-30. It also needed: the planner never starts at a `Derived` entity, and a `Derived` end is filtered in memory (`InMemoryConstraint`, including `id` as the element id): the per-direction edge schemas from section 2, the edge
   id, and reading end B from end A's document without a second search.
 - [ ] **F21.4 `Derived` entities** *(medium–large)*: the vertex controller from section 3 (by id, by filter, counts)
   and planner statistics.

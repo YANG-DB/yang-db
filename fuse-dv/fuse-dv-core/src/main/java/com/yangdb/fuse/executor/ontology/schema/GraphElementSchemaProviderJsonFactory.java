@@ -116,6 +116,9 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
     }
 
     private List<GraphEdgeSchema> generateGraphEdgeSchema(Relation r) {
+        if (EventMappings.isField(r)) {
+            return generateFieldEdgeSchemas(r);
+        }
         MappingIndexType type = MappingIndexType.valueOf(r.getPartition().toUpperCase());
         switch (type) {
             case UNIFIED:
@@ -146,7 +149,55 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
                 .collect(Collectors.toList());
     }
 
+    /**
+     * A {@code Field} relationship (ROADMAP F21): stored once, in the document of the pair's source entity (end A,
+     * the document itself), with the target's id in {@code targetIdField} (end B) and the target's properties in the
+     * {@code entityB} redundant fields. {@code Application {endA, endB}} makes the one schema usable from both ends.
+     */
+    private List<GraphEdgeSchema> generateFieldEdgeSchemas(Relation r) {
+        List<EPair> pairs = getEdgeSchemaOntologyPairs(r.getType()).orElseThrow(() -> new FuseError.FuseErrorException(
+                new FuseError("Schema generation exception", "No edges pairs are found for given relation name " + r.getType())));
+        StaticIndexPartitions partitions = new StaticIndexPartitions(r.getProps().getValues());
+        String targetIdField = EventMappings.targetIdField(r);
+        List<GraphRedundantPropertySchema> targetProperties = r.getRedundant(GlobalConstants.EdgeSchema.DEST).stream()
+                .map(red -> new GraphRedundantPropertySchema.Impl(red.getName(), red.getRedundantName(), red.getType()))
+                .collect(Collectors.toList());
+        return pairs.stream().map(pair -> {
+            GraphElementConstraint sourceConstraint = indexProvider.getEntity(pair.geteTypeA())
+                    .filter(EventMappings::isEvent)
+                    .map(source -> (GraphElementConstraint) new GraphElementConstraint.Impl(
+                            __.has(EventMappings.idField(source), new org.unipop.process.predicate.ExistsP<>())))
+                    .orElseGet(() -> new GraphElementConstraint.Impl(__.has(T.label, pair.geteTypeA())));
+            return (GraphEdgeSchema) new GraphEdgeSchema.Impl(
+                    r.getType(),
+                    sourceConstraint,
+                    Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(GlobalConstants._ID), Optional.of(pair.geteTypeA()),
+                            Collections.emptyList(), Optional.empty(), Optional.of(partitions))),
+                    Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(targetIdField), Optional.of(pair.geteTypeB()),
+                            targetProperties, Optional.empty(), Optional.empty())),
+                    Direction.OUT,
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.of(partitions),
+                    Collections.emptyList(),
+                    new HashSet<>(Arrays.asList(GraphEdgeSchema.Application.endA, GraphEdgeSchema.Application.endB)));
+        }).collect(Collectors.toList());
+    }
+
     private List<GraphVertexSchema> generateGraphVertexSchema(Entity e) {
+        // an entity with no documents of its own (F21): no vertex schema, it is reached through Field relationships
+        if (EventMappings.isDerived(e)) {
+            return Collections.emptyList();
+        }
+        // one vertex per document of an existing index; matched by a field every document has, not by a type field
+        if (EventMappings.isEvent(e)) {
+            return Collections.singletonList(new GraphVertexSchema.Impl(
+                    e.getType(),
+                    new GraphElementConstraint.Impl(__.has(EventMappings.idField(e), new org.unipop.process.predicate.ExistsP<>())),
+                    Optional.empty(),
+                    Optional.of(new StaticIndexPartitions(e.getProps().getValues())),
+                    getGraphElementPropertySchemas(e.getType())));
+        }
         MappingIndexType type = MappingIndexType.valueOf(e.getPartition().toUpperCase());
         switch (type) {
             case UNIFIED:

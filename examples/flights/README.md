@@ -20,6 +20,21 @@ clone, open [tutorial.html](tutorial.html).
 | `tutorial.html` | Opens the interactive page from a clone. |
 | `load_flights.py` | Reshapes the sample data into entities and relationships and loads them through YANG-DB's load API. It reads the sample file Dashboards ships, or with `--from-index`, a cluster's sample index. `--csv-dir` also writes the reshaped CSV files. |
 
+## Querying the sample as it is (since 0.12.0)
+
+`event/` maps the **unchanged** sample index with the `Event` / `Derived` / `Field` mappings
+([IndexProvider.md](../../docs/info/components/IndexProvider.md#existing-indices-event-derived-and-field-since-0120)):
+`Flight` is one vertex per document, `Airport` and `Carrier` are derived from `OriginAirportID` / `DestAirportID` /
+`Carrier`, and the airports' city and country come from each flight's side fields. The Docker e2e suite indexes the
+200-flight fixture as it ships and checks these Cypher queries on every pull request:
+
+| Query | Rows |
+|---|---|
+| `MATCH (f:Flight) RETURN *` | 200 flights |
+| `MATCH (f:Flight)-[o:OperatedBy]->(c:Carrier) RETURN *` | 200 |
+| `MATCH (f:Flight {Carrier: 'Logstash Airways'})-[d:DepartsFrom]->(a:Airport) RETURN *` | 56 |
+| `MATCH (f:Flight)-[d:DepartsFrom]->(a:Airport {id: 'AICM'}) RETURN *` | 8 |
+
 ## Status
 
 - **Reshaping works.** The 13,059 flights become 156 airports, 4 carriers, 13,059 flights, 3 × 13,059 flight
