@@ -1,6 +1,9 @@
 # YANG-DB Revival Roadmap
 
 Living plan for bringing YANG-DB back to a maintained, promotable state. Update the checklists as work lands.
+**Standing rule:** every merged PR updates this file and the site's roadmap table ("Where the project is heading",
+[docs/index.html#roadmap](../index.html)) in the same PR: tick what it finished, move items between Done / Next /
+Ideas, and add what it found.
 Bugs referenced by ID (e.g. `L1`, `Q2`) are described in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 Live progress and blockers of the running work: [STATUS.md](STATUS.md). Resume points per agent: [agents/](agents/README.md).
 
@@ -457,7 +460,9 @@ ideas below should give it up.
         per Field relationship, conditions narrowed in the search and checked in memory; count too). Planner
         statistics for derived entities are still the defaults
   - [ ] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
-  - [ ] F21.6 Traces (S2) *(medium)*
+  - [x] F21.6 Traces (S2) (2026-11-30): the span index Data Prepper writes, unchanged (`examples/otel`), in e2e and
+        on an interactive page ([docs/examples/otel](../examples/otel/index.html)). Q24 (rows back to an entity were
+        dropped by the default cursor) found and fixed on the way.
   - [ ] F21.7 Docs: "Map your existing indices" *(small)*
 - [ ] F22 **Materialized query results** (F22.1–F22.2 released for OpenSearch 2.19 in **[v0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1)**, 2026-11-29; on main for 0.12.0): save a query's results in OpenSearch, then read them back, page through them
       and aggregate over them without running the query again. The write side exists already: the `projection`
@@ -612,7 +617,7 @@ in any Dashboards, including Amazon OpenSearch Service.
         ([docs/examples/flights](../examples/flights/index.html), 2026-11-30) has the schema, the indices, live
         queries and the projection walkthrough. One-stop connections work from 0.12.0 (Q23 fixed).
 - [x] S2 **OpenTelemetry traces** (showcase, 2026-11-30: `examples/otel`, five structural queries in e2e; interactive page
-      [docs/examples/otel](../examples/otel/index.html), Q24 found while recording it) (`otel-v1-apm-span-sample` and `-service-map-sample` on the Playground; "Sample
+      [docs/examples/otel](../examples/otel/index.html); Q24, found while recording it, is fixed) (`otel-v1-apm-span-sample` and `-service-map-sample` on the Playground; "Sample
       Observability Logs, Traces, and Metrics" in Dashboards 2.x/3.x: 8,033 spans, 1,592 traces, 15 services). The
       model is `(Service)-[Calls]->(Service)`, `(Span)-[ChildOf]->(Span)`, `(Span)-[In]->(Trace)` and
       `(Span)-[Of]->(Service)`.
