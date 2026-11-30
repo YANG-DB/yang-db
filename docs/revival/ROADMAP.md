@@ -339,7 +339,7 @@ Follow-ups (open):
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F31` (and `S1`–`S2` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F32` (and `S1`–`S2` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -430,7 +430,7 @@ ideas below should give it up.
       aggregations. *(medium)*
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
 - [ ] F20 **Ontology import from existing indices**: infer a draft ontology from live mappings and fields that look
-      like foreign keys, next to the OWL and SQL-DDL importers. *(medium)*
+      like foreign keys, next to the OWL and SQL-DDL importers. *(medium)* Now part of F32 (F32.1, suggestions).
 - [ ] F21 **Map event indices directly**: query denormalized event indices as a graph, with no reindexing. One document
       becomes a relationship, or an entity with relationships, and keyword fields become its ends. For example, a
       flight document links its `OriginAirportID` and `DestAirportID` airports. Entities can be derived from the
@@ -463,7 +463,8 @@ ideas below should give it up.
   - [x] F21.6 Traces (S2) (2026-11-30): the span index Data Prepper writes, unchanged (`examples/otel`), in e2e and
         on an interactive page ([docs/examples/otel](../examples/otel/index.html)). Q24 (rows back to an entity were
         dropped by the default cursor) found and fixed on the way.
-  - [ ] F21.7 Docs: "Map your existing indices" *(small)*
+  - F21.7 (the "Map your existing indices" guide) moved to F32, the mapping assistant: the guide is written
+    around it (F32.5).
 - [ ] F22 **Materialized query results** (F22.1–F22.2 released for OpenSearch 2.19 in **[v0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1)**, 2026-11-29; on main for 0.12.0): save a query's results in OpenSearch, then read them back, page through them
       and aggregate over them without running the query again. The write side exists already: the `projection`
       cursor (`IndexProjectionCursor`, [projection-and-count.md](../tutorial/sample/dragons/projection-and-count.md)).
@@ -601,6 +602,46 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         stages and resumes them *(large)*
   - [ ] F31.3 Planner choice between in-memory and staged execution, from estimated frontier sizes *(medium)*
   - [ ] F31.4 Shortcut relationships precomputed by transforms, used by the planner when they exist *(medium)*
+- [ ] F32 **Mapping assistant for existing indices**: make "query my index as a graph" a guided job instead of
+      hand-written JSON. Point it at an index; it suggests the ontology and the index provider, checks them against
+      the data before anything is registered, and says what to change. It builds on F21's mapping kinds and takes in
+      F20 (inferring a draft) and the guide that was F21.7.
+      - **Why:** F21 works today, but only for someone who knows the mapping kinds, picks the right id and target
+        fields, and finds out about mistakes from empty results. The flights and traces mappings were written by
+        hand and needed several rounds to get right; the assistant should get there for a user in one go.
+      - **Suggestions** (each with a confidence and the reason, from the index mapping and a sample of documents):
+        - an `Event` entity per index, with `idField` the keyword field whose values are unique (`spanId`, `FlightNum`);
+        - `Derived` entities from keyword fields with repeating values that look like keys (`serviceName`,
+          `OriginAirportID`, `Carrier`);
+        - `Field` relationships where one field's values are another entity's ids (`parentSpanId` → `spanId`), or the
+          ids of a derived entity;
+        - redundant properties of a derived entity: fields that always have one value per id (`OriginCityName` per
+          `OriginAirportID`);
+        - property names (`fields` renames) and types, from the index mapping.
+      - **Checks before registering** (errors stop it; warnings explain):
+        - every field exists and has a type the engine can search (keyword for ids and target fields, not text);
+        - `idField` values are unique, and how many documents lack one;
+        - coverage: the share of `targetIdField` values that match an entity (dangling parents, missing services);
+        - one value per id for redundant properties;
+        - distinct values per derived entity against the 10,000-value limit;
+        - smoke queries: a count per type and one hop per relationship, with the numbers shown.
+      - **Recommendations:** mapping changes for future indices (keyword sub-fields, `doc_values`), an index pattern
+        for rolling indices (`otel-v1-apm-span-*`), selective entities to start queries from, and the size of what a
+        query will read.
+      - **UX:** the same flow as an API, a CLI and a page: pick an index, see the suggested graph drawn, edit it, run
+        the checks, register, run the first queries. The page follows the example pages (connect to your engine, or
+        try it on recorded samples).
+  - [ ] F32.1 `POST /fuse/catalog/indexProvider/suggest`: index name(s) in; draft ontology and index provider out,
+        each element with a confidence and a reason *(medium)*
+  - [ ] F32.2 `POST /fuse/catalog/indexProvider/validate`: the checks above on a draft, with the data; registering
+        runs them first unless asked not to *(medium)*
+  - [ ] F32.3 Recommendations in the validate response *(small–medium)*
+  - [ ] F32.4 CLI (`tools/map_index.py`: suggest, edit, validate, register) and a "Map your index" page on the site
+        *(medium)*
+  - [ ] F32.5 Docs: "Map your existing indices", built around the assistant (was F21.7) *(small)*
+  - [ ] F32.6 Golden tests: on the flights and OTel samples, suggest + validate reproduces the hand-written mappings
+        in `examples/flights/event` and `examples/otel`, and the checks catch seeded mistakes (a text-typed id, a
+        non-unique `idField`, a wrong target field) *(small–medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
