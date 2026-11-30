@@ -431,7 +431,7 @@ ideas below should give it up.
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
 - [ ] F20 **Ontology import from existing indices**: infer a draft ontology from live mappings and fields that look
       like foreign keys, next to the OWL and SQL-DDL importers. *(medium)* Now part of F32 (F32.1, suggestions).
-- [ ] F21 **Map event indices directly**: query denormalized event indices as a graph, with no reindexing. One document
+- [x] F21 **Map event indices directly** (done 2026-11-30, for 0.12.0; F21.7 moved to F32): query denormalized event indices as a graph, with no reindexing. One document
       becomes a relationship, or an entity with relationships, and keyword fields become its ends. For example, a
       flight document links its `OriginAirportID` and `DestAirportID` airports. Entities can be derived from the
       distinct values of a field, with their properties taken from the same document (airport city, country,
@@ -459,13 +459,15 @@ ideas below should give it up.
   - [x] F21.4 (2026-11-30): a pattern can start at a `Derived` entity (`DerivedVertexSearch`: a `terms` aggregation
         per Field relationship, conditions narrowed in the search and checked in memory; count too). Planner
         statistics for derived entities are still the defaults
-  - [ ] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
+  - [x] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
     - [x] Same rows on both layouts (2026-11-30): FlightEvents speaks the Flights ontology's names (only `Route`, an
           aggregate, is missing in place) and reads Dashboards' own index, `opensearch_dashboards_sample_data_flights`
           (`load_flights.py --in-place`; after "Add sample data" it only registers the mapping). The e2e suite runs
           the example page's queries and more on both and compares the rows; identical on the 200-flight fixture and
           on the full 13,059-flight sample. Carrier ids are now the carrier name in both.
-    - [ ] The Flights example page in place: a layout switch, with the in-place queries and recorded results
+    - [x] The Flights example page in place (2026-11-30): a layout switch (reshaped copy / the index as it is), with
+          the in-place ontology, indices, a panel showing which fields make which part of the graph, and recorded
+          results of their own; live against an engine, counts included
   - [x] F21.6 Traces (S2) (2026-11-30): the span index Data Prepper writes, unchanged (`examples/otel`), in e2e and
         on an interactive page ([docs/examples/otel](../examples/otel/index.html)). Q24 (rows back to an entity were
         dropped by the default cursor) found and fixed on the way.
