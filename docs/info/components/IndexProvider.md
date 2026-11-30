@@ -278,7 +278,7 @@ mapping kinds let YANG-DB query such an index **as it is**, with no reindexing:
 None of them writes templates or creates indices. `GET /fuse/load/ontology/{id}/init` leaves the index alone.
 
 Example: the OpenSearch Dashboards flight sample (one document per flight, airports inline), from
-[examples/flights/event](../../../examples/flights/event):
+[examples/flights/event](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/event):
 
 ```json
 {

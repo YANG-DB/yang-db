@@ -22,6 +22,7 @@ package com.yangdb.fuse.services.appRegistrars;
 
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import org.jooby.Jooby;
+import org.jooby.Response;
 
 public class CorsAppRegistrar implements AppRegistrar{
     //region AppRegistrar Implementation
@@ -29,14 +30,23 @@ public class CorsAppRegistrar implements AppRegistrar{
     public void register(Jooby app, AppUrlSupplier appUrlSupplier) {
         /** CORS: */
         app.use("*", (req, rsp) -> {
-            rsp.header("Access-Control-Allow-Origin", "*");
-            rsp.header("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE, PATCH");
-            rsp.header("Access-Control-Max-Age", "3600");
-            rsp.header("Access-Control-Allow-Headers", "x-requested-with", "origin", "content-type", "accept");
+            headers(rsp);
             if (req.method().equalsIgnoreCase("options")) {
                 rsp.end();
             }
         });
+        /* Errors too (KNOWN_ISSUES A12): Jooby resets the response before its error handlers run, so a 404 for an unknown
+           route or the 500 of an uncaught exception lost the headers above, and a browser page on another origin saw a
+           failed request instead of the error. This handler only sets the headers and sends nothing, so the next
+           handler (Jooby's default) still renders the error. */
+        app.err((req, rsp, err) -> headers(rsp));
     }
     //endregion
+
+    static void headers(Response rsp) {
+        rsp.header("Access-Control-Allow-Origin", "*");
+        rsp.header("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE, PATCH");
+        rsp.header("Access-Control-Max-Age", "3600");
+        rsp.header("Access-Control-Allow-Headers", "x-requested-with", "origin", "content-type", "accept");
+    }
 }

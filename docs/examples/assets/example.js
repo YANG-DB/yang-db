@@ -105,7 +105,7 @@ async function api(path, params, opt = {}){
   try { r = await fetch(url(path, params), {method: opt.method || "GET", headers: {Accept: "application/json"}, signal: ctl.signal, cache: "no-store"}); }
   catch(e){
     const blocked = location.protocol === "https:" && /^http:/.test(state.base) && !/\/\/(localhost|127\.0\.0\.1)\b/.test(state.base);
-    // The engine's 404 and 500 answers carry no CORS header (KNOWN_ISSUES A12), so the browser reports them as a failed
+    // Before 0.12.0 the engine's 404 and 500 answers carried no CORS header (KNOWN_ISSUES A12), so the browser reports them as a failed
     // request. Once the engine is known to answer, that is the likely cause.
     const opaque = live() && e.name !== "AbortError";
     const err = new Error(e.name === "AbortError" ? "the request timed out" : blocked ? "the browser blocked an http:// request from this https:// page; open the page from a local copy instead (see Connect)"

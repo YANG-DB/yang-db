@@ -22,6 +22,7 @@ package com.yangdb.fuse.epb.plan.extenders;
 
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
+import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.dispatcher.utils.PlanUtil;
 import com.yangdb.fuse.dispatcher.epb.PlanExtensionStrategy;
@@ -35,6 +36,7 @@ import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.OntologyFinalizer;
+import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import com.yangdb.fuse.model.query.entity.EConcrete;
@@ -45,9 +47,11 @@ import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.unipop.schemaProviders.*;
 import javaslang.collection.Stream;
+import org.apache.tinkerpop.gremlin.structure.Direction;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 /**
  * Created by moti on 5/14/2017.
@@ -101,9 +105,6 @@ public class RedundantFilterPlanExtensionStrategy implements PlanExtensionStrate
             return Collections.singleton(plan.get());
         }
 
-        //currently supports a single edge schema
-        GraphEdgeSchema edgeSchema = Stream.ofAll(edgeSchemas).get(0);
-
         // label
         List<String> vTypes = new ArrayList<>();
         if(lastEntityOp.get().getAsgEbase().geteBase() instanceof ETyped) {
@@ -130,12 +131,11 @@ public class RedundantFilterPlanExtensionStrategy implements PlanExtensionStrate
 
         RelPropGroup relPropGroup = lastRelationFilterOp.get().getAsgEbase().geteBase().clone();
 
-        //currently supports only ETyped
-        GraphEdgeSchema.End endSchema = lastEntityOp.get().getAsgEbase().geteBase() instanceof ETyped ?
-                                            edgeSchema.getEndA().get().getLabel().get().equals(vTypes.get(0)) ?
-                                                edgeSchema.getEndA().get() :
-                                                edgeSchema.getEndB().get() :
-                                            edgeSchema.getEndB().get();
+        // the end of the stored relationship document where the hop's target is (Q23)
+        GraphEdgeSchema.End endSchema = targetEnd(
+                edgeSchemas,
+                lastRelationOp.get().getAsgEbase().geteBase().getDir(),
+                lastEntityOp.get().getAsgEbase().geteBase() instanceof ETyped ? vTypes.get(0) : null);
 
         if(vTypes.size() > 0){
             Constraint constraint = Constraint.of(ConstraintOp.inSet,
@@ -197,6 +197,78 @@ public class RedundantFilterPlanExtensionStrategy implements PlanExtensionStrate
     //region
 
     //region Private Methods
+    /**
+     * The end of the stored relationship document where the hop's target entity is (KNOWN_ISSUES Q23).
+     * <p>
+     * A relationship is stored twice: the {@code .out} copy as written ({@code entityA} = the relationship's first
+     * side, {@code entityB} = its second) and the {@code .in} copy with the two side objects swapped, their redundant
+     * fields included. A hop reads the copy whose {@code entityA} is the entity it comes from, so its target is always
+     * {@code entityB}: the relationship's second side on a forward hop (R), its first side on a backward hop (L), and
+     * either on an undirected one (RL). The target's redundant fields are those declared for that side, found under
+     * {@code entityB}.
+     * <p>
+     * The end used to be chosen by comparing the target's type with the first side's type. With the same type on both
+     * sides (Person-Know-Person, Airport-Route-Airport), or on a backward hop into the first side, that picked
+     * {@code entityA}, so the filters on the target (an {@code id} above all, which is always redundant) were applied
+     * to the entity the hop came from.
+     *
+     * @param targetType the target's type, or null when it isn't typed
+     */
+    static GraphEdgeSchema.End targetEnd(Iterable<GraphEdgeSchema> edgeSchemas, Rel.Direction dir, String targetType) {
+        List<GraphEdgeSchema> all = Stream.ofAll(edgeSchemas).toJavaList();
+        // schemas of the .out copy name each end after the side it is stored on as written
+        List<GraphEdgeSchema> out = Stream.ofAll(all).filter(schema -> schema.getDirection() == Direction.OUT).toJavaList();
+        List<GraphEdgeSchema> schemas = out.isEmpty() ? all : out;
+
+        GraphEdgeSchema.End secondSide = side(schemas, GraphEdgeSchema::getEndB, targetType);
+        GraphEdgeSchema.End firstSide = asTarget(side(schemas, GraphEdgeSchema::getEndA, targetType));
+        if (dir == Rel.Direction.L) {
+            return firstSide;
+        }
+        if (dir == Rel.Direction.RL) {
+            return common(firstSide, secondSide);
+        }
+        return secondSide;
+    }
+
+    /** The given end of the first schema whose end has the target's type, else of the first schema. */
+    private static GraphEdgeSchema.End side(List<GraphEdgeSchema> schemas,
+                                            Function<GraphEdgeSchema, Optional<GraphEdgeSchema.End>> end,
+                                            String targetType) {
+        return Stream.ofAll(schemas)
+                .map(end)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .filter(e -> targetType == null || e.getLabel().map(targetType::equals).orElse(false))
+                .headOption()
+                .getOrElse(() -> end.apply(schemas.get(0)).get());
+    }
+
+    /**
+     * A first-side end as the target of a backward hop: in the {@code .in} copy that hop reads, its fields are under
+     * {@code entityB}. A redundant field whose name doesn't start with {@code entityA.} can't be renamed safely, so it
+     * is left out, and its filter stays on the entity.
+     */
+    private static GraphEdgeSchema.End asTarget(GraphEdgeSchema.End firstSide) {
+        String from = GlobalConstants.EdgeSchema.SOURCE + ".", to = GlobalConstants.EdgeSchema.DEST + ".";
+        List<GraphRedundantPropertySchema> renamed = Stream.ofAll(firstSide.getRedundantProperties())
+                .filter(p -> p.getPropertyRedundantName().startsWith(from))
+                .map(p -> (GraphRedundantPropertySchema) new GraphRedundantPropertySchema.Impl(
+                        p.getName(), to + p.getPropertyRedundantName().substring(from.length()), p.getType()))
+                .toJavaList();
+        return new GraphEdgeSchema.End.Impl(Collections.singletonList(GlobalConstants.EdgeSchema.DEST_ID), firstSide.getLabel(), renamed);
+    }
+
+    /** For an undirected hop: only the redundant fields both sides carry, under the same name. */
+    private static GraphEdgeSchema.End common(GraphEdgeSchema.End firstSide, GraphEdgeSchema.End secondSide) {
+        Map<String, String> first = Stream.ofAll(firstSide.getRedundantProperties())
+                .toJavaMap(p -> new javaslang.Tuple2<>(p.getName(), p.getPropertyRedundantName()));
+        List<GraphRedundantPropertySchema> both = Stream.ofAll(secondSide.getRedundantProperties())
+                .filter(p -> p.getPropertyRedundantName().equals(first.get(p.getName())))
+                .toJavaList();
+        return new GraphEdgeSchema.End.Impl(secondSide.getIdFields(), secondSide.getLabel(), both);
+    }
+
     private Map<EPropGroup, Redundancy> buildRedundancyMap(
             EPropGroup ePropGroup,
             GraphEdgeSchema.End endSchema,
