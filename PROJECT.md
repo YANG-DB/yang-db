@@ -1,8 +1,19 @@
 # YANG-DB
 
 [![CI](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/releases/latest)
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fyang-db.github.io%2Fyang-db%2Fcoverage-badge.json)](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/YANG-DB/yang-db/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/YANG-DB/yang-db/actions/workflows/codeql.yml)
+[![Docs site](https://github.com/YANG-DB/yang-db/actions/workflows/pages.yml/badge.svg)](https://yang-db.github.io/yang-db/)
+
+[![Latest release](https://img.shields.io/github/v/release/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/releases/latest)
+[![OpenSearch 3.10.1](https://img.shields.io/badge/OpenSearch-3.10.1-005EB8?logo=opensearch&logoColor=white)](https://yang-db.github.io/yang-db/releases.html)
+[![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](https://yang-db.github.io/yang-db/releases.html)
+[![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fyang--db%2Fyang.db-2496ED?logo=docker&logoColor=white)](https://github.com/YANG-DB/yang-db/pkgs/container/yang.db)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+
+[![Last commit](https://img.shields.io/github/last-commit/YANG-DB/yang-db/main)](https://github.com/YANG-DB/yang-db/commits/main)
+[![Contributors](https://img.shields.io/github/contributors/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/graphs/contributors)
+[![Stars](https://img.shields.io/github/stars/YANG-DB/yang-db?style=flat)](https://github.com/YANG-DB/yang-db/stargazers)
 
 **Project site:** [yang-db.github.io/yang-db](https://yang-db.github.io/yang-db/): an interactive query explorer, the architecture, notes for Amazon OpenSearch Service users and a quickstart. Which release runs on which OpenSearch and Java, and what each can do: [releases and compatibility](https://yang-db.github.io/yang-db/releases.html).
 
@@ -99,7 +110,8 @@ states its reason, which CI checks: see [IGNORED_TESTS.md](docs/revival/IGNORED_
 
 **Coverage.** Every test JVM runs the JaCoCo agent. After `mvn test`, `bash .github/scripts/coverage.sh` merges the results
 of all modules into one report in `coverage/` (HTML, XML, and `coverage.json` with the percentages), so code that one
-module's tests exercise in another module counts too.
+module's tests exercise in another module counts too. The coverage badge at the top shows the line coverage of the
+latest CI run on `main` that passed: the site's deployment publishes it (`docs/coverage-badge.json`).
 
 | Module | What it contains |
 |---|---|

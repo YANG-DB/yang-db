@@ -1,6 +1,8 @@
 # Publishes docs/ to GitHub Pages (https://yang-db.github.io/yang-db/) after CI passes on main, with that run's line
 # coverage: CI's Build & test job uploads coverage/coverage.json as the "coverage" artifact, and this workflow puts
-# it at docs/coverage.json, which the landing page (docs/index.html) reads for its coverage figure.
+# it at docs/coverage.json, which the landing page (docs/index.html) reads for its coverage figure. It also writes
+# docs/coverage-badge.json, the shields.io endpoint the coverage badge of PROJECT.md and yang-db-high-level.md reads;
+# without an artifact the badge keeps the committed figure.
 #
 # The site is built with GitHub's Jekyll action, the same github-pages gem the old "deploy from a branch" build used,
 # so Markdown pages render as before. Requires Settings → Pages → Source: "GitHub Actions".
@@ -51,6 +53,8 @@ jobs:
           if gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n coverage -D "$RUNNER_TEMP/coverage" \
              && [ -f "$RUNNER_TEMP/coverage/coverage.json" ]; then
             cp "$RUNNER_TEMP/coverage/coverage.json" docs/coverage.json
+            # the README badges: https://img.shields.io/endpoint?url=https://yang-db.github.io/yang-db/coverage-badge.json
+            python3 -c 'import json; l = json.load(open("docs/coverage.json"))["line"]; c = "red" if l < 40 else "yellow" if l < 60 else "yellowgreen" if l < 80 else "brightgreen"; json.dump({"schemaVersion": 1, "label": "coverage", "message": f"{l}%", "color": c}, open("docs/coverage-badge.json", "w"))'
             echo "### Coverage on the site: $(python3 -c 'import json;print(json.load(open("docs/coverage.json"))["line"])')% of lines (CI run $RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::no coverage artifact in CI run $RUN_ID; the page keeps its built-in figure"

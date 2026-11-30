@@ -1,15 +1,28 @@
 # YANG-DB Project Documentation
 
 [![CI](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fyang-db.github.io%2Fyang-db%2Fcoverage-badge.json)](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/YANG-DB/yang-db/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/YANG-DB/yang-db/actions/workflows/codeql.yml)
+[![Docs site](https://github.com/YANG-DB/yang-db/actions/workflows/pages.yml/badge.svg)](https://yang-db.github.io/yang-db/)
+
 [![Latest release](https://img.shields.io/github/v/release/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/releases/latest)
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![OpenSearch 3.10.1](https://img.shields.io/badge/OpenSearch-3.10.1-005EB8?logo=opensearch&logoColor=white)](https://yang-db.github.io/yang-db/releases.html)
+[![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](https://yang-db.github.io/yang-db/releases.html)
+[![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fyang--db%2Fyang.db-2496ED?logo=docker&logoColor=white)](https://github.com/YANG-DB/yang-db/pkgs/container/yang.db)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+
+[![Last commit](https://img.shields.io/github/last-commit/YANG-DB/yang-db/main)](https://github.com/YANG-DB/yang-db/commits/main)
+[![Contributors](https://img.shields.io/github/contributors/YANG-DB/yang-db)](https://github.com/YANG-DB/yang-db/graphs/contributors)
+[![Stars](https://img.shields.io/github/stars/YANG-DB/yang-db?style=flat)](https://github.com/YANG-DB/yang-db/stargazers)
 
 * How it works inside: the [architecture tutorial](docs/tutorial/architecture/README.md) (every module, and one query followed from text to results)
 
 ### Run
-* Download the latest release, [0.10.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.0) (OpenSearch 2.19.7):
-  unpack the attached `yangdb-0.10.0-distribution.tar.gz`, set `opensearch.hosts` (and `opensearch.http.port`, default
-  9200) in `dragon/config/application.conf` to your OpenSearch, then run `dragon/start-fuse-service.sh`. The previous release, [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0), runs on OpenSearch 1.3.
+* Download the latest release, [0.11.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.11.0) (OpenSearch 3.10.1, Java 21):
+  unpack the attached `yangdb-0.11.0-distribution.tar.gz`, set `opensearch.hosts` (and `opensearch.http.port`, default
+  9200) in `dragon/config/application.conf` to your OpenSearch, then run `dragon/start-fuse-service.sh` with Java 21.
+  On OpenSearch 2.19, use [0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1) (Java 11); [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0) runs on OpenSearch 1.3. Which release
+  runs on which OpenSearch and Java: [releases and compatibility](https://yang-db.github.io/yang-db/releases.html).
 * Or run it with Docker next to OpenSearch: build the image and start the stack as described in
   [docker/README.md](docker/README.md), then open http://localhost:8888/dragons/swagger.
 * Prebuilt images: `ghcr.io/yang-db/yang.db:<version>` from 0.9.1 on ([docker/README.md](docker/README.md#prebuilt-image)). The `yangdb/yang.db` images on Docker Hub are from 2020 (Elasticsearch era) and are not updated.
@@ -23,7 +36,7 @@
 #### Project YANG-DB
 * [wiki](https://github.com/YANG-DB/yang-db/wiki)
 * [Version Info](https://github.com/YANG-DB/yang-db/wiki/Version-Features-Summary)
-* [Release notes](docs/releases) ([0.10.0](docs/releases/v0.10.0.md), [0.9.1](docs/releases/v0.9.1.md), [0.9.0](docs/releases/v0.9.0.md), [0.8.0](docs/releases/v0.8.0.md); older: [V0.51](https://github.com/YANG-DB/yang-db/wiki/V0.51---Relaese.notes))
+* [Release notes](docs/releases) ([0.11.0](docs/releases/v0.11.0.md), [0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1), [0.10.0](docs/releases/v0.10.0.md), [0.9.1](docs/releases/v0.9.1.md), [0.9.0](docs/releases/v0.9.0.md), [0.8.0](docs/releases/v0.8.0.md); next: [0.12.0, draft](docs/releases/v0.12.0.md); older: [V0.51](https://github.com/YANG-DB/yang-db/wiki/V0.51---Relaese.notes))
 
 ##### Members:
 
