@@ -109,7 +109,7 @@ h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--
 @keyframes blink{50%{opacity:.35}}
 @media (max-width:640px){.hero-caption{left:16px;right:16px;transform:none;white-space:normal;justify-content:center;bottom:16px;font-size:11px}}
 /* hero: the example pages */
-.ex-links{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px;max-width:620px}
+.ex-links{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:26px;max-width:660px}
 .ex-card{pointer-events:auto;display:grid;grid-template-columns:118px 1fr;align-items:stretch;border-radius:12px;overflow:hidden;border:1px solid var(--border-2);background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);box-shadow:var(--shadow);transition:transform .2s,border-color .2s,box-shadow .2s}
 .ex-card:hover{text-decoration:none;transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 34px var(--glow)}
 .ex-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -119,6 +119,8 @@ h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--
 .ex-card .k{font:600 10px/1 "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
 .ex-card b{font-size:15px;margin-top:3px}
 .ex-card small{font-size:12px;color:var(--text-2);line-height:1.35}
+@media (min-width:901px){.ex-card{grid-template-columns:1fr;grid-template-rows:92px auto}.ex-card img{width:100%;height:92px;min-height:0;border-right:0;border-bottom:1px solid var(--border)}}
+@media (max-width:900px){.ex-links{grid-template-columns:1fr 1fr;max-width:620px}}
 @media (max-width:560px){.ex-links{grid-template-columns:1fr}}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;font-size:13px;color:var(--text-3)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -395,6 +397,10 @@ footer a{color:var(--text-2)}
         <a class="ex-card" href="examples/flights/index.html">
           <img src="examples/assets/flights-preview.jpg" width="720" height="406" alt="A query result graph: flights from Sydney Kingsford Smith to the airports they land at" loading="eager">
           <span class="t"><span class="k">Interactive example</span><b>Flights →</b><small>OpenSearch's sample flights as a graph</small></span>
+        </a>
+        <a class="ex-card" href="examples/otel/index.html">
+          <img src="examples/assets/otel-preview.jpg" width="720" height="406" alt="A query result graph: the spans checkout calls and the services they belong to" loading="eager">
+          <span class="t"><span class="k">Interactive example</span><b>Traces →</b><small>OpenTelemetry spans, queried in place</small></span>
         </a>
       </div>
       <div class="legend" aria-label="Legend for the animated graph">
@@ -686,6 +692,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     <div class="learn">
       <a class="reveal" href="examples/dragons/index.html"><span class="k">Interactive</span><h4>The Dragons example</h4><p>Its schema and indices, live Cypher queries, and a projection walkthrough.</p></a>
       <a class="reveal" href="examples/flights/index.html"><span class="k">Interactive</span><h4>The Flights example</h4><p>OpenSearch's sample flights as a graph: airports, flights, carriers and routes.</p></a>
+      <a class="reveal" href="examples/otel/index.html"><span class="k">Interactive</span><h4>The Traces example</h4><p>OpenTelemetry spans as a graph, read from the index Data Prepper writes: no copy, no reshaping.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/README.md"><span class="k">Tutorial</span><h4>The Dragons tutorial</h4><p>Create an ontology, load data and query it, step by step.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/architecture/query-lifecycle.md"><span class="k">Architecture</span><h4>The life of a query</h4><p>From text to results, through every module it passes.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/architecture/modules.md"><span class="k">Architecture</span><h4>The modules</h4><p>What each module does and its key classes.</p></a>

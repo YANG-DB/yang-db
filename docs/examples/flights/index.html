@@ -28,7 +28,8 @@
       <a href="#indices">Indices</a>
       <a href="#queries">Queries</a>
       <a href="#projection">Projection</a>
-      <a href="../dragons/index.html">Dragons example</a>
+      <a href="../dragons/index.html">Dragons</a>
+      <a href="../otel/index.html">Traces</a>
     </nav>
     <div class="nav-actions">
       <button class="conn" id="conn" data-state="demo"><i></i><span>Recorded results</span></button>
@@ -118,7 +119,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">Step 2 · From documents to a graph</div>
       <h2>One flight document becomes a small graph.</h2>
-      <p class="lead">The sample has one flat document per flight, with both airports and the carrier written inline. The loader splits each one into entities and relationships, the layout YANG-DB reads today. Hover a field to see where it lands. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F21_EVENT_INDICES.md">F21</a> will read the flat index in place instead.</p>
+      <p class="lead">The sample has one flat document per flight, with both airports and the carrier written inline. The loader splits each one into entities and relationships, the layout YANG-DB reads today. Hover a field to see where it lands. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F21_EVENT_INDICES.md">F21</a> reads a flat index in place instead: see the <a href="../otel/index.html">traces example</a>.</p>
     </div>
     <div class="split reveal" id="reshape"></div>
   </div>
@@ -223,6 +224,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <nav aria-label="Footer">
       <a href="../../index.html">Home</a>
       <a href="../dragons/index.html">Dragons example</a>
+      <a href="../otel/index.html">Traces example</a>
       <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/flights/README.md">examples/flights</a>
       <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md">Known issues</a>
       <a href="https://github.com/YANG-DB/yang-db">GitHub</a>

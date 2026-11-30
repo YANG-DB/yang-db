@@ -10,9 +10,10 @@ For each page it reads data.js and:
     and marks them as computed;
   - deletes the saved rows it created.
 
-The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons) and examples/flights/load_flights.py.
+The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons), examples/flights/load_flights.py and
+examples/otel/load_otel.py. The Dragons ontology must be initialised, since it writes the projection index's template.
 
-    python3 docker/e2e/record_example_pages.py                              # both pages, default URLs
+    python3 docker/e2e/record_example_pages.py                              # every page, default URLs
     python3 docker/e2e/record_example_pages.py --pages flights --fuse http://localhost:8889/fuse --opensearch http://localhost:9201
 
 Python 3 standard library only.
@@ -182,7 +183,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
-    p.add_argument("--pages", nargs="*", default=["dragons", "flights"])
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel"])
     p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
     a = p.parse_args(argv)
     version = re.search(r"<version>([^<]+)</version>", open(os.path.join(ROOT, "pom.xml")).read().split("</parent>")[-1]).group(1)
