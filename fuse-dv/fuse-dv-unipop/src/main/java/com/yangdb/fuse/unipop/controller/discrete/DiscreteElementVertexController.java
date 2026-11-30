@@ -55,6 +55,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import org.apache.tinkerpop.gremlin.structure.T;
+import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider;
 
 import static com.yangdb.fuse.unipop.controller.utils.SearchAppenderUtil.wrap;
 
@@ -101,6 +104,16 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         Optional<TraversalConstraint> constraint = constraintHasContainers.isEmpty() ?
                 Optional.empty() :
                 Optional.of((TraversalConstraint) constraintHasContainers.get(0).getValue());
+
+        // an entity derived from a field (ROADMAP F21.4) has no documents to search: its vertices are the distinct
+        // values of the relationships that point at it
+        if (constraint.isPresent()) {
+            Set<String> labels = new TraversalValuesByKeyProvider().getValueByKey(constraint.get().getTraversal(), T.label.getAccessor());
+            if (!labels.isEmpty() && Stream.ofAll(labels).forAll(label -> DerivedVertexSearch.isDerived(this.schemaProvider, label))) {
+                return (Iterator<E>) new DerivedVertexSearch(this.client, this.graph, this.schemaProvider)
+                        .search(labels, Optional.of(constraint.get().getTraversal()), searchQuery.getLimit());
+            }
+        }
 
         CompositeControllerContext context = new CompositeControllerContext.Impl(
                     new DiscreteElementControllerContext(this.graph,

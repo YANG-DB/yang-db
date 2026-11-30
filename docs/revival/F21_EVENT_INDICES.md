@@ -1,6 +1,6 @@
 # F21: Map event indices directly (design note)
 
-Status: **F21.0–F21.3 done** (2026-11-30): the unchanged flight sample answers Cypher through the planner. Next: F21.4 (derived entities as a starting point). Spike results [below](#f210-spike-results-2026-11-29). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
+Status: **F21.0–F21.4 done** (2026-11-30): the unchanged flight sample answers Cypher through the planner, starting at flights, airports or carriers. Next: F21.5–F21.7. Spike results [below](#f210-spike-results-2026-11-29). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
 Step IDs are `F21.0`–`F21.7`.
 
 ## Goal
@@ -211,7 +211,7 @@ schemas. F21.4, derived entities as starting points, is now the largest piece.
   creates no indices, because they exist already.
 - [x] **F21.3 `Field` and `Event` relationships** *(medium)*, done 2026-11-30. It also needed: the planner never starts at a `Derived` entity, and a `Derived` end is filtered in memory (`InMemoryConstraint`, including `id` as the element id): the per-direction edge schemas from section 2, the edge
   id, and reading end B from end A's document without a second search.
-- [ ] **F21.4 `Derived` entities** *(medium–large)*: the vertex controller from section 3 (by id, by filter, counts)
+- [x] **F21.4 `Derived` entities** *(medium–large)*, done 2026-11-30 (`DerivedVertexSearch`; planner statistics for them are still the defaults): the vertex controller from section 3 (by id, by filter, counts)
   and planner statistics.
 - [ ] **F21.5 Flights showcase (S1) on the raw sample** *(small–medium)*: `examples/flights/` gets the index provider
   above. The e2e job installs the sample index, unchanged, and runs the flights queries. **Correctness check:** the

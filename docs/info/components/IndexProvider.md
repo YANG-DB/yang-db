@@ -311,9 +311,11 @@ GET  /fuse/query/cypher/run?ontology=FlightEvents&cypher=MATCH (f:Flight)-[:Depa
 initialised, loaded or queried.
 
 Current limits (ROADMAP F21):
-- **The starting point.** A pattern starts at an `Event` entity, never at a `Derived` one. The planner reaches airports
-  and carriers through flights, and a filter on them, such as `{id: 'AICM'}`, is applied there. Starting a pattern
-  at a `Derived` entity, through aggregations, is F21.4.
+- **Starting at a `Derived` entity.** `MATCH (a:Airport {city: 'Sydney'})` works. Its vertices are the distinct
+  values of the `Field` relationships' target field, found with a `terms` aggregation: one search per relationship,
+  narrowed by the id and simple `eq` / `in` property conditions, with every condition then checked in memory. At most
+  10,000 distinct values are read per relationship. The planner may start a pattern there when that's cheapest,
+  e.g. one airport by id, then its flights.
 - **Field names.** Property names are the index's field names; renaming them is not supported yet.
 - **Ids.** An `Event` vertex's id is the document `_id`, not `idField`.
 - **Read only.** The loaders don't write to these mappings.
