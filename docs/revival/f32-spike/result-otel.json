@@ -1,0 +1,113 @@
+{
+ "indices": [
+  "otel_spans"
+ ],
+ "entities": [
+  {
+   "type": "Trace",
+   "kind": "Derived",
+   "from": [
+    "otel_spans.traceId"
+   ],
+   "properties": {
+    "traceGroup": [
+     "traceGroup"
+    ]
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Service",
+   "kind": "Derived",
+   "from": [
+    "otel_spans.serviceName"
+   ],
+   "properties": {},
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Kind",
+   "kind": "Derived?",
+   "from": [
+    "otel_spans.kind"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Span",
+   "kind": "Event",
+   "index": "otel_spans",
+   "idField": "spanId",
+   "confidence": "high",
+   "reason": "spanId is unique in every document"
+  }
+ ],
+ "relations": [
+  {
+   "type": "Trace",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Trace"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "traceId",
+   "redundant": {
+    "traceGroup": "traceGroup"
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Service",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Service"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "serviceName",
+   "redundant": {},
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Kind",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Kind"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "kind",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "ParentSpan",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Span"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "parentSpanId",
+   "confidence": "high",
+   "reason": "100% of its sampled values are Span ids"
+  }
+ ],
+ "notes": []
+}

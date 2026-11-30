@@ -1,0 +1,195 @@
+{
+ "indices": [
+  "otel_logs",
+  "otel_spans"
+ ],
+ "entities": [
+  {
+   "type": "Trace",
+   "kind": "Derived",
+   "from": [
+    "otel_logs.traceId",
+    "otel_spans.traceId"
+   ],
+   "properties": {
+    "traceGroup": [
+     "traceGroup"
+    ]
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Service",
+   "kind": "Derived",
+   "from": [
+    "otel_logs.serviceName",
+    "otel_spans.serviceName"
+   ],
+   "properties": {},
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "SeverityText",
+   "kind": "Derived?",
+   "from": [
+    "otel_logs.severityText"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Kind",
+   "kind": "Derived?",
+   "from": [
+    "otel_spans.kind"
+   ],
+   "properties": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Log",
+   "kind": "Event",
+   "index": "otel_logs",
+   "idField": "logId",
+   "confidence": "high",
+   "reason": "logId is unique in every document"
+  },
+  {
+   "type": "Span",
+   "kind": "Event",
+   "index": "otel_spans",
+   "idField": "spanId",
+   "confidence": "high",
+   "reason": "spanId is unique in every document"
+  }
+ ],
+ "relations": [
+  {
+   "type": "Trace",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Log",
+     "Trace"
+    ]
+   ],
+   "index": "otel_logs",
+   "targetIdField": "traceId",
+   "redundant": {
+    "traceGroup": null
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Trace",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Trace"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "traceId",
+   "redundant": {
+    "traceGroup": "traceGroup"
+   },
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Service",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Log",
+     "Service"
+    ]
+   ],
+   "index": "otel_logs",
+   "targetIdField": "serviceName",
+   "redundant": {},
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "Service",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Service"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "serviceName",
+   "redundant": {},
+   "confidence": "high",
+   "reason": "named like a reference"
+  },
+  {
+   "type": "SeverityText",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Log",
+     "SeverityText"
+    ]
+   ],
+   "index": "otel_logs",
+   "targetIdField": "severityText",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Kind",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Kind"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "kind",
+   "redundant": {},
+   "confidence": "low",
+   "reason": "repeating values, but nothing says it is a thing of its own: a property, unless you know better"
+  },
+  {
+   "type": "Span",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Log",
+     "Span"
+    ]
+   ],
+   "index": "otel_logs",
+   "targetIdField": "spanId",
+   "confidence": "high",
+   "reason": "100% of its sampled values are Span ids"
+  },
+  {
+   "type": "ParentSpan",
+   "kind": "Field",
+   "pairs": [
+    [
+     "Span",
+     "Span"
+    ]
+   ],
+   "index": "otel_spans",
+   "targetIdField": "parentSpanId",
+   "confidence": "high",
+   "reason": "100% of its sampled values are Span ids"
+  }
+ ],
+ "notes": []
+}
