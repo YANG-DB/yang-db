@@ -24,7 +24,7 @@ Live progress and blockers of the running work: [STATUS.md](STATUS.md). Resume p
 ## Phase 0 — Quick wins ✅ (done 2026-11-20)
 - [x] Onboarding aligned on OpenSearch 1.3.0; official images; healthcheck-gated startup
 - [x] Legacy Elasticsearch 6.5.4 compose files and scripts removed; manual install guide marked legacy
-- [x] Project README in [PROJECT.md](../../PROJECT.md) (root `README.MD` is the maintainer's GitHub profile page and must stay)
+- [x] Project README in [PROJECT.md](https://github.com/YANG-DB/yang-db/blob/main/PROJECT.md) (root `README.MD` is the maintainer's GitHub profile page and must stay)
 - [x] `dev-opensearch` renamed to `main` (default branch)
 - [x] Quickstart verified end-to-end with Docker
 
@@ -205,7 +205,7 @@ shown by numbers rather than assumed. Every item must leave the e2e doc-query re
 What the code does today (checked 2026-11-23; corrected 2026-11-26 from the requests OpenSearch actually received,
 captured with the search slow log for all 31 playground queries: check claims about requests that way, not by
 searching the code):
-- Every search was a scroll ([SearchHitScrollIterable](../../fuse-dv/fuse-dv-unipop/src/main/java/com/yangdb/fuse/unipop/converter/SearchHitScrollIterable.java)),
+- Every search was a scroll ([SearchHitScrollIterable](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-unipop/src/main/java/com/yangdb/fuse/unipop/converter/SearchHitScrollIterable.java)),
   even one returning a handful of hits: 253 of 253 searches asked for `size: 10000` with a scroll, and each needed an
   extra, empty scroll request to see the end before the clear. Changed in 7.3.
 - No multi-search: `msearch` appears only in the client wrappers, never in query execution, so each search of a
@@ -530,7 +530,7 @@ Sources: [JanusGraph changelog](https://docs.janusgraph.org/changelog),
 [JanusGraph Elasticsearch/OpenSearch index backend](https://docs.janusgraph.org/index-backend/elasticsearch/).
 
 ## Dev environment notes
-- JDK 11 + Maven; Docker via colima on macOS. Quickstart: [docker/README.md](../../docker/README.md).
+- JDK 11 + Maven; Docker via colima on macOS. Quickstart: [docker/README.md](https://github.com/YANG-DB/yang-db/blob/main/docker/README.md).
 - Homebrew's Maven runs on Homebrew's newest JDK (27 on 2026-11-26), where Mockito-based tests fail
   (`Could not modify all classes [class java.lang.Object, ...]`). Set `JAVA_HOME` to the JDK 11 first.
 - With the repo open in VS Code, its Java extension compiles into the same `target/` folders and leaves broken classes

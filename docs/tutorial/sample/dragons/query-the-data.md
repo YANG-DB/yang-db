@@ -273,7 +273,7 @@ field, the field has a union type instead, and is queried with fragments only.
 Without a fragment, or with one per type, `Own` returns dragons and horses.
 
 > Every query on this page is checked against the tutorial data by the end-to-end suite
-> ([docker/e2e](../../../../docker/e2e/README.md)), and the counts above come from it.
+> ([docker/e2e](https://github.com/YANG-DB/yang-db/blob/main/docker/e2e/README.md)), and the counts above come from it.
 
 ### What's Next
 For the next part - in the next tutorial we will review different type of cursors that enable us to materialize queries and count results

@@ -16,11 +16,11 @@ Cypher text ─1▶ ASG ─2▶ rewritten ASG ─3▶ plan ─4▶ Gremlin trave
 ```
 
 Each numbered arrow is one translation, and the numbers are the stages of [the life of a query](query-lifecycle.md).
-The modules, each with its own README: [fuse-asg](../../../fuse-asg/README.md) ·
-[fuse-dv-asg](../../../fuse-dv/fuse-dv-asg/README.md) · [fuse-dv-epb](../../../fuse-dv/fuse-dv-epb/README.md) ·
-[fuse-dv-gta](../../../fuse-dv/fuse-dv-gta/README.md) · [fuse-dv-unipop](../../../fuse-dv/fuse-dv-unipop/README.md) ·
-[unipop-core](../../../unipop-core/README.md) · [fuse-opensearch-client](../../../fuse-opensearch-client/README.md) ·
-[fuse-dv-core](../../../fuse-dv/fuse-dv-core/README.md).
+The modules, each with its own README: [fuse-asg](https://github.com/YANG-DB/yang-db/blob/main/fuse-asg/README.md) ·
+[fuse-dv-asg](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-asg/README.md) · [fuse-dv-epb](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-epb/README.md) ·
+[fuse-dv-gta](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-gta/README.md) · [fuse-dv-unipop](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-unipop/README.md) ·
+[unipop-core](https://github.com/YANG-DB/yang-db/blob/main/unipop-core/README.md) · [fuse-opensearch-client](https://github.com/YANG-DB/yang-db/blob/main/fuse-opensearch-client/README.md) ·
+[fuse-dv-core](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-core/README.md).
 
 ## The pages
 
@@ -54,5 +54,5 @@ Read them in order, or jump to the second page and use the first as a reference.
   [query language (V1)](../../info/components/query_language.md),
   [execution planner](../../info/components/execution_planner.md),
   [cost estimation](../../info/components/cost_estimator.md).
-- Writing a plugin or a new query language: [CONTRIBUTING.md, *Writing an extension*](../../../CONTRIBUTING.md#writing-an-extension).
+- Writing a plugin or a new query language: [CONTRIBUTING.md, *Writing an extension*](https://github.com/YANG-DB/yang-db/blob/main/CONTRIBUTING.md#writing-an-extension).
 - [REST API](../../info/api.md) · [Known issues](../../revival/KNOWN_ISSUES.md) · [Roadmap](../../revival/ROADMAP.md)

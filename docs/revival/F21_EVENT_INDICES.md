@@ -145,7 +145,7 @@ The ids of a derived entity are the field values themselves (`SYD`, `OpenSearch-
 
 ## F21.0 spike results (2026-11-29)
 
-Test: [`FlightsEventIndexTraversalTest`](../../fuse-dv/fuse-dv-unipop/src/test/java/com/yangdb/fuse/unipop/controller/discrete/FlightsEventIndexTraversalTest.java),
+Test: [`FlightsEventIndexTraversalTest`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-unipop/src/test/java/com/yangdb/fuse/unipop/controller/discrete/FlightsEventIndexTraversalTest.java),
 7 tests.
 
 **What was tested.** 200 documents of the Dashboards flight sample, indexed **exactly as they ship**: one document

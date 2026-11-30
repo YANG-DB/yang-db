@@ -63,6 +63,10 @@ jobs:
       - name: Every ignored test gives a reason
         run: python3 .github/scripts/ignored_tests.py
 
+      # The Pages site publishes only docs/, so a relative link out of docs/ is a 404 there
+      - name: No doc links outside docs/
+        run: python3 .github/scripts/doc_links.py
+
       - name: mvn clean test (unit + integration)
         run: $MVN clean test
 

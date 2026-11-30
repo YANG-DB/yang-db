@@ -12,7 +12,7 @@ interactively: the schema, the indices, the queries (run on your engine once it 
 
 | Step | What you do | Details |
 |---|---|---|
-| 1 | Build and start YANG-DB with OpenSearch in Docker | this page, [docker/README.md](../../../../docker/README.md) |
+| 1 | Build and start YANG-DB with OpenSearch in Docker | this page, [docker/README.md](https://github.com/YANG-DB/yang-db/blob/main/docker/README.md) |
 | 2 | Load the Dragons ontology and data | [create-ontology.md](create-ontology.md), [load-data.md](load-data.md) |
 | 3 | Ask graph questions in Cypher | [query-the-data.md](query-the-data.md), [queries/Queries.md](queries/Queries.md) |
 | 4 | Count and materialize results with cursors | [projection-and-count.md](projection-and-count.md) |
@@ -47,7 +47,7 @@ curl http://localhost:8888/fuse/health           # "Alive And Well..." once YANG
 
 ## Step 2: load the ontology and the data
 YANG-DB needs to know the **ontology**: the entity and relationship types, defined in
-[Dragons.json](../../../../distribution/resources/assembly/Dragons/ontology/Dragons.json). It then creates the
+[Dragons.json](https://github.com/YANG-DB/yang-db/blob/main/distribution/resources/assembly/Dragons/ontology/Dragons.json). It then creates the
 OpenSearch indices for it and loads the [CSV files](csv/). Pick one of three ways:
 
 **A. One click, in the playground.** Open http://localhost:8888/dragons/swagger and execute
@@ -99,7 +99,7 @@ python3 docker/e2e/doc_queries.py --load --reset
 ```
 This loads the data and runs every query of this tutorial, comparing each result with what is actually stored in
 OpenSearch. It also checks the cursor types and the playground. `ALL PASS` means your setup matches the docs.
-Maintainers run the same suite before a release (see [docker/e2e](../../../../docker/e2e/README.md)).
+Maintainers run the same suite before a release (see [docker/e2e](https://github.com/YANG-DB/yang-db/blob/main/docker/e2e/README.md)).
 
 ## Next: how it works inside
 To see what happens to a query between the request and the answer, and which module does each part, read the

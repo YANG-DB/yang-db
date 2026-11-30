@@ -2,14 +2,14 @@
 
 How fast YANG-DB answers its documented queries, how much work each one asks of OpenSearch, and how that compares
 between releases and OpenSearch versions. Measured 2026-11-24 with the benchmark in
-[docker/bench](../docker/bench/README.md), which anyone can rerun. CI runs it on every pull request (see
+[docker/bench](https://github.com/YANG-DB/yang-db/blob/main/docker/bench/README.md), which anyone can rerun. CI runs it on every pull request (see
 [below](#in-ci)).
 
 ## Setup
 
 | | |
 |---|---|
-| Queries | the 31 queries of the Dragons playground (27 Cypher, 4 GraphQL), the same set the e2e suite checks; their text is in the [playground spec](../examples/dragons/ext/src/main/resources/dragons/playground/openapi.json) |
+| Queries | the 31 queries of the Dragons playground (27 Cypher, 4 GraphQL), the same set the e2e suite checks; their text is in the [playground spec](https://github.com/YANG-DB/yang-db/blob/main/examples/dragons/ext/src/main/resources/dragons/playground/openapi.json) |
 | Data | **scale 1**: the Dragons tutorial data, 22,151 CSV rows, about 42,700 stored documents (relationships are stored twice). **Scale 10**: 10 disjoint copies of it, 221,510 rows, about 426,800 documents. Every query that isn't limited returns exactly 10 times the rows at scale 10, which the results confirm |
 | Runs | 1 unmeasured warm-up, then 5 measured runs per query, one query at a time; each query deleted after its run |
 | Measures | **latency**: p50 of the 5 runs, client side. **OpenSearch ops**: shard-level search operations (query + fetch + scroll) plus gets, from `GET /_stats` around each run |
@@ -387,11 +387,11 @@ python3 docker/bench/bench.py --report /tmp/bench/v0.8.0-x10.json /tmp/bench/v0.
 
 The images come from `docker/buildDocker.sh <tag>` on a checkout of each tag, or from
 `ghcr.io/yang-db/yang.db:<version>` for releases from 0.9.1 on. One query against a running stack:
-`python3 docker/bench/bench.py --only Q9 --runs 10`. All options are in the [benchmark README](../docker/bench/README.md).
+`python3 docker/bench/bench.py --only Q9 --runs 10`. All options are in the [benchmark README](https://github.com/YANG-DB/yang-db/blob/main/docker/bench/README.md).
 
 ## In CI
 
 The Docker e2e job runs the benchmark at scale 1 after the e2e suite, adds the table to the run's summary, and
 uploads the results. It fails if a query does more than 10% more OpenSearch work than
-[docker/bench/baseline.json](../docker/bench/baseline.json) (the main results above). A change that makes queries
+[docker/bench/baseline.json](https://github.com/YANG-DB/yang-db/blob/main/docker/bench/baseline.json) (the main results above). A change that makes queries
 cheaper updates the baseline in the same pull request.
