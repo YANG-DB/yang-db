@@ -91,6 +91,7 @@
              code. OpenSearch 3.x parses XContent with Jackson 3 (tools.jackson, 3.2.4), a separate package that
              this pin doesn't touch. -->
         <jackson.version>2.18.9</jackson.version>
+        <evo-inflector.version>1.3</evo-inflector.version>
         <!-- netty: one version for every netty artifact (netty-bom, which also manages netty-tcnative 2.0.84), the one
              transport-netty4-client 3.10.1 declares. Jooby 1.x (jooby-netty, built on 4.1.43) links on it. Never let two
              netty versions meet on one classpath: that broke every HTTP request once (A1). -->
@@ -295,6 +296,17 @@
                 <groupId>com.yangdb</groupId>
                 <artifactId>fuse-extension-graphql</artifactId>
                 <version>${fuse.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.yangdb</groupId>
+                <artifactId>fuse-extension-mapping</artifactId>
+                <version>${fuse.version}</version>
+            </dependency>
+            <!-- English plurals, for the mapping assistant's names (F32) -->
+            <dependency>
+                <groupId>org.atteo</groupId>
+                <artifactId>evo-inflector</artifactId>
+                <version>${evo-inflector.version}</version>
             </dependency>
 
             <!-- Dragons Deployment Assemblies   -->

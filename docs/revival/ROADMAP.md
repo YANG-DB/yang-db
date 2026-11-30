@@ -672,9 +672,11 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         alone, and links spans and logs across indices; under a second each. It found the limits: an entity like
         Carrier can't be told from a value like the weather by statistics, noisy data needs "nearly determined"
         properties, geo fields need document samples, and names stay suggestions.
-  - [ ] F32.1 `POST /fuse/catalog/indexProvider/suggest`: indices and patterns in; one draft ontology and index
-        provider across them out, each element with a confidence and a reason, including the cross-index
-        relationships *(medium–large)*
+  - [x] F32.1 Suggest API (2026-11-30): `POST /fuse/mapping/suggest` in a new extension, `extensions/mapping`,
+        with a plugin interface of its own (rules by phase, namers; checks and recommenders defined for
+        F32.2/F32.3), a [spec](../spec/mapping/SPEC.md) and an [OpenAPI definition](../spec/mapping/openapi.yaml).
+        Golden tests on OTel, flights, YANG-DB's layout and spans + logs; e2e registers the suggested OTel mapping
+        unchanged and gets the hand-written mapping's answers.
   - [ ] F32.2 `POST /fuse/catalog/indexProvider/validate`: the checks above on a draft, with the data; registering
         runs them first unless asked not to *(medium)*
   - [ ] F32.3 Recommendations in the validate response *(small–medium)*

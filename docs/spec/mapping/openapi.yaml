@@ -1,0 +1,170 @@
+openapi: 3.0.3
+info:
+  title: YANG-DB mapping assistant
+  version: "1"
+  description: |
+    Suggests an ontology and an index provider for existing OpenSearch indices (ROADMAP F32). It reads mappings,
+    counts and aggregations, and changes nothing. Specification: docs/spec/mapping/SPEC.md.
+    The routes are served by the `extensions/mapping` extension, under the engine's base URL.
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: http://localhost:8888
+paths:
+  /fuse/mapping/suggest:
+    post:
+      summary: Suggest a mapping for existing indices
+      description: |
+        Resolves the names and patterns, runs the installed rules phase by phase (DETECT, LINK, DERIVE, MERGE,
+        NAME, FINISH), and returns the draft with its evidence. The draft's `ontology` and `indexProvider` can be
+        registered unchanged with `POST /fuse/catalog/ontology` and `POST /fuse/catalog/indexProvider`.
+      operationId: suggestMapping
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SuggestRequest' }
+            examples:
+              traces:
+                summary: The OpenTelemetry span index
+                value: { indices: [otel_spans], ontology: Traces }
+              several:
+                summary: Spans and logs, one schema
+                value: { indices: ["otel-v1-apm-span-*", "logs-*"] }
+      responses:
+        '200':
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Suggestion' }
+        '400':
+          description: No indices given, or none matches
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /fuse/mapping/plugins:
+    get:
+      summary: The installed rules, namers, checks and recommenders
+      description: In the order they run. Plugins are jars listing their classes in META-INF/services (SPEC.md §5).
+      operationId: mappingPlugins
+      responses:
+        '200':
+          description: The plugins
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PluginInfo' }
+  /fuse/mapping/validate:
+    post:
+      summary: Check a mapping against the data (reserved, ROADMAP F32.2)
+      description: Not served in version 1. Will take an ontology and an index provider and return the findings of the installed checks.
+      operationId: validateMapping
+      responses:
+        '404':
+          description: Not served yet
+components:
+  schemas:
+    SuggestRequest:
+      type: object
+      required: [indices]
+      properties:
+        indices:
+          type: array
+          minItems: 1
+          items: { type: string }
+          description: Index names and patterns; together they make one schema. A comma-separated entry is several.
+        ontology:
+          type: string
+          description: The suggested ontology's name. Default, the first entity's name plus "Graph" (SpanGraph).
+        settings: { $ref: '#/components/schemas/SuggestSettings' }
+    SuggestSettings:
+      type: object
+      description: Thresholds; every one is optional (SPEC.md §2, Settings).
+      properties:
+        sampleValues: { type: integer, default: 200 }
+        dependencyBuckets: { type: integer, default: 100 }
+        linkCoverage: { type: number, default: 0.8 }
+        strongLinkCoverage: { type: number, default: 0.95 }
+        dependencyShare: { type: number, default: 0.98 }
+        nearDependencyShare: { type: number, default: 0.9 }
+        uniqueShare: { type: number, default: 0.98 }
+        keyShare: { type: number, default: 0.5 }
+        valueOverlap: { type: number, default: 0.5 }
+    Suggestion:
+      type: object
+      required: [specVersion, indices, ontology, indexProvider, evidence, alternatives, notes]
+      properties:
+        specVersion: { type: string, example: "1" }
+        indices:
+          type: array
+          items: { type: string }
+          description: What the patterns resolved to.
+        ontology:
+          type: object
+          description: The ontology, as POST /fuse/catalog/ontology takes it (ont, entityTypes, relationshipTypes, properties).
+        indexProvider:
+          type: object
+          description: |
+            The index provider, as POST /fuse/catalog/indexProvider takes it. Entities have a `mapping` of Index,
+            Event (with idField and fields) or Derived; relationships of child (YANG-DB's layout) or Field (with
+            targetIdField). See docs/info/components/IndexProvider.md.
+        evidence:
+          type: array
+          items: { $ref: '#/components/schemas/ElementEvidence' }
+        alternatives:
+          type: array
+          items: { $ref: '#/components/schemas/Alternative' }
+        notes:
+          type: array
+          items: { type: string }
+          description: What the rules saw but could not use (empty indices, nested objects, type clashes).
+    ElementEvidence:
+      type: object
+      properties:
+        element: { type: string, example: "entity:Airport", description: "entity:<Type>, relation:<Type> or property:<Type>.<property>" }
+        confidence: { $ref: '#/components/schemas/Confidence' }
+        reason: { type: string, example: OriginAirportID is named like a reference to something else }
+        rule: { type: string, example: merge }
+        facts:
+          type: object
+          additionalProperties: true
+          example: { sources: [flights.DestAirportID, flights.OriginAirportID], distinct: 156 }
+    Alternative:
+      type: object
+      properties:
+        element: { type: string, example: "property:Flight.Carrier" }
+        question: { type: string, example: Is Carrier a thing of its own, or a value of Flight? }
+        chosen: { type: string, example: property }
+        confidence: { $ref: '#/components/schemas/Confidence' }
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, example: entity }
+              description: { type: string }
+    Confidence:
+      type: string
+      enum: [HIGH, MEDIUM, LOW]
+    PluginInfo:
+      type: object
+      properties:
+        kind: { type: string, enum: [rule, namer, check, recommender] }
+        name: { type: string, example: link }
+        description: { type: string }
+        phase: { type: string, nullable: true, enum: [DETECT, LINK, DERIVE, MERGE, NAME, FINISH] }
+        order: { type: integer, description: "A rule's order in its phase, or a namer's priority" }
+        className: { type: string }
+    Error:
+      type: object
+      properties:
+        errorCode: { type: string, example: Mapping suggestion failed }
+        errorDescription: { type: string, example: "no index matches [nothing_*]" }

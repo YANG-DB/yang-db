@@ -7,6 +7,7 @@ adds query languages, Guice modules and REST routes without changing the core.
 | Module | Adds |
 |---|---|
 | [graphql](graphql) | the GraphQL query language, ontology ↔ GraphQL SDL, and GraphQL routes |
+| [mapping](mapping) | the mapping assistant: suggests an ontology and index provider for existing indices (`/fuse/mapping`), with a plugin interface of its own (ROADMAP F32) |
 
 They are built with the default `core` profile and packaged into the distribution.
 

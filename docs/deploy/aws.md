@@ -110,6 +110,12 @@ e2e suite checks that it returns the same rows as the reshaped copy (ROADMAP F21
 
 The fields that link documents should be `keyword` fields.
 
+**Or let the engine suggest the pair (0.12, ROADMAP F32).** `POST /fuse/mapping/suggest {"indices": ["your-index-pattern-*"]}`
+reads your indices' mappings and runs aggregations on them. It answers with an ontology and an index provider to
+review, with the reason for each element, and changes nothing. It needs no permission beyond those of the role
+below (`read` and `indices:admin/mappings/get` on the indices you point it at). See the
+[spec](../spec/mapping/SPEC.md).
+
 ## Step 3. Build the engine image
 
 The engine reads its configuration only from the config file in the image, not from environment variables, and keeps

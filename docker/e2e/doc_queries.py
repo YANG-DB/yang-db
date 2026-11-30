@@ -470,6 +470,51 @@ def flights_compare_check(fuse):
     return failed
 
 
+def mapping_check(fuse, os_url):
+    """ROADMAP F32.1: the mapping assistant (extensions/mapping) suggests a mapping for the OTel span index from the
+    index alone, the suggestion is registered as it is, and the graph it describes answers like the hand-written one
+    (examples/otel). Runs after otel_check, which loads otel_spans. Returns the number of failed checks."""
+    print("\nMapping assistant: suggest a mapping for otel_spans, register it, query it (F32.1)")
+    failed = 0
+    try:
+        plugins = http("GET", f"{fuse}/mapping/plugins")["data"]
+        rules = [p["name"] for p in plugins if p["kind"] == "rule"]
+        ok = rules[:3] == ["native-layout", "event-index", "link"]
+        print(f"  {'PASS' if ok else 'FAIL':5} GET /fuse/mapping/plugins: rules {rules}")
+        failed += not ok
+        s = http("POST", f"{fuse}/mapping/suggest", {"indices": ["otel_spans"], "ontology": "SuggestedTraces"})["data"]
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  POST /fuse/mapping/suggest: {type(e).__name__}: {str(e)[:300]}")
+        return failed + 1
+    ents = {e["type"]: e for e in s["indexProvider"]["entities"]}
+    rels = {r.get("targetIdField"): r for r in s["indexProvider"]["relations"]}
+    span = ents.get("Span", {})
+    checks = [
+        ("Span: one entity per document, keyed by spanId", span.get("mapping") == "Event" and span.get("idField") == "spanId"),
+        ("the parent link: parentSpanId -> Span", "parentSpanId" in rels and rels["parentSpanId"].get("mapping") == "Field"),
+        ("Service and Trace: derived", ents.get("Service", {}).get("mapping") == "Derived" and ents.get("Trace", {}).get("mapping") == "Derived"),
+        ("kind: offered as an alternative, kept a property", any(a["element"] == "property:Span.kind" for a in s["alternatives"])),
+    ]
+    for title, ok in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}")
+        failed += not ok
+    try:
+        http("POST", f"{fuse}/catalog/ontology", s["ontology"])
+        http("POST", f"{fuse}/catalog/indexProvider", s["indexProvider"])
+        http("GET", f"{fuse}/load/ontology/SuggestedTraces/init")
+        parent = rels["parentSpanId"]["type"]
+        r = run(fuse, f"Match (c:Span)-[p:{parent}]->(s:Span) return *", ontology="SuggestedTraces")
+        want = run(fuse, "Match (c:Span)-[p:ChildOf]->(s:Span) return *", ontology="OtelTraces")
+        ok = not r.get("error") and r["rels"] == want["rels"] and r["rels"] > 0
+        print(f"  {'PASS' if ok else 'FAIL':5} registered as suggested; (c:Span)-[{parent}]->(s:Span) returns what ChildOf does\n"
+              f"        got: {r.get('error') or r['rels']}  expected: {want.get('error') or want['rels']}")
+        failed += not ok
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  register and query the suggestion: {type(e).__name__}: {str(e)[:300]}")
+        failed += 1
+    return failed
+
+
 def _print_plan(fuse, r):
     """the plan the engine chose, e.g. to show that a pattern starts at a derived entity"""
     qid = ((r.get("raw") or {}).get("data") or {}).get("resourceId")
@@ -753,6 +798,7 @@ def main(argv=None):
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
     failed += otel_check(a.fuse, a.opensearch)
+    failed += mapping_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

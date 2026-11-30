@@ -1,7 +1,8 @@
 # F32: Mapping assistant (design note)
 
-Status: **F32.0 spike done** (2026-11-30): a prototype recovers the hand-written mappings of Dragons, flights and
-OTel from the indices alone, in under a second each. Next: F32.1. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
+Status: **F32.1 done** (2026-11-30): `extensions/mapping`, the suggest API and its plugin interface
+([spec](../spec/mapping/SPEC.md), [API](../spec/mapping/openapi.yaml)). F32.0, the spike, recovered the hand-written
+mappings of Dragons, flights and OTel from the indices alone. Next: F32.2. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
 Step IDs are `F32.0`–`F32.6`.
 
 ## Goal
@@ -108,7 +109,21 @@ It is the input to F32.2 (validate) and the model behind the page.
 ## Steps
 
 - [x] **F32.0 Spike** (2026-11-30): the prototype and the results above.
-- [ ] **F32.1 Suggest API** *(medium–large)*: `POST /fuse/catalog/indexProvider/suggest {indices: [...]}` in the
+- [x] **F32.1 Suggest API** (2026-11-30): `POST /fuse/mapping/suggest`, an extension of its own
+  (`extensions/mapping`) with a plugin interface: rules by phase, namers, and the check and recommender interfaces
+  for F32.2/F32.3 ([spec](../spec/mapping/SPEC.md)). Built-in rules port the spike's. Additions:
+  - "nearly determined" properties (the flights `region`);
+  - sparse fields judged by their own documents;
+  - one-document values don't count as determining;
+  - yes/no fields aren't evidence of an entity;
+  - multi-fields left out;
+  - names with evo-inflector.
+
+  Live on the e2e stack, the suggestion for `otel_spans`, registered unchanged, answers like the hand-written
+  mapping. Planned, from the list below: symmetric data check, geo samples, alternatives as options, a name
+  dictionary.
+
+  The original plan for F32.1 was: `POST /fuse/catalog/indexProvider/suggest {indices: [...]}` in the
   engine, porting the spike's rules. It uses the engine's OpenSearch client, so the same permissions apply. On top of
   the spike:
   - a data check for symmetric relationships;

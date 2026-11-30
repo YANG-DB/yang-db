@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>fuse-extensions</artifactId>
+        <groupId>com.yangdb</groupId>
+        <version>0.12.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>fuse-extension-mapping</artifactId>
+    <name>fuse-extension-mapping</name>
+    <description>
+        The mapping assistant (ROADMAP F32) as an extension: point it at existing indices and it suggests an ontology
+        and an index provider for them, with the evidence for each element (POST /fuse/mapping/suggest). Its own
+        plugin interface (suggestion rules, namers, checks, recommenders) is found through ServiceLoader, so other
+        jars can add to it.
+    </description>
+
+    <properties>
+        <top.dir>${project.basedir}/../..</top.dir>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.yangdb</groupId>
+            <artifactId>fuse-extension-api</artifactId>
+        </dependency>
+        <!-- Ontology and IndexProvider, the suggestion's output -->
+        <dependency>
+            <groupId>com.yangdb</groupId>
+            <artifactId>fuse-model</artifactId>
+        </dependency>
+        <!-- the engine's OpenSearch client (the Client binding and the REST bridge behind it) -->
+        <dependency>
+            <groupId>com.yangdb</groupId>
+            <artifactId>fuse-dv-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.atteo</groupId>
+            <artifactId>evo-inflector</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jooby</groupId>
+            <artifactId>jooby</artifactId>
+        </dependency>
+
+        <!-- tests -->
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>
