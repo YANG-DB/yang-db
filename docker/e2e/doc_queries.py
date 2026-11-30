@@ -112,6 +112,12 @@ def expectations(os_url):
     exp["R8"] = {"rels": sum(1 for _, a, _, b, _ in know if a in braden)}  # no fire has date == 1 ms; before the fix the second property was ignored (32)
     exp["R9"] = count_cmp(lambda n: 15 < n < 17)  # before the C3 fix only the second condition applied (99 persons)
     exp["R10"] = count_cmp(lambda n: n < 5 or n > 20)
+    # Q23: id filters on both ends. Planned from the far end, the first node's filter used to land on the entity the hop
+    # came from (R11: 0 rows, R12: 0 rows)
+    mids = {b for b in know_out_all.get("0", set()) if "9" in know_out_all.get(b, set()) and b not in ("0", "9")}
+    exp["R11"] = {"ents": {"Person": len(mids | {"0", "9"}) if mids else 0}, "rels": 2 * len(mids)}
+    owns = "1" in own_pd.get("69", set())
+    exp["R12"] = {"ents": {"Person": int(owns), "Dragon": int(owns)}, "rels": int(owns)}
     # the count is taken over all Know edges (they don't store p2's gender); the row filter then restricts the p2s
     know_out = defaultdict(set)
     for _, a, _, b, _ in know: know_out[a].add(b)
@@ -276,6 +282,17 @@ def flights_check(fuse, os_url):
         (f"Match (f:Flight)-[d:DepartsFrom]->(a:Airport {{id: '{hub}'}}) return *", "rels", hub_flights),
         ("Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", "rels", len(docs)),
     ]
+    # Q23: one-stop connections, filters on both ends of a same-type chain. Expected: the airports b with a route a -> b
+    # and a route b -> c (b differs from both ends: the engine doesn't bind two pattern nodes to the same airport)
+    routes = {(d["OriginAirportID"], d["DestAirportID"]) for d in docs if d["OriginAirportID"] != d["DestAirportID"]}
+    via = collections.defaultdict(set)
+    for a, b in routes:
+        for b2, c in routes:
+            if b2 == b and c not in (a, b):
+                via[(a, c)].add(b)
+    (a, c), stops = max(via.items(), key=lambda kv: (len(kv[1]), kv[0]))
+    checks.append((f"Match (a:Airport {{id: '{a}'}})-[r1:Route]->(b:Airport)-[r2:Route]->(c:Airport {{id: '{c}'}}) return *",
+                   "rels", 2 * len(stops)))
     for query, what, want in checks:
         r = run(fuse, query, ontology="Flights")
         got = r.get("error") or r[what]

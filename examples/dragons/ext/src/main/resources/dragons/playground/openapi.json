@@ -281,6 +281,22 @@
                 "x-known": [
                   "C3"
                 ]
+              },
+              "R11": {
+                "summary": "R11 - Filters on both ends of a two-hop chain: people 0 knows who know person 9",
+                "value": "Match (p1:Person {id: '0'})-[k1:Know]->(p2:Person)-[k2:Know]->(p3:Person {id: '9'}) return *",
+                "x-doc": "regression (Q23)",
+                "x-known": [
+                  "Q23"
+                ]
+              },
+              "R12": {
+                "summary": "R12 - Filters on both ends of one hop: does person 69 own dragon 1",
+                "value": "Match (p:Person {id: '69'})-[o:Own]->(d:Dragon {id: '1'}) return *",
+                "x-doc": "regression (Q23)",
+                "x-known": [
+                  "Q23"
+                ]
               }
             }
           },
