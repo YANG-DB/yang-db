@@ -54,6 +54,21 @@ public final class InMemoryConstraint {
         return true;
     }
 
+    /**
+     * A condition on the {@code id} property tests the element id when the element has no such property: a derived
+     * entity's id is its element id (read from the relationship's target field), not a stored field as in documents
+     * written by YANG-DB's loaders. Cypher's {@code (a:Airport {id: 'AICM'})} becomes such a condition.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean test(HasContainer container, Element element) {
+        if (ID.equals(container.getKey()) && !element.property(ID).isPresent() && container.getPredicate() != null) {
+            return ((org.apache.tinkerpop.gremlin.process.traversal.P<Object>) container.getPredicate()).test(element.id());
+        }
+        return container.test(element);
+    }
+
+    private static final String ID = "id";
+
     @SuppressWarnings("unchecked")
     private static boolean test(Step<?, ?> step, Element element) {
         if (step instanceof StartStep) {
@@ -65,7 +80,7 @@ public final class InMemoryConstraint {
                 if (container.getPredicate() != null && container.getPredicate().getBiPredicate() instanceof SelectP) {
                     continue;
                 }
-                if (!container.test(element)) {
+                if (!test(container, element)) {
                     return false;
                 }
             }
