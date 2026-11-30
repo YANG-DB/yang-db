@@ -34,6 +34,8 @@ clone, open [tutorial.html](tutorial.html).
 | `MATCH (f:Flight)-[o:OperatedBy]->(c:Carrier) RETURN *` | 200 |
 | `MATCH (f:Flight {Carrier: 'Logstash Airways'})-[d:DepartsFrom]->(a:Airport) RETURN *` | 56 |
 | `MATCH (f:Flight)-[d:DepartsFrom]->(a:Airport {id: 'AICM'}) RETURN *` | 8 |
+| `MATCH (c:Carrier) RETURN *` (starts at a derived entity) | 4 carriers |
+| `MATCH (a:Airport {city: ...}) RETURN *` (starts at a derived entity) | the city's airports |
 
 ## Status
 

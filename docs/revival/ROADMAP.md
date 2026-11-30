@@ -453,7 +453,9 @@ ideas below should give it up.
         The unchanged flight sample answers Cypher through the planner (e2e: 200 / 200 / 56 / 8 rows). The planner
         never starts at a `Derived` entity; a typed `Derived` end is filtered in memory (`InMemoryConstraint`).
         Still open: a `fields` rename map, and ids from `idField` instead of `_id`
-  - [ ] F21.4 `Derived` entities and their planner statistics *(medium–large)*
+  - [x] F21.4 (2026-11-30): a pattern can start at a `Derived` entity (`DerivedVertexSearch`: a `terms` aggregation
+        per Field relationship, conditions narrowed in the search and checked in memory; count too). Planner
+        statistics for derived entities are still the defaults
   - [ ] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
   - [ ] F21.6 Traces (S2) *(medium)*
   - [ ] F21.7 Docs: "Map your existing indices" *(small)*
