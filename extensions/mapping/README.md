@@ -1,0 +1,53 @@
+# fuse-extension-mapping: the mapping assistant
+
+Point it at indices that already exist in OpenSearch. It suggests an ontology and an index provider for them, so
+they can be queried as a graph, with the evidence for every element (ROADMAP F32). It reads the indices and changes
+nothing.
+
+```
+POST /fuse/mapping/suggest   {"indices": ["otel_spans"], "ontology": "Traces"}
+GET  /fuse/mapping/plugins
+```
+
+The answer's `ontology` and `indexProvider` register as they are: `POST /fuse/catalog/ontology`, then `POST
+/fuse/catalog/indexProvider`.
+
+**Spec:** [docs/spec/mapping/SPEC.md](../../docs/spec/mapping/SPEC.md). **API:** [openapi.yaml](../../docs/spec/mapping/openapi.yaml).
+**Design and spike:** [F32_MAPPING_ASSISTANT.md](../../docs/revival/F32_MAPPING_ASSISTANT.md).
+
+## What it recognises
+
+| Layout | Example | Becomes |
+|---|---|---|
+| YANG-DB's own: entity and relationship indices, time partitions, nested entities | Dragons (`person`, `own`, `idx_fire_*`) | `Index` entities, relationships with their pairs, redundant fields and partitions |
+| One document per event | the flights sample, OTel spans, logs | an `Event` entity keyed by its unique field |
+| Fields holding another entity's ids | `parentSpanId`, a log's `spanId` | `Field` relationships, within an index or across indices |
+| Repeating key fields | `OriginAirportID` + `DestAirportID`, `serviceName` | one `Derived` entity per set of fields with the same values, with the fields it determines |
+
+## Packages
+
+| Package | What |
+|---|---|
+| `api` | `MappingAssistant`, the request, the suggestion and its evidence, alternatives, plugin listing |
+| `spi` | The plugin contract: `SuggestionRule` (by `Phase`), `Namer`, `MappingCheck` (F32.2), `Recommender` (F32.3), `EvidenceSource`, `SuggestionContext` |
+| `draft` | What rules build: entities, relationships, key candidates |
+| `rules` | The built-in rules: `native-layout`, `event-index`, `link`, `derived-entity`, `merge`, `names` |
+| `naming` | The built-in namer, `inflector` (English, with [evo-inflector](https://github.com/atteo/evo-inflector)) |
+| `evidence` | `OpenSearchEvidenceSource` (the engine's client) and `InMemoryEvidenceSource` (tests, offline) |
+| `core` | Plugin loading, the pipeline, the writer |
+| `service` | The extension and its routes |
+
+## Adding to it
+
+Write a class implementing `SuggestionRule`, `Namer`, `MappingCheck` or `Recommender`. List it in
+`META-INF/services/com.yangdb.fuse.mapping.spi.<Interface>` of your jar, and put the jar on the engine's class path.
+A rule named like a built-in rule replaces it. The built-in plugins are registered the same way, in this module's
+`META-INF/services`. See [SPEC.md §5](../../docs/spec/mapping/SPEC.md#5-plugins), with an example.
+
+## Tests
+
+`MappingAssistantTest` checks the suggestion for each reference dataset against the structure of its hand-written
+mapping: the OTel spans, the flights sample, a dataset in YANG-DB's layout, and spans with logs. It runs on
+`InMemoryEvidenceSource`, with the field types the real indices have. Every suggested provider is loaded through the
+engine's own schema factory. The Docker e2e suite asks the engine for the OTel mapping, registers it unchanged and
+queries it (`mapping_check`).
