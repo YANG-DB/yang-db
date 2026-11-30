@@ -603,25 +603,35 @@ settled than the items above: a direction to consider, with no plan yet. Where o
   - [ ] F31.3 Planner choice between in-memory and staged execution, from estimated frontier sizes *(medium)*
   - [ ] F31.4 Shortcut relationships precomputed by transforms, used by the planner when they exist *(medium)*
 - [ ] F32 **Mapping assistant for existing indices**: make "query my index as a graph" a guided job instead of
-      hand-written JSON. Point it at an index; it suggests the ontology and the index provider, checks them against
-      the data before anything is registered, and says what to change. It builds on F21's mapping kinds and takes in
+      hand-written JSON. Point it at the indices that make up the schema (names or patterns, any number); it suggests
+      one ontology and index provider across them, checks them against the data before anything is registered, and
+      says what to change. It builds on F21's mapping kinds and takes in
       F20 (inferring a draft) and the guide that was F21.7.
       - **Why:** F21 works today, but only for someone who knows the mapping kinds, picks the right id and target
         fields, and finds out about mistakes from empty results. The flights and traces mappings were written by
         hand and needed several rounds to get right; the assistant should get there for a user in one go.
-      - **Suggestions** (each with a confidence and the reason, from the index mapping and a sample of documents):
-        - an `Event` entity per index, with `idField` the keyword field whose values are unique (`spanId`, `FlightNum`);
+      - **Several indices, one schema:** the graph usually spans indices (spans, the service map and logs share
+        `traceId` and `serviceName`; orders point at a customers index). The selection is a list of indices and
+        patterns (`otel-v1-apm-span-*`, `logs-*`), and the suggestions cover the links between them.
+      - **Suggestions** (each with a confidence and the reason, from each index's mapping and a sample of documents):
+        - an `Event` entity per index or pattern, with `idField` the keyword field whose values are unique (`spanId`,
+          `FlightNum`);
         - `Derived` entities from keyword fields with repeating values that look like keys (`serviceName`,
           `OriginAirportID`, `Carrier`);
         - `Field` relationships where one field's values are another entity's ids (`parentSpanId` → `spanId`), or the
-          ids of a derived entity;
+          ids of a derived entity, within an index or across indices (`logs.traceId` → the spans' traces), found by
+          the overlap of sampled values;
+        - one entity for a key that appears in several indices (`serviceName` in spans and in the service map: one
+          `Service`, derived from both);
         - redundant properties of a derived entity: fields that always have one value per id (`OriginCityName` per
           `OriginAirportID`);
         - property names (`fields` renames) and types, from the index mapping.
       - **Checks before registering** (errors stop it; warnings explain):
-        - every field exists and has a type the engine can search (keyword for ids and target fields, not text);
+        - every field exists and has a type the engine can search (keyword for ids and target fields, not text), in
+          every index a pattern matches: conflicting types across them are reported;
         - `idField` values are unique, and how many documents lack one;
-        - coverage: the share of `targetIdField` values that match an entity (dangling parents, missing services);
+        - coverage: the share of `targetIdField` values that match an entity, also across indices (dangling parents,
+          logs whose trace isn't in the span indices);
         - one value per id for redundant properties;
         - distinct values per derived entity against the 10,000-value limit;
         - smoke queries: a count per type and one hop per relationship, with the numbers shown.
@@ -631,8 +641,9 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - **UX:** the same flow as an API, a CLI and a page: pick an index, see the suggested graph drawn, edit it, run
         the checks, register, run the first queries. The page follows the example pages (connect to your engine, or
         try it on recorded samples).
-  - [ ] F32.1 `POST /fuse/catalog/indexProvider/suggest`: index name(s) in; draft ontology and index provider out,
-        each element with a confidence and a reason *(medium)*
+  - [ ] F32.1 `POST /fuse/catalog/indexProvider/suggest`: indices and patterns in; one draft ontology and index
+        provider across them out, each element with a confidence and a reason, including the cross-index
+        relationships *(medium–large)*
   - [ ] F32.2 `POST /fuse/catalog/indexProvider/validate`: the checks above on a draft, with the data; registering
         runs them first unless asked not to *(medium)*
   - [ ] F32.3 Recommendations in the validate response *(small–medium)*
@@ -640,7 +651,8 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         *(medium)*
   - [ ] F32.5 Docs: "Map your existing indices", built around the assistant (was F21.7) *(small)*
   - [ ] F32.6 Golden tests: on the flights and OTel samples, suggest + validate reproduces the hand-written mappings
-        in `examples/flights/event` and `examples/otel`, and the checks catch seeded mistakes (a text-typed id, a
+        in `examples/flights/event` and `examples/otel`; a multi-index case (spans + logs + service map from the
+        Dashboards observability sample) finds the links between them; and the checks catch seeded mistakes (a text-typed id, a
         non-unique `idField`, a wrong target field) *(small–medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
