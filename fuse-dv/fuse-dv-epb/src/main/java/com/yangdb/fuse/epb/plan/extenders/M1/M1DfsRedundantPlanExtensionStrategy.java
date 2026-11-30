@@ -27,6 +27,10 @@ import com.yangdb.fuse.epb.plan.extenders.*;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
+import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
+import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.query.entity.EEntityBase;
+import com.yangdb.fuse.model.query.entity.ETyped;
 import javaslang.collection.Stream;
 
 /**
@@ -43,7 +47,8 @@ public class M1DfsRedundantPlanExtensionStrategy extends CompositePlanExtensionS
         this.innerExtenders = Stream.<PlanExtensionStrategy<Plan, AsgQuery>>of(
                         new ChainPlanExtensionStrategy<>(
                                 new CompositePlanExtensionStrategy<>(
-                                        new InitialPlanGeneratorExtensionStrategy(),
+                                        new InitialPlanGeneratorExtensionStrategy(
+                                                (plan, query) -> startsAtSearchableEntity(plan, query, ontologyProvider, schemaProviderFactory)),
                                         new StepAdjacentDfsStrategy(),
                                         new OptionalOpExtensionStrategy(this)
                                 ),
@@ -58,4 +63,25 @@ public class M1DfsRedundantPlanExtensionStrategy extends CompositePlanExtensionS
         ).toJavaList();
     }
     //endregion
+
+    /**
+     * A pattern can only start at an entity whose documents can be searched. An entity derived from a field (ROADMAP
+     * F21, mapping "Derived") has no documents of its own and no vertex schema: it is reached through a relationship
+     * from a searchable entity, never used as the starting point.
+     */
+    static boolean startsAtSearchableEntity(Plan plan, AsgQuery query, OntologyProvider ontologyProvider,
+                                            GraphElementSchemaProviderFactory schemaProviderFactory) {
+        if (plan.getOps().isEmpty() || !(plan.getOps().get(0) instanceof EntityOp)) {
+            return true;
+        }
+        EEntityBase entity = ((EntityOp) plan.getOps().get(0)).getAsgEbase().geteBase();
+        if (!(entity instanceof ETyped)) {
+            return true;
+        }
+        java.util.Optional<Ontology> ontology = query.getOnt() == null ? java.util.Optional.empty() : ontologyProvider.get(query.getOnt());
+        if (!ontology.isPresent()) {
+            return true;
+        }
+        return schemaProviderFactory.get(ontology.get()).getVertexSchemas(((ETyped) entity).geteType()).iterator().hasNext();
+    }
 }

@@ -44,10 +44,18 @@ import java.util.function.Predicate;
 public class InitialPlanGeneratorExtensionStrategy implements PlanExtensionStrategy<Plan, AsgQuery> {
     public InitialPlanGeneratorExtensionStrategy() {
         this.planPredicate = plan -> true;
+        this.queryPlanPredicate = (plan, query) -> true;
     }
 
     public InitialPlanGeneratorExtensionStrategy(Predicate<Plan> planPredicate) {
         this.planPredicate = planPredicate;
+        this.queryPlanPredicate = (plan, query) -> true;
+    }
+
+    /** keeps only the initial plans the predicate accepts, given the query (e.g. its ontology) */
+    public InitialPlanGeneratorExtensionStrategy(java.util.function.BiPredicate<Plan, AsgQuery> queryPlanPredicate) {
+        this.planPredicate = plan -> true;
+        this.queryPlanPredicate = queryPlanPredicate;
     }
 
     @Override
@@ -77,9 +85,10 @@ public class InitialPlanGeneratorExtensionStrategy implements PlanExtensionStrat
                     }
 
                     return newPlan;
-                }).filter(this.planPredicate).toJavaList();
+                }).filter(this.planPredicate).filter(newPlan -> this.queryPlanPredicate.test(newPlan, query)).toJavaList();
     }
 
     private Predicate<Plan> planPredicate;
+    private java.util.function.BiPredicate<Plan, AsgQuery> queryPlanPredicate;
 
 }

@@ -41,6 +41,7 @@ import com.yangdb.fuse.unipop.promise.TraversalConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.process.traversal.step.util.HasContainer;
+import com.yangdb.fuse.unipop.structure.discrete.DiscreteEdge;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.T;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
@@ -116,7 +117,26 @@ public class DiscreteVertexFilterController extends VertexControllerBase {
             return Collections.emptyIterator();
         }
 
-        return filterVertices(searchVertexQuery, vertices, constraint, selectPHasContainers);
+        // a vertex whose type has no documents of its own (an entity derived from a field, ROADMAP F21) can't be
+        // searched: its id and properties are already on it, so the filter is evaluated in memory
+        List<Vertex> derived = Stream.ofAll(vertices)
+                .filter(vertex -> Stream.ofAll(schemaProvider.getVertexSchemas(vertex.label())).isEmpty())
+                .toJavaList();
+        if (derived.isEmpty()) {
+            return filterVertices(searchVertexQuery, vertices, constraint, selectPHasContainers);
+        }
+        Optional<TraversalConstraint> derivedConstraint = constraint;
+        List<Edge> passed = Stream.ofAll(derived)
+                .filter(vertex -> !derivedConstraint.isPresent() || InMemoryConstraint.test(derivedConstraint.get().getTraversal(), vertex))
+                .map(vertex -> (Edge) new DiscreteEdge(vertex.id(), GlobalConstants.Labels.PROMISE_FILTER,
+                        vertex, vertex, vertex, this.graph, Collections.emptyMap()))
+                .toJavaList();
+        List<Vertex> searchable = Stream.ofAll(vertices).filter(vertex -> !derived.contains(vertex)).toJavaList();
+        if (searchable.isEmpty()) {
+            return passed.iterator();
+        }
+        Iterator<Edge> searched = filterVertices(searchVertexQuery, searchable, derivedConstraint, selectPHasContainers);
+        return Stream.ofAll(passed).appendAll(() -> searched).iterator();
     }
     //endregion
 

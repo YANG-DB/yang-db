@@ -43,30 +43,7 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
     //region Constructors
     public DiscreteVertexConverter(ElementControllerContext context,Profiler profiler) {
         this.context = context;
-        // documents that carry a type field: the type value of each schema's label constraint -> schema
-        this.typeToLabelVertexSchemas = Stream.ofAll(context.getSchemaProvider().getVertexSchemas())
-                .filter(vertexSchema -> !Stream.ofAll(new TraversalValuesByKeyProvider().getValueByKey(
-                        vertexSchema.getConstraint().getTraversalConstraint(), T.label.getAccessor())).isEmpty())
-                .toJavaMap(vertexSchema ->
-                        new Tuple2<>(
-                                Stream.ofAll(new TraversalValuesByKeyProvider().getValueByKey(
-                                        vertexSchema.getConstraint().getTraversalConstraint(),
-                                        T.label.getAccessor()))
-                                        .get(0),
-                                vertexSchema));
-        // documents without a type field, such as an existing event index (ROADMAP F21): the schema whose
-        // index holds the document, when exactly one vertex schema maps to that index
-        this.indexToVertexSchema = new HashMap<>();
-        Map<String, Integer> schemasPerIndex = new HashMap<>();
-        Stream.ofAll(context.getSchemaProvider().getVertexSchemas())
-                .filter(vertexSchema -> vertexSchema.getIndexPartitions().isPresent())
-                .forEach(vertexSchema -> vertexSchema.getIndexPartitions().get().getIndices().forEach(index -> {
-                    schemasPerIndex.merge(index, 1, Integer::sum);
-                    this.indexToVertexSchema.put(index, vertexSchema);
-                }));
-        schemasPerIndex.forEach((index, count) -> {
-            if (count > 1) this.indexToVertexSchema.remove(index);
-        });
+        this.labels = new VertexSchemaLabels(context.getSchemaProvider());
 
         this.profiler = profiler;
         context.getStepDescriptor().getDescription()
@@ -86,14 +63,9 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
             source.put("score", searchHit.getScore());
         }
 
-        GraphVertexSchema schema = this.typeToLabelVertexSchemas.get(source.get("type"));
-        if (schema == null) {
-            schema = this.indexToVertexSchema.get(searchHit.getIndex());
-        }
-        if (schema == null) {
-            throw new IllegalStateException("No vertex schema for document " + searchHit.getId() + " in index "
-                    + searchHit.getIndex() + ": it has no known type field and its index maps to more than one type");
-        }
+        GraphVertexSchema schema = this.labels.schemaOf(source.get("type"), searchHit.getIndex()).orElseThrow(() ->
+                new IllegalStateException("No vertex schema for document " + searchHit.getId() + " in index "
+                        + searchHit.getIndex() + ": it has no known type field and its index maps to more than one type"));
         String label = schema.getLabel();
         String stepName = context.getStepDescriptor().getDescription().orElse(label);
         profiler.get().incrementCount(stepName,1);
@@ -117,7 +89,6 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
     //region Fields
     private Profiler profiler = Profiler.Noop.instance ;
     private ElementControllerContext context;
-    private Map<String, GraphVertexSchema> typeToLabelVertexSchemas;
-    private Map<String, GraphVertexSchema> indexToVertexSchema;
+    private VertexSchemaLabels labels;
     //endregion
 }
