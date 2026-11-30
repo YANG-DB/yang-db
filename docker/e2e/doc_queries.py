@@ -371,15 +371,44 @@ def event_index_check(fuse, os_url):
     print(f"  {'PASS' if ok else 'FAIL':5} Match (f:Flight) return *\n        got: {vertices.get('error') or vertices['ents']}  expected: Flight={len(docs)}")
     if not ok:
         diagnose(vertices)
+    # F21.4: patterns that start at a derived entity (no documents of its own)
+    airports = collections.defaultdict(set)
+    for d in docs:
+        airports[d["OriginCityName"]].add(d["OriginAirportID"])
+        airports[d["DestCityName"]].add(d["DestAirportID"])
+    city = sorted(airports, key=lambda c: (-len(airports[c]), c))[0]
+    for query, label, want in [
+        ("Match (c:Carrier) return *", "Carrier", len(carriers)),
+        (f"Match (a:Airport {{city: '{city}'}}) return *", "Airport", len(airports[city])),
+    ]:
+        r = run(fuse, query, ontology="FlightEvents")
+        got = r.get("error") or r["ents"].get(label, 0)
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {label}={want}")
+        if not ok:
+            diagnose(r)
     for query, want in checks:
         r = run(fuse, query, ontology="FlightEvents")
         got = r.get("error") or r["rels"]
         ok = got == want
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {want}")
-        if not ok:
-            diagnose(r)
+        if not ok or "{id:" in query.replace(" ", ""):
+            diagnose(r) if not ok else _print_plan(fuse, r)
     return failed
+
+
+def _print_plan(fuse, r):
+    """the plan the engine chose, e.g. to show that a pattern starts at a derived entity"""
+    qid = ((r.get("raw") or {}).get("data") or {}).get("resourceId")
+    if qid:
+        try:
+            req = urllib.request.Request(f"{fuse}/query/{qid}/plan/print", headers={"Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                print(f"        plan: {json.loads(resp.read())['data'].splitlines()[-1][:300]}")
+        except Exception as e:  # noqa: BLE001
+            print(f"        plan: {type(e).__name__}: {e}")
 
 
 def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology="Dragons"):
