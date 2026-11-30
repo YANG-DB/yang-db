@@ -336,7 +336,7 @@ Follow-ups (open):
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F30` (and `S1`–`S2` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F31` (and `S1`–`S2` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -547,6 +547,53 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - **Provenance:** relationships keep a pointer to the source they were derived from (the event document, a
         text passage), returned with results as evidence. Event indices (F21) have both naturally.
       *(medium)*
+- [ ] F31 **Staged execution through OpenSearch**: an execution mode for deep or large queries in which each hop's
+      output is written to an index instead of held in the engine's memory. OpenSearch becomes the storage and
+      shuffle layer, and fuse becomes a pool of stateless workers (Spark's model, without building a cluster runtime).
+      - **Why:** 7.12 measured that OpenSearch is only 2–15% of a query's time on the tutorial data; the rest is the
+        engine's traversal and row assembly in one JVM, which also has to hold every hop's frontier. Staging bounds
+        that memory and lets several engines share one query.
+      - **What OpenSearch does and doesn't do:**
+        - It has no general join: a `terms` lookup reads the ids from one document (capped by `max_terms_count`),
+          and ingest pipelines can't look up other indices. Workers still expand each hop.
+        - What it provides is everything around the joins:
+          - **the shuffle:** rows written routed by the *next* hop's id;
+          - **parallel reads:** sliced point-in-time searches, or local shards when workers sit next to the data nodes;
+          - **recovery:** a query resumes from its last completed stage;
+          - **aggregation over a stage:** as F22.2 does.
+        - Transforms (composite aggregations written to a new index, run in the cluster) can precompute shortcut
+          relationships, such as Flights' Airport → Airport `Route`, so that a deep query becomes a shallow one.
+      - **Shape:**
+        - **Choosing the mode:** the planner (or the caller) picks between the in-memory pipeline for small,
+          interactive queries and staged execution. The same plan runs either way.
+        - **Lean stage documents:** bindings (tag → id) and the join key only. Properties are fetched at the end,
+          for the page returned.
+        - **Temporary indices:**
+          - one set per query, with no replicas;
+          - refresh off while writing, and one refresh per stage;
+          - dropped whole when the query is done, with a TTL as a fallback;
+          - not the shared `projection` index with `delete_by_query`.
+        - **Routing:** stage rows are routed by the next hop's join key; relationships are co-routed with their
+          source entity (7.9, F5), so that workers mostly read local data.
+        - **Workers:** a worker mode of the fuse service, deployable beside the data nodes (a sidecar or DaemonSet).
+          Not an OpenSearch plugin, which would have to track every OpenSearch version and can't be installed on
+          Amazon OpenSearch Service.
+      - **Costs:**
+        - Indexing is OpenSearch's most expensive operation, and each stage adds at least one refresh (about a
+          second), so this is for heavy and batch queries, not interactive ones.
+        - The load moves onto the user's cluster, which often serves production search too.
+        - It needs write permission.
+      - **Builds on:** F22 (saving rows), F22.3 (lifecycle), F22.4 (querying a saved result), 7.9 and F5 (routing),
+        F26 (budgets). Batch analytics stay with F11.
+  - [ ] F31.0 Spike: one deep query with a large frontier (Dragons, 3–4 hops at scale 10), in memory and staged;
+        compare latency, the engine's peak heap and the cluster's load. Go on only if staging wins for large
+        frontiers. *(small–medium)*
+  - [ ] F31.1 Staged execution in a single engine: lean stage indices, streamed hop by hop, late fetching of
+        properties *(medium–large)*
+  - [ ] F31.2 Several workers per query: sliced reads, rows routed by join key, a coordinator that tracks the
+        stages and resumes them *(large)*
+  - [ ] F31.3 Planner choice between in-memory and staged execution, from estimated frontier sizes *(medium)*
+  - [ ] F31.4 Shortcut relationships precomputed by transforms, used by the planner when they exist *(medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
