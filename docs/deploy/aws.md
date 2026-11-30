@@ -103,9 +103,10 @@ Two files, named after your ontology (here `Payments`):
 A complete, tested pair maps the OpenSearch flights sample, the same data that Dashboards' "Add sample data" installs:
 [FlightEvents.json](https://github.com/YANG-DB/yang-db/blob/main/examples/flights/event/FlightEvents.json) and
 [FlightEvents-indexProvider.json](https://github.com/YANG-DB/yang-db/blob/main/examples/flights/event/FlightEvents-indexProvider.json).
-Each flight document is an `Event` linking two `Derived` airports and a carrier. The e2e suite runs it against an index
-named `flights_sample`; to try it on your domain, put your sample index's name in its `values` (on the raw Dashboards
-sample this is roadmap F21.5, not yet verified).
+Each flight document is an `Event` linking two `Derived` airports and a carrier. It reads the index Dashboards creates,
+`opensearch_dashboards_sample_data_flights`, as it is: after "Add sample data" on your domain, register the pair and
+query (`examples/flights/load_flights.py --in-place` does both, and creates the index first where it is missing). The
+e2e suite checks that it returns the same rows as the reshaped copy (ROADMAP F21.5).
 
 The fields that link documents should be `keyword` fields.
 

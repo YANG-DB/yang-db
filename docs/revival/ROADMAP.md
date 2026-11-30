@@ -460,6 +460,12 @@ ideas below should give it up.
         per Field relationship, conditions narrowed in the search and checked in memory; count too). Planner
         statistics for derived entities are still the defaults
   - [ ] F21.5 Flights (S1) on the raw sample, checked against the reshaped copy from `examples/flights` *(small–medium)*
+    - [x] Same rows on both layouts (2026-11-30): FlightEvents speaks the Flights ontology's names (only `Route`, an
+          aggregate, is missing in place) and reads Dashboards' own index, `opensearch_dashboards_sample_data_flights`
+          (`load_flights.py --in-place`; after "Add sample data" it only registers the mapping). The e2e suite runs
+          the example page's queries and more on both and compares the rows; identical on the 200-flight fixture and
+          on the full 13,059-flight sample. Carrier ids are now the carrier name in both.
+    - [ ] The Flights example page in place: a layout switch, with the in-place queries and recorded results
   - [x] F21.6 Traces (S2) (2026-11-30): the span index Data Prepper writes, unchanged (`examples/otel`), in e2e and
         on an interactive page ([docs/examples/otel](../examples/otel/index.html)). Q24 (rows back to an entity were
         dropped by the default cursor) found and fixed on the way.

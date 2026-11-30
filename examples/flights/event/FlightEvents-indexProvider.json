@@ -8,12 +8,20 @@
       "idField": "FlightNum",
       "props": {
         "values": [
-          "flights_sample"
+          "opensearch_dashboards_sample_data_flights"
         ]
       },
       "fields": {
+        "flightNum": "FlightNum",
         "price": "AvgTicketPrice",
-        "delayMin": "FlightDelayMin"
+        "distanceKm": "DistanceKilometers",
+        "durationMin": "FlightTimeMin",
+        "delayMin": "FlightDelayMin",
+        "delayed": "FlightDelay",
+        "delayType": "FlightDelayType",
+        "cancelled": "Cancelled",
+        "originWeather": "OriginWeather",
+        "destWeather": "DestWeather"
       }
     },
     {
@@ -41,10 +49,18 @@
       "targetIdField": "OriginAirportID",
       "props": {
         "values": [
-          "flights_sample"
+          "opensearch_dashboards_sample_data_flights"
         ]
       },
       "redundant": [
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "name",
+          "redundant_name": "Origin",
+          "type": "string"
+        },
         {
           "side": [
             "entityB"
@@ -60,6 +76,22 @@
           "name": "country",
           "redundant_name": "OriginCountry",
           "type": "string"
+        },
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "region",
+          "redundant_name": "OriginRegion",
+          "type": "string"
+        },
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "location",
+          "redundant_name": "OriginLocation",
+          "type": "geo"
         }
       ]
     },
@@ -70,10 +102,18 @@
       "targetIdField": "DestAirportID",
       "props": {
         "values": [
-          "flights_sample"
+          "opensearch_dashboards_sample_data_flights"
         ]
       },
       "redundant": [
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "name",
+          "redundant_name": "Dest",
+          "type": "string"
+        },
         {
           "side": [
             "entityB"
@@ -89,6 +129,22 @@
           "name": "country",
           "redundant_name": "DestCountry",
           "type": "string"
+        },
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "region",
+          "redundant_name": "DestRegion",
+          "type": "string"
+        },
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "location",
+          "redundant_name": "DestLocation",
+          "type": "geo"
         }
       ]
     },
@@ -99,9 +155,19 @@
       "targetIdField": "Carrier",
       "props": {
         "values": [
-          "flights_sample"
+          "opensearch_dashboards_sample_data_flights"
         ]
-      }
+      },
+      "redundant": [
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "name",
+          "redundant_name": "Carrier",
+          "type": "string"
+        }
+      ]
     }
   ]
 }

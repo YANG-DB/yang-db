@@ -2,24 +2,6 @@
   "ont": "FlightEvents",
   "entityTypes": [
     {
-      "eType": "Flight",
-      "name": "Flight",
-      "metadata": [
-        "id",
-        "type"
-      ],
-      "properties": [
-        "FlightNum",
-        "Carrier",
-        "price",
-        "delayMin",
-        "OriginWeather",
-        "DestWeather",
-        "DistanceKilometers",
-        "timestamp"
-      ]
-    },
-    {
       "eType": "Airport",
       "name": "Airport",
       "metadata": [
@@ -27,8 +9,11 @@
         "type"
       ],
       "properties": [
+        "name",
         "city",
-        "country"
+        "country",
+        "region",
+        "location"
       ]
     },
     {
@@ -38,7 +23,31 @@
         "id",
         "type"
       ],
-      "properties": []
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "Flight",
+      "name": "Flight",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "flightNum",
+        "timestamp",
+        "dayOfWeek",
+        "price",
+        "distanceKm",
+        "durationMin",
+        "delayMin",
+        "delayed",
+        "delayType",
+        "cancelled",
+        "originWeather",
+        "destWeather"
+      ]
     }
   ],
   "relationshipTypes": [
@@ -93,34 +102,19 @@
   ],
   "properties": [
     {
-      "pType": "FlightNum",
-      "name": "FlightNum",
+      "pType": "id",
+      "name": "id",
       "type": "string"
     },
     {
-      "pType": "Carrier",
-      "name": "Carrier",
+      "pType": "type",
+      "name": "type",
       "type": "string"
     },
     {
-      "pType": "OriginWeather",
-      "name": "OriginWeather",
-      "type": "string"
-    },
-    {
-      "pType": "DestWeather",
-      "name": "DestWeather",
-      "type": "string"
-    },
-    {
-      "pType": "DistanceKilometers",
-      "name": "DistanceKilometers",
-      "type": "float"
-    },
-    {
-      "pType": "timestamp",
-      "name": "timestamp",
-      "type": "date"
+      "pType": "name",
+      "name": "name",
+      "type": "text"
     },
     {
       "pType": "city",
@@ -133,14 +127,29 @@
       "type": "string"
     },
     {
-      "pType": "id",
-      "name": "id",
+      "pType": "region",
+      "name": "region",
       "type": "string"
     },
     {
-      "pType": "type",
-      "name": "type",
+      "pType": "location",
+      "name": "location",
+      "type": "geo"
+    },
+    {
+      "pType": "flightNum",
+      "name": "flightNum",
       "type": "string"
+    },
+    {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+    },
+    {
+      "pType": "dayOfWeek",
+      "name": "dayOfWeek",
+      "type": "int"
     },
     {
       "pType": "price",
@@ -148,9 +157,44 @@
       "type": "float"
     },
     {
+      "pType": "distanceKm",
+      "name": "distanceKm",
+      "type": "float"
+    },
+    {
+      "pType": "durationMin",
+      "name": "durationMin",
+      "type": "float"
+    },
+    {
       "pType": "delayMin",
       "name": "delayMin",
       "type": "int"
+    },
+    {
+      "pType": "delayed",
+      "name": "delayed",
+      "type": "string"
+    },
+    {
+      "pType": "delayType",
+      "name": "delayType",
+      "type": "string"
+    },
+    {
+      "pType": "cancelled",
+      "name": "cancelled",
+      "type": "string"
+    },
+    {
+      "pType": "originWeather",
+      "name": "originWeather",
+      "type": "string"
+    },
+    {
+      "pType": "destWeather",
+      "name": "destWeather",
+      "type": "string"
     }
   ]
 }

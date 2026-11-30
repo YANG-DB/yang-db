@@ -33,7 +33,7 @@ public class EventMappingsSchemaTest {
     @Test
     public void eventEntityIsAVertexOfTheExistingIndex() {
         Assert.assertEquals(1, Iterables.size(schema.getVertexSchemas("Flight")));
-        Assert.assertEquals(Collections.singletonList("flights_sample"),
+        Assert.assertEquals(Collections.singletonList("opensearch_dashboards_sample_data_flights"),
                 com.google.common.collect.Lists.newArrayList(schema.getVertexSchemas("Flight").iterator().next().getIndexPartitions().get().getIndices()));
     }
 
@@ -45,7 +45,9 @@ public class EventMappingsSchemaTest {
         Assert.assertEquals("AvgTicketPrice", com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.fieldOf(price));
         Assert.assertEquals("AvgTicketPrice", price.getIndexingSchema(
                 com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.IndexingSchema.Type.exact).get().getName());
-        Assert.assertEquals("Carrier", com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.fieldOf(flight.getProperty("Carrier").get()));
+        // the reshaped Flights ontology's names, each read from its field in the sample
+        Assert.assertEquals("FlightDelayType", com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.fieldOf(flight.getProperty("delayType").get()));
+        Assert.assertEquals("dayOfWeek", com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema.fieldOf(flight.getProperty("dayOfWeek").get()));
     }
 
     @Test
@@ -62,7 +64,8 @@ public class EventMappingsSchemaTest {
         Assert.assertEquals(Collections.singletonList("OriginAirportID"), com.google.common.collect.Lists.newArrayList(out.getEndB().get().getIdFields()));
         Assert.assertEquals("Airport", out.getEndB().get().getLabel().get());
         Assert.assertFalse("stored once: no direction field", out.getDirectionSchema().isPresent());
-        Assert.assertEquals(2, Iterables.size(out.getEndB().get().getRedundantProperties()));
+        // name, city, country, region and location of the airport, from the Origin* fields
+        Assert.assertEquals(5, Iterables.size(out.getEndB().get().getRedundantProperties()));
     }
 
     @Test

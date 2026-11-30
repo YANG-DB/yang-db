@@ -11,7 +11,7 @@ with what the engine returns: entity ids per type and distinct relationship ids.
 Exits non-zero if any query or cursor check does not pass (known or not). Python 3 standard library only.
 """
 import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import load_tutorial
 from load_tutorial import http
@@ -311,33 +311,23 @@ EVENT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
 
 
 def event_index_check(fuse, os_url):
-    """ROADMAP F21.2-F21.3: query an existing event index as a graph, unchanged. The 200 fixture flights are indexed as
-    they ship (one document per flight, airports inline, no type / entityA / entityB / direction), then the
-    FlightEvents ontology and its index provider (examples/flights/event: Event, Derived and Field mappings) are
-    registered and queried with Cypher. Expected numbers come from the fixture. Returns the number of failed checks."""
+    """ROADMAP F21.2-F21.5: query an existing event index as a graph, unchanged. The 200 fixture flights are indexed as
+    they ship, under the sample's own index name and field types (one document per flight, airports inline, no
+    type / entityA / entityB / direction; examples/flights/load_flights.py --in-place), then the FlightEvents
+    ontology and its index provider (examples/flights/event: Event, Derived and Field mappings) are registered and
+    queried with Cypher. Expected numbers come from the fixture. Returns the number of failed checks."""
     import collections
-    print("\nExisting event index as a graph: FlightEvents over flights_sample (F21.2-F21.3)")
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "flights"))
+    import load_flights
+    index = load_flights.SAMPLE_INDEX
+    print(f"\nExisting event index as a graph: FlightEvents over {index} (F21.2-F21.5)")
     docs = [json.loads(line) for line in open(FLIGHTS_FIXTURE) if line.strip()]
-    keyword = {f: {"type": "keyword"} for f in ["FlightNum", "Carrier", "OriginAirportID", "DestAirportID", "OriginCityName",
-                                                  "DestCityName", "OriginCountry", "DestCountry", "OriginWeather", "DestWeather"]}
     failed = 0
     try:
-        try:
-            http("DELETE", f"{os_url}/flights_sample")
-        except urllib.error.HTTPError:
-            pass
-        http("PUT", f"{os_url}/flights_sample", {"mappings": {"properties": keyword}})
         # no _id: OpenSearch generates them, so every id below comes from the mapping's idField (FlightNum)
-        bulk = "".join(json.dumps({"index": {"_index": "flights_sample"}}) + "\n" + json.dumps(d) + "\n" for d in docs)
-        r = http("POST", f"{os_url}/_bulk?refresh=true", bulk.encode())
-        ok = not r.get("errors")
-        print(f"  {'ok  ' if ok else 'FAIL'}  indexed {len(docs)} flight documents, unchanged")
-        failed += not ok
-        http("POST", f"{fuse}/catalog/ontology", json.load(open(os.path.join(EVENT_DIR, "FlightEvents.json"))))
-        http("POST", f"{fuse}/catalog/indexProvider", json.load(open(os.path.join(EVENT_DIR, "FlightEvents-indexProvider.json"))))
-        http("GET", f"{fuse}/load/ontology/FlightEvents/init")
-        count = http("GET", f"{os_url}/flights_sample/_count")["count"]
-        ok = count == len(docs)
+        problems = load_flights.load_in_place(fuse, os_url, docs, reset=True)
+        count = http("GET", f"{os_url}/{index}/_count")["count"]
+        ok = not problems and count == len(docs)
         print(f"  {'ok  ' if ok else 'FAIL'}  registered FlightEvents and its index provider, init left the index alone ({count} docs)")
         failed += not ok
     except Exception as e:  # noqa: BLE001
@@ -349,7 +339,7 @@ def event_index_check(fuse, os_url):
     hub, hub_flights = collections.Counter(d["OriginAirportID"] for d in docs).most_common(1)[0]
     checks = [
         ("Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", len(docs)),
-        (f"Match (f:Flight {{Carrier: '{carrier}'}})-[d:DepartsFrom]->(a:Airport) return *", carrier_flights),
+        (f"Match (f:Flight)-[o:OperatedBy]->(c:Carrier {{id: '{carrier}'}}) return *", carrier_flights),
         (f"Match (f:Flight)-[d:DepartsFrom]->(a:Airport {{id: '{hub}'}}) return *", hub_flights),
     ]
     def diagnose(r):
@@ -391,7 +381,7 @@ def event_index_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {label}={want}")
         if not ok:
             diagnose(r)
-    # ids from idField and renamed properties ("fields": price -> AvgTicketPrice)
+    # ids from idField and renamed properties ("fields": price -> AvgTicketPrice, as in the reshaped Flights)
     one = docs[0]
     r = run(fuse, f"Match (f:Flight {{id: '{one['FlightNum']}'}})-[d:DepartsFrom]->(a:Airport) return *", ontology="FlightEvents")
     ids = {}
@@ -425,6 +415,58 @@ def event_index_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {want}")
         if not ok or "{id:" in query.replace(" ", ""):
             diagnose(r) if not ok else _print_plan(fuse, r)
+    return failed
+
+
+def _rows(r):
+    """the rows of a query as comparable values: each row is its entities (tag, type, id) and its relationships
+    (tag, type, ends); relationship ids differ between layouts (a document of its own, or the flight's document)"""
+    try:
+        assignments = r["raw"]["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"].get("assignments") or []
+    except (KeyError, IndexError, TypeError):
+        return None
+    rows = Counter()
+    for a in assignments:
+        ents = sorted((",".join(sorted(e.get("eTag") or [])), e["eType"], str(e.get("id") or e.get("eID"))) for e in a.get("entities", []))
+        rels = sorted((r_["rTag"], r_["rType"], str(r_["eID1"]), str(r_["eID2"])) for r_ in a.get("relationships", []))
+        rows[(tuple(ents), tuple(rels))] += 1
+    return rows
+
+
+def flights_compare_check(fuse):
+    """ROADMAP F21.5: the same queries on the flights reshaped into YANG-DB's layout (Flights, flights_check) and on
+    the sample index as it is (FlightEvents, event_index_check), loaded from the same 200 flights, return the same
+    rows. The two ontologies share their names; only Route (computed by the reshaping loader) is missing in place.
+    Returns the number of failed checks."""
+    print("\nIn place against reshaped: the same Cypher on FlightEvents and on Flights (F21.5)")
+    docs = [json.loads(line) for line in open(FLIGHTS_FIXTURE) if line.strip()]
+    carrier = sorted({d["Carrier"] for d in docs})[0]
+    hub = sorted({d["OriginAirportID"] for d in docs}, key=lambda a: (-sum(d["OriginAirportID"] == a for d in docs), a))[0]
+    country = Counter(d["OriginCountry"] for d in docs).most_common(1)[0][0]
+    delayed_country = Counter(d["OriginCountry"] for d in docs if d["FlightDelayMin"] > 60).most_common(1)[0][0]
+    queries = [   # the Flights page's queries (data.js), except the Route one, and patterns that start elsewhere
+        "Match (c:Carrier) return *",
+        f"Match (a:Airport {{country: '{country}'}}) return *",
+        f"Match (f:Flight)-[d:DepartsFrom]->(a:Airport {{id: '{hub}'}}) return *",
+        "Match (f:Flight {cancelled: 'true'})-[o:OperatedBy]->(c:Carrier) return *",
+        "Match (f:Flight {delayType: 'Weather Delay'})-[d:DepartsFrom]->(a:Airport) return *",
+        f"Match (o:Airport {{id: '{hub}'}})<-[d:DepartsFrom]-(f:Flight)-[x:ArrivesAt]->(t:Airport) return *",
+        f"Match (f:Flight)-[o:OperatedBy]->(c:Carrier), (f:Flight)-[d:DepartsFrom]->(a:Airport {{country: '{delayed_country}'}}) where f.delayMin > 60 return *",
+        "Match (f:Flight)-[o:OperatedBy]->(c:Carrier) where f.delayMin > 120 return *",
+        f"Match (f:Flight)-[o:OperatedBy]->(c:Carrier {{id: '{carrier}'}}) return *",
+        "Match (f:Flight {originWeather: 'Rain'})-[x:ArrivesAt]->(a:Airport) where f.price > 600 return *",
+        f"Match (a:Airport {{id: '{hub}'}})<-[x:ArrivesAt]-(f:Flight)-[o:OperatedBy]->(c:Carrier) return *",
+    ]
+    failed = 0
+    for query in queries:
+        reshaped, in_place = run(fuse, query, ontology="Flights"), run(fuse, query, ontology="FlightEvents")
+        a, b = _rows(reshaped), _rows(in_place)
+        ok = not reshaped.get("error") and not in_place.get("error") and a is not None and a == b and sum(a.values()) > 0
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        rows: reshaped {reshaped.get('error') or sum((a or {}).values())}, "
+              f"in place {in_place.get('error') or sum((b or {}).values())}{'' if ok else ', different rows'}")
+        if not ok and a is not None and b is not None:
+            print(f"        only reshaped: {list((a - b).items())[:2]}\n        only in place: {list((b - a).items())[:2]}")
     return failed
 
 
@@ -709,6 +751,7 @@ def main(argv=None):
     failed += projection_check(a.fuse, a.opensearch)
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
+    failed += flights_compare_check(a.fuse)
     failed += otel_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
