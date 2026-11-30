@@ -602,18 +602,35 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         stages and resumes them *(large)*
   - [ ] F31.3 Planner choice between in-memory and staged execution, from estimated frontier sizes *(medium)*
   - [ ] F31.4 Shortcut relationships precomputed by transforms, used by the planner when they exist *(medium)*
-- [ ] F32 **Mapping assistant for existing indices**: make "query my index as a graph" a guided job instead of
-      hand-written JSON. Point it at the indices that make up the schema (names or patterns, any number); it suggests
-      one ontology and index provider across them, checks them against the data before anything is registered, and
-      says what to change. It builds on F21's mapping kinds and takes in
-      F20 (inferring a draft) and the guide that was F21.7.
-      - **Why:** F21 works today, but only for someone who knows the mapping kinds, picks the right id and target
-        fields, and finds out about mistakes from empty results. The flights and traces mappings were written by
-        hand and needed several rounds to get right; the assistant should get there for a user in one go.
+- [ ] F32 **Mapping assistant**: make "query my indices as a graph" a guided job instead of hand-written JSON, for
+      any data in OpenSearch. Point it at the indices that make up the schema (names or patterns, any number); it
+      recognises how each one is laid out, suggests one ontology and index provider across them, checks them against
+      the data before anything is registered, and says what to change. It takes in F20 (inferring a draft) and the
+      guide that was F21.7.
+      - **Why:** every mapping so far was written by hand: Dragons, flights and traces each needed several rounds, and
+        a mistake shows up as an empty result. The assistant should get a user there in one go, whatever their data
+        looks like.
+      - **Every layout the engine reads,** recognised from the mappings and sampled documents, and mixed freely in one
+        schema:
+        - **YANG-DB's own layout:** entity indices with a `type` field, relationship documents with `entityA` /
+          `entityB` / `direction`, redundant fields, time partitions (`idx_fire_500`, `idx_fire_1000`, …), nested
+          entities. Recognising it rebuilds an index provider for data that was loaded by YANG-DB (Dragons).
+        - **Event indices** (F21): one document per event, with what it connects inline (flights, spans, logs).
+        - **Normalized indices:** one index per kind of thing, pointing at each other by key fields (orders →
+          customers, tickets → users).
+        - **Nested objects and arrays** inside documents: entities stored as nested fields, and relationships to every
+          value of an array field.
+      - **Reference examples,** each a golden test (F32.6) and a worked case in the guide:
+        - **Dragons** (`docker/e2e/load_tutorial.py`): YANG-DB's layout, with time-partitioned relationships, a nested
+          entity and redundant fields;
+        - **Flights** (`examples/flights`): one event index, with derived airports and carriers and renamed fields;
+        - **OpenTelemetry** (`examples/otel`): spans keyed by `spanId`, a relationship from a span to its parent in
+          the same index, derived services and traces; with the service map and logs, a schema across indices.
       - **Several indices, one schema:** the graph usually spans indices (spans, the service map and logs share
         `traceId` and `serviceName`; orders point at a customers index). The selection is a list of indices and
         patterns (`otel-v1-apm-span-*`, `logs-*`), and the suggestions cover the links between them.
-      - **Suggestions** (each with a confidence and the reason, from each index's mapping and a sample of documents):
+      - **Suggestions** (each with a confidence and the reason, from each index's mapping and a sample of documents),
+        for example:
         - an `Event` entity per index or pattern, with `idField` the keyword field whose values are unique (`spanId`,
           `FlightNum`);
         - `Derived` entities from keyword fields with repeating values that look like keys (`serviceName`,
@@ -650,9 +667,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
   - [ ] F32.4 CLI (`tools/map_index.py`: suggest, edit, validate, register) and a "Map your index" page on the site
         *(medium)*
   - [ ] F32.5 Docs: "Map your existing indices", built around the assistant (was F21.7) *(small)*
-  - [ ] F32.6 Golden tests: on the flights and OTel samples, suggest + validate reproduces the hand-written mappings
-        in `examples/flights/event` and `examples/otel`; a multi-index case (spans + logs + service map from the
-        Dashboards observability sample) finds the links between them; and the checks catch seeded mistakes (a text-typed id, a
+  - [ ] F32.6 Golden tests on the reference examples: suggest + validate reproduces the hand-written mappings of
+        Dragons (its index provider, from the loaded indices), flights (`examples/flights/event`) and OTel
+        (`examples/otel`); a multi-index case (spans + logs + service map from the Dashboards observability sample)
+        finds the links between them; and the checks catch seeded mistakes (a text-typed id, a
         non-unique `idField`, a wrong target field) *(small–medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
