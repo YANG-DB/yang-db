@@ -31,6 +31,7 @@ import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -84,9 +85,11 @@ public class OntologySchemas {
 
     private Entry entry(String name) {
         Ontology ontology = ontology(name);
+        Optional<IndexProvider> registered = indexProviderFactory.get(name);
         Entry entry = cache.get(name);
-        if (entry == null || entry.ontology != ontology) {
-            entry = new Entry(ontology, indexProviderFactory.get(name).orElseGet(() -> IndexProvider.Builder.generate(ontology)));
+        // rebuilt when the ontology is registered again, or an index provider is registered for it (F21)
+        if (entry == null || entry.ontology != ontology || (registered.isPresent() && entry.indexProvider != registered.get())) {
+            entry = new Entry(ontology, registered.orElseGet(() -> IndexProvider.Builder.generate(ontology)));
             cache.put(name, entry);
         }
         return entry;

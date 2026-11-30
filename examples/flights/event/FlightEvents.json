@@ -1,0 +1,156 @@
+{
+  "ont": "FlightEvents",
+  "entityTypes": [
+    {
+      "eType": "Flight",
+      "name": "Flight",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "FlightNum",
+        "Carrier",
+        "AvgTicketPrice",
+        "FlightDelayMin",
+        "OriginWeather",
+        "DestWeather",
+        "DistanceKilometers",
+        "timestamp"
+      ]
+    },
+    {
+      "eType": "Airport",
+      "name": "Airport",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "city",
+        "country"
+      ]
+    },
+    {
+      "eType": "Carrier",
+      "name": "Carrier",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "DepartsFrom",
+      "name": "DepartsFrom",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Flight",
+          "eTypeB": "Airport"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "ArrivesAt",
+      "name": "ArrivesAt",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Flight",
+          "eTypeB": "Airport"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "OperatedBy",
+      "name": "OperatedBy",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Flight",
+          "eTypeB": "Carrier"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    }
+  ],
+  "properties": [
+    {
+      "pType": "FlightNum",
+      "name": "FlightNum",
+      "type": "string"
+    },
+    {
+      "pType": "Carrier",
+      "name": "Carrier",
+      "type": "string"
+    },
+    {
+      "pType": "AvgTicketPrice",
+      "name": "AvgTicketPrice",
+      "type": "float"
+    },
+    {
+      "pType": "FlightDelayMin",
+      "name": "FlightDelayMin",
+      "type": "int"
+    },
+    {
+      "pType": "OriginWeather",
+      "name": "OriginWeather",
+      "type": "string"
+    },
+    {
+      "pType": "DestWeather",
+      "name": "DestWeather",
+      "type": "string"
+    },
+    {
+      "pType": "DistanceKilometers",
+      "name": "DistanceKilometers",
+      "type": "float"
+    },
+    {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+    },
+    {
+      "pType": "city",
+      "name": "city",
+      "type": "string"
+    },
+    {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+    },
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    }
+  ]
+}

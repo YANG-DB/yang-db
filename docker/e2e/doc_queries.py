@@ -290,6 +290,59 @@ def flights_check(fuse, os_url):
     return failed
 
 
+EVENT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "flights", "event")
+
+
+def event_index_check(fuse, os_url):
+    """ROADMAP F21.2-F21.3: query an existing event index as a graph, unchanged. The 200 fixture flights are indexed as
+    they ship (one document per flight, airports inline, no type / entityA / entityB / direction), then the
+    FlightEvents ontology and its index provider (examples/flights/event: Event, Derived and Field mappings) are
+    registered and queried with Cypher. Expected numbers come from the fixture. Returns the number of failed checks."""
+    import collections
+    print("\nExisting event index as a graph: FlightEvents over flights_sample (F21.2-F21.3)")
+    docs = [json.loads(line) for line in open(FLIGHTS_FIXTURE) if line.strip()]
+    keyword = {f: {"type": "keyword"} for f in ["FlightNum", "Carrier", "OriginAirportID", "DestAirportID", "OriginCityName",
+                                                  "DestCityName", "OriginCountry", "DestCountry", "OriginWeather", "DestWeather"]}
+    failed = 0
+    try:
+        try:
+            http("DELETE", f"{os_url}/flights_sample")
+        except urllib.error.HTTPError:
+            pass
+        http("PUT", f"{os_url}/flights_sample", {"mappings": {"properties": keyword}})
+        bulk = "".join(json.dumps({"index": {"_index": "flights_sample", "_id": d["FlightNum"]}}) + "\n" + json.dumps(d) + "\n" for d in docs)
+        r = http("POST", f"{os_url}/_bulk?refresh=true", bulk.encode())
+        ok = not r.get("errors")
+        print(f"  {'ok  ' if ok else 'FAIL'}  indexed {len(docs)} flight documents, unchanged")
+        failed += not ok
+        http("POST", f"{fuse}/catalog/ontology", json.load(open(os.path.join(EVENT_DIR, "FlightEvents.json"))))
+        http("POST", f"{fuse}/catalog/indexProvider", json.load(open(os.path.join(EVENT_DIR, "FlightEvents-indexProvider.json"))))
+        http("GET", f"{fuse}/load/ontology/FlightEvents/init")
+        count = http("GET", f"{os_url}/flights_sample/_count")["count"]
+        ok = count == len(docs)
+        print(f"  {'ok  ' if ok else 'FAIL'}  registered FlightEvents and its index provider, init left the index alone ({count} docs)")
+        failed += not ok
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  setup: {type(e).__name__}: {str(e)[:300]}")
+        return failed + 1
+
+    carriers = collections.Counter(d["Carrier"] for d in docs)
+    carrier, carrier_flights = carriers.most_common(1)[0]
+    hub, hub_flights = collections.Counter(d["OriginAirportID"] for d in docs).most_common(1)[0]
+    checks = [
+        ("Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", len(docs)),
+        (f"Match (f:Flight {{Carrier: '{carrier}'}})-[d:DepartsFrom]->(a:Airport) return *", carrier_flights),
+        (f"Match (f:Flight)-[d:DepartsFrom]->(a:Airport {{id: '{hub}'}}) return *", hub_flights),
+    ]
+    for query, want in checks:
+        r = run(fuse, query, ontology="FlightEvents")
+        got = r.get("error") or r["rels"]
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {want}")
+    return failed
+
+
 def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology="Dragons"):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
@@ -466,6 +519,7 @@ def main(argv=None):
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
     failed += projection_check(a.fuse, a.opensearch)
     failed += flights_check(a.fuse, a.opensearch)
+    failed += event_index_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

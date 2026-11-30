@@ -22,6 +22,7 @@ package com.yangdb.fuse.executor.opensearch;
 
 import com.google.inject.Inject;
 import com.yangdb.fuse.executor.ontology.schema.OntologyIndexGenerator;
+import com.yangdb.fuse.executor.ontology.schema.EventMappings;
 import com.yangdb.fuse.executor.ontology.schema.RawSchema;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.ontology.*;
@@ -175,6 +176,9 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
                     .getPartition();
 
             Relation relation = indexProvider.getRelation(r.getName()).get();
+            if (EventMappings.isExisting(relation)) {
+                return; // stored in an index that already exists (F21): no template
+            }
             MappingIndexType type = MappingIndexType.valueOf(mapping.toUpperCase());
             switch (type) {
                 case NESTED:
@@ -346,6 +350,9 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
                             .getPartition();
 
                     Entity entity = indexProvider.getEntity(e.getName()).get();
+                    if (EventMappings.isExisting(entity)) {
+                        return; // an existing index, or no documents at all (F21): no template
+                    }
                     try {
                         MappingIndexType type = MappingIndexType.valueOf(mapping.toUpperCase());
                         switch (type) {
