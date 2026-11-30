@@ -108,6 +108,18 @@ h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--
 .hero-caption .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);flex:none;animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.35}}
 @media (max-width:640px){.hero-caption{left:16px;right:16px;transform:none;white-space:normal;justify-content:center;bottom:16px;font-size:11px}}
+/* hero: the example pages */
+.ex-links{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px;max-width:620px}
+.ex-card{pointer-events:auto;display:grid;grid-template-columns:118px 1fr;align-items:stretch;border-radius:12px;overflow:hidden;border:1px solid var(--border-2);background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);box-shadow:var(--shadow);transition:transform .2s,border-color .2s,box-shadow .2s}
+.ex-card:hover{text-decoration:none;transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 34px var(--glow)}
+.ex-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ex-card img{display:block;width:118px;height:100%;min-height:78px;object-fit:cover;background:#0b0f17;border-right:1px solid var(--border);transition:transform .4s}
+.ex-card:hover img{transform:scale(1.06)}
+.ex-card .t{padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.ex-card .k{font:600 10px/1 "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.ex-card b{font-size:15px;margin-top:3px}
+.ex-card small{font-size:12px;color:var(--text-2);line-height:1.35}
+@media (max-width:560px){.ex-links{grid-template-columns:1fr}}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;font-size:13px;color:var(--text-3)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -374,6 +386,16 @@ footer a{color:var(--text-2)}
           Run it in a minute
         </a>
         <a class="btn btn-ghost" href="#explorer">Explore a query</a>
+      </div>
+      <div class="ex-links" aria-label="Interactive examples">
+        <a class="ex-card" href="examples/dragons/index.html">
+          <img src="examples/assets/dragons-preview.jpg" width="720" height="405" alt="The Dragons ontology drawn as a graph: Person, Dragon, Horse, Guild, Kingdom and Profession, joined by Own, Know, Fire and other relationships" loading="eager">
+          <span class="t"><span class="k">Interactive example</span><b>Dragons →</b><small>Schema, indices, live Cypher, projection</small></span>
+        </a>
+        <a class="ex-card" href="examples/flights/index.html">
+          <img src="examples/assets/flights-preview.jpg" width="720" height="406" alt="A query result graph: flights from Sydney Kingsford Smith to the airports they land at" loading="eager">
+          <span class="t"><span class="k">Interactive example</span><b>Flights →</b><small>OpenSearch's sample flights as a graph</small></span>
+        </a>
       </div>
       <div class="legend" aria-label="Legend for the animated graph">
         <span><i style="background:var(--person)"></i>Person</span>
