@@ -1,0 +1,244 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  YANG-DB graph engine on ECS Fargate next to an existing Amazon OpenSearch Service domain (VPC access).
+  The engine talks plain HTTP to a SigV4 signing sidecar, which signs with the task role and forwards to the domain.
+  An internal Application Load Balancer fronts it. See docs/deploy/aws.md.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The VPC of the OpenSearch domain.
+  PrivateSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: At least two private subnets in different Availability Zones, with a route to the domain and to ECR (NAT or VPC endpoints).
+  DomainArn:
+    Type: String
+    Description: "The domain's ARN, e.g. arn:aws:es:eu-west-1:123456789012:domain/my-domain"
+  DomainEndpoint:
+    Type: String
+    Description: "The domain's VPC endpoint host name, without https://, e.g. vpc-my-domain-abc123.eu-west-1.es.amazonaws.com"
+  DomainSecurityGroupId:
+    Type: String
+    Default: ""
+    Description: Optional. The domain's security group; when set, the stack allows HTTPS from the engine to it.
+  EngineImage:
+    Type: String
+    Description: The engine image built with docs/deploy/aws/Dockerfile and pushed to ECR.
+  SigV4ProxyImage:
+    Type: String
+    Default: public.ecr.aws/aws-observability/aws-sigv4-proxy:latest
+    Description: The signing sidecar (github.com/awslabs/aws-sigv4-proxy). Pin a version for production.
+  AllowedCidr:
+    Type: String
+    Default: 10.0.0.0/8
+    Description: Who may call the engine's API through the internal load balancer. The API has no authentication of its own.
+  TaskCpu:
+    Type: String
+    Default: "1024"
+  TaskMemory:
+    Type: String
+    Default: "4096"
+    Description: MiB. Keep the image's --heapSize at about three quarters of this.
+  DesiredCount:
+    Type: Number
+    Default: 1
+    Description: Engine tasks. More than one relies on the load balancer's sticky sessions, since a query's cursor lives in the task that created it.
+
+Conditions:
+  OpenDomainSecurityGroup: !Not [!Equals [!Ref DomainSecurityGroupId, ""]]
+
+Resources:
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /yangdb/${AWS::StackName}
+      RetentionInDays: 30
+
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  # The identity the sidecar signs with. IAM only lets it reach the domain over HTTP; which indices it may read or
+  # write is set by fine-grained access control (docs/deploy/aws/fgac-role.json), mapped to this role's ARN.
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: opensearch-http
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - es:ESHttpGet
+                  - es:ESHttpHead
+                  - es:ESHttpPost
+                  - es:ESHttpPut
+                  - es:ESHttpDelete
+                Resource:
+                  - !Ref DomainArn
+                  - !Sub ${DomainArn}/*
+
+  LoadBalancerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: YANG-DB internal load balancer
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: !Ref AllowedCidr
+
+  EngineSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: YANG-DB engine tasks
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8888
+          ToPort: 8888
+          SourceSecurityGroupId: !Ref LoadBalancerSecurityGroup
+
+  DomainIngressFromEngine:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: OpenDomainSecurityGroup
+    Properties:
+      GroupId: !Ref DomainSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      SourceSecurityGroupId: !Ref EngineSecurityGroup
+      Description: YANG-DB engine to OpenSearch
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+
+  TaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub ${AWS::StackName}-yangdb
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: !Ref TaskCpu
+      Memory: !Ref TaskMemory
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      ContainerDefinitions:
+        - Name: sigv4-proxy
+          Image: !Ref SigV4ProxyImage
+          Essential: true
+          Command:
+            - --name
+            - es
+            - --region
+            - !Ref AWS::Region
+            - --host
+            - !Ref DomainEndpoint
+            - --port
+            - ":8080"
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: sigv4-proxy
+        - Name: yangdb
+          Image: !Ref EngineImage
+          Essential: true
+          DependsOn:
+            - ContainerName: sigv4-proxy
+              Condition: START
+          PortMappings:
+            - ContainerPort: 8888
+          HealthCheck:
+            Command: ["CMD-SHELL", "curl -fs http://localhost:8888/fuse/health || exit 1"]
+            Interval: 30
+            Timeout: 5
+            Retries: 3
+            StartPeriod: 120
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: yangdb
+
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internal
+      Subnets: !Ref PrivateSubnetIds
+      SecurityGroups: [!Ref LoadBalancerSecurityGroup]
+      LoadBalancerAttributes:
+        - Key: idle_timeout.timeout_seconds
+          Value: "300"
+
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref VpcId
+      TargetType: ip
+      Protocol: HTTP
+      Port: 8888
+      HealthCheckPath: /fuse/health
+      HealthCheckIntervalSeconds: 30
+      TargetGroupAttributes:
+        - Key: stickiness.enabled
+          Value: "true"
+        - Key: stickiness.type
+          Value: lb_cookie
+        - Key: stickiness.lb_cookie.duration_seconds
+          Value: "3600"
+
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref TargetGroup
+
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: Listener
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      DesiredCount: !Ref DesiredCount
+      TaskDefinition: !Ref TaskDefinition
+      HealthCheckGracePeriodSeconds: 180
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Ref PrivateSubnetIds
+          SecurityGroups: [!Ref EngineSecurityGroup]
+      LoadBalancers:
+        - ContainerName: yangdb
+          ContainerPort: 8888
+          TargetGroupArn: !Ref TargetGroup
+
+Outputs:
+  ApiUrl:
+    Description: The engine's API, inside the VPC.
+    Value: !Sub http://${LoadBalancer.DNSName}/fuse
+  TaskRoleArn:
+    Description: Map this ARN to the fine-grained access control role (backend role), and allow it in the domain's access policy.
+    Value: !GetAtt TaskRole.Arn

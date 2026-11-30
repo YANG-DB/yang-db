@@ -1,0 +1,24 @@
+{
+  "cluster_permissions": [
+    "cluster_composite_ops",
+    "cluster:monitor/state",
+    "indices:admin/template/get",
+    "indices:admin/template/put",
+    "indices:admin/template/delete"
+  ],
+  "index_permissions": [
+    {
+      "index_patterns": ["your-index-pattern-*"],
+      "allowed_actions": [
+        "read",
+        "indices:admin/get",
+        "indices:admin/mappings/get",
+        "indices:monitor/settings/get"
+      ]
+    },
+    {
+      "index_patterns": [".idgenerator", "fuse_system*", "projection*"],
+      "allowed_actions": ["indices_all"]
+    }
+  ]
+}

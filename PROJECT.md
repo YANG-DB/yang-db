@@ -141,6 +141,7 @@ architecture. How the modules work together, and the path of a query through the
 - Older component notes: [Architecture](docs/info/components/architecture.md) · [Ontology](docs/info/components/ontology.md) ·
   [Query language](docs/info/components/query_language.md) · [Execution planner](docs/info/components/execution_planner.md)
 - [REST API](docs/info/api.md)
+- **[Run on Amazon OpenSearch Service](docs/deploy/aws.md)**: a graph layer next to an existing domain (ECS, SigV4 sidecar, CloudFormation)
 - **[Long-running queries](docs/tutorial/sample/dragons/long-running-queries.md)**: run once, keep the results in OpenSearch, page and aggregate them
 - **[Releases and compatibility](https://yang-db.github.io/yang-db/releases.html)**: OpenSearch, Java, Docker images and features by release
 - **[Benchmark](docs/benchmark.md)**: latency and OpenSearch work per query, compared across releases and OpenSearch versions

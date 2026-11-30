@@ -576,6 +576,14 @@ in any Dashboards, including Amazon OpenSearch Service.
   - **The Playground's security audit logs:** visitor IP addresses, and not loadable elsewhere.
   - **The VPC flow and CloudTrail integration samples:** 22 and 50 documents, too small.
 
+**AWS readiness** (blueprint: [docs/deploy/aws.md](../deploy/aws.md), 2026-11-30). The engine can run next to an
+existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 signing sidecar. To call it supported:
+- [ ] F1: SigV4 and API authentication in the engine (the sidecar and a gateway stand in until then)
+- [ ] F22.3: aggregates over saved results for any ontology (HTTP 500 outside Dragons today)
+- [ ] Smoke test of the blueprint against a real domain (3.x and 2.19), and the resulting permission list folded
+      back into `docs/deploy/aws/fgac-role.json`
+- [ ] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image
+
 **Suggested order:** F1, F3 and F15 (small, unblock real users); then F2 and F16 (the clearest positioning: graph and
 vector search over the OpenSearch data you already have); then F4; then the write path (F6–F10).
 
