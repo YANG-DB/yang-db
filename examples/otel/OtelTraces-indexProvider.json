@@ -1,0 +1,77 @@
+{
+  "ontology": "OtelTraces",
+  "entities": [
+    {
+      "type": "Span",
+      "partition": "static",
+      "mapping": "Event",
+      "idField": "spanId",
+      "props": {
+        "values": [
+          "otel_spans"
+        ]
+      }
+    },
+    {
+      "type": "Service",
+      "partition": "static",
+      "mapping": "Derived",
+      "props": {
+        "values": []
+      }
+    },
+    {
+      "type": "Trace",
+      "partition": "static",
+      "mapping": "Derived",
+      "props": {
+        "values": []
+      }
+    }
+  ],
+  "relations": [
+    {
+      "type": "ChildOf",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "parentSpanId",
+      "props": {
+        "values": [
+          "otel_spans"
+        ]
+      }
+    },
+    {
+      "type": "Of",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "serviceName",
+      "props": {
+        "values": [
+          "otel_spans"
+        ]
+      }
+    },
+    {
+      "type": "In",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "traceId",
+      "props": {
+        "values": [
+          "otel_spans"
+        ]
+      },
+      "redundant": [
+        {
+          "side": [
+            "entityB"
+          ],
+          "name": "traceGroup",
+          "redundant_name": "traceGroup",
+          "type": "string"
+        }
+      ]
+    }
+  ]
+}
