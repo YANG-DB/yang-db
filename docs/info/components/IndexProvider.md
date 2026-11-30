@@ -261,3 +261,59 @@ The OpenSearch index provider offers the next possibilities to store Person / St
             id => ontology Name
              
  **For additional API - see swagger reference**
+
+## Existing indices: Event, Derived and Field (since 0.12.0)
+
+Everything above describes indices written by YANG-DB's own loaders, which carry a `type` field and duplicate each
+relationship as `entityA` / `entityB` / `direction` documents. Most indices people already have look different. A
+log, trace or flight index holds one document per event, with the things the event connects stored inline. Three
+mapping kinds let YANG-DB query such an index **as it is**, with no reindexing:
+
+| `mapping` | On | Meaning |
+|---|---|---|
+| `Event` | entity | One vertex per document of an existing index (`props.values`). The documents need no `type` field; `idField` names a field every document has. The vertex id is the document `_id`. |
+| `Derived` | entity | No documents of its own. It exists as the target of `Field` relationships: its id is read from their `targetIdField`, and its properties from their `entityB` redundant fields. |
+| `Field` | relation | Stored once, in the document of the pair's source entity (`eTypeA`), with the target's id in `targetIdField`. It can be followed from either end. |
+
+None of them writes templates or creates indices. `GET /fuse/load/ontology/{id}/init` leaves the index alone.
+
+Example: the OpenSearch Dashboards flight sample (one document per flight, airports inline), from
+[examples/flights/event](../../../examples/flights/event):
+
+```json
+{
+  "ontology": "FlightEvents",
+  "entities": [
+    {"type": "Flight", "partition": "static", "mapping": "Event", "idField": "FlightNum", "props": {"values": ["flights_sample"]}},
+    {"type": "Airport", "partition": "static", "mapping": "Derived", "props": {"values": []}},
+    {"type": "Carrier", "partition": "static", "mapping": "Derived", "props": {"values": []}}
+  ],
+  "relations": [
+    {"type": "DepartsFrom", "partition": "static", "mapping": "Field", "targetIdField": "OriginAirportID",
+     "props": {"values": ["flights_sample"]},
+     "redundant": [{"side": ["entityB"], "name": "city", "redundant_name": "OriginCityName", "type": "string"},
+                   {"side": ["entityB"], "name": "country", "redundant_name": "OriginCountry", "type": "string"}]},
+    {"type": "OperatedBy", "partition": "static", "mapping": "Field", "targetIdField": "Carrier", "props": {"values": ["flights_sample"]}}
+  ]
+}
+```
+
+Register it next to its ontology, then initialise and query:
+
+```
+POST /fuse/catalog/ontology        FlightEvents.json
+POST /fuse/catalog/indexProvider   FlightEvents-indexProvider.json
+GET  /fuse/load/ontology/FlightEvents/init
+GET  /fuse/query/cypher/run?ontology=FlightEvents&cypher=MATCH (f:Flight)-[:DepartsFrom]->(a:Airport {id:'AICM'}) RETURN *
+```
+
+`GET /fuse/catalog/indexProvider/{ontology}` shows the registered provider. Register it before the ontology is first
+initialised, loaded or queried.
+
+Current limits (ROADMAP F21):
+- **The starting point.** A pattern starts at an `Event` entity, never at a `Derived` one. The planner reaches airports
+  and carriers through flights, and a filter on them, such as `{id: 'AICM'}`, is applied there. Starting a pattern
+  at a `Derived` entity, through aggregations, is F21.4.
+- **Field names.** Property names are the index's field names; renaming them is not supported yet.
+- **Ids.** An `Event` vertex's id is the document `_id`, not `idField`.
+- **Read only.** The loaders don't write to these mappings.
