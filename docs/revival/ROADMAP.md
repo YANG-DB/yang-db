@@ -336,7 +336,7 @@ Follow-ups (open):
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F22` (and `S1`–`S2` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F30` (and `S1`–`S2` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -496,6 +496,57 @@ ideas below should give it up.
         - `type` is mapped as `text`;
         - date fields are stored inconsistently (`deathDate` as epoch-millis strings, `birthDate` formatted).
         *(small)*
+
+**Concepts worth thinking about** (added 2026-11-30, from a review of graph retrieval over search indices). Each is less
+settled than the items above: a direction to consider, with no plan yet. Where one overlaps an item above, it says how.
+- [ ] F23 **Relationships stored once**: keep a relationship as a field on one end (a list of neighbour ids, or an
+      event document as in F21) and answer the other direction with a `terms` query on that field's index, instead
+      of storing an `.out` and an `.in` copy.
+      - **Gains:** half the relationship documents and half the load work. It also removes a class of bugs the
+        doubling causes: edge-id collisions on load, and choosing the wrong end's redundant fields (Q23).
+      - **Cost:** the planner's statistics and the redundant-field pushdown assume both copies.
+      - **Relation to F21:** a `Field` relationship is already stored once. This item asks whether it should become
+        the default model. *(large)*
+- [ ] F24 **More kinds of path query**, beyond F2's variable length and single shortest path:
+      - k shortest paths;
+      - weighted shortest path, using an edge property as the cost;
+      - every simple path within a length range;
+      - a set of start nodes and a set of end nodes in one request.
+      A search from both ends at once keeps these affordable on graphs where the number of reachable nodes grows fast
+      with depth. *(medium–large, after F2)*
+- [ ] F25 **Ranked neighbourhoods**: order the nodes a traversal reaches by how strongly they connect to the start
+      nodes, not only list them.
+      - **Scoring options:**
+        - spreading activation: each hop multiplies the score by a decay and the edge's weight;
+        - personalized PageRank computed only over the subgraph the query reached.
+      - **Difference from F11:** F11 computes global scores in a batch job. This scoring runs per query, inside it.
+      - **Use:** the ranking step of GraphRAG, together with F16 and F17. *(medium)*
+- [ ] F26 **Traversal budgets**: per-request limits on nodes visited, frontier size, edges followed per node, and time,
+      so that a hop through a node with millions of edges fails fast with a clear error (or returns a truncated,
+      flagged result) instead of overloading the cluster.
+      - **Defaults:** set in configuration, can be lowered per request.
+      - **Relation to F5:** this is the safety net F5's indexes would make rarer. *(small–medium)*
+- [ ] F27 **A subgraph result format**: return the distinct nodes and edges a query matched (each edge with its ends,
+      type, properties and the hop it was reached at) instead of one row per assignment.
+      - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an
+        LLM.
+      - **Shape:** a new cursor type. *(small–medium)*
+- [ ] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
+      read-back and aggregate calls as tools.
+      - **Why it suits YANG-DB:** the ontology tells an agent which types, properties and relationships exist, so it
+        can write a correct query, which a schemaless store can't offer. Read-only first. *(small–medium)*
+- [ ] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
+      nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
+      this account").
+      - **How:** the reached ids become a filter on an ordinary search.
+      - **Relation to F18 and F22:** close to both, but applied to the traversal's frontier rather than to rows.
+        *(medium)*
+- [ ] F30 **Time-valid relationships and provenance**:
+      - **Validity:** relationships carry a validity interval (`validFrom` / `validTo`), and a query can ask for the
+        graph as of a date.
+      - **Provenance:** relationships keep a pointer to the source they were derived from (the event document, a
+        text passage), returned with results as evidence. Event indices (F21) have both naturally.
+      *(medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
