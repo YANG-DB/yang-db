@@ -11,9 +11,9 @@ editors, linters, and translators.
 
 The schema is tested against every V1 query in the repo's test fixtures, the examples in the docs and the
 OpenAPI file, and the engine's own serializer output
-([V1QuerySchemaTest](../../../fuse-model/src/test/java/com/yangdb/fuse/model/V1QuerySchemaTest.java)), so a change
+([V1QuerySchemaTest](https://github.com/YANG-DB/yang-db/blob/main/fuse-model/src/test/java/com/yangdb/fuse/model/V1QuerySchemaTest.java)), so a change
 to the query model that breaks the schema fails the build. The examples in rules.md run through the engine's
-checks in CI ([V1RulesTest](../../../fuse-dv/fuse-dv-asg/src/test/java/com/yangdb/fuse/asg/V1RulesTest.java)).
+checks in CI ([V1RulesTest](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-asg/src/test/java/com/yangdb/fuse/asg/V1RulesTest.java)).
 
 ## Using the schema
 

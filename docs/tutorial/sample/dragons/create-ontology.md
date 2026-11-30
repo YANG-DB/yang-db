@@ -81,7 +81,7 @@ entire picture simple and clear to unfamiliar people ...
       
 ### Ontology File
 This ontology is represented in YANG-DB using a json file which is present under the ontology folder
-([Dragons.json](../../../../distribution/resources/assembly/Dragons/ontology/Dragons.json))
+([Dragons.json](https://github.com/YANG-DB/yang-db/blob/main/distribution/resources/assembly/Dragons/ontology/Dragons.json))
 
 New ontologies can be added freely using the REST API: http://localhost:8888/swagger#/catalog/post_catalog_ontology 
 
@@ -105,7 +105,7 @@ OpenSearch index templates and actual indexes so that we can upload the graph da
 
 This part is done using the next REST API : http://localhost:8888/swagger#/init/get_load_ontology__id__init
 
-The full sequence on a fresh stack, which [docker/e2e/load_tutorial.py](../../../../docker/e2e/load_tutorial.py) runs
+The full sequence on a fresh stack, which [docker/e2e/load_tutorial.py](https://github.com/YANG-DB/yang-db/blob/main/docker/e2e/load_tutorial.py) runs
 for you (from the repository root):
 ```bash
 curl 'http://localhost:8888/fuse/idgen/init?names=Entity,Relation,Evalue,Rvalue,workerId'   # id generator, once

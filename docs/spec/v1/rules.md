@@ -5,7 +5,7 @@ wrong: its elements may not fit together, or may not fit the ontology. This page
 gives an example and what the engine answers.
 
 The examples use the Dragons ontology that ships with the distribution
-([Dragons.json](../../../distribution/resources/assembly/Dragons/ontology/Dragons.json)).
+([Dragons.json](https://github.com/YANG-DB/yang-db/blob/main/distribution/resources/assembly/Dragons/ontology/Dragons.json)).
 Each one also shows its one-line text form, the output of `POST /fuse/query/v1/print`.
 
 "`/run` answers" quotes the engine's reply to `POST /fuse/query/v1/run`, inside `data.errorDescription`. These

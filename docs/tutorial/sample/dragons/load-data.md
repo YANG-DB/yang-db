@@ -118,7 +118,7 @@ stored as two documents (`<id>.out` and `<id>.in`), so its index holds twice the
     - Own:          1,462   (OwnsDragon.csv + OwnsHorse.csv)
 
 To run the whole sequence (id generator init, ontology, indices, every CSV) and verify these counts in one step, use
-[docker/e2e/load_tutorial.py](../../../../docker/e2e/load_tutorial.py).
+[docker/e2e/load_tutorial.py](https://github.com/YANG-DB/yang-db/blob/main/docker/e2e/load_tutorial.py).
 
 ### What's Next
 For the most exciting part - in the next tutorial we will query the graph data using cypher query language

@@ -52,16 +52,16 @@ Arrows point from a module to what it depends on (compile scope, simplified). Th
 
 | Layer | Modules |
 |---|---|
-| L0, no in-repo dependencies | [`unipop-core`](../../../unipop-core/README.md), [`fuse-geojson`](../../../fuse-geojson/README.md), [`fuse-opensearch-client`](../../../fuse-opensearch-client/README.md), [`fuse-model`](../../../fuse-model/README.md) |
-| L1 | [`fuse-extension-api`](../../../fuse-extension-api/README.md) → model · [`fuse-test-framework`](../../../fuse-test/fuse-test-framework/README.md) → client, model · [`fuse-dv-stat`](../../../fuse-dv/fuse-dv-stat/README.md) → client |
-| L2 | [`fuse-core`](../../../fuse-core/README.md) → model, extension-api, geojson, client |
-| L3 | [`fuse-asg`](../../../fuse-asg/README.md) → model, core · [`fuse-dv-unipop`](../../../fuse-dv/fuse-dv-unipop/README.md) → geojson, unipop-core, model, core |
-| L4 | [`fuse-dv-core`](../../../fuse-dv/fuse-dv-core/README.md) → model, core, client, dv-unipop |
-| L5 | [`fuse-dv-asg`](../../../fuse-dv/fuse-dv-asg/README.md) → …, dv-core, asg · [`fuse-dv-gta`](../../../fuse-dv/fuse-dv-gta/README.md) → …, dv-core |
-| L6 | [`fuse-dv-epb`](../../../fuse-dv/fuse-dv-epb/README.md) → …, dv-asg, dv-core, dv-stat |
-| L7 | [`fuse-service`](../../../fuse-service/README.md) → asg, dv-asg, core, extension-api, dv-epb, dv-core, dv-gta |
-| L8 | [`extensions/graphql`](../../../extensions/graphql/README.md), `examples/dragons/ext` → service and below |
-| L9 | [`distribution`](../../../distribution/README.md) → everything (packaging only) |
+| L0, no in-repo dependencies | [`unipop-core`](https://github.com/YANG-DB/yang-db/blob/main/unipop-core/README.md), [`fuse-geojson`](https://github.com/YANG-DB/yang-db/blob/main/fuse-geojson/README.md), [`fuse-opensearch-client`](https://github.com/YANG-DB/yang-db/blob/main/fuse-opensearch-client/README.md), [`fuse-model`](https://github.com/YANG-DB/yang-db/blob/main/fuse-model/README.md) |
+| L1 | [`fuse-extension-api`](https://github.com/YANG-DB/yang-db/blob/main/fuse-extension-api/README.md) → model · [`fuse-test-framework`](https://github.com/YANG-DB/yang-db/blob/main/fuse-test/fuse-test-framework/README.md) → client, model · [`fuse-dv-stat`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-stat/README.md) → client |
+| L2 | [`fuse-core`](https://github.com/YANG-DB/yang-db/blob/main/fuse-core/README.md) → model, extension-api, geojson, client |
+| L3 | [`fuse-asg`](https://github.com/YANG-DB/yang-db/blob/main/fuse-asg/README.md) → model, core · [`fuse-dv-unipop`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-unipop/README.md) → geojson, unipop-core, model, core |
+| L4 | [`fuse-dv-core`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-core/README.md) → model, core, client, dv-unipop |
+| L5 | [`fuse-dv-asg`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-asg/README.md) → …, dv-core, asg · [`fuse-dv-gta`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-gta/README.md) → …, dv-core |
+| L6 | [`fuse-dv-epb`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-epb/README.md) → …, dv-asg, dv-core, dv-stat |
+| L7 | [`fuse-service`](https://github.com/YANG-DB/yang-db/blob/main/fuse-service/README.md) → asg, dv-asg, core, extension-api, dv-epb, dv-core, dv-gta |
+| L8 | [`extensions/graphql`](https://github.com/YANG-DB/yang-db/blob/main/extensions/graphql/README.md), `examples/dragons/ext` → service and below |
+| L9 | [`distribution`](https://github.com/YANG-DB/yang-db/blob/main/distribution/README.md) → everything (packaging only) |
 
 ## Build profiles
 
@@ -78,7 +78,7 @@ Naming any profile with `-P` turns the default one off, so build the distributio
 ## Foundations
 
 ### fuse-model: the shared vocabulary
-Module README: [fuse-model/README.md](../../../fuse-model/README.md)
+Module README: [fuse-model/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-model/README.md)
 
 Data classes only, no service logic. Every other module speaks in these types.
 
@@ -95,7 +95,7 @@ Data classes only, no service logic. Every other module speaks in these types.
 It also publishes a test-jar that many modules use in their tests.
 
 ### fuse-extension-api: the plugin contract
-Module README: [fuse-extension-api/README.md](../../../fuse-extension-api/README.md)
+Module README: [fuse-extension-api/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-extension-api/README.md)
 
 A deliberately small module (5 classes) that outside plugins compile against, so they don't depend on the server's
 internals.
@@ -108,7 +108,7 @@ internals.
 - `services/appRegistrars/AppRegistrar.java` and `dispatcher/urlSupplier/AppUrlSupplier.java` let extensions add routes.
 
 ### fuse-core: contracts and the query lifecycle
-Module README: [fuse-core/README.md](../../../fuse-core/README.md)
+Module README: [fuse-core/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-core/README.md)
 
 The "dispatcher" layer. It holds mostly interfaces and base classes that `fuse-dv-*` implements:
 
@@ -130,7 +130,7 @@ The "dispatcher" layer. It holds mostly interfaces and base classes that `fuse-d
 - **A Java REST client** for the service: `client/FuseClient`, `BaseFuseClient`.
 
 ### fuse-geojson
-Module README: [fuse-geojson/README.md](../../../fuse-geojson/README.md)
+Module README: [fuse-geojson/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-geojson/README.md)
 
 A vendored GeoJSON model (`org.geojson.*`) with Jackson serializers. Used for `geo_point` properties and geo
 predicates.
@@ -138,7 +138,7 @@ predicates.
 ## Query front end
 
 ### fuse-asg: text → ASG, rewrite, validation
-Module README: [fuse-asg/README.md](../../../fuse-asg/README.md)
+Module README: [fuse-asg/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-asg/README.md)
 
 - **Cypher** (`asg/translator/cypher/`): `AsgCypherModule` registers the `cypher` language; `AsgCypherTransformer`
   calls `CypherTranslator`. Parsing uses the openCypher **front-end 9.0** parser (Scala, `org.opencypher:front-end-9.0`).
@@ -151,7 +151,7 @@ Module README: [fuse-asg/README.md](../../../fuse-asg/README.md)
 - `asg/translator/BasicJsonQueryTransformerFactory`: looks a language name up in the `QueryLanguages` map.
 
 ### fuse-dv-asg: rewrites that need the physical schema
-Module README: [fuse-dv/fuse-dv-asg/README.md](../../../fuse-dv/fuse-dv-asg/README.md)
+Module README: [fuse-dv/fuse-dv-asg/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-asg/README.md)
 
 ASG strategies that depend on how a field is indexed, so they can't live in `fuse-asg`. For example,
 `ExactConstraintTransformationAsgStrategy` sends an equality on a `text` property to its exact-match `.keyword`
@@ -161,7 +161,7 @@ sub-field. It also holds **`M2AsgModule`**, the ASG module the shipped configura
 ## Planning and translation
 
 ### fuse-dv-epb: the cost-based planner
-Module README: [fuse-dv/fuse-dv-epb/README.md](../../../fuse-dv/fuse-dv-epb/README.md)
+Module README: [fuse-dv/fuse-dv-epb/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-epb/README.md)
 
 EPB, the Execution Plan Builder, turns an ASG into the cheapest **plan**: an ordered list of operations that says
 which entity to start from and which way to walk each relationship.
@@ -181,7 +181,7 @@ which entity to start from and which way to walk each relationship.
 - `epb/plan/validation/M1PlanValidator`, `pruners/*`, `selectors/*`.
 
 ### fuse-dv-gta: plan → Gremlin traversal
-Module README: [fuse-dv/fuse-dv-gta/README.md](../../../fuse-dv/fuse-dv-gta/README.md)
+Module README: [fuse-dv/fuse-dv-gta/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-gta/README.md)
 
 GTA turns a plan into a TinkerPop `GraphTraversal`, with one translation strategy per plan-operation type.
 
@@ -193,7 +193,7 @@ GTA turns a plan into a TinkerPop `GraphTraversal`, with one translation strateg
   `OptionalOpTranslationStrategy`, and `common/GoToEntityOpTranslationStrategy`.
 
 ### fuse-dv-stat: offline statistics
-Module README: [fuse-dv/fuse-dv-stat/README.md](../../../fuse-dv/fuse-dv-stat/README.md)
+Module README: [fuse-dv/fuse-dv-stat/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-stat/README.md)
 
 A standalone tool (`stat/StatCalculator`, with its own `main`). It computes histograms of field values (numeric,
 string, term, manual, dynamic and composite buckets) using OpenSearch aggregations, and writes them to a `stat`
@@ -203,7 +203,7 @@ instead, so it doesn't need this.
 ## Execution over OpenSearch
 
 ### fuse-dv-core: the engine's implementation
-Module README: [fuse-dv/fuse-dv-core/README.md](../../../fuse-dv/fuse-dv-core/README.md)
+Module README: [fuse-dv/fuse-dv-core/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-core/README.md)
 
 - **Drivers**: `core/driver/StandardQueryDriver` (runs the planner while creating a query resource),
   `StandardCursorDriver` (translates the plan into a traversal when a cursor is created) and `StandardPageDriver` (runs
@@ -236,7 +236,7 @@ Module README: [fuse-dv/fuse-dv-core/README.md](../../../fuse-dv/fuse-dv-core/RE
   `PersistantNodeStatusResource` keeps service-node heartbeats in `fuse_node_info`.
 
 ### fuse-dv-unipop: Gremlin steps → OpenSearch searches
-Module README: [fuse-dv/fuse-dv-unipop/README.md](../../../fuse-dv/fuse-dv-unipop/README.md)
+Module README: [fuse-dv/fuse-dv-unipop/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-unipop/README.md)
 
 The OpenSearch backend for `unipop-core`.
 - `unipop/structure/FuseUniGraph`: the graph the traversals run on.
@@ -256,14 +256,14 @@ The OpenSearch backend for `unipop-core`.
   steps with unipop steps.
 
 ### unipop-core
-Module README: [unipop-core/README.md](../../../unipop-core/README.md)
+Module README: [unipop-core/README.md](https://github.com/YANG-DB/yang-db/blob/main/unipop-core/README.md)
 
 A vendored fork of the Unipop library (`org.unipop.*`). It implements TinkerPop 3.2.5's `Graph` (`UniGraph`) by
 sending steps to pluggable controllers instead of an in-memory store. Its steps (`UniGraphStartStep`,
 `UniGraphVertexStep`, …) work in batches, so one OpenSearch search serves many traversers at once.
 
 ### fuse-opensearch-client: the REST bridge
-Module README: [fuse-opensearch-client/README.md](../../../fuse-opensearch-client/README.md)
+Module README: [fuse-opensearch-client/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-opensearch-client/README.md)
 
 OpenSearch 2.x removed the transport client. `opensearch/client/RestBridgeClient` keeps the old `Client` interface
 the engine was written against, and runs each action over HTTP with the REST high-level client: search, scroll, bulk,
@@ -273,7 +273,7 @@ index, get, templates and the rest. `ClientFactory.remote(hosts, httpPort, setti
 ## Runtime
 
 ### fuse-service: the REST server
-Module README: [fuse-service/README.md](../../../fuse-service/README.md)
+Module README: [fuse-service/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-service/README.md)
 
 - `services/FuseRunner` (`main`) loads the config, then starts `services/FuseApp`, a Jooby 1.x app on Netty under
   `/fuse`.
@@ -294,7 +294,7 @@ Module README: [fuse-service/README.md](../../../fuse-service/README.md)
 - `services/embedded/ElasticEmbeddedNode`: an in-process OpenSearch node, started when `opensearch.embedded = true`.
 
 ### extensions/graphql
-Module README: [extensions/graphql/README.md](../../../extensions/graphql/README.md)
+Module README: [extensions/graphql/README.md](https://github.com/YANG-DB/yang-db/blob/main/extensions/graphql/README.md)
 
 The first real plugin. `GraphQLExtension` (registered in `META-INF/services`) contributes:
 - `GraphQLModule`, which registers the `graphQL` language → `AsgGraphQLTransformer`
@@ -305,7 +305,7 @@ The first real plugin. `GraphQLExtension` (registered in `META-INF/services`) co
 It uses graphql-java 24.
 
 ### examples/dragons
-Module README: [examples/dragons/README.md](../../../examples/dragons/README.md)
+Module README: [examples/dragons/README.md](https://github.com/YANG-DB/yang-db/blob/main/examples/dragons/README.md)
 
 - **`ext`**: the Dragons sample domain's code. `DragonsModule` binds the index-provider directory and the id
   generator. `DragonsExtension` adds the playground (`/dragons/swagger`, with every tutorial query) and the one-click
@@ -313,14 +313,14 @@ Module README: [examples/dragons/README.md](../../../examples/dragons/README.md)
 - **`datagen`**: an offline generator for synthetic Dragons data (scale-free graphs, fake names). Nothing depends on it.
 
 ### distribution
-Module README: [distribution/README.md](../../../distribution/README.md)
+Module README: [distribution/README.md](https://github.com/YANG-DB/yang-db/blob/main/distribution/README.md)
 
 Packaging only. `maven-assembly` copies the jars, the Dragons ontology, index provider and config from
 `distribution/resources/assembly/Dragons/`, and `start-fuse-service.sh` into `distrib/dragon`. The Docker image and
 the release download are built from that folder.
 
 ### fuse-test/fuse-test-framework
-Module README: [fuse-test/fuse-test-framework/README.md](../../../fuse-test/fuse-test-framework/README.md)
+Module README: [fuse-test/fuse-test-framework/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-test/fuse-test-framework/README.md)
 
 Test infrastructure:
 - `ElasticEmbeddedNode` and `GlobalElasticEmbeddedNode`: an in-process OpenSearch for integration tests

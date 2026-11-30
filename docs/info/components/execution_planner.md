@@ -19,7 +19,7 @@ The Plan Execution Builder comes with 3 strategies:
   * Extenders are more exhaustive then in the former plans to cover as many plans as possible. 
   * Cost estimation will be used to prune costly plans.
 
-Each strategy is a Guice module in [fuse-dv-epb](../../../fuse-dv/fuse-dv-epb/README.md) (`com.yangdb.fuse.epb.plan.modules`). The shipped Dragons configuration
+Each strategy is a Guice module in [fuse-dv-epb](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-epb/README.md) (`com.yangdb.fuse.epb.plan.modules`). The shipped Dragons configuration
 uses the cost based `EpbDfsCountBasedRedundantModule`, which estimates plan cost with `CountCostEstimator` (count queries
 against OpenSearch); its extenders come from `plan_extension_strategy_class` (`M1DfsRedundantPlanExtensionStrategy`).
 

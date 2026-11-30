@@ -69,7 +69,7 @@ Other languages use the same pipeline. `QueryLanguageRoutesRegistrar` exposes ev
 
 ## Stage 1: Cypher text → ASG (fuse-asg)
 
-Modules: [fuse-asg](../../../fuse-asg/README.md)
+Modules: [fuse-asg](https://github.com/YANG-DB/yang-db/blob/main/fuse-asg/README.md)
 
 
 The language name `cypher` selects a transformer from the `QueryLanguages` map. `AsgCypherModule` registered
@@ -108,7 +108,7 @@ to get the first page in the same response). V1 queries become ASGs through `Que
 
 ## Stage 2: rewrite and validate (fuse-asg, fuse-dv-asg)
 
-Modules: [fuse-asg](../../../fuse-asg/README.md) · [fuse-dv-asg](../../../fuse-dv/fuse-dv-asg/README.md)
+Modules: [fuse-asg](https://github.com/YANG-DB/yang-db/blob/main/fuse-asg/README.md) · [fuse-dv-asg](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-asg/README.md)
 
 
 **Rewrite.** `AsgQueryTransformer` applies the strategies listed by `M2AsgStrategyRegistrar` in order, changing the
@@ -153,7 +153,7 @@ targets `name.keyword` (it's a `SchematicEProp` now), which you'll see in the tr
 
 ## Stage 3: plan (fuse-dv-epb)
 
-Modules: [fuse-dv-epb](../../../fuse-dv/fuse-dv-epb/README.md)
+Modules: [fuse-dv-epb](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-epb/README.md)
 
 
 The ASG says *what* to match. The **plan** says *in which order* to fetch it: which entity to start from, and which
@@ -186,7 +186,7 @@ because it inherits the cost of its two-operation prefix.
 
 ## Stage 4: plan → Gremlin traversal (fuse-dv-gta)
 
-Modules: [fuse-dv-gta](../../../fuse-dv/fuse-dv-gta/README.md)
+Modules: [fuse-dv-gta](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-gta/README.md)
 
 
 When the cursor is created, `StandardCursorDriver` asks `M1PlanTraversalTranslator` to translate the plan. The
@@ -222,7 +222,7 @@ Nothing has run yet: the traversal is lazy.
 
 ## Stage 5: execute on OpenSearch (fuse-dv-unipop, unipop-core, fuse-opensearch-client)
 
-Modules: [fuse-dv-unipop](../../../fuse-dv/fuse-dv-unipop/README.md) · [unipop-core](../../../unipop-core/README.md) · [fuse-opensearch-client](../../../fuse-opensearch-client/README.md)
+Modules: [fuse-dv-unipop](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-unipop/README.md) · [unipop-core](https://github.com/YANG-DB/yang-db/blob/main/unipop-core/README.md) · [fuse-opensearch-client](https://github.com/YANG-DB/yang-db/blob/main/fuse-opensearch-client/README.md)
 
 
 The first page request (`StandardPageDriver` → the cursor's `getNextResults`) pulls results through the traversal.
@@ -316,7 +316,7 @@ package.
 
 ## Stage 6: assemble the answer (fuse-dv-core, fuse-service)
 
-Modules: [fuse-dv-core](../../../fuse-dv/fuse-dv-core/README.md) · [fuse-service](../../../fuse-service/README.md)
+Modules: [fuse-dv-core](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-core/README.md) · [fuse-service](https://github.com/YANG-DB/yang-db/blob/main/fuse-service/README.md)
 
 
 `ForwardOnlyPathsTraversalCursor`, the default `forwardPaths` cursor, takes up to `pageSize` Gremlin paths from the
@@ -368,11 +368,11 @@ From stage 2 on, every language takes the same path: rewrite, validate, plan, tr
 **Adding a language** means writing a `QueryTransformer<QueryInfo<String>, AsgQuery>` and registering it with
 `QueryLanguages.register(binder, "mylang")` from a `YangDbExtension`. It then gets
 `/fuse/query/mylang[/run]` and the whole pipeline for free. `extensions/graphql` is the working example; see
-[CONTRIBUTING.md, *Writing an extension*](../../../CONTRIBUTING.md#writing-an-extension).
+[CONTRIBUTING.md, *Writing an extension*](https://github.com/YANG-DB/yang-db/blob/main/CONTRIBUTING.md#writing-an-extension).
 
 ## Watch it yourself
 
-Start the stack and load the data ([docker/README.md](../../../docker/README.md)), then:
+Start the stack and load the data ([docker/README.md](https://github.com/YANG-DB/yang-db/blob/main/docker/README.md)), then:
 
 ```bash
 F=http://localhost:8888/fuse
