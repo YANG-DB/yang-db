@@ -727,9 +727,15 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Consistent cursors</b> with Point in Time, opt in (0.10)</li>
         <li><b>V1 spec</b> published with a JSON Schema (0.10)</li>
         <li><b>Saved results</b>: read back page by page and aggregate (0.10.1; 0.12 on 3.x)</li>
+        <li><b>F21</b> Existing indices as a graph: event, derived and field mappings, no reindexing (0.12)</li>
+        <li><b>Several ontologies</b> in one engine, each initialised, loaded and queried (0.12)</li>
+        <li><b>Interactive examples</b>: Dragons, Flights and OpenTelemetry traces</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
-        <li><b>F21</b> Query existing event indices in place (flights, logs, traces): one index holding nodes and edges</li>
+        <li><b>0.12.0</b> release: event indices, several ontologies and saved results on OpenSearch 3.x</li>
+        <li><b>F21.5</b> The Flights example on the raw sample, checked against the reshaped copy</li>
+        <li><b>F32</b> Mapping assistant for any layout: point it at your indices, get one suggested graph across them, checked against your data before you register it (Dragons, Flights and traces as references)</li>
+        <li><b>F22.3</b> A saved-results index per ontology, so aggregates work beyond Dragons</li>
         <li><b>F4</b> Gremlin: a parser spike is done; REST first, then the Gremlin Server protocol</li>
         <li><b>Large loads</b>: big CSV files sent in pieces, not one bulk request</li>
         <li><b>Cypher <code>RETURN</code> projection</b>: return only what's asked for</li>
@@ -739,7 +745,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>F1</b> Authentication, and SigV4 / basic auth to OpenSearch</li>
         <li><b>F2</b> Variable-length paths and <code>shortestPath()</code></li>
         <li><b>F3</b> Per-query profiling with <code>?profile=true</code></li>
-        <li><b>F22</b> Saved results: lifecycle, and graph queries over them</li>
+        <li><b>F22</b> Saved results: expiry and cleanup, and graph queries over them</li>
         <li><b>F12</b> A Python SDK from the OpenAPI spec</li>
         <li><b>F13</b> Graph exploration in OpenSearch Dashboards</li>
       </ul></div>

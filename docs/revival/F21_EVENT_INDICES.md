@@ -1,6 +1,6 @@
 # F21: Map event indices directly (design note)
 
-Status: **F21.0–F21.4 done** (2026-11-30): the unchanged flight sample answers Cypher through the planner, starting at flights, airports or carriers. Next: F21.5–F21.7. Spike results [below](#f210-spike-results-2026-11-29). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
+Status: **F21.0–F21.4 done** (2026-11-30): the unchanged flight sample answers Cypher through the planner, starting at flights, airports or carriers. Next: F21.5 (F21.7 moved to ROADMAP F32). Spike results [below](#f210-spike-results-2026-11-29). Roadmap: [ROADMAP.md, Phase 9, F21](ROADMAP.md).
 Step IDs are `F21.0`–`F21.7`.
 
 ## Goal
@@ -222,8 +222,9 @@ schemas. F21.4, derived entities as starting points, is now the largest piece.
     `Trace` as `Derived` entities, and `(Service)-[Calls]->(Service)` as an `Event` relationship from the service
     map index.
   - **Depth:** deeper call chains wait for F2.
-- [ ] **F21.7 Docs** *(small)*: a "Map your existing indices" page with the flights example and the mapping
-  reference. F20 can generate these mappings later.
+- **F21.7 Docs**: moved to ROADMAP F32, a mapping assistant for existing indices (suggestions, checks before
+  registering, recommendations, a CLI and a site page). The "Map your existing indices" guide is written around it
+  (F32.5). The mapping reference is in [IndexProvider.md](../info/components/IndexProvider.md#existing-indices-event-derived-and-field-since-0120).
 
 ## Risks and open questions
 
