@@ -1,6 +1,6 @@
 # Mapping assistant: specification
 
-Version **1** (the `specVersion` of a suggestion). Module: [`extensions/mapping`](../../../extensions/mapping).
+Version **1** (the `specVersion` of a suggestion). Module: [`extensions/mapping`](https://github.com/YANG-DB/yang-db/tree/main/extensions/mapping).
 REST API: [openapi.yaml](openapi.yaml). Design and spike results: [F32_MAPPING_ASSISTANT.md](../../revival/F32_MAPPING_ASSISTANT.md).
 
 The mapping assistant suggests an ontology and an index provider for indices that already exist in OpenSearch,
