@@ -7,6 +7,9 @@ each step links to a detailed page.
 
 **Time:** about 15 minutes, most of it the first build.
 
+Prefer to click? The [Dragons example page](https://yang-db.github.io/yang-db/examples/dragons/) covers the same ground
+interactively: the schema, the indices, the queries (run on your engine once it is up) and the projection cursor.
+
 | Step | What you do | Details |
 |---|---|---|
 | 1 | Build and start YANG-DB with OpenSearch in Docker | this page, [docker/README.md](../../../../docker/README.md) |

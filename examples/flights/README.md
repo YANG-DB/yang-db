@@ -9,9 +9,15 @@ A graph over OpenSearch's sample flight data (`opensearch_dashboards_sample_data
 (Airport)-[Route {flights, minPrice, avgPrice, distanceKm}]->(Airport)
 ```
 
+**Interactive page:** [the Flights example](https://yang-db.github.io/yang-db/examples/flights/) shows how one sample
+document becomes entities and relationships, the schema and indices, live queries and a projection walkthrough. Without
+an engine it shows recorded results. Source: [docs/examples/flights](../../docs/examples/flights/index.html); from a
+clone, open [tutorial.html](tutorial.html).
+
 | File | What it is |
 |---|---|
 | `ontology/Flights.json` | The ontology. |
+| `tutorial.html` | Opens the interactive page from a clone. |
 | `load_flights.py` | Reshapes the sample data into entities and relationships and loads them through YANG-DB's load API. It reads the sample file Dashboards ships, or with `--from-index`, a cluster's sample index. `--csv-dir` also writes the reshaped CSV files. |
 
 ## Status
