@@ -35,6 +35,8 @@ clone, open [tutorial.html](tutorial.html).
 | `MATCH (f:Flight {Carrier: 'Logstash Airways'})-[d:DepartsFrom]->(a:Airport) RETURN *` | 56 |
 | `MATCH (f:Flight)-[d:DepartsFrom]->(a:Airport {id: 'AICM'}) RETURN *` | 8 |
 | `MATCH (c:Carrier) RETURN *` (starts at a derived entity) | 4 carriers |
+| `MATCH (f:Flight {id: '9HY9SWR'})-[d:DepartsFrom]->(a:Airport) RETURN *` (id from `FlightNum`; the documents have generated `_id`s) | 1 |
+| `MATCH (f:Flight) WHERE f.price > 570 RETURN *` (`price` is `AvgTicketPrice`) | flights above the median price |
 | `MATCH (a:Airport {city: ...}) RETURN *` (starts at a derived entity) | the city's airports |
 
 ## Status
