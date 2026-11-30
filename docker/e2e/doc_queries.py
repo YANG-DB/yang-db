@@ -334,12 +334,34 @@ def event_index_check(fuse, os_url):
         (f"Match (f:Flight {{Carrier: '{carrier}'}})-[d:DepartsFrom]->(a:Airport) return *", carrier_flights),
         (f"Match (f:Flight)-[d:DepartsFrom]->(a:Airport {{id: '{hub}'}}) return *", hub_flights),
     ]
+    def diagnose(r):
+        """the plan the engine chose and the start of the raw answer, for a query that returned the wrong rows"""
+        data = (r.get("raw") or {}).get("data") or {}
+        qid = data.get("resourceId")
+        if qid:
+            for what in ("plan/print", "v1"):
+                try:
+                    req = urllib.request.Request(f"{fuse}/query/{qid}/{what}", headers={"Accept": "application/json"})
+                    with urllib.request.urlopen(req, timeout=60) as resp:
+                        print(f"        {what}: {resp.read().decode(errors='replace')[:1500]}")
+                except Exception as e:  # noqa: BLE001
+                    print(f"        {what}: {type(e).__name__}: {e}")
+        print(f"        raw: {json.dumps(r.get('raw'))[:800]}")
+
+    vertices = run(fuse, "Match (f:Flight) return *", ontology="FlightEvents")
+    ok = not vertices.get("error") and vertices["ents"].get("Flight") == len(docs)
+    failed += not ok
+    print(f"  {'PASS' if ok else 'FAIL':5} Match (f:Flight) return *\n        got: {vertices.get('error') or vertices['ents']}  expected: Flight={len(docs)}")
+    if not ok:
+        diagnose(vertices)
     for query, want in checks:
         r = run(fuse, query, ontology="FlightEvents")
         got = r.get("error") or r["rels"]
         ok = got == want
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {want}")
+        if not ok:
+            diagnose(r)
     return failed
 
 
