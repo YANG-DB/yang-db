@@ -112,6 +112,10 @@ The coordinator's full build uses the defaults (9200/9300) **with Docker stopped
   the limit resets. If it's gone, check its worktree: `git -C <wt> status` and `git -C <wt> log main..HEAD`.
 - **Agents can't write the main checkout** (sandbox), so they can't update STATUS.md. The coordinator copies their
   reports into STATUS.md and their stream files into `docs/revival/agents/`.
+- **Keep the AWS guide current:** before merging, check whether the change touches anything in
+  [the AWS guide's checklist](../../deploy/aws.md#keeping-this-guide-current) (connection, OpenSearch calls,
+  written indices, API authentication, mappings, saved results, scaling, releases). If it does, the same PR updates
+  `docs/deploy/aws.md` and `docs/deploy/aws/`.
 - **Trust but verify:** read each diff before merging. Agents' green module tests have repeatedly *not* meant the
   service works, because the service runs a different path (§8). Only the e2e suite settles a fix.
 

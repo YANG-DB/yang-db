@@ -203,6 +203,24 @@ also how to confirm that the service allows every call the engine makes on your 
   (`POST projection/_delete_by_query` with the query's `queryId`). Automatic clean-up is F22.3.
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
 
+## Keeping this guide current
+
+AWS is a long-term target, so this guide changes with the engine. A change that touches any of the following
+updates this guide, and the files in `docs/deploy/aws/`, in the same pull request:
+
+| When a change touches… | Update |
+|---|---|
+| How the engine connects to OpenSearch (credentials, TLS, hosts, timeouts) or its config keys | Step 3 and the Dockerfile; the sidecar's role in the template (F1 makes it optional) |
+| The OpenSearch APIs the engine calls (a new action in `RestBridgeClient`) | Step 1 and `fgac-role.json` |
+| The indices the engine creates or writes (system indices, saved results, F31's stage indices) | Step 1, `fgac-role.json`, step 6 |
+| Mappings onto existing indices (F20, F21) | Step 2 |
+| The REST API: authentication (F1), multi-tenancy (F14), cursors and their state | Step 4's authentication note, step 6's "More tasks" |
+| Saved results and their lifecycle (F22) | The status table, step 6 |
+| Limits, metrics, scaling (F15, F26, F31) | Step 6; F31.2's AWS runners (EMR Serverless, Step Functions with Lambda) get their own section |
+| A release, or a supported OpenSearch version | Step 0, step 3's `BASE`, the status table |
+
+The status table at the top is the summary: move a line from "not yet" to "works" when the feature ships.
+
 ## Related
 
 - [Releases and compatibility](https://yang-db.github.io/yang-db/releases.html)

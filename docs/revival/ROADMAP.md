@@ -583,6 +583,9 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
 - [ ] Smoke test of the blueprint against a real domain (3.x and 2.19), and the resulting permission list folded
       back into `docs/deploy/aws/fgac-role.json`
 - [ ] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image
+- **Standing rule:** AWS is a long-term target. A feature that changes how the engine connects, what it calls or
+  writes in OpenSearch, its API's authentication, mappings, saved results or scaling updates the guide in the same
+  PR ([the checklist](../deploy/aws.md#keeping-this-guide-current)).
 
 **Suggested order:** F1, F3 and F15 (small, unblock real users); then F2 and F16 (the clearest positioning: graph and
 vector search over the OpenSearch data you already have); then F4; then the write path (F6–F10).
