@@ -754,9 +754,14 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - [x] F34.1 Fix the operators (2026-12-01, for 0.13.0): Q27–Q30 fixed; then Q32, found on the way (a filter on a
             hop's target moved onto relationship fields the loader never stored, under the wrong field name). All 24
             e2e text-filter cases pass. *(medium)*
-      - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: for example
-            `WHERE text.match(g.description, 'tenetur')`, `text.phrase(…)`, `text.query(…)`, `text.fuzzy(…)`; a
-            design note first for the names *(medium)*
+      - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
+            `search.match_phrase`, `search.query_string`, `search.fuzzy` (the OpenSearch query names), with `NOT`;
+            design note [F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md) (2026-12-01, for review) *(medium)*
+            - [ ] F34.2a Fix Q33 first: Cypher drops every `NOT` and any `WHERE` condition it doesn't recognise,
+                  without an error *(small–medium)*
+            - [ ] F34.2b The predicates, and `not match_phrase` / `not query_string` operators *(medium)*
+            - [ ] F34.2c e2e: Cypher cases in `text_filter_check` mirroring the V1 ones *(small)*
+            - [ ] F34.2d Docs: PROJECT.md, spec, site, playground *(small)*
       - [ ] F34.3 Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
             (guilds whose description mentions a word → their members → the dragons they own), playground queries;
             then the traces example's span names and attributes *(medium)*
