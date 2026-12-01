@@ -744,7 +744,9 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         `query_string` and `like` work; `CONTAINS` and seven V1 operators fail the query (Q27), `STARTS WITH` and
         `ENDS WITH` return nothing on text fields (Q28, Q29), `match_phrase` is wrong (Q30), and Cypher has no
         full-text predicates (Q31).
-      - [ ] F34.1 Fix the operators: Q27–Q30, each one turning its `XFAIL` cases into passes *(medium)*
+      - [x] F34.1 Fix the operators (2026-12-01, for 0.13.0): Q27–Q30 fixed; 20 of the 22 e2e cases pass. The other two
+            are Q32, found on the way: a filter on a hop's target can land on relationship fields the loader never
+            stored (equality too). *(medium)*
       - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: for example
             `WHERE text.match(g.description, 'tenetur')`, `text.phrase(…)`, `text.query(…)`, `text.fuzzy(…)`; a
             design note first for the names *(medium)*

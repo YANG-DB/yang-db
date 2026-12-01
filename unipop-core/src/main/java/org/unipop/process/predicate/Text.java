@@ -66,7 +66,7 @@ public class Text {
     }
 
     public static <V> P<V> matchPhrase(final V value) {
-        return new P(TextPredicate.MATCH, value);
+        return new P(TextPredicate.MATCH_PHRASE, value);   // was MATCH: a phrase matched any of its words (Q30)
     }
 
     public static <V> P<V> unmatchPhrase(final V value) {

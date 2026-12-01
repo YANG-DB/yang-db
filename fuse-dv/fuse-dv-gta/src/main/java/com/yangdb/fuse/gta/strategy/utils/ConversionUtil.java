@@ -101,10 +101,27 @@ public class ConversionUtil {
                         return Text.like((V) constraint.getExpr());
                     case likeAny:
                         return Text.like((V) constraint.getExpr());
+                    // the string operators match the whole value: ExactConstraintTransformationAsgStrategy points
+                    // them at the keyword field; contains and ends with become wildcard patterns of the literal
+                    // value (KNOWN_ISSUES Q27-Q29)
                     case startsWith:
                         return Text.prefix((V) constraint.getExpr());
+                    case notStartsWith:
+                        return Text.unprefix((V) constraint.getExpr());
                     case endsWith:
-                        return Text.like((V) constraint.getExpr());
+                        return Text.like((V) wildcard(constraint.getExpr(), "*", ""));
+                    case notEndsWith:
+                        return Text.unlike((V) wildcard(constraint.getExpr(), "*", ""));
+                    case contains:
+                        return Text.like((V) wildcard(constraint.getExpr(), "*", "*"));
+                    case notContains:
+                        return Text.unlike((V) wildcard(constraint.getExpr(), "*", "*"));
+                    case notMatch:
+                        return Text.unmatch((V) constraint.getExpr());
+                    case fuzzyEq:
+                        return Text.fuzzy((V) constraint.getExpr());
+                    case fuzzyNe:
+                        return Text.unfuzzy((V) constraint.getExpr());
                     default:
                         throw new RuntimeException(constraint.getOp() + " not supported constraint");
                 }
@@ -112,6 +129,27 @@ public class ConversionUtil {
         }
 
         return null;
+    }
+
+    /**
+     * A wildcard pattern matching a literal value (or each value of a list), between a prefix and a suffix: the
+     * wildcard characters of the value itself ({@code *}, {@code ?}, {@code \\}) are escaped.
+     */
+    public static Object wildcard(Object expr, String prefix, String suffix) {
+        if (expr instanceof Iterable) {
+            List<Object> out = new java.util.ArrayList<>();
+            ((Iterable<?>) expr).forEach(value -> out.add(wildcard(value, prefix, suffix)));
+            return out;
+        }
+        String value = String.valueOf(expr);
+        StringBuilder sb = new StringBuilder(prefix);
+        for (char c : value.toCharArray()) {
+            if (c == '*' || c == '?' || c == '\\') {
+                sb.append('\\');
+            }
+            sb.append(c);
+        }
+        return sb.append(suffix).toString();
     }
 
     public static Direction convertDirection(Rel.Direction dir) {
