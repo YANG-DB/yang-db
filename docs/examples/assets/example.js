@@ -725,7 +725,7 @@ const lab = (function(){
       $$(".group", body).forEach(b => b.addEventListener("click", () => { s.tag = b.dataset.tag; s.field = null; go(2); }));
     } catch(e){ body.innerHTML += `<div class="status err">${esc(e.message)}</div>`; $(".status .spin", body) && $(".status .spin", body).parentElement.remove(); }
   }
-  const computedNote = () => s.computed ? `<div class="callout warn"><b>Computed in the browser.</b> The engine's aggregate call fails for this ontology today${s.aggError ? ` (<code>${esc(s.aggError.slice(0, 120))}</code>)` : ""}: the <code>projection</code> index is mapped from the engine's own ontology only, so the ${esc(X.ontology)} types aren't nested there. The numbers below come from reading the saved rows back (step 4) and counting them here. ${X.projection.issue ? X.projection.issue : ""}</div>` : "";
+  const computedNote = () => s.computed ? `<div class="callout warn"><b>Computed in the browser.</b> The engine's aggregate call failed for this ontology${s.aggError ? ` (<code>${esc(s.aggError.slice(0, 120))}</code>)` : ""}: before 0.13 every ontology saved to one <code>projection</code> index mapped from the engine's own ontology, so the ${esc(X.ontology)} types aren't nested there. Since 0.13 each ontology has its own index and the call works. The numbers below come from reading the saved rows back (step 4) and counting them here. ${X.projection.issue ? X.projection.issue : ""}</div>` : "";
   async function viewField(){
     s.agg = s.agg || await aggregate().catch(() => null);
     const groups = (s.agg && s.agg.groups) || [];
@@ -770,6 +770,8 @@ const lab = (function(){
       $("#rPrev").addEventListener("click", () => viewRows(-1)); $("#rNext").addEventListener("click", () => viewRows(1));
     } catch(e){ out.innerHTML = `<div class="status err">${esc(e.message)}</div>`; }
   }
+  // the ontology's saved-results index (ProjectionIndex.name, since 0.13; one shared "projection" index before)
+  const projIndex = () => "projection_" + X.ontology.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   async function viewSlice(){
     s.agg = s.agg || await aggregate().catch(() => null);
     defaults();
@@ -780,11 +782,11 @@ const lab = (function(){
     const dsl = {size: 0, query: {term: {queryId: s.queryId}}, aggs: {by_type: {nested: {path}, aggs: {only_tag: {filter: {term: {[`${path}.tag`]: tag}}, aggs: {values: {terms: {field: `${path}.${kwField}`, size: 10}}}}}}}};
     body.innerHTML = `<div class="eyebrow">Step 5</div><h3>Slice it in OpenSearch, then clean up</h3>
       <p>The saved rows are ordinary documents: each row's entities sit in nested arrays named after their type, and each relationship is nested under its source entity. Any OpenSearch aggregation works on them directly, for whatever the aggregate call doesn't cover. Below: the values of <code>${esc(tag)}.${esc(field)}</code>, the same breakdown as step 3.</p>
-      ${rel ? `<div class="callout">Relationship fields are nested one level deeper, under the source entity (for example <code>Person.Know</code>).</div>` : codeBlock(hlJson(dsl), `curl -H 'Content-Type: application/json' 'localhost:9200/projection/_search' -d '${JSON.stringify(dsl)}'`)}
-      ${s.computed ? `<div class="callout warn">For ${esc(X.ontology)} this search fails today, for the reason shown in step 2: its types aren't mapped as nested in the <code>projection</code> index.</div>` : ""}
+      ${rel ? `<div class="callout">Relationship fields are nested one level deeper, under the source entity (for example <code>Person.Know</code>).</div>` : codeBlock(hlJson(dsl), `curl -H 'Content-Type: application/json' 'localhost:9200/${projIndex()}/_search' -d '${JSON.stringify(dsl)}'`)}
+      ${s.computed ? `<div class="callout warn">On an engine before 0.13 this search fails for ${esc(X.ontology)}, for the reason shown in step 2: its rows go to the shared <code>projection</code> index, where its types aren't mapped as nested.</div>` : ""}
       <div class="sec-t">Clean up</div>
       <p>The saved rows stay until you delete them; they outlive the query. Delete this query's rows, or the whole index:</p>
-      ${codeBlock(esc(`curl -XPOST -H 'Content-Type: application/json' 'localhost:9200/projection/_delete_by_query' -d '{"query":{"term":{"queryId":"${s.queryId}"}}}'\ncurl -XDELETE 'localhost:9200/projection'`), `curl -XPOST -H 'Content-Type: application/json' 'localhost:9200/projection/_delete_by_query' -d '{"query":{"term":{"queryId":"${s.queryId}"}}}'`, "nowrap")}
+      ${codeBlock(esc(`curl -XPOST -H 'Content-Type: application/json' 'localhost:9200/projection*/_delete_by_query' -d '{"query":{"term":{"queryId":"${s.queryId}"}}}'\ncurl -XDELETE 'localhost:9200/${projIndex()}'`), `curl -XPOST -H 'Content-Type: application/json' 'localhost:9200/projection*/_delete_by_query' -d '{"query":{"term":{"queryId":"${s.queryId}"}}}'`, "nowrap")}
       <p class="small" style="margin:0">More in <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/projection-and-count.md">Projection &amp; count cursors</a> and <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/long-running-queries.md">Long-running graph queries</a>.</p>`;
   }
   function clientAggregate(rows, tag, field, size){

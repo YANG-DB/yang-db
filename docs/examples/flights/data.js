@@ -410,7 +410,7 @@ window.EXAMPLE = {
     "Flight"
    ]
   ],
-  "issue": "One projection index per ontology is planned: <a href=\"https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md\">ROADMAP F22.3</a>."
+  "issue": "Fixed in 0.13: each ontology saves to its own <code>projection_&lt;ontology&gt;</code> index (<a href=\"https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md\">ROADMAP F22.3</a>)."
  },
  "reshape": {
   "source": {

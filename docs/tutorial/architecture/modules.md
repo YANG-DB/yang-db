@@ -219,7 +219,7 @@ Module README: [fuse-dv/fuse-dv-core/README.md](https://github.com/YANG-DB/yang-
   | `csv` | `CsvTraversalCursor` | CSV rows |
   | `findPaths` | `FindPathsTraversalCursor` | path search between entities |
   | `graphHierarchy`, `hierarchyFlatten` | `NewGraphHierarchyTraversalCursor`, `HierarchyFlattenCursor` | nested and flattened graph views |
-  | `projection` | `IndexProjectionCursor` | writes results into the `projection` index |
+  | `projection` | `IndexProjectionCursor` | writes results into the ontology's `projection_<ontology>` index ([`ProjectionIndex`](../../../fuse-dv/fuse-dv-core/src/main/java/com/yangdb/fuse/executor/projection/ProjectionIndex.java)) |
   | `inner` | `InnerQueryCursor` | results of a sub-query, used by composite queries |
 
 - **Physical schema**: `executor/ontology/schema/GraphElementSchemaProviderJsonFactory` turns ontology + IndexProvider

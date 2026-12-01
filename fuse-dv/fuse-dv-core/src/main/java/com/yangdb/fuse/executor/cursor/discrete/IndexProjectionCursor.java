@@ -43,7 +43,7 @@ import org.opensearch.transport.client.Client;
 import java.util.Collections;
 import java.util.List;
 
-import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.PROJECTION;
+import com.yangdb.fuse.executor.projection.ProjectionIndex;
 import static com.yangdb.fuse.model.results.AssignmentsQueryResult.Builder.instance;
 import static com.yangdb.fuse.model.results.LoadResponse.buildAssignment;
 
@@ -103,7 +103,6 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
      */
     public IndexProjectionCursor(TraversalCursorContext context) {
         super(context);
-        resolver = new PartitionResolver.StaticPartitionResolver(PROJECTION);
     }
 
     /**
@@ -112,6 +111,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
      */
     private ProjectionTransformer transformer() {
         if (transformer == null) {
+            // the ontology's own saved-results index, created with its mapping on the first save (ROADMAP F22.3)
+            resolver = new PartitionResolver.StaticPartitionResolver(ProjectionIndex.ensure(this.context.getClient(), context.getOntology()));
             long firstRow = ProjectionReader.nextRowId(this.context.getClient(), context.getQueryResource().getQueryMetadata().getId());
             transformer = new ProjectionTransformer(new Ontology.Accessor(context.getOntology()), firstRow);
         }

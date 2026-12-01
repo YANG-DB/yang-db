@@ -508,10 +508,12 @@ ideas below should give it up.
         unit tests plus e2e, with expected numbers taken from the same query run normally. Planned as: Aggregations over saved results: counts and terms per tag or property ("slice and dice", which the
         projection index was designed for), as an endpoint or through the existing count cursor *(small–medium)*
   - [ ] F22.3 Lifecycle:
-        - **Naming:** one projection index per ontology (today the mapping comes from the assembly ontology, L6), or
-          a name the caller picks. Until then, the aggregate call fails (HTTP 500, `nested path [Flight] is not
-          nested`) for any other ontology's saved results; the read-back works. Seen on the Flights example page,
-          which computes the summary in the browser instead.
+        - [x] **Naming** (2026-12-01, for 0.13.0): one saved-results index per ontology, `projection_<ontology>`,
+          created with the ontology's mapping on the first save (`ProjectionIndex`), so the aggregate call works for
+          every ontology; before, it failed (HTTP 500, `nested path [Flight] is not nested`) for any ontology but
+          Dragons. Rows saved by 0.12 in the shared `projection` index are still read; the 0.12 template is removed
+          on the first save. Tests: `ProjectionIndexTest`, and e2e saves FlightEvents rows and aggregates them. A
+          name the caller picks is still open.
         - **Clean-up:** list and delete saved results by `queryId`, with an optional TTL (F9).
         - **Progress:** report it while a large projection runs, instead of blocking until it finishes.
         *(medium)*
@@ -785,7 +787,7 @@ in any Dashboards, including Amazon OpenSearch Service.
 **AWS readiness** (blueprint: [docs/deploy/aws.md](../deploy/aws.md), 2026-11-30). The engine can run next to an
 existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 signing sidecar. To call it supported:
 - [ ] F1: SigV4 and API authentication in the engine (the sidecar and a gateway stand in until then)
-- [ ] F22.3: aggregates over saved results for any ontology (HTTP 500 outside Dragons today)
+- [x] F22.3: aggregates over saved results for any ontology (an index per ontology, for 0.13.0)
 - [ ] Smoke test of the blueprint against a real domain (3.x and 2.19), and the resulting permission list folded
       back into `docs/deploy/aws/fgac-role.json`
 - [ ] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image
