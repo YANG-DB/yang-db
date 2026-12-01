@@ -173,10 +173,11 @@ public class MappingAssistantTest {
         Assert.assertEquals(Collections.singletonList("otel_logs"), logSpan.getProps().getValues());
         // one Service and one Trace across both indices
         Assert.assertEquals(1, types(s).stream().filter(t -> t.startsWith("Service")).count());
-        // one relationship type per source type (KNOWN_ISSUES Q25), each over its own index
-        Assert.assertEquals(Arrays.asList("LogHasService:Log->Service", "SpanHasService:Span->Service"), relationsByField(s, "serviceName"));
-        Assert.assertEquals(Arrays.asList("LogHasTrace:Log->Trace", "SpanHasTrace:Span->Trace"), relationsByField(s, "traceId"));
-        Assert.assertEquals(Collections.singletonList("otel_spans"), s.indexProvider.getRelation("SpanHasTrace").get().getProps().getValues());
+        // one relationship type for both sources (KNOWN_ISSUES Q25), over both indices: each pair reads its source's
+        Assert.assertEquals(Collections.singletonList("HasService:Log->Service,Span->Service"), relationsByField(s, "serviceName"));
+        Assert.assertEquals(Collections.singletonList("HasTrace:Log->Trace,Span->Trace"), relationsByField(s, "traceId"));
+        Assert.assertEquals(Arrays.asList("otel_logs", "otel_spans"),
+                s.indexProvider.getRelation("HasTrace").get().getProps().getValues().stream().sorted().collect(Collectors.toList()));
         // the body is a label: never an entity
         Assert.assertFalse(types(s).contains("Body"));
     }

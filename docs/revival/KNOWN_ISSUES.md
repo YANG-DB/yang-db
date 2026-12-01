@@ -190,11 +190,11 @@ pairs from the vertices' type, each search through a `PairNarrowedSchemaProvider
 only, and chains the results. Each pair's schema reads its source entity's indices only
 (`GraphElementSchemaProviderJsonFactory`): the source's id field alone doesn't tell the documents apart when the
 other sources carry it too, as logs carry `spanId`. Tests: `MultiSourceFieldSchemaTest`, `MultiSourceFieldRelationTraversalTest` (two event indices, one `HasService`),
-and in e2e `mapping_golden_check` merges the assistant's per-source types into one `HasService` over three indices
-and compares each pair's rows with its own type's.
+and in e2e `mapping_golden_check` registers the assistant's one `HasService` over three indices and compares each
+pair's rows with its index's documents.
 
-Still to do: the mapping assistant makes one relationship type per source type (`SpanHasService`,
-`LogHasService`), a workaround from before the fix. One type for every source is the next step (ROADMAP F32).
+The mapping assistant, which made one relationship type per source type (`SpanHasService`, `LogHasService`) as a
+workaround, makes one type for every source since 0.13.0 (`NamesRule`, `NamesRuleTest`).
 
 ### Q24 — Rows that come back to an entity were dropped · **fixed** (for 0.12.0)
 Found while recording the OpenTelemetry example page (2026-11-30). On the S2 sample,

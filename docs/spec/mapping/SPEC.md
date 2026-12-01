@@ -100,9 +100,11 @@ A suggestion goes through six phases, in order. Within a phase, rules run by the
      whose sampled values are at least `linkCoverage` a Derived entity's ids becomes a relationship to it (a service
      map's `destination.domain` to Service). Fields constant in an index are no dependents.
 6. **`names`.**
-   - `Field` relationships with one name, field and pair are one type. The same name from several source types
-     becomes one type per source, prefixed with the source (`SpanHasService`, `LogHasService`). This was a workaround
-     for KNOWN_ISSUES Q25, fixed in the engine for 0.13.0; one type for every source is the next step.
+   - `Field` relationships with one name, link field and target type are one type, with a pair per source type
+     (`HasService`: Span, Log and ServiceMap → Service), over the sources' indices; each pair reads its own source's
+     (KNOWN_ISSUES Q25, fixed in 0.13.0). They stay apart when their partitioning differs or a redundant property is
+     read from different fields. A name still shared after that (another link field, another target) becomes one type
+     per source, prefixed with the source (`ServiceMapHasService`); a type with several sources keeps the plain name.
    - A relationship named like an entity gets `Has`.
    - Other clashes get a number.
 7. **`renames`.** The request's `renames`: `Type` (entity or relationship) and `Type.property` (Event and Derived
@@ -272,5 +274,4 @@ evidence facts don't change it. The SPI interfaces change only with the extensio
 | Geo fields can't be checked as dependents (`cardinality` doesn't apply). | Document samples, F32.1 follow-up |
 | Symmetric relationships are guessed from their types. | A data check |
 | Nested objects of event indices are noted, not mapped (arrays of ids are mapped). | F33: the engine reads them first |
-| One relationship type per source type (`SpanHasService`, `LogHasService`), though the engine follows one type from several sources since 0.13.0 (KNOWN_ISSUES Q25). | One type for every source, next |
 | Approximate counts above 40,000 distinct values (`precision_threshold`). | Exact counts are not needed for the decisions |
