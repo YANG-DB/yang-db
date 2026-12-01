@@ -325,6 +325,10 @@ Follow-ups (open):
 ## Phase 8 — Ongoing hygiene
 - [x] CI Maven cache falls back to the latest cache when a `pom.xml` changes (#199). Before, a changed POM meant
       ~600 MB from Maven Central in all three jobs at once, and HTTP 429 failures (#196's JDK 11 job)
+- [x] Site main page shortened (2026-12-01, from reader feedback): the mapping assistant moves up to right after the
+      hero; Traces leads the examples, the hero graph and the query explorer; the feature grid, pipeline, layout
+      diagram, AWS section, comparison table and benchmark chart move to
+      [docs/info/overview.md](../info/overview.md) and the docs they summarised. About 40% shorter.
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
 - [x] Resolve or retire the `dragons-sys-test` profile failures: retired in Phase 1
 - [x] Prune stale remote branches (2026-11-26): 79 deleted. That's every branch already merged into `main`, the six
@@ -695,8 +699,8 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         - **Page:** [Map your indices](../map/index.html): pick indices, see the graph with its evidence, answer the
           choices, rename, run the checks, register, run a first query per relationship; live or on six recorded
           samples. "Watch it build" replays a suggestion stage by stage (read, detect, link, derive, name), with
-          what each stage looks for and the evidence for every element it adds. Featured at the top of the site's Learn
-          section.
+          what each stage looks for and the evidence for every element it adds. Featured on the site's main page,
+          right after the hero (since 2026-12-01; before that, at the top of Learn).
         - **API:** suggest takes `choices` (answers to alternatives, both ways: a kept property made an entity, or an
           entity kept a property) and `renames` (types and properties; the `renames` rule).
         - **Found on the way and fixed:**
