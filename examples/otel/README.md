@@ -62,5 +62,5 @@ It complements them; it doesn't replace them.
   (ROADMAP F2).
 - Each hop is one search per batch of spans, so start from something selective: a service, a trace, a time window.
 - The sample has no error spans (`status.code` is 0 or 1), so the queries use structure and latency.
-- Projection (`cursorType=projection`) writes into the engine's `projection` index, whose template the assembly
-  ontology (Dragons) creates; per-ontology projection indices are ROADMAP F22.3.
+- Projection (`cursorType=projection`) saves the rows in `projection_oteltraces`, created with the OtelTraces mapping
+  on the first save (since 0.13; before, the shared `projection` index, where the aggregate call failed for OtelTraces).

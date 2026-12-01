@@ -46,17 +46,18 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Objects;
 
 import static com.yangdb.fuse.model.GlobalConstants.EdgeSchema.DEST_ID;
-import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.PROJECTION;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.QUERY_ID;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.TAG;
 
 /**
  * Aggregations over a query's saved (projected) results (ROADMAP F22.2): per tag of the query, the rows it appears in
  * and the distinct elements it matched, and optionally a field's most frequent values and numeric statistics. Runs
- * as one OpenSearch search over the projection index, with nested aggregations, so nothing is read into the engine.
+ * as one OpenSearch search over the index the rows were saved in (the ontology's, F22.3), with nested aggregations,
+ * so nothing is read into the engine.
  * <p>
  * In a saved row, entities sit in root-level nested arrays named after their type ({@code Person}) and each
  * relationship in a nested array under its source entity ({@code Person.Know}). Where a tag lives is read from the
@@ -87,10 +88,16 @@ public class ProjectionAggregator {
         if (size < 1 || size > MAX_SIZE) {
             throw new IllegalArgumentException("size must be between 1 and " + MAX_SIZE + ", was " + size);
         }
+        // the index the query's rows were saved in: its mapping is the ontology's (ROADMAP F22.3)
+        Optional<String> saved = ProjectionIndex.of(client, queryId);
+        if (!saved.isPresent()) {
+            return new ProjectionAggregation(queryId, 0, field);
+        }
+        String index = saved.get();
         List<Location> locations;
         long total;
         try {
-            SearchResponse sample = client.prepareSearch(PROJECTION)
+            SearchResponse sample = client.prepareSearch(index)
                     .setQuery(QueryBuilders.termQuery(QUERY_ID, queryId))
                     .setSize(SAMPLE_ROWS)
                     .setTrackTotalHits(true)
@@ -111,8 +118,8 @@ public class ProjectionAggregator {
             }
         }
 
-        Map<String, Object> mapping = field == null ? null : projectionMapping();
-        SearchRequestBuilder search = client.prepareSearch(PROJECTION)
+        Map<String, Object> mapping = field == null ? null : projectionMapping(index);
+        SearchRequestBuilder search = client.prepareSearch(index)
                 .setQuery(QueryBuilders.termQuery(QUERY_ID, queryId))
                 .setSize(0);
         for (int i = 0; i < locations.size(); i++) {
@@ -235,8 +242,8 @@ public class ProjectionAggregator {
 
     // ------------------------------------------------------------------ field types
 
-    private Map<String, Object> projectionMapping() {
-        GetMappingsResponse response = client.admin().indices().prepareGetMappings(PROJECTION).get();
+    private Map<String, Object> projectionMapping(String index) {
+        GetMappingsResponse response = client.admin().indices().prepareGetMappings(index).get();
         for (Map.Entry<String, MappingMetadata> e : response.mappings().entrySet()) {
             if (e.getValue() != null) {
                 return e.getValue().sourceAsMap();

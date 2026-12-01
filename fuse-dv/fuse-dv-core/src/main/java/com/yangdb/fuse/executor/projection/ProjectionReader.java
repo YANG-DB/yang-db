@@ -32,6 +32,7 @@ import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.index.query.BoolQueryBuilder;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.SearchHit;
+import org.opensearch.search.sort.SortBuilders;
 import org.opensearch.search.sort.SortOrder;
 import org.opensearch.transport.client.Client;
 
@@ -46,13 +47,13 @@ import static com.yangdb.fuse.model.GlobalConstants.EdgeSchema.DEST_ID;
 import static com.yangdb.fuse.model.GlobalConstants.EdgeSchema.DEST_TYPE;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.CURSOR_ID;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.EXECUTION_TIME;
-import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.PROJECTION;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.QUERY_ID;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.ROW_ID;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.TAG;
 
 /**
- * Reads a query's saved results back from the projection index (ROADMAP F22.1).
+ * Reads a query's saved results back from the projection index (ROADMAP F22.1): its ontology's
+ * ({@code projection_<ontology>}, F22.3), or the shared {@code projection} index of 0.12 and before.
  * <p>
  * The projection cursor ({@code cursorType=projection}) writes one document per result row: the row's entities nested
  * by type, each relationship nested under its source entity, and a {@code rowId} numbering the rows of the query
@@ -104,9 +105,9 @@ public class ProjectionReader {
         }
 
         // one row more than the page, to know whether another page follows
-        org.opensearch.action.search.SearchRequestBuilder search = client.prepareSearch(PROJECTION)
+        org.opensearch.action.search.SearchRequestBuilder search = client.prepareSearch(ProjectionIndex.ALL).setIndicesOptions(ProjectionIndex.READ_OPTIONS)
                 .setQuery(numbered)
-                .addSort(ROW_ID, SortOrder.ASC)
+                .addSort(SortBuilders.fieldSort(ROW_ID).order(SortOrder.ASC).unmappedType("long"))
                 .setSize(pageSize + 1);
         if (after != null) {
             search.searchAfter(new Object[]{after});
@@ -139,9 +140,9 @@ public class ProjectionReader {
      */
     public static long nextRowId(Client client, String queryId) {
         try {
-            SearchResponse response = client.prepareSearch(PROJECTION)
+            SearchResponse response = client.prepareSearch(ProjectionIndex.ALL).setIndicesOptions(ProjectionIndex.READ_OPTIONS)
                     .setQuery(QueryBuilders.termQuery(QUERY_ID, queryId))
-                    .addSort(ROW_ID, SortOrder.DESC)
+                    .addSort(SortBuilders.fieldSort(ROW_ID).order(SortOrder.DESC).unmappedType("long"))
                     .setFetchSource(false)
                     .setSize(1)
                     .get();
@@ -238,7 +239,7 @@ public class ProjectionReader {
 
     private long count(org.opensearch.index.query.QueryBuilder query) {
         try {
-            return client.prepareSearch(PROJECTION).setQuery(query).setSize(0).setTrackTotalHits(true)
+            return client.prepareSearch(ProjectionIndex.ALL).setIndicesOptions(ProjectionIndex.READ_OPTIONS).setQuery(query).setSize(0).setTrackTotalHits(true)
                     .get().getHits().getTotalHits().value();
         } catch (IndexNotFoundException e) {
             return 0;

@@ -4,6 +4,7 @@ package com.yangdb.fuse.executor.opensearch;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yangdb.fuse.executor.BaseModuleInjectionTest;
 import com.yangdb.fuse.executor.ontology.schema.RawSchema;
+import com.yangdb.fuse.executor.projection.ProjectionIndex;
 import com.yangdb.fuse.model.ontology.BaseElement;
 import com.yangdb.fuse.model.ontology.EntityType;
 import com.yangdb.fuse.model.ontology.Ontology;
@@ -25,6 +26,7 @@ import org.opensearch.action.admin.indices.settings.get.GetSettingsRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsResponse;
 import org.opensearch.action.admin.indices.template.delete.DeleteIndexTemplateRequest;
 import org.opensearch.action.admin.indices.template.get.GetIndexTemplatesRequest;
+import org.opensearch.action.admin.indices.template.put.PutIndexTemplateRequest;
 import org.opensearch.cluster.metadata.IndexTemplateMetadata;
 import org.opensearch.common.regex.Regex;
 import org.opensearch.common.settings.Settings;
@@ -88,6 +90,8 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
         templates.stream()
                 .filter(name -> !templates(name).isEmpty())
                 .forEach(name -> client.admin().indices().deleteTemplate(new DeleteIndexTemplateRequest(name)).actionGet());
+        indices.add(ProjectionIndex.name(ontology.getOnt()));
+        templates.add(PROJECTION);
         indices.stream()
                 .filter(index -> client.admin().indices().exists(new IndicesExistsRequest(index)).actionGet().isExists())
                 .forEach(index -> client.admin().indices().delete(new DeleteIndexRequest(index)).actionGet());
@@ -95,6 +99,32 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
     //endregion
 
     //region tests
+
+    /**
+     * F22.3: an ontology's saved-results index, created with the mapping built from the ontology (every entity type
+     * nested at the root, each relationship nested under its source type); the template 0.12 wrote for the shared
+     * index (pattern projection*) is removed first, so its mapping doesn't apply. A second call updates the mapping.
+     */
+    @Test
+    public void projectionIndexPerOntology() throws Exception {
+        client.admin().indices().putTemplate(new PutIndexTemplateRequest(PROJECTION)
+                .patterns(Collections.singletonList(PROJECTION + "*"))
+                .mapping(Collections.singletonMap("properties", Collections.singletonMap("legacyOnly", Collections.singletonMap("type", "keyword")))))
+                .actionGet();
+
+        String index = ProjectionIndex.ensure(client, ontology);
+        Assert.assertEquals(ProjectionIndex.name(ontology.getOnt()), index);
+        Assert.assertTrue("the 0.12 template is removed", templates(PROJECTION).isEmpty());
+        Expected exp = expectedProjection(new Ontology.Accessor(ontology), IndexProvider.Builder.generate(ontology));
+        // an index stores dotted field names as objects (entityB.id -> entityB: {id}); the field paths are the same
+        expandDotted(exp.mapping.props);
+        assertProperties(index, indexProperties(index), exp.mapping.props);
+        GetSettingsResponse settings = client.admin().indices().getSettings(new GetSettingsRequest().indices(index)).actionGet();
+        Assert.assertEquals("1", settings.getSetting(index, "index.number_of_shards"));
+
+        Assert.assertEquals(index, ProjectionIndex.ensure(client, ontology));
+        assertProperties(index, indexProperties(index), exp.mapping.props);
+    }
 
     @Test
     public void testGenerateNestedMapping() throws Exception {
@@ -312,6 +342,21 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
     /**
      * expected object field: type null = plain object, "nested" = nested; props values are a field type (String) or Obj
      */
+    /** dotted names (entityB.id) as an index stores them: an object per prefix */
+    private static void expandDotted(Map<String, Object> props) {
+        for (String name : new ArrayList<>(props.keySet())) {
+            Object value = props.get(name);
+            if (value instanceof Obj) {
+                expandDotted(((Obj) value).props);
+            } else if (name.contains(".")) {
+                props.remove(name);
+                String head = name.substring(0, name.indexOf('.'));
+                Obj object = (Obj) props.computeIfAbsent(head, k -> new Obj(null));
+                object.props.put(name.substring(name.indexOf('.') + 1), value);
+            }
+        }
+    }
+
     private static final class Obj {
         final String type;
         final Map<String, Object> props = new TreeMap<>();
@@ -413,7 +458,7 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
             }
         }
 
-        result.put(PROJECTION, expectedProjection(acc, provider));
+        // saved results have an index per ontology, created on the first save (ProjectionIndex, F22.3): no template
         return result;
     }
 
@@ -503,7 +548,6 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
      */
     private static Expected expectedProjection(Ontology.Accessor acc, IndexProvider provider) {
         Expected exp = new Expected(null);
-        exp.patterns.add(PROJECTION + "*");
         exp.mapping.props.put("queryId", "keyword");
         exp.mapping.props.put("cursorId", "keyword");
         exp.mapping.props.put("timestamp", "date");

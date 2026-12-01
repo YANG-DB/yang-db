@@ -73,7 +73,7 @@ The view (projection) can be of multiple types:
  - Paths (Assignments)
  - Graph 
  - Table (CSV)
- - Projection: saves every result row into the `projection` index, to read back later (see Saved results below)
+ - Projection: saves every result row into the ontology's saved-results index (`projection_<ontology>`), to read back later (see Saved results below)
 
 Each of the cursors is the responsible for the data fetching, the page resource is the data holder .
 
@@ -111,8 +111,9 @@ This is the actual data structure.
 
 ### Saved results (projection)
 
-A cursor of type `projection` runs the query to the end and saves each result row as a document in the `projection`
-index, numbered in result order (`rowId`). `[GET] /fuse/query/{queryId}/projection?pageSize=&after=&page=` reads
+A cursor of type `projection` runs the query to the end and saves each result row as a document in the ontology's
+saved-results index, `projection_<ontology>` (lower-cased; created with the ontology's mapping on its first save, since
+0.13), numbered in result order (`rowId`). `[GET] /fuse/query/{queryId}/projection?pageSize=&after=&page=` reads
 them back, in the same row format as a cursor page:
 - `after`: continue from the previous page's `next`;
 - `page`: jump to a 1-based page.

@@ -58,9 +58,11 @@ Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *
 ```
 
 The only difference would be the type of cursor that is selected - projection. With the tutorial data this writes 245
-documents, one per result row, into the `projection` index (`curl 'localhost:9200/projection/_count'`; the
-`docs.count` of `_cat/indices` is higher because it also counts each row's nested entity and relationship documents).
-The index is kept until you delete it (`curl -XDELETE localhost:9200/projection`).
+documents, one per result row, into the ontology's saved-results index, `projection_dragons`
+(`curl 'localhost:9200/projection_dragons/_count'`; the `docs.count` of `_cat/indices` is higher because it also counts
+each row's nested entity and relationship documents). Each ontology has its own, `projection_<ontology>`, created with
+the ontology's mapping on its first save (since 0.13; before, every ontology wrote to one `projection` index mapped
+from Dragons). The index is kept until you delete it (`curl -XDELETE localhost:9200/projection_dragons`).
 
 _Note:_ the projection cursor doesn't support count filters (`WHERE count(k) > n`) yet. Such a query projects
 nothing.
@@ -76,7 +78,7 @@ If you want to get notified when the projection completes - this API will soon b
 
 ### Reading the saved results back (since 0.10.1 and 0.12.0)
 
-Each document in the `projection` index is one result row, numbered in result order (`rowId` 0, 1, 2, ...). Read
+Each document in the saved-results index is one result row, numbered in result order (`rowId` 0, 1, 2, ...). Read
 the rows back through YANG-DB, page by page, without running the query again:
 
 ```
@@ -154,7 +156,7 @@ relationship is nested under its source entity. OpenSearch aggregations work on 
 number of rows per female person `p2` in the query above:
 
 ```
-POST /projection/_search
+POST /projection_dragons/_search
 { "size": 0,
   "query": { "term": { "queryId": "<queryId>" } },
   "aggs": { "people": { "nested": { "path": "Person" },

@@ -38,7 +38,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Map your existing indices without copying them | Yes, from **0.12.0**: the `Event`, `Field` and `Derived` mappings. With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
 | Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
-| Aggregate over saved results | **Fails with HTTP 500 for any ontology except the bundled Dragons one** (F22.3); reading them back works |
+| Aggregate over saved results | From **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
 | Guards against a runaway query | None yet (F26) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
 | Tested against a real Amazon OpenSearch Service domain | **Not yet.** The engine's calls are standard REST APIs that the service allows, but step 5's smoke test is the proof |
@@ -69,8 +69,10 @@ Answer three questions before you start:
 The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRoleArn`). It needs:
 
 - **read** on your indices: search, get, scroll, point in time, mappings;
-- **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, `projection` (saved results);
-- the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (for `projection`).
+- **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
+  (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
+- the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
+  `projection` template 0.12 wrote, once, before creating the first per-ontology index).
 
 How to grant that depends on the domain:
 
@@ -205,8 +207,8 @@ also how to confirm that the service allows every call the engine makes on your 
   holds its query's cursor.
 - **Load on the domain.** The engine's work reaches the domain as searches, so watch the domain's search latency and
   thread pool queues, and its slow log, when you open the graph to more users.
-- **Saved results** stay in the `projection` index until you delete them
-  (`POST projection/_delete_by_query` with the query's `queryId`). Automatic clean-up is F22.3.
+- **Saved results** stay in their ontology's `projection_<ontology>` index until you delete them
+  (`POST projection*/_delete_by_query` with the query's `queryId`). Clean-up through the API is F22.3.
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
 
 ## Keeping this guide current

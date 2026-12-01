@@ -60,7 +60,8 @@ provider and raw schema by name, cached per name and rebuilt when the ontology i
   loader. Both build their transformer and raw schema for any ontology other than the assembly.
 - `GraphElementSchemaProviderJsonFactory.get(ontology)` builds the given ontology's schema, so queries work too.
 - Initialising another ontology no longer rewrites the shared `projection` template; only the assembly's mapping
-  writes it (one projection index per ontology is F22.3).
+  writes it. Since 0.13 there is no shared template: each ontology saves to its own `projection_<ontology>` index
+  (ROADMAP F22.3).
 
 The Docker e2e suite registers, loads and queries Flights next to Dragons.
 

@@ -6,13 +6,13 @@ For each page it reads data.js and:
   - runs every query and keeps the first --page-size rows; a query that fails or returns nothing fails the script;
   - projects the walkthrough's query (cursorType=projection), then records the aggregate call for every tag, for
     every field of each tag, and the first three pages of saved rows. When the aggregate call fails (another
-    ontology's saved results, ROADMAP F22.3), it computes the same numbers from the saved rows, as the page does,
+    ontology's saved results on an engine before 0.13, ROADMAP F22.3), it computes the same numbers from the saved rows, as the page does,
     and marks them as computed;
   - deletes the saved rows it created.
 
 A page with several layouts (data.js "layouts", e.g. Flights reshaped and in place) is recorded once per layout,
 into each layout's own file. The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons), examples/flights/load_flights.py (and --in-place) and
-examples/otel/load_otel.py. The Dragons ontology must be initialised, since it writes the projection index's template.
+examples/otel/load_otel.py.
 
     python3 docker/e2e/record_example_pages.py                              # every page, default URLs
     python3 docker/e2e/record_example_pages.py --pages flights --fuse http://localhost:8889/fuse --opensearch http://localhost:9201
@@ -182,7 +182,7 @@ def record(page, fuse, os_url, page_size, label, layout=None):
     failed += not ok
     print(f"  {'ok  ' if ok else 'FAIL'}  saved {total} rows; recorded {len(aggregate)} aggregate answers{' (computed from the rows: the aggregate call fails, F22.3)' if computed else ''} and {len(pages)} pages")
     if os_url:   # leave no saved rows behind
-        http("POST", f"{os_url}/projection/_delete_by_query?refresh=true", {"query": {"term": {"queryId": qid}}})
+        http("POST", f"{os_url}/projection*/_delete_by_query?refresh=true", {"query": {"term": {"queryId": qid}}})
 
     out = {"recordedWith": label, "recordedAt": datetime.date.today().isoformat(), "runs": runs,
            "projection": {"id": pq["id"], "cypher": pq["cypher"], "queryId": qid, "total": total, "computed": computed,

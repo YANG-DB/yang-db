@@ -165,8 +165,8 @@ def expectations(os_url):
 
 
 def projection_check(fuse, os_url):
-    """The projection cursor (projection-and-count.md) writes one document per result row into the `projection`
-    index, tagged with the query id, with the row's entities nested by type and each relationship nested under its
+    """The projection cursor (projection-and-count.md) writes one document per result row into the ontology's
+    saved-results index (`projection_dragons`, F22.3), tagged with the query id, with the row's entities nested by type and each relationship nested under its
     source entity. Checks the count and the shape against the same query run normally. Returns 0 or 1."""
     q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *"
     rows = run(fuse, q)
@@ -176,9 +176,9 @@ def projection_check(fuse, os_url):
         return 1
     qid = (proj["raw"].get("data") or {}).get("resourceId")
     term = {"query": {"term": {"queryId": qid}}}
-    http("POST", f"{os_url}/projection/_refresh")
-    stored = http("POST", f"{os_url}/projection/_count", term)["count"]
-    hit = http("POST", f"{os_url}/projection/_search?size=1", term)["hits"]["hits"]
+    http("POST", f"{os_url}/projection_dragons/_refresh")
+    stored = http("POST", f"{os_url}/projection_dragons/_count", term)["count"]
+    hit = http("POST", f"{os_url}/projection_dragons/_search?size=1", term)["hits"]["hits"]
     doc = hit[0]["_source"] if hit else {}
     tags = sorted(p.get("tag") for p in doc.get("Person", []))
     knows = [k for p in doc.get("Person", []) for k in p.get("Know", [])]
@@ -187,6 +187,59 @@ def projection_check(fuse, os_url):
     print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
     return (0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
+
+
+def projection_other_ontology_check(fuse, os_url):
+    """F22.3: saved results of an ontology other than Dragons go to its own index, mapped from it, so the aggregate
+    call works for them: FlightEvents (event index, derived Airport and Carrier). Expected numbers come from the same
+    query run normally. Returns 0 or 1."""
+    print("\nSaved results of another ontology: FlightEvents (F22.3)")
+    q = "Match (f:Flight)-[d:DepartsFrom]->(a:Airport) return *"
+    rows = run(fuse, q, ontology="FlightEvents")
+    proj = run(fuse, q, "projection", ontology="FlightEvents")
+    if rows.get("error") or proj.get("error"):
+        print(f"  FAIL  projection    {rows.get('error') or proj.get('error')}")
+        return 1
+    qid = (proj["raw"].get("data") or {}).get("resourceId")
+    term = {"query": {"term": {"queryId": qid}}}
+    try:
+        http("POST", f"{os_url}/projection_flightevents/_refresh")
+        stored = http("POST", f"{os_url}/projection_flightevents/_count", term)["count"]
+        nested = http("GET", f"{os_url}/projection_flightevents/_mapping")["projection_flightevents"]["mappings"]["properties"]
+        in_shared = http("POST", f"{os_url}/projection*/_count?ignore_unavailable=true", {"query": {"bool": {
+            "filter": [{"term": {"queryId": qid}}], "must_not": [{"term": {"_index": "projection_flightevents"}}]}}})["count"]
+        ids = defaultdict(set)
+        def walk(o):
+            if isinstance(o, dict):
+                tags = o.get("eTag") or []
+                for t in (tags if isinstance(tags, list) else [tags]):
+                    if "eType" in o: ids[t].add(o.get("id") or o.get("eID"))
+                for v in o.values(): walk(v)
+            elif isinstance(o, list):
+                for v in o: walk(v)
+        walk(rows["raw"])
+        stored_ok = stored == rows["rows"] and stored > 0 and in_shared == 0 \
+            and all(nested.get(t, {}).get("type") == "nested" for t in ("Flight", "Airport", "Carrier"))
+        print(f"  {'PASS' if stored_ok else 'FAIL':5} {q}: saved in projection_flightevents, every type nested\n"
+              f"        stored={stored} rows={rows['rows']} elsewhere={in_shared}")
+        agg = lambda **params: http("GET", f"{fuse}/query/{qid}/projection/aggregate?" + urllib.parse.urlencode(params))["data"]
+        every = {(g["tag"], g["type"]): g for g in agg()["groups"]}
+        f, a = every.get(("f", "Flight"), {}), every.get(("a", "Airport"), {})
+        counts_ok = f.get("rows") == stored and f.get("distinct") == len(ids["f"]) and a.get("rows") == stored \
+            and a.get("distinct") == len(ids["a"])
+        country = agg(tag="a", field="country", size=1000)["groups"][0].get("values", [])
+        country_ok = sum(v["rows"] for v in country) == stored and len(country) > 1
+        ok = counts_ok and country_ok
+        print(f"  {'PASS' if ok else 'FAIL':5} aggregate over the saved FlightEvents rows: f={f.get('rows')}/{f.get('distinct')} "
+              f"a={a.get('rows')}/{a.get('distinct')} (expected {stored}/{len(ids['f'])}, {stored}/{len(ids['a'])}); "
+              f"by country {len(country)} values over {sum(v['rows'] for v in country)} rows")
+        page = http("GET", f"{fuse}/query/{qid}/projection?pageSize=1000")["data"]
+        read_ok = page.get("total") == stored
+        print(f"  {'PASS' if read_ok else 'FAIL':5} read back: {page.get('total')} rows")
+        return 0 if stored_ok and ok and read_ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  saved FlightEvents results  {type(e).__name__}: {str(e)[:300]}")
+        return 1
 
 
 def projection_aggregate_check(fuse, qid, stored, raw):
@@ -1121,6 +1174,7 @@ def main(argv=None):
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
+    failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)
     failed += mapping_golden_check(a.fuse, a.opensearch)
