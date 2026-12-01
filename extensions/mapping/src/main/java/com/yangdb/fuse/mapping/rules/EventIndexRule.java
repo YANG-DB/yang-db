@@ -112,9 +112,12 @@ public class EventIndexRule implements SuggestionRule {
             for (FieldInfo f : fields.values()) {
                 FieldStats st = stats.get(f.path);
                 if (!f.isKeyword() || f.nestedIn != null || st == null || f.path.equals(idField) || st.distinct <= 1) continue;
-                // values repeat among the documents that have the field (a sparse field counts its own documents)
-                if (st.distinct > s.keyShare * st.present && !Names.idLike(f.path)) continue;
+                // values repeat among the documents that have the field (a sparse field counts its own documents);
+                // one whose values hardly repeat is set aside, but sampled: it may still hold another entity's ids
+                boolean asideField = st.distinct > s.keyShare * st.present && !Names.idLike(f.path);
                 KeyCandidate k = new KeyCandidate(joined, type, f.path);
+                k.consumed = asideField;
+                k.setAside = asideField;
                 k.distinct = st.distinct;
                 k.present = st.present;
                 ctx.evidence().terms(joined, f.path, ctx.settings().sampleValues, Collections.emptyMap())

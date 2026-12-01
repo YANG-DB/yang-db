@@ -181,13 +181,16 @@ public class InMemoryEvidenceSource implements EvidenceSource {
     @SuppressWarnings("unchecked")
     static List<String> values(Map<String, Object> doc, String path) {
         List<Object> current = Collections.singletonList(doc);
-        for (String part : path.split("\\.")) {
+        String[] parts = path.split("\\.");
+        for (int i = 0; i < parts.length; i++) {
             List<Object> next = new ArrayList<>();
             for (Object o : current) {
                 if (o instanceof Map) {
-                    Object v = ((Map<String, Object>) o).get(part);
+                    Object v = ((Map<String, Object>) o).get(parts[i]);
                     if (v instanceof List) next.addAll((List<Object>) v);
                     else if (v != null) next.add(v);
+                } else if (i == parts.length - 1) {
+                    next.add(o);   // a multi-field (name.keyword): the parent's value, as OpenSearch indexes it
                 }
             }
             current = next;

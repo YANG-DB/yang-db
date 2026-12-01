@@ -40,6 +40,9 @@ public class InflectorNamer implements Namer {
     /** prefixes of index names that say where the index comes from, not what it holds */
     private static final Pattern INDEX_PREFIX = Pattern.compile(
             "^(opensearch_dashboards_sample_data_|otel-v1-apm-|otel[-_]|logs?[-_]|metrics?[-_]|idx[-_]|ss4o_)");
+    /** last words of index names that say what kind of index it is, not what it holds: service_map is a ServiceMap */
+    private static final Set<String> GENERIC = new HashSet<>(Arrays.asList("map", "data", "info", "index", "sample", "list", "table",
+            "records", "record", "docs", "documents", "store"));
     /** suffixes of rolling indices: dates, numbers, -000001 */
     private static final Pattern INDEX_SUFFIX = Pattern.compile("([-_.]\\d{4}([-_.]\\d{1,2}){0,2}|[-_]\\d+)+$");
 
@@ -61,6 +64,7 @@ public class InflectorNamer implements Namer {
         String base = noPrefix.isEmpty() ? noSuffix : noPrefix;
         String[] parts = base.split("[-_.]+");
         String last = parts.length == 0 || parts[parts.length - 1].isEmpty() ? base : parts[parts.length - 1];
+        if (parts.length > 1 && GENERIC.contains(last)) return pascal(Arrays.asList(parts[parts.length - 2], singular(last)));
         return pascal(Collections.singletonList(singular(last)));
     }
 
@@ -82,6 +86,12 @@ public class InflectorNamer implements Namer {
         // the field's role before the target's name: Origin in OriginAirportID, parent in parentSpanId
         List<String> role = s.size() > target.size() && lower(s.subList(s.size() - target.size(), s.size())).equals(lower(target))
                 ? s.subList(0, s.size() - target.size()) : Collections.emptyList();
+        String logical = com.yangdb.fuse.mapping.rules.Names.logical(field);
+        if (role.isEmpty() && logical.contains(".") && !lower(s).equals(lower(target))) {
+            // a field of an object: the object says the role (destination.domain -> DestinationService)
+            String parent = logical.substring(0, logical.lastIndexOf('.'));
+            role = words(parent.contains(".") ? parent.substring(parent.lastIndexOf('.') + 1) : parent);
+        }
         List<String> name = new ArrayList<>(role);
         name.addAll(target);
         return pascal(name);
@@ -102,7 +112,8 @@ public class InflectorNamer implements Namer {
 
     /** the words of a field or index name, in order: OriginAirportID -> [Origin, Airport, ID] */
     public static List<String> words(String name) {
-        String last = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1) : name;
+        String logical = com.yangdb.fuse.mapping.rules.Names.logical(name);
+        String last = logical.contains(".") ? logical.substring(logical.lastIndexOf('.') + 1) : logical;
         List<String> out = new ArrayList<>();
         Matcher m = WORD.matcher(last);
         while (m.find()) out.add(m.group());

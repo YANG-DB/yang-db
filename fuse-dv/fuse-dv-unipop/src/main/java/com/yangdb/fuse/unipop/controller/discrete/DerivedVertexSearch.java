@@ -81,7 +81,9 @@ public final class DerivedVertexSearch {
             if (idFields.size() != 1 || idFields.get(0).equals(GlobalConstants._ID)) {
                 continue;
             }
-            String key = Stream.ofAll(schema.getIndexPartitions().get().getIndices()).mkString(",") + "|" + idFields.get(0);
+            // one per source entity too: a relationship from several types (Log, Span -> Service) shares its indices
+            String key = Stream.ofAll(schema.getIndexPartitions().get().getIndices()).mkString(",") + "|" + idFields.get(0)
+                    + "|" + schema.getEndA().flatMap(GraphEdgeSchema.End::getLabel).orElse("");
             sources.putIfAbsent(key, schema);
         }
         return new ArrayList<>(sources.values());
@@ -125,7 +127,7 @@ public final class DerivedVertexSearch {
                 .setSize(0)
                 .addAggregation(AggregationBuilders.terms("ids").field(idField).size(MAX_VALUES)
                         .subAggregation(AggregationBuilders.topHits("first").size(1)
-                                .fetchSource(include.toArray(new String[0]), null)))
+                                .fetchSource(com.yangdb.fuse.unipop.controller.utils.map.MapHelper.sourcePaths(include), null)))
                 .get();
         Terms ids = response.getAggregations().get("ids");
         for (Terms.Bucket bucket : ids.getBuckets()) {

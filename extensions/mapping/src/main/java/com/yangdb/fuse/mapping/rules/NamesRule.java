@@ -60,9 +60,11 @@ public class NamesRule implements SuggestionRule {
     public void apply(SuggestionContext ctx) {
         List<DraftRelation> merged = new ArrayList<>();
         for (DraftRelation r : ctx.draft().relations) {
+            // one relationship per source type: the engine follows a Field relationship from its target end through its
+            // first pair only (KNOWN_ISSUES Q25), so Log -> Service and Span -> Service stay two types
             Optional<DraftRelation> same = merged.stream().filter(m -> m.type.equals(r.type) && m.kind == DraftRelation.Kind.FIELD
                     && r.kind == DraftRelation.Kind.FIELD && Objects.equals(m.targetIdField, r.targetIdField)
-                    && m.pairs.stream().anyMatch(p -> r.pairs.stream().anyMatch(q -> q.b.equals(p.b)))).findFirst();
+                    && m.pairs.stream().anyMatch(p -> r.pairs.stream().anyMatch(q -> q.a.equals(p.a) && q.b.equals(p.b)))).findFirst();
             if (same.isPresent()) {
                 DraftRelation m = same.get();
                 r.pairs.forEach(p -> { if (!m.pairs.contains(p)) m.pairs.add(p); });
@@ -76,6 +78,16 @@ public class NamesRule implements SuggestionRule {
         ctx.draft().relations.clear();
         ctx.draft().relations.addAll(merged);
 
+        // a name several source types share: each gets its source's name (SpanHasService, LogHasService)
+        Map<String, Long> sharing = new HashMap<>();
+        ctx.draft().relations.forEach(r -> sharing.merge(r.type, 1L, Long::sum));
+        for (DraftRelation r : ctx.draft().relations) {
+            if (sharing.get(r.type) < 2 || r.pairs.isEmpty()) continue;
+            String base = ctx.draft().entity(r.type).isPresent() ? "Has" + r.type : r.type;
+            String name = r.pairs.get(0).a + base;
+            ctx.renameOneEvidence("relation:" + r.type, "relation:" + name);
+            r.type = name;
+        }
         Set<String> used = new HashSet<>();
         ctx.draft().entities.forEach(e -> used.add(e.type));
         for (DraftRelation r : ctx.draft().relations) {

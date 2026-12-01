@@ -170,6 +170,21 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
+### Q25 — A Field relationship from several source types is followed through its first pair only · open
+Found while building the mapping assistant's page (F32.4, 2026-11-30). A `Field` relationship whose ontology type
+has pairs from several source types (`HasService`: Log → Service, ServiceMap → Service, Span → Service), stored in
+all their indices, answers from the source end (`MATCH (s:Span {spanId: …})-[:HasService]->(x)`), but a plan that
+starts at the target, as an unfiltered pattern ending at a Derived entity does, uses the first pair's schema only:
+`MATCH (a:Span)-[r:HasService]->(b:Service)` returned no rows while the Log pair returned all of its.
+
+The unipop edge appenders and `DiscreteVertexController` take one edge schema per (vertex type, direction,
+relationship type): `Stream.ofAll(edgeSchemas).get(0)`. They don't know the other end's type.
+
+Workaround, in place: the mapping assistant makes one relationship type per source type (`SpanHasService`,
+`LogHasService`), and the `ontology-match` check warns about such a relationship in a hand-written pair. Fixed on the
+way: listing a Derived entity's values read only the first pair (`DerivedVertexSearch.sources` dedupe), so `Trace`
+had the logs' 69 traces instead of 82.
+
 ### Q24 — Rows that come back to an entity were dropped · **fixed** (for 0.12.0)
 Found while recording the OpenTelemetry example page (2026-11-30). On the S2 sample,
 `Match (s:Service {id: 'checkoutservice'})<-[o1:Of]-(p:Span)<-[c:ChildOf]-(x:Span)-[o2:Of]->(t:Service) return *`

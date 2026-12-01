@@ -19,7 +19,7 @@ public class PluginsTest {
     @Test
     public void builtInsAreFoundLikeAnyPlugin() {
         List<String> rules = MappingPlugins.installed().rules().stream().map(SuggestionRule::name).collect(Collectors.toList());
-        Assert.assertEquals(Arrays.asList("native-layout", "event-index", "link", "derived-entity", "merge", "names"), rules);
+        Assert.assertEquals(Arrays.asList("native-layout", "event-index", "link", "derived-entity", "merge", "names", "renames"), rules);
         List<PluginInfo> listed = MappingPlugins.installed().describe();
         Assert.assertTrue(listed.stream().anyMatch(p -> p.kind.equals("namer") && p.name.equals("inflector")));
         Assert.assertEquals("DETECT", listed.get(0).phase);

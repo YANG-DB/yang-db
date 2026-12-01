@@ -20,6 +20,7 @@ package com.yangdb.fuse.unipop.schemaProviders;
  * #L%
  */
 
+import com.yangdb.fuse.unipop.controller.utils.map.MapHelper;
 import javaslang.collection.Stream;
 
 import java.util.*;
@@ -71,7 +72,13 @@ public final class SchemaFields {
         }
         Map<String, Object> properties = new HashMap<>(source);
         renames.forEach((property, field) -> {
-            if (source.containsKey(field)) properties.put(property, source.get(field));
+            if (source.containsKey(field)) {
+                properties.put(property, source.get(field));
+            } else {
+                // a path into an object (resource.service), or a multi-field (name.keyword: name's value)
+                List<Object> values = MapHelper.values(source, field);
+                if (!values.isEmpty()) properties.put(property, values.size() == 1 ? values.get(0) : values);
+            }
         });
         return properties;
     }
@@ -79,8 +86,9 @@ public final class SchemaFields {
     /** the vertex id of a document: its id field's value, or the document {@code _id} */
     public static Object id(GraphVertexSchema schema, Object documentId, Map<String, Object> source) {
         if (schema.getIdField().isPresent()) {
-            Object value = source.get(schema.getIdField().get());
-            if (value != null) return value.toString();
+            // by path: an id inside an object, or a keyword sub-field (userId.keyword: userId's value)
+            Optional<Object> value = MapHelper.value(source, schema.getIdField().get());
+            if (value.isPresent()) return value.get().toString();
         }
         return documentId;
     }

@@ -40,6 +40,12 @@ public class MappingAssistantTest {
                 .findFirst().orElseThrow(() -> new AssertionError("no relationship by " + field));
     }
 
+    /** every relationship by a field, as name:pairs */
+    private static List<String> relationsByField(Suggestion s, String field) {
+        return s.indexProvider.getRelations().stream().filter(r -> field.equals(r.getAdditionalProperties().get("targetIdField")))
+                .map(r -> r.getType() + ":" + String.join(",", pairs(s, r.getType()))).sorted().collect(Collectors.toList());
+    }
+
     private static List<String> types(Suggestion s) {
         return s.indexProvider.getEntities().stream().map(Entity::getType).collect(Collectors.toList());
     }
@@ -167,12 +173,47 @@ public class MappingAssistantTest {
         Assert.assertEquals(Collections.singletonList("otel_logs"), logSpan.getProps().getValues());
         // one Service and one Trace across both indices
         Assert.assertEquals(1, types(s).stream().filter(t -> t.startsWith("Service")).count());
-        Assert.assertEquals(Arrays.asList("Log->Service", "Span->Service"), pairs(s, relationByField(s, "serviceName").getType()));
-        Relation trace = relationByField(s, "traceId");
-        Assert.assertEquals(Arrays.asList("Log->Trace", "Span->Trace"), pairs(s, trace.getType()));
-        Assert.assertEquals(new HashSet<>(Arrays.asList("otel_logs", "otel_spans")), new HashSet<>(trace.getProps().getValues()));
+        // one relationship type per source type (KNOWN_ISSUES Q25), each over its own index
+        Assert.assertEquals(Arrays.asList("LogHasService:Log->Service", "SpanHasService:Span->Service"), relationsByField(s, "serviceName"));
+        Assert.assertEquals(Arrays.asList("LogHasTrace:Log->Trace", "SpanHasTrace:Span->Trace"), relationsByField(s, "traceId"));
+        Assert.assertEquals(Collections.singletonList("otel_spans"), s.indexProvider.getRelation("SpanHasTrace").get().getProps().getValues());
         // the body is a label: never an entity
         Assert.assertFalse(types(s).contains("Body"));
+    }
+
+    // ---------------------------------------------------------------- normalized indices, with an array of ids
+
+    @Test
+    public void normalizedIndicesWithAnArray() {
+        Suggestion s = suggest(Samples.shop(), "shop_*");
+        Assert.assertEquals(Arrays.asList("Customer", "Order", "Product"), types(s).stream().sorted().collect(Collectors.toList()));
+        Assert.assertEquals("customerId", entity(s, "Customer").getAdditionalProperties().get("idField"));
+        Assert.assertEquals("orderId", entity(s, "Order").getAdditionalProperties().get("idField"));
+        // a key field into another index, and an array of them
+        Assert.assertEquals(Collections.singletonList("Order->Customer"), pairs(s, relationByField(s, "customerId").getType()));
+        Relation items = relationByField(s, "productIds");
+        Assert.assertEquals(Collections.singletonList("Order->Product"), pairs(s, items.getType()));
+        Assert.assertEquals(Collections.singletonList("shop_orders"), items.getProps().getValues());
+        // the categories and countries repeat, but nothing says they are things: choices, kept properties
+        Assert.assertTrue(properties(s, "Product").contains("category"));
+        Assert.assertTrue(s.alternatives.stream().anyMatch(a -> a.element.equals("property:Product.category") && a.chosen.equals("property")));
+    }
+
+    // ---------------------------------------------------------------- dynamic mappings: text with a keyword sub-field
+
+    @Test
+    public void dynamicMappings() {
+        Suggestion s = suggest(Samples.dynamic(), "dyn_*");
+        // the ids and links are the keyword sub-fields (exact); the id-like name wins over another unique field
+        Assert.assertEquals("userId.keyword", entity(s, "User").getAdditionalProperties().get("idField"));
+        Assert.assertEquals("eventId.keyword", entity(s, "Event").getAdditionalProperties().get("idField"));
+        Relation user = relationByField(s, "userId.keyword");
+        Assert.assertEquals(Collections.singletonList("Event->User"), pairs(s, user.getType()));
+        // properties are named after the text field, typed text: the engine reads name and matches name.keyword
+        Assert.assertTrue(properties(s, "User").containsAll(Arrays.asList("name", "plan")));
+        Assert.assertTrue(properties(s, "User").stream().noneMatch(p -> p.contains("keyword")));
+        Assert.assertTrue(s.alternatives.stream().anyMatch(a -> a.element.equals("property:Event.action")));
+        Assert.assertEquals("text", s.ontology.getProperties().stream().filter(p -> p.getpType().equals("plan")).findFirst().get().getType());
     }
 
     // ---------------------------------------------------------------- the output

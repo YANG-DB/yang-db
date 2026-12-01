@@ -32,6 +32,9 @@ paths:
               several:
                 summary: Spans and logs, one schema
                 value: { indices: ["otel-v1-apm-span-*", "logs-*"] }
+              choices:
+                summary: The flights, with Carrier made an entity and Flight renamed
+                value: { indices: [opensearch_dashboards_sample_data_flights], choices: { "property:Flight.Carrier": entity }, renames: { Flight: Trip } }
       responses:
         '200':
           description: The suggestion
@@ -142,6 +145,16 @@ components:
           type: string
           description: The suggested ontology's name. Default, the first entity's name plus "Graph" (SpanGraph).
         settings: { $ref: '#/components/schemas/SuggestSettings' }
+        choices:
+          type: object
+          additionalProperties: { type: string }
+          description: Answers to a previous suggestion's alternatives, element -> option id
+          example: { "property:Flight.Carrier": entity }
+        renames:
+          type: object
+          additionalProperties: { type: string }
+          description: New names, applied last. "Type" renames an entity or relationship type, "Type.property" a property
+          example: { Span: Operation, "Span.durationInNanos": duration }
     SuggestSettings:
       type: object
       description: Thresholds; every one is optional (SPEC.md §2, Settings).
