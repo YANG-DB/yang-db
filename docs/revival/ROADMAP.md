@@ -683,7 +683,13 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         counts. Tests: the hand-written mappings and every suggestion pass; a text id, a non-unique id, a wrong
         target field, a missing index, a type missing from the ontology, an orphan Derived entity and dangling
         links are caught. e2e validates OtelTraces, sees a broken pair refused, and registers the suggestion.
-  - [ ] F32.3 Recommendations in the validate response *(small–medium)*
+  - [x] F32.3 Recommendations (2026-11-30): the validate and register reports carry `recommendations` from four
+        built-in recommenders, as plugins: `index-mappings` (a text id: use its `.keyword` sub-field, or a keyword
+        template for future indices; `doc_values` for aggregated fields), `index-patterns` (rolling indices listed by
+        name → `logs-*`), `start-points` (vertices per type, small types to start at, selective filters and date
+        ranges for large ones) and `query-size` (documents per hop back over each Field relationship, average and
+        busiest). Each has the numbers and, where it is a change, the patch or template. `Recommender` now takes
+        the checks' `CheckContext`.
   - [ ] F32.4 CLI (`tools/map_index.py`: suggest, edit, validate, register) and a "Map your index" page on the site
         *(medium)*
   - [ ] F32.5 Docs: "Map your existing indices", built around the assistant (was F21.7) *(small)*

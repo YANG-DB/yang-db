@@ -3,7 +3,7 @@
 Status: **F32.1 done** (2026-11-30): `extensions/mapping`, the suggest API and its plugin interface
 ([spec](../spec/mapping/SPEC.md), [API](../spec/mapping/openapi.yaml)). F32.0, the spike, recovered the hand-written
 mappings of Dragons, flights and OTel from the indices alone. **F32.2 done** too: `POST /fuse/mapping/validate` and
-`/register` with seven built-in checks. Next: F32.3. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
+`/register` with seven built-in checks. **F32.3 done**: four built-in recommenders in the validate report (SPEC §7). Next: F32.4. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
 Step IDs are `F32.0`–`F32.6`.
 
 ## Goal
@@ -146,7 +146,7 @@ It is the input to F32.2 (validate) and the model behind the page.
   - property consistency;
   - the 10,000-value limit of derived entities;
   - smoke queries, with their counts.
-- [ ] **F32.3 Recommendations** *(small–medium)*: index mapping changes (keyword ids, `doc_values`), patterns for
+- [x] **F32.3 Recommendations** *(small–medium, done 2026-11-30)*: index mapping changes (keyword ids, `doc_values`), patterns for
   rolling indices, good entities to start a query from, and the size of what a query will read.
 - [ ] **F32.4 CLI and page** *(medium)*:
   - **CLI:** `tools/map_index.py`, which suggests, writes the draft to edit, validates and registers.

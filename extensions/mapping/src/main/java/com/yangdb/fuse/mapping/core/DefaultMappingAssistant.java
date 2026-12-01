@@ -24,6 +24,7 @@ import com.yangdb.fuse.mapping.api.*;
 import com.yangdb.fuse.mapping.spi.CheckContext;
 import com.yangdb.fuse.mapping.spi.EvidenceSource;
 import com.yangdb.fuse.mapping.spi.MappingCheck;
+import com.yangdb.fuse.mapping.spi.Recommender;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.mapping.spi.Phase;
@@ -91,6 +92,20 @@ public class DefaultMappingAssistant implements MappingAssistant {
                 // a check that fails says so; the others still run
                 report.add(ctx.finding(MappingCheck.CheckResult.Severity.ERROR, "ontology",
                         "the check " + check.name() + " failed: " + e.getClass().getSimpleName() + ": " + e.getMessage()));
+            }
+        }
+        for (Recommender recommender : plugins.recommenders()) {
+            report.recommenders.add(recommender.name());
+            ctx.currentCheck(recommender.name());
+            try {
+                for (Recommender.Recommendation r : recommender.recommend(ctx)) {
+                    if (r.recommender == null) r.recommender = recommender.name();
+                    report.recommendations.add(r);
+                }
+            } catch (RuntimeException e) {
+                // advice is optional: a recommender that fails says so as info, and stops nothing
+                report.add(ctx.finding(MappingCheck.CheckResult.Severity.INFO, "ontology",
+                        "the recommender " + recommender.name() + " failed: " + e.getClass().getSimpleName() + ": " + e.getMessage()));
             }
         }
         return report;

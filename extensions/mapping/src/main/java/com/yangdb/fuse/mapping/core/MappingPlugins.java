@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
 public class MappingPlugins {
     /** the packages of the built-in rules and namer */
     private static final List<String> BUILT_IN = Arrays.asList("com.yangdb.fuse.mapping.rules.", "com.yangdb.fuse.mapping.naming.",
-            "com.yangdb.fuse.mapping.checks.");
+            "com.yangdb.fuse.mapping.checks.", "com.yangdb.fuse.mapping.recommend.");
     private static volatile MappingPlugins installed;
 
     private final List<SuggestionRule> rules;
@@ -62,7 +62,12 @@ public class MappingPlugins {
             if (other == null || isBuiltIn(other) && !isBuiltIn(c)) checksByName.put(c.name(), c);
         }
         this.checks = new ArrayList<>(checksByName.values());
-        this.recommenders = new ArrayList<>(recommenders);
+        Map<String, Recommender> recommendersByName = new TreeMap<>();
+        for (Recommender r : recommenders) {
+            Recommender other = recommendersByName.get(r.name());
+            if (other == null || isBuiltIn(other) && !isBuiltIn(r)) recommendersByName.put(r.name(), r);
+        }
+        this.recommenders = new ArrayList<>(recommendersByName.values());
     }
 
     /** the plugins on the class path (loaded once) */

@@ -27,6 +27,8 @@ public class FieldInfo {
     public final String type;
     /** the path of the nested object that holds it, or null */
     public final String nestedIn;
+    /** false when the mapping says {@code doc_values: false}: no aggregations, sorting or scripts on it */
+    public boolean docValues = true;
 
     public FieldInfo(String path, String type, String nestedIn) {
         this.path = path;
@@ -43,8 +45,13 @@ public class FieldInfo {
     }
 
     /** a field aggregations can be asked about: keyword, numbers, dates, booleans, outside nested objects */
+    public FieldInfo withoutDocValues() {
+        this.docValues = false;
+        return this;
+    }
+
     public boolean isAggregatable() {
-        if (nestedIn != null) return false;
+        if (nestedIn != null || !docValues) return false;
         switch (type) {
             case "keyword": case "long": case "integer": case "short": case "byte": case "double": case "float":
             case "half_float": case "scaled_float": case "date": case "date_nanos": case "boolean": case "ip":

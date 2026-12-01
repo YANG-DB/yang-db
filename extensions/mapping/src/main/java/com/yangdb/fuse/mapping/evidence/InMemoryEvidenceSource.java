@@ -59,6 +59,13 @@ public class InMemoryEvidenceSource implements EvidenceSource {
         return this;
     }
 
+    /** marks a field {@code doc_values: false}, as a mapping can: it is no longer aggregatable */
+    public InMemoryEvidenceSource noDocValues(String index, String field) {
+        FieldInfo f = get(index).fields.get(field);
+        if (f != null) f.withoutDocValues();
+        return this;
+    }
+
     @Override
     public List<String> resolve(Collection<String> patterns) {
         Set<String> out = new TreeSet<>();

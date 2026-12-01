@@ -19,7 +19,7 @@ recommenders without changing it.
 | **Suggestion** | The result: an ontology, an index provider, the evidence for each element, the alternatives and notes. |
 | **Alternative** | A decision the data can't settle, left to the user, with the draft's current choice. |
 | **Check** | Judges an ontology and index provider against the data (§6): findings of severity `ERROR` (registering would give a broken graph), `WARNING` (it works, with a cost), `INFO` (what it will hold). |
-| **Recommender** | Advises beyond the mapping (F32.3). The interface is defined; the engine runs recommenders from F32.3 on. |
+| **Recommender** | Advises beyond whether the mapping is right (§7): index mapping changes, patterns for rolling indices, where to start queries, what a hop reads. Never stops a registration. |
 
 ### Kinds of elements
 
@@ -109,6 +109,7 @@ Every request may override these (`settings` in the request):
 | `uniqueShare` | 0.98 | `event-index` (id fields) |
 | `keyShare` | 0.5 | `event-index`, `derived-entity` |
 | `valueOverlap` | 0.5 | `merge` |
+| `largeType` | 10000 | `start-points`, `query-size`: more vertices than this is not a place to start unfiltered |
 
 ## 3. Confidence and evidence
 
@@ -150,7 +151,7 @@ name:
 | `SuggestionRule` | `name()` (stable, unique), `phase()`, `order()`, `description()`, `apply(SuggestionContext)`. A rule with the name of a built-in rule replaces it. |
 | `Namer` | `name()`, `priority()` (built-in: 0), and the four naming methods. `null` defers to the built-in. |
 | `MappingCheck` | `name()` (stable, unique), `description()`, `check(CheckContext)` → findings (`ERROR`, `WARNING`, `INFO`). All checks run, in name order; a plugin check with the name of a built-in replaces it. `CheckContext` gives the pair, the evidence (cached), the settings, and helpers that read the index provider the way the engine does: a type's index names (time partitions expanded), `idField`, `targetIdField`, renamed fields, the Field relationships into an entity. |
-| `Recommender` | `name()`, `recommend(ontology, indexProvider, evidence)` → advice. F32.3. |
+| `Recommender` | `name()` (stable, unique), `description()`, `recommend(CheckContext)` → recommendations (§7). All run after the checks, in name order; a plugin recommender with the name of a built-in replaces it. |
 | `EvidenceSource` | Not loaded as a plugin; the engine supplies the OpenSearch one. `InMemoryEvidenceSource` is for tests and offline runs. |
 
 A rule works through `SuggestionContext`:
@@ -215,7 +216,23 @@ It answers 201 with the report.
 **Interface change in F32.2.** `MappingCheck.check` takes a `CheckContext`, not `(ontology, indexProvider,
 evidence)`. No release had the old form, so the extension API's version is unchanged.
 
-## 7. REST API
+## 7. Recommendations (F32.3)
+
+After the checks, `validate` (and `register`) runs every installed recommender. Their advice is in the report's
+`recommendations`; it never stops a registration. Each recommendation has:
+- `recommender`, and `kind`: `mapping`, `pattern`, `start`, `size`, or a plugin's own;
+- `element` (as in findings), `advice` (a sentence with the numbers), and `facts`;
+- `change`, when the advice is a change: a patch to the index provider element (`{"idField": "spanId.keyword"}`,
+  `{"props": {"values": ["logs-*"]}}`), or index template `mappings` for future indices. Null otherwise.
+
+| Recommender | Kind | Advises |
+|---|---|---|
+| `index-mappings` | mapping | An `idField` or `targetIdField` mapped as text: use its keyword sub-field (a patch), or map it as keyword in the index template (a template). A keyword field a Derived entity is aggregated from, with `doc_values` disabled: enable them. |
+| `index-patterns` | pattern | Indices listed by name that end in a date or a counter (`logs-2026.11.30`, `…-000001`): read them as a pattern, so the next ones are included; says what else the pattern matches today. Types partitioned by time are left alone. |
+| `start-points` | start | Vertices per type, smallest first, and the small types to start queries at. For a type over `largeType`: its most selective properties (distinct values, documents per value), its date properties for ranges, or a smaller type to start at instead. |
+| `query-size` | size | Per Field relationship: the documents a hop back from one target reads, on average and at most (with the busiest value); a warning when one target leads to more than `largeType`. |
+
+## 8. REST API
 
 Defined in [openapi.yaml](openapi.yaml):
 
@@ -223,18 +240,18 @@ Defined in [openapi.yaml](openapi.yaml):
 |---|---|
 | `POST /fuse/mapping/suggest` | Body `{indices, ontology?, settings?}`. Returns a suggestion. HTTP 400 when no index matches. |
 | `GET /fuse/mapping/plugins` | The installed plugins. |
-| `POST /fuse/mapping/validate` | Body `{ontology, indexProvider, settings?}` or `{registered: "<ontology>"}`. Returns the checks' report (§6). |
+| `POST /fuse/mapping/validate` | Body `{ontology, indexProvider, settings?}` or `{registered: "<ontology>"}`. Returns the checks' report (§6) with the recommendations (§7). |
 | `POST /fuse/mapping/register` | Body `{ontology, indexProvider, force?, init?, settings?}`. Validates, then registers and initialises. 409 with the report on an error, unless forced. |
 
 The suggestion's `ontology` and `indexProvider` are the documents `POST /fuse/catalog/ontology` and
 `POST /fuse/catalog/indexProvider` take, unchanged.
 
-## 8. Versioning
+## 9. Versioning
 
 `specVersion` changes when a field of the suggestion changes meaning or goes away. New fields, rules, settings and
 evidence facts don't change it. The SPI interfaces change only with the extension API's version.
 
-## 9. Known limits (version 1)
+## 10. Known limits (version 1)
 
 | Limit | Plan |
 |---|---|
