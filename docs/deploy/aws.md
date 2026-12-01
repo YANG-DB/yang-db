@@ -112,7 +112,8 @@ The fields that link documents should be `keyword` fields.
 
 **Or let the engine suggest the pair (0.12, ROADMAP F32).** `POST /fuse/mapping/suggest {"indices": ["your-index-pattern-*"]}`
 reads your indices' mappings and runs aggregations on them. It answers with an ontology and an index provider to
-review, with the reason for each element, and changes nothing. It needs no permission beyond those of the role
+review, with the reason for each element, and changes nothing. `POST /fuse/mapping/validate` checks a pair against your data the same way.
+`POST /fuse/mapping/register` checks it, then registers it. Neither needs a permission beyond those of the role
 below (`read` and `indices:admin/mappings/get` on the indices you point it at). See the
 [spec](../spec/mapping/SPEC.md).
 

@@ -5,12 +5,14 @@ they can be queried as a graph, with the evidence for every element (ROADMAP F32
 nothing.
 
 ```
-POST /fuse/mapping/suggest   {"indices": ["otel_spans"], "ontology": "Traces"}
+POST /fuse/mapping/suggest    {"indices": ["otel_spans"], "ontology": "Traces"}
+POST /fuse/mapping/validate   {"ontology": {...}, "indexProvider": {...}}   or   {"registered": "Traces"}
+POST /fuse/mapping/register   {"ontology": {...}, "indexProvider": {...}}   (validates first; 409 on an error unless "force": true)
 GET  /fuse/mapping/plugins
 ```
 
-The answer's `ontology` and `indexProvider` register as they are: `POST /fuse/catalog/ontology`, then `POST
-/fuse/catalog/indexProvider`.
+The suggestion's `ontology` and `indexProvider` register as they are, through `register` or through the catalog
+(`POST /fuse/catalog/ontology`, then `POST /fuse/catalog/indexProvider`).
 
 **Spec:** [docs/spec/mapping/SPEC.md](../../docs/spec/mapping/SPEC.md). **API:** [openapi.yaml](../../docs/spec/mapping/openapi.yaml).
 **Design and spike:** [F32_MAPPING_ASSISTANT.md](../../docs/revival/F32_MAPPING_ASSISTANT.md).
@@ -32,6 +34,7 @@ The answer's `ontology` and `indexProvider` register as they are: `POST /fuse/ca
 | `spi` | The plugin contract: `SuggestionRule` (by `Phase`), `Namer`, `MappingCheck` (F32.2), `Recommender` (F32.3), `EvidenceSource`, `SuggestionContext` |
 | `draft` | What rules build: entities, relationships, key candidates |
 | `rules` | The built-in rules: `native-layout`, `event-index`, `link`, `derived-entity`, `merge`, `names` |
+| `checks` | The built-in checks: `ontology-match`, `indices`, `fields`, `unique-ids`, `link-coverage`, `derived`, `counts` |
 | `naming` | The built-in namer, `inflector` (English, with [evo-inflector](https://github.com/atteo/evo-inflector)) |
 | `evidence` | `OpenSearchEvidenceSource` (the engine's client) and `InMemoryEvidenceSource` (tests, offline) |
 | `core` | Plugin loading, the pipeline, the writer |
@@ -46,8 +49,10 @@ A rule named like a built-in rule replaces it. The built-in plugins are register
 
 ## Tests
 
-`MappingAssistantTest` checks the suggestion for each reference dataset against the structure of its hand-written
+`ValidateTest` runs the checks on the hand-written mappings and every suggestion (no errors), and on seeded mistakes
+(each caught). `MappingAssistantTest` checks the suggestion for each reference dataset against the structure of its hand-written
 mapping: the OTel spans, the flights sample, a dataset in YANG-DB's layout, and spans with logs. It runs on
 `InMemoryEvidenceSource`, with the field types the real indices have. Every suggested provider is loaded through the
-engine's own schema factory. The Docker e2e suite asks the engine for the OTel mapping, registers it unchanged and
-queries it (`mapping_check`).
+engine's own schema factory. The Docker e2e suite asks the engine for the OTel mapping, validates the
+hand-written one, sees a broken pair refused, registers the suggestion through the assistant and queries it
+(`mapping_check`).
