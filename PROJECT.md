@@ -37,7 +37,8 @@ graph database.
 
 > **Status (2026):** the project is being revived after a few quiet years. `main` builds against
 > OpenSearch **3.10.1** (JDK 21). The latest release is
-> [0.11.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.11.0) (OpenSearch 3.10.1, Java 21). For OpenSearch 2.19, use
+> [0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0) (OpenSearch 3.10.1, Java 21): your existing indices as a graph, with a
+> [mapping assistant](docs/tutorial/map-your-indices.md). For OpenSearch 2.19, use
 > [0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1) (branch `release/0.10.x`); [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0)
 > is the last on OpenSearch 1.3. Each has a ready-built distribution attached. The full build is green (about 1,300 tests, integration suites
 > included; each [CI run](https://github.com/YANG-DB/yang-db/actions/workflows/ci.yml) shows the exact count), and
@@ -51,7 +52,7 @@ graph database.
 |---|---|
 | Java | **JDK 21** for building, testing and running: the code compiles to Java 21, as OpenSearch 3.x's client does. CI builds and tests on it on every pull request, and the Docker image runs the engine on Temurin JDK 21. Releases up to 0.10.x also run on JDK 11 |
 | Maven | 3.6 or later (CI uses 3.9) |
-| OpenSearch | **3.x** (tested against 3.10.1) for 0.11 and `main`; 2.19 for 0.9 and 0.10; 1.3 for the 0.8 line. See [Limitations](#limitations) |
+| OpenSearch | **3.x** (tested against 3.10.1) for 0.11, 0.12 and `main`; 2.19 for 0.9 and 0.10; 1.3 for the 0.8 line. See [Limitations](#limitations) |
 | Docker | with `docker compose`, for the quickstart |
 | Python 3 | standard library only, for the data loader, the e2e suite and the benchmark |
 
@@ -62,7 +63,7 @@ OpenSearch 3.10.1 and OpenSearch Dashboards:
 
 ```bash
 cd docker
-YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.11.0 docker compose -f docker-compose-os.yml up -d
+YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.12.0 docker compose -f docker-compose-os.yml up -d
 curl http://localhost:8888/fuse/health
 ```
 
@@ -158,7 +159,7 @@ architecture. How the modules work together, and the path of a query through the
 
 ## Limitations
 
-- **OpenSearch versions.** 0.11.x and `main` run on OpenSearch **3.x** (built and tested against 3.10.1, JDK 21); 0.9.x and
+- **OpenSearch versions.** 0.11.x, 0.12.x and `main` run on OpenSearch **3.x** (built and tested against 3.10.1, JDK 21); 0.9.x and
   0.10.x run on **2.19.x** (tested against 2.19.7). All of them use the REST API. 0.8.x runs on 1.3 (transport client). Elasticsearch is no longer
   supported; the last Elasticsearch-based code is the frozen `master` branch.
 - **Query languages.** All front-ends are **read-only**: data is loaded through the load API (CSV files or a JSON graph), not
