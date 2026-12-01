@@ -268,8 +268,17 @@ def record_map(fuse, label, samples=None):
               f"{len(s['indexProvider']['relations'])} relationships, {report['errors']} errors, {report['warnings']} warnings, "
               f"{len(report.get('recommendations', []))} recommendations, {len(queries) - len(empty)}/{len(queries)} queries return rows "
               f"({time.time() - t0:.1f}s)" + (f"; empty: {empty}" if empty else ""))
-        out["samples"].append(dict(sample, suggestion=s, report=report, queries=queries))
+        out["samples"].append(dict(sample, suggestion=s, report=report, queries=queries,
+                                   recordedWith=out["recordedWith"], recordedAt=out["recordedAt"]))
     path = os.path.join(ROOT, "docs", "map", "recorded.js")
+    if samples and os.path.exists(path):
+        # some samples only: the others stay as they were recorded, each with its own engine and date
+        text = open(path).read()
+        before = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        fresh = {x["id"]: x for x in out["samples"]}
+        old = {x["id"]: dict(x, recordedWith=x.get("recordedWith") or before.get("recordedWith"),
+                             recordedAt=x.get("recordedAt") or before.get("recordedAt")) for x in before.get("samples", [])}
+        out["samples"] = [fresh.get(m["id"]) or old[m["id"]] for m in MAP_SAMPLES if m["id"] in fresh or m["id"] in old]
     with open(path, "w") as f:
         f.write("/* Answers recorded from a real engine by docker/e2e/record_example_pages.py --pages map, shown by the page when\n"
                 "   no engine is connected. */\n")

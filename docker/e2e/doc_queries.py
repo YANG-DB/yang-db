@@ -645,32 +645,26 @@ def mapping_golden_check(fuse, os_url):
               {"Log->Span"} <= by_field["spanId"] and {"Log->Trace", "Span->Trace"} <= by_field["traceId"]
               and {"Log->Service", "Span->Service", "ServiceMap->Service"} <= by_field["serviceName"]
               and by_field["destination.domain"] == {"ServiceMap->Service"}, dict(by_field))
+        # Q25: one relationship type for every source of a link field, each pair over its own index
+        rel = {r["type"]: r for r in s["indexProvider"]["relations"]}
+        pairs = {r["rType"]: sorted(x["eTypeA"] for x in r["ePairs"]) for r in s["ontology"]["relationshipTypes"]}
+        # spans carry the trace's traceGroup and logs don't, so Trace stays one type per source
+        check("spans + logs + service map: one HasService for every source; SpanHasTrace and LogHasTrace",
+              pairs.get("HasService") == ["Log", "ServiceMap", "Span"] and pairs.get("SpanHasTrace") == ["Span"]
+              and pairs.get("LogHasTrace") == ["Log"]
+              and rel["HasService"]["targetIdField"] == "serviceName", {k: v for k, v in pairs.items() if "Has" in k})
         rows = register_and_count(s, "GoldenTraces", "MATCH (a:Span)-[r:SpanHasTrace]->(b:Trace) RETURN *")
         check("spans + logs + service map: Span -> Trace answers for every span", rows == 2035, rows)
-
-        # Q25: one relationship type stored in the documents of several types. Merge the per-source types the
-        # assistant made into one HasService (one ontology type with three pairs, one Field relation over the three
-        # indices); each pair answers as its own type does, from either end
-        sources = {"Span": "SpanHasService", "Log": "LogHasService", "ServiceMap": "ServiceMapHasService"}
-        o, p = json.loads(json.dumps(s["ontology"])), json.loads(json.dumps(s["indexProvider"]))
-        o["ont"] = p["ontology"] = "Q25Traces"
-        merged = [r for r in o["relationshipTypes"] if r["rType"] in sources.values()]
-        o["relationshipTypes"] = [r for r in o["relationshipTypes"] if r["rType"] not in sources.values()] + [
-            dict(merged[0], rType="HasService", name="HasService", ePairs=[dict(x, name=f"{x['eTypeA']}->HasService->{x['eTypeB']}") for r in merged for x in r["ePairs"]])]
-        old = [r for r in p["relations"] if r["type"] in sources.values()]
-        p["relations"] = [r for r in p["relations"] if r["type"] not in sources.values()] + [
-            dict(old[0], type="HasService", props=dict(old[0]["props"], values=sorted({v for r in old for v in r["props"]["values"]})))]
-        http("POST", f"{fuse}/mapping/register", {"ontology": o, "indexProvider": p})
-        for source, own in sources.items():
-            want = run(fuse, f"MATCH (a:{source})-[r:{own}]->(b:Service) RETURN *", ontology="GoldenTraces")["rows"]
-            got = run(fuse, f"MATCH (a:{source})-[r:HasService]->(b:Service) RETURN *", ontology="Q25Traces")
+        for source, index in (("Span", "otel_spans"), ("Log", "otel_logs"), ("ServiceMap", "otel_service_map")):
+            want = http("POST", f"{os_url}/{index}/_count", {"query": {"exists": {"field": "serviceName"}}})["count"]
+            got = run(fuse, f"MATCH (a:{source})-[r:HasService]->(b:Service) RETURN *", ontology="GoldenTraces")
             got = got.get("error") or got["rows"]
-            check(f"Q25: one HasService for three sources: {source} -> Service answers as {own} ({want} rows)",
+            check(f"Q25: {source} -> Service over the one HasService: every {index} document with a service ({want})",
                   got == want and want > 0, f"{got} vs {want}")
-        want = run(fuse, "MATCH (s:Service {id: 'checkoutservice'})<-[r:LogHasService]-(l:Log) RETURN *", ontology="GoldenTraces")["rows"]
-        got = run(fuse, "MATCH (s:Service {id: 'checkoutservice'})<-[r:HasService]-(l:Log) RETURN *", ontology="Q25Traces")
+        want = http("POST", f"{os_url}/otel_logs/_count", {"query": {"term": {"serviceName": "checkoutservice"}}})["count"]
+        got = run(fuse, "MATCH (s:Service {id: 'checkoutservice'})<-[r:HasService]-(l:Log) RETURN *", ontology="GoldenTraces")
         got = got.get("error") or got["rows"]
-        check(f"Q25: from one service back to its logs over the merged type ({want} rows)", got == want and want > 0, f"{got} vs {want}")
+        check(f"Q25: from one service back to its logs only ({want})", got == want and want > 0, f"{got} vs {want}")
 
         # normalized indices, an array of ids
         s = suggest(["shop_*"], "GoldenShop")

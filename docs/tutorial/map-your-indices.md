@@ -96,7 +96,7 @@ both documents to the catalog and initialises the ontology. Nothing is created i
 and shows how many rows each returns. From then on it is Cypher as usual:
 
 ```cypher
-MATCH (s:Service {id: 'checkoutservice'})<-[:SpanHasService]-(p:Span)<-[:ParentSpan]-(c:Span)-[:SpanHasService]->(t:Service)
+MATCH (s:Service {id: 'checkoutservice'})<-[:HasService]-(p:Span)<-[:ParentSpan]-(c:Span)-[:HasService]->(t:Service)
 RETURN *
 ```
 
@@ -134,8 +134,12 @@ The assistant finds:
 
 It does that last one from the values alone: the field's sampled values are Service ids.
 
-Relationships get one type per source (`SpanHasService`, `LogHasService`). Up to 0.12 the engine needed that
-([Q25](../revival/KNOWN_ISSUES.md)); from 0.13 one `HasService` for all three works too, so you can merge them by hand.
+A link field shared by several sources is one relationship type: one `HasService` with three pairs (Span, Log and
+ServiceMap → Service). Each pair reads its own source's index, so
+`MATCH (s:Service {id: 'checkoutservice'})<-[:HasService]-(l:Log)` returns logs only. The 0.12 assistant made one type
+per source (`SpanHasService`, `LogHasService`) because the engine followed such a type through its first pair only
+([Q25](../revival/KNOWN_ISSUES.md), fixed in 0.13). Trace stays one type per source (`SpanHasTrace`, `LogHasTrace`):
+spans carry the trace's `traceGroup` and logs don't, and one type reads the same fields from every source.
 
 ### Flights: an event index with derived entities
 
