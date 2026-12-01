@@ -437,8 +437,11 @@ ideas below should give it up.
 - [ ] F18 **Aggregations in graph queries**: Cypher `count` / `sum` / `avg` with grouping, pushed down as OpenSearch
       aggregations. *(medium)*
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
-- [ ] F20 **Ontology import from existing indices**: infer a draft ontology from live mappings and fields that look
-      like foreign keys, next to the OWL and SQL-DDL importers. *(medium)* Now part of F32 (F32.1, suggestions).
+- [x] F20 **Ontology import from existing indices** (delivered by F32, below, 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**): infer a draft
+      ontology from live mappings and fields that look like foreign keys, next to the OWL and SQL-DDL importers.
+      F32's mapping assistant does this and more: it finds links from the values, not just the field names, checks
+      the draft against the data, and registers it (`POST /fuse/mapping/suggest`, `tools/map_index.py`, the
+      [Map your indices](../map/index.html) page).
 - [x] F21 **Map event indices directly** (done 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01; F21.7 moved to F32): query denormalized event indices as a graph, with no reindexing. One document
       becomes a relationship, or an entity with relationships, and keyword fields become its ends. For example, a
       flight document links its `OriginAirportID` and `DestAirportID` airports. Entities can be derived from the
