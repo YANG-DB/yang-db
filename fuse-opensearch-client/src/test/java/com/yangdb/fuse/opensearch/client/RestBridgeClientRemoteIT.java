@@ -108,7 +108,8 @@ public class RestBridgeClientRemoteIT {
                     .put("http.type", "netty4")
                     .put("cluster.routing.allocation.disk.threshold_enabled", false)
                     .build();
-            node = new PluginConfigurableNode(settings, Collections.singletonList(Netty4ModulePlugin.class), Paths.get(DATA_DIR));
+            node = new PluginConfigurableNode(settings,
+                    Arrays.asList(Netty4ModulePlugin.class, org.opensearch.index.reindex.ReindexModulePlugin.class), Paths.get(DATA_DIR));
             node.start();
             client = ClientFactory.remote(new String[]{"localhost"}, HTTP_PORT, Settings.builder().put("cluster.name", CLUSTER).build());
         } else {

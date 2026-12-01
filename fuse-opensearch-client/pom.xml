@@ -54,6 +54,13 @@
             <version>${opensearch.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- and serves _delete_by_query, which OpenSearch implements in its reindex module -->
+        <dependency>
+            <groupId>org.opensearch.plugin</groupId>
+            <artifactId>reindex-client</artifactId>
+            <version>${opensearch.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-core</artifactId>
