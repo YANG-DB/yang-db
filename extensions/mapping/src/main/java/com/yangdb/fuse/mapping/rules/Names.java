@@ -37,6 +37,17 @@ public final class Names {
     private static final Set<String> LABELS = new HashSet<>(Arrays.asList(
             "name", "title", "label", "description", "message", "body", "text", "summary", "comment", "notes"));
 
+    /** the sub-fields dynamic mapping and common templates add under a text field: the same value, indexed exactly */
+    private static final Pattern MULTI_FIELD = Pattern.compile("\\.(?:keyword|raw|exact)$");
+
+    /**
+     * A field's logical name: without a multi-field suffix ({@code userId.keyword} is {@code userId}). The engine reads
+     * the value from the parent field and searches the sub-field.
+     */
+    public static String logical(String field) {
+        return MULTI_FIELD.matcher(field).replaceFirst("");
+    }
+
     /** named like an identifier: spanId, OriginAirportID, customer_id, FlightNum */
     public static boolean idLike(String field) {
         return ID_LIKE.matcher(last(field)).find();
@@ -54,10 +65,11 @@ public final class Names {
 
     /** a property name for a field path: the last segment, or the path with underscores when nested in objects */
     public static String propertyName(String path) {
-        return path.replace('.', '_');
+        return logical(path).replace('.', '_');
     }
 
     static String last(String field) {
-        return field.contains(".") ? field.substring(field.lastIndexOf('.') + 1) : field;
+        String f = logical(field);
+        return f.contains(".") ? f.substring(f.lastIndexOf('.') + 1) : f;
     }
 }

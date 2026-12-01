@@ -563,6 +563,134 @@ def _print_plan(fuse, r):
             print(f"        plan: {type(e).__name__}: {e}")
 
 
+MAPPING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "mapping")
+
+
+def mapping_golden_check(fuse, os_url):
+    """F32.6: the assistant, given only the indices, reproduces the hand-written mappings of Dragons, flights and
+    OTel; finds the links across spans, logs and the service map; maps normalized indices with an array of ids and
+    indices with dynamic mappings; every suggestion registers and answers; the checks catch seeded mistakes."""
+    print("\nMapping assistant golden tests: the reference examples from their indices alone (F32.6)")
+    sys.path.insert(0, MAPPING_DIR)
+    import load_samples   # noqa: E402
+    failed = 0
+    try:
+        load_samples.load(os_url, dict(load_samples.shop(), **load_samples.dynamic(), **load_samples.traces(os_url)))
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  loading the samples: {e}")
+        return 1
+
+    def suggest(indices, name, **extra):
+        return http("POST", f"{fuse}/mapping/suggest", dict({"indices": indices, "ontology": name}, **extra))["data"]
+
+    def shape(s):
+        """entity -> mapping/id, and relationship -> (pairs, field), for comparing structure"""
+        p = s["indexProvider"]
+        ents = {e["type"]: (e.get("mapping") or e.get("partition"), e.get("idField")) for e in p["entities"]}
+        pairs = {r["rType"]: sorted(f"{x['eTypeA']}->{x['eTypeB']}" for x in r["ePairs"]) for r in s["ontology"]["relationshipTypes"]}
+        rels = {r["type"]: (pairs.get(r["type"]), r.get("targetIdField")) for r in p["relations"]}
+        return ents, rels
+
+    def register_and_count(s, name, cypher):
+        o, p = json.loads(json.dumps(s["ontology"])), json.loads(json.dumps(s["indexProvider"]))
+        o["ont"] = p["ontology"] = name
+        http("POST", f"{fuse}/mapping/register", {"ontology": o, "indexProvider": p})
+        r = run(fuse, cypher, ontology=name)
+        return r.get("error") or r["rows"]
+
+    def check(title, ok, detail=""):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}" + (f"\n        {detail}" if detail and not ok else ""))
+
+    try:
+        # OTel: Span by spanId, the parent link, Service and Trace derived (examples/otel)
+        hand = json.load(open(os.path.join(OTEL_DIR, "OtelTraces-indexProvider.json")))
+        ents, rels = shape(suggest(["otel_spans"], "GoldenOtel"))
+        want_fields = sorted(r["targetIdField"] for r in hand["relations"])
+        check("OTel: the hand-written entities and link fields", ents.get("Span") == ("Event", "spanId")
+              and {e for e, (m, _) in ents.items() if m == "Derived"} == {"Service", "Trace"}
+              and sorted(f for _, f in rels.values()) == want_fields, f"{ents} {rels}")
+
+        # flights: Flight by FlightNum, Airport from both airport fields; Carrier once chosen (examples/flights/event)
+        hand = json.load(open(os.path.join(EVENT_DIR, "FlightEvents-indexProvider.json")))
+        s = suggest(["opensearch_dashboards_sample_data_flights"], "GoldenFlights", choices={"property:Flight.Carrier": "entity"})
+        ents, rels = shape(s)
+        check("flights: Flight, Airport from both sides, Carrier when chosen; the hand-written link fields",
+              ents.get("Flight") == ("Event", "FlightNum") and {"Airport", "Carrier"} <= {e for e, (m, _) in ents.items() if m == "Derived"}
+              and sorted(f for _, f in rels.values()) == sorted(r["targetIdField"] for r in hand["relations"]), f"{ents} {rels}")
+        rows = register_and_count(s, "GoldenFlights", "MATCH (f:Flight)-[r:OriginAirport]->(a:Airport) WHERE a.id = 'SYD' RETURN *")
+        check("flights: registered as suggested, flights from SYD answer", isinstance(rows, int) and rows > 0, rows)
+
+        # Dragons: YANG-DB's own layout, from the loaded indices (the tutorial's Dragons ontology)
+        dragons = http("GET", f"{fuse}/catalog/ontology/Dragons")["data"]
+        s = suggest(["person", "dragon", "horse", "guild", "kingdom", "own", "know", "memberof", "originatedin", "subjectof",
+                     "registeredin", "idx_fire_*", "idx_freeze_*"], "GoldenDragons")
+        ents, rels = shape(s)
+        check("Dragons: every entity and relationship type of the Dragons ontology, Fire and Freeze by time",
+              set(ents) == {e["eType"] for e in dragons["entityTypes"]} and set(rels) == {r["rType"] for r in dragons["relationshipTypes"]}
+              and next(r for r in s["indexProvider"]["relations"] if r["type"] == "Fire")["partition"] == "time",
+              f"{sorted(ents)} {sorted(rels)}")
+        want = run(fuse, "Match (p:Person)-[o:Own]->(d:Dragon) return *")["rows"]
+        got = register_and_count(s, "GoldenDragons", "Match (p:Person)-[o:Own]->(d:Dragon) return *")
+        check("Dragons: registered as suggested, Own returns what the tutorial's mapping does", got == want, f"{got} vs {want}")
+
+        # several indices: spans, logs and the service map
+        s = suggest(["otel_spans", "otel_logs", "otel_service_map"], "GoldenTraces")
+        ents, rels = shape(s)
+        by_field = defaultdict(set)
+        for name, (pairs, field) in rels.items():
+            by_field[field].update(pairs or [])
+        check("spans + logs + service map: a log's span, its trace and service; the map's destination service",
+              {"Log->Span"} <= by_field["spanId"] and {"Log->Trace", "Span->Trace"} <= by_field["traceId"]
+              and {"Log->Service", "Span->Service", "ServiceMap->Service"} <= by_field["serviceName"]
+              and by_field["destination.domain"] == {"ServiceMap->Service"}, dict(by_field))
+        rows = register_and_count(s, "GoldenTraces", "MATCH (a:Span)-[r:SpanHasTrace]->(b:Trace) RETURN *")
+        check("spans + logs + service map: Span -> Trace answers for every span (Q25: one type per source)", rows == 2035, rows)
+
+        # normalized indices, an array of ids
+        s = suggest(["shop_*"], "GoldenShop")
+        ents, rels = shape(s)
+        check("shop: one entity per index, a key field and an array of ids as relationships",
+              ents.get("Order") == ("Event", "orderId") and (["Order->Customer"], "customerId") in rels.values()
+              and (["Order->Product"], "productIds") in rels.values(), f"{ents} {rels}")
+        want = http("POST", f"{os_url}/shop_orders/_search", {"size": 0, "aggs": {"n": {"value_count": {"field": "productIds"}}}})
+        rows = register_and_count(s, "GoldenShop", "MATCH (o:Order)-[r:HasProduct]->(p:Product) RETURN *")
+        check("shop: every value of the array is followed", rows == want["aggregations"]["n"]["value"], f"{rows} vs {want['aggregations']['n']['value']}")
+
+        # dynamic mappings: text with keyword sub-fields
+        s = suggest(["dyn_*"], "GoldenDynamic")
+        ents, rels = shape(s)
+        check("no mapping: ids and the link on the keyword sub-fields, the id-like field chosen",
+              ents.get("User") == ("Event", "userId.keyword") and (["Event->User"], "userId.keyword") in rels.values(), f"{ents} {rels}")
+        rows = register_and_count(s, "GoldenDynamic", "MATCH (e:Event)-[r:HasUser]->(u:User) WHERE u.plan = 'pro' RETURN *")
+        want = http("POST", f"{os_url}/dyn_events/_count", {"query": {"terms": {"userId.keyword": [f"u{i}" for i in range(50) if i % 3 == 1]}}})["count"]
+        check("no mapping: a hop and an exact filter on a text property", rows == want, f"{rows} vs {want}")
+
+        # seeded mistakes, each caught by validate
+        good = suggest(["dyn_*"], "GoldenSeeded")
+        def errors(mutate):
+            o, p = json.loads(json.dumps(good["ontology"])), json.loads(json.dumps(good["indexProvider"]))
+            mutate(o, p)
+            v = http("POST", f"{fuse}/mapping/validate", {"ontology": o, "indexProvider": p})["data"]
+            return {f["check"] for f in v["findings"] if f["severity"] == "ERROR"}
+        ent = lambda p, t: next(e for e in p["entities"] if e["type"] == t)
+        rel = lambda p, t: next(r for r in p["relations"] if r["type"] == t)
+        seeded = {
+            "a text-typed id (userId, not userId.keyword)": (lambda o, p: ent(p, "User").update(idField="userId"), "fields"),
+            "a non-unique idField": (lambda o, p: ent(p, "User").update(idField="plan.keyword"), "unique-ids"),
+            "a wrong target field": (lambda o, p: rel(p, "HasUser").update(targetIdField="user.keyword"), "fields"),
+            "a missing index": (lambda o, p: ent(p, "User")["props"].update(values=["dyn_nobody"]), "indices"),
+        }
+        for title, (mutate, want_check) in seeded.items():
+            got = errors(mutate)
+            check(f"seeded mistake caught: {title} ({want_check})", want_check in got, got)
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  golden tests: {type(e).__name__}: {str(e)[:300]}")
+        failed += 1
+    return failed
+
+
 OTEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "otel")
 
 
@@ -835,6 +963,7 @@ def main(argv=None):
     failed += flights_compare_check(a.fuse)
     failed += otel_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)
+    failed += mapping_golden_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

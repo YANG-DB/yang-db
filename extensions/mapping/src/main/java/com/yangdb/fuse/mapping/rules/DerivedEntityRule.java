@@ -73,7 +73,9 @@ public class DerivedEntityRule implements SuggestionRule {
                 List<String> candidates = others.stream().filter(o -> !o.equals(k.field)).collect(Collectors.toList());
                 Map<String, Double> shares = ctx.evidence().determined(index, k.field, candidates, ctx.settings().dependencyBuckets);
                 Map<String, Double> deps = new LinkedHashMap<>();
-                shares.forEach((f, share) -> { if (share >= ctx.settings().nearDependencyShare) deps.put(f, share); });
+                Map<String, FieldStats> st = ctx.stats(index);
+                // a field with one value, or none, in the whole index is "determined" by anything: no evidence
+                shares.forEach((f, share) -> { if (share >= ctx.settings().nearDependencyShare && (st.get(f) == null || st.get(f).distinct > 1)) deps.put(f, share); });
                 determined.put(k, deps);
             }
             List<KeyCandidate> ranked = new ArrayList<>(keys);

@@ -56,6 +56,8 @@ public class DefaultMappingAssistant implements MappingAssistant {
         }
         SuggestionContext ctx = new SuggestionContext(settings, evidence, plugins.namer());
         ctx.draft().indices.addAll(indices);
+        ctx.choices(request.choices);
+        ctx.renames(request.renames);
         for (Phase phase : Phase.values()) {
             for (SuggestionRule rule : plugins.rules(phase)) {
                 ctx.currentRule(rule.name());

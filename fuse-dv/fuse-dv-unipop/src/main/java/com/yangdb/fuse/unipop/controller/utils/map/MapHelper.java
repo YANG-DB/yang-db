@@ -48,6 +48,23 @@ public class MapHelper {
         return Collections.emptyList();
     }
 
+    /** the sub-fields dynamic mapping and common templates add under a text field (name.keyword): the same value */
+    private static final java.util.regex.Pattern MULTI_FIELD = java.util.regex.Pattern.compile("\\.(?:keyword|raw|exact)$");
+
+    /**
+     * The {@code _source} paths to fetch for these fields: each field, and for a multi-field (name.keyword, which
+     * {@code _source} doesn't hold) its parent, whose value it indexes.
+     */
+    static public String[] sourcePaths(Collection<String> fields) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String f : fields) {
+            out.add(f);
+            java.util.regex.Matcher m = MULTI_FIELD.matcher(f);
+            if (m.find()) out.add(f.substring(0, m.start()));
+        }
+        return out.toArray(new String[0]);
+    }
+
     static public boolean containsKey(Map<String, Object> map, String key) {
         boolean mapContainsKey = map.containsKey(key);
         if (mapContainsKey) {
@@ -90,6 +107,10 @@ public class MapHelper {
                     }
                 }
 
+                if (index == path.length - 2) {
+                    // a multi-field (name.keyword under the text field name): the document holds the parent's value
+                    return List.class.isAssignableFrom(mapValue.getClass()) ? (List<T>) mapValue : Collections.singletonList((T) mapValue);
+                }
                 if (index < path.length - 1) {
                     return Collections.emptyList();
                 }

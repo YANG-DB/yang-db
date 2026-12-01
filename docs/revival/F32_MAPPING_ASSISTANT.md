@@ -3,7 +3,9 @@
 Status: **F32.1 done** (2026-11-30): `extensions/mapping`, the suggest API and its plugin interface
 ([spec](../spec/mapping/SPEC.md), [API](../spec/mapping/openapi.yaml)). F32.0, the spike, recovered the hand-written
 mappings of Dragons, flights and OTel from the indices alone. **F32.2 done** too: `POST /fuse/mapping/validate` and
-`/register` with seven built-in checks. **F32.3 done**: four built-in recommenders in the validate report (SPEC §7). Next: F32.4. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
+`/register` with seven built-in checks. **F32.3 done**: four built-in recommenders in the validate report (SPEC §7). **F32.4–F32.6 done**: the CLI, the
+page, the guide and the e2e golden tests. **F32 is done**; nested objects of event indices are F33, and a
+multi-source relationship limit is KNOWN_ISSUES Q25. Roadmap: [ROADMAP.md, F32](ROADMAP.md).
 Step IDs are `F32.0`–`F32.6`.
 
 ## Goal
@@ -148,13 +150,13 @@ It is the input to F32.2 (validate) and the model behind the page.
   - smoke queries, with their counts.
 - [x] **F32.3 Recommendations** *(small–medium, done 2026-11-30)*: index mapping changes (keyword ids, `doc_values`), patterns for
   rolling indices, good entities to start a query from, and the size of what a query will read.
-- [ ] **F32.4 CLI and page** *(medium)*:
+- [x] **F32.4 CLI and page** *(medium)*:
   - **CLI:** `tools/map_index.py`, which suggests, writes the draft to edit, validates and registers.
   - **Page:** "Map your index" on the site, built like the example pages. It shows the suggested graph drawn, the
     alternatives as choices, renaming in place, the checks, then the first queries.
-- [ ] **F32.5 Guide** *(small)*: "Map your existing indices", built around the assistant, with Dragons, flights and
+- [x] **F32.5 Guide** *(small)*: "Map your existing indices", built around the assistant, with Dragons, flights and
   traces as the worked cases.
-- [ ] **F32.6 Golden tests** *(small–medium)*: in e2e, suggest + validate on Dragons, flights and OTel (spans + logs
+- [x] **F32.6 Golden tests** *(small–medium)*: in e2e, suggest + validate on Dragons, flights and OTel (spans + logs
   + service map) matches the reference mappings structurally (names mapped). Seeded mistakes are caught: a
   text-typed id, a non-unique `idField`, a wrong target field, a missing index.
 

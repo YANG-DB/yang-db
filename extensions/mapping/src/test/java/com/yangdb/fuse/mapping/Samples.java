@@ -163,6 +163,57 @@ final class Samples {
         return t;
     }
 
+    /**
+     * Normalized indices (one per kind of thing, pointing at each other by key), with an array of ids: orders hold
+     * their customer's id and their products' ids (docker/e2e: the same shape, loaded into OpenSearch)
+     */
+    static InMemoryEvidenceSource shop() {
+        Random random = new Random(7);
+        String[] countries = {"IL", "US", "FR", "DE", "JP"}, categories = {"books", "toys", "food", "tools"};
+        List<Map<String, Object>> customers = new ArrayList<>(), products = new ArrayList<>(), orders = new ArrayList<>();
+        for (int i = 0; i < 120; i++) customers.add(doc("customerId", "c" + i, "name", "Customer " + i, "country", countries[i % 5]));
+        for (int i = 0; i < 60; i++) products.add(doc("productId", "p" + i, "title", "Product " + i, "category", categories[i % 4], "price", 5 + i * 1.5));
+        for (int i = 0; i < 800; i++) {
+            List<String> items = new ArrayList<>();
+            for (int n = 1 + random.nextInt(4); items.size() < n; ) {
+                String p = "p" + random.nextInt(60);
+                if (!items.contains(p)) items.add(p);
+            }
+            orders.add(doc("orderId", "o" + i, "customerId", "c" + random.nextInt(120), "productIds", items,
+                    "total", Math.round(random.nextDouble() * 20000) / 100.0, "placed", "2026-11-" + String.format("%02d", 1 + i % 28)));
+        }
+        Map<String, String> ct = keywords("customerId", "name", "country"), pt = keywords("productId", "title", "category"),
+                ot = keywords("orderId", "customerId", "productIds");
+        pt.put("price", "double");
+        ot.put("total", "double");
+        ot.put("placed", "date");
+        return new InMemoryEvidenceSource().mapped("shop_customers", customers, ct).mapped("shop_products", products, pt)
+                .mapped("shop_orders", orders, ot);
+    }
+
+    /** indices written without a mapping: every string is text with a keyword sub-field, as dynamic mapping makes it */
+    static InMemoryEvidenceSource dynamic() {
+        Random random = new Random(3);
+        String[] plans = {"free", "pro", "team"}, actions = {"login", "view", "buy", "logout"};
+        List<Map<String, Object>> users = new ArrayList<>(), events = new ArrayList<>();
+        for (int i = 0; i < 50; i++) users.add(doc("userId", "u" + i, "name", "User " + i, "plan", plans[i % 3]));
+        for (int i = 0; i < 500; i++) {
+            events.add(doc("eventId", "e" + i, "userId", "u" + random.nextInt(50), "action", actions[random.nextInt(4)],
+                    "ts", "2026-11-" + String.format("%02d", 1 + i % 28) + "T10:00:00Z"));
+        }
+        Map<String, String> ut = new HashMap<>(), et = new HashMap<>();
+        for (String f : Arrays.asList("userId", "name", "plan")) { ut.put(f, "text"); ut.put(f + ".keyword", "keyword"); }
+        for (String f : Arrays.asList("eventId", "userId", "action")) { et.put(f, "text"); et.put(f + ".keyword", "keyword"); }
+        et.put("ts", "date");
+        return new InMemoryEvidenceSource().mapped("dyn_users", users, ut).mapped("dyn_events", events, et);
+    }
+
+    static Map<String, String> keywords(String... fields) {
+        Map<String, String> t = new HashMap<>();
+        for (String f : fields) t.put(f, "keyword");
+        return t;
+    }
+
     static Map<String, Object> doc(Object... kv) {
         Map<String, Object> m = new LinkedHashMap<>();
         for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);

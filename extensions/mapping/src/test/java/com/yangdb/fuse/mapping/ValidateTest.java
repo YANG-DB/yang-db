@@ -99,6 +99,8 @@ public class ValidateTest {
         ValidationReport r = validate(source, ontology("examples/otel/OtelTraces.json"), provider("examples/otel/OtelTraces-indexProvider.json"));
         Assert.assertFalse(r.ok);
         Assert.assertTrue(r.findings.toString(), has(r, ERROR, "fields", "entity:Span"));
+        // the other checks leave it to fields, instead of failing on it
+        Assert.assertTrue(r.findings.toString(), r.findings.stream().noneMatch(f -> f.message.startsWith("the check ")));
     }
 
     @Test
