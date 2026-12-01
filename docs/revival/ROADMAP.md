@@ -720,7 +720,8 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         - **Opened:** [Q25](KNOWN_ISSUES.md). A relationship type from several source types was followed from its
           target end through the first only, so the assistant makes one type per source. **Fixed in the engine for
           0.13.0** (2026-12-01), and the assistant makes one type for every source again (one `HasService` with a
-          pair per source, 2026-12-01, for 0.13.0); the page's "Traces, logs, service map" sample is re-recorded.
+          pair per source, 2026-12-01, for 0.13.0; sources that don't carry the same redundant fields stay apart, as
+          `SpanHasTrace` and `LogHasTrace`); the page's "Traces, logs, service map" sample is re-recorded.
   - [x] F32.5 Guide (2026-11-30): [Map your existing indices](../tutorial/map-your-indices.md): the four steps, then
         traces, traces + logs + service map, flights, a normalized shop, indices without a mapping and Dragons as
         worked cases.

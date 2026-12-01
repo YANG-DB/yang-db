@@ -135,10 +135,11 @@ The assistant finds:
 It does that last one from the values alone: the field's sampled values are Service ids.
 
 A link field shared by several sources is one relationship type: one `HasService` with three pairs (Span, Log and
-ServiceMap → Service), one `HasTrace` with two. Each pair reads its own source's index, so
+ServiceMap → Service). Each pair reads its own source's index, so
 `MATCH (s:Service {id: 'checkoutservice'})<-[:HasService]-(l:Log)` returns logs only. The 0.12 assistant made one type
 per source (`SpanHasService`, `LogHasService`) because the engine followed such a type through its first pair only
-([Q25](../revival/KNOWN_ISSUES.md), fixed in 0.13).
+([Q25](../revival/KNOWN_ISSUES.md), fixed in 0.13). Trace stays one type per source (`SpanHasTrace`, `LogHasTrace`):
+spans carry the trace's `traceGroup` and logs don't, and one type reads the same fields from every source.
 
 ### Flights: an event index with derived entities
 

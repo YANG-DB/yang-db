@@ -55,6 +55,15 @@ public class NamesRuleTest {
     }
 
     @Test
+    public void aRedundantFieldOneSourceLacksKeepsTheTypesApart() {
+        DraftRelation span = field("Span", "otel_spans", "traceId", "Service");
+        span.redundant.put("traceGroup", new DraftRelation.RedundantRef("traceGroup", "string", Arrays.asList("entityB")));
+        DraftRelation log = field("Log", "otel_logs", "traceId", "Service");
+        Assert.assertEquals(Arrays.asList("LogHasService:Log->Service:otel_logs", "SpanHasService:Span->Service:otel_spans"),
+                names(span, log));
+    }
+
+    @Test
     public void redundantFieldsThatDifferKeepTheTypesApart() {
         DraftRelation span = field("Span", "otel_spans", "serviceName", "Service");
         span.redundant.put("version", new DraftRelation.RedundantRef("service.version", "string", Arrays.asList("entityB")));

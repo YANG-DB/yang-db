@@ -102,8 +102,8 @@ A suggestion goes through six phases, in order. Within a phase, rules run by the
 6. **`names`.**
    - `Field` relationships with one name, link field and target type are one type, with a pair per source type
      (`HasService`: Span, Log and ServiceMap → Service), over the sources' indices; each pair reads its own source's
-     (KNOWN_ISSUES Q25, fixed in 0.13.0). They stay apart when their partitioning differs or a redundant property is
-     read from different fields. A name still shared after that (another link field, another target) becomes one type
+     (KNOWN_ISSUES Q25, fixed in 0.13.0). They stay apart when their partitioning differs or they don't carry the
+     same redundant fields: spans carry a trace's `traceGroup` and logs don't, so `SpanHasTrace` and `LogHasTrace`. A name still shared after that (another link field, another target) becomes one type
      per source, prefixed with the source (`ServiceMapHasService`); a type with several sources keeps the plain name.
    - A relationship named like an entity gets `Has`.
    - Other clashes get a number.

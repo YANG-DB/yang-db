@@ -112,7 +112,7 @@ public class NamesRule implements SuggestionRule {
 
     /**
      * Two Field relationships that can be one type: the same name, the same link field, the same target type, the
-     * same partitioning, and the far end's properties read from the same fields. The engine keeps one link field and
+     * same partitioning, and the same far-end properties read from the same fields. The engine keeps one link field and
      * one set of redundant fields per relationship type; each pair reads its own source's indices.
      */
     static boolean sameFieldRelation(DraftRelation m, DraftRelation r) {
@@ -125,7 +125,9 @@ public class NamesRule implements SuggestionRule {
         m.pairs.forEach(p -> targets.add(p.b));
         r.pairs.forEach(p -> targets.add(p.b));
         if (targets.size() != 1) return false;
-        return r.redundant.entrySet().stream().allMatch(e -> !m.redundant.containsKey(e.getKey())
-                || Objects.equals(m.redundant.get(e.getKey()).field, e.getValue().field));
+        // one set of redundant fields for every source: a source without one of them would leave it empty
+        // (spans carry traceGroup, logs don't: Span -> Trace and Log -> Trace stay two types)
+        return m.redundant.keySet().equals(r.redundant.keySet()) && r.redundant.entrySet().stream()
+                .allMatch(e -> Objects.equals(m.redundant.get(e.getKey()).field, e.getValue().field));
     }
 }

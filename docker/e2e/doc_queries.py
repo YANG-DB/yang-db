@@ -648,10 +648,12 @@ def mapping_golden_check(fuse, os_url):
         # Q25: one relationship type for every source of a link field, each pair over its own index
         rel = {r["type"]: r for r in s["indexProvider"]["relations"]}
         pairs = {r["rType"]: sorted(x["eTypeA"] for x in r["ePairs"]) for r in s["ontology"]["relationshipTypes"]}
-        check("spans + logs + service map: one HasService and one HasTrace for every source",
-              pairs.get("HasService") == ["Log", "ServiceMap", "Span"] and pairs.get("HasTrace") == ["Log", "Span"]
-              and rel["HasService"]["targetIdField"] == "serviceName", {k: v for k, v in pairs.items() if k.startswith("Has")})
-        rows = register_and_count(s, "GoldenTraces", "MATCH (a:Span)-[r:HasTrace]->(b:Trace) RETURN *")
+        # spans carry the trace's traceGroup and logs don't, so Trace stays one type per source
+        check("spans + logs + service map: one HasService for every source; SpanHasTrace and LogHasTrace",
+              pairs.get("HasService") == ["Log", "ServiceMap", "Span"] and pairs.get("SpanHasTrace") == ["Span"]
+              and pairs.get("LogHasTrace") == ["Log"]
+              and rel["HasService"]["targetIdField"] == "serviceName", {k: v for k, v in pairs.items() if "Has" in k})
+        rows = register_and_count(s, "GoldenTraces", "MATCH (a:Span)-[r:SpanHasTrace]->(b:Trace) RETURN *")
         check("spans + logs + service map: Span -> Trace answers for every span", rows == 2035, rows)
         for source, index in (("Span", "otel_spans"), ("Log", "otel_logs"), ("ServiceMap", "otel_service_map")):
             want = http("POST", f"{os_url}/{index}/_count", {"query": {"exists": {"field": "serviceName"}}})["count"]
