@@ -125,6 +125,14 @@ works after the query itself has expired.
 - per tag, the rows it appears in and the distinct elements it matched;
 - with `field`, the field's most frequent values, plus statistics for numeric fields.
 
+Saved rows stay until you delete them (since 0.13):
+- `[GET] /fuse/projection?size=&ontology=` lists the queries with saved results, newest first: `queryId`, `ontology`,
+  `index`, `rows` and `created` (the query's creation time);
+- `[DELETE] /fuse/query/{queryId}/projection` deletes one query's rows and answers how many (`deleted`);
+- `[DELETE] /fuse/projection?olderThan=7d&ontology=` deletes the rows of every query created more than `olderThan`
+  ago (`30m`, `12h`, `7d`, `2w`). Call it on a schedule to expire saved results. Without a valid `olderThan` it answers
+  400 and deletes nothing.
+
 Plain OpenSearch aggregations work on the index too. See
 [Projection & Count Cursors](../tutorial/sample/dragons/projection-and-count.md).
 

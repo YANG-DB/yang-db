@@ -72,7 +72,8 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
-  `projection` template 0.12 wrote, once, before creating the first per-ontology index).
+  `projection` template 0.12 wrote, once, before creating the first per-ontology index);
+- delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it).
 
 How to grant that depends on the domain:
 
@@ -207,8 +208,9 @@ also how to confirm that the service allows every call the engine makes on your 
   holds its query's cursor.
 - **Load on the domain.** The engine's work reaches the domain as searches, so watch the domain's search latency and
   thread pool queues, and its slow log, when you open the graph to more users.
-- **Saved results** stay in their ontology's `projection_<ontology>` index until you delete them
-  (`POST projection*/_delete_by_query` with the query's `queryId`). Clean-up through the API is F22.3.
+- **Saved results** stay in their ontology's `projection_<ontology>` index until you delete them: `DELETE
+  /fuse/query/{id}/projection` for one query, or `DELETE /fuse/projection?olderThan=7d` from a scheduled job to
+  expire them. `GET /fuse/projection` lists them.
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
 
 ## Keeping this guide current

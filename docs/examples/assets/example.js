@@ -772,6 +772,7 @@ const lab = (function(){
   }
   // the ontology's saved-results index (ProjectionIndex.name, since 0.13; one shared "projection" index before)
   const projIndex = () => "projection_" + X.ontology.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+  const engineBase = () => (state.base || "http://localhost:8888/fuse").replace(/\/+$/, "");
   async function viewSlice(){
     s.agg = s.agg || await aggregate().catch(() => null);
     defaults();
@@ -785,8 +786,9 @@ const lab = (function(){
       ${rel ? `<div class="callout">Relationship fields are nested one level deeper, under the source entity (for example <code>Person.Know</code>).</div>` : codeBlock(hlJson(dsl), `curl -H 'Content-Type: application/json' 'localhost:9200/${projIndex()}/_search' -d '${JSON.stringify(dsl)}'`)}
       ${s.computed ? `<div class="callout warn">On an engine before 0.13 this search fails for ${esc(X.ontology)}, for the reason shown in step 2: its rows go to the shared <code>projection</code> index, where its types aren't mapped as nested.</div>` : ""}
       <div class="sec-t">Clean up</div>
-      <p>The saved rows stay until you delete them; they outlive the query. Delete this query's rows, or the whole index:</p>
-      ${codeBlock(esc(`curl -XPOST -H 'Content-Type: application/json' 'localhost:9200/projection*/_delete_by_query' -d '{"query":{"term":{"queryId":"${s.queryId}"}}}'\ncurl -XDELETE 'localhost:9200/${projIndex()}'`), `curl -XPOST -H 'Content-Type: application/json' 'localhost:9200/projection*/_delete_by_query' -d '{"query":{"term":{"queryId":"${s.queryId}"}}}'`, "nowrap")}
+      <p>The saved rows stay until you delete them; they outlive the query. List what is saved, delete this query's rows, or expire every run older than a week (YANG-DB 0.13 and later):</p>
+      ${codeBlock(esc(`curl '${engineBase()}/projection?ontology=${X.ontology}'\ncurl -XDELETE '${engineBase()}/query/${s.queryId}/projection'\ncurl -XDELETE '${engineBase()}/projection?olderThan=7d'`), `curl -XDELETE '${engineBase()}/query/${s.queryId}/projection'`, "nowrap")}
+      <p class="small">Before 0.13, delete them in OpenSearch: <code>POST projection/_delete_by_query</code> with the <code>queryId</code>.</p>
       <p class="small" style="margin:0">More in <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/projection-and-count.md">Projection &amp; count cursors</a> and <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/long-running-queries.md">Long-running graph queries</a>.</p>`;
   }
   function clientAggregate(rows, tag, field, size){

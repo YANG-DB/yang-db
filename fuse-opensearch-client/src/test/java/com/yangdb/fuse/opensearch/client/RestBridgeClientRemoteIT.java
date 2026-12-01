@@ -296,6 +296,21 @@ public class RestBridgeClientRemoteIT {
     }
 
     @Test
+    public void deleteByQueryDeletesTheMatchingDocuments() {
+        client.prepareIndex(INDEX).setId("dbq1").setSource("{\"name\":\"gone\"}", XContentType.JSON).get();
+        client.prepareIndex(INDEX).setId("dbq2").setSource("{\"name\":\"gone\"}", XContentType.JSON).get();
+        client.prepareIndex(INDEX).setId("dbq3").setSource("{\"name\":\"kept\"}", XContentType.JSON).get();
+        client.admin().indices().prepareRefresh(INDEX).get();
+
+        org.opensearch.index.reindex.BulkByScrollResponse response = client.execute(org.opensearch.index.reindex.DeleteByQueryAction.INSTANCE,
+                new org.opensearch.index.reindex.DeleteByQueryRequest(INDEX).setQuery(QueryBuilders.termQuery("name", "gone")).setRefresh(true))
+                .actionGet();
+        assertEquals(2, response.getDeleted());
+        assertTrue(client.prepareGet(INDEX, "dbq3").get().isExists());
+        assertFalse(client.prepareGet(INDEX, "dbq1").get().isExists());
+    }
+
+    @Test
     public void unsupportedActionFailsLoudly() {
         try {
             client.admin().cluster().prepareHealth().get();

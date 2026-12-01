@@ -236,9 +236,46 @@ def projection_other_ontology_check(fuse, os_url):
         page = http("GET", f"{fuse}/query/{qid}/projection?pageSize=1000")["data"]
         read_ok = page.get("total") == stored
         print(f"  {'PASS' if read_ok else 'FAIL':5} read back: {page.get('total')} rows")
-        return 0 if stored_ok and ok and read_ok else 1
+        return (0 if stored_ok and ok and read_ok else 1) + saved_results_api_check(fuse, qid, stored)
     except Exception as e:  # noqa: BLE001
         print(f"  FAIL  saved FlightEvents results  {type(e).__name__}: {str(e)[:300]}")
+        return 1
+
+
+def saved_results_api_check(fuse, qid, stored):
+    """F22.3: GET /fuse/projection lists the queries with saved results (rows, ontology, index); DELETE
+    /fuse/query/{id}/projection deletes one query's rows; DELETE /fuse/projection?olderThan= deletes old ones and
+    refuses a missing or malformed duration. Returns 0 or 1."""
+    try:
+        listed = http("GET", f"{fuse}/projection?ontology=FlightEvents")["data"]
+        mine = next((q for q in listed["results"] if q["queryId"] == qid), {})
+        list_ok = mine.get("rows") == stored and mine.get("ontology") == "FlightEvents" \
+            and mine.get("index") == "projection_flightevents" and isinstance(mine.get("created"), int)
+        every = http("GET", f"{fuse}/projection")["data"]
+        list_ok = list_ok and every["queries"] >= 2 and any(q.get("ontology") == "Dragons" for q in every["results"])
+        print(f"  {'PASS' if list_ok else 'FAIL':5} GET /fuse/projection: {mine or 'query not listed'}; "
+              f"{every['queries']} queries, {every['rows']} rows in all")
+        none = http("DELETE", f"{fuse}/projection?olderThan=3650d")["data"]
+        refused = []
+        for bad in ("", "?olderThan=all"):
+            try:
+                http("DELETE", f"{fuse}/projection{bad}")
+                refused.append(False)
+            except urllib.error.HTTPError as e:
+                refused.append(e.code == 400)
+        expire_ok = none.get("deleted") == 0 and all(refused)
+        print(f"  {'PASS' if expire_ok else 'FAIL':5} DELETE /fuse/projection?olderThan=3650d deleted {none.get('deleted')}; "
+              f"no or a bad duration refused: {refused}")
+        gone = http("DELETE", f"{fuse}/query/{qid}/projection")["data"]
+        after = http("GET", f"{fuse}/query/{qid}/projection")["data"]
+        relisted = http("GET", f"{fuse}/projection?ontology=FlightEvents")["data"]
+        delete_ok = gone.get("deleted") == stored and after.get("total") == 0 \
+            and all(q["queryId"] != qid for q in relisted["results"])
+        print(f"  {'PASS' if delete_ok else 'FAIL':5} DELETE /fuse/query/{{id}}/projection deleted {gone.get('deleted')} "
+              f"of {stored}; read back after: {after.get('total')}")
+        return 0 if list_ok and expire_ok and delete_ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  saved results API  {type(e).__name__}: {str(e)[:300]}")
         return 1
 
 
