@@ -72,3 +72,28 @@
 .qrow .n{font:600 13px "JetBrains Mono",monospace;color:var(--text);min-width:80px;text-align:right}
 .qrow .ids{grid-column:1 / -1;font:500 12px "JetBrains Mono",monospace;color:var(--text-3);overflow-wrap:anywhere}
 details.card summary{cursor:pointer}
+
+/* watch it build */
+.build{margin-bottom:16px}
+.build-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.build-bar .row-btns{margin:0}
+.build-steps{display:flex;flex-wrap:wrap;gap:6px}
+.build-steps button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 6px;border:1px solid var(--border);border-radius:999px;font:600 13px Inter,sans-serif;color:var(--text-2)}
+.build-steps button span{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--bg);font-size:11.5px}
+.build-steps button:hover{border-color:var(--accent)}
+.build-steps button:focus-visible{outline:2px solid var(--accent)}
+.build-steps button.done span{background:var(--accent-soft);color:var(--accent)}
+.build-steps button.on{border-color:var(--accent);color:var(--text);box-shadow:0 0 0 3px var(--accent-soft)}
+.build-steps button.on span{background:var(--accent);color:#fff}
+.build-text h4{margin:14px 0 4px;font-size:15px}
+.build-text p{margin:0 0 8px;color:var(--text-2);font-size:14px;line-height:1.55}
+.blist{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.7}
+.blist .why{color:var(--text-3)}
+.blist button.link{all:unset;cursor:pointer;font-weight:600;color:var(--accent)}
+.blist button.link:hover{text-decoration:underline}
+#mapSvg text.empty{font:500 14px Inter,sans-serif;fill:var(--text-3);text-anchor:middle}
+#mapSvg .n circle.halo{fill:none;stroke:var(--c2);stroke-width:3;stroke-dasharray:6 4;cursor:default}
+#mapSvg .n.new{animation:pop .5s ease-out}
+#mapSvg .e.new path:not(.hit){stroke:var(--accent);stroke-width:2.6}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){#mapSvg .n.new{animation:none}}

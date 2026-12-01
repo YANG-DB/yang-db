@@ -122,6 +122,18 @@ tools/map_index.py queries Traces</pre>
     <div class="eyebrow">Step 2 · The graph <span class="demo-flag">recorded</span></div>
     <h2 id="graphTitle">The suggested graph.</h2>
     <p class="lead">Every element comes with its confidence and the evidence for it. Click one to see why, and to rename it. The choices below are what the data couldn't settle.</p>
+    <div class="build card" id="build">
+      <div class="build-bar">
+        <div class="build-steps" id="buildSteps" role="group" aria-label="Stages"></div>
+        <div class="row-btns">
+          <button class="btn btn-ghost btn-sm" id="buildPrev" type="button">Back</button>
+          <button class="btn btn-primary btn-sm" id="buildPlay" type="button">▶ Watch it build</button>
+          <button class="btn btn-ghost btn-sm" id="buildNext" type="button" hidden>Next</button>
+          <button class="btn btn-ghost btn-sm" id="buildAll" type="button" hidden>Show all</button>
+        </div>
+      </div>
+      <div class="build-text" id="buildText" aria-live="polite"></div>
+    </div>
     <div class="panel schema">
       <div class="stage">
         <svg id="mapSvg" role="img" aria-label="The suggested ontology: entity types as nodes, relationship types as arrows"></svg>

@@ -144,8 +144,8 @@ function setSuggestion(s, report){
   });
   const edges = [];
   (s.ontology.relationshipTypes || []).forEach(r => (r.ePairs || []).forEach(p => edges.push({id: r.rType, a: p.eTypeA, b: p.eTypeB})));
-  G = {nodes, edges, sel: null};
-  layout(); draw();
+  G = {nodes, edges, sel: null, stage: null};
+  layout(); draw(); renderBuild();
   $("#graphTitle").textContent = `${s.ontology.ont}: ${nodes.length} entity types, ${s.indexProvider.relations.length} relationship types.`;
   renderLegend(); renderChoices(); renderRenames(); renderNotes(); renderPair();
   inspect(null);
@@ -181,11 +181,13 @@ function draw(){
   const defs = el("defs", {}, svg), m = el("marker", {id: "arr", viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse"}, defs);
   el("path", {d: "M0,0 L10,5 L0,10 z"}, m);
   const byId = Object.fromEntries(G.nodes.map(n => [n.id, n])), ev = EV(), R0 = 30;
-  const seen = {};
+  const seen = {}, st = G.stage, shown = (k, id) => st == null || stageOf(k, id) <= st, fresh = (k, id) => st != null && stageOf(k, id) === st;
+  if (st === 0){ const t = el("text", {x: 450, y: 260, class: "empty"}, svg); t.textContent = `Reading ${state.suggestion.indices.length} ${state.suggestion.indices.length === 1 ? "index" : "indices"}: nothing mapped yet`; }
   G.edges.forEach(e => {
     const a = byId[e.a], b = byId[e.b]; if (!a || !b) return;
+    if (!shown("r", e.id) || !shown("e", e.a) || !shown("e", e.b)) return;
     const key = [e.a, e.b].sort().join("|"), k = seen[key] = (seen[key] || 0) + 1;
-    const g = el("g", {class: "e" + (G.sel && G.sel.kind === "r" && G.sel.id === e.id ? " sel" : "") + ((ev["relation:" + e.id] || {}).confidence === "LOW" ? " low" : "")}, svg);
+    const g = el("g", {class: "e" + (G.sel && G.sel.kind === "r" && G.sel.id === e.id ? " sel" : "") + ((ev["relation:" + e.id] || {}).confidence === "LOW" ? " low" : "") + (fresh("r", e.id) ? " new" : "")}, svg);
     let d, lx, ly;
     if (a === b){
       const r = 26 + 10 * k; d = `M${a.x - 12},${a.y - R0 + 2} C${a.x - r * 2},${a.y - R0 - r * 2.2} ${a.x + r * 2},${a.y - R0 - r * 2.2} ${a.x + 12},${a.y - R0 + 2}`;
@@ -201,7 +203,9 @@ function draw(){
     g.addEventListener("click", ev2 => { ev2.stopPropagation(); select("r", e.id); });
   });
   G.nodes.forEach(n => {
-    const g = el("g", {class: "n" + (G.sel && G.sel.kind === "e" && G.sel.id === n.id ? " sel" : ""), transform: `translate(${n.x},${n.y})`}, svg);
+    if (!shown("e", n.id)) return;
+    const g = el("g", {class: "n" + (G.sel && G.sel.kind === "e" && G.sel.id === n.id ? " sel" : "") + (fresh("e", n.id) || (st === 4 && choiceTypes().has(n.id)) ? " new" : ""), transform: `translate(${n.x},${n.y})`}, svg);
+    if (g.classList.contains("new")) el("circle", {r: R0 + 7, class: "halo"}, g);
     el("circle", {r: R0, fill: `var(--${KIND_COLOR[n.kind]})`, "fill-opacity": (ev["entity:" + n.id] || {}).confidence === "LOW" ? .55 : 1}, g);
     const t = el("text", {y: R0 + 17}, g); t.textContent = n.id;
     const k = el("text", {y: 4, class: "k"}, g); k.textContent = n.kind.toLowerCase();
@@ -225,6 +229,79 @@ function renderLegend(){
   $("#legend").innerHTML = kinds.map(k => `<span><i style="background:var(--${KIND_COLOR[k]})"></i>${label[k]}</span>`).join("") + `<span>- - low confidence</span>`;
 }
 function select(kind, id){ G.sel = kind ? {kind, id} : null; draw(); inspect(G.sel); }
+
+/* ------------------------------------------------------------------ step 2: watch it build */
+/* Replays a suggestion stage by stage, from the rule each element's evidence names: what the assistant reads, then
+   the entities it detects, the links between them, the entities it derives from values, and the names and choices. */
+const STAGES = [
+  {title: "Read", head: "Read the indices",
+   what: `For every index the assistant reads the mapping (field names and types), counts the documents, and runs a few aggregations: distinct values per keyword field, a sample of up to 200 values each, which fields every document has. It only reads: nothing is written to your indices.`},
+  {title: "Detect", head: "Detect the things the documents are",
+   what: `An index whose documents each carry a unique keyword field holds one thing per document: an <b>Event</b> entity, keyed by that field. Indices with the same fields under one pattern are one type. YANG-DB's own layout (<code>type</code> fields, <code>entityA</code>/<code>entityB</code>, time partitions) is recognised as it is.`},
+  {title: "Link", head: "Link fields to the ids they hold",
+   what: `A field whose sampled values are another entity's ids (80% or more, <code>settings.linkCoverage</code>) becomes a <b>Field</b> relationship. The link stays where it is, on the source document; nothing is copied. An array of ids links to every value.`},
+  {title: "Derive", head: "Derive entities from repeating values",
+   what: `A keyword field whose values repeat and name a thing (a service, an airport, a trace) becomes a <b>Derived</b> entity: it has no documents of its own, its vertices are the distinct values. Fields that take one value per key become its properties. The same values in several fields or indices become one entity.`},
+  {title: "Name", head: "Name it, and leave you the choices",
+   what: `Types are named from their fields (<code>parentSpanId</code> → ParentSpan, <code>serviceName</code> → Service). A relationship found in several indices gets one type per source. What statistics can't settle comes back as a <b>choice</b>, with the assistant's answer; change it, or rename anything, below.`}
+];
+function stageOf(kind, id){
+  const s = state.suggestion, ev = EV();
+  const ent = t => { const e = s.indexProvider.entities.find(x => x.type === t); return e ? kindOf(e) : "Event"; };
+  if (kind === "e"){ const x = ev["entity:" + id]; if (x && (x.rule === "event-index" || x.rule === "native-layout")) return 1; return ent(id) === "Derived" ? 3 : 1; }
+  const x = ev["relation:" + id] || {};
+  if (x.rule === "native-layout") return 1;
+  const rt = (s.ontology.relationshipTypes || []).find(r => r.rType === id);
+  const toDerived = rt && rt.ePairs.some(p => ent(p.eTypeA) === "Derived" || ent(p.eTypeB) === "Derived");
+  return x.rule === "link" || !toDerived ? 2 : 3;
+}
+function choiceTypes(){
+  return new Set((state.suggestion.alternatives || []).map(a => a.element.split(":")[1].split(".")[0]));
+}
+let buildTimer = null;
+function setStage(i){
+  if (i == null || i >= STAGES.length) { G.stage = null; } else G.stage = Math.max(0, i);
+  if (G.stage == null) stopPlay();
+  G.sel = null; draw(); renderBuild(); inspect(null);
+}
+function stopPlay(){ clearInterval(buildTimer); buildTimer = null; }
+function play(){
+  if (buildTimer){ stopPlay(); renderBuild(); return; }
+  setStage(G.stage == null || G.stage >= STAGES.length - 1 ? 0 : G.stage + 1);
+  buildTimer = setInterval(() => { if (G.stage == null || G.stage >= STAGES.length - 1) { stopPlay(); renderBuild(); } else setStage(G.stage + 1); }, 3200);
+  renderBuild();
+}
+function renderBuild(){
+  const box = $("#build"); if (!box || !G) return;
+  const st = G.stage, s = state.suggestion, ev = EV();
+  $("#buildSteps").innerHTML = STAGES.map((x, i) => `<button type="button" data-i="${i}" class="${st === i ? "on" : st != null && i < st ? "done" : ""}"><span>${i + 1}</span>${x.title}</button>`).join("");
+  $("#buildPlay").textContent = buildTimer ? "Pause" : st == null ? "▶ Watch it build" : st >= STAGES.length - 1 ? "▶ Replay" : "▶ Play";
+  $("#buildPrev").disabled = st == null || st === 0; $("#buildNext").hidden = st == null; $("#buildAll").hidden = st == null;
+  $("#buildNext").textContent = st === STAGES.length - 1 ? "Done" : "Next";
+  if (st == null){ $("#buildText").innerHTML = `<p class="small">The full suggestion. Replay it to see how each part is found, from your indices to the names.</p>`; return; }
+  const item = (k, id, x) => `<li><button type="button" class="link" data-k="${k}" data-id="${esc(id)}">${esc(id)}</button>${x && x.confidence ? ` <span class="conf ${x.confidence}">${x.confidence}</span>` : ""}${x && x.reason ? ` <span class="why">${esc(x.reason)}</span>` : ""}</li>`;
+  let list = "";
+  if (st === 0){
+    const ents = s.indexProvider.entities.filter((e, i, all) => all.findIndex(y => y.type === e.type) === i && stageOf("e", e.type) === 1);
+    list = `<ul class="blist">${s.indices.map(i => `<li><code>${esc(i)}</code></li>`).join("")}</ul>` +
+      (ents.some(e => (ev["entity:" + e.type] || {}).facts) ? `<p class="small">${ents.map(e => { const f = (ev["entity:" + e.type] || {}).facts || {}; return f.documents != null ? `${esc(e.type)}: ${fmt(f.documents)} documents` : ""; }).filter(Boolean).join(" · ")}</p>` : "");
+  } else if (st === 4){
+    const alts = s.alternatives || [];
+    list = alts.length ? `<ul class="blist">${alts.map(a => `<li><b>${esc(a.question)}</b> <span class="why">The assistant's answer: ${esc((a.options.find(o => o.id === a.chosen) || {}).description || a.chosen)}.</span></li>`).join("")}</ul>`
+      : `<p class="small">The data settled everything: no choices left.</p>`;
+  } else {
+    const ents = G.nodes.filter(n => stageOf("e", n.id) === st).map(n => item("e", n.id, ev["entity:" + n.id]));
+    const rels = [...new Set(G.edges.map(e => e.id))].filter(id => stageOf("r", id) === st).map(id => item("r", id, ev["relation:" + id]));
+    list = ents.length + rels.length ? `<ul class="blist">${ents.join("")}${rels.join("")}</ul>` : `<p class="small">Nothing in these indices at this stage.</p>`;
+  }
+  $("#buildText").innerHTML = `<h4>${st + 1}. ${STAGES[st].head}</h4><p>${STAGES[st].what}</p>${list}`;
+}
+$("#buildSteps").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { stopPlay(); setStage(+b.dataset.i); } });
+$("#buildPlay").onclick = play;
+$("#buildPrev").onclick = () => { stopPlay(); setStage(G.stage - 1); };
+$("#buildNext").onclick = () => { stopPlay(); setStage(G.stage + 1); };
+$("#buildAll").onclick = () => setStage(null);
+$("#buildText").addEventListener("click", e => { const b = e.target.closest("button.link"); if (b) select(b.dataset.k, b.dataset.id); });
 
 /* renames are keyed by the suggestion's original names (rules see those); the screen shows the new ones */
 function origType(name){ return Object.keys(state.renames).find(k => !k.includes(".") && state.renames[k] === name) || name; }
