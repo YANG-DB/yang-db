@@ -695,7 +695,8 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         - **Page:** [Map your indices](../map/index.html): pick indices, see the graph with its evidence, answer the
           choices, rename, run the checks, register, run a first query per relationship; live or on six recorded
           samples. "Watch it build" replays a suggestion stage by stage (read, detect, link, derive, name), with
-          what each stage looks for and the evidence for every element it adds.
+          what each stage looks for and the evidence for every element it adds. Featured at the top of the site's Learn
+          section.
         - **API:** suggest takes `choices` (answers to alternatives, both ways: a kept property made an entity, or an
           entity kept a property) and `renames` (types and properties; the `renames` rule).
         - **Found on the way and fixed:**
