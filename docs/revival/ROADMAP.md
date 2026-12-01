@@ -717,8 +717,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             (a service map's `destination.domain`);
           - fields constant in an index are no evidence of a key;
           - `Derived` values were read from a multi-source relationship's first source only.
-        - **Opened:** [Q25](KNOWN_ISSUES.md). A relationship type from several source types is followed from its target
-          end through the first only, so the assistant makes one type per source.
+        - **Opened:** [Q25](KNOWN_ISSUES.md). A relationship type from several source types was followed from its
+          target end through the first only, so the assistant makes one type per source. **Fixed in the engine for
+          0.13.0** (2026-12-01); next: the assistant makes one type for every source again, and the page's samples are
+          re-recorded.
   - [x] F32.5 Guide (2026-11-30): [Map your existing indices](../tutorial/map-your-indices.md): the four steps, then
         traces, traces + logs + service map, flights, a normalized shop, indices without a mapping and Dragons as
         worked cases.

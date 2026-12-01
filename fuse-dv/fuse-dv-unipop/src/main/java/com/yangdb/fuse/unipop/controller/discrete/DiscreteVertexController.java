@@ -44,6 +44,7 @@ import com.yangdb.fuse.unipop.promise.TraversalConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
+import com.yangdb.fuse.unipop.schemaProviders.PairNarrowedSchemaProvider;
 import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
@@ -88,6 +89,48 @@ public class DiscreteVertexController extends VertexControllerBase {
     //region VertexControllerBase Implementation
     @Override
     protected Iterator<Edge> search(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels) {
+        // a relationship type stored in the documents of several types (Q25) has one schema per pair of types seen
+        // from its target: search once per pair, each with the schemas of that pair only, and chain the results
+        List<GraphEdgeSchema> pairs = pairsToSearch(searchVertexQuery, edgeLabels);
+        if (pairs.size() > 1) {
+            String edgeLabel = pairs.get(0).getLabel();
+            return Stream.ofAll(pairs)
+                    .flatMap(pair -> () -> search(searchVertexQuery, edgeLabels,
+                            new PairNarrowedSchemaProvider(this.schemaProvider, edgeLabel, pair)))
+                    .iterator();
+        }
+        return search(searchVertexQuery, edgeLabels, this.schemaProvider);
+    }
+
+    /**
+     * one schema per pair of entity types when the hop is over a single relationship type, from vertices of one type,
+     * and that type has schemas of more than one pair from there, all of them stored once in their source's document
+     * (Field relationships, F21: no direction field). Each such pair's schema matches its own source's documents only.
+     * Relationship documents (YANG-DB's own layout: Own from Person to Dragon and to Horse) match every pair's
+     * documents with one search, so they are searched as before. Otherwise empty.
+     */
+    private List<GraphEdgeSchema> pairsToSearch(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels) {
+        Set<String> labels = Stream.ofAll(edgeLabels).toJavaSet();
+        if (labels.isEmpty()) {
+            labels = Stream.ofAll(searchVertexQuery.getPredicates().getPredicates())
+                    .filter(has -> has.getKey().equalsIgnoreCase(GlobalConstants.HasKeys.CONSTRAINT))
+                    .flatMap(has -> new TraversalValuesByKeyProvider().getValueByKey(
+                            ((TraversalConstraint) has.getValue()).getTraversal(), T.label.getAccessor()))
+                    .toJavaSet();
+        }
+        Set<String> vertexLabels = Stream.ofAll(searchVertexQuery.getVertices()).map(Vertex::label).toJavaSet();
+        if (labels.size() != 1 || vertexLabels.size() != 1) {
+            return Collections.emptyList();
+        }
+        List<GraphEdgeSchema> schemas = Stream.ofAll(this.schemaProvider.getEdgeSchemas(vertexLabels.iterator().next(),
+                searchVertexQuery.getDirection(), labels.iterator().next())).toJavaList();
+        if (schemas.stream().anyMatch(schema -> schema.getDirectionSchema().isPresent())) {
+            return Collections.emptyList();
+        }
+        return Stream.ofAll(schemas).distinctBy(PairNarrowedSchemaProvider::pairOf).toJavaList();
+    }
+
+    private Iterator<Edge> search(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels, GraphElementSchemaProvider schemaProvider) {
         List<HasContainer> constraintHasContainers = Stream.ofAll(searchVertexQuery.getPredicates().getPredicates())
                 .filter(hasContainer -> hasContainer.getKey()
                         .equalsIgnoreCase(GlobalConstants.HasKeys.CONSTRAINT))
@@ -118,7 +161,7 @@ public class DiscreteVertexController extends VertexControllerBase {
                 new DiscreteVertexControllerContext(
                         this.graph,
                         searchVertexQuery.getStepDescriptor(),
-                        this.schemaProvider,
+                        schemaProvider,
                         constraint,
                         selectPHasContainers,
                         searchVertexQuery.getLimit(),
@@ -126,7 +169,7 @@ public class DiscreteVertexController extends VertexControllerBase {
                         searchVertexQuery.getVertices()));
 
         //skip vertex query since needed properties exist on already fetched vertices
-        if (canDoWithoutQuery(searchVertexQuery, context)) {
+        if (canDoWithoutQuery(searchVertexQuery, context, schemaProvider)) {
             ElementConverter<DataItem, Edge> elementConverter = new CompositeElementConverter<>(
                     new DiscreteEdgeConverter<>(context, profiler));
 
@@ -152,7 +195,7 @@ public class DiscreteVertexController extends VertexControllerBase {
 
         //if aggregation has content - first perform aggregation and the results would be down streamed to the next step which is the search actual hit
         if(searchBuilder.getAggregationBuilder().getAggregations().iterator().hasNext()) {
-            context = filterByAggregation(context, searchBuilder, searchVertexQuery);
+            context = filterByAggregation(context, searchBuilder, searchVertexQuery, schemaProvider);
             //override former appenders with new agg filter results (new context)
             searchAppender = getAppender();
             searchBuilder = new SearchBuilder();
@@ -222,7 +265,7 @@ public class DiscreteVertexController extends VertexControllerBase {
      * @param searchVertexQuery
      * @return
      */
-    private CompositeControllerContext.Impl filterByAggregation(CompositeControllerContext context, SearchBuilder searchBuilder, SearchVertexQuery searchVertexQuery) {
+    private CompositeControllerContext.Impl filterByAggregation(CompositeControllerContext context, SearchBuilder searchBuilder, SearchVertexQuery searchVertexQuery, GraphElementSchemaProvider schemaProvider) {
         searchBuilder.setLimit(0);//agg needs no actual hits returned only the agg buckets themselves
         searchBuilder.setSize(context.getBulkSize());//set size for aggregation max buckets (according to bulk size)
         SearchRequestBuilder searchRequest = searchBuilder.build(client, true);
@@ -244,7 +287,7 @@ public class DiscreteVertexController extends VertexControllerBase {
                 new DiscreteVertexControllerContext(
                         this.graph,
                         searchVertexQuery.getStepDescriptor(),
-                        this.schemaProvider,
+                        schemaProvider,
                         context.getConstraint(),
                         context.getSelectPHasContainers(),
                         searchVertexQuery.getLimit(),
@@ -269,7 +312,7 @@ public class DiscreteVertexController extends VertexControllerBase {
                 inV.label(), String.valueOf(inV.id()));
     }
 
-    private boolean canDoWithoutQuery(SearchVertexQuery searchVertexQuery, CompositeControllerContext context) {
+    private boolean canDoWithoutQuery(SearchVertexQuery searchVertexQuery, CompositeControllerContext context, GraphElementSchemaProvider schemaProvider) {
         Set<String> labels = context.getConstraint().isPresent() ?
                 new TraversalValuesByKeyProvider().getValueByKey(context.getConstraint().get().getTraversal(), T.label.getAccessor()) :
                 Stream.ofAll(context.getSchemaProvider().getEdgeLabels()).toJavaSet();
@@ -279,7 +322,7 @@ public class DiscreteVertexController extends VertexControllerBase {
 
             //currently assuming same vertex in bulk
             String vertexLabel = searchVertexQuery.getVertices().get(0).label();
-            Iterable<GraphEdgeSchema> edgeSchemas = this.schemaProvider.getEdgeSchemas(vertexLabel, searchVertexQuery.getDirection(), edgeLabel);
+            Iterable<GraphEdgeSchema> edgeSchemas = schemaProvider.getEdgeSchemas(vertexLabel, searchVertexQuery.getDirection(), edgeLabel);
 
             if (Stream.ofAll(edgeSchemas).size() == 0) {
                 return true;
@@ -293,7 +336,7 @@ public class DiscreteVertexController extends VertexControllerBase {
             // entities of the same kind (span -> parent span, F21) read from the parent's side has the far end's id
             // field (spanId) on the vertex too, as its own id: answering from the vertex would pair it with itself.
             List<String> endAIdFields = Stream.ofAll(edgeSchema.getEndA().get().getIdFields()).toJavaList();
-            Optional<String> vertexIdField = Stream.ofAll(this.schemaProvider.getVertexSchemas(vertexLabel))
+            Optional<String> vertexIdField = Stream.ofAll(schemaProvider.getVertexSchemas(vertexLabel))
                     .headOption().toJavaOptional().flatMap(GraphVertexSchema::getIdField);
             if (endAIdFields.size() != 1 || !(endAIdFields.get(0).equals(GlobalConstants._ID)
                     || vertexIdField.map(endAIdFields.get(0)::equals).orElse(false))) {
