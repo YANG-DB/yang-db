@@ -107,9 +107,11 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
                 dataRecords.forEach(r -> context.withEntity(translate(context, entityType, r.toMap())));
             } else if (accessor.relation(data.label()).isPresent()) {
                 RelationshipType relType = accessor.relation$(data.label());
+                // the declared redundant fields the rows don't carry, read from the entities already loaded (Q32)
+                Map<String, Map<String, Object>> sides = sideSources(relType, dataRecords);
                 //store both sides
-                dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "in")));
-                dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "out")));
+                dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "in", sides)));
+                dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "out", sides)));
             }
         } catch (IOException e) {
             throw new FuseError.FuseErrorException("Error while building graph Element from csv row ", e);
@@ -154,7 +156,8 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
      * @param node
      * @return
      */
-    private DocumentBuilder translate(DataTransformerContext context, RelationshipType relType, Map<String, String> node, String direction) {
+    private DocumentBuilder translate(DataTransformerContext context, RelationshipType relType, Map<String, String> node, String direction,
+                                      Map<String, Map<String, Object>> sides) {
         try {
             ObjectNode element = mapper.createObjectNode();
             Relation relation = indexProvider.getRelation(relType.getrType())
@@ -172,7 +175,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
             //populate fields
             populateMetadataFields(context, node, relation, element);
 
-            populatePropertyFields(context, node, relation, element, direction);
+            populatePropertyFields(context, node, relation, element, direction, sides);
 
             //partition field in case of none static partitioning index
             Optional<Tuple2<String, String>> partition = Optional.empty();
@@ -212,7 +215,8 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
      * @param element
      * @param direction
      */
-    private void populatePropertyFields(DataTransformerContext context, Map<String, String> node, Relation relation, ObjectNode element, String direction) {
+    private void populatePropertyFields(DataTransformerContext context, Map<String, String> node, Relation relation, ObjectNode element, String direction,
+                                        Map<String, Map<String, Object>> sides) {
         node.entrySet()
                 .stream()
                 .filter(m -> accessor.$relation$(relation.getType()).containsProperty(m.getKey()))
@@ -224,12 +228,12 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         EPair pair = matchingPair(relationshipType, node);
         switch (direction) {
             case "out":
-                element.put(ENTITY_A, populateSide(ENTITY_A, context, node.get(pair.getSideAIdField()), pair.geteTypeA(), relation, node));
-                element.put(ENTITY_B, populateSide(ENTITY_B, context, node.get(pair.getSideBIdField()), pair.geteTypeB(), relation, node));
+                element.put(ENTITY_A, populateSide(ENTITY_A, context, node.get(pair.getSideAIdField()), pair.geteTypeA(), relation, node, sides));
+                element.put(ENTITY_B, populateSide(ENTITY_B, context, node.get(pair.getSideBIdField()), pair.geteTypeB(), relation, node, sides));
                 break;
             case "in":
-                element.put(ENTITY_B, populateSide(ENTITY_A, context, node.get(pair.getSideAIdField()), pair.geteTypeA(), relation, node));
-                element.put(ENTITY_A, populateSide(ENTITY_B, context, node.get(pair.getSideBIdField()), pair.geteTypeB(), relation, node));
+                element.put(ENTITY_B, populateSide(ENTITY_A, context, node.get(pair.getSideAIdField()), pair.geteTypeA(), relation, node, sides));
+                element.put(ENTITY_A, populateSide(ENTITY_B, context, node.get(pair.getSideBIdField()), pair.geteTypeB(), relation, node, sides));
                 break;
         }
     }
@@ -259,7 +263,8 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
      * @param relation
      * @return
      */
-    private ObjectNode populateSide(String side, DataTransformerContext context, String sideId, String sideType, Relation relation, Map<String, String> node) {
+    private ObjectNode populateSide(String side, DataTransformerContext context, String sideId, String sideType, Relation relation, Map<String, String> node,
+                                    Map<String, Map<String, Object>> sides) {
         ObjectNode entitySide = mapper.createObjectNode();
 
         //get type (label) of the side node
@@ -271,14 +276,95 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         entitySide.put(TYPE, entity.getType());
 
         List<Redundant> redundant = relation.getRedundant(side);
-        redundant.forEach(r -> populateRedundantField(r, node, side, entitySide));
+        Map<String, Object> source = sides.getOrDefault(sideKey(entity.getType(), sideId), Collections.emptyMap());
+        redundant.forEach(r -> populateRedundantField(r, node, side, entitySide, source));
         return entitySide;
     }
 
-    private void populateRedundantField(Redundant redundant, Map<String, String> node, String sideName, ObjectNode map) {
+    /**
+     * A redundant field: from the row's {@code entityA.<name>} column when it has one, else from the side entity's
+     * stored document (KNOWN_ISSUES Q32: the tutorial CSVs carry ids only, so the declared fields were never written
+     * and a filter the planner moved onto them matched nothing).
+     */
+    private void populateRedundantField(Redundant redundant, Map<String, String> node, String sideName, ObjectNode map,
+                                        Map<String, Object> source) {
         String key = String.format("%s.%s", sideName, redundant.getRedundantName());
-        if (node.containsKey(key))
+        if (node.containsKey(key)) {
             map.put(redundant.getRedundantName(), parseValue(redundant.getType(), node.get(key), sdf).toString());
+        } else if (source.get(redundant.getName()) != null) {
+            map.set(redundant.getRedundantName(), mapper.valueToTree(source.get(redundant.getName())));
+        }
+    }
+
+    private static String sideKey(String type, String id) {
+        return type + "\u0000" + id;
+    }
+
+    /**
+     * The stored documents of the side entities whose redundant fields the rows don't carry, keyed by
+     * {@link #sideKey}: one real-time multi-get per 1000 ids, so entities loaded just before are seen without a refresh.
+     * Entities not found (not loaded yet) are left out, and their redundant fields stay empty.
+     */
+    private Map<String, Map<String, Object>> sideSources(RelationshipType relType, List<CSVRecord> records) {
+        Optional<Relation> relation = indexProvider.getRelation(relType.getrType());
+        if (!relation.isPresent() || relation.get().getRedundant() == null || relation.get().getRedundant().isEmpty() || client == null) {
+            return Collections.emptyMap();
+        }
+        Map<String, Set<String>> wanted = new HashMap<>();      // side type -> ids
+        Map<String, Set<String>> fields = new HashMap<>();      // side type -> entity fields to read
+        for (CSVRecord record : records) {
+            Map<String, String> node = record.toMap();
+            EPair pair;
+            try {
+                pair = matchingPair(relType, node);
+            } catch (FuseError.FuseErrorException e) {
+                continue;   // reported by translate
+            }
+            want(relation.get(), node, ENTITY_A, pair.geteTypeA(), node.get(pair.getSideAIdField()), wanted, fields);
+            want(relation.get(), node, ENTITY_B, pair.geteTypeB(), node.get(pair.getSideBIdField()), wanted, fields);
+        }
+        Map<String, Map<String, Object>> out = new HashMap<>();
+        wanted.forEach((type, ids) -> {
+            List<String> indices = new ArrayList<>();
+            schema.getPartitions(type).forEach(partition -> partition.getIndices().forEach(indices::add));
+            if (indices.isEmpty()) {
+                return;
+            }
+            String[] includes = fields.get(type).toArray(new String[0]);
+            List<String> all = new ArrayList<>(ids);
+            for (int from = 0; from < all.size(); from += 1000) {
+                org.opensearch.action.get.MultiGetRequestBuilder get = client.prepareMultiGet();
+                for (String id : all.subList(from, Math.min(from + 1000, all.size()))) {
+                    for (String index : indices) {
+                        get.add(new org.opensearch.action.get.MultiGetRequest.Item(index, id)
+                                .fetchSourceContext(new org.opensearch.search.fetch.subphase.FetchSourceContext(true, includes, null)));
+                    }
+                }
+                for (org.opensearch.action.get.MultiGetItemResponse item : get.get().getResponses()) {
+                    if (!item.isFailed() && item.getResponse().isExists() && item.getResponse().getSourceAsMap() != null) {
+                        out.put(sideKey(type, item.getId()), item.getResponse().getSourceAsMap());
+                    }
+                }
+            }
+        });
+        return out;
+    }
+
+    private void want(Relation relation, Map<String, String> node, String side, String sideType, String sideId,
+                      Map<String, Set<String>> wanted, Map<String, Set<String>> fields) {
+        if (sideId == null) {
+            return;
+        }
+        Optional<Entity> entity = indexProvider.getEntity(sideType);
+        if (!entity.isPresent()) {
+            return;
+        }
+        for (Redundant r : relation.getRedundant(side)) {
+            if (!node.containsKey(String.format("%s.%s", side, r.getRedundantName()))) {
+                wanted.computeIfAbsent(entity.get().getType(), t -> new HashSet<>()).add(sideId);
+                fields.computeIfAbsent(entity.get().getType(), t -> new HashSet<>()).add(r.getName());
+            }
+        }
     }
 
 

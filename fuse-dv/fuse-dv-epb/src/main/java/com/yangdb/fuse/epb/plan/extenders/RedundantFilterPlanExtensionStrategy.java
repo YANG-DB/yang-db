@@ -325,18 +325,34 @@ public class RedundantFilterPlanExtensionStrategy implements PlanExtensionStrate
             for (EProp eProp : Stream.ofAll(ePropGroup.getProps()).filter(eProp -> eProp.getCon() != null)) {
                 Optional<GraphRedundantPropertySchema> redundantVertexProperty = endSchema
                         .getRedundantProperty(schemaProvider.getPropertySchema($ont.$property$(eProp.getpType()).getName()).get());
+                String propertyName = $ont.$property$(eProp.getpType()).getName();
                 redundantVertexProperty.ifPresent(graphRedundantPropertySchema -> redundantRelProps.add(RedundantRelProp.of(
                         0,
                         graphRedundantPropertySchema.getPropertyRedundantName(),
-                        SchematicEProp.class.isAssignableFrom(eProp.getClass()) ?
-                                ((SchematicEProp) eProp).getSchematicName() :
-                                graphRedundantPropertySchema.getPropertyRedundantName(),
+                        redundantSchematicName(eProp, propertyName, graphRedundantPropertySchema.getPropertyRedundantName()),
                         eProp.getpType(),
                         eProp.getCon())));
             }
         }
 
         return new RelPropGroup(0, ePropGroup.getQuantType(), redundantRelProps, childRedundantRelPropGroups);
+    }
+
+    /**
+     * The relationship field a filter on the target entity moves to. A filter the schema pointed at one of the
+     * property's fields ({@code name.keyword}, the whole value, for {@code =} and the string operators) moves to the
+     * same field of the redundant copy ({@code entityB.name.keyword}); any other filter to the copy itself. Before, the
+     * entity's own field name was kept, which the relationship index doesn't have, so OpenSearch rewrote the clause to
+     * {@code match_none} and the hop returned nothing (KNOWN_ISSUES Q32).
+     */
+    static String redundantSchematicName(EProp eProp, String propertyName, String redundantName) {
+        if (eProp instanceof SchematicEProp) {
+            String schematicName = ((SchematicEProp) eProp).getSchematicName();
+            if (schematicName != null && schematicName.startsWith(propertyName + ".")) {
+                return redundantName + schematicName.substring(propertyName.length());
+            }
+        }
+        return redundantName;
     }
 
     private EPropGroup buildNonRedundantEpropGroup(
