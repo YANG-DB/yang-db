@@ -31,7 +31,7 @@ import org.opensearch.search.aggregations.AggregationBuilders;
 import org.opensearch.search.aggregations.bucket.terms.Terms;
 import org.opensearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 import org.opensearch.search.aggregations.metrics.Cardinality;
-import org.opensearch.search.aggregations.metrics.ValueCount;
+import org.opensearch.search.aggregations.bucket.filter.Filter;
 import org.opensearch.transport.client.Client;
 
 import java.util.*;
@@ -89,13 +89,14 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
         org.opensearch.action.search.SearchRequestBuilder search = client.prepareSearch(index.split(",")).setSize(0);
         for (int i = 0; i < list.size(); i++) {
             search.addAggregation(AggregationBuilders.cardinality("c" + i).field(list.get(i)).precisionThreshold(PRECISION));
-            search.addAggregation(AggregationBuilders.count("n" + i).field(list.get(i)));
+            // documents with a value: a value_count would count an array's values, not its documents
+            search.addAggregation(AggregationBuilders.filter("n" + i, QueryBuilders.existsQuery(list.get(i))));
         }
         SearchResponse r = search.get();
         for (int i = 0; i < list.size(); i++) {
             Cardinality c = r.getAggregations().get("c" + i);
-            ValueCount n = r.getAggregations().get("n" + i);
-            out.put(list.get(i), new FieldStats(c.getValue(), n.getValue()));
+            Filter n = r.getAggregations().get("n" + i);
+            out.put(list.get(i), new FieldStats(c.getValue(), n.getDocCount()));
         }
         return out;
     }
@@ -103,11 +104,12 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
     @Override
     public List<Bucket> terms(String index, String field, int size, Map<String, Object> filters) {
         SearchResponse r = client.prepareSearch(index.split(",")).setSize(0).setQuery(filter(filters))
-                .addAggregation(AggregationBuilders.terms("v").field(field).size(size)).get();
+                // one more than asked: an empty value ("" for a root span's parent) may be the most frequent, and is left out
+                .addAggregation(AggregationBuilders.terms("v").field(field).size(size + 1)).get();
         List<Bucket> out = new ArrayList<>();
         for (Terms.Bucket b : ((Terms) r.getAggregations().get("v")).getBuckets()) {
             String key = b.getKeyAsString();
-            if (key != null && !key.isEmpty()) out.add(new Bucket(key, b.getDocCount()));
+            if (key != null && !key.isEmpty() && out.size() < size) out.add(new Bucket(key, b.getDocCount()));
         }
         return out;
     }
@@ -181,7 +183,9 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
                 out.putIfAbsent(path, new FieldInfo(path, nested ? "nested" : "object", nestedIn));
                 flatten((Map<String, Object>) d.get("properties"), path + ".", nested ? path : nestedIn, out);
             } else {
-                out.putIfAbsent(path, new FieldInfo(path, type, nestedIn));
+                FieldInfo info = new FieldInfo(path, type, nestedIn);
+                if (Boolean.FALSE.equals(d.get("doc_values")) || "false".equals(String.valueOf(d.get("doc_values")))) info.withoutDocValues();
+                out.putIfAbsent(path, info);
                 // multi-fields: a text field's keyword sub-field is the one aggregations and term queries use
                 if (d.get("fields") instanceof Map) {
                     ((Map<String, Object>) d.get("fields")).forEach((sub, def) -> {

@@ -146,6 +146,63 @@ public class CheckContext {
                 .map(e -> e.getProperties()).orElse(Collections.emptyList());
     }
 
+    /** the indices an entity reads, now */
+    public List<String> indicesOf(Entity e) {
+        return resolve(indexNames(e.getPartition(), e.getProps()));
+    }
+
+    /** the indices a relationship reads, now */
+    public List<String> indicesOf(Relation r) {
+        return resolve(indexNames(r.getPartition(), r.getProps()));
+    }
+
+    /** the field an entity's property is read from: its rename, or the property's own name */
+    public static String fieldOf(Entity e, String property) {
+        return renamed(e).getOrDefault(property, property);
+    }
+
+    /** the source types of a relationship's pairs (one relationship may come from several types' indices) */
+    public List<String> sources(String relationType) {
+        return ontology.getRelationshipTypes().stream().filter(r -> r.getrType().equals(relationType))
+                .flatMap(r -> r.getePairs().stream()).map(p -> p.geteTypeA()).distinct().collect(Collectors.toList());
+    }
+
+    /** a relationship's two entity types, from the ontology: {eTypeA, eTypeB} of its first pair, or null */
+    public String[] ends(String relationType) {
+        return ontology.getRelationshipTypes().stream().filter(r -> r.getrType().equals(relationType))
+                .flatMap(r -> r.getePairs().stream()).findFirst()
+                .map(p -> new String[]{p.geteTypeA(), p.geteTypeB()}).orElse(null);
+    }
+
+    /**
+     * How many vertices an entity type has: an Event's or an indexed type's documents, a Derived entity's distinct
+     * values (the most any relationship to it sees); -1 when it can't be told (no index, or a field that can't be
+     * aggregated).
+     */
+    public long size(Entity e) {
+        if (DERIVED.equals(mapping(e))) {
+            long best = -1;
+            for (Relation r : fieldRelationsTo(e.getType())) {
+                String field = targetIdField(r);
+                List<String> indices = indicesOf(r);
+                if (field == null || indices.isEmpty() || !aggregatableEverywhere(indices, field)) continue;
+                FieldStats st = stats(String.join(",", indices), field);
+                if (st != null) best = Math.max(best, st.distinct);
+            }
+            return best;
+        }
+        List<String> indices = indicesOf(e);
+        return indices.isEmpty() ? -1 : count(String.join(",", indices));
+    }
+
+    /** the field exists and can be aggregated in every one of the indices */
+    public boolean aggregatableEverywhere(List<String> indices, String field) {
+        return indices.stream().allMatch(i -> {
+            FieldInfo f = fields(i).get(field);
+            return f != null && f.isAggregatable();
+        });
+    }
+
     /** the Field relationships whose target is this entity */
     public List<Relation> fieldRelationsTo(String entityType) {
         Set<String> into = ontology.getRelationshipTypes().stream()

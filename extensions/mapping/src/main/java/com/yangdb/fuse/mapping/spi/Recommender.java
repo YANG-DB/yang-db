@@ -20,37 +20,62 @@ package com.yangdb.fuse.mapping.spi;
  * #L%
  */
 
-import com.yangdb.fuse.model.ontology.Ontology;
-import com.yangdb.fuse.model.schema.IndexProvider;
-
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Advice beyond the mapping itself: index mapping changes, patterns for rolling indices, good places to start
- * queries (ROADMAP F32.3). Defined now so that plugins can be written against it; the engine runs recommenders from
- * F32.3 on.
+ * Advice beyond whether the mapping is right (ROADMAP F32.3): index mapping changes for future indices, patterns for
+ * rolling indices, good places to start queries, and how much a query will read. Recommenders run after the checks,
+ * in name order, and their advice is in the validation report's {@code recommendations}; they never stop a
+ * registration. Found with {@link java.util.ServiceLoader}
+ * ({@code META-INF/services/com.yangdb.fuse.mapping.spi.Recommender}); one with the name of a built-in recommender
+ * replaces it.
  */
 public interface Recommender {
+    /** a stable name, unique among recommenders ({@code index-mappings}, {@code start-points}, …) */
     String name();
 
     default String description() {
         return "";
     }
 
-    List<Recommendation> recommend(Ontology ontology, IndexProvider indexProvider, EvidenceSource evidence);
+    /** the advice; none when there is nothing to add. The context is the checks' (cached data, settings, helpers). */
+    List<Recommendation> recommend(CheckContext context);
 
+    /** one piece of advice, about one element, with the numbers it rests on and, where it can, the change itself */
     class Recommendation {
+        /** what it is about: {@code mapping} (index mappings), {@code pattern}, {@code start}, {@code size}, or a plugin's own */
+        public String kind;
         public String recommender;
+        /** entity:Type, relation:Type, property:Type.name, or ontology for the whole pair */
         public String element;
         public String advice;
+        public Map<String, Object> facts = new LinkedHashMap<>();
+        /**
+         * The change, when it is one: a patch to the index provider element ({@code {"idField": "name.keyword"}}), or
+         * an index template's mappings for future indices. Null when the advice is about using the mapping.
+         */
+        public Object change;
 
         public Recommendation() {
         }
 
-        public Recommendation(String recommender, String element, String advice) {
+        public Recommendation(String recommender, String kind, String element, String advice) {
             this.recommender = recommender;
+            this.kind = kind;
             this.element = element;
             this.advice = advice;
+        }
+
+        public Recommendation fact(String name, Object value) {
+            facts.put(name, value);
+            return this;
+        }
+
+        public Recommendation change(Object change) {
+            this.change = change;
+            return this;
         }
     }
 }

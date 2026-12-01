@@ -67,7 +67,7 @@ paths:
       summary: Check an ontology and index provider against the data (F32.2)
       description: |
         Runs every installed check (SPEC.md §6) on the pair in the body, or on the pair registered under
-        `registered`. Reads the indices, changes nothing.
+        `registered`, then every recommender (SPEC.md §7). Reads the indices, changes nothing.
       operationId: validateMapping
       requestBody:
         required: true
@@ -155,6 +155,7 @@ components:
         uniqueShare: { type: number, default: 0.98 }
         keyShare: { type: number, default: 0.5 }
         valueOverlap: { type: number, default: 0.5 }
+        largeType: { type: integer, default: 10000, description: "recommendations: a type with more vertices is not a place to start unfiltered" }
     Suggestion:
       type: object
       required: [specVersion, indices, ontology, indexProvider, evidence, alternatives, notes]
@@ -245,6 +246,13 @@ components:
         findings:
           type: array
           items: { $ref: '#/components/schemas/CheckResult' }
+        recommenders:
+          type: array
+          items: { type: string }
+          example: [index-mappings, index-patterns, query-size, start-points]
+        recommendations:
+          type: array
+          items: { $ref: '#/components/schemas/Recommendation' }
     CheckResult:
       type: object
       properties:
@@ -255,6 +263,21 @@ components:
         facts:
           type: object
           additionalProperties: true
+    Recommendation:
+      type: object
+      description: Advice (SPEC.md §7); it never stops a registration
+      properties:
+        recommender: { type: string, example: start-points }
+        kind: { type: string, example: start, description: "mapping, pattern, start, size, or a plugin's own" }
+        element: { type: string, example: "ontology" }
+        advice: { type: string, example: "Start queries at the smaller types: Service (10), Trace (82)" }
+        facts:
+          type: object
+          additionalProperties: true
+        change:
+          nullable: true
+          description: "A patch to the index provider element ({idField: spanId.keyword}), or index template mappings for future indices"
+          example: { idField: spanId.keyword }
     RegisterResult:
       type: object
       properties:

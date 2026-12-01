@@ -475,7 +475,7 @@ def mapping_check(fuse, os_url):
     the index alone; its checks pass the hand-written pair and refuse a broken one; the suggestion is registered through
     the assistant, and the graph it describes answers like the hand-written one (examples/otel). Runs after
     otel_check, which loads otel_spans. Returns the number of failed checks."""
-    print("\nMapping assistant: suggest a mapping for otel_spans, check it, register it, query it (F32.1-F32.2)")
+    print("\nMapping assistant: suggest a mapping for otel_spans, check it, register it, query it (F32.1-F32.3)")
     failed = 0
     try:
         plugins = http("GET", f"{fuse}/mapping/plugins")["data"]
@@ -508,7 +508,18 @@ def mapping_check(fuse, os_url):
         if not ok:
             print(f"        {[f for f in v['findings'] if f['severity'] == 'ERROR'][:3]}")
         failed += not ok
-        broken = json.loads(json.dumps(s["indexProvider"]))
+        # F32.3: the report advises where to start (Span is the largest type) and what a hop back over Of reads
+        recs = v.get("recommendations", [])
+        start = next((r for r in recs if r["recommender"] == "start-points" and r["element"] == "ontology"), None)
+        size = next((r for r in recs if r["recommender"] == "query-size" and r["element"] == "relation:Of"), None)
+        sizes = (start or {}).get("facts", {}).get("sizes", {})
+        ok = bool(start) and bool(size) and list(sizes)[-1:] == ["Span"] and sizes.get("Span") == 2035 \
+            and size["facts"]["withValue"] == 2035
+        print(f"  {'PASS' if ok else 'FAIL':5} recommendations: {v.get('recommenders')}; sizes {sizes}")
+        for r in recs[:4]:
+            print(f"        {r['kind']:6} {r['element']}: {r['advice'][:150]}")
+        failed += not ok
+        broken =json.loads(json.dumps(s["indexProvider"]))
         next(e for e in broken["entities"] if e["type"] == "Span")["idField"] = "traceId"   # not unique
         try:
             http("POST", f"{fuse}/mapping/register", {"ontology": s["ontology"], "indexProvider": broken})

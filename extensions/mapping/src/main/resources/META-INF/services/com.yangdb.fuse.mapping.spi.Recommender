@@ -1,0 +1,4 @@
+com.yangdb.fuse.mapping.recommend.IndexMappingsRecommender
+com.yangdb.fuse.mapping.recommend.IndexPatternsRecommender
+com.yangdb.fuse.mapping.recommend.StartPointsRecommender
+com.yangdb.fuse.mapping.recommend.QuerySizeRecommender

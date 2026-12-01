@@ -43,6 +43,8 @@ public class SuggestSettings {
     public double keyShare = 0.5;
     /** share of the smaller value sample two key fields must share to be one entity */
     public double valueOverlap = 0.5;
+    /** recommendations (F32.3): an entity type with more than this many vertices is not a good place to start a query unfiltered */
+    public long largeType = 10000;
 
     public SuggestSettings() {
     }

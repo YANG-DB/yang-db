@@ -36,7 +36,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Reach a domain that uses IAM | Through the SigV4 signing sidecar. The engine itself sends no credentials yet (no SigV4, no basic auth): roadmap F1 |
 | Protect the engine's API | Through the load balancer or an API gateway in front. The API has no authentication of its own: F1 |
 | Map your existing indices without copying them | The `Event`, `Field` and `Derived` mappings, **from 0.12.0** (not released yet: build the image from `main`). With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
-| Draft the ontology from your mappings | Not yet; you write it by hand (F20) |
+| Draft the ontology from your mappings | `POST /fuse/mapping/suggest`, **from 0.12.0** (ROADMAP F32); with 0.11.0 you write it by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
 | Aggregate over saved results | **Fails with HTTP 500 for any ontology except the bundled Dragons one** (F22.3); reading them back works |
 | Guards against a runaway query | None yet (F26) |
@@ -112,7 +112,7 @@ The fields that link documents should be `keyword` fields.
 
 **Or let the engine suggest the pair (0.12, ROADMAP F32).** `POST /fuse/mapping/suggest {"indices": ["your-index-pattern-*"]}`
 reads your indices' mappings and runs aggregations on them. It answers with an ontology and an index provider to
-review, with the reason for each element, and changes nothing. `POST /fuse/mapping/validate` checks a pair against your data the same way.
+review, with the reason for each element, and changes nothing. `POST /fuse/mapping/validate` checks a pair against your data the same way, and advises on index templates (keyword ids, `doc_values`), patterns for rolling indices and where queries should start.
 `POST /fuse/mapping/register` checks it, then registers it. Neither needs a permission beyond those of the role
 below (`read` and `indices:admin/mappings/get` on the indices you point it at). See the
 [spec](../spec/mapping/SPEC.md).
