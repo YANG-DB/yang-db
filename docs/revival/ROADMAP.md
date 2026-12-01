@@ -514,8 +514,13 @@ ideas below should give it up.
           Dragons. Rows saved by 0.12 in the shared `projection` index are still read; the 0.12 template is removed
           on the first save. Tests: `ProjectionIndexTest`, and e2e saves FlightEvents rows and aggregates them. A
           name the caller picks is still open.
-        - **Clean-up:** list and delete saved results by `queryId`, with an optional TTL (F9).
-        - **Progress:** report it while a large projection runs, instead of blocking until it finishes.
+        - [x] **Clean-up** (2026-12-01, for 0.13.0): `GET /fuse/projection` lists the queries with saved results
+          (rows, ontology, index, creation time); `DELETE /fuse/query/{id}/projection` deletes one query's rows;
+          `DELETE /fuse/projection?olderThan=7d&ontology=` expires old ones, called on a schedule (a TTL the engine
+          enforces itself would need F9's scheduler). `SavedResultsStore`, and delete-by-query in the REST bridge.
+          Tests: `SavedResultsStoreTest`, `RestBridgeClientTest`, `RestBridgeClientRemoteIT`, and e2e lists, expires
+          and deletes saved FlightEvents rows.
+        - [ ] **Progress:** report it while a large projection runs, instead of blocking until it finishes.
         *(medium)*
   - [ ] F22.4 Query saved results as a graph: describe the projection index with an F21 mapping (entities nested by
         type, relationships nested with `entityB.id`), so a later query can run over a saved result set. Depends on

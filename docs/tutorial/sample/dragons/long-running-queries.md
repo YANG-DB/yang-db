@@ -140,15 +140,29 @@ nothing extra to run.
 
 ## 6. Clean up
 
-Saved results stay until you remove them. To delete one run:
+Saved results stay until you remove them. See what is saved, newest first:
 
 ```bash
-curl -s -XPOST 'localhost:9200/projection*/_delete_by_query?refresh=true' -H 'Content-Type: application/json' \
-  -d '{ "query": { "term": { "queryId": "know-female-2026-11-29" } } }'
+curl -s 'localhost:8888/fuse/projection?ontology=Dragons' -H 'Accept: application/json'
 ```
 
-To delete every saved result of the ontology, delete its index: `curl -XDELETE localhost:9200/projection_dragons`. A YANG-DB API for listing
-and deleting saved results, with an optional expiry, is planned (ROADMAP F22.3).
+Each entry has the `queryId`, the `ontology` and `index`, the number of `rows`, and `created`, the query's creation
+time. To delete one run:
+
+```bash
+curl -s -XDELETE 'localhost:8888/fuse/query/know-female-2026-11-29/projection' -H 'Accept: application/json'
+```
+
+The answer says how many rows were `deleted`. To expire old runs, delete every run created more than a given time ago,
+of one ontology or of all; call it from a scheduled job to keep saved results for a week:
+
+```bash
+curl -s -XDELETE 'localhost:8888/fuse/projection?olderThan=7d' -H 'Accept: application/json'
+```
+
+`olderThan` takes `30m`, `12h`, `7d` or `2w`; without it the call is refused, so nothing is deleted by accident. To drop
+everything an ontology saved, delete its index in OpenSearch: `curl -XDELETE localhost:9200/projection_dragons`. (Before
+0.13 there was no API: delete by query on the index, `POST projection/_delete_by_query` with the `queryId`.)
 
 ---
 
@@ -165,5 +179,4 @@ and deleting saved results, with an optional expiry, is planned (ROADMAP F22.3).
   `projection` index, are still read back; their summaries work for the Dragons ontology only, as before.
 - **What's next** (ROADMAP F22.3–F22.4):
   - an asynchronous start with progress reporting;
-  - listing, deleting and expiring saved results through the API (ROADMAP F22.3);
   - running graph queries over a saved result set, using F21's mappings.

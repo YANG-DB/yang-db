@@ -69,6 +69,8 @@ import org.opensearch.action.get.MultiGetRequest;
 import org.opensearch.action.index.IndexAction;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.action.search.CreatePitAction;
+import org.opensearch.index.reindex.DeleteByQueryAction;
+import org.opensearch.index.reindex.DeleteByQueryRequest;
 import org.opensearch.action.search.CreatePitRequest;
 import org.opensearch.action.search.DeletePitAction;
 import org.opensearch.action.search.DeletePitRequest;
@@ -232,6 +234,8 @@ public class RestBridgeClient extends AbstractClient {
         h.put(BulkAction.INSTANCE, (c, r, l) -> c.rest.bulkAsync((BulkRequest) r, c.options, l(l)));
         h.put(DeleteAction.INSTANCE, (c, r, l) -> c.rest.deleteAsync((DeleteRequest) r, c.options, l(l)));
         h.put(UpdateAction.INSTANCE, (c, r, l) -> c.rest.updateAsync((UpdateRequest) r, c.options, l(l)));
+        // deleting saved results by query id (ROADMAP F22.3)
+        h.put(DeleteByQueryAction.INSTANCE, (c, r, l) -> c.rest.deleteByQueryAsync((DeleteByQueryRequest) r, c.options, l(l)));
         // admin: indices
         h.put(DeleteIndexAction.INSTANCE, (c, r, l) -> c.rest.indices().deleteAsync((DeleteIndexRequest) r, c.options, l(l)));
         h.put(RefreshAction.INSTANCE, (c, r, l) -> c.rest.indices().refreshAsync((RefreshRequest) r, c.options, l(l)));
