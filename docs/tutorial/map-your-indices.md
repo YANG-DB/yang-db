@@ -74,7 +74,6 @@ them.
 | A Derived entity nothing points at | ERROR |
 | Dangling links (a log's `spanId` that no span has), with examples | WARNING |
 | More than 10,000 values for a Derived entity; a property with several values per entity | WARNING |
-| A relationship stored in the documents of several types ([Q25](../revival/KNOWN_ISSUES.md)) | WARNING |
 | Documents per type, values per Derived entity, link coverage | INFO |
 
 Then the **recommendations**. They never stop a registration:
@@ -135,7 +134,8 @@ The assistant finds:
 
 It does that last one from the values alone: the field's sampled values are Service ids.
 
-Relationships get one type per source (`SpanHasService`, `LogHasService`), because of an engine limit, [Q25](../revival/KNOWN_ISSUES.md).
+Relationships get one type per source (`SpanHasService`, `LogHasService`). Up to 0.12 the engine needed that
+([Q25](../revival/KNOWN_ISSUES.md)); from 0.13 one `HasService` for all three works too, so you can merge them by hand.
 
 ### Flights: an event index with derived entities
 
@@ -210,7 +210,8 @@ From the indices alone it rebuilds the tutorial's whole graph:
 
 - **Nested objects inside event documents** (`nested` type) are noted, not mapped. The engine can't read them as
   entities yet.
-- **Relationship types:** a relationship type is followed from its target end through its first source type only
-  ([Q25](../revival/KNOWN_ISSUES.md)), so the assistant makes one type per source.
+- **Relationship types:** the assistant makes one relationship type per source type. Up to 0.12 the engine followed a
+  type with several source types from its target end through the first only ([Q25](../revival/KNOWN_ISSUES.md));
+  0.13 follows every one.
 - **Large data:** numbers come from aggregations over the whole index, and samples of 200 values per field.
   Distinct counts above 40,000 are approximate.

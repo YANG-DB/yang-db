@@ -170,20 +170,29 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
-### Q25 — A Field relationship from several source types is followed through its first pair only · open
+### Q26 — A Gremlin-level count of a hop ignores the vertices it starts from · open (low; not reached by the engine's queries)
+Found while writing the Q25 tests (2026-12-01): in `fuse-dv-unipop`, `g.V(<one span>).outE("HasService").count()`
+counts every `HasService` edge (12), not the span's (1). `DiscreteElementReduceController.buildEdgeQuery` searches
+from a placeholder vertex of the right type, not from the traversal's vertices. Cypher counts (`cursorType=count`)
+don't go through it and return the right numbers in the e2e suite.
+
+### Q25 — A Field relationship from several source types was followed through its first pair only · **fixed** (for 0.13.0)
 Found while building the mapping assistant's page (F32.4, 2026-11-30). A `Field` relationship whose ontology type
 has pairs from several source types (`HasService`: Log → Service, ServiceMap → Service, Span → Service), stored in
-all their indices, answers from the source end (`MATCH (s:Span {spanId: …})-[:HasService]->(x)`), but a plan that
-starts at the target, as an unfiltered pattern ending at a Derived entity does, uses the first pair's schema only:
-`MATCH (a:Span)-[r:HasService]->(b:Service)` returned no rows while the Log pair returned all of its.
+all their indices, answered from the source end (`MATCH (s:Span {spanId: …})-[:HasService]->(x)`), but from the
+target end only through the first pair: `MATCH (a:Span)-[r:HasService]->(b:Service)` returned no rows while the Log
+pair returned all of its. The search appenders and the edge converter take one edge schema per (vertex type,
+direction, relationship type), `Stream.ofAll(edgeSchemas).get(0)`, so every hit was read as the first pair's: logs
+came back as spans.
 
-The unipop edge appenders and `DiscreteVertexController` take one edge schema per (vertex type, direction,
-relationship type): `Stream.ofAll(edgeSchemas).get(0)`. They don't know the other end's type.
+**Fix:** `DiscreteVertexController` searches once per pair when a hop's relationship type has schemas of several
+pairs from the vertices' type, each search through a `PairNarrowedSchemaProvider` that keeps that pair's schemas
+only, and chains the results. Tests: `MultiSourceFieldRelationTraversalTest` (two event indices, one `HasService`),
+and in e2e `mapping_golden_check` merges the assistant's per-source types into one `HasService` over three indices
+and compares each pair's rows with its own type's.
 
-Workaround, in place: the mapping assistant makes one relationship type per source type (`SpanHasService`,
-`LogHasService`), and the `ontology-match` check warns about such a relationship in a hand-written pair. Fixed on the
-way: listing a Derived entity's values read only the first pair (`DerivedVertexSearch.sources` dedupe), so `Trace`
-had the logs' 69 traces instead of 82.
+Still to do: the mapping assistant makes one relationship type per source type (`SpanHasService`,
+`LogHasService`), a workaround from before the fix. One type for every source is the next step (ROADMAP F32).
 
 ### Q24 — Rows that come back to an entity were dropped · **fixed** (for 0.12.0)
 Found while recording the OpenTelemetry example page (2026-11-30). On the S2 sample,

@@ -60,8 +60,8 @@ public class NamesRule implements SuggestionRule {
     public void apply(SuggestionContext ctx) {
         List<DraftRelation> merged = new ArrayList<>();
         for (DraftRelation r : ctx.draft().relations) {
-            // one relationship per source type: the engine follows a Field relationship from its target end through its
-            // first pair only (KNOWN_ISSUES Q25), so Log -> Service and Span -> Service stay two types
+            // one relationship per source type: Log -> Service and Span -> Service stay two types. Introduced for
+            // KNOWN_ISSUES Q25, fixed in the engine for 0.13.0; one type for every source is the next step
             Optional<DraftRelation> same = merged.stream().filter(m -> m.type.equals(r.type) && m.kind == DraftRelation.Kind.FIELD
                     && r.kind == DraftRelation.Kind.FIELD && Objects.equals(m.targetIdField, r.targetIdField)
                     && m.pairs.stream().anyMatch(p -> r.pairs.stream().anyMatch(q -> q.a.equals(p.a) && q.b.equals(p.b)))).findFirst();
