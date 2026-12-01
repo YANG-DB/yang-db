@@ -4,9 +4,9 @@
 #   docker build -f docs/deploy/aws/Dockerfile -t <account>.dkr.ecr.<region>.amazonaws.com/yangdb:<tag> <context>
 #
 # <context> holds ontology/<Name>.json and indexProvider/<Name>IndexProvider.conf (the index mapping, JSON content).
-# BASE: a released image, or one built from main (docker/buildDocker.sh) for features not released yet, such as the
-# Event / Derived / Field mappings (0.12.0).
-ARG BASE=ghcr.io/yang-db/yang.db:0.11.0
+# BASE: a released image (0.12.0 has the Event / Derived / Field mappings), or one built from main
+# (docker/buildDocker.sh) for features not released yet.
+ARG BASE=ghcr.io/yang-db/yang.db:0.12.0
 FROM ${BASE}
 
 # The engine reads only its config file, not environment variables. Point it at the sidecar on localhost:8080, which

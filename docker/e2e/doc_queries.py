@@ -8,7 +8,8 @@ with what the engine returns: entity ids per type and distinct relationship ids.
     python3 docker/e2e/doc_queries.py                  # data already loaded
     python3 docker/e2e/doc_queries.py --load --reset   # (re)load the tutorial data first, then run
 
-Exits non-zero if any query or cursor check does not pass (known or not). Python 3 standard library only.
+Exits non-zero if any query or cursor check does not pass (known or not); the text-filter cases marked with an
+open issue are the exception (XFAIL), see text_filter_check. Python 3 standard library only.
 """
 import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
@@ -803,6 +804,143 @@ def otel_check(fuse, os_url):
     return failed
 
 
+def text_filter_check(fuse, os_url):
+    """Text filters (string operators, full-text operators) alone and combined with hops, through Cypher and V1.
+
+    The expected entity ids come from OpenSearch itself: the whole-value operators (CONTAINS, STARTS WITH, ENDS WITH,
+    =~, V1 contains/starts with/like) are checked against the property's `keyword` sub-field, case-sensitive as
+    openCypher defines them; the full-text operators (match, match_phrase, query_string, fuzzy) against the analysed
+    field. A case marked with open issues is expected to fail: it prints XFAIL and doesn't count. When it passes, it
+    prints XPASS and counts as a failure, so the fix also removes the marker and closes the issue."""
+    print("\nText filters (expected = computed by OpenSearch; XFAIL = an open issue, see KNOWN_ISSUES)")
+
+    def ids(index, query):
+        r = http("POST", f"{os_url}/{index}/_search?size=10000&_source=false", {"query": query})
+        return {h["_id"] for h in r["hits"]["hits"]}
+
+    def hop(index, ids_a, a_type, b_type, a="entityA", b="entityB"):
+        """{(a id, b id)} of the logical edges (their "out" documents) from an `a_type` in ids_a to a `b_type`"""
+        if not ids_a:
+            return set()
+        r = http("POST", f"{os_url}/{index}/_search?size=10000", {"query": {"bool": {"filter": [
+            {"terms": {f"{a}.id": sorted(ids_a)}}, {"term": {f"{a}.type": a_type}}, {"term": {f"{b}.type": b_type}},
+            {"term": {"direction": "out"}}]}}})
+        return {(h["_source"][a]["id"], h["_source"][b]["id"]) for h in r["hits"]["hits"]}
+
+    def wc(field, pattern): return {"wildcard": {field: {"value": pattern}}}
+    def nope(q): return {"bool": {"must_not": q}}
+
+    def answer(raw):
+        """{type: {ids}} from the rows of a run response (not from the query the response echoes)"""
+        out = defaultdict(set)
+        try:
+            rows = raw["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"].get("assignments") or []
+        except (KeyError, IndexError, TypeError):
+            rows = []
+        for a in rows:
+            for e in a.get("entities", []):
+                out[e["eType"]].add(e.get("eID") or e.get("id"))
+        return out
+
+    def error_of(raw):
+        if not isinstance(raw, dict):
+            return None
+        d = raw.get("data") or {}
+        return d.get("errorDescription") or (d.get("cursorResourceInfos") or [{}])[0].get("error")
+
+    def cypher(q):
+        r = run(fuse, q)
+        return {"error": r["error"]} if "error" in r else {"error": error_of(r["raw"]), "ents": answer(r["raw"])}
+
+    def v1(etype, prop, op, expr):
+        q = {"ont": "Dragons", "name": f"text {op}", "elements": [
+            {"type": "Start", "eNum": 0, "next": 1},
+            {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": etype, "next": 2},
+            {"type": "EProp", "eNum": 2, "pType": prop, "con": {"type": "Constraint", "op": op, "expr": expr}}]}
+        try:
+            raw = http("POST", f"{fuse}/query/v1/run?pageSize=100000", q)
+        except urllib.error.HTTPError as e:
+            return {"error": f"HTTP {e.code}"}
+        return {"error": error_of(raw), "ents": answer(raw)}
+
+    # truth
+    rax = ids("dragon", wc("name.keyword", "*rax*"))
+    ted = ids("dragon", {"prefix": {"name.keyword": "Ted"}})
+    thrax = ids("dragon", wc("name.keyword", "*thrax"))
+    two_words = ids("dragon", {"regexp": {"name.keyword": ".*d Ve.*"}})
+    vermi = ids("dragon", wc("name.keyword", "*Vermi*"))
+    tenetur_kw = ids("guild", wc("description.keyword", "*tenetur*"))
+    n_persons = ids("person", {"prefix": {"name.keyword": "N"}})
+    n_own = hop("own", n_persons, "Person", "Dragon")
+    n_dragons = {d for _, d in n_own}
+    members = hop("memberof", tenetur_kw, "Guild", "Person", a="entityB", b="entityA")      # (guild, person)
+    owned = hop("own", {p for _, p in members}, "Person", "Dragon")
+    owners = {p for p, _ in owned}
+    far = {"Guild": {g for g, p in members if p in owners}, "Person": owners, "Dragon": {d for _, d in owned}}
+
+    def text(field, q): return ids(field.split(".")[0], q)
+    cases = [
+        # (label, run, expected {type: ids}, open issues)
+        ("Cypher CONTAINS", lambda: cypher("MATCH (d:Dragon) WHERE d.name CONTAINS 'rax' RETURN d"), {"Dragon": rax}, ["Q27"]),
+        ("Cypher CONTAINS, upper-case letters", lambda: cypher("MATCH (d:Dragon) WHERE d.name CONTAINS 'Vermi' RETURN d"),
+         {"Dragon": vermi}, ["Q27"]),
+        ("Cypher CONTAINS on a sentence field", lambda: cypher("MATCH (g:Guild) WHERE g.description CONTAINS 'tenetur' RETURN g"),
+         {"Guild": tenetur_kw}, ["Q27"]),
+        ("Cypher STARTS WITH", lambda: cypher("MATCH (d:Dragon) WHERE d.name STARTS WITH 'Ted' RETURN d"), {"Dragon": ted}, ["Q28"]),
+        ("Cypher ENDS WITH", lambda: cypher("MATCH (d:Dragon) WHERE d.name ENDS WITH 'thrax' RETURN d"), {"Dragon": thrax}, ["Q29"]),
+        ("Cypher =~", lambda: cypher("MATCH (d:Dragon) WHERE d.name =~ 'Ted.*' RETURN d"), {"Dragon": ted}, []),
+        ("Cypher =~ across two words", lambda: cypher("MATCH (d:Dragon) WHERE d.name =~ '.*d Ve.*' RETURN d"),
+         {"Dragon": two_words}, []),
+        ("Cypher =~ is case-sensitive", lambda: cypher("MATCH (d:Dragon) WHERE d.name =~ '.*Vermi.*' RETURN d"),
+         {"Dragon": vermi}, []),
+        ("STARTS WITH on the start of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *"),
+         {"Person": {p for p, _ in n_own}, "Dragon": n_dragons}, ["Q28"]),
+        ("text filters on both ends of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' AND d.name CONTAINS 'rax' RETURN *"),
+         {"Person": {p for p, d in n_own if d in rax}, "Dragon": n_dragons & rax}, ["Q27", "Q28"]),
+        ("CONTAINS on the far end of two hops",
+         lambda: cypher("MATCH (d:Dragon)<-[o:Own]-(p:Person)-[m:MemberOf]->(g:Guild) WHERE g.description CONTAINS 'tenetur' RETURN *"),
+         far, ["Q27"]),
+        ("V1 match", lambda: v1("Guild", "description", "match", "tenetur"),
+         {"Guild": text("guild", {"match": {"description": "tenetur"}})}, []),
+        ("V1 match, two words (either)", lambda: v1("Guild", "description", "match", "tenetur modi"),
+         {"Guild": text("guild", {"match": {"description": "tenetur modi"}})}, []),
+        ("V1 match_phrase", lambda: v1("Guild", "description", "match_phrase", "tenetur velit"),
+         {"Guild": text("guild", {"match_phrase": {"description": "tenetur velit"}})}, ["Q30"]),
+        ("V1 query_string", lambda: v1("Guild", "description", "query_string", "tenetur AND NOT modi"),
+         {"Guild": text("guild", {"query_string": {"query": "tenetur AND NOT modi", "default_field": "description"}})}, []),
+        ("V1 not match", lambda: v1("Guild", "description", "not match", "tenetur"),
+         {"Guild": text("guild", nope({"match": {"description": "tenetur"}}))}, ["Q27"]),
+        ("V1 fuzzy eq", lambda: v1("Guild", "description", "fuzzy eq", "teneter"),
+         {"Guild": text("guild", {"fuzzy": {"description": "teneter"}})}, ["Q27"]),
+        ("V1 like", lambda: v1("Dragon", "name", "like", "*rax*"), {"Dragon": rax}, []),
+        ("V1 contains", lambda: v1("Dragon", "name", "contains", "rax"), {"Dragon": rax}, ["Q27"]),
+        ("V1 not contains", lambda: v1("Dragon", "name", "not contains", "rax"),
+         {"Dragon": ids("dragon", nope(wc("name.keyword", "*rax*")))}, ["Q27"]),
+        ("V1 starts with", lambda: v1("Dragon", "name", "starts with", "Ted"), {"Dragon": ted}, ["Q28"]),
+        ("V1 not starts with", lambda: v1("Dragon", "name", "not starts with", "Ted"),
+         {"Dragon": ids("dragon", nope({"prefix": {"name.keyword": "Ted"}}))}, ["Q27"]),
+    ]
+    failed = 0
+    for label, call, want, open_issues in cases:
+        got = call()
+        if got.get("error"):
+            ok, shown = False, f"error: {str(got['error'])[-160:]}"
+        else:
+            ok = all(got["ents"].get(t, set()) == v for t, v in want.items())
+            shown = ", ".join(f"{t}={len(got['ents'].get(t, set()))}" for t in want)
+        expected = ", ".join(f"{t}={len(v)}" for t, v in want.items())
+        if open_issues:
+            verdict_ = f"XPASS (fixed? close {', '.join(open_issues)} and drop the marker)" if ok else f"XFAIL ({', '.join(open_issues)})"
+            failed += ok
+        else:
+            verdict_ = "PASS" if ok else "FAIL"
+            failed += not ok
+        print(f"  {verdict_:5} {label}\n        got: {shown}  expected: {expected}")
+    return failed
+
+
 def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology="Dragons"):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
@@ -988,6 +1126,7 @@ def main(argv=None):
     failed += otel_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)
     failed += mapping_golden_check(a.fuse, a.opensearch)
+    failed += text_filter_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

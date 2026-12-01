@@ -170,6 +170,47 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
+### Q27 — Text operators with no OpenSearch translation answer HTTP 500 · open
+Found by the text-filter review (2026-12-01; e2e `text_filter_check`, `XFAIL (Q27)`). Cypher `CONTAINS`, and the V1
+operators `contains`, `not contains`, `not match`, `not starts with`, `not ends with`, `fuzzy eq` and `fuzzy ne`, fail
+the whole query: `contains not supported constraint`. They pass validation and reach
+`ConversionUtil.convertConstraint` (fuse-dv-gta), whose `switch` has no case for them. The V1 spec lists them as
+supported operators. Any query using one fails, including text filters combined with hops
+(`MATCH (p:Person)-[:Own]->(d:Dragon) WHERE d.name CONTAINS 'rax'`).
+
+**Fix direction:** translate them: `contains` as a wildcard `*x*` on the whole value (see Q28), the `not` forms as
+`must_not`, `fuzzy eq` / `fuzzy ne` as a `fuzzy` query on the analysed field.
+
+### Q28 — `STARTS WITH` runs on the analysed words of a text field, not on the value · open
+Found by the text-filter review (2026-12-01; `XFAIL (Q28)`). Cypher `STARTS WITH` and V1 `starts with` send a `prefix`
+query on the property's own field. For a `text` property (Dragons' `name`, `description`) that field holds the
+analysed, lower-cased words, and a `prefix` query isn't analysed, so `d.name STARTS WITH 'Ted'` returns nothing (3
+dragons are named "Ted …") while `STARTS WITH 'ted'` returns them, and would also match any later word starting with
+"ted". The same filter on the start of a hop returns no rows (`p.name STARTS WITH 'N'` with `-[:Own]->`).
+
+`=~` and V1 `like` are right: `LikeConstraintTransformationAsgStrategy` moves them to the `keyword` sub-field, so they
+match the whole value and are case-sensitive, as openCypher defines string operators. `ExactConstraintTransformationAsgStrategy`
+does the same for `eq`, ranges and sets, but its list of operators has no `startsWith`, `endsWith` or `contains`.
+
+**Fix direction:** add the string operators to that transformation (keyword sub-field, whole value, case-sensitive).
+
+### Q29 — `ENDS WITH` matches a whole word instead of an ending · open
+Found by the text-filter review (2026-12-01; `XFAIL (Q29)`). `endsWith` is sent as a wildcard pattern made of the value
+alone, without the leading `*`, on the analysed field (`ConversionUtil`: `Text.like(expr)`). So
+`d.name ENDS WITH 'thrax'` returns nothing and `ENDS WITH 'vermithrax'` returns the 62 dragons with that word anywhere
+in the name. **Fix direction:** `*` + value, on the keyword sub-field (Q28).
+
+### Q30 — V1 `match_phrase` returns documents with any of the words · open
+Found by the text-filter review (2026-12-01; `XFAIL (Q30)`). `match_phrase "tenetur velit"` on Guild `description`
+returns 3 guilds; OpenSearch's `match_phrase` returns 1 (the 3 are those with "tenetur"). `match` and `query_string`
+are right. Cause not traced yet: the query builder emits `matchPhraseQuery`, so the value is probably rewritten or
+split before it gets there.
+
+### Q31 — Cypher has no full-text predicates · open (feature, ROADMAP F34)
+Cypher queries can use string operators (`CONTAINS`, `STARTS WITH`, `ENDS WITH`, `=~`) but nothing that runs
+OpenSearch's full-text search: word matching on analysed text, phrases, query-string syntax, fuzzy matching. Only V1
+has them (`match`, `match_phrase`, `query_string`, `fuzzy eq`). Results also carry no relevance score (F17).
+
 ### Q26 — A Gremlin-level count of a hop ignores the vertices it starts from · open (low; not reached by the engine's queries)
 Found while writing the Q25 tests (2026-12-01): in `fuse-dv-unipop`, `g.V(<one span>).outE("HasService").count()`
 counts every `HasService` edge (12), not the span's (1). `DiscreteElementReduceController.buildEdgeQuery` searches

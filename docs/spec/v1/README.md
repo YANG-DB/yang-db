@@ -95,6 +95,11 @@ How many values `expr` holds depends on `op`. The schema checks the same rules a
 | `in set`, `not in set`, `like any` | a list |
 | `ends with`, `like`, `within`, `distinct` | not checked by the engine, so not by the schema |
 
+Some operators the schema accepts fail in the engine today: `contains`, `not contains`, `not match`,
+`not starts with`, `not ends with`, `fuzzy eq` and `fuzzy ne` answer an error (KNOWN_ISSUES Q27); `starts with` and
+`ends with` on a `text` property return nothing (Q28, Q29); `match_phrase` matches any of the words (Q30). `match`,
+`query_string` and `like` work. The e2e suite checks each of them (`text_filter_check`).
+
 The value's JSON type should match the property's type in the ontology (dates as ISO-8601 strings). That depends
 on the ontology, so the schema cannot check it.
 
