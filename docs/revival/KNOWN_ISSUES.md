@@ -187,7 +187,9 @@ came back as spans.
 
 **Fix:** `DiscreteVertexController` searches once per pair when a hop's relationship type has schemas of several
 pairs from the vertices' type, each search through a `PairNarrowedSchemaProvider` that keeps that pair's schemas
-only, and chains the results. Tests: `MultiSourceFieldRelationTraversalTest` (two event indices, one `HasService`),
+only, and chains the results. Each pair's schema reads its source entity's indices only
+(`GraphElementSchemaProviderJsonFactory`): the source's id field alone doesn't tell the documents apart when the
+other sources carry it too, as logs carry `spanId`. Tests: `MultiSourceFieldSchemaTest`, `MultiSourceFieldRelationTraversalTest` (two event indices, one `HasService`),
 and in e2e `mapping_golden_check` merges the assistant's per-source types into one `HasService` over three indices
 and compares each pair's rows with its own type's.
 

@@ -157,12 +157,15 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
     private List<GraphEdgeSchema> generateFieldEdgeSchemas(Relation r) {
         List<EPair> pairs = getEdgeSchemaOntologyPairs(r.getType()).orElseThrow(() -> new FuseError.FuseErrorException(
                 new FuseError("Schema generation exception", "No edges pairs are found for given relation name " + r.getType())));
-        StaticIndexPartitions partitions = new StaticIndexPartitions(r.getProps().getValues());
         String targetIdField = EventMappings.targetIdField(r);
         List<GraphRedundantPropertySchema> targetProperties = r.getRedundant(GlobalConstants.EdgeSchema.DEST).stream()
                 .map(red -> new GraphRedundantPropertySchema.Impl(red.getName(), red.getRedundantName(), red.getType()))
                 .collect(Collectors.toList());
         return pairs.stream().map(pair -> {
+            // a pair reads its source's indices only: a type stored in several types' documents (HasService from spans
+            // and logs, Q25) lists all their indices, and the source's id field alone may not tell them apart (logs
+            // carry spanId too). Indices the relation names that the source doesn't keep the relation's whole list
+            StaticIndexPartitions partitions = new StaticIndexPartitions(pairIndices(r, pair));
             GraphElementConstraint sourceConstraint = indexProvider.getEntity(pair.geteTypeA())
                     .filter(EventMappings::isEvent)
                     .map(source -> (GraphElementConstraint) new GraphElementConstraint.Impl(
@@ -185,6 +188,17 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
                     Collections.emptyList(),
                     new HashSet<>(Arrays.asList(GraphEdgeSchema.Application.endA, GraphEdgeSchema.Application.endB)));
         }).collect(Collectors.toList());
+    }
+
+    /** the relation's indices that hold the pair's source entity, or all of them when none is listed for it */
+    private List<String> pairIndices(Relation r, EPair pair) {
+        List<String> all = r.getProps().getValues();
+        List<String> source = indexProvider.getEntity(pair.geteTypeA())
+                .filter(EventMappings::isEvent)
+                .map(e -> e.getProps().getValues())
+                .orElse(Collections.emptyList());
+        List<String> own = all.stream().filter(source::contains).collect(Collectors.toList());
+        return own.isEmpty() ? all : own;
     }
 
     private List<GraphVertexSchema> generateGraphVertexSchema(Entity e) {
