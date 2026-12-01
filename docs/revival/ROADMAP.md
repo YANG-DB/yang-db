@@ -347,7 +347,7 @@ Follow-ups (open):
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F33` (and `S1`–`S2` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F34` (and `S1`–`S2` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -739,6 +739,19 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       and links, an order's line items) read as entities of their own, with a relationship to their document, and
       suggested by the mapping assistant (which only notes them today). Needs the engine to read and filter nested
       objects of `Event` entities. *(medium–large)*
+- [ ] F34 **Search inside graph queries**: text filters that work in every position of a pattern, through Cypher.
+      - **Found 2026-12-01:** of 22 text-filter cases in e2e (`text_filter_check`), only Cypher `=~` and V1 `match`,
+        `query_string` and `like` work; `CONTAINS` and seven V1 operators fail the query (Q27), `STARTS WITH` and
+        `ENDS WITH` return nothing on text fields (Q28, Q29), `match_phrase` is wrong (Q30), and Cypher has no
+        full-text predicates (Q31).
+      - [ ] F34.1 Fix the operators: Q27–Q30, each one turning its `XFAIL` cases into passes *(medium)*
+      - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: for example
+            `WHERE text.match(g.description, 'tenetur')`, `text.phrase(…)`, `text.query(…)`, `text.fuzzy(…)`; a
+            design note first for the names *(medium)*
+      - [ ] F34.3 Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
+            (guilds whose description mentions a word → their members → the dragons they own), playground queries;
+            then the traces example's span names and attributes *(medium)*
+      - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).

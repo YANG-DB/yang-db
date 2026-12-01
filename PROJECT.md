@@ -154,6 +154,9 @@ architecture. How the modules work together, and the path of a query through the
 - Cyclic patterns, which close a loop back to an already-matched node, are rejected with an explicit error.
 - `RETURN` doesn't narrow the answer: every element of the matched pattern comes back with all its properties,
   whatever `RETURN` lists (`RETURN d.name` returns all of `d` and the rest of the path too). Planned (Q15, ROADMAP 7.11).
+- Text filters ([KNOWN_ISSUES](docs/revival/KNOWN_ISSUES.md) Q27–Q31, ROADMAP F34): `=~` works (whole value,
+  case-sensitive). `CONTAINS` fails the query (Q27). On a `text` property, `STARTS WITH` and `ENDS WITH` return
+  nothing (Q28, Q29). Cypher has no full-text predicates yet (Q31); V1's `match` and `query_string` work.
 - A count filter (`WHERE count(r) > n`) counts all of the start node's relationships; row filters on the far end
   only restrict which neighbours are returned.
 

@@ -24,6 +24,10 @@ Output per query: `PASS`, `FAIL` or `ERROR`. A failure caused by an open issue i
 `PASS (vacuous: expected nothing)` means the expected result is empty, so the check proves little. The exit code
 is non-zero if anything is not passing, known or not.
 
+**Expected failures.** The text-filter check (`text_filter_check`) runs cases that open issues still break. Each one
+names its issues and prints `XFAIL (Q27)` without counting as a failure. When a fix makes it pass, it prints `XPASS` and
+does count, so the fix PR also removes the marker and closes the issue.
+
 Options: `--fuse` (default `http://localhost:8888/fuse`), `--opensearch` (default `http://localhost:9200`).
 
 ## The example pages' recordings

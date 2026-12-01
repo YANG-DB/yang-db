@@ -608,7 +608,7 @@ footer a{color:var(--text-2)}
           <tr><th>Writes through queries</th><td class="me"><span class="nn">No</span>; bulk load API (planned: F6)</td><td>Yes</td><td>Yes, with transactions</td><td>Yes</td></tr>
           <tr><th>Variable-length paths</th><td class="me"><span class="nn">Not yet</span> (planned: F2)</td><td>Yes</td><td>Yes</td><td>Yes (<code>repeat()</code>)</td></tr>
           <tr><th>Graph algorithms</th><td class="me"><span class="nn">Not yet</span> (planned: F11)</td><td>Neptune Analytics</td><td>Graph Data Science library</td><td>Spark graph computer</td></tr>
-          <tr><th>Full-text and aggregations</th><td class="me"><span class="y">Native</span>: it's OpenSearch</td><td>Through an OpenSearch integration</td><td>Full-text indexes</td><td>Through the mixed index</td></tr>
+          <tr><th>Full-text and aggregations</th><td class="me">Aggregations over saved results; full-text filters through V1 (<code>match</code>, <code>query_string</code>). Cypher's string operators are being fixed and full-text predicates added (planned: F34)</td><td>Through an OpenSearch integration</td><td>Full-text indexes</td><td>Through the mixed index</td></tr>
           <tr><th>License</th><td class="me">Apache 2.0</td><td>Managed service</td><td>GPLv3 Community; commercial Enterprise</td><td>Apache 2.0</td></tr>
         </tbody>
       </table>
@@ -617,7 +617,7 @@ footer a{color:var(--text-2)}
       <div class="card reveal"><h3><span class="y">●</span> A good fit when</h3><ul>
         <li>The data is already in OpenSearch and is the source of truth</li>
         <li>You need multi-hop questions over it: who owns what, which accounts share a device, which hosts an alert touched</li>
-        <li>You want graph queries alongside full-text search and dashboards, on one cluster</li>
+        <li>You want graph queries on the same cluster as your search and dashboards</li>
         <li>Copying the data into a second store is too costly, too slow or not allowed</li>
       </ul></div>
       <div class="card reveal"><h3><span style="color:var(--warn)">●</span> Look elsewhere when</h3><ul>
