@@ -113,7 +113,7 @@ python3 examples/otel/load_otel.py
 tools/map_index.py suggest otel_spans --name Traces
 ```
 
-The result matches the hand-written [examples/otel](../../examples/otel/README.md) mapping:
+The result matches the hand-written [examples/otel](https://github.com/YANG-DB/yang-db/blob/main/examples/otel/README.md) mapping:
 - **Span:** an Event keyed by `spanId`;
 - **ParentSpan:** `parentSpanId`, a link to a Span in the same index;
 - **Service** and **Trace:** Derived, from `serviceName` and `traceId`, with `traceGroup` as a Trace property.
@@ -149,7 +149,7 @@ tools/map_index.py suggest opensearch_dashboards_sample_data_flights --name Flig
 - **Airport:** one Derived entity for both `OriginAirportID` and `DestAirportID`, with city, country and location,
   each named relative to its key.
 - **Carrier:** a choice; with `entity` chosen, the result has the hand-written
-  [examples/flights/event](../../examples/flights/event) relationships.
+  [examples/flights/event](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/event) relationships.
 
 The weather fields are choices too, kept as properties.
 
