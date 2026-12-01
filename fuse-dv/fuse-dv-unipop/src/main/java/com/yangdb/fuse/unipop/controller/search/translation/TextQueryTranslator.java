@@ -36,7 +36,26 @@ public class TextQueryTranslator implements PredicateQueryTranslator {
     @Override
     public QueryBuilder translate(QueryBuilder queryBuilder, AggregationBuilder aggregationBuilder, String key, P<?> predicate) {
         Text.TextPredicate text = (Text.TextPredicate)predicate.getBiPredicate();
+        Text.TextPredicate positive = POSITIVE.get(text);
+        if (positive != null) {
+            // a negated text predicate (not contains, not starts with, not match, fuzzy ne ...): the positive query
+            // inside a must_not (KNOWN_ISSUES Q27)
+            queryBuilder.push().bool().mustNot();
+            translate(queryBuilder, aggregationBuilder, key, new P(positive, predicate.getValue()));
+            queryBuilder.pop();
+            return queryBuilder;
+        }
         switch (text) {
+            case FUZZY:
+                if (Iterable.class.isAssignableFrom(predicate.getValue().getClass())) {
+                    queryBuilder.push().bool().should();
+                    ((Iterable)predicate.getValue()).forEach(value -> queryBuilder.push().fuzzy(key, value).pop());
+                    queryBuilder.pop();
+                } else {
+                    queryBuilder.push().fuzzy(key, predicate.getValue()).pop();
+                }
+                break;
+
             case PREFIX:
                 List<String> prefixes = CollectionUtil.listFromObjectValue(predicate.getValue());
                 switch (prefixes.size()) {
@@ -117,6 +136,15 @@ public class TextQueryTranslator implements PredicateQueryTranslator {
 
         return queryBuilder;
     }
+
+    private static final java.util.Map<Text.TextPredicate, Text.TextPredicate> POSITIVE = java.util.Map.of(
+            Text.TextPredicate.UNPREFIX, Text.TextPredicate.PREFIX,
+            Text.TextPredicate.UNLIKE, Text.TextPredicate.LIKE,
+            Text.TextPredicate.UNMATCH, Text.TextPredicate.MATCH,
+            Text.TextPredicate.UNMATCH_PHRASE, Text.TextPredicate.MATCH_PHRASE,
+            Text.TextPredicate.UNREGEXP, Text.TextPredicate.REGEXP,
+            Text.TextPredicate.UNFUZZY, Text.TextPredicate.FUZZY,
+            Text.TextPredicate.UN_QUERY_STRING, Text.TextPredicate.QUERY_STRING);
 
     @Override
     public boolean test(String key, P<?> predicate) {

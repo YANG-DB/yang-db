@@ -170,7 +170,7 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
-### Q27 — Text operators with no OpenSearch translation answer HTTP 500 · open
+### Q27 — Text operators with no OpenSearch translation answered HTTP 500 · **fixed** (F34.1, for 0.13.0)
 Found by the text-filter review (2026-12-01; e2e `text_filter_check`, `XFAIL (Q27)`). Cypher `CONTAINS`, and the V1
 operators `contains`, `not contains`, `not match`, `not starts with`, `not ends with`, `fuzzy eq` and `fuzzy ne`, fail
 the whole query: `contains not supported constraint`. They pass validation and reach
@@ -178,10 +178,13 @@ the whole query: `contains not supported constraint`. They pass validation and r
 supported operators. Any query using one fails, including text filters combined with hops
 (`MATCH (p:Person)-[:Own]->(d:Dragon) WHERE d.name CONTAINS 'rax'`).
 
-**Fix direction:** translate them: `contains` as a wildcard `*x*` on the whole value (see Q28), the `not` forms as
-`must_not`, `fuzzy eq` / `fuzzy ne` as a `fuzzy` query on the analysed field.
+**Fix:** `ConversionUtil` translates them: `contains` and `ends with` as wildcard patterns of the literal value
+(`*x*`, `*x`, with the value's own `*`, `?` and `\` escaped), the `not` forms as the negated text predicates, `fuzzy eq`
+/ `fuzzy ne` as `FUZZY` / `UNFUZZY`. `TextQueryTranslator` builds a `fuzzy` query (new in the query builder) and wraps
+every negated predicate's positive query in a `must_not`. Tests: `ConversionUtilTextTest`, `TextQueryTranslatorTest`,
+and the e2e cases, which pass.
 
-### Q28 — `STARTS WITH` runs on the analysed words of a text field, not on the value · open
+### Q28 — `STARTS WITH` ran on the analysed words of a text field, not on the value · **fixed** (F34.1, for 0.13.0)
 Found by the text-filter review (2026-12-01; `XFAIL (Q28)`). Cypher `STARTS WITH` and V1 `starts with` send a `prefix`
 query on the property's own field. For a `text` property (Dragons' `name`, `description`) that field holds the
 analysed, lower-cased words, and a `prefix` query isn't analysed, so `d.name STARTS WITH 'Ted'` returns nothing (3
@@ -192,19 +195,36 @@ dragons are named "Ted …") while `STARTS WITH 'ted'` returns them, and would a
 match the whole value and are case-sensitive, as openCypher defines string operators. `ExactConstraintTransformationAsgStrategy`
 does the same for `eq`, ranges and sets, but its list of operators has no `startsWith`, `endsWith` or `contains`.
 
-**Fix direction:** add the string operators to that transformation (keyword sub-field, whole value, case-sensitive).
+**Fix:** `ExactConstraintTransformationAsgStrategy` moves the string operators (`starts with`, `ends with`,
+`contains` and their `not` forms) to the exact field as well. A property with no exact field keeps them on its own
+field instead of failing. Test: `ExactConstraintTransformationStringOpsTest`.
 
-### Q29 — `ENDS WITH` matches a whole word instead of an ending · open
+### Q29 — `ENDS WITH` matched a whole word instead of an ending · **fixed** (F34.1, for 0.13.0)
 Found by the text-filter review (2026-12-01; `XFAIL (Q29)`). `endsWith` is sent as a wildcard pattern made of the value
 alone, without the leading `*`, on the analysed field (`ConversionUtil`: `Text.like(expr)`). So
 `d.name ENDS WITH 'thrax'` returns nothing and `ENDS WITH 'vermithrax'` returns the 62 dragons with that word anywhere
-in the name. **Fix direction:** `*` + value, on the keyword sub-field (Q28).
+in the name. **Fix:** `*` + the escaped value, on the keyword sub-field (Q27, Q28).
 
-### Q30 — V1 `match_phrase` returns documents with any of the words · open
+### Q30 — V1 `match_phrase` returned documents with any of the words · **fixed** (F34.1, for 0.13.0)
 Found by the text-filter review (2026-12-01; `XFAIL (Q30)`). `match_phrase "tenetur velit"` on Guild `description`
 returns 3 guilds; OpenSearch's `match_phrase` returns 1 (the 3 are those with "tenetur"). `match` and `query_string`
-are right. Cause not traced yet: the query builder emits `matchPhraseQuery`, so the value is probably rewritten or
-split before it gets there.
+are right. **Cause:** `Text.matchPhrase` (unipop-core) built a `MATCH` predicate, so the phrase became a `match` query.
+**Fix:** it builds `MATCH_PHRASE`. Test: `TextQueryTranslatorTest`.
+
+### Q32 — A filter on a hop's target can land on relationship fields that were never stored · open
+Found while fixing Q27–Q30 (2026-12-01; e2e `XFAIL (Q32)`). The Dragons index provider declares redundant fields on
+`Own` (the person's `firstName` and `name`, the dragon's `name` and `color`), so `RedundantFilterPlanExtensionStrategy`
+may move a filter on the hop's target onto `entityB.name` of the relationship documents. The loader never writes them:
+no `own` document has `entityA.name`, `entityB.name` or `entityB.color`. Whenever the planner goes
+Person → Dragon, the filter matches nothing:
+- `MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name = 'Ronaldo Valryon' RETURN *` returns no rows on 0.12.0 (7 people
+  own that dragon);
+- `… WHERE d.name CONTAINS 'rax'` returns no rows (27 owned dragons match).
+
+Whether a query is hit depends on the plan: from the Dragon end, the same filter is an entity filter and works.
+Text filters made it visible, but equality is affected the same way. **Fix direction:** either the loader writes the
+declared redundant fields (looking the entities up), or the planner moves a filter to a redundant field only when the
+index holds it; the first keeps the optimisation.
 
 ### Q31 — Cypher has no full-text predicates · open (feature, ROADMAP F34)
 Cypher queries can use string operators (`CONTAINS`, `STARTS WITH`, `ENDS WITH`, `=~`) but nothing that runs

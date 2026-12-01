@@ -608,7 +608,7 @@ footer a{color:var(--text-2)}
           <tr><th>Writes through queries</th><td class="me"><span class="nn">No</span>; bulk load API (planned: F6)</td><td>Yes</td><td>Yes, with transactions</td><td>Yes</td></tr>
           <tr><th>Variable-length paths</th><td class="me"><span class="nn">Not yet</span> (planned: F2)</td><td>Yes</td><td>Yes</td><td>Yes (<code>repeat()</code>)</td></tr>
           <tr><th>Graph algorithms</th><td class="me"><span class="nn">Not yet</span> (planned: F11)</td><td>Neptune Analytics</td><td>Graph Data Science library</td><td>Spark graph computer</td></tr>
-          <tr><th>Full-text and aggregations</th><td class="me">Aggregations over saved results; full-text filters through V1 (<code>match</code>, <code>query_string</code>). Cypher's string operators are being fixed and full-text predicates added (planned: F34)</td><td>Through an OpenSearch integration</td><td>Full-text indexes</td><td>Through the mixed index</td></tr>
+          <tr><th>Full-text and aggregations</th><td class="me">Aggregations over saved results; full-text filters through V1 (<code>match</code>, <code>match_phrase</code>, <code>query_string</code>, fuzzy) and Cypher string operators from 0.13.0; full-text predicates in Cypher planned (F34)</td><td>Through an OpenSearch integration</td><td>Full-text indexes</td><td>Through the mixed index</td></tr>
           <tr><th>License</th><td class="me">Apache 2.0</td><td>Managed service</td><td>GPLv3 Community; commercial Enterprise</td><td>Apache 2.0</td></tr>
         </tbody>
       </table>
