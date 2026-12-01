@@ -67,6 +67,17 @@ public class OntologyMatchCheck implements MappingCheck {
         Set<String> providedRelations = ctx.indexProvider().getRelations().stream().map(Relation::getType).collect(Collectors.toSet());
         providedRelations.stream().filter(r -> !relationTypes.contains(r)).forEach(r ->
                 out.add(ctx.finding(ERROR, "relation:" + r, r + " is in the index provider but not in the ontology")));
+        // a Field relationship from several source types: followed from its target through the first pair only (Q25)
+        Set<String> fieldRelations = ctx.indexProvider().getRelations().stream().filter(r -> CheckContext.FIELD.equals(CheckContext.mapping(r)))
+                .map(Relation::getType).collect(Collectors.toSet());
+        for (RelationshipType r : ctx.ontology().getRelationshipTypes()) {
+            Set<String> sources = r.getePairs().stream().map(p -> p.geteTypeA()).collect(Collectors.toCollection(TreeSet::new));
+            if (fieldRelations.contains(r.getrType()) && sources.size() > 1) {
+                out.add(ctx.finding(WARNING, "relation:" + r.getrType(), r.getrType() + " is stored in the documents of " + sources.size()
+                        + " types (" + String.join(", ", sources) + "). A query that reaches it from its target end follows only the first "
+                        + "(KNOWN_ISSUES Q25): make one relationship type per source type").fact("sources", new ArrayList<>(sources)));
+            }
+        }
         entityTypes.stream().filter(e -> !providedEntities.contains(e)).forEach(e ->
                 out.add(ctx.finding(WARNING, "entity:" + e, e + " has no place in the index provider: the engine would generate an index for it")));
         relationTypes.stream().filter(r -> !providedRelations.contains(r)).forEach(r ->

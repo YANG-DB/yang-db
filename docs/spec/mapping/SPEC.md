@@ -44,7 +44,7 @@ A suggestion goes through six phases, in order. Within a phase, rules run by the
 | `LINK` | `link` (100) | Fields that hold another entity's ids become `Field` relationships. |
 | `DERIVE` | `derived-entity` (100) | Key fields that are entities of their own, and the fields each determines. |
 | `MERGE` | `merge` (100) | One `Derived` entity per set of key fields with the same values; a relationship from each. |
-| `NAME` | `names` (100) | One relationship type per name, and no relationship named like an entity. |
+| `NAME` | `names` (100), `renames` (900) | One relationship type per name and source type, no relationship named like an entity; then the request's renames. |
 | `FINISH` | — | For plugins: last adjustments before the draft is written. |
 
 ### Built-in rules
@@ -68,7 +68,12 @@ A suggestion goes through six phases, in order. Within a phase, rules run by the
    - **Id field:** the keyword field that every document has and that has at least `uniqueShare` × documents
      distinct values. Names like an id are preferred; without one, the document `_id` is used.
    - **Key candidates:** keyword fields with at most `keyShare` × (documents that have the field) distinct
-     values, or named like an id.
+     values, or named like an id. The other keyword fields are sampled too and *set aside*: `link` and `merge` may
+     still find them holding another entity's ids.
+   - **Multi-fields:** a field is judged by its logical name, without a `.keyword` / `.raw` / `.exact` suffix
+     (`userId.keyword` is id-like). Ids and links use the keyword sub-field; properties are named after the text
+     field and typed `text`, which the engine matches exactly through `.keyword`. The engine reads a sub-field's
+     value from its parent in `_source`.
    - **Not yet mapped:** nested objects are reported in `notes`.
 3. **`link`.** For a key candidate, it samples `sampleValues` distinct values and counts how many are ids of each
    `Event` entity. The best target with a share of at least `linkCoverage` makes a `Field` relationship; with
@@ -89,12 +94,20 @@ A suggestion goes through six phases, in order. Within a phase, rules run by the
    - **Properties:** the keys' dependents, named relative to the key (`OriginCityName` for `OriginAirportID`:
      `cityName`). They are removed from the document entity's properties.
    - **Relationships:** each key gives a `Field` relationship, with the dependents as `entityB` redundant fields.
-   - **Low-confidence keys** stay properties and become alternatives.
+   - **Choices:** every key becomes an alternative, in both directions: a low-confidence key stays a property (the
+     user may make it an entity), a key made an entity may be kept a property. The request's `choices` override.
+   - **Set-aside fields:** a key field set aside by `event-index` (its values hardly repeat, as in a small index)
+     whose sampled values are at least `linkCoverage` a Derived entity's ids becomes a relationship to it (a service
+     map's `destination.domain` to Service). Fields constant in an index are no dependents.
 6. **`names`.**
-   - `Field` relationships with one name that read the same field from different entities become one type with
-     several pairs.
+   - `Field` relationships with one name, field and pair are one type. The same name from several source types
+     becomes one type per source, prefixed with the source (`SpanHasService`, `LogHasService`), because the engine
+     follows a relationship from its target end through its first pair only (KNOWN_ISSUES Q25).
    - A relationship named like an entity gets `Has`.
    - Other clashes get a number.
+7. **`renames`.** The request's `renames`: `Type` (entity or relationship) and `Type.property` (Event and Derived
+   entities). Fields keep their names: `fields` and redundant fields map the new names onto them. A missing or taken
+   name is a note.
 
 ### Settings
 
@@ -238,7 +251,7 @@ Defined in [openapi.yaml](openapi.yaml):
 
 | Route | Does |
 |---|---|
-| `POST /fuse/mapping/suggest` | Body `{indices, ontology?, settings?}`. Returns a suggestion. HTTP 400 when no index matches. |
+| `POST /fuse/mapping/suggest` | Body `{indices, ontology?, settings?, choices?, renames?}`. Returns a suggestion. HTTP 400 when no index matches. `choices` answers alternatives (`{"property:Flight.Carrier": "entity"}`); `renames` renames types and properties (`{"Span": "Operation", "Span.durationInNanos": "duration"}`). |
 | `GET /fuse/mapping/plugins` | The installed plugins. |
 | `POST /fuse/mapping/validate` | Body `{ontology, indexProvider, settings?}` or `{registered: "<ontology>"}`. Returns the checks' report (§6) with the recommendations (§7). |
 | `POST /fuse/mapping/register` | Body `{ontology, indexProvider, force?, init?, settings?}`. Validates, then registers and initialises. 409 with the report on an error, unless forced. |
@@ -258,5 +271,6 @@ evidence facts don't change it. The SPI interfaces change only with the extensio
 | Statistics can't tell an entity like Carrier from a value like the weather. | Alternatives today; a noun dictionary or an optional model-based namer as plugins |
 | Geo fields can't be checked as dependents (`cardinality` doesn't apply). | Document samples, F32.1 follow-up |
 | Symmetric relationships are guessed from their types. | A data check |
-| Nested objects of event indices are not mapped. | A rule for nested entities and array relationships |
+| Nested objects of event indices are noted, not mapped (arrays of ids are mapped). | F33: the engine reads them first |
+| A relationship type from several source types is followed from its target through the first only. | One type per source (`names`); engine fix, KNOWN_ISSUES Q25 |
 | Approximate counts above 40,000 distinct values (`precision_threshold`). | Exact counts are not needed for the decisions |

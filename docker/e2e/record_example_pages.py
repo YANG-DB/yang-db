@@ -17,6 +17,10 @@ examples/otel/load_otel.py. The Dragons ontology must be initialised, since it w
     python3 docker/e2e/record_example_pages.py                              # every page, default URLs
     python3 docker/e2e/record_example_pages.py --pages flights --fuse http://localhost:8889/fuse --opensearch http://localhost:9201
 
+The "map" page (docs/map, the mapping assistant) is recorded differently: for each of MAP_SAMPLES it records the
+suggestion, the checks' report, and the first queries after registering the suggestion (as Map<name>). Its samples
+need examples/mapping/load_samples.py too.
+
 Python 3 standard library only.
 """
 import argparse, collections, datetime, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -192,11 +196,94 @@ def record(page, fuse, os_url, page_size, label, layout=None):
     return failed
 
 
+# the "Map your indices" page's samples: what a visitor without an engine can try
+MAP_SAMPLES = [
+    {"id": "otel", "title": "Traces", "ontology": "Traces", "indices": ["otel_spans"],
+     "blurb": "OpenTelemetry spans: one document per span, a parent link, services and traces.",
+     "load": "python3 examples/otel/load_otel.py"},
+    {"id": "otel-logs", "title": "Traces, logs, service map", "ontology": "TracesAndLogs", "indices": ["otel_spans", "otel_logs", "otel_service_map"],
+     "blurb": "Spans, logs and the service map: links across three indices, one Service and one Trace for all.",
+     "load": "python3 examples/otel/load_otel.py; python3 examples/mapping/load_samples.py --only traces"},
+    {"id": "flights", "title": "Flights", "ontology": "Flights", "indices": ["opensearch_dashboards_sample_data_flights"],
+     "blurb": "OpenSearch Dashboards' flight sample as it ships: flights, and airports derived from two fields.",
+     "load": "python3 examples/flights/load_flights.py --in-place"},
+    {"id": "shop", "title": "Shop", "ontology": "Shop", "indices": ["shop_*"],
+     "blurb": "Normalized indices pointing at each other by key, with an array of product ids per order.",
+     "load": "python3 examples/mapping/load_samples.py --only shop"},
+    {"id": "dynamic", "title": "No mapping", "ontology": "Activity", "indices": ["dyn_*"],
+     "blurb": "Indices written without a mapping: text fields with keyword sub-fields, as dynamic mapping makes them.",
+     "load": "python3 examples/mapping/load_samples.py --only dynamic"},
+    {"id": "dragons", "title": "Dragons", "ontology": "Kingdoms",
+     "indices": ["person", "dragon", "horse", "guild", "kingdom", "own", "know", "memberof", "originatedin", "subjectof",
+                 "registeredin", "idx_fire_*", "idx_freeze_*"],
+     "blurb": "Data YANG-DB loaded in its own layout: entity and relationship indices, time partitions.",
+     "load": "python3 docker/e2e/load_tutorial.py"},
+]
+
+
+def first_queries(ontology):
+    """one pattern per relationship pair, then one per entity type (as tools/map_index.py queries)"""
+    out = [f"MATCH (a:{p['eTypeA']})-[r:{r['rType']}]->(b:{p['eTypeB']}) RETURN *"
+           for r in ontology.get("relationshipTypes", []) for p in r.get("ePairs", [])]
+    return out + [f"MATCH (n:{e['eType']}) RETURN *" for e in ontology.get("entityTypes", [])]
+
+
+def record_map(fuse, label, samples=None):
+    print("\nmap: the mapping assistant's page (docs/map)")
+    out, failed = {"recordedWith": label, "recordedAt": datetime.date.today().isoformat(), "samples": []}, 0
+    for sample in MAP_SAMPLES:
+        if samples and sample["id"] not in samples:
+            continue
+        t0 = time.time()
+        try:
+            s = http("POST", f"{fuse}/mapping/suggest", {"indices": sample["indices"], "ontology": sample["ontology"]})["data"]
+            report = http("POST", f"{fuse}/mapping/validate", {"ontology": s["ontology"], "indexProvider": s["indexProvider"]})["data"]
+        except Exception as e:  # noqa: BLE001
+            print(f"  FAIL  {sample['id']}: {e}")
+            failed += 1
+            continue
+        # register under another name, so the example pages' own ontologies stay as they are
+        name = "Map" + sample["ontology"]
+        ont, prov = json.loads(json.dumps(s["ontology"])), json.loads(json.dumps(s["indexProvider"]))
+        ont["ont"] = name
+        prov["ontology"] = name
+        queries = []
+        try:
+            http("POST", f"{fuse}/mapping/register", {"ontology": ont, "indexProvider": prov})
+            for q in first_queries(s["ontology"]):
+                try:
+                    rows = run(fuse, name, q, pageSize=10)[1].get("assignments", [])
+                    queries.append({"cypher": q, "rows": len(rows),
+                                    "ids": [" ".join(e["eType"] + ":" + str(e["id"]) for e in a.get("entities", [])) for a in rows[:5]]})
+                except Exception as e:  # noqa: BLE001
+                    queries.append({"cypher": q, "rows": None, "error": str(e)[:200]})
+        except Exception as e:  # noqa: BLE001
+            print(f"  FAIL  {sample['id']}: register: {e}")
+            failed += 1
+        # an empty answer is reported (Dragons' sample has no Profession objects); an error fails
+        empty = [q["cypher"] for q in queries if q.get("rows") == 0]
+        ok = report["ok"] and queries and not any(q.get("error") for q in queries)
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {sample['id']}: {len(s['indexProvider']['entities'])} entities, "
+              f"{len(s['indexProvider']['relations'])} relationships, {report['errors']} errors, {report['warnings']} warnings, "
+              f"{len(report.get('recommendations', []))} recommendations, {len(queries) - len(empty)}/{len(queries)} queries return rows "
+              f"({time.time() - t0:.1f}s)" + (f"; empty: {empty}" if empty else ""))
+        out["samples"].append(dict(sample, suggestion=s, report=report, queries=queries))
+    path = os.path.join(ROOT, "docs", "map", "recorded.js")
+    with open(path, "w") as f:
+        f.write("/* Answers recorded from a real engine by docker/e2e/record_example_pages.py --pages map, shown by the page when\n"
+                "   no engine is connected. */\n")
+        f.write("window.MAP_RECORDED = " + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")
+    print(f"  wrote {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KB)")
+    return failed
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
-    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel"])
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "map"])
+    p.add_argument("--map-samples", nargs="*", help="map page: only these samples (default: all)")
     p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
     a = p.parse_args(argv)
     version = re.search(r"<version>([^<]+)</version>", open(os.path.join(ROOT, "pom.xml")).read().split("</parent>")[-1]).group(1)
@@ -206,7 +293,9 @@ def main(argv=None):
         osv = "?"
     label = f"YANG-DB {version} on OpenSearch {osv}"
     failed = sum(record(page, a.fuse, a.opensearch, a.page_size, label, layout)
-                 for page in a.pages for layout in layouts(page_data(page)))
+                 for page in a.pages if page != "map" for layout in layouts(page_data(page)))
+    if "map" in a.pages:
+        failed += record_map(a.fuse, label, a.map_samples)
     print(f"\n{'ALL OK' if not failed else f'{failed} FAILED'}")
     return 1 if failed else 0
 

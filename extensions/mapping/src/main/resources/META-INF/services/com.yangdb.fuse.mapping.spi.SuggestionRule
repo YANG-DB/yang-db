@@ -4,3 +4,4 @@ com.yangdb.fuse.mapping.rules.LinkRule
 com.yangdb.fuse.mapping.rules.DerivedEntityRule
 com.yangdb.fuse.mapping.rules.MergeRule
 com.yangdb.fuse.mapping.rules.NamesRule
+com.yangdb.fuse.mapping.rules.RenamesRule

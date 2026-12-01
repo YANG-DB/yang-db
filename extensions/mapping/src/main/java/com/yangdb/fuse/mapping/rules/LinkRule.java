@@ -57,7 +57,7 @@ public class LinkRule implements SuggestionRule {
     @Override
     public void apply(SuggestionContext ctx) {
         for (KeyCandidate k : ctx.draft().candidates) {
-            if (k.consumed || k.sample.isEmpty()) continue;
+            if ((k.consumed && !k.setAside) || k.sample.isEmpty() || Names.label(k.field)) continue;
             DraftEntity best = null;
             double bestCoverage = 0;
             for (DraftEntity target : ctx.draft().entities) {
@@ -71,6 +71,7 @@ public class LinkRule implements SuggestionRule {
             }
             if (best == null || bestCoverage < ctx.settings().linkCoverage) continue;
             k.consumed = true;
+            k.setAside = false;
             DraftRelation r = new DraftRelation(ctx.namer().relationOfField(k.ownerType, k.field, best.type), DraftRelation.Kind.FIELD);
             r.pairs.add(new DraftRelation.Pair(k.ownerType, best.type));
             r.indices.addAll(java.util.Arrays.asList(k.index.split(",")));

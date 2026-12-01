@@ -339,7 +339,7 @@ Follow-ups (open):
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F32` (and `S1`–`S2` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F33` (and `S1`–`S2` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -610,7 +610,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         stages and resumes them *(large)*
   - [ ] F31.3 Planner choice between in-memory and staged execution, from estimated frontier sizes *(medium)*
   - [ ] F31.4 Shortcut relationships precomputed by transforms, used by the planner when they exist *(medium)*
-- [ ] F32 **Mapping assistant**: make "query my indices as a graph" a guided job instead of hand-written JSON, for
+- [x] F32 **Mapping assistant** (done 2026-11-30, for 0.12.0; follow-ups in F33 and Q25): make "query my indices as a graph" a guided job instead of hand-written JSON, for
       any data in OpenSearch. Point it at the indices that make up the schema (names or patterns, any number); it
       recognises how each one is laid out, suggests one ontology and index provider across them, checks them against
       the data before anything is registered, and says what to change. It takes in F20 (inferring a draft) and the
@@ -690,14 +690,40 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         ranges for large ones) and `query-size` (documents per hop back over each Field relationship, average and
         busiest). Each has the numbers and, where it is a change, the patch or template. `Recommender` now takes
         the checks' `CheckContext`.
-  - [ ] F32.4 CLI (`tools/map_index.py`: suggest, edit, validate, register) and a "Map your index" page on the site
-        *(medium)*
-  - [ ] F32.5 Docs: "Map your existing indices", built around the assistant (was F21.7) *(small)*
-  - [ ] F32.6 Golden tests on the reference examples: suggest + validate reproduces the hand-written mappings of
-        Dragons (its index provider, from the loaded indices), flights (`examples/flights/event`) and OTel
-        (`examples/otel`); a multi-index case (spans + logs + service map from the Dashboards observability sample)
-        finds the links between them; and the checks catch seeded mistakes (a text-typed id, a
-        non-unique `idField`, a wrong target field) *(small–medium)*
+  - [x] F32.4 CLI and page (2026-11-30):
+        - **CLI:** `tools/map_index.py` (suggest, validate `--apply`, register, queries, plugins).
+        - **Page:** [Map your indices](../map/index.html): pick indices, see the graph with its evidence, answer the
+          choices, rename, run the checks, register, run a first query per relationship; live or on six recorded
+          samples. "Watch it build" replays a suggestion stage by stage (read, detect, link, derive, name), with
+          what each stage looks for and the evidence for every element it adds.
+        - **API:** suggest takes `choices` (answers to alternatives, both ways: a kept property made an entity, or an
+          entity kept a property) and `renames` (types and properties; the `renames` rule).
+        - **Found on the way and fixed:**
+          - indices with dynamic mappings: ids, links and source reads through `.keyword` sub-fields, in the engine
+            (`MapHelper`, `_source` includes) and the assistant (id-like names, properties typed `text`);
+          - a key field set aside in a small index now links to a Derived entity when its values are its ids
+            (a service map's `destination.domain`);
+          - fields constant in an index are no evidence of a key;
+          - `Derived` values were read from a multi-source relationship's first source only.
+        - **Opened:** [Q25](KNOWN_ISSUES.md). A relationship type from several source types is followed from its target
+          end through the first only, so the assistant makes one type per source.
+  - [x] F32.5 Guide (2026-11-30): [Map your existing indices](../tutorial/map-your-indices.md): the four steps, then
+        traces, traces + logs + service map, flights, a normalized shop, indices without a mapping and Dragons as
+        worked cases.
+  - [x] F32.6 Golden tests (2026-11-30):
+        - **e2e, `mapping_golden_check`** (15 checks), from the indices alone:
+          - OTel, flights and Dragons match their hand-written mappings, and the registered suggestions return the
+            same rows;
+          - spans + logs + service map find their links;
+          - the shop follows every value of its array;
+          - indices without a mapping hop and filter exactly;
+          - seeded mistakes are caught: a text id, a non-unique `idField`, a wrong target field, a missing index.
+        - **Unit tests:** 41 in the module, normalized and dynamic layouts included. The sample data is
+          `examples/mapping/load_samples.py`.
+- [ ] F33 **Nested objects of event indices as entities**: `nested` fields inside event documents (a span's events
+      and links, an order's line items) read as entities of their own, with a relationship to their document, and
+      suggested by the mapping assistant (which only notes them today). Needs the engine to read and filter nested
+      objects of `Event` entities. *(medium–large)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).

@@ -21,7 +21,9 @@ package com.yangdb.fuse.mapping.api;
  */
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The body of {@code POST /fuse/mapping/suggest}: the indices that make up the schema (names or patterns, any number),
@@ -34,6 +36,17 @@ public class SuggestRequest {
     public String ontology;
     /** thresholds; the defaults when absent */
     public SuggestSettings settings = new SuggestSettings();
+    /**
+     * Answers to a previous suggestion's alternatives: element -> option id
+     * ({@code "property:Flight.Carrier": "entity"}). The same request with choices gives the draft with them applied.
+     */
+    public Map<String, String> choices = new LinkedHashMap<>();
+    /**
+     * New names, applied last: {@code "Span": "Operation"} renames a type (entity or relationship),
+     * {@code "Span.serviceName": "service"} a property of an entity type. Fields keep their names; the index provider
+     * maps the new names onto them.
+     */
+    public Map<String, String> renames = new LinkedHashMap<>();
 
     public SuggestRequest() {
     }

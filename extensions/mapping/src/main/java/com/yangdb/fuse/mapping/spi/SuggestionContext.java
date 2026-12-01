@@ -44,11 +44,36 @@ public class SuggestionContext {
     private final Map<String, Long> counts = new HashMap<>();
     private final Map<String, Map<String, FieldStats>> stats = new HashMap<>();
     private String rule = "";
+    private Map<String, String> choices = Collections.emptyMap();
+    private Map<String, String> renames = Collections.emptyMap();
 
     public SuggestionContext(SuggestSettings settings, EvidenceSource evidence, Namer namer) {
         this.settings = settings;
         this.evidence = evidence;
         this.namer = namer;
+    }
+
+    /** the request's answers to alternatives (element -> option id) */
+    public Map<String, String> choices() {
+        return choices;
+    }
+
+    /** the user's choice for an element, or null */
+    public String choice(String element) {
+        return choices.get(element);
+    }
+
+    public void choices(Map<String, String> choices) {
+        this.choices = choices != null ? choices : Collections.<String, String>emptyMap();
+    }
+
+    /** the request's renames: Type -> name, Type.property -> name */
+    public Map<String, String> renames() {
+        return renames;
+    }
+
+    public void renames(Map<String, String> renames) {
+        this.renames = renames != null ? renames : Collections.<String, String>emptyMap();
     }
 
     public SuggestSettings settings() {
@@ -98,6 +123,17 @@ public class SuggestionContext {
     public void renameEvidence(String from, String to) {
         records.forEach(r -> { if (r.element.equals(from)) r.element = to; });
         alternatives.forEach(a -> { if (a.element.equals(from)) a.element = to; });
+    }
+
+    /** renames the first record of an element only: several relationships made under one name, renamed apart */
+    public void renameOneEvidence(String from, String to) {
+        records.stream().filter(r -> r.element.equals(from)).findFirst().ifPresent(r -> r.element = to);
+    }
+
+    /** renames every element that starts with {@code from} ({@code property:Span.} to {@code property:Operation.}) */
+    public void renameEvidencePrefix(String from, String to) {
+        records.forEach(r -> { if (r.element.startsWith(from)) r.element = to + r.element.substring(from.length()); });
+        alternatives.forEach(a -> { if (a.element.startsWith(from)) a.element = to + a.element.substring(from.length()); });
     }
 
     public Alternative alternative(Alternative alternative) {

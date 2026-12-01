@@ -67,7 +67,8 @@ public class LinkCoverageCheck implements MappingCheck {
                 Entity target = entities.get(targetType);
                 if (target == null || !EVENT.equals(mapping(target)) || idField(target) == null || "_id".equals(idField(target))) continue;
                 List<String> targetIndices = ctx.resolve(indexNames(target.getPartition(), target.getProps()));
-                if (targetIndices.isEmpty()) continue;
+                // the target's id must be aggregatable to count matches; the fields check reports it when it isn't
+                if (targetIndices.isEmpty() || !ctx.aggregatableEverywhere(targetIndices, idField(target))) continue;
                 List<String> sample = ctx.evidence().terms(String.join(",", sources), field, ctx.settings().sampleValues, Collections.emptyMap())
                         .stream().map(Bucket::keyAsString).collect(Collectors.toList());
                 if (sample.isEmpty()) continue;

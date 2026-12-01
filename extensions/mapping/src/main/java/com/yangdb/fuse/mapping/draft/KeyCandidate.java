@@ -44,6 +44,8 @@ public class KeyCandidate {
     /** a sample of its values */
     public Set<String> sample = new LinkedHashSet<>();
     public Confidence confidence;
+    /** set aside by event-index: its values hardly repeat, so it is no key of its own; it may still be a link */
+    public boolean setAside;
     public String reason;
     /** set by a rule that made it something else (a link, a property) */
     public boolean consumed;

@@ -136,7 +136,7 @@ public class SearchBuilder {
             searchRequestBuilder.setFetchSource(false);
         } else {
             searchRequestBuilder.setFetchSource(
-                    Stream.ofAll(getIncludeSourceFields()).toJavaArray(String.class),
+                    com.yangdb.fuse.unipop.controller.utils.map.MapHelper.sourcePaths(getIncludeSourceFields()),
                     Stream.ofAll(getExcludeSourceFields()).toJavaArray(String.class));
         }
 
