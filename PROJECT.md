@@ -155,9 +155,9 @@ architecture. How the modules work together, and the path of a query through the
 - `RETURN` doesn't narrow the answer: every element of the matched pattern comes back with all its properties,
   whatever `RETURN` lists (`RETURN d.name` returns all of `d` and the rest of the path too). Planned (Q15, ROADMAP 7.11).
 - Text filters (ROADMAP F34): `CONTAINS`, `STARTS WITH`, `ENDS WITH` and `=~` compare the whole value,
-  case-sensitive (on 0.12.0 and earlier only `=~` works: KNOWN_ISSUES Q27–Q29). A filter on a hop's target can return
-  nothing when the planner moves it onto relationship fields that aren't stored (Q32). Cypher has no full-text
-  predicates yet (Q31); V1 has `match`, `match_phrase`, `query_string` and `fuzzy eq`.
+  case-sensitive (on 0.12.0 and earlier only `=~` works, and a text filter on a hop's target can return nothing:
+  KNOWN_ISSUES Q27–Q29, Q32). Cypher has no full-text predicates yet (Q31); V1 has `match`, `match_phrase`,
+  `query_string` and `fuzzy eq`.
 - A count filter (`WHERE count(r) > n`) counts all of the start node's relationships; row filters on the far end
   only restrict which neighbours are returned.
 

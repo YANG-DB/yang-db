@@ -231,6 +231,13 @@ The OpenSearch index provider offers the next possibilities to store Person / St
         }
       },
 
+  **How the fields get filled** (since 0.13.0, KNOWN_ISSUES Q32): when the CSV loader writes a relationship, a
+  redundant field comes from the row's `entityA.<redundant_name>` / `entityB.<redundant_name>` column if the CSV has
+  one, and otherwise from the side entity's stored document (field `name`). So **load the entities before their
+  relationships**: a relationship whose entity isn't stored yet (or doesn't exist) gets its id and type only. Up to
+  0.12.0 the fields were filled from CSV columns only, so relationships loaded from id-only CSVs (the Dragons tutorial
+  data) had none, and a filter the planner moved onto them matched nothing.
+
 -------------
  
  ### API

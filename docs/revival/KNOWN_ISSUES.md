@@ -211,20 +211,31 @@ returns 3 guilds; OpenSearch's `match_phrase` returns 1 (the 3 are those with "t
 are right. **Cause:** `Text.matchPhrase` (unipop-core) built a `MATCH` predicate, so the phrase became a `match` query.
 **Fix:** it builds `MATCH_PHRASE`. Test: `TextQueryTranslatorTest`.
 
-### Q32 — A filter on a hop's target can land on relationship fields that were never stored · open
-Found while fixing Q27–Q30 (2026-12-01; e2e `XFAIL (Q32)`). The Dragons index provider declares redundant fields on
-`Own` (the person's `firstName` and `name`, the dragon's `name` and `color`), so `RedundantFilterPlanExtensionStrategy`
-may move a filter on the hop's target onto `entityB.name` of the relationship documents. The loader never writes them:
-no `own` document has `entityA.name`, `entityB.name` or `entityB.color`. Whenever the planner goes
-Person → Dragon, the filter matches nothing:
-- `MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name = 'Ronaldo Valryon' RETURN *` returns no rows on 0.12.0 (7 people
-  own that dragon);
-- `… WHERE d.name CONTAINS 'rax'` returns no rows (27 owned dragons match).
+### Q32 — A filter on a hop's target, moved onto the relationship, matched nothing · **fixed** (for 0.13.0)
+Found while fixing Q27–Q30 (2026-12-01). The Dragons index provider declares redundant fields on `Own` (the person's
+`firstName` and `name`, the dragon's `name`), so `RedundantFilterPlanExtensionStrategy` may move a filter on a hop's
+target onto the relationship documents. When the planner went Person → Dragon, that filter matched nothing:
+`MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name CONTAINS 'rax' RETURN *` returned no rows (18 people and 15 of their
+dragons match), and `ENDS WITH 'raxes'` the same. Two causes, both needed for a fix:
+- **The fields were never stored.** `CSVTransformer` filled a redundant field only from a CSV column named
+  `entityB.name`; the tutorial CSVs carry ids only, so none of the 1,158 `own` ends whose entity exists had its name.
+  **Fix:** a missing redundant field is read from the side entity's stored document, with one real-time multi-get per
+  1000 ids per file (entities loaded just before are seen without a refresh). The e2e suite checks that every existing
+  end carries its entity's name (`redundant_fields_check`). Entities must be loaded before their relationships.
+- **The filter used the entity's field name.** A filter the schema had pointed at a field variant (`name.keyword`, for
+  `=` and the string operators) moved onto the relationship under that same name, which the relationship index doesn't
+  have, so OpenSearch rewrote it to `match_none`. **Fix:** `redundantSchematicName` maps it to the copy's variant
+  (`entityB.name.keyword`). Test: `RedundantFilterPlanExtensionStrategyTest`.
 
-Whether a query is hit depends on the plan: from the Dragon end, the same filter is an entity filter and works.
-Text filters made it visible, but equality is affected the same way. **Fix direction:** either the loader writes the
-declared redundant fields (looking the entities up), or the planner moves a filter to a redundant field only when the
-index holds it; the first keeps the optimisation.
+Whether a query was hit depended on the plan: from the Dragon end the same filter is an entity filter and worked (on
+0.12.0, `d.name = '<an owned dragon>'` across the hop returned the right row that way). Data loaded with 0.12.0 or
+earlier keeps empty fields until it is reloaded.
+
+Knock-on fix in the mapping assistant: the `in` copy of a relationship holds the sides swapped, redundant fields
+included, so once they are filled the index's mapping lists the person's `firstName` under `entityB` too.
+`NativeLayoutRule` took the sides from the mapping and suggested `firstName` on the dragon's side, which the engine
+rejects (`Entity Dragon not containing firstName property`). It now keeps a side field only when the `out` documents
+have it (`MappingAssistantTest.dragonsLayout`).
 
 ### Q31 — Cypher has no full-text predicates · open (feature, ROADMAP F34)
 Cypher queries can use string operators (`CONTAINS`, `STARTS WITH`, `ENDS WITH`, `=~`) but nothing that runs

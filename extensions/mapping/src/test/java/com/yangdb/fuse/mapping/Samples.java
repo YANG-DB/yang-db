@@ -96,7 +96,7 @@ final class Samples {
         List<Map<String, Object>> person = new ArrayList<>(), dragon = new ArrayList<>(), own = new ArrayList<>(),
                 know = new ArrayList<>(), fire1000 = new ArrayList<>(), fire1500 = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            Map<String, Object> p = doc("id", "p" + i, "type", "Person", "name", "person " + i, "height", 150 + i);
+            Map<String, Object> p = doc("id", "p" + i, "type", "Person", "name", "person " + i, "firstName", "first " + i, "height", 150 + i);
             p.put("Profession", Collections.singletonList(doc("id", "pr" + (i % 4), "type", "Profession", "name", "job " + (i % 4))));
             person.add(p);
         }
@@ -106,8 +106,12 @@ final class Samples {
             for (String dir : Arrays.asList("out", "in")) {
                 boolean out = dir.equals("out");
                 own.add(doc("id", "own" + i, "type", "Own", "direction", dir, "startDate", "2000-01-01",
-                        "entityA", doc("id", out ? p : d, "type", out ? "Person" : "Dragon", "name", out ? "person" : "dragon"),
-                        "entityB", doc("id", out ? d : p, "type", out ? "Dragon" : "Person", "name", out ? "dragon" : "person")));
+                        // the person's firstName is stored with the relationship too: on entityA of the out copy, and so
+                        // on entityB of the in copy, where the loader swaps the sides (KNOWN_ISSUES Q32)
+                        "entityA", out ? doc("id", p, "type", "Person", "name", "person", "firstName", "Ann")
+                                       : doc("id", d, "type", "Dragon", "name", "dragon"),
+                        "entityB", out ? doc("id", d, "type", "Dragon", "name", "dragon")
+                                       : doc("id", p, "type", "Person", "name", "person", "firstName", "Ann")));
             }
         }
         for (int i = 0; i < 19; i++) {
@@ -138,6 +142,10 @@ final class Samples {
         rel.put("startDate", "date");
         rel.put("entityA.name.keyword", "keyword");   // the multi-field a dynamic mapping adds
         rel.put("entityB.name.keyword", "keyword");
+        rel.put("entityA.firstName", "text");
+        rel.put("entityB.firstName", "text");          // only the in copies have it
+        rel.put("entityA.firstName.keyword", "keyword");
+        rel.put("entityB.firstName.keyword", "keyword");
         Map<String, String> fire = new HashMap<>();
         fire.put("date", "date");
         return new InMemoryEvidenceSource()

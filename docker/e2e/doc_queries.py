@@ -798,6 +798,28 @@ def otel_check(fuse, os_url):
     return failed
 
 
+def redundant_fields_check(os_url):
+    """The loader writes the fields the index provider declares redundant on a relationship (KNOWN_ISSUES Q32): every
+    `own` document whose dragon exists carries the dragon's name, and whose person exists the person's name."""
+    print("\nRedundant relationship fields (Q32)")
+    def scan_all(index, query):
+        return http("POST", f"{os_url}/{index}/_search?size=10000", {"query": query})["hits"]["hits"]
+    dragons = {h["_id"]: h["_source"].get("name") for h in scan_all("dragon", {"match_all": {}})}
+    persons = {h["_id"]: h["_source"].get("name") for h in scan_all("person", {"match_all": {}})}
+    docs = [h["_source"] for h in scan_all("own", {"term": {"direction": "out"}})]
+    want = got = 0
+    for d in docs:
+        for side in ("entityA", "entityB"):
+            e = d[side]
+            names = dragons if e["type"] == "Dragon" else persons if e["type"] == "Person" else None
+            if names is not None and e["id"] in names:
+                want += 1
+                got += e.get("name") == names[e["id"]]
+    ok = want > 0 and got == want
+    print(f"  {'PASS' if ok else 'FAIL':5} own: {got} of {want} existing ends carry their entity's name")
+    return not ok
+
+
 def text_filter_check(fuse, os_url):
     """Text filters (string operators, full-text operators) alone and combined with hops, through Cypher and V1.
 
@@ -874,6 +896,9 @@ def text_filter_check(fuse, os_url):
 
     def text(field, q): return ids(field.split(".")[0], q)
     all_own = hop("own", ids("person", {"match_all": {}}), "Person", "Dragon")
+    raxes = ids("dragon", wc("name.keyword", "*raxes"))
+    owned_name = http("GET", f"{os_url}/dragon/_doc/{sorted(d for _, d in all_own)[0]}")["_source"]["name"]
+    owned_named = ids("dragon", {"term": {"name.keyword": owned_name}}) & {d for _, d in all_own}
     cases = [
         # (label, run, expected {type: ids}, open issues)
         ("Cypher CONTAINS", lambda: cypher("MATCH (d:Dragon) WHERE d.name CONTAINS 'rax' RETURN d"), {"Dragon": rax}, []),
@@ -893,13 +918,19 @@ def text_filter_check(fuse, os_url):
          {"Person": {p for p, _ in n_own}, "Dragon": n_dragons}, []),
         ("text filters on both ends of a hop",
          lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' AND d.name CONTAINS 'rax' RETURN *"),
-         {"Person": {p for p, d in n_own if d in rax}, "Dragon": n_dragons & rax}, ["Q32"]),
+         {"Person": {p for p, d in n_own if d in rax}, "Dragon": n_dragons & rax}, []),
         ("CONTAINS on the far end of two hops",
          lambda: cypher("MATCH (d:Dragon)<-[o:Own]-(p:Person)-[m:MemberOf]->(g:Guild) WHERE g.description CONTAINS 'tenetur' RETURN *"),
          far, []),
         ("CONTAINS on the target of a hop",
          lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name CONTAINS 'rax' RETURN *"),
-         {"Person": {p for p, d in all_own if d in rax}, "Dragon": {d for _, d in all_own if d in rax}}, ["Q32"]),
+         {"Person": {p for p, d in all_own if d in rax}, "Dragon": {d for _, d in all_own if d in rax}}, []),
+        ("ENDS WITH on the target of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name ENDS WITH 'raxes' RETURN *"),
+         {"Person": {p for p, d in all_own if d in raxes}, "Dragon": {d for _, d in all_own if d in raxes}}, []),
+        ("equality on the target of a hop",
+         lambda: cypher(f"MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name = '{owned_name}' RETURN *"),
+         {"Person": {p for p, d in all_own if d in owned_named}, "Dragon": owned_named}, []),
         ("V1 match", lambda: v1("Guild", "description", "match", "tenetur"),
          {"Guild": text("guild", {"match": {"description": "tenetur"}})}, []),
         ("V1 match, two words (either)", lambda: v1("Guild", "description", "match", "tenetur modi"),
@@ -1124,6 +1155,7 @@ def main(argv=None):
     failed += otel_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)
     failed += mapping_golden_check(a.fuse, a.opensearch)
+    failed += redundant_fields_check(a.opensearch)
     failed += text_filter_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)

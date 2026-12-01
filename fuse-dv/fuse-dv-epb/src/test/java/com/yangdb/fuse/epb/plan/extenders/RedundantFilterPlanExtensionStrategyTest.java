@@ -345,4 +345,18 @@ public class RedundantFilterPlanExtensionStrategyTest {
     private OntologyProvider ontologyProvider;
     private GraphElementSchemaProviderFactory schemaProviderFactory;
     //endregion
+
+    /** Q32: a filter moved onto the relationship keeps the field variant the schema chose, under the copy's name */
+    @Test
+    public void aSchematicFilterMovesToTheSameFieldOfTheCopy() {
+        com.yangdb.fuse.model.query.properties.constraint.Constraint con =
+                com.yangdb.fuse.model.query.properties.constraint.Constraint.of(
+                        com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.contains, "rax");
+        Assert.assertEquals("entityB.name.keyword", RedundantFilterPlanExtensionStrategy.redundantSchematicName(
+                new com.yangdb.fuse.model.query.properties.SchematicEProp(0, "name", "name.keyword", con), "name", "entityB.name"));
+        Assert.assertEquals("entityB.color", RedundantFilterPlanExtensionStrategy.redundantSchematicName(
+                new com.yangdb.fuse.model.query.properties.SchematicEProp(0, "color", "color", con), "color", "entityB.color"));
+        Assert.assertEquals("entityB.name", RedundantFilterPlanExtensionStrategy.redundantSchematicName(
+                com.yangdb.fuse.model.query.properties.EProp.of(0, "name", con), "name", "entityB.name"));
+    }
 }

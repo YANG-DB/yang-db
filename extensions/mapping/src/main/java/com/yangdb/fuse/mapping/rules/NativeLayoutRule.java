@@ -108,6 +108,27 @@ public class NativeLayoutRule implements SuggestionRule {
         }
     }
 
+    /**
+     * Whether the {@code out} documents hold this side field. The {@code in} copy of a relationship carries the two
+     * sides swapped, redundant fields included, so the mapping lists a side's fields under both {@code entityA} and
+     * {@code entityB} once the loader fills them (KNOWN_ISSUES Q32); the sides are the {@code out} documents'. A field
+     * that can't be aggregated on (no keyword variant) is kept, as before.
+     */
+    private static boolean onOutDocuments(SuggestionContext ctx, Map<String, FieldInfo> f, List<String> nonEmpty,
+                                          FieldInfo x, Map<String, Object> outFilter) {
+        String path = x.isAggregatable() ? x.path
+                : f.containsKey(x.path + ".keyword") && f.get(x.path + ".keyword").isAggregatable() ? x.path + ".keyword" : null;
+        if (path == null) {
+            return true;
+        }
+        for (String i : nonEmpty) {
+            if (!ctx.evidence().terms(i, path, 1, outFilter).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void relations(SuggestionContext ctx, Map<String, FieldInfo> f, List<String> nonEmpty, Set<String> types,
                            Partition partition, List<String> values) {
         for (String t : types) {
@@ -128,7 +149,8 @@ public class NativeLayoutRule implements SuggestionRule {
             for (FieldInfo x : f.values()) {
                 if (EventIndexRule.isSubField(x, f)) continue;   // name.keyword: the same value as name
                 for (String side : Arrays.asList("entityA", "entityB")) {
-                    if (x.path.startsWith(side + ".") && !x.path.endsWith(".id") && !x.path.endsWith(".type") && !"object".equals(x.type)) {
+                    if (x.path.startsWith(side + ".") && !x.path.endsWith(".id") && !x.path.endsWith(".type") && !"object".equals(x.type)
+                            && onOutDocuments(ctx, f, nonEmpty, x, filter)) {
                         sides.computeIfAbsent(x.path.substring(side.length() + 1), k -> new ArrayList<>()).add(side);
                     }
                 }
