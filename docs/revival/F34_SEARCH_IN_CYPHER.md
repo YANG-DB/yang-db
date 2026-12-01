@@ -1,6 +1,6 @@
 # F34.2: Full-text search predicates in Cypher (design note)
 
-Status: **proposed** (2026-12-01), for review before implementation. Roadmap: [ROADMAP.md, Phase 9, F34](ROADMAP.md).
+Status: **agreed** (2026-12-01): the names, field rules and steps below; decisions [at the end](#decisions-2026-12-01). Roadmap: [ROADMAP.md, Phase 9, F34](ROADMAP.md).
 Issue it closes: [KNOWN_ISSUES Q31](KNOWN_ISSUES.md). Prerequisite found while writing it: [Q33](KNOWN_ISSUES.md).
 Step IDs are `F34.2a`–`F34.2d`.
 
@@ -86,7 +86,7 @@ Later, with F34.4: `search.score(x)` in `RETURN` and `ORDER BY`.
   now. Searching several fields is a possible later step (`multi_match`).
 - **Second argument:** a string literal.
 - **A third argument** (an options map such as `{operator: 'and'}`, `{fuzziness: 1}`, `{minimum_should_match: 2}`)
-  is **an error in the first version.** Supporting it means `Constraint` has to carry options from the ASG down to
+  is **an error in the first version** (decided: later). Supporting it means `Constraint` has to carry options from the ASG down to
   `TextQueryTranslator`. That is a separate step, worth doing once someone needs it.
 - Any other shape (a wrong number of arguments, a non-literal query, an unknown `search.*` name) is an error that
   names the expression and lists the four functions.
@@ -101,9 +101,9 @@ Later, with F34.4: `search.score(x)` in `RETURN` and `ORDER BY`.
   the Cypher translator doesn't have.
 - **A filter on the target of a hop** may be moved onto the relationship's redundant field (Q32). This gives the
   same answer only if that field is analysed the same way, as it is in the Dragons mapping (text plus keyword).
-  **Open question:** should the planner refuse to move a search predicate onto a redundant field that is mapped
-  differently, or is that the mapping author's responsibility? The e2e cases below cover the Dragons layout either
-  way.
+  **Decided:** keeping the copy consistent is the mapping author's responsibility. The planner doesn't check it.
+  This is documented in
+  [IndexProvider.md, Redundancy](../info/components/IndexProvider.md). The e2e cases cover the Dragons layout.
 
 ## Combining
 
@@ -129,9 +129,9 @@ Later, with F34.4: `search.score(x)` in `RETURN` and `ORDER BY`.
   queries. F34.3 then builds the tutorial on top of this. The AWS guide doesn't change, because these are the query
   types V1 already sends. *(small)*
 
-## Open questions for review
+## Decisions (2026-12-01)
 
-1. **`search.` or `text.`?** I recommend `search.`, for the reasons above.
-2. **Search predicates on a hop's target with a redundant field that is mapped differently:** should the planner
-   refuse to move the filter, or should the docs leave it to the mapping author?
-3. **The options map:** in the first version, or later when someone needs it? I recommend later.
+1. **Namespace:** `search.` (not `text.`).
+2. **Redundant fields mapped differently from their originals:** the mapping author is responsible, and the planner
+   doesn't check. Documented in [IndexProvider.md, Redundancy](../info/components/IndexProvider.md).
+3. **Options map:** later, when someone needs it. Until then a third argument is an error.
