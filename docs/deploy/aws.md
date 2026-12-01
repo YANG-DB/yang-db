@@ -35,8 +35,8 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 |---|---|
 | Reach a domain that uses IAM | Through the SigV4 signing sidecar. The engine itself sends no credentials yet (no SigV4, no basic auth): roadmap F1 |
 | Protect the engine's API | Through the load balancer or an API gateway in front. The API has no authentication of its own: F1 |
-| Map your existing indices without copying them | The `Event`, `Field` and `Derived` mappings, **from 0.12.0** (not released yet: build the image from `main`). With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
-| Draft the ontology from your mappings | `POST /fuse/mapping/suggest`, **from 0.12.0** (ROADMAP F32); with 0.11.0 you write it by hand |
+| Map your existing indices without copying them | Yes, from **0.12.0**: the `Event`, `Field` and `Derived` mappings. With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
+| Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
 | Aggregate over saved results | **Fails with HTTP 500 for any ontology except the bundled Dragons one** (F22.3); reading them back works |
 | Guards against a runaway query | None yet (F26) |
@@ -49,7 +49,7 @@ Answer three questions before you start:
 
 1. **Which OpenSearch version?** Pick the engine release for that major version (the
    [compatibility page](https://yang-db.github.io/yang-db/releases.html) lists them):
-   - OpenSearch 3.x: 0.11.0, built against 3.10.1. The Event / Derived / Field mappings need 0.12.0, from `main`.
+   - OpenSearch 3.x: 0.12.0, built against 3.10.1.
    - OpenSearch 2.x: 0.10.1, built against 2.19.
    - OpenSearch 1.3: 0.8.0.
 
@@ -132,13 +132,10 @@ aws ecr create-repository --repository-name yangdb
 aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
 
 docker build -f docs/deploy/aws/Dockerfile \
-  --build-arg BASE=ghcr.io/yang-db/yang.db:0.11.0 \
+  --build-arg BASE=ghcr.io/yang-db/yang.db:0.12.0 \
   -t <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1 yangdb-image
 docker push <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1
 ```
-
-For the Event / Derived / Field mappings, build the base image from `main` first (`docker/buildDocker.sh`), push it,
-and pass it as `BASE`, until 0.12.0 is released.
 
 Build for the platform the task runs on (`--platform linux/amd64`, or `linux/arm64` with an ARM task).
 

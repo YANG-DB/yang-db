@@ -337,6 +337,14 @@ Follow-ups (open):
       `newStructure`, and the `feature/*` branches. Recent release branches (`release/0.8.x`, `release/0.9.x`,
       `release-0.9.1`) stay
 
+## Release 0.12.0 ✅ (**[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01)
+- [x] Branch `release/0.12.x` from main; poms at `0.12.0`; notes in [docs/releases/v0.12.0.md](../releases/v0.12.0.md);
+      the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.12.0` and `latest`.
+      OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.11. Headline: F21 (existing indices as a graph), F32 (the
+      mapping assistant), F22.1–F22.2 on 3.x, several ontologies per engine; fixes Q22, Q23, Q24, A12.
+- [x] After the release: main is `0.13.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
+      point at 0.12.0.
+
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
 before work starts. IDs `F1`–`F33` (and `S1`–`S2` for the showcase datasets) are for referring to them.
@@ -429,12 +437,12 @@ ideas below should give it up.
 - [ ] F18 **Aggregations in graph queries**: Cypher `count` / `sum` / `avg` with grouping, pushed down as OpenSearch
       aggregations. *(medium)*
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
-- [x] F20 **Ontology import from existing indices** (delivered by F32, below, 2026-11-30, for 0.12.0): infer a draft
+- [x] F20 **Ontology import from existing indices** (delivered by F32, below, 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**): infer a draft
       ontology from live mappings and fields that look like foreign keys, next to the OWL and SQL-DDL importers.
       F32's mapping assistant does this and more: it finds links from the values, not just the field names, checks
       the draft against the data, and registers it (`POST /fuse/mapping/suggest`, `tools/map_index.py`, the
       [Map your indices](../map/index.html) page).
-- [x] F21 **Map event indices directly** (done 2026-11-30, for 0.12.0; F21.7 moved to F32): query denormalized event indices as a graph, with no reindexing. One document
+- [x] F21 **Map event indices directly** (done 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01; F21.7 moved to F32): query denormalized event indices as a graph, with no reindexing. One document
       becomes a relationship, or an entity with relationships, and keyword fields become its ends. For example, a
       flight document links its `OriginAirportID` and `DestAirportID` airports. Entities can be derived from the
       distinct values of a field, with their properties taken from the same document (airport city, country,
@@ -476,7 +484,7 @@ ideas below should give it up.
         dropped by the default cursor) found and fixed on the way.
   - F21.7 (the "Map your existing indices" guide) moved to F32, the mapping assistant: the guide is written
     around it (F32.5).
-- [ ] F22 **Materialized query results** (F22.1–F22.2 released for OpenSearch 2.19 in **[v0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1)**, 2026-11-29; on main for 0.12.0): save a query's results in OpenSearch, then read them back, page through them
+- [ ] F22 **Materialized query results** (F22.1–F22.2 released for OpenSearch 2.19 in **[v0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1)**, 2026-11-29; for OpenSearch 3.x in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01): save a query's results in OpenSearch, then read them back, page through them
       and aggregate over them without running the query again. The write side exists already: the `projection`
       cursor (`IndexProjectionCursor`, [projection-and-count.md](../tutorial/sample/dragons/projection-and-count.md)).
       - **Checked 2026-11-28:** `cursorType=projection` writes one document per result row into the `projection`
@@ -613,7 +621,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         stages and resumes them *(large)*
   - [ ] F31.3 Planner choice between in-memory and staged execution, from estimated frontier sizes *(medium)*
   - [ ] F31.4 Shortcut relationships precomputed by transforms, used by the planner when they exist *(medium)*
-- [x] F32 **Mapping assistant** (done 2026-11-30, for 0.12.0; follow-ups in F33 and Q25): make "query my indices as a graph" a guided job instead of hand-written JSON, for
+- [x] F32 **Mapping assistant** (done 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01; follow-ups in F33 and Q25): make "query my indices as a graph" a guided job instead of hand-written JSON, for
       any data in OpenSearch. Point it at the indices that make up the schema (names or patterns, any number); it
       recognises how each one is laid out, suggests one ontology and index provider across them, checks them against
       the data before anything is registered, and says what to change. It takes in F20 (inferring a draft) and the

@@ -390,7 +390,7 @@ footer a{color:var(--text-2)}
   <canvas id="heroGraph" aria-hidden="true"></canvas>
   <div class="wrap">
     <div class="hero-inner">
-      <a class="chip" href="https://github.com/YANG-DB/yang-db/releases/tag/v0.11.0"><b>v0.11.0</b> Now on OpenSearch 3.10.1 and Java 21 →</a>
+      <a class="chip" href="https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0"><b>v0.12.0</b> Your existing indices as a graph, with a mapping assistant →</a>
       <h1>Your OpenSearch indices are <span class="grad">already a graph.</span></h1>
       <p class="sub">YANG-DB maps an ontology onto the indices you already have and answers relationship questions in Cypher, GraphQL or SPARQL. You don't run a second database or a sync pipeline, and no data is copied out.</p>
       <div class="cta">
@@ -553,7 +553,7 @@ footer a{color:var(--text-2)}
       <div class="card reveal">
         <h3 style="margin-top:0">What fits today</h3>
         <ul class="ok">
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><span><b>There's a release for your domain.</b> YANG-DB 0.11 runs on OpenSearch 3.x (tested against 3.10.1) and 0.10.x on 2.19 (tested against 2.19.7). Amazon OpenSearch Service offers both 2.19 and 3.x domains.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><span><b>There's a release for your domain.</b> YANG-DB 0.12 runs on OpenSearch 3.x (tested against 3.10.1) and 0.10.x on 2.19 (tested against 2.19.7). Amazon OpenSearch Service offers both 2.19 and 3.x domains.</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><span><b>It uses the REST API over HTTPS.</b> Point <code>opensearch.hosts</code> at <code>https://your-domain-endpoint</code>, port 443. There is no transport client and no plugin to install on the domain.</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><span><b>Your data stays where it is.</b> The ontology maps onto existing indices, and your ingestion pipelines (Data Prepper, Firehose, Logstash) don't change.</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><span><b>It's light on the domain.</b> Searches are batched and plain by default; 0.10 cut OpenSearch operations by 61% for the same answers.</span></li>
@@ -575,14 +575,14 @@ footer a{color:var(--text-2)}
       <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h15M14 6l6 6-6 6"/></svg></div>
       <div class="box"><b>ALB / API Gateway</b>Authenticates callers, terminates TLS</div>
       <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h15M14 6l6 6-6 6"/></svg></div>
-      <div class="box yang"><b>YANG-DB</b>ECS Fargate, EKS or EC2 in your VPC. Image: <code>ghcr.io/yang-db/yang.db:0.11.0</code> (0.10.1 for a 2.19 domain)</div>
+      <div class="box yang"><b>YANG-DB</b>ECS Fargate, EKS or EC2 in your VPC. Image: <code>ghcr.io/yang-db/yang.db:0.12.0</code> (0.10.1 for a 2.19 domain)</div>
       <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h15M14 6l6 6-6 6"/></svg></div>
       <div class="box opt"><b>SigV4 proxy</b>Signs each request with the task's IAM role (until F1 lands)</div>
       <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h15M14 6l6 6-6 6"/></svg></div>
       <div class="box os"><b>Amazon OpenSearch Service</b>Domain on OpenSearch 3.x or 2.19, in the same VPC</div>
     </div>
     <div class="howto">
-      <div><b>Pick the release.</b> A domain on OpenSearch 3.x uses YANG-DB 0.11; a domain on 2.19 uses 0.10.x. Older domains can be upgraded in place.</div>
+      <div><b>Pick the release.</b> A domain on OpenSearch 3.x uses YANG-DB 0.12; a domain on 2.19 uses 0.10.x. Older domains can be upgraded in place.</div>
       <div><b>Run the engine.</b> Deploy the container (multi-arch: amd64 and arm64/Graviton) in a private subnet that can reach the domain.</div>
       <div><b>Point it at the domain.</b> Set <code>opensearch.hosts</code> in <code>application.conf</code> to the domain endpoint, or to the signing proxy.</div>
       <div><b>Describe your data.</b> Register an ontology and an index provider for your indices, then query through the REST API.</div>
@@ -674,7 +674,7 @@ footer a{color:var(--text-2)}
       <div class="card reveal"><span class="num">01</span><h3>Start the stack</h3><p class="muted" style="margin:0;font-size:14px">From a clone of the repository:</p>
 <pre class="code"><button class="copy">Copy</button>cd docker
 YANGDB_IMAGE=ghcr.io/yang-db/yang.db \
-YANGDB_TAG=0.11.0 \
+YANGDB_TAG=0.12.0 \
 docker compose -f docker-compose-os.yml up -d
 curl http://localhost:8888/fuse/health</pre></div>
       <div class="card reveal"><span class="num">02</span><h3>Load the Dragons</h3><p class="muted" style="margin:0;font-size:14px">This loads about 22,000 rows and checks every documented query against them:</p>
@@ -683,9 +683,9 @@ curl http://localhost:8888/fuse/health</pre></div>
 <pre class="code"><button class="copy">Copy</button>curl -H 'Accept: application/json' \
  'http://localhost:8888/fuse/query/cypher/run?ontology=Dragons&amp;cypher=MATCH%20(d:Dragon)%20RETURN%20*'</pre></div>
     </div>
-    <p class="small reveal" style="margin-top:16px">No Docker? Unpack the <a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.11.0">release distribution</a>, set <code>opensearch.hosts</code> in <code>dragon/config/application.conf</code> to your OpenSearch 3.x cluster, and run <code>dragon/start-fuse-service.sh</code> (Java 21).</p>
+    <p class="small reveal" style="margin-top:16px">No Docker? Unpack the <a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0">release distribution</a>, set <code>opensearch.hosts</code> in <code>dragon/config/application.conf</code> to your OpenSearch 3.x cluster, and run <code>dragon/start-fuse-service.sh</code> (Java 21).</p>
     <div class="tbl-wrap reveal versions"><table><thead><tr><th>Your OpenSearch</th><th>YANG-DB</th><th>Java</th><th>Docker image</th></tr></thead><tbody>
-      <tr><td>3.x (tested against 3.10.1)</td><td class="me"><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.11.0">0.11.0</a></td><td>21</td><td><code>ghcr.io/yang-db/yang.db:0.11.0</code></td></tr>
+      <tr><td>3.x (tested against 3.10.1)</td><td class="me"><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0">0.12.0</a></td><td>21</td><td><code>ghcr.io/yang-db/yang.db:0.12.0</code></td></tr>
       <tr><td>2.19</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1">0.10.1</a></td><td>11</td><td><code>ghcr.io/yang-db/yang.db:0.10.1</code></td></tr>
       <tr><td>1.3</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0">0.8.0</a></td><td>11</td><td>distribution only</td></tr>
     </tbody></table></div>
@@ -747,6 +747,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     </div>
     <div class="road">
       <div class="done reveal"><h3>Done</h3><ul>
+        <li><b>0.12.0 released</b>: your existing indices as a graph, the mapping assistant, several ontologies and saved results on OpenSearch 3.x</li>
         <li><b>OpenSearch 3.10.1</b> and Java 21; 2.19 data opens in place (0.11)</li>
         <li><b>OpenSearch 2.19</b> over REST, replacing the 1.3 transport client (0.9)</li>
         <li><b>End-to-end CI</b>: every documented query runs on Docker for each PR</li>
@@ -761,7 +762,6 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>F32</b> Mapping assistant: point it at your indices, get one graph across them, checked against your data with advice, then registered; an API, a CLI and a <a href="map/index.html">page</a> (0.12)</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
-        <li><b>0.12.0</b> release: event indices, several ontologies and saved results on OpenSearch 3.x</li>
         <li><b>F22.3</b> A saved-results index per ontology, so aggregates work beyond Dragons</li>
         <li><b>F4</b> Gremlin: a parser spike is done; REST first, then the Gremlin Server protocol</li>
         <li><b>Large loads</b>: big CSV files sent in pieces, not one bulk request</li>
