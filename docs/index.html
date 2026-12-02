@@ -500,6 +500,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       <a class="reveal" href="examples/otel/index.html"><span class="k">Interactive</span><h4>The Traces example</h4><p>OpenTelemetry spans as a graph, read from the index Data Prepper writes: no copy, no reshaping.</p></a>
       <a class="reveal" href="examples/flights/index.html"><span class="k">Interactive</span><h4>The Flights example</h4><p>OpenSearch's sample flights as a graph, from the sample index as it is or a reshaped copy.</p></a>
       <a class="reveal" href="examples/dragons/index.html"><span class="k">Interactive</span><h4>The Dragons example</h4><p>The tutorial dataset: every index layout, live Cypher queries, and a projection walkthrough.</p></a>
+      <a class="reveal" href="examples/search/index.html"><span class="k">Interactive</span><h4>Search + graph</h4><p>17 use cases: word, phrase, query-string and fuzzy search, and text filters at any position of a pattern.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/map-your-indices.md"><span class="k">Guide</span><h4>Map your existing indices</h4><p>From your indices to a registered ontology, with the assistant's API, CLI or page.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/architecture/query-lifecycle.md"><span class="k">Architecture</span><h4>The life of a query</h4><p>From text to results, through every module it passes.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md"><span class="k">Honesty</span><h4>Known issues</h4><p>What doesn't work yet, with IDs and causes.</p></a>
@@ -533,6 +534,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>A shorter site</b>: the mapping assistant and traces up front, details in the docs</li>
         <li><b>Q25</b> One relationship type stored in several types' documents, followed from either end; the mapping assistant suggests one type for every source (0.13)</li>
         <li><b>F34.1</b> Text filters: Cypher <code>CONTAINS</code> / <code>STARTS WITH</code> / <code>ENDS WITH</code> and V1 full-text filters correct at every position of a pattern, checked against OpenSearch (0.13)</li>
+        <li><b>Search + graph</b> example page: <a href="examples/search/index.html">17 use cases</a> of text search inside graph patterns, each checked against OpenSearch in CI</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
         <li><b>F32</b> Mapping assistant: point it at your indices, get one graph across them, checked against your data with advice, then registered; an API, a CLI and a <a href="map/index.html">page</a> (0.12)</li>
       </ul></div>

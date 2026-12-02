@@ -29,6 +29,10 @@ is non-zero if anything is not passing, known or not.
 names its issues and prints `XFAIL (Q27)` without counting as a failure. When a fix makes it pass, it prints `XPASS` and
 does count, so the fix PR also removes the marker and closes the issue.
 
+The same check runs every use case of the search example page
+([docs/examples/search/data.js](../../docs/examples/search/data.js)), each against its expected answer computed from
+OpenSearch (`page_truth` in `doc_queries.py`). A case added to the page without an expected answer fails.
+
 Options: `--fuse` (default `http://localhost:8888/fuse`), `--opensearch` (default `http://localhost:9200`).
 
 ## The example pages' recordings

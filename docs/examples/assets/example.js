@@ -5,7 +5,10 @@
 
    With a YANG-DB engine reachable from the browser (default http://localhost:8888/fuse; the engine answers every
    origin, CORS *), queries run live. Without one, the page shows responses recorded from a real engine (recorded.js,
-   written by docker/e2e/record_example_pages.py), labelled as recorded. */
+   written by docker/e2e/record_example_pages.py), labelled as recorded.
+
+   A query is Cypher ("cypher") or V1 JSON ("v1", sent to POST /query/v1/run); "later" shows the Cypher it will be
+   once a planned feature lands. The schema, index map and projection lab are drawn only when the page has them. */
 (function(){
 "use strict";
 const X = window.EXAMPLE;
@@ -126,7 +129,8 @@ function url(path, params){
   const q = params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== "")).toString() : "";
   return state.base.replace(/\/+$/, "") + path + (q ? "?" + q : "");
 }
-const curl = (path, params, method) => `curl${method && method !== "GET" ? " -X " + method : ""} -H 'Accept: application/json' '${url(path, params).replace(/'/g, "'\\''")}'`;
+const sq = t => "'" + String(t).replace(/'/g, "'\\''") + "'";
+const curl = (path, params, method, body) => `curl${method && method !== "GET" ? " -X " + method : ""} -H 'Accept: application/json'${body != null ? ` -H 'Content-Type: application/json' -d ${sq(body)}` : ""} ${sq(url(path, params))}`;
 function errText(body, text){   // {data: {errorDescription}}, {error: {error: {errorDescription}}} or {message}
   const pick = o => o && typeof o === "object" ? (o.errorDescription || pick(o.error)) : null;
   return pick(body && body.data) || pick(body && body.error) || (body && body.message) || String(text || "").slice(0, 300) || "no details";
@@ -134,7 +138,7 @@ function errText(body, text){   // {data: {errorDescription}}, {error: {error: {
 async function api(path, params, opt = {}){
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), opt.timeout || 120000);
   let r;
-  try { r = await fetch(url(path, params), {method: opt.method || "GET", headers: {Accept: "application/json"}, signal: ctl.signal, cache: "no-store"}); }
+  try { r = await fetch(url(path, params), Object.assign({method: opt.method || "GET", headers: Object.assign({Accept: "application/json"}, opt.body != null ? {"Content-Type": "application/json"} : {}), signal: ctl.signal, cache: "no-store"}, opt.body != null ? {body: opt.body} : {})); }
   catch(e){
     const blocked = location.protocol === "https:" && /^http:/.test(state.base) && !/\/\/(localhost|127\.0\.0\.1)\b/.test(state.base);
     // Before 0.12.0 the engine's 404 and 500 answers carried no CORS header (KNOWN_ISSUES A12), so the browser reports them as a failed
@@ -355,10 +359,21 @@ function patternOf(q){
   return {types: [...types], rels: [...rels]};
 }
 
+/* the types and relationship types of a query, Cypher or V1 */
+function patternOfQ(q){
+  if (!q.v1) return patternOf(q.cypher);
+  const els = q.v1.elements || [];
+  return {types: [...new Set(els.map(e => e.eType).filter(t => ENT[t]))], rels: [...new Set(els.map(e => e.rType).filter(r => REL[r]))]};
+}
+/* the editor text of a query: Cypher as written, V1 JSON one element per line */
+const v1Text = v => `{"ont": ${JSON.stringify(v.ont)}, "elements": [\n` + v.elements.map(e => "  " + JSON.stringify(e).replace(/([,:])(?=["{\[\w-])/g, "$1 ")).join(",\n") + "\n]}";
+const qSource = q => q.v1 ? v1Text(q.v1) : q.cypher;
+const norm = t => { try { return JSON.stringify(JSON.parse(t)); } catch(e){ return String(t).replace(/\s+/g, " ").trim(); } };
+
 /* ------------------------------------------------------------------ schema explorer + inspector */
 const inspector = $("#inspector");
-const schema = schemaGraph($("#schemaSvg"), {id: "sg", interactive: true, viewBox: X.viewBox, loopAngle: X.loopAngle, onNode: t => inspect("e", t), onEdge: r => inspect("r", r)});
-$("#schemaReset").addEventListener("click", () => schema.reset());
+const schema = $("#schemaSvg") ? schemaGraph($("#schemaSvg"), {id: "sg", interactive: true, viewBox: X.viewBox, loopAngle: X.loopAngle, onNode: t => inspect("e", t), onEdge: r => inspect("r", r)}) : null;
+if (schema) $("#schemaReset").addEventListener("click", () => schema.reset());
 function propChips(props){ return props.length ? `<div class="props">${props.map(([p, t]) => `<span class="prop">${esc(p)} <em>${esc(t || "")}</em></span>`).join("")}</div>` : `<p class="small" style="margin:0">No properties.</p>`; }
 function partitionPill(x){ return x.derivedFrom ? `<span class="pill c4">derived</span>` : x.layout === "field" ? `<span class="pill c4">a field</span>` : x.layout === "event" ? `<span class="pill good">as is</span>` : x.partition === "time" ? `<span class="pill warn">time partition</span>` : x.partition === "nested" ? `<span class="pill c4">nested</span>` : `<span class="pill">one index</span>`; }
 function physicalOf(kind, x){
@@ -383,10 +398,10 @@ function physicalOf(kind, x){
 }
 function inspect(kind, name){
   const x = kind === "e" ? ENT[name] : REL[name];
-  if (!x) return;
+  if (!x || !schema) return;
   const types = kind === "e" ? [name] : [...new Set(x.pairs.flat())];
   schema.highlight(types, kind === "e" ? X.relations.filter(r => r.pairs.some(p => p.includes(name))).map(r => r.type) : [name]);
-  const q = X.queries.find(q => { const p = patternOf(q.cypher); return kind === "e" ? p.types.includes(name) : p.rels.includes(name); });
+  const q = X.queries.find(q => { const p = patternOfQ(q); return kind === "e" ? p.types.includes(name) : p.rels.includes(name); });
   const live = liveCounts[name];
   inspector.innerHTML = `
     <div class="eyebrow">${kind === "e" ? "Entity type" : "Relationship type"}</div>
@@ -411,6 +426,7 @@ inspect("e", X.start || X.entities[0].type);
 const countOf = (data, type) => { const a = (data.assignments || [])[0] || {}; return +a[type] || 0; };
 (function indices(){
   const grid = $("#idxGrid");
+  if (!grid) return;
   const items = [...X.entities.map(e => ({kind: "e", x: e})), ...X.relations.map(r => ({kind: "r", x: r}))];
   const max = Math.max(...items.map(i => i.x.docs || 0));
   grid.innerHTML = items.map(({kind, x}) => `
@@ -450,7 +466,7 @@ const countOf = (data, type) => { const a = (data.assignments || [])[0] || {}; r
     try {
       for (const e of X.entities.filter(e => e.docs != null || e.derivedFrom)){
         liveCounts[e.type] = countOf(cursorPage(await runQuery(`Match (x:${e.type}) return *`, {cursorType: "count"})).data, e.type);
-        $(`[data-live="${e.type}"]`, grid).textContent = "live " + fmt(liveCounts[e.type]); schema.setSub(e.type, fmt(liveCounts[e.type])); done++;
+        $(`[data-live="${e.type}"]`, grid).textContent = "live " + fmt(liveCounts[e.type]); if (schema) schema.setSub(e.type, fmt(liveCounts[e.type])); done++;
       }
       for (const r of X.relations.filter(r => r.partition !== "nested")){
         let n = 0;
@@ -584,7 +600,16 @@ X.queries.forEach((q, i) => {
 });
 qlist.addEventListener("click", e => { const b = e.target.closest(".qbtn"); if (b) selectQuery(+b.dataset.i); });
 qlist.addEventListener("keydown", e => { if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return; e.preventDefault(); selectQuery((curQ + (e.key === "ArrowDown" ? 1 : X.queries.length - 1)) % X.queries.length, true); });
-function syncEditor(){ pre.innerHTML = hlCypher(ta.value) + "\n"; const p = patternOf(ta.value); mini.highlight(p.types, p.rels, true); $("#qCurl").dataset.copy = curl("/query/cypher/run", {cypher: ta.value.replace(/\s+/g, " ").trim(), ontology: X.ontology, pageSize: $("#qSize").value}); }
+function syncEditor(){
+  const q = X.queries[curQ];
+  if (q && q.v1){
+    pre.innerHTML = esc(ta.value) + "\n";
+    let p; try { p = patternOfQ({v1: JSON.parse(ta.value)}); } catch(e){ p = patternOfQ(q); }
+    mini.highlight(p.types, p.rels, true);
+    $("#qCurl").dataset.copy = curl("/query/v1/run", {pageSize: $("#qSize").value}, "POST", norm(ta.value));
+    return;
+  }
+  pre.innerHTML = hlCypher(ta.value) + "\n"; const p = patternOf(ta.value); mini.highlight(p.types, p.rels, true); $("#qCurl").dataset.copy = curl("/query/cypher/run", {cypher: ta.value.replace(/\s+/g, " ").trim(), ontology: X.ontology, pageSize: $("#qSize").value}); }
 ta.addEventListener("input", syncEditor);
 ta.addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter"){ e.preventDefault(); run(); } });
 $("#qSize").addEventListener("change", syncEditor);
@@ -595,12 +620,17 @@ function selectQuery(i, focus){
   const b = $(`.qbtn[data-i="${i}"]`, qlist); if (focus) b.focus();
   $("#qId").textContent = q.id; $("#qTitle").textContent = q.title; $("#qAbout").innerHTML = q.about || "";
   $("#qPhys").innerHTML = q.physical ? `<b>Under the hood:</b> ${q.physical}` : ""; $("#qPhys").hidden = !q.physical;
-  ta.value = q.cypher; syncEditor();
+  const later = $("#qLater");
+  if (later){ later.innerHTML = q.later ? `<b>${esc(q.laterLabel || "Planned")}:</b> ${esc(q.laterNote || "the same query in Cypher")}${codeBlock(hlCypher(q.later), q.later, "nowrap")}` : ""; later.hidden = !q.later; }
+  const lang = $("#qLang"); if (lang) lang.textContent = q.v1 ? "V1 (JSON)" : "Cypher";
+  ta.setAttribute("aria-label", q.v1 ? "V1 query (JSON)" : "Cypher query");
+  const pb = $("#qProject"); if (pb) pb.hidden = !lab || !!q.v1;
+  ta.value = qSource(q); syncEditor();
   showResult(null);
   if (!live() && recorded() && recorded().runs[q.id]) run();
 }
 $("#qRun").addEventListener("click", () => run());
-$("#qProject").addEventListener("click", () => { lab.use(ta.value, X.queries[curQ]); $("#projection").scrollIntoView({behavior: reduce ? "auto" : "smooth"}); });
+if ($("#qProject")) $("#qProject").addEventListener("click", () => { lab.use(ta.value, X.queries[curQ]); $("#projection").scrollIntoView({behavior: reduce ? "auto" : "smooth"}); });
 $("#qReset").addEventListener("click", () => selectQuery(curQ));
 $$(".tabs .tab", $("#queries")).forEach(t => t.addEventListener("click", () => { tab = t.dataset.tab; showResult(lastRun); }));
 async function run(){
@@ -610,11 +640,11 @@ async function run(){
     let res;
     if (live()){
       const t0 = performance.now();
-      const pg = cursorPage(await runQuery(text, {pageSize: $("#qSize").value}));
+      const pg = cursorPage(q.v1 ? await api("/query/v1/run", {pageSize: $("#qSize").value}, {method: "POST", body: norm(text)}) : await runQuery(text, {pageSize: $("#qSize").value}));
       res = {assignments: pg.data.assignments || [], ms: Math.round(performance.now() - t0), live: true, query: text, queryId: pg.queryId};
     } else {
       const r = recorded() && recorded().runs[q.id];
-      if (!r || text.replace(/\s+/g, " ") !== q.cypher.replace(/\s+/g, " ")) throw new Error(r ? "Connect an engine to run an edited query: recorded results exist only for the queries as written." : "Connect an engine to run this query (see Connect).");
+      if (!r || norm(text) !== norm(qSource(q))) throw new Error(r ? "Connect an engine to run an edited query: recorded results exist only for the queries as written." : "Connect an engine to run this query (see Connect).");
       res = {assignments: r.assignments, ms: r.ms, live: false, query: text, total: r.total};
     }
     lastRun = res; showResult(res);
@@ -633,7 +663,7 @@ function showResult(res){
 }
 
 /* ------------------------------------------------------------------ projection lab */
-const lab = (function(){
+const lab = !$("#labBody") ? null : (function(){
   const P = X.projection;
   const s = {query: null, q: null, queryId: null, total: 0, agg: null, computed: false, rows: null, step: 0, tag: null, field: null, page: null, demo: false};
   const body = $("#labBody"), steps = $$(".lstep");
@@ -872,9 +902,9 @@ const lab = (function(){
 /* ------------------------------------------------------------------ start */
 setMode("demo", "");
 selectQuery(0);
-lab.use((X.queries.find(q => q.id === X.projection.query) || X.queries[0]).cypher);
-connect(true).then(ok => { if (ok){ selectQuery(curQ); lab.use(lab.s.query); } });
+if (lab) lab.use((X.queries.find(q => q.id === X.projection.query) || X.queries[0]).cypher);
+connect(true).then(ok => { if (ok){ selectQuery(curQ); if (lab) lab.use(lab.s.query); } });
 const rs = document.createElement("script");   // recorded responses, for visitors without an engine
-rs.src = (LAYOUT && LAYOUT.recorded) || "recorded.js"; rs.onload = () => { if (!live()){ selectQuery(curQ); lab.use(lab.s.query); } };
+rs.src = (LAYOUT && LAYOUT.recorded) || "recorded.js"; rs.onload = () => { if (!live()){ selectQuery(curQ); if (lab) lab.use(lab.s.query); } };
 document.head.appendChild(rs);
 })();

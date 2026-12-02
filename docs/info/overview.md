@@ -52,7 +52,7 @@ rather query it there than copy it somewhere else.
 | Writes through queries | No; bulk load API (planned: F6) | Yes | Yes, with transactions | Yes |
 | Variable-length paths | Not yet (planned: F2) | Yes | Yes | Yes (`repeat()`) |
 | Graph algorithms | Not yet (planned: F11) | Neptune Analytics | Graph Data Science library | Spark graph computer |
-| Full-text and aggregations | Aggregations over saved results; full-text filters through V1 (`match`, `match_phrase`, `query_string`, fuzzy) and Cypher string operators from 0.13.0; full-text predicates in Cypher planned (F34) | Through an OpenSearch integration | Full-text indexes | Through the mixed index |
+| Full-text and aggregations | Aggregations over saved results; full-text filters through V1 (`match`, `match_phrase`, `query_string`, fuzzy) and Cypher string operators from 0.13.0; full-text predicates in Cypher planned (F34); [use cases](https://yang-db.github.io/yang-db/examples/search/) | Through an OpenSearch integration | Full-text indexes | Through the mixed index |
 | License | Apache 2.0 | Managed service | GPLv3 Community; commercial Enterprise | Apache 2.0 |
 
 **A good fit when**
