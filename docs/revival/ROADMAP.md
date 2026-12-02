@@ -330,6 +330,12 @@ Follow-ups (open):
       diagram, AWS section, comparison table and benchmark chart move to
       [docs/info/overview.md](../info/overview.md) and the docs they summarised. About 40% shorter.
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
+- [x] Groovy and test libraries out of the runtime (2026-12-02): the `-all` jar no longer carries Groovy 2.4
+      (CVE-2020-17521), rest-assured, TinkerPop's test suite, JUnit or Mockito. `unipop-core` drops `gremlin-groovy`
+      and `gremlin-test` (the test-suite provider in `src/main` is deleted); `FuseClient` makes its HTTP calls with
+      the JDK's `HttpClient` instead of rest-assured; libraries that modules used without declaring are declared.
+      Upgrading TinkerPop itself (3.2.5) was assessed and is not worth it yet: see
+      [unipop-core/TINKERPOP_UPGRADE.md](../../unipop-core/TINKERPOP_UPGRADE.md)
 - [x] Resolve or retire the `dragons-sys-test` profile failures: retired in Phase 1
 - [x] Prune stale remote branches (2026-11-26): 79 deleted. That's every branch already merged into `main`, the six
       2023–24 Dependabot branches, `upgrade-rehearsal`, `planning-opensearch-upgrade`, `release/0.1`–`0.4` and

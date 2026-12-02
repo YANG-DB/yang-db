@@ -55,7 +55,6 @@ import java.util.UUID;
 
 import static com.yangdb.fuse.client.FuseClient.*;
 import static com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.*;
-import static io.restassured.RestAssured.given;
 
 /**
  * Created by Roman on 11/05/2017.
@@ -153,13 +152,7 @@ public class BaseFuseClient implements FuseClient {
         final URI uri = resourceFile.toURI();
 
 
-        String result = given()
-                .multiPart("file", file)
-                .formParam("file", uri.toASCIIString())
-                .contentType("multipart/form-data")
-                .post(resourceURl)
-                .thenReturn()
-                .asString();
+        String result = FuseHttp.postFile(resourceURl, "file", uri.toASCIIString(), file);
 
         return new ResultResourceInfo<>(resourceURl, ontology, result);
     }
@@ -347,10 +340,7 @@ public class BaseFuseClient implements FuseClient {
 
     @Override
     public String deleteQuery(QueryResourceInfo queryResourceInfo) {
-        return given().contentType("application/json")
-                .delete(queryResourceInfo.getResourceUrl())
-                .thenReturn()
-                .asString();
+        return FuseHttp.delete(queryResourceInfo.getResourceUrl(), "application/json");
     }
 
     @Override

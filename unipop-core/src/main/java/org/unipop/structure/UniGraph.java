@@ -58,7 +58,6 @@ import org.unipop.schema.property.PropertySchema;
 import org.unipop.schema.property.type.DateType;
 import org.unipop.schema.property.type.NumberType;
 import org.unipop.schema.property.type.TextType;
-import org.unipop.test.UnipopGraphProvider;
 import org.unipop.util.ConversionUtils;
 import org.unipop.process.strategyregistrar.StandardStrategyProvider;
 import org.unipop.process.strategyregistrar.StrategyProvider;
@@ -123,8 +122,6 @@ import java.util.stream.Stream;
 @Graph.OptOut(test = "org.apache.tinkerpop.gremlin.process.traversal.strategy.decoration.PartitionStrategyProcessTest", method = "shouldAppendPartitionToEdge", reason = "jdbc fails should investigate")
 @Graph.OptOut(test = "org.apache.tinkerpop.gremlin.process.traversal.strategy.decoration.PartitionStrategyProcessTest", method = "shouldThrowExceptionOnVInDifferentPartition", reason = "jdbc fails should investigate")
 @Graph.OptOut(test = "org.apache.tinkerpop.gremlin.process.traversal.strategy.decoration.PartitionStrategyProcessTest", method = "shouldThrowExceptionOnEInDifferentPartition", reason = "jdbc fails should investigate")
-@Graph.OptIn(UnipopGraphProvider.OptIn.UnipopStructureSuite)
-@Graph.OptIn(UnipopGraphProvider.OptIn.UnipopProcessSuite)
 @Graph.OptIn(Graph.OptIn.SUITE_STRUCTURE_STANDARD)
 @Graph.OptIn(Graph.OptIn.SUITE_PROCESS_STANDARD)
 public class UniGraph implements Graph {
