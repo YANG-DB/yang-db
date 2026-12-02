@@ -109,7 +109,7 @@ h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--
 @keyframes blink{50%{opacity:.35}}
 @media (max-width:640px){.hero-caption{left:16px;right:16px;transform:none;white-space:normal;justify-content:center;bottom:16px;font-size:11px}}
 /* hero: the example pages */
-.ex-links{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:26px;max-width:660px}
+.ex-links{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:26px;max-width:620px}
 .ex-card{pointer-events:auto;display:grid;grid-template-columns:118px 1fr;align-items:stretch;border-radius:12px;overflow:hidden;border:1px solid var(--border-2);background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);box-shadow:var(--shadow);transition:transform .2s,border-color .2s,box-shadow .2s}
 .ex-card:hover{text-decoration:none;transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 34px var(--glow)}
 .ex-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -413,6 +413,10 @@ footer a{color:var(--text-2)}
           <img src="examples/assets/otel-preview.jpg" width="720" height="406" alt="A query result graph: the spans checkout calls and the services they belong to" loading="eager">
           <span class="t"><span class="k">Interactive example</span><b>Traces →</b><small>OpenTelemetry spans, queried in place</small></span>
         </a>
+        <a class="ex-card" href="examples/search/index.html">
+          <img src="examples/assets/search-preview.jpg" width="720" height="406" alt="A query result graph: guilds whose description mentions a word, their members, and the dragons those members own" loading="eager">
+          <span class="t"><span class="k">Interactive example</span><b>Search + graph →</b><small>Full-text search, then follow relationships</small></span>
+        </a>
       </div>
       <div class="legend" aria-label="Legend for the animated graph">
         <span><i style="background:var(--person)"></i>Person</span>
@@ -608,7 +612,7 @@ footer a{color:var(--text-2)}
           <tr><th>Writes through queries</th><td class="me"><span class="nn">No</span>; bulk load API (planned: F6)</td><td>Yes</td><td>Yes, with transactions</td><td>Yes</td></tr>
           <tr><th>Variable-length paths</th><td class="me"><span class="nn">Not yet</span> (planned: F2)</td><td>Yes</td><td>Yes</td><td>Yes (<code>repeat()</code>)</td></tr>
           <tr><th>Graph algorithms</th><td class="me"><span class="nn">Not yet</span> (planned: F11)</td><td>Neptune Analytics</td><td>Graph Data Science library</td><td>Spark graph computer</td></tr>
-          <tr><th>Full-text and aggregations</th><td class="me">Aggregations over saved results; full-text filters through V1 (<code>match</code>, <code>match_phrase</code>, <code>query_string</code>, fuzzy) and Cypher string operators from 0.13.0; full-text predicates in Cypher planned (F34)</td><td>Through an OpenSearch integration</td><td>Full-text indexes</td><td>Through the mixed index</td></tr>
+          <tr><th>Full-text and aggregations</th><td class="me">Aggregations over saved results; full-text filters through V1 (<code>match</code>, <code>match_phrase</code>, <code>query_string</code>, fuzzy) and Cypher string operators from 0.13.0; full-text predicates in Cypher planned (F34); <a href="examples/search/index.html">use cases</a></td><td>Through an OpenSearch integration</td><td>Full-text indexes</td><td>Through the mixed index</td></tr>
           <tr><th>License</th><td class="me">Apache 2.0</td><td>Managed service</td><td>GPLv3 Community; commercial Enterprise</td><td>Apache 2.0</td></tr>
         </tbody>
       </table>
@@ -720,6 +724,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     <div class="learn">
       <a class="reveal" href="examples/dragons/index.html"><span class="k">Interactive</span><h4>The Dragons example</h4><p>Its schema and indices, live Cypher queries, and a projection walkthrough.</p></a>
       <a class="reveal" href="examples/flights/index.html"><span class="k">Interactive</span><h4>The Flights example</h4><p>OpenSearch's sample flights as a graph: airports, flights, carriers and routes.</p></a>
+      <a class="reveal" href="examples/search/index.html"><span class="k">Interactive</span><h4>Search + graph</h4><p>17 use cases: word, phrase, query-string and fuzzy search, and text filters at any position of a pattern.</p></a>
       <a class="reveal" href="examples/otel/index.html"><span class="k">Interactive</span><h4>The Traces example</h4><p>OpenTelemetry spans as a graph, read from the index Data Prepper writes: no copy, no reshaping.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/README.md"><span class="k">Tutorial</span><h4>The Dragons tutorial</h4><p>Create an ontology, load data and query it, step by step.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/architecture/query-lifecycle.md"><span class="k">Architecture</span><h4>The life of a query</h4><p>From text to results, through every module it passes.</p></a>
@@ -760,6 +765,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Several ontologies</b> in one engine, each initialised, loaded and queried (0.12)</li>
         <li><b>Interactive examples</b>: Dragons, Flights (reshaped or in place) and OpenTelemetry traces</li>
         <li><b>Q25</b> One relationship type stored in several types' documents, followed from either end; the mapping assistant suggests one type for every source (0.13)</li>
+        <li><b>Search + graph</b> example page: 17 use cases of text search inside graph patterns, each checked against OpenSearch in CI</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
         <li><b>F32</b> Mapping assistant: point it at your indices, get one graph across them, checked against your data with advice, then registered; an API, a CLI and a <a href="map/index.html">page</a> (0.12)</li>
       </ul></div>

@@ -760,6 +760,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - [ ] F34.3 Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
             (guilds whose description mentions a word → their members → the dragons they own), playground queries;
             then the traces example's span names and attributes *(medium)*
+            - [x] The search + graph example page, `docs/examples/search` (2026-12-01): 17 use cases on the Dragons
+                  data, full-text through V1 and string operators through Cypher, each with the Cypher it becomes
+                  with F34.2; e2e checks every case against OpenSearch's own answer (`text_filter_check`). When
+                  F34.2 lands, the V1 cases switch to Cypher.
       - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
