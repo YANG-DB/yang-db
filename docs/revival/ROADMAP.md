@@ -854,6 +854,11 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
 - [ ] S4 **LDBC Social Network Benchmark** (benchmark; [LDBC SNB](https://ldbcouncil.org/benchmarks/snb/)). The graph
       counterpart of TPC-H: a data generator with scale factors (SF0.1, SF1, SF10…) and a published set of queries
       (Interactive and BI workloads). Persons, forums, posts, comments, tags, places and organisations.
+      - **Plan:** [S4_LDBC_SCALE_TEST.md](S4_LDBC_SCALE_TEST.md) (2026-12-02): the case that YANG-DB is the
+        cheapest practical way to query large OpenSearch data as a graph, tested at SF100 against Amazon Neptune,
+        Neo4j on EC2, Neptune Analytics and hand-written code, with pass thresholds fixed in advance (latency, added
+        cost, freshness, onboarding, impact on existing search) and the deep-path workload where YANG-DB is expected
+        to lose. Test budget ≈ $1,100 for SF10–SF100; AWS open-source credits.
       - **Why it matters:** numbers that can be compared with other graph databases, and data that grows on demand.
         It is what would make [docs/benchmark.md](../benchmark.md) credible outside the project.
       - **Scope:** start with the Interactive "short reads" (IS1–IS7) and a few complex reads that fit today's
