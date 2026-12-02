@@ -73,8 +73,14 @@ used, so nobody can say the competitor was tuned badly.
 | C | **Neo4j Community on EC2** (self-managed) | the cheapest dedicated graph database | copied with `neo4j-admin database import`; kept current by a pipeline | Cypher | single node: Community has no clustering |
 | D | **Amazon Neptune Analytics** (in-memory) | the fastest option for deep queries and algorithms | copied (loaded from S3) | openCypher, graph algorithms | managed |
 | E | **Do it yourself on OpenSearch** (application code: one search per hop) | what many teams do today | stays in OpenSearch | hand-written, for 3 representative queries only | the domain's own |
+| F | **Native OpenSearch PPL**: `join` (stable since 3.0) and `graphlookup` (experimental, 3.6) | built in, free, the first thing a customer tries | stays in OpenSearch | every workload A, B and D query that PPL can express; the rest recorded as "not expressible" | the domain's own |
 
 - **D runs only workload D** and for a few hours: it is the performance ceiling, not a cost competitor at this size.
+- **F costs nothing extra** (same domain). Its expressibility matrix against YANG-DB's Cypher is the evidence that
+  answers "why not just use PPL?". Check which PPL commands the domain's OpenSearch version supports, and their limits
+  (a join's subsearch returns at most 50,000 rows by default; `graphlookup` takes at most 100 start documents).
+- The whole landscape of AWS options, and when YANG-DB is and isn't the better choice, is in
+  [S4_COMPETITIVE_LANDSCAPE.md](S4_COMPETITIVE_LANDSCAPE.md).
 - **E** shows what the engine adds over "just write code": latency, OpenSearch work per query, and lines of code.
 - **Graph query engines that read data in place** (PuppyGraph is the best known) are the closest alternative in
   approach. Include one if it can read the same data and its licence allows publishing results.
@@ -262,9 +268,10 @@ What this already shows, and what the runs must settle:
 | P0 | Prerequisites: F2 and F3 (0.15); F10, F15 and R10 (0.16); F1 SigV4 or the signing sidecar | releases | merged |
 | P1 | SF0.1 and SF1 locally, every option: loaders, the F32 mapping, workloads A–E written for each, results compared with LDBC's validation results and with each other. Validation at SF0.1 in CI for YANG-DB | laptop, CI | the coverage table: per query and option, runs / differs / not expressible |
 | P2 | SF10 on AWS for A, B and C: stacks, loads, snapshot, all measurements, dashboards | AWS, about 2 days | measured load rates, sizes, uplift method working; corrected SF100 sizing and cost |
-| P3 | SF100: workloads A–E on A, B and C; workload D on all four | AWS, about 5–6 days | H1–H6 decided; every stop rule respected |
+| P3 | SF100: workloads A–E on A, B and C; workloads A, B and D on F; workload D on D. Failure tests on A: an engine task killed mid-query, a data node lost, an engine upgrade (with F35, a killed task's cursors continue on another task) | AWS, about 5–6 days | H1–H6 decided; every stop rule respected; recovery behaviour recorded |
 | P4 | SF30 for the curve; SF300 or SF1000 if credits allow | AWS | the scaling curves |
 | P5 | Publish (§12). Invite each vendor to review its configuration before publishing | site, docs | the pages live; raw data, scripts and stacks in the repo |
+| alongside | Design partners: two or three teams running YANG-DB on their own OpenSearch data, for short case studies. Starts with P1, not after publishing | outreach | case studies ready for P5 |
 
 ---
 

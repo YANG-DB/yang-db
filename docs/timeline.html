@@ -471,7 +471,9 @@ var PLANNED = [
    {c:"data", id:"F10", t:"Large loads in pieces", d:"Big CSV files sent in chunks with backpressure, not one bulk request.",
     l:[["Roadmap", RP]]},
    {c:"speed", id:"R10", t:"OR branches in parallel", d:"The branches of an OR query run at the same time, on virtual threads.",
-    l:[["Roadmap", RP]]}
+    l:[["Roadmap", RP]]},
+   {c:"platform", id:"F35", t:"Queries and cursors that survive a restart", d:"Queries, cursors and result pages saved in OpenSearch: a restart loses nothing, and any engine task can serve any page, so several tasks need no sticky sessions.",
+    l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]}
   ]},
  {v:"0.15.0", title:"Paths", line:3, closed:true,
   f:[
