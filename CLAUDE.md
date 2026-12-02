@@ -1,0 +1,48 @@
+# Working on YANG-DB with Claude
+
+## Before any task: estimate it first
+
+Read [docs/revival/agents/EFFICIENCY.md](docs/revival/agents/EFFICIENCY.md) before starting work. Your first
+output on any task is its **estimate card**:
+- the task's size in units;
+- which model runs each step;
+- the expected cost and active hours;
+- the cheaper or faster alternatives you see.
+
+If an alternative saves about 25% or more, if independent parts could run in parallel, or if the task is large or new
+territory, **ask the user before starting**. At the end, report the actual cost next to the estimate
+(`python3 .github/scripts/agent_cost.py --since <start day> --total`).
+
+## Models
+
+- **Opus:** design, debugging, the planner, translators, executors, anything that changes query answers.
+- **Sonnet:** spec-driven or pattern work, such as release prep, docs, example pages, e2e cases and tests to a spec.
+- **Haiku:** searching, inventories, log and CI watching.
+- **Fable:** only after asking the user.
+
+Keep one model per session, and hand other work to subagents.
+
+## Keeping sessions cheap
+
+- One feature per session: start fresh from the handoff files.
+- Hand reading-heavy work to subagents.
+- Read line ranges, not whole files, and keep tool output short.
+- Run builds and CI watches in the background.
+
+## Where things are
+
+- **Plan and status:** [ROADMAP](docs/revival/ROADMAP.md), [KNOWN_ISSUES](docs/revival/KNOWN_ISSUES.md) and
+  [STATUS](docs/revival/STATUS.md).
+- **Coordinating agents:** [COORDINATOR.md](docs/revival/agents/COORDINATOR.md).
+- **Project docs:** [PROJECT.md](PROJECT.md). The root `README.MD` is the owner's GitHub profile: never replace it.
+
+## Rules
+
+- **Pull requests:**
+  - Work goes through pull requests only. Never push to `main`, and merge only when the user says so.
+  - Every PR updates the ROADMAP and the site's "Where the project is heading" (`docs/index.html`).
+  - PRs that touch connection, permissions, indices, auth, mappings, scaling or releases also update
+    `docs/deploy/aws.md`.
+- **Links:** a doc under `docs/` must not link outside `docs/` with a relative path; use a GitHub URL
+  (`.github/scripts/doc_links.py`).
+- **Breakage:** flag breakage unrelated to your task instead of fixing it.

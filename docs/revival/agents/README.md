@@ -1,6 +1,6 @@
 # Agent handoff files — how to resume after a restart
 
-**New session? Start with [COORDINATOR.md](COORDINATOR.md).** Every agent working on the revival keeps a handoff file here, so work can continue from the same point after a
+**Before any task, read [EFFICIENCY.md](EFFICIENCY.md)**: estimate the task first and ask if it can be done cheaper or faster. **New session? Start with [COORDINATOR.md](COORDINATOR.md).** Every agent working on the revival keeps a handoff file here, so work can continue from the same point after a
 session, machine or agent restart. [STATUS.md](../STATUS.md) is the one-page overview; these files hold the detail.
 
 | File | Agent | Worktree (branch `worktree-agent-<id>`) | State |
