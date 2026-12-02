@@ -118,6 +118,10 @@ public class ConversionUtil {
                         return Text.unlike((V) wildcard(constraint.getExpr(), "*", "*"));
                     case notMatch:
                         return Text.unmatch((V) constraint.getExpr());
+                    case notMatchPhrase:
+                        return Text.unmatchPhrase((V) constraint.getExpr());
+                    case notQueryString:
+                        return Text.unQueryString((V) constraint.getExpr());
                     case fuzzyEq:
                         return Text.fuzzy((V) constraint.getExpr());
                     case fuzzyNe:

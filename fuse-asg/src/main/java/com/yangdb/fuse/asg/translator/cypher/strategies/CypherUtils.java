@@ -229,8 +229,9 @@ public interface CypherUtils {
             com.bpodgursky.jbool_expressions.Expression expression, String why) {
         String description = "The WHERE condition '" + describe(expression) + "' is not supported"
                 + (why == null ? "" : ": " + why) + ". Supported: comparisons (=, <>, <, <=, >, >=), IN, CONTAINS, "
-                + "STARTS WITH, ENDS WITH and =~ on a property of a pattern variable, labels (n:Label), count(...) "
-                + "filters, and NOT of a single comparison, IN, CONTAINS, STARTS WITH or ENDS WITH.";
+                + "STARTS WITH, ENDS WITH and =~ on a property of a pattern variable, the full-text search functions "
+                + "(search.match, search.match_phrase, search.query_string, search.fuzzy), labels (n:Label), "
+                + "count(...) filters, and NOT of any of these but =~, labels and count(...).";
         return new com.yangdb.fuse.model.resourceInfo.FuseError.FuseErrorException("Unsupported Cypher condition",
                 new com.yangdb.fuse.model.resourceInfo.FuseError("Unsupported Cypher condition", description));
     }

@@ -122,7 +122,8 @@ public class ExactConstraintTransformationStringOpsTest {
     @Test
     public void fullTextOperatorsStayOnTheAnalysedField() {
         for (ConstraintOp op : Arrays.asList(ConstraintOp.match, ConstraintOp.match_phrase, ConstraintOp.notMatch,
-                ConstraintOp.fuzzyEq, ConstraintOp.query_string)) {
+                ConstraintOp.fuzzyEq, ConstraintOp.query_string,
+                ConstraintOp.notMatchPhrase, ConstraintOp.notQueryString, ConstraintOp.fuzzyNe)) {
             EPropGroup actual = apply("name", op, "ted");
             Assert.assertFalse(op.toString(), actual.getProps().get(0) instanceof SchematicEProp);
         }

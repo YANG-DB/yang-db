@@ -762,8 +762,13 @@ settled than the items above: a direction to consider, with no plan yet. Where o
                   `NOT` of `=~`, a label or a count, and any condition no strategy handles, fail the query with a message
                   naming it. Tests: `CypherNotTranslatorTest`, seven Cypher `NOT` cases and three refusals in e2e
                   *(small–medium)*
-            - [ ] F34.2b The predicates, and `not match_phrase` / `not query_string` operators *(medium)*
-            - [ ] F34.2c e2e: Cypher cases in `text_filter_check` mirroring the V1 ones *(small)*
+            - [x] F34.2b (2026-12-01, for 0.13.0) The predicates, and `not match_phrase` / `not query_string`
+                  operators. Done: `SearchFunctionExpression` builds a filter with the V1 operator; a wrong name, an
+                  options map, a whole variable or a non-string value fail with a message. Q31 fixed. Tests:
+                  `CypherSearchTranslatorTest` (13), `ConversionUtilTextTest`, `ExactConstraintTransformationStringOpsTest`
+                  *(medium)*
+            - [x] F34.2c (2026-12-01) e2e: Cypher cases in `text_filter_check` mirroring the V1 ones: each function,
+                  each under `NOT`, `OR`, the start and the target of a hop, two hops out; and two refusals *(small)*
             - [ ] F34.2d Docs: PROJECT.md, spec, site, playground *(small)*
       - [ ] F34.3 Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
             (guilds whose description mentions a word → their members → the dragons they own), playground queries;

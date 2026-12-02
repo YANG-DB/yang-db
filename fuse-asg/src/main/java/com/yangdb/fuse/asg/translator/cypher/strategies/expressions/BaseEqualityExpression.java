@@ -61,49 +61,9 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
 
         String keyName = keyNameOp.get();
         String tag = getTagName(lhs);
-
-        //first find the node element by its var name in the query
-        Optional<AsgEBase<EBase>> byTag = AsgQueryUtil.getByTag(context.getScope(), tag);
-        if (!byTag.isPresent())
-            byTag = AsgQueryUtil.getByTag(query.getStart(), tag);
-
-        if (!byTag.isPresent()) {
-            throw CypherUtils.unsupportedCondition(expression, "'" + tag + "' is not a variable of the MATCH pattern");
-        }
-
-        //when tag is of entity type
-        if (EEntityBase.class.isAssignableFrom(byTag.get().geteBase().getClass())) {
-
-            //update the scope
-            context.scope(byTag.get());
-            //change scope to quant
-            final AsgEBase<? extends EBase> quantAsg = CypherUtils.quant(byTag.get(), parent, query, context);
-            //add the label eProp constraint
-            final int current = Math.max(quantAsg.getNext().stream().mapToInt(p -> p.geteNum()).max().orElse(0), quantAsg.geteNum());
-
-            if (!AsgQueryUtil.nextAdjacentDescendant(quantAsg, EPropGroup.class).isPresent()) {
-                quantAsg.addNext(new AsgEBase<>(new EPropGroup(current + 1, CypherUtils.type(parent, Collections.EMPTY_SET))));
-            }
-
-            ((EPropGroup) AsgQueryUtil.nextAdjacentDescendant(quantAsg, EPropGroup.class).get().geteBase())
-                    .getProps().add(addPredicate(current, keyName, negateIf(expression, constraint(exp.canonicalOperatorSymbol(), rhs))));
-        }
-
-        //when tag is of relation type
-        if (Rel.class.isAssignableFrom(byTag.get().geteBase().getClass())) {
-            //update the scope
-            context.scope(byTag.get());
-
-            if (!AsgQueryUtil.bAdjacentDescendant(byTag.get(), RelPropGroup.class).isPresent()) {
-                final int current = Math.max(byTag.get().getB().stream().mapToInt(p -> p.geteNum()).max().orElse(0), byTag.get().geteNum());
-                byTag.get().addBChild(new AsgEBase<>(new RelPropGroup(100 * current, CypherUtils.type(parent, Collections.EMPTY_SET))));
-            }
-
-            final int current = Math.max(byTag.get().getB().stream().mapToInt(p -> p.geteNum()).max().orElse(0), byTag.get().geteNum());
-            ((RelPropGroup) AsgQueryUtil.bAdjacentDescendant(byTag.get(), RelPropGroup.class).get().geteBase())
-                    .getProps().add(addRelPredicate(current + 1, keyName,
-                    negateIf(expression, constraint(exp.canonicalOperatorSymbol(), (org.opencypher.v9_0.expressions.Expression) literal(lhs, rhs)))));
-        }
+        addFilter(parent, expression, query, context, tag, keyName,
+                () -> negateIf(expression, constraint(exp.canonicalOperatorSymbol(), rhs)),
+                () -> negateIf(expression, constraint(exp.canonicalOperatorSymbol(), (org.opencypher.v9_0.expressions.Expression) literal(lhs, rhs))));
     }
 
     /**

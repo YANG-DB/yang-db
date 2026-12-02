@@ -762,13 +762,14 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Interactive examples</b>: Dragons, Flights (reshaped or in place) and OpenTelemetry traces</li>
         <li><b>Q25</b> One relationship type stored in several types' documents, followed from either end; the mapping assistant suggests one type for every source (0.13)</li>
         <li><b>F34.1</b> Text filters: Cypher <code>CONTAINS</code> / <code>STARTS WITH</code> / <code>ENDS WITH</code> and V1 full-text filters correct at every position of a pattern, checked against OpenSearch (0.13)</li>
+        <li><b>F34.2</b> Full-text search in Cypher: <code>search.match</code>, <code>match_phrase</code>, <code>query_string</code>, <code>fuzzy</code> at any position in a pattern, checked against OpenSearch (0.13)</li>
         <li><b>Q33</b> <code>NOT</code> in Cypher works, and a condition Cypher can't express is an error instead of being ignored (0.13)</li>
         <li><b>Search + graph</b> example page: <a href="examples/search/index.html">17 use cases</a> of text search inside graph patterns, each checked against OpenSearch in CI</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
         <li><b>F32</b> Mapping assistant: point it at your indices, get one graph across them, checked against your data with advice, then registered; an API, a CLI and a <a href="map/index.html">page</a> (0.12)</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
-        <li><b>F34.2</b> Full-text search in Cypher: <code>search.match</code>, <code>match_phrase</code>, <code>query_string</code>, <code>fuzzy</code> at any position in a pattern</li>
+        <li><b>F34.2d</b> The search example page and the playground in Cypher, then the 0.13 release</li>
         <li><b>F22.3</b> Saved results: report progress while a large result set is being saved</li>
         <li><b>F4</b> Gremlin: a parser spike is done; REST first, then the Gremlin Server protocol</li>
         <li><b>Large loads</b>: big CSV files sent in pieces, not one bulk request</li>

@@ -57,6 +57,10 @@ public class Text {
         return new P(TextPredicate.QUERY_STRING, value);
     }
 
+    public static <V> P<V> unQueryString(final V value) {
+        return new P(TextPredicate.UN_QUERY_STRING, value);
+    }
+
     public static <V> P<V> like(final V value) {
         return new P(TextPredicate.LIKE, value);
     }

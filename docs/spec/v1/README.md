@@ -90,14 +90,14 @@ How many values `expr` holds depends on `op`. The schema checks the same rules a
 | `op` | `expr` |
 |---|---|
 | `empty`, `not empty` | none |
-| `eq` `ne` `gt` `ge` `lt` `le` `contains` `not contains` `starts with` `not starts with` `not ends with` `fuzzy eq` `fuzzy ne` `match` `match_phrase` `not match` `query_string` | one value, not a list |
+| `eq` `ne` `gt` `ge` `lt` `le` `contains` `not contains` `starts with` `not starts with` `not ends with` `fuzzy eq` `fuzzy ne` `match` `match_phrase` `not match` `not match_phrase` `query_string` `not query_string` | one value, not a list |
 | `in range`, `not in range` | a list of exactly two values; `iType` says which ends are included: `[]` (default), `[)`, `(]`, `()` |
 | `in set`, `not in set`, `like any` | a list |
 | `ends with`, `like`, `within`, `distinct` | not checked by the engine, so not by the schema |
 
 The string operators (`contains`, `starts with`, `ends with` and their `not` forms) compare the whole value,
 case-sensitive, on the property's keyword field; the full-text ones (`match`, `match_phrase`, `query_string`,
-`fuzzy eq`, `not match`, `fuzzy ne`) search its analysed text. Up to 0.12.0 most of them failed (KNOWN_ISSUES
+`fuzzy eq`, `not match`, `not match_phrase`, `not query_string`, `fuzzy ne`) search its analysed text. Up to 0.12.0 most of them failed (KNOWN_ISSUES
 Q27–Q30, fixed for 0.13.0). The e2e suite checks each of them (`text_filter_check`).
 
 The value's JSON type should match the property's type in the ontology (dates as ISO-8601 strings). That depends

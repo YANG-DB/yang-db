@@ -259,10 +259,16 @@ included, so once they are filled the index's mapping lists the person's `firstN
 rejects (`Entity Dragon not containing firstName property`). It now keeps a side field only when the `out` documents
 have it (`MappingAssistantTest.dragonsLayout`).
 
-### Q31 — Cypher has no full-text predicates · open (feature, ROADMAP F34)
-Cypher queries can use string operators (`CONTAINS`, `STARTS WITH`, `ENDS WITH`, `=~`) but nothing that runs
+### Q31 — Cypher had no full-text predicates · **fixed** (F34.2, for 0.13.0)
+Cypher queries could use string operators (`CONTAINS`, `STARTS WITH`, `ENDS WITH`, `=~`) but nothing that runs
 OpenSearch's full-text search: word matching on analysed text, phrases, query-string syntax, fuzzy matching. Only V1
-has them (`match`, `match_phrase`, `query_string`, `fuzzy eq`). Results also carry no relevance score (F17).
+had them (`match`, `match_phrase`, `query_string`, `fuzzy eq`).
+
+**Fix:** `search.match`, `search.match_phrase`, `search.query_string` and `search.fuzzy` (`SearchFunctionExpression`),
+each a filter with the V1 operator of the same name, at any position in a pattern, and under `NOT` the negated one;
+V1 gained `not match_phrase` and `not query_string` for that. Tests: `CypherSearchTranslatorTest`, and twelve Cypher
+cases in e2e `text_filter_check`, each against the same OpenSearch query. Results still carry no relevance score
+(F34.4 with F17).
 
 ### Q26 — A Gremlin-level count of a hop ignores the vertices it starts from · open (low; not reached by the engine's queries)
 Found while writing the Q25 tests (2026-12-01): in `fuse-dv-unipop`, `g.V(<one span>).outE("HasService").count()`
