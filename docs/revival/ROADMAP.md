@@ -348,6 +348,8 @@ Follow-ups (open):
       mapping assistant), F22.1–F22.2 on 3.x, several ontologies per engine; fixes Q22, Q23, Q24, A12.
 - [x] After the release: main is `0.13.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
       point at 0.12.0.
+- [x] Fixed for 0.13.0: A13, the SVG `visualize` endpoints, broken since Java 21 (0.11): the Docker image installs
+      Graphviz, and without it they answer 503 instead of a 500 and then empty bodies.
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note

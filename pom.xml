@@ -553,6 +553,13 @@
                 <groupId>guru.nidi</groupId>
                 <artifactId>graphviz-java</artifactId>
                 <version>${graphviz.version}</version>
+                <!-- SVG rendering runs Graphviz's dot command (SVGGraphRenderer; KNOWN_ISSUES A13). The JavaScript
+                     engines it can also use don't work here: J2V8 ships a macOS/x86 library only, and Nashorn left
+                     the JDK in Java 15. -->
+                <exclusions>
+                    <exclusion><groupId>com.eclipsesource.j2v8</groupId><artifactId>j2v8_macosx_x86_64</artifactId></exclusion>
+                    <exclusion><groupId>org.webjars.npm</groupId><artifactId>viz.js-for-graphviz-java</artifactId></exclusion>
+                </exclusions>
             </dependency>
 
             <!-- jansi -->

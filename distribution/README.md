@@ -52,6 +52,10 @@ distrib/dragon/start-fuse-service.sh                    # JDK 21; set opensearch
 cd docker && ./buildDocker.sh Dragons                   # or build the Docker image from it
 ```
 
+The `visualize` endpoints (an ontology, a query, its ASG or plan, a page of results, as SVG) run Graphviz's `dot`
+command. The Docker image has it. To run the distribution without Docker, install Graphviz (`apt-get install graphviz`,
+`brew install graphviz`), or those endpoints answer 503 (KNOWN_ISSUES A13). Nothing else needs it.
+
 ## See also
 
 - [docker/README.md](../docker/README.md)
