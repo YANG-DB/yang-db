@@ -329,6 +329,9 @@ Follow-ups (open):
       hero; Traces leads the examples, the hero graph and the query explorer; the feature grid, pipeline, layout
       diagram, AWS section, comparison table and benchmark chart move to
       [docs/info/overview.md](../info/overview.md) and the docs they summarised. About 40% shorter.
+- [x] Agent efficiency playbook (2026-12-02): [agents/EFFICIENCY.md](agents/EFFICIENCY.md) with measured costs per unit
+      of work, model choice per kind of task, and an estimate card every task starts with; a root `CLAUDE.md` so
+      every session reads it; `.github/scripts/agent_cost.py` to recalibrate after each release
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
 - [x] Groovy and test libraries out of the runtime (2026-12-02): the `-all` jar no longer carries Groovy 2.4
       (CVE-2020-17521), rest-assured, TinkerPop's test suite, JUnit or Mockito. `unipop-core` drops `gremlin-groovy`

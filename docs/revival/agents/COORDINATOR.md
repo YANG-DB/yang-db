@@ -25,6 +25,8 @@ git worktree list                                            # stream worktrees
   (`-o`).
 
 ## 2. Read order
+0. [EFFICIENCY.md](EFFICIENCY.md): what work costs, which model does what, and the **estimate card** that comes
+   before every task (also give it to every agent you spawn)
 1. `docs/revival/agents/lead.md`: the coordinator's goal, tasks, **exact next step**, discoveries
 2. `docs/revival/STATUS.md`: overview table, e2e results, open findings
 3. `docs/revival/ROADMAP.md` and `KNOWN_ISSUES.md`: the plan and the bug IDs (L*, Q*, A*, D*, S*, T*)
