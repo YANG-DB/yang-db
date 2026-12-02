@@ -45,4 +45,5 @@ mvn -pl unipop-core test
 ```
 
 The library upstream is unmaintained, and this fork carries YANG-DB's changes. The engine depends on TinkerPop 3.2.5
-through this module, so moving to a newer TinkerPop starts here.
+through this module, so moving to a newer TinkerPop starts here. Whether that is worth doing, and the dependency
+cleanup that is worth doing now, are in [TINKERPOP_UPGRADE.md](TINKERPOP_UPGRADE.md).
