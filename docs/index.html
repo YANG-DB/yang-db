@@ -109,7 +109,7 @@ h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--
 @keyframes blink{50%{opacity:.35}}
 @media (max-width:640px){.hero-caption{left:16px;right:16px;transform:none;white-space:normal;justify-content:center;bottom:16px;font-size:11px}}
 /* hero: the example pages */
-.ex-links{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:26px;max-width:620px}
+.ex-links{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:26px;max-width:660px}
 .ex-card{pointer-events:auto;display:grid;grid-template-columns:118px 1fr;align-items:stretch;border-radius:12px;overflow:hidden;border:1px solid var(--border-2);background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);box-shadow:var(--shadow);transition:transform .2s,border-color .2s,box-shadow .2s}
 .ex-card:hover{text-decoration:none;transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 34px var(--glow)}
 .ex-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -412,10 +412,6 @@ footer a{color:var(--text-2)}
         <a class="ex-card" href="examples/otel/index.html">
           <img src="examples/assets/otel-preview.jpg" width="720" height="406" alt="A query result graph: the spans checkout calls and the services they belong to" loading="eager">
           <span class="t"><span class="k">Interactive example</span><b>Traces →</b><small>OpenTelemetry spans, queried in place</small></span>
-        </a>
-        <a class="ex-card" href="examples/search/index.html">
-          <img src="examples/assets/search-preview.jpg" width="720" height="406" alt="A query result graph: guilds whose description mentions a word, their members, and the dragons those members own" loading="eager">
-          <span class="t"><span class="k">Interactive example</span><b>Search + graph →</b><small>Full-text search, then follow relationships</small></span>
         </a>
       </div>
       <div class="legend" aria-label="Legend for the animated graph">
