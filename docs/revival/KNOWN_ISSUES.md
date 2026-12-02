@@ -60,7 +60,8 @@ provider and raw schema by name, cached per name and rebuilt when the ontology i
   loader. Both build their transformer and raw schema for any ontology other than the assembly.
 - `GraphElementSchemaProviderJsonFactory.get(ontology)` builds the given ontology's schema, so queries work too.
 - Initialising another ontology no longer rewrites the shared `projection` template; only the assembly's mapping
-  writes it (one projection index per ontology is F22.3).
+  writes it. Since 0.13 there is no shared template: each ontology saves to its own `projection_<ontology>` index
+  (ROADMAP F22.3).
 
 The Docker e2e suite registers, loads and queries Flights next to Dragons.
 
@@ -170,20 +171,117 @@ numeric property; `/run` reports each with an error (some unclear: `No value pre
 way round, `/validate` accepts a where-by on an unknown field and reports two adjacent entities that `/run` lets through
 to the planner (`No valid plan was found`). Examples in [docs/spec/v1/rules.md](../spec/v1/rules.md).
 
-### Q25 — A Field relationship from several source types is followed through its first pair only · open
+### Q27 — Text operators with no OpenSearch translation answered HTTP 500 · **fixed** (F34.1, for 0.13.0)
+Found by the text-filter review (2026-12-01; e2e `text_filter_check`, `XFAIL (Q27)`). Cypher `CONTAINS`, and the V1
+operators `contains`, `not contains`, `not match`, `not starts with`, `not ends with`, `fuzzy eq` and `fuzzy ne`, fail
+the whole query: `contains not supported constraint`. They pass validation and reach
+`ConversionUtil.convertConstraint` (fuse-dv-gta), whose `switch` has no case for them. The V1 spec lists them as
+supported operators. Any query using one fails, including text filters combined with hops
+(`MATCH (p:Person)-[:Own]->(d:Dragon) WHERE d.name CONTAINS 'rax'`).
+
+**Fix:** `ConversionUtil` translates them: `contains` and `ends with` as wildcard patterns of the literal value
+(`*x*`, `*x`, with the value's own `*`, `?` and `\` escaped), the `not` forms as the negated text predicates, `fuzzy eq`
+/ `fuzzy ne` as `FUZZY` / `UNFUZZY`. `TextQueryTranslator` builds a `fuzzy` query (new in the query builder) and wraps
+every negated predicate's positive query in a `must_not`. Tests: `ConversionUtilTextTest`, `TextQueryTranslatorTest`,
+and the e2e cases, which pass.
+
+### Q28 — `STARTS WITH` ran on the analysed words of a text field, not on the value · **fixed** (F34.1, for 0.13.0)
+Found by the text-filter review (2026-12-01; `XFAIL (Q28)`). Cypher `STARTS WITH` and V1 `starts with` send a `prefix`
+query on the property's own field. For a `text` property (Dragons' `name`, `description`) that field holds the
+analysed, lower-cased words, and a `prefix` query isn't analysed, so `d.name STARTS WITH 'Ted'` returns nothing (3
+dragons are named "Ted …") while `STARTS WITH 'ted'` returns them, and would also match any later word starting with
+"ted". The same filter on the start of a hop returns no rows (`p.name STARTS WITH 'N'` with `-[:Own]->`).
+
+`=~` and V1 `like` are right: `LikeConstraintTransformationAsgStrategy` moves them to the `keyword` sub-field, so they
+match the whole value and are case-sensitive, as openCypher defines string operators. `ExactConstraintTransformationAsgStrategy`
+does the same for `eq`, ranges and sets, but its list of operators has no `startsWith`, `endsWith` or `contains`.
+
+**Fix:** `ExactConstraintTransformationAsgStrategy` moves the string operators (`starts with`, `ends with`,
+`contains` and their `not` forms) to the exact field as well. A property with no exact field keeps them on its own
+field instead of failing. Test: `ExactConstraintTransformationStringOpsTest`.
+
+### Q29 — `ENDS WITH` matched a whole word instead of an ending · **fixed** (F34.1, for 0.13.0)
+Found by the text-filter review (2026-12-01; `XFAIL (Q29)`). `endsWith` is sent as a wildcard pattern made of the value
+alone, without the leading `*`, on the analysed field (`ConversionUtil`: `Text.like(expr)`). So
+`d.name ENDS WITH 'thrax'` returns nothing and `ENDS WITH 'vermithrax'` returns the 62 dragons with that word anywhere
+in the name. **Fix:** `*` + the escaped value, on the keyword sub-field (Q27, Q28).
+
+### Q30 — V1 `match_phrase` returned documents with any of the words · **fixed** (F34.1, for 0.13.0)
+Found by the text-filter review (2026-12-01; `XFAIL (Q30)`). `match_phrase "tenetur velit"` on Guild `description`
+returns 3 guilds; OpenSearch's `match_phrase` returns 1 (the 3 are those with "tenetur"). `match` and `query_string`
+are right. **Cause:** `Text.matchPhrase` (unipop-core) built a `MATCH` predicate, so the phrase became a `match` query.
+**Fix:** it builds `MATCH_PHRASE`. Test: `TextQueryTranslatorTest`.
+
+### Q33 — Cypher drops `NOT` and unrecognised `WHERE` conditions without an error · open (high: wrong results; ROADMAP F34.2a)
+Found while designing F34.2 (2026-12-01, a translator spike). A condition in `WHERE` that no expression strategy
+handles is removed from the query, which then returns rows it should have filtered out:
+- **Every `NOT`:** `NOT p.name = 'abc'`, `NOT p.age > 3`, `NOT p.name CONTAINS 'abc'` and
+  `NOT d.name STARTS WITH 'a'` all translate to the query without the condition. `CypherUtils.reWrite` keeps the
+  `Not`, and the DNF rewrite pushes it down to single conditions, but no strategy accepts a negated condition.
+  (`<>` works: it is its own expression type, `NotEquals`.)
+- **Any function call**, for example `WHERE text.match(p.name, 'abc')` or a misspelt function name.
+
+**Fix (planned, F34.2a):** an unhandled condition fails the query with a message that names it. `NOT` of a single
+condition becomes the operator's negation where one exists, and an error where none exists (`NOT … =~`). See
+[F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md). Also: `ContainsExpression` is registered twice in
+`M1CypherAsgStrategyRegistrar`.
+
+### Q32 — A filter on a hop's target, moved onto the relationship, matched nothing · **fixed** (for 0.13.0)
+Found while fixing Q27–Q30 (2026-12-01). The Dragons index provider declares redundant fields on `Own` (the person's
+`firstName` and `name`, the dragon's `name`), so `RedundantFilterPlanExtensionStrategy` may move a filter on a hop's
+target onto the relationship documents. When the planner went Person → Dragon, that filter matched nothing:
+`MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name CONTAINS 'rax' RETURN *` returned no rows (18 people and 15 of their
+dragons match), and `ENDS WITH 'raxes'` the same. Two causes, both needed for a fix:
+- **The fields were never stored.** `CSVTransformer` filled a redundant field only from a CSV column named
+  `entityB.name`; the tutorial CSVs carry ids only, so none of the 1,158 `own` ends whose entity exists had its name.
+  **Fix:** a missing redundant field is read from the side entity's stored document, with one real-time multi-get per
+  1000 ids per file (entities loaded just before are seen without a refresh). The e2e suite checks that every existing
+  end carries its entity's name (`redundant_fields_check`). Entities must be loaded before their relationships.
+- **The filter used the entity's field name.** A filter the schema had pointed at a field variant (`name.keyword`, for
+  `=` and the string operators) moved onto the relationship under that same name, which the relationship index doesn't
+  have, so OpenSearch rewrote it to `match_none`. **Fix:** `redundantSchematicName` maps it to the copy's variant
+  (`entityB.name.keyword`). Test: `RedundantFilterPlanExtensionStrategyTest`.
+
+Whether a query was hit depended on the plan: from the Dragon end the same filter is an entity filter and worked (on
+0.12.0, `d.name = '<an owned dragon>'` across the hop returned the right row that way). Data loaded with 0.12.0 or
+earlier keeps empty fields until it is reloaded.
+
+Knock-on fix in the mapping assistant: the `in` copy of a relationship holds the sides swapped, redundant fields
+included, so once they are filled the index's mapping lists the person's `firstName` under `entityB` too.
+`NativeLayoutRule` took the sides from the mapping and suggested `firstName` on the dragon's side, which the engine
+rejects (`Entity Dragon not containing firstName property`). It now keeps a side field only when the `out` documents
+have it (`MappingAssistantTest.dragonsLayout`).
+
+### Q31 — Cypher has no full-text predicates · open (feature, ROADMAP F34)
+Cypher queries can use string operators (`CONTAINS`, `STARTS WITH`, `ENDS WITH`, `=~`) but nothing that runs
+OpenSearch's full-text search: word matching on analysed text, phrases, query-string syntax, fuzzy matching. Only V1
+has them (`match`, `match_phrase`, `query_string`, `fuzzy eq`). Results also carry no relevance score (F17).
+
+### Q26 — A Gremlin-level count of a hop ignores the vertices it starts from · open (low; not reached by the engine's queries)
+Found while writing the Q25 tests (2026-12-01): in `fuse-dv-unipop`, `g.V(<one span>).outE("HasService").count()`
+counts every `HasService` edge (12), not the span's (1). `DiscreteElementReduceController.buildEdgeQuery` searches
+from a placeholder vertex of the right type, not from the traversal's vertices. Cypher counts (`cursorType=count`)
+don't go through it and return the right numbers in the e2e suite.
+
+### Q25 — A Field relationship from several source types was followed through its first pair only · **fixed** (for 0.13.0)
 Found while building the mapping assistant's page (F32.4, 2026-11-30). A `Field` relationship whose ontology type
 has pairs from several source types (`HasService`: Log → Service, ServiceMap → Service, Span → Service), stored in
-all their indices, answers from the source end (`MATCH (s:Span {spanId: …})-[:HasService]->(x)`), but a plan that
-starts at the target, as an unfiltered pattern ending at a Derived entity does, uses the first pair's schema only:
-`MATCH (a:Span)-[r:HasService]->(b:Service)` returned no rows while the Log pair returned all of its.
+all their indices, answered from the source end (`MATCH (s:Span {spanId: …})-[:HasService]->(x)`), but from the
+target end only through the first pair: `MATCH (a:Span)-[r:HasService]->(b:Service)` returned no rows while the Log
+pair returned all of its. The search appenders and the edge converter take one edge schema per (vertex type,
+direction, relationship type), `Stream.ofAll(edgeSchemas).get(0)`, so every hit was read as the first pair's: logs
+came back as spans.
 
-The unipop edge appenders and `DiscreteVertexController` take one edge schema per (vertex type, direction,
-relationship type): `Stream.ofAll(edgeSchemas).get(0)`. They don't know the other end's type.
+**Fix:** `DiscreteVertexController` searches once per pair when a hop's relationship type has schemas of several
+pairs from the vertices' type, each search through a `PairNarrowedSchemaProvider` that keeps that pair's schemas
+only, and chains the results. Each pair's schema reads its source entity's indices only
+(`GraphElementSchemaProviderJsonFactory`): the source's id field alone doesn't tell the documents apart when the
+other sources carry it too, as logs carry `spanId`. Tests: `MultiSourceFieldSchemaTest`, `MultiSourceFieldRelationTraversalTest` (two event indices, one `HasService`),
+and in e2e `mapping_golden_check` registers the assistant's one `HasService` over three indices and compares each
+pair's rows with its index's documents.
 
-Workaround, in place: the mapping assistant makes one relationship type per source type (`SpanHasService`,
-`LogHasService`), and the `ontology-match` check warns about such a relationship in a hand-written pair. Fixed on the
-way: listing a Derived entity's values read only the first pair (`DerivedVertexSearch.sources` dedupe), so `Trace`
-had the logs' 69 traces instead of 82.
+The mapping assistant, which made one relationship type per source type (`SpanHasService`, `LogHasService`) as a
+workaround, makes one type for every source since 0.13.0 (`NamesRule`, `NamesRuleTest`).
 
 ### Q24 — Rows that come back to an entity were dropped · **fixed** (for 0.12.0)
 Found while recording the OpenTelemetry example page (2026-11-30). On the S2 sample,

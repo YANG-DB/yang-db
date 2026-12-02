@@ -46,6 +46,8 @@ import com.google.common.graph.Graph;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.executor.projection.ProjectionAggregator;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
+import com.yangdb.fuse.executor.projection.SavedResultsStore;
+import com.yangdb.fuse.model.transport.SavedResults;
 import com.yangdb.fuse.logging.Route;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
@@ -154,6 +156,22 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
         app.get(appUrlSupplier.resourceUrl(":queryId") + "/projection", req -> {
             Route.of("getProjection").write();
             return API.projection(app, req);
+        });
+
+        /** delete a query's saved (projected) results (ROADMAP F22.3) */
+        app.delete(appUrlSupplier.resourceUrl(":queryId") + "/projection", req -> {
+            Route.of("deleteProjection").write();
+            return API.deleteProjection(app, req);
+        });
+
+        /** list the queries with saved results; delete those older than a duration (ROADMAP F22.3) */
+        app.get(appUrlSupplier.baseUrl() + "/projection", req -> {
+            Route.of("listProjections").write();
+            return API.listProjections(app, req);
+        });
+        app.delete(appUrlSupplier.baseUrl() + "/projection", req -> {
+            Route.of("expireProjections").write();
+            return API.expireProjections(app, req);
         });
 
         /** aggregations over a query's saved (projected) results (ROADMAP F22.2) */
@@ -439,6 +457,56 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                         .compose();
                 return Results.with(response, BAD_REQUEST.getStatus());
             }
+        }
+
+        /** DELETE /fuse/query/{queryId}/projection : deletes the query's saved rows; answers how many */
+        public static Result deleteProjection(Jooby app, final Request req) {
+            String queryId = req.param(QUERY_ID_KEY).value();
+            SavedResults.Deleted data = app.require(SavedResultsStore.class).delete(queryId);
+            ContentResponse<SavedResults.Deleted> response = ContentResponse.Builder.<SavedResults.Deleted>builder(OK, NOT_FOUND)
+                    .data(Optional.of(data))
+                    .compose();
+            return Results.with(response, OK.getStatus());
+        }
+
+        /** GET /fuse/projection?size=&ontology= : the queries with saved results, newest first */
+        public static Result listProjections(Jooby app, final Request req) {
+            try {
+                int size = req.param("size").toOptional(Integer.class).orElse(SavedResultsStore.DEFAULT_SIZE);
+                String ontology = req.param("ontology").toOptional().orElse(null);
+                SavedResults data = app.require(SavedResultsStore.class).list(size, ontology);
+                ContentResponse<SavedResults> response = ContentResponse.Builder.<SavedResults>builder(OK, NOT_FOUND)
+                        .data(Optional.of(data))
+                        .compose();
+                return Results.with(response, OK.getStatus());
+            } catch (IllegalArgumentException e) {
+                return badRequest("Saved results error", e);
+            }
+        }
+
+        /**
+         * DELETE /fuse/projection?olderThan=7d&ontology= : deletes the saved rows of every query created more than
+         * {@code olderThan} ago (of one ontology, or all). {@code olderThan} is required: there is no "delete all".
+         */
+        public static Result expireProjections(Jooby app, final Request req) {
+            try {
+                String olderThan = req.param("olderThan").toOptional().orElse(null);
+                String ontology = req.param("ontology").toOptional().orElse(null);
+                SavedResults.Deleted data = app.require(SavedResultsStore.class).deleteOlderThan(olderThan, ontology);
+                ContentResponse<SavedResults.Deleted> response = ContentResponse.Builder.<SavedResults.Deleted>builder(OK, NOT_FOUND)
+                        .data(Optional.of(data))
+                        .compose();
+                return Results.with(response, OK.getStatus());
+            } catch (IllegalArgumentException e) {
+                return badRequest("Saved results error", e);
+            }
+        }
+
+        private static Result badRequest(String title, Exception e) {
+            ContentResponse<Object> response = ContentResponse.Builder.builder(BAD_REQUEST, BAD_REQUEST)
+                    .error(new FuseError.FuseErrorException(new FuseError(title, e.getMessage())))
+                    .compose();
+            return Results.with(response, BAD_REQUEST.getStatus());
         }
 
         public static Result postCypher(Jooby app, final Request req, QueryController controller) throws Exception {

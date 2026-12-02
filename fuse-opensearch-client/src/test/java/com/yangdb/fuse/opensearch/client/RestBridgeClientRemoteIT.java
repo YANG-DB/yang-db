@@ -108,7 +108,8 @@ public class RestBridgeClientRemoteIT {
                     .put("http.type", "netty4")
                     .put("cluster.routing.allocation.disk.threshold_enabled", false)
                     .build();
-            node = new PluginConfigurableNode(settings, Collections.singletonList(Netty4ModulePlugin.class), Paths.get(DATA_DIR));
+            node = new PluginConfigurableNode(settings,
+                    Arrays.asList(Netty4ModulePlugin.class, org.opensearch.index.reindex.ReindexModulePlugin.class), Paths.get(DATA_DIR));
             node.start();
             client = ClientFactory.remote(new String[]{"localhost"}, HTTP_PORT, Settings.builder().put("cluster.name", CLUSTER).build());
         } else {
@@ -293,6 +294,21 @@ public class RestBridgeClientRemoteIT {
         } catch (VersionConflictEngineException expected) {
             // as with the TransportClient
         }
+    }
+
+    @Test
+    public void deleteByQueryDeletesTheMatchingDocuments() {
+        client.prepareIndex(INDEX).setId("dbq1").setSource("{\"name\":\"gone\"}", XContentType.JSON).get();
+        client.prepareIndex(INDEX).setId("dbq2").setSource("{\"name\":\"gone\"}", XContentType.JSON).get();
+        client.prepareIndex(INDEX).setId("dbq3").setSource("{\"name\":\"kept\"}", XContentType.JSON).get();
+        client.admin().indices().prepareRefresh(INDEX).get();
+
+        org.opensearch.index.reindex.BulkByScrollResponse response = client.execute(org.opensearch.index.reindex.DeleteByQueryAction.INSTANCE,
+                new org.opensearch.index.reindex.DeleteByQueryRequest(INDEX).setQuery(QueryBuilders.termQuery("name", "gone")).setRefresh(true))
+                .actionGet();
+        assertEquals(2, response.getDeleted());
+        assertTrue(client.prepareGet(INDEX, "dbq3").get().isExists());
+        assertFalse(client.prepareGet(INDEX, "dbq1").get().isExists());
     }
 
     @Test

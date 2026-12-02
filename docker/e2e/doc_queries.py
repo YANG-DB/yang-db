@@ -8,7 +8,8 @@ with what the engine returns: entity ids per type and distinct relationship ids.
     python3 docker/e2e/doc_queries.py                  # data already loaded
     python3 docker/e2e/doc_queries.py --load --reset   # (re)load the tutorial data first, then run
 
-Exits non-zero if any query or cursor check does not pass (known or not). Python 3 standard library only.
+Exits non-zero if any query or cursor check does not pass (known or not); the text-filter cases marked with an
+open issue are the exception (XFAIL), see text_filter_check. Python 3 standard library only.
 """
 import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
@@ -164,8 +165,8 @@ def expectations(os_url):
 
 
 def projection_check(fuse, os_url):
-    """The projection cursor (projection-and-count.md) writes one document per result row into the `projection`
-    index, tagged with the query id, with the row's entities nested by type and each relationship nested under its
+    """The projection cursor (projection-and-count.md) writes one document per result row into the ontology's
+    saved-results index (`projection_dragons`, F22.3), tagged with the query id, with the row's entities nested by type and each relationship nested under its
     source entity. Checks the count and the shape against the same query run normally. Returns 0 or 1."""
     q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *"
     rows = run(fuse, q)
@@ -175,9 +176,9 @@ def projection_check(fuse, os_url):
         return 1
     qid = (proj["raw"].get("data") or {}).get("resourceId")
     term = {"query": {"term": {"queryId": qid}}}
-    http("POST", f"{os_url}/projection/_refresh")
-    stored = http("POST", f"{os_url}/projection/_count", term)["count"]
-    hit = http("POST", f"{os_url}/projection/_search?size=1", term)["hits"]["hits"]
+    http("POST", f"{os_url}/projection_dragons/_refresh")
+    stored = http("POST", f"{os_url}/projection_dragons/_count", term)["count"]
+    hit = http("POST", f"{os_url}/projection_dragons/_search?size=1", term)["hits"]["hits"]
     doc = hit[0]["_source"] if hit else {}
     tags = sorted(p.get("tag") for p in doc.get("Person", []))
     knows = [k for p in doc.get("Person", []) for k in p.get("Know", [])]
@@ -186,6 +187,96 @@ def projection_check(fuse, os_url):
     print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
     return (0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
+
+
+def projection_other_ontology_check(fuse, os_url):
+    """F22.3: saved results of an ontology other than Dragons go to its own index, mapped from it, so the aggregate
+    call works for them: FlightEvents (event index, derived Airport and Carrier). Expected numbers come from the same
+    query run normally. Returns 0 or 1."""
+    print("\nSaved results of another ontology: FlightEvents (F22.3)")
+    q = "Match (f:Flight)-[d:DepartsFrom]->(a:Airport) return *"
+    rows = run(fuse, q, ontology="FlightEvents")
+    proj = run(fuse, q, "projection", ontology="FlightEvents")
+    if rows.get("error") or proj.get("error"):
+        print(f"  FAIL  projection    {rows.get('error') or proj.get('error')}")
+        return 1
+    qid = (proj["raw"].get("data") or {}).get("resourceId")
+    term = {"query": {"term": {"queryId": qid}}}
+    try:
+        http("POST", f"{os_url}/projection_flightevents/_refresh")
+        stored = http("POST", f"{os_url}/projection_flightevents/_count", term)["count"]
+        nested = http("GET", f"{os_url}/projection_flightevents/_mapping")["projection_flightevents"]["mappings"]["properties"]
+        in_shared = http("POST", f"{os_url}/projection*/_count?ignore_unavailable=true", {"query": {"bool": {
+            "filter": [{"term": {"queryId": qid}}], "must_not": [{"term": {"_index": "projection_flightevents"}}]}}})["count"]
+        ids = defaultdict(set)
+        def walk(o):
+            if isinstance(o, dict):
+                tags = o.get("eTag") or []
+                for t in (tags if isinstance(tags, list) else [tags]):
+                    if "eType" in o: ids[t].add(o.get("id") or o.get("eID"))
+                for v in o.values(): walk(v)
+            elif isinstance(o, list):
+                for v in o: walk(v)
+        walk(rows["raw"])
+        stored_ok = stored == rows["rows"] and stored > 0 and in_shared == 0 \
+            and all(nested.get(t, {}).get("type") == "nested" for t in ("Flight", "Airport", "Carrier"))
+        print(f"  {'PASS' if stored_ok else 'FAIL':5} {q}: saved in projection_flightevents, every type nested\n"
+              f"        stored={stored} rows={rows['rows']} elsewhere={in_shared}")
+        agg = lambda **params: http("GET", f"{fuse}/query/{qid}/projection/aggregate?" + urllib.parse.urlencode(params))["data"]
+        every = {(g["tag"], g["type"]): g for g in agg()["groups"]}
+        f, a = every.get(("f", "Flight"), {}), every.get(("a", "Airport"), {})
+        counts_ok = f.get("rows") == stored and f.get("distinct") == len(ids["f"]) and a.get("rows") == stored \
+            and a.get("distinct") == len(ids["a"])
+        country = agg(tag="a", field="country", size=1000)["groups"][0].get("values", [])
+        country_ok = sum(v["rows"] for v in country) == stored and len(country) > 1
+        ok = counts_ok and country_ok
+        print(f"  {'PASS' if ok else 'FAIL':5} aggregate over the saved FlightEvents rows: f={f.get('rows')}/{f.get('distinct')} "
+              f"a={a.get('rows')}/{a.get('distinct')} (expected {stored}/{len(ids['f'])}, {stored}/{len(ids['a'])}); "
+              f"by country {len(country)} values over {sum(v['rows'] for v in country)} rows")
+        page = http("GET", f"{fuse}/query/{qid}/projection?pageSize=1000")["data"]
+        read_ok = page.get("total") == stored
+        print(f"  {'PASS' if read_ok else 'FAIL':5} read back: {page.get('total')} rows")
+        return (0 if stored_ok and ok and read_ok else 1) + saved_results_api_check(fuse, qid, stored)
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  saved FlightEvents results  {type(e).__name__}: {str(e)[:300]}")
+        return 1
+
+
+def saved_results_api_check(fuse, qid, stored):
+    """F22.3: GET /fuse/projection lists the queries with saved results (rows, ontology, index); DELETE
+    /fuse/query/{id}/projection deletes one query's rows; DELETE /fuse/projection?olderThan= deletes old ones and
+    refuses a missing or malformed duration. Returns 0 or 1."""
+    try:
+        listed = http("GET", f"{fuse}/projection?ontology=FlightEvents")["data"]
+        mine = next((q for q in listed["results"] if q["queryId"] == qid), {})
+        list_ok = mine.get("rows") == stored and mine.get("ontology") == "FlightEvents" \
+            and mine.get("index") == "projection_flightevents" and isinstance(mine.get("created"), int)
+        every = http("GET", f"{fuse}/projection")["data"]
+        list_ok = list_ok and every["queries"] >= 2 and any(q.get("ontology") == "Dragons" for q in every["results"])
+        print(f"  {'PASS' if list_ok else 'FAIL':5} GET /fuse/projection: {mine or 'query not listed'}; "
+              f"{every['queries']} queries, {every['rows']} rows in all")
+        none = http("DELETE", f"{fuse}/projection?olderThan=3650d")["data"]
+        refused = []
+        for bad in ("", "?olderThan=all"):
+            try:
+                http("DELETE", f"{fuse}/projection{bad}")
+                refused.append(False)
+            except urllib.error.HTTPError as e:
+                refused.append(e.code == 400)
+        expire_ok = none.get("deleted") == 0 and all(refused)
+        print(f"  {'PASS' if expire_ok else 'FAIL':5} DELETE /fuse/projection?olderThan=3650d deleted {none.get('deleted')}; "
+              f"no or a bad duration refused: {refused}")
+        gone = http("DELETE", f"{fuse}/query/{qid}/projection")["data"]
+        after = http("GET", f"{fuse}/query/{qid}/projection")["data"]
+        relisted = http("GET", f"{fuse}/projection?ontology=FlightEvents")["data"]
+        delete_ok = gone.get("deleted") == stored and after.get("total") == 0 \
+            and all(q["queryId"] != qid for q in relisted["results"])
+        print(f"  {'PASS' if delete_ok else 'FAIL':5} DELETE /fuse/query/{{id}}/projection deleted {gone.get('deleted')} "
+              f"of {stored}; read back after: {after.get('total')}")
+        return 0 if list_ok and expire_ok and delete_ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  saved results API  {type(e).__name__}: {str(e)[:300]}")
+        return 1
 
 
 def projection_aggregate_check(fuse, qid, stored, raw):
@@ -645,8 +736,26 @@ def mapping_golden_check(fuse, os_url):
               {"Log->Span"} <= by_field["spanId"] and {"Log->Trace", "Span->Trace"} <= by_field["traceId"]
               and {"Log->Service", "Span->Service", "ServiceMap->Service"} <= by_field["serviceName"]
               and by_field["destination.domain"] == {"ServiceMap->Service"}, dict(by_field))
+        # Q25: one relationship type for every source of a link field, each pair over its own index
+        rel = {r["type"]: r for r in s["indexProvider"]["relations"]}
+        pairs = {r["rType"]: sorted(x["eTypeA"] for x in r["ePairs"]) for r in s["ontology"]["relationshipTypes"]}
+        # spans carry the trace's traceGroup and logs don't, so Trace stays one type per source
+        check("spans + logs + service map: one HasService for every source; SpanHasTrace and LogHasTrace",
+              pairs.get("HasService") == ["Log", "ServiceMap", "Span"] and pairs.get("SpanHasTrace") == ["Span"]
+              and pairs.get("LogHasTrace") == ["Log"]
+              and rel["HasService"]["targetIdField"] == "serviceName", {k: v for k, v in pairs.items() if "Has" in k})
         rows = register_and_count(s, "GoldenTraces", "MATCH (a:Span)-[r:SpanHasTrace]->(b:Trace) RETURN *")
-        check("spans + logs + service map: Span -> Trace answers for every span (Q25: one type per source)", rows == 2035, rows)
+        check("spans + logs + service map: Span -> Trace answers for every span", rows == 2035, rows)
+        for source, index in (("Span", "otel_spans"), ("Log", "otel_logs"), ("ServiceMap", "otel_service_map")):
+            want = http("POST", f"{os_url}/{index}/_count", {"query": {"exists": {"field": "serviceName"}}})["count"]
+            got = run(fuse, f"MATCH (a:{source})-[r:HasService]->(b:Service) RETURN *", ontology="GoldenTraces")
+            got = got.get("error") or got["rows"]
+            check(f"Q25: {source} -> Service over the one HasService: every {index} document with a service ({want})",
+                  got == want and want > 0, f"{got} vs {want}")
+        want = http("POST", f"{os_url}/otel_logs/_count", {"query": {"term": {"serviceName": "checkoutservice"}}})["count"]
+        got = run(fuse, "MATCH (s:Service {id: 'checkoutservice'})<-[r:HasService]-(l:Log) RETURN *", ontology="GoldenTraces")
+        got = got.get("error") or got["rows"]
+        check(f"Q25: from one service back to its logs only ({want})", got == want and want > 0, f"{got} vs {want}")
 
         # normalized indices, an array of ids
         s = suggest(["shop_*"], "GoldenShop")
@@ -776,6 +885,178 @@ def otel_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {title}\n        {query}\n        got: {got}  expected: {want}")
         if not ok:
             _print_plan(fuse, r)
+    return failed
+
+
+def redundant_fields_check(os_url):
+    """The loader writes the fields the index provider declares redundant on a relationship (KNOWN_ISSUES Q32): every
+    `own` document whose dragon exists carries the dragon's name, and whose person exists the person's name."""
+    print("\nRedundant relationship fields (Q32)")
+    def scan_all(index, query):
+        return http("POST", f"{os_url}/{index}/_search?size=10000", {"query": query})["hits"]["hits"]
+    dragons = {h["_id"]: h["_source"].get("name") for h in scan_all("dragon", {"match_all": {}})}
+    persons = {h["_id"]: h["_source"].get("name") for h in scan_all("person", {"match_all": {}})}
+    docs = [h["_source"] for h in scan_all("own", {"term": {"direction": "out"}})]
+    want = got = 0
+    for d in docs:
+        for side in ("entityA", "entityB"):
+            e = d[side]
+            names = dragons if e["type"] == "Dragon" else persons if e["type"] == "Person" else None
+            if names is not None and e["id"] in names:
+                want += 1
+                got += e.get("name") == names[e["id"]]
+    ok = want > 0 and got == want
+    print(f"  {'PASS' if ok else 'FAIL':5} own: {got} of {want} existing ends carry their entity's name")
+    return not ok
+
+
+def text_filter_check(fuse, os_url):
+    """Text filters (string operators, full-text operators) alone and combined with hops, through Cypher and V1.
+
+    The expected entity ids come from OpenSearch itself: the whole-value operators (CONTAINS, STARTS WITH, ENDS WITH,
+    =~, V1 contains/starts with/like) are checked against the property's `keyword` sub-field, case-sensitive as
+    openCypher defines them; the full-text operators (match, match_phrase, query_string, fuzzy) against the analysed
+    field. A case marked with open issues is expected to fail: it prints XFAIL and doesn't count. When it passes, it
+    prints XPASS and counts as a failure, so the fix also removes the marker and closes the issue."""
+    print("\nText filters (expected = computed by OpenSearch; XFAIL = an open issue, see KNOWN_ISSUES)")
+
+    def ids(index, query):
+        r = http("POST", f"{os_url}/{index}/_search?size=10000&_source=false", {"query": query})
+        return {h["_id"] for h in r["hits"]["hits"]}
+
+    def hop(index, ids_a, a_type, b_type, a="entityA", b="entityB"):
+        """{(a id, b id)} of the logical edges (their "out" documents) from an `a_type` in ids_a to a `b_type`"""
+        if not ids_a:
+            return set()
+        r = http("POST", f"{os_url}/{index}/_search?size=10000", {"query": {"bool": {"filter": [
+            {"terms": {f"{a}.id": sorted(ids_a)}}, {"term": {f"{a}.type": a_type}}, {"term": {f"{b}.type": b_type}},
+            {"term": {"direction": "out"}}]}}})
+        return {(h["_source"][a]["id"], h["_source"][b]["id"]) for h in r["hits"]["hits"]}
+
+    def wc(field, pattern): return {"wildcard": {field: {"value": pattern}}}
+    def nope(q): return {"bool": {"must_not": q}}
+
+    def answer(raw):
+        """{type: {ids}} from the rows of a run response (not from the query the response echoes)"""
+        out = defaultdict(set)
+        try:
+            rows = raw["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"].get("assignments") or []
+        except (KeyError, IndexError, TypeError):
+            rows = []
+        for a in rows:
+            for e in a.get("entities", []):
+                out[e["eType"]].add(e.get("eID") or e.get("id"))
+        return out
+
+    def error_of(raw):
+        if not isinstance(raw, dict):
+            return None
+        d = raw.get("data") or {}
+        return d.get("errorDescription") or (d.get("cursorResourceInfos") or [{}])[0].get("error")
+
+    def cypher(q):
+        r = run(fuse, q)
+        return {"error": r["error"]} if "error" in r else {"error": error_of(r["raw"]), "ents": answer(r["raw"])}
+
+    def v1(etype, prop, op, expr):
+        q = {"ont": "Dragons", "name": f"text {op}", "elements": [
+            {"type": "Start", "eNum": 0, "next": 1},
+            {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": etype, "next": 2},
+            {"type": "EProp", "eNum": 2, "pType": prop, "con": {"type": "Constraint", "op": op, "expr": expr}}]}
+        try:
+            raw = http("POST", f"{fuse}/query/v1/run?pageSize=100000", q)
+        except urllib.error.HTTPError as e:
+            return {"error": f"HTTP {e.code}"}
+        return {"error": error_of(raw), "ents": answer(raw)}
+
+    # truth
+    rax = ids("dragon", wc("name.keyword", "*rax*"))
+    ted = ids("dragon", {"prefix": {"name.keyword": "Ted"}})
+    thrax = ids("dragon", wc("name.keyword", "*thrax"))
+    two_words = ids("dragon", {"regexp": {"name.keyword": ".*d Ve.*"}})
+    vermi = ids("dragon", wc("name.keyword", "*Vermi*"))
+    tenetur_kw = ids("guild", wc("description.keyword", "*tenetur*"))
+    n_persons = ids("person", {"prefix": {"name.keyword": "N"}})
+    n_own = hop("own", n_persons, "Person", "Dragon")
+    n_dragons = {d for _, d in n_own}
+    members = hop("memberof", tenetur_kw, "Guild", "Person", a="entityB", b="entityA")      # (guild, person)
+    owned = hop("own", {p for _, p in members}, "Person", "Dragon")
+    owners = {p for p, _ in owned}
+    far = {"Guild": {g for g, p in members if p in owners}, "Person": owners, "Dragon": {d for _, d in owned}}
+
+    def text(field, q): return ids(field.split(".")[0], q)
+    all_own = hop("own", ids("person", {"match_all": {}}), "Person", "Dragon")
+    raxes = ids("dragon", wc("name.keyword", "*raxes"))
+    owned_name = http("GET", f"{os_url}/dragon/_doc/{sorted(d for _, d in all_own)[0]}")["_source"]["name"]
+    owned_named = ids("dragon", {"term": {"name.keyword": owned_name}}) & {d for _, d in all_own}
+    cases = [
+        # (label, run, expected {type: ids}, open issues)
+        ("Cypher CONTAINS", lambda: cypher("MATCH (d:Dragon) WHERE d.name CONTAINS 'rax' RETURN d"), {"Dragon": rax}, []),
+        ("Cypher CONTAINS, upper-case letters", lambda: cypher("MATCH (d:Dragon) WHERE d.name CONTAINS 'Vermi' RETURN d"),
+         {"Dragon": vermi}, []),
+        ("Cypher CONTAINS on a sentence field", lambda: cypher("MATCH (g:Guild) WHERE g.description CONTAINS 'tenetur' RETURN g"),
+         {"Guild": tenetur_kw}, []),
+        ("Cypher STARTS WITH", lambda: cypher("MATCH (d:Dragon) WHERE d.name STARTS WITH 'Ted' RETURN d"), {"Dragon": ted}, []),
+        ("Cypher ENDS WITH", lambda: cypher("MATCH (d:Dragon) WHERE d.name ENDS WITH 'thrax' RETURN d"), {"Dragon": thrax}, []),
+        ("Cypher =~", lambda: cypher("MATCH (d:Dragon) WHERE d.name =~ 'Ted.*' RETURN d"), {"Dragon": ted}, []),
+        ("Cypher =~ across two words", lambda: cypher("MATCH (d:Dragon) WHERE d.name =~ '.*d Ve.*' RETURN d"),
+         {"Dragon": two_words}, []),
+        ("Cypher =~ is case-sensitive", lambda: cypher("MATCH (d:Dragon) WHERE d.name =~ '.*Vermi.*' RETURN d"),
+         {"Dragon": vermi}, []),
+        ("STARTS WITH on the start of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *"),
+         {"Person": {p for p, _ in n_own}, "Dragon": n_dragons}, []),
+        ("text filters on both ends of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' AND d.name CONTAINS 'rax' RETURN *"),
+         {"Person": {p for p, d in n_own if d in rax}, "Dragon": n_dragons & rax}, []),
+        ("CONTAINS on the far end of two hops",
+         lambda: cypher("MATCH (d:Dragon)<-[o:Own]-(p:Person)-[m:MemberOf]->(g:Guild) WHERE g.description CONTAINS 'tenetur' RETURN *"),
+         far, []),
+        ("CONTAINS on the target of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name CONTAINS 'rax' RETURN *"),
+         {"Person": {p for p, d in all_own if d in rax}, "Dragon": {d for _, d in all_own if d in rax}}, []),
+        ("ENDS WITH on the target of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name ENDS WITH 'raxes' RETURN *"),
+         {"Person": {p for p, d in all_own if d in raxes}, "Dragon": {d for _, d in all_own if d in raxes}}, []),
+        ("equality on the target of a hop",
+         lambda: cypher(f"MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE d.name = '{owned_name}' RETURN *"),
+         {"Person": {p for p, d in all_own if d in owned_named}, "Dragon": owned_named}, []),
+        ("V1 match", lambda: v1("Guild", "description", "match", "tenetur"),
+         {"Guild": text("guild", {"match": {"description": "tenetur"}})}, []),
+        ("V1 match, two words (either)", lambda: v1("Guild", "description", "match", "tenetur modi"),
+         {"Guild": text("guild", {"match": {"description": "tenetur modi"}})}, []),
+        ("V1 match_phrase", lambda: v1("Guild", "description", "match_phrase", "tenetur velit"),
+         {"Guild": text("guild", {"match_phrase": {"description": "tenetur velit"}})}, []),
+        ("V1 query_string", lambda: v1("Guild", "description", "query_string", "tenetur AND NOT modi"),
+         {"Guild": text("guild", {"query_string": {"query": "tenetur AND NOT modi", "default_field": "description"}})}, []),
+        ("V1 not match", lambda: v1("Guild", "description", "not match", "tenetur"),
+         {"Guild": text("guild", nope({"match": {"description": "tenetur"}}))}, []),
+        ("V1 fuzzy eq", lambda: v1("Guild", "description", "fuzzy eq", "teneter"),
+         {"Guild": text("guild", {"fuzzy": {"description": "teneter"}})}, []),
+        ("V1 like", lambda: v1("Dragon", "name", "like", "*rax*"), {"Dragon": rax}, []),
+        ("V1 contains", lambda: v1("Dragon", "name", "contains", "rax"), {"Dragon": rax}, []),
+        ("V1 not contains", lambda: v1("Dragon", "name", "not contains", "rax"),
+         {"Dragon": ids("dragon", nope(wc("name.keyword", "*rax*")))}, []),
+        ("V1 starts with", lambda: v1("Dragon", "name", "starts with", "Ted"), {"Dragon": ted}, []),
+        ("V1 not starts with", lambda: v1("Dragon", "name", "not starts with", "Ted"),
+         {"Dragon": ids("dragon", nope({"prefix": {"name.keyword": "Ted"}}))}, []),
+    ]
+    failed = 0
+    for label, call, want, open_issues in cases:
+        got = call()
+        if got.get("error"):
+            ok, shown = False, f"error: {str(got['error'])[-160:]}"
+        else:
+            ok = all(got["ents"].get(t, set()) == v for t, v in want.items())
+            shown = ", ".join(f"{t}={len(got['ents'].get(t, set()))}" for t in want)
+        expected = ", ".join(f"{t}={len(v)}" for t, v in want.items())
+        if open_issues:
+            verdict_ = f"XPASS (fixed? close {', '.join(open_issues)} and drop the marker)" if ok else f"XFAIL ({', '.join(open_issues)})"
+            failed += ok
+        else:
+            verdict_ = "PASS" if ok else "FAIL"
+            failed += not ok
+        print(f"  {verdict_:5} {label}\n        got: {shown}  expected: {expected}")
     return failed
 
 
@@ -961,9 +1242,12 @@ def main(argv=None):
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
+    failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)
     failed += mapping_golden_check(a.fuse, a.opensearch)
+    failed += redundant_fields_check(a.opensearch)
+    failed += text_filter_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

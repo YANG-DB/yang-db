@@ -8,7 +8,7 @@ The usual setup runs the query in a batch job and copies the results into anothe
 That adds a system to run and secure, and it adds a copy that goes stale.
 
 YANG-DB doesn't need one. A query run with the `projection` cursor **saves its results in OpenSearch itself**, in the
-`projection` index, next to the data it was computed from. You can then read the results back page by page,
+ontology's saved-results index (`projection_dragons` here), next to the data it was computed from. You can then read the results back page by page,
 aggregate them, or query them with plain OpenSearch, for as long as you keep them, without running the query again.
 
 This tutorial walks through the whole cycle on the Dragons data:
@@ -64,7 +64,7 @@ Each saved row is one OpenSearch document holding:
 Rows are written in batches while the query runs. From another terminal, count them:
 
 ```bash
-curl -s localhost:9200/projection/_count -H 'Content-Type: application/json' \
+curl -s localhost:9200/projection_dragons/_count -H 'Content-Type: application/json' \
   -d '{ "query": { "term": { "queryId": "know-female-2026-11-29" } } }'
 ```
 
@@ -128,7 +128,7 @@ This runs inside OpenSearch as one search. No rows are read into YANG-DB.
 ## 5. Use them from OpenSearch directly
 
 The saved rows are ordinary OpenSearch documents. Everything that works on an index works on them:
-- **OpenSearch Dashboards:** create an index pattern for `projection`, then filter on `queryId` in Discover. Charts
+- **OpenSearch Dashboards:** create an index pattern for `projection_dragons` (or `projection*`), then filter on `queryId` in Discover. Charts
   work on the root fields (`queryId`, `timestamp`); Dashboards' support for nested fields is limited, so use
   aggregations for those.
 - **Aggregations** beyond what the summary API offers (`nested` on `Person`, a filter on `Person.tag`, then any
@@ -140,15 +140,29 @@ nothing extra to run.
 
 ## 6. Clean up
 
-Saved results stay until you remove them. To delete one run:
+Saved results stay until you remove them. See what is saved, newest first:
 
 ```bash
-curl -s -XPOST 'localhost:9200/projection/_delete_by_query?refresh=true' -H 'Content-Type: application/json' \
-  -d '{ "query": { "term": { "queryId": "know-female-2026-11-29" } } }'
+curl -s 'localhost:8888/fuse/projection?ontology=Dragons' -H 'Accept: application/json'
 ```
 
-To delete every saved result, delete the index: `curl -XDELETE localhost:9200/projection`. A YANG-DB API for listing
-and deleting saved results, with an optional expiry, is planned (ROADMAP F22.3).
+Each entry has the `queryId`, the `ontology` and `index`, the number of `rows`, and `created`, the query's creation
+time. To delete one run:
+
+```bash
+curl -s -XDELETE 'localhost:8888/fuse/query/know-female-2026-11-29/projection' -H 'Accept: application/json'
+```
+
+The answer says how many rows were `deleted`. To expire old runs, delete every run created more than a given time ago,
+of one ontology or of all; call it from a scheduled job to keep saved results for a week:
+
+```bash
+curl -s -XDELETE 'localhost:8888/fuse/projection?olderThan=7d' -H 'Accept: application/json'
+```
+
+`olderThan` takes `30m`, `12h`, `7d` or `2w`; without it the call is refused, so nothing is deleted by accident. To drop
+everything an ontology saved, delete its index in OpenSearch: `curl -XDELETE localhost:9200/projection_dragons`. (Before
+0.13 there was no API: delete by query on the index, `POST projection/_delete_by_query` with the `queryId`.)
 
 ---
 
@@ -160,9 +174,9 @@ and deleting saved results, with an optional expiry, is planned (ROADMAP F22.3).
   aggregations and range filters work, but `_source` shows strings.
 - **Rows can be appended to a run.** A second projection cursor on the same `id` appends its rows and continues the
   numbering. To keep runs apart, give each run its own `id`.
-- **The index holds one ontology's mapping.** The `projection` index template is built from the engine's configured
-  (assembly) ontology. Other ontologies don't rewrite it; one projection index per ontology is planned (ROADMAP F22.3).
+- **One index per ontology.** Saved results go to `projection_<ontology>`, created with that ontology's mapping on its
+  first save, so the summary API works for any ontology (since 0.13). Rows saved by 0.12 and before, in the shared
+  `projection` index, are still read back; their summaries work for the Dragons ontology only, as before.
 - **What's next** (ROADMAP F22.3–F22.4):
   - an asynchronous start with progress reporting;
-  - listing, deleting and expiring saved results through the API;
   - running graph queries over a saved result set, using F21's mappings.

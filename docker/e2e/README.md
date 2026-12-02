@@ -16,13 +16,18 @@ python3 docker/e2e/doc_queries.py --load --reset               # load the tutori
 - `doc_queries.py` computes each query's expected result from the documents **stored in OpenSearch** (not from the
   CSVs), runs the query through `/fuse/query/cypher/run` (the GraphQL examples through `/fuse/query/graphQL/run`), and
   compares the number of distinct entity ids per type and of distinct relationship ids. It also checks the cursor types
-  (`count`, `graph`, `csv`, `forwardPaths`, `projection`; the `projection` check writes into the `projection` index).
+  (`count`, `graph`, `csv`, `forwardPaths`, `projection`; the `projection` check writes into `projection_dragons`, and a second one saves FlightEvents rows into
+  `projection_flightevents` and aggregates them: one saved-results index per ontology, F22.3).
   Without `--load` it runs against whatever data is loaded. `--only Q2 QE` runs a subset.
 
 Output per query: `PASS`, `FAIL` or `ERROR`. A failure caused by an open issue in
 [KNOWN_ISSUES.md](../../docs/revival/KNOWN_ISSUES.md) prints the issue ids, e.g. `FAIL (known: Q1, Q4)`.
 `PASS (vacuous: expected nothing)` means the expected result is empty, so the check proves little. The exit code
 is non-zero if anything is not passing, known or not.
+
+**Expected failures.** The text-filter check (`text_filter_check`) runs cases that open issues still break. Each one
+names its issues and prints `XFAIL (Q27)` without counting as a failure. When a fix makes it pass, it prints `XPASS` and
+does count, so the fix PR also removes the marker and closes the issue.
 
 Options: `--fuse` (default `http://localhost:8888/fuse`), `--opensearch` (default `http://localhost:9200`).
 
@@ -35,7 +40,7 @@ the page shows to visitors without an engine. Run it after changing a page's que
 python3 docker/e2e/load_tutorial.py --reset && python3 examples/flights/load_flights.py --reset
 python3 docker/e2e/record_example_pages.py
 ```
-It writes into the `projection` index and deletes what it wrote.
+It writes into each ontology's `projection_<ontology>` index and deletes what it wrote.
 
 ## In CI
 The same suite runs on every pull request as the **Docker e2e** job of [CI](../../.github/workflows/ci.yml). On a

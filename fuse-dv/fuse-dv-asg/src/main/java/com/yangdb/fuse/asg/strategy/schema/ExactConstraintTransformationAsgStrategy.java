@@ -59,6 +59,7 @@ public class ExactConstraintTransformationAsgStrategy implements AsgStrategy {
         this.includedOps = Stream.of(ConstraintOp.eq, ConstraintOp.ne, ConstraintOp.gt,
                 ConstraintOp.ge, ConstraintOp.lt, ConstraintOp.le, ConstraintOp.empty, ConstraintOp.notEmpty,
                 ConstraintOp.inSet, ConstraintOp.notInSet, ConstraintOp.inRange, ConstraintOp.notInRange, ConstraintOp.likeAny)
+                .appendAll(STRING_OPS)
                 .toJavaSet();
     }
     //endregion
@@ -111,6 +112,10 @@ public class ExactConstraintTransformationAsgStrategy implements AsgStrategy {
             }
 
             Optional<GraphElementPropertySchema.ExactIndexingSchema> exactIndexingSchema = propertySchema.get().getIndexingSchema(exact);
+            if (!exactIndexingSchema.isPresent() && eProp.getCon() != null && STRING_OPS.contains(eProp.getCon().getOp())) {
+                // no whole-value field: the string operator stays on the property's own field
+                continue;
+            }
             if (!exactIndexingSchema.isPresent()) {
                 // should throw an error?
                 throw new IllegalStateException("should have exact schema index");
@@ -142,6 +147,14 @@ public class ExactConstraintTransformationAsgStrategy implements AsgStrategy {
     }
 
     //endregion
+
+    /**
+     * The string operators compare the whole value, case-sensitive (openCypher's CONTAINS, STARTS WITH, ENDS WITH), so
+     * they run on the exact (keyword) field, not on the analysed words of a text field (KNOWN_ISSUES Q27-Q29).
+     */
+    static final java.util.Set<ConstraintOp> STRING_OPS = java.util.EnumSet.of(
+            ConstraintOp.startsWith, ConstraintOp.notStartsWith, ConstraintOp.endsWith, ConstraintOp.notEndsWith,
+            ConstraintOp.contains, ConstraintOp.notContains);
 
     //region Fields
     private GraphElementSchemaProviderFactory schemaProviderFactory;

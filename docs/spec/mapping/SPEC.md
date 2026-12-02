@@ -100,9 +100,11 @@ A suggestion goes through six phases, in order. Within a phase, rules run by the
      whose sampled values are at least `linkCoverage` a Derived entity's ids becomes a relationship to it (a service
      map's `destination.domain` to Service). Fields constant in an index are no dependents.
 6. **`names`.**
-   - `Field` relationships with one name, field and pair are one type. The same name from several source types
-     becomes one type per source, prefixed with the source (`SpanHasService`, `LogHasService`), because the engine
-     follows a relationship from its target end through its first pair only (KNOWN_ISSUES Q25).
+   - `Field` relationships with one name, link field and target type are one type, with a pair per source type
+     (`HasService`: Span, Log and ServiceMap → Service), over the sources' indices; each pair reads its own source's
+     (KNOWN_ISSUES Q25, fixed in 0.13.0). They stay apart when their partitioning differs or they don't carry the
+     same redundant fields: spans carry a trace's `traceGroup` and logs don't, so `SpanHasTrace` and `LogHasTrace`. A name still shared after that (another link field, another target) becomes one type
+     per source, prefixed with the source (`ServiceMapHasService`); a type with several sources keeps the plain name.
    - A relationship named like an entity gets `Has`.
    - Other clashes get a number.
 7. **`renames`.** The request's `renames`: `Type` (entity or relationship) and `Type.property` (Event and Derived
@@ -272,5 +274,4 @@ evidence facts don't change it. The SPI interfaces change only with the extensio
 | Geo fields can't be checked as dependents (`cardinality` doesn't apply). | Document samples, F32.1 follow-up |
 | Symmetric relationships are guessed from their types. | A data check |
 | Nested objects of event indices are noted, not mapped (arrays of ids are mapped). | F33: the engine reads them first |
-| A relationship type from several source types is followed from its target through the first only. | One type per source (`names`); engine fix, KNOWN_ISSUES Q25 |
 | Approximate counts above 40,000 distinct values (`precision_threshold`). | Exact counts are not needed for the decisions |

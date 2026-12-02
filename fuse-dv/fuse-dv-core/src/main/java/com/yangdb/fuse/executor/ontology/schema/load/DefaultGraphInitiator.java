@@ -129,8 +129,7 @@ public class DefaultGraphInitiator implements GraphInitiator {
         //generate index raw schema
         IndexProviderRawSchema rawSchema = new IndexProviderRawSchema(ont, new GraphElementSchemaProviderJsonFactory(provider, ont));
         //generate E/S mapping factory
-        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider)
-                .withProjection(ontology.equals(assembly));
+        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider);
         //generate mappings
         return mappingFactory.generateMappings().size();
     }
@@ -164,8 +163,7 @@ public class DefaultGraphInitiator implements GraphInitiator {
         //generate index raw schema
         IndexProviderRawSchema rawSchema = new IndexProviderRawSchema(ont, new GraphElementSchemaProviderJsonFactory(provider, ont));
         //generate E/S mapping factory
-        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider)
-                .withProjection(ontology.equals(assembly));
+        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider);
         //create indices
         List<Tuple2<Boolean, String>> indices = mappingFactory.createIndices();
         //refresh cluster
@@ -203,8 +201,7 @@ public class DefaultGraphInitiator implements GraphInitiator {
         //generate index raw schema
         IndexProviderRawSchema rawSchema = new IndexProviderRawSchema(ont, new GraphElementSchemaProviderJsonFactory(provider, ont));
         //generate E/S mapping factory
-        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider)
-                .withProjection(ontology.equals(assembly));
+        ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider);
         //generate mappings
         List<Tuple2<String, Boolean>> mappingResults = mappingFactory.generateMappings();
         //create indices

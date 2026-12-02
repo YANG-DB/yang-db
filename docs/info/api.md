@@ -73,7 +73,7 @@ The view (projection) can be of multiple types:
  - Paths (Assignments)
  - Graph 
  - Table (CSV)
- - Projection: saves every result row into the `projection` index, to read back later (see Saved results below)
+ - Projection: saves every result row into the ontology's saved-results index (`projection_<ontology>`), to read back later (see Saved results below)
 
 Each of the cursors is the responsible for the data fetching, the page resource is the data holder .
 
@@ -111,8 +111,9 @@ This is the actual data structure.
 
 ### Saved results (projection)
 
-A cursor of type `projection` runs the query to the end and saves each result row as a document in the `projection`
-index, numbered in result order (`rowId`). `[GET] /fuse/query/{queryId}/projection?pageSize=&after=&page=` reads
+A cursor of type `projection` runs the query to the end and saves each result row as a document in the ontology's
+saved-results index, `projection_<ontology>` (lower-cased; created with the ontology's mapping on its first save, since
+0.13), numbered in result order (`rowId`). `[GET] /fuse/query/{queryId}/projection?pageSize=&after=&page=` reads
 them back, in the same row format as a cursor page:
 - `after`: continue from the previous page's `next`;
 - `page`: jump to a 1-based page.
@@ -123,6 +124,14 @@ works after the query itself has expired.
 `[GET] /fuse/query/{queryId}/projection/aggregate?tag=&field=&size=` summarises them without reading the rows:
 - per tag, the rows it appears in and the distinct elements it matched;
 - with `field`, the field's most frequent values, plus statistics for numeric fields.
+
+Saved rows stay until you delete them (since 0.13):
+- `[GET] /fuse/projection?size=&ontology=` lists the queries with saved results, newest first: `queryId`, `ontology`,
+  `index`, `rows` and `created` (the query's creation time);
+- `[DELETE] /fuse/query/{queryId}/projection` deletes one query's rows and answers how many (`deleted`);
+- `[DELETE] /fuse/projection?olderThan=7d&ontology=` deletes the rows of every query created more than `olderThan`
+  ago (`30m`, `12h`, `7d`, `2w`). Call it on a schedule to expire saved results. Without a valid `olderThan` it answers
+  400 and deletes nothing.
 
 Plain OpenSearch aggregations work on the index too. See
 [Projection & Count Cursors](../tutorial/sample/dragons/projection-and-count.md).

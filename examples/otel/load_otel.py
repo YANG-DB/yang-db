@@ -68,11 +68,6 @@ def load(fuse, os_url, sample=SAMPLE, reset=False):
             print(f"  ok    {name}")
         http("GET", f"{fuse}/load/ontology/OtelTraces/init")
         print("  ok    GET load/ontology/OtelTraces/init")
-        try:   # projection writes into the engine's projection index, whose template the assembly ontology creates
-            http("GET", f"{os_url}/_template/projection")
-        except urllib.error.HTTPError:
-            print("  note  no projection index template: for cursorType=projection, initialise the Dragons ontology once\n"
-                  "        (python3 docker/e2e/load_tutorial.py, or GET /fuse/load/ontology/Dragons/init)")
     except Exception as e:  # noqa: BLE001
         print(f"  FAIL  {type(e).__name__}: {str(e)[:300]}")
         problems += 1

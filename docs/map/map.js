@@ -101,7 +101,7 @@ function showRecorded(s){
   state.request = {indices: s.indices, ontology: s.ontology, choices: {}, renames: {}};
   state.choices = {}; state.renames = {}; state.registered = null;
   setSuggestion(s.suggestion, s.report);
-  $("#pickOut").innerHTML = `<span class="demo-flag">recorded</span> The suggestion for ${esc(s.indices.join(", "))}, recorded ${esc(R.recordedAt || "")} with ${esc(R.recordedWith || "YANG-DB")}.`;
+  $("#pickOut").innerHTML = `<span class="demo-flag">recorded</span> The suggestion for ${esc(s.indices.join(", "))}, recorded ${esc(s.recordedAt || R.recordedAt || "")} with ${esc(s.recordedWith || R.recordedWith || "YANG-DB")}.`;
   $("#graph").scrollIntoView({behavior: "smooth"});
 }
 const splitIndices = v => v.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);

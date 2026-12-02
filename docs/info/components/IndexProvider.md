@@ -231,6 +231,30 @@ The OpenSearch index provider offers the next possibilities to store Person / St
         }
       },
 
+  **How the fields get filled** (since 0.13.0, KNOWN_ISSUES Q32): when the CSV loader writes a relationship, a
+  redundant field comes from the row's `entityA.<redundant_name>` / `entityB.<redundant_name>` column if the CSV has
+  one, and otherwise from the side entity's stored document (field `name`). So **load the entities before their
+  relationships**: a relationship whose entity isn't stored yet (or doesn't exist) gets its id and type only. Up to
+  0.12.0 the fields were filled from CSV columns only, so relationships loaded from id-only CSVs (the Dragons tutorial
+  data) had none, and a filter the planner moved onto them matched nothing.
+
+  **Map a redundant field the same way as its original. This is your responsibility as the mapping's author.** When
+  a query filters the target of a hop (`MATCH (p:Person)-[:Own]->(d:Dragon) WHERE d.name …`), the planner may
+  answer that filter from the relationship's copy (`entityB.name` in the `own` index) instead of reading the `dragon`
+  index. It assumes the copy is searchable in the same way as the original, and it doesn't check:
+  - **String operators and equality** (`=`, `IN`, `CONTAINS`, `STARTS WITH`, `ENDS WITH`, `=~`) run on the
+    keyword sub-field (`entityB.name.keyword`) when the original has one. Give the copy a keyword sub-field too.
+  - **Full-text filters** (V1 `match`, `match_phrase`, `query_string`, `fuzzy`; Cypher `search.*` from F34.2) run on
+    the analysed field. Give the copy the same field type and analyzer as the original. If the original is `text`
+    with the `english` analyzer and the copy is a plain `keyword`, `match 'dragons'` finds the dragon in its own
+    index but not through the copy.
+  - **The same values:** the copy holds what the entity held when the relationship was written. If entities change
+    later, rewrite their relationships, or don't declare the field as redundant.
+
+  A copy that is mapped differently doesn't cause an error. It gives different answers depending on which end the
+  planner starts from. The Dragons mapping (`text` with a `keyword` sub-field, on both the entity and the copy) is
+  the layout to follow. The e2e suite checks it (`text_filter_check`, `redundant_fields_check`).
+
 -------------
  
  ### API

@@ -3194,6 +3194,29 @@
             "description": "Page size or page out of range, or results saved before row numbering (run the query again)."
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Delete a query's saved (projected) results",
+        "description": "Deletes every row the query saved with `cursorType=projection`, in whichever saved-results index holds them (`projection_<ontology>`, or `projection` for rows saved by 0.12 and before). Works after the query itself has expired.",
+        "parameters": [
+          {
+            "name": "queryId",
+            "in": "path",
+            "description": "query ID.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns <code>200</code> with <code>deleted</code>, the number of rows deleted (0 when nothing was saved)."
+          }
+        }
       }
     },
     "/query/{queryId}/projection/aggregate": {
@@ -3247,6 +3270,78 @@
           },
           "400": {
             "description": "Unknown tag, a field the tag's type doesn't have, or size out of range."
+          }
+        }
+      }
+    },
+    "/projection": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "List the queries with saved (projected) results",
+        "description": "One entry per query, newest first: `queryId`, `ontology`, `index` (`projection_<ontology>`, or `projection` for rows saved by 0.12 and before), `rows`, and `created` (the query's creation time, epoch milliseconds). `queries` and `rows` count everything saved, not only the entries listed.",
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "description": "how many queries to list, 1-10000 (default 100).",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "ontology",
+            "in": "query",
+            "description": "only this ontology's saved results.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns <code>200</code> with the list (empty when nothing is saved)."
+          },
+          "400": {
+            "description": "size out of range."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Delete old saved (projected) results",
+        "description": "Deletes the saved rows of every query created more than `olderThan` ago, of one ontology or of all. Call it on a schedule to expire saved results. There is no way to delete everything without a duration.",
+        "parameters": [
+          {
+            "name": "olderThan",
+            "in": "query",
+            "description": "a duration: 30m, 12h, 7d, 2w (also ms and s).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ontology",
+            "in": "query",
+            "description": "only this ontology's saved results.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns <code>200</code> with <code>deleted</code>, the number of rows deleted."
+          },
+          "400": {
+            "description": "olderThan missing, or not a duration."
           }
         }
       }

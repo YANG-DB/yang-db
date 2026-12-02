@@ -52,13 +52,13 @@ rather query it there than copy it somewhere else.
 | Writes through queries | No; bulk load API (planned: F6) | Yes | Yes, with transactions | Yes |
 | Variable-length paths | Not yet (planned: F2) | Yes | Yes | Yes (`repeat()`) |
 | Graph algorithms | Not yet (planned: F11) | Neptune Analytics | Graph Data Science library | Spark graph computer |
-| Full-text and aggregations | **Native**: it's OpenSearch | Through an OpenSearch integration | Full-text indexes | Through the mixed index |
+| Full-text and aggregations | Aggregations over saved results; full-text filters through V1 (`match`, `match_phrase`, `query_string`, fuzzy) and Cypher string operators from 0.13.0; full-text predicates in Cypher planned (F34) | Through an OpenSearch integration | Full-text indexes | Through the mixed index |
 | License | Apache 2.0 | Managed service | GPLv3 Community; commercial Enterprise | Apache 2.0 |
 
 **A good fit when**
 - the data is already in OpenSearch and is the source of truth;
 - you need multi-hop questions over it: who owns what, which accounts share a device, which hosts an alert touched;
-- you want graph queries alongside full-text search and dashboards, on one cluster;
+- you want graph queries on the same cluster as your search and dashboards;
 - copying the data into a second store is too costly, too slow or not allowed.
 
 **Look elsewhere when**

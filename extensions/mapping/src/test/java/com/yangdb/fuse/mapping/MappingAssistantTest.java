@@ -142,9 +142,14 @@ public class MappingAssistantTest {
         Assert.assertEquals(Collections.singletonList("Person->Dragon"), pairs(s, "Own"));
         Relation own = s.indexProvider.getRelation("Own").get();
         Assert.assertEquals(Collections.singletonList("own"), own.getProps().getValues());
-        Assert.assertEquals("name", own.getRedundant().get(0).getName());
-        Assert.assertEquals("name.keyword is name's multi-field, not a field of its own", 1, own.getRedundant().size());
-        Assert.assertEquals(Arrays.asList("entityA", "entityB"), own.getRedundant().get(0).getSide());
+        Map<String, List<String>> redundantSides = own.getRedundant().stream()
+                .collect(Collectors.toMap(com.yangdb.fuse.model.schema.Redundant::getName, com.yangdb.fuse.model.schema.Redundant::getSide));
+        Assert.assertEquals("name.keyword is name's multi-field, not a field of its own",
+                new java.util.HashSet<>(Arrays.asList("name", "firstName")), redundantSides.keySet());
+        Assert.assertEquals(Arrays.asList("entityA", "entityB"), redundantSides.get("name"));
+        // the sides are the out documents': firstName is the person's (entityA), though the in copies hold it under
+        // entityB (Q32)
+        Assert.assertEquals(Collections.singletonList("entityA"), redundantSides.get("firstName"));
         Assert.assertTrue(s.indexProvider.getRelation("Know").get().isSymmetric());
         Assert.assertFalse(own.isSymmetric());
 
@@ -173,8 +178,11 @@ public class MappingAssistantTest {
         Assert.assertEquals(Collections.singletonList("otel_logs"), logSpan.getProps().getValues());
         // one Service and one Trace across both indices
         Assert.assertEquals(1, types(s).stream().filter(t -> t.startsWith("Service")).count());
-        // one relationship type per source type (KNOWN_ISSUES Q25), each over its own index
-        Assert.assertEquals(Arrays.asList("LogHasService:Log->Service", "SpanHasService:Span->Service"), relationsByField(s, "serviceName"));
+        // one relationship type for both sources (KNOWN_ISSUES Q25), over both indices: each pair reads its source's
+        Assert.assertEquals(Collections.singletonList("HasService:Log->Service,Span->Service"), relationsByField(s, "serviceName"));
+        Assert.assertEquals(Arrays.asList("otel_logs", "otel_spans"),
+                s.indexProvider.getRelation("HasService").get().getProps().getValues().stream().sorted().collect(Collectors.toList()));
+        // spans carry the trace's traceGroup, logs don't: one type each, so no Trace reached from a log lacks it
         Assert.assertEquals(Arrays.asList("LogHasTrace:Log->Trace", "SpanHasTrace:Span->Trace"), relationsByField(s, "traceId"));
         Assert.assertEquals(Collections.singletonList("otel_spans"), s.indexProvider.getRelation("SpanHasTrace").get().getProps().getValues());
         // the body is a label: never an entity

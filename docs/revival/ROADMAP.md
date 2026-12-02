@@ -341,9 +341,17 @@ Follow-ups (open):
       `newStructure`, and the `feature/*` branches. Recent release branches (`release/0.8.x`, `release/0.9.x`,
       `release-0.9.1`) stay
 
+## Release 0.12.0 ✅ (**[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01)
+- [x] Branch `release/0.12.x` from main; poms at `0.12.0`; notes in [docs/releases/v0.12.0.md](../releases/v0.12.0.md);
+      the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.12.0` and `latest`.
+      OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.11. Headline: F21 (existing indices as a graph), F32 (the
+      mapping assistant), F22.1–F22.2 on 3.x, several ontologies per engine; fixes Q22, Q23, Q24, A12.
+- [x] After the release: main is `0.13.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
+      point at 0.12.0.
+
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F33` (and `S1`–`S2` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F34` (and `S1`–`S2` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -433,9 +441,12 @@ ideas below should give it up.
 - [ ] F18 **Aggregations in graph queries**: Cypher `count` / `sum` / `avg` with grouping, pushed down as OpenSearch
       aggregations. *(medium)*
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
-- [ ] F20 **Ontology import from existing indices**: infer a draft ontology from live mappings and fields that look
-      like foreign keys, next to the OWL and SQL-DDL importers. *(medium)* Now part of F32 (F32.1, suggestions).
-- [x] F21 **Map event indices directly** (done 2026-11-30, for 0.12.0; F21.7 moved to F32): query denormalized event indices as a graph, with no reindexing. One document
+- [x] F20 **Ontology import from existing indices** (delivered by F32, below, 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**): infer a draft
+      ontology from live mappings and fields that look like foreign keys, next to the OWL and SQL-DDL importers.
+      F32's mapping assistant does this and more: it finds links from the values, not just the field names, checks
+      the draft against the data, and registers it (`POST /fuse/mapping/suggest`, `tools/map_index.py`, the
+      [Map your indices](../map/index.html) page).
+- [x] F21 **Map event indices directly** (done 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01; F21.7 moved to F32): query denormalized event indices as a graph, with no reindexing. One document
       becomes a relationship, or an entity with relationships, and keyword fields become its ends. For example, a
       flight document links its `OriginAirportID` and `DestAirportID` airports. Entities can be derived from the
       distinct values of a field, with their properties taken from the same document (airport city, country,
@@ -477,7 +488,7 @@ ideas below should give it up.
         dropped by the default cursor) found and fixed on the way.
   - F21.7 (the "Map your existing indices" guide) moved to F32, the mapping assistant: the guide is written
     around it (F32.5).
-- [ ] F22 **Materialized query results** (F22.1–F22.2 released for OpenSearch 2.19 in **[v0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1)**, 2026-11-29; on main for 0.12.0): save a query's results in OpenSearch, then read them back, page through them
+- [ ] F22 **Materialized query results** (F22.1–F22.2 released for OpenSearch 2.19 in **[v0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1)**, 2026-11-29; for OpenSearch 3.x in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01): save a query's results in OpenSearch, then read them back, page through them
       and aggregate over them without running the query again. The write side exists already: the `projection`
       cursor (`IndexProjectionCursor`, [projection-and-count.md](../tutorial/sample/dragons/projection-and-count.md)).
       - **Checked 2026-11-28:** `cursorType=projection` writes one document per result row into the `projection`
@@ -501,12 +512,19 @@ ideas below should give it up.
         unit tests plus e2e, with expected numbers taken from the same query run normally. Planned as: Aggregations over saved results: counts and terms per tag or property ("slice and dice", which the
         projection index was designed for), as an endpoint or through the existing count cursor *(small–medium)*
   - [ ] F22.3 Lifecycle:
-        - **Naming:** one projection index per ontology (today the mapping comes from the assembly ontology, L6), or
-          a name the caller picks. Until then, the aggregate call fails (HTTP 500, `nested path [Flight] is not
-          nested`) for any other ontology's saved results; the read-back works. Seen on the Flights example page,
-          which computes the summary in the browser instead.
-        - **Clean-up:** list and delete saved results by `queryId`, with an optional TTL (F9).
-        - **Progress:** report it while a large projection runs, instead of blocking until it finishes.
+        - [x] **Naming** (2026-12-01, for 0.13.0): one saved-results index per ontology, `projection_<ontology>`,
+          created with the ontology's mapping on the first save (`ProjectionIndex`), so the aggregate call works for
+          every ontology; before, it failed (HTTP 500, `nested path [Flight] is not nested`) for any ontology but
+          Dragons. Rows saved by 0.12 in the shared `projection` index are still read; the 0.12 template is removed
+          on the first save. Tests: `ProjectionIndexTest`, and e2e saves FlightEvents rows and aggregates them. A
+          name the caller picks is still open.
+        - [x] **Clean-up** (2026-12-01, for 0.13.0): `GET /fuse/projection` lists the queries with saved results
+          (rows, ontology, index, creation time); `DELETE /fuse/query/{id}/projection` deletes one query's rows;
+          `DELETE /fuse/projection?olderThan=7d&ontology=` expires old ones, called on a schedule (a TTL the engine
+          enforces itself would need F9's scheduler). `SavedResultsStore`, and delete-by-query in the REST bridge.
+          Tests: `SavedResultsStoreTest`, `RestBridgeClientTest`, `RestBridgeClientRemoteIT`, and e2e lists, expires
+          and deletes saved FlightEvents rows.
+        - [ ] **Progress:** report it while a large projection runs, instead of blocking until it finishes.
         *(medium)*
   - [ ] F22.4 Query saved results as a graph: describe the projection index with an F21 mapping (entities nested by
         type, relationships nested with `entityB.id`), so a later query can run over a saved result set. Depends on
@@ -614,7 +632,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         stages and resumes them *(large)*
   - [ ] F31.3 Planner choice between in-memory and staged execution, from estimated frontier sizes *(medium)*
   - [ ] F31.4 Shortcut relationships precomputed by transforms, used by the planner when they exist *(medium)*
-- [x] F32 **Mapping assistant** (done 2026-11-30, for 0.12.0; follow-ups in F33 and Q25): make "query my indices as a graph" a guided job instead of hand-written JSON, for
+- [x] F32 **Mapping assistant** (done 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01; follow-ups in F33 and Q25): make "query my indices as a graph" a guided job instead of hand-written JSON, for
       any data in OpenSearch. Point it at the indices that make up the schema (names or patterns, any number); it
       recognises how each one is laid out, suggests one ontology and index provider across them, checks them against
       the data before anything is registered, and says what to change. It takes in F20 (inferring a draft) and the
@@ -710,8 +728,11 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             (a service map's `destination.domain`);
           - fields constant in an index are no evidence of a key;
           - `Derived` values were read from a multi-source relationship's first source only.
-        - **Opened:** [Q25](KNOWN_ISSUES.md). A relationship type from several source types is followed from its target
-          end through the first only, so the assistant makes one type per source.
+        - **Opened:** [Q25](KNOWN_ISSUES.md). A relationship type from several source types was followed from its
+          target end through the first only, so the assistant makes one type per source. **Fixed in the engine for
+          0.13.0** (2026-12-01), and the assistant makes one type for every source again (one `HasService` with a
+          pair per source, 2026-12-01, for 0.13.0; sources that don't carry the same redundant fields stay apart, as
+          `SpanHasTrace` and `LogHasTrace`); the page's "Traces, logs, service map" sample is re-recorded.
   - [x] F32.5 Guide (2026-11-30): [Map your existing indices](../tutorial/map-your-indices.md): the four steps, then
         traces, traces + logs + service map, flights, a normalized shop, indices without a mapping and Dragons as
         worked cases.
@@ -729,6 +750,26 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       and links, an order's line items) read as entities of their own, with a relationship to their document, and
       suggested by the mapping assistant (which only notes them today). Needs the engine to read and filter nested
       objects of `Event` entities. *(medium–large)*
+- [ ] F34 **Search inside graph queries**: text filters that work in every position of a pattern, through Cypher.
+      - **Found 2026-12-01:** of 22 text-filter cases in e2e (`text_filter_check`), only Cypher `=~` and V1 `match`,
+        `query_string` and `like` work; `CONTAINS` and seven V1 operators fail the query (Q27), `STARTS WITH` and
+        `ENDS WITH` return nothing on text fields (Q28, Q29), `match_phrase` is wrong (Q30), and Cypher has no
+        full-text predicates (Q31).
+      - [x] F34.1 Fix the operators (2026-12-01, for 0.13.0): Q27–Q30 fixed; then Q32, found on the way (a filter on a
+            hop's target moved onto relationship fields the loader never stored, under the wrong field name). All 24
+            e2e text-filter cases pass. *(medium)*
+      - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
+            `search.match_phrase`, `search.query_string`, `search.fuzzy` (the OpenSearch query names), with `NOT`;
+            design note [F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md) (agreed 2026-12-01) *(medium)*
+            - [ ] F34.2a Fix Q33 first: Cypher drops every `NOT` and any `WHERE` condition it doesn't recognise,
+                  without an error *(small–medium)*
+            - [ ] F34.2b The predicates, and `not match_phrase` / `not query_string` operators *(medium)*
+            - [ ] F34.2c e2e: Cypher cases in `text_filter_check` mirroring the V1 ones *(small)*
+            - [ ] F34.2d Docs: PROJECT.md, spec, site, playground *(small)*
+      - [ ] F34.3 Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
+            (guilds whose description mentions a word → their members → the dragons they own), playground queries;
+            then the traces example's span names and attributes *(medium)*
+      - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
@@ -762,7 +803,7 @@ in any Dashboards, including Amazon OpenSearch Service.
 **AWS readiness** (blueprint: [docs/deploy/aws.md](../deploy/aws.md), 2026-11-30). The engine can run next to an
 existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 signing sidecar. To call it supported:
 - [ ] F1: SigV4 and API authentication in the engine (the sidecar and a gateway stand in until then)
-- [ ] F22.3: aggregates over saved results for any ontology (HTTP 500 outside Dragons today)
+- [x] F22.3: aggregates over saved results for any ontology (an index per ontology, for 0.13.0)
 - [ ] Smoke test of the blueprint against a real domain (3.x and 2.19), and the resulting permission list folded
       back into `docs/deploy/aws/fgac-role.json`
 - [ ] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image

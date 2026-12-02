@@ -74,6 +74,7 @@ public class QueryBuilder {
         regexp,
         match,
         matchPhrase,
+        fuzzy,
         stringQuery,
         ids,
         type,
@@ -485,6 +486,32 @@ public class QueryBuilder {
 
     public QueryBuilder matchPhrase(String fieldName, Object value) {
         return this.matchPhrase(null, fieldName, value);
+    }
+
+    public QueryBuilder fuzzy(String fieldName, Object value) {
+        return this.fuzzy(null, fieldName, value);
+    }
+
+    /** a fuzzy query (edit distance AUTO) on one term of an analysed field: V1 {@code fuzzy eq} (KNOWN_ISSUES Q27) */
+    public QueryBuilder fuzzy(String name, String fieldName, Object value) {
+        if (this.root == null) {
+            throw new UnsupportedOperationException("'fuzzy' may not appear as first statement");
+        }
+
+        if (this.current.op != Op.filter && current.op != Op.must && current.op != Op.mustNot && current.op != Op.should) {
+            throw new UnsupportedOperationException("'fuzzy' may only appear in the 'filter', 'must', 'mustNot' or 'should' context");
+        }
+
+        if (StringUtils.isNotBlank(name) && seekLocalName(current, name) != null) {
+            this.current = seekLocalName(current, name);
+            return this;
+        }
+
+        Composite fuzzyComposite = new FuzzyComposite(name, fieldName, value, current);
+        this.current.children.add(fuzzyComposite);
+        this.current = fuzzyComposite;
+
+        return this;
     }
 
     public QueryBuilder matchPhrase(String name, String fieldName, Object value) {
@@ -1725,6 +1752,24 @@ public class QueryBuilder {
         //region Fields
         private Object value;
         //endregion
+    }
+
+    public class FuzzyComposite extends FieldComposite {
+        protected FuzzyComposite(String name, String fieldName, Object value, Composite parent) {
+            super(name, fieldName, Op.fuzzy, parent);
+            this.value = value;
+        }
+
+        @Override
+        protected Object build() {
+            return QueryBuilders.fuzzyQuery(this.getFieldName(), this.value);
+        }
+
+        public Object getValue() {
+            return this.value;
+        }
+
+        private Object value;
     }
 
     public class MatchPhraseComposite extends FieldComposite {

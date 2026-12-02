@@ -35,10 +35,10 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 |---|---|
 | Reach a domain that uses IAM | Through the SigV4 signing sidecar. The engine itself sends no credentials yet (no SigV4, no basic auth): roadmap F1 |
 | Protect the engine's API | Through the load balancer or an API gateway in front. The API has no authentication of its own: F1 |
-| Map your existing indices without copying them | The `Event`, `Field` and `Derived` mappings, **from 0.12.0** (not released yet: build the image from `main`). With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
-| Draft the ontology from your mappings | `POST /fuse/mapping/suggest`, **from 0.12.0** (ROADMAP F32); with 0.11.0 you write it by hand |
+| Map your existing indices without copying them | Yes, from **0.12.0**: the `Event`, `Field` and `Derived` mappings. With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
+| Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
-| Aggregate over saved results | **Fails with HTTP 500 for any ontology except the bundled Dragons one** (F22.3); reading them back works |
+| Aggregate over saved results | From **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
 | Guards against a runaway query | None yet (F26) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
 | Tested against a real Amazon OpenSearch Service domain | **Not yet.** The engine's calls are standard REST APIs that the service allows, but step 5's smoke test is the proof |
@@ -49,7 +49,7 @@ Answer three questions before you start:
 
 1. **Which OpenSearch version?** Pick the engine release for that major version (the
    [compatibility page](https://yang-db.github.io/yang-db/releases.html) lists them):
-   - OpenSearch 3.x: 0.11.0, built against 3.10.1. The Event / Derived / Field mappings need 0.12.0, from `main`.
+   - OpenSearch 3.x: 0.12.0, built against 3.10.1.
    - OpenSearch 2.x: 0.10.1, built against 2.19.
    - OpenSearch 1.3: 0.8.0.
 
@@ -69,8 +69,11 @@ Answer three questions before you start:
 The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRoleArn`). It needs:
 
 - **read** on your indices: search, get, scroll, point in time, mappings;
-- **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, `projection` (saved results);
-- the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (for `projection`).
+- **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
+  (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
+- the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
+  `projection` template 0.12 wrote, once, before creating the first per-ontology index);
+- delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it).
 
 How to grant that depends on the domain:
 
@@ -132,13 +135,10 @@ aws ecr create-repository --repository-name yangdb
 aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
 
 docker build -f docs/deploy/aws/Dockerfile \
-  --build-arg BASE=ghcr.io/yang-db/yang.db:0.11.0 \
+  --build-arg BASE=ghcr.io/yang-db/yang.db:0.12.0 \
   -t <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1 yangdb-image
 docker push <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1
 ```
-
-For the Event / Derived / Field mappings, build the base image from `main` first (`docker/buildDocker.sh`), push it,
-and pass it as `BASE`, until 0.12.0 is released.
 
 Build for the platform the task runs on (`--platform linux/amd64`, or `linux/arm64` with an ARM task).
 
@@ -208,8 +208,9 @@ also how to confirm that the service allows every call the engine makes on your 
   holds its query's cursor.
 - **Load on the domain.** The engine's work reaches the domain as searches, so watch the domain's search latency and
   thread pool queues, and its slow log, when you open the graph to more users.
-- **Saved results** stay in the `projection` index until you delete them
-  (`POST projection/_delete_by_query` with the query's `queryId`). Automatic clean-up is F22.3.
+- **Saved results** stay in their ontology's `projection_<ontology>` index until you delete them: `DELETE
+  /fuse/query/{id}/projection` for one query, or `DELETE /fuse/projection?olderThan=7d` from a scheduled job to
+  expire them. `GET /fuse/projection` lists them.
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
 
 ## Keeping this guide current

@@ -168,6 +168,14 @@ public class RestBridgeClientTest {
         assertSame("the RHLC's response reaches the caller unchanged", response, result);
     }
 
+    @Test
+    public void deleteByQuery() {
+        org.opensearch.index.reindex.DeleteByQueryRequest request = new org.opensearch.index.reindex.DeleteByQueryRequest("idx")
+                .setQuery(QueryBuilders.termQuery("queryId", "q1"));
+        assertForwarded(org.opensearch.index.reindex.DeleteByQueryAction.INSTANCE, request,
+                org.opensearch.index.reindex.BulkByScrollResponse.class, "deleteByQueryAsync");
+    }
+
     //region reads
     @Test
     public void search() {
@@ -434,6 +442,7 @@ public class RestBridgeClientTest {
                 org.opensearch.action.search.CreatePitAction.INSTANCE, org.opensearch.action.search.DeletePitAction.INSTANCE,
                 GetAction.INSTANCE, MultiGetAction.INSTANCE, ExplainAction.INSTANCE, FieldCapabilitiesAction.INSTANCE,
                 IndexAction.INSTANCE, BulkAction.INSTANCE, DeleteAction.INSTANCE, UpdateAction.INSTANCE,
+                org.opensearch.index.reindex.DeleteByQueryAction.INSTANCE,
                 CreateIndexAction.INSTANCE, DeleteIndexAction.INSTANCE, IndicesExistsAction.INSTANCE, RefreshAction.INSTANCE,
                 GetSettingsAction.INSTANCE,
                 PutMappingAction.INSTANCE, GetMappingsAction.INSTANCE,

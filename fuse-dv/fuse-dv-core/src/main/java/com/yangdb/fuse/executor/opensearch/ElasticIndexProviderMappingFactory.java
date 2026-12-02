@@ -48,8 +48,6 @@ import static java.util.Collections.singletonMap;
  * generate the indices according to the index provider partitions
  */
 public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerator {
-    private boolean projection = true;
-
 
     public static final String ID = "id";
     public static final String TYPE = "type";
@@ -109,16 +107,6 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
      *
      * @return
      */
-    /**
-     * whether {@link #generateMappings()} also writes the template of the shared {@code projection} index. The
-     * projection index is one index, mapped from one ontology, so only the assembly ontology writes it: initialising
-     * another ontology must not replace its mapping (ROADMAP F22.3 plans one projection index per ontology).
-     */
-    public ElasticIndexProviderMappingFactory withProjection(boolean projection) {
-        this.projection = projection;
-        return this;
-    }
-
     public List<Tuple2<String, Boolean>> generateMappings() {
         List<Tuple2<String, AcknowledgedResponse>> responses = new ArrayList<>();
         try {
@@ -127,10 +115,8 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
             Ontology.Accessor ontology = new Ontology.Accessor(this.ontology);
             mapEntities(ontology, client, requests);
             mapRelations(ontology, client, requests);
-            //map the special projection index (one shared index: only for the assembly ontology, see withProjection)
-            if (this.projection) {
-                mapProjection(generateProjectionOntology(this.ontology), client, requests);
-            }
+            // saved results (the projection cursor) have an index per ontology, created on the first save
+            // (ProjectionIndex, ROADMAP F22.3): no template here
             //execute template requesst
             responses.addAll(requests.values().stream()
                     .map(r -> new Tuple2<>(r.request().name(), r.execute().actionGet()))
@@ -295,11 +281,27 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
      * @param client
      * @return
      */
-    private void mapProjection(Ontology.Accessor ontology, Client client, Map<String, ESPutIndexTemplateRequestBuilder> requests) {
-        ESPutIndexTemplateRequestBuilder request = new ESPutIndexTemplateRequestBuilder(client, PutIndexTemplateAction.INSTANCE, "projection");
-        request.setSettings(getSettings())
-                .setPatterns(Collections.singletonList(String.format("%s*",PROJECTION)));
+    /**
+     * The mapping of an ontology's saved-results index ({@code projection_<ontology>}, ROADMAP F22.3): the row's
+     * metadata, each entity type a nested array, each relationship type a nested array under its source type. Built
+     * from the ontology alone: a saved row holds what the query returned, whatever the ontology's indices look like
+     * (YANG-DB's own layout, or event, derived and field mappings).
+     */
+    public static Map<String, Object> projectionMapping(Ontology ontology) {
+        IndexProvider provider = IndexProvider.Builder.generate(ontology);
+        ElasticIndexProviderMappingFactory factory = new ElasticIndexProviderMappingFactory(null, null, ontology, provider);
+        return factory.projectionMapping(factory.generateProjectionOntology(ontology));
+    }
 
+    /** the settings of a saved-results index */
+    public static Settings projectionSettings() {
+        return Settings.builder()
+                .put("index.number_of_shards", 1)
+                .put("index.number_of_replicas", 1)
+                .build();
+    }
+
+    private Map<String, Object> projectionMapping(Ontology.Accessor ontology) {
         Map<String, Object> rootMapping = new HashMap<>();
         Map<String, Object> rootProperties = new HashMap<>();
         rootMapping.put(PROPERTIES, rootProperties);
@@ -316,24 +318,16 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
 
         projection.getEntities()
                 .forEach(entity -> {
-                    //todo remove nested entities since they already appear as a qualified ontological entity
-                    try {
-                        //generate entity mapping - each entity should be a nested objects array
-                        Map<String, Object> objectMap = generateNestedEntityMapping(ontology, rootProperties, entity.withMapping(CHILD));
-                        //generate relation mapping - each entity's relation should be a nested objects array inside the entity
-                        List<RelationshipType> relationshipTypes = ontology.relationBySideA(entity.getType());
-                        relationshipTypes.forEach(rel -> {
-                            Relation relation = this.indexProvider.getRelation(rel.getName()).get();
-                            generateNestedRelationMapping(ontology, (Map<String, Object>) objectMap.get(PROPERTIES), relation.withMapping(CHILD));
-                        });
-                    } catch (Throwable typeNotFound) {
-                        //log error
-                    }
+                    //generate entity mapping - each entity should be a nested objects array
+                    Map<String, Object> objectMap = generateNestedEntityMapping(ontology, rootProperties, entity.withMapping(CHILD));
+                    //generate relation mapping - each entity's relation should be a nested objects array inside the entity
+                    List<RelationshipType> relationshipTypes = ontology.relationBySideA(entity.getType());
+                    relationshipTypes.forEach(rel -> {
+                        Relation relation = this.indexProvider.getRelation(rel.getName()).get();
+                        generateNestedRelationMapping(ontology, (Map<String, Object>) objectMap.get(PROPERTIES), relation.withMapping(CHILD));
+                    });
                 });
-        request.setMapping(rootMapping);
-        //add response to list of responses
-        requests.put(PROJECTION, request);
-
+        return rootMapping;
     }
 
     /**

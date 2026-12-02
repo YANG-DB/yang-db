@@ -151,9 +151,30 @@ public class ProjectionTransformer implements DataTransformer<DataTransformerCon
 
     private void populateField(String key, Object value, ObjectNode element) {
         String pType = accessor.property$(key).getpType();
-        Object result = parseValue(accessor.property$(key).getType(), value, sdf);
+        String type = accessor.property$(key).getType();
+        if ("geo".equals(type) || "geoValue".equals(type)) {
+            // a geo_point field: "lat,lon" (an index's location is often an object, {lat, lon})
+            element.put(pType, geoPoint(value));
+            return;
+        }
+        Object result = parseValue(type, value, sdf);
         //all primitive non string types
         element.put(pType, result.toString());
+    }
+
+    /** a location as a geo_point accepts it, "lat,lon": from an object with lat and lon, or a "lat,lon" string */
+    static String geoPoint(Object value) {
+        if (value instanceof java.util.Map) {
+            java.util.Map<?, ?> map = (java.util.Map<?, ?>) value;
+            if (map.get("lat") != null && map.get("lon") != null) {
+                return map.get("lat") + "," + map.get("lon");
+            }
+        }
+        if (value instanceof org.geojson.Point) {
+            org.geojson.LngLatAlt c = ((org.geojson.Point) value).getCoordinates();
+            return c.getLatitude() + "," + c.getLongitude();
+        }
+        return value.toString().replace(" ", "");
     }
 
     private ProjectionAssignment buildAssignment(String queryId, String cursorId, long timestamp, Assignment<Entity, Relationship> assignment) {
