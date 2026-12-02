@@ -38,7 +38,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Map your existing indices without copying them | Yes, from **0.12.0**: the `Event`, `Field` and `Derived` mappings. With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
 | Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
-| Aggregate over saved results | From **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
+| Aggregate over saved results | Yes, from **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
 | Guards against a runaway query | None yet (F26) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
 | Tested against a real Amazon OpenSearch Service domain | **Not yet.** The engine's calls are standard REST APIs that the service allows, but step 5's smoke test is the proof |
@@ -49,7 +49,7 @@ Answer three questions before you start:
 
 1. **Which OpenSearch version?** Pick the engine release for that major version (the
    [compatibility page](https://yang-db.github.io/yang-db/releases.html) lists them):
-   - OpenSearch 3.x: 0.12.0, built against 3.10.1.
+   - OpenSearch 3.x: 0.13.0, built against 3.10.1.
    - OpenSearch 2.x: 0.10.1, built against 2.19.
    - OpenSearch 1.3: 0.8.0.
 
@@ -135,7 +135,7 @@ aws ecr create-repository --repository-name yangdb
 aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
 
 docker build -f docs/deploy/aws/Dockerfile \
-  --build-arg BASE=ghcr.io/yang-db/yang.db:0.12.0 \
+  --build-arg BASE=ghcr.io/yang-db/yang.db:0.13.0 \
   -t <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1 yangdb-image
 docker push <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1
 ```

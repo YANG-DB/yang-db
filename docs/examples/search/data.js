@@ -1,6 +1,6 @@
 /* The search page's data: the Dragons ontology (as on the Dragons page) and the search + graph use cases.
-   A case is Cypher ("cypher") or V1 JSON ("v1"); "later" is the same query in Cypher, which works from 0.13 (F34.2,
-   docs/revival/F34_SEARCH_IN_CYPHER.md). The cases run V1 until 0.13 is released, so they work on 0.12 engines too.
+   Every case is Cypher ("cypher"): the full-text ones use the search.* functions of 0.13 (F34.2,
+   docs/revival/F34_SEARCH_IN_CYPHER.md); the V1 operators they map to are in the page's filter table.
    docker/e2e/doc_queries.py (search_page_check) checks every case against answers computed by OpenSearch, and
    docker/e2e/record_example_pages.py records their results into recorded.js. Read by ../assets/example.js. */
 window.EXAMPLE = {
@@ -734,141 +734,29 @@ window.EXAMPLE = {
    "id": "S1",
    "group": "Search one type",
    "title": "Guilds that mention a word",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "match",
-       "expr": "tenetur"
-      }
-     }
-    ]
-   },
-   "later": "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
-   "about": "The V1 <code>match</code> filter finds guilds whose description contains the word <i>tenetur</i>. It is a word search on the analysed field, so <i>Tenetur</i> matches too. Cypher's <code>CONTAINS</code> compares the whole value exactly instead.",
+   "cypher": "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g",
+   "about": "<code>search.match</code> finds guilds whose description contains the word <i>tenetur</i>. It is a word search on the analysed field, so <i>Tenetur</i> matches too. Cypher's <code>CONTAINS</code> compares the whole value exactly instead.",
    "physical": "One <code>match</code> query on the <code>guild</code> index's <code>description</code> field."
   },
   {
    "id": "S2",
    "group": "Search one type",
    "title": "Any of several words",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "match",
-       "expr": "tenetur modi"
-      }
-     }
-    ]
-   },
-   "later": "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') RETURN g",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
+   "cypher": "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') RETURN g",
    "about": "A <code>match</code> with several words finds documents that have <b>any</b> of them, as in OpenSearch."
   },
   {
    "id": "S3",
    "group": "Search one type",
    "title": "An exact phrase",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "match_phrase",
-       "expr": "tenetur velit"
-      }
-     }
-    ]
-   },
-   "later": "MATCH (g:Guild) WHERE search.match_phrase(g.description, 'tenetur velit') RETURN g",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
+   "cypher": "MATCH (g:Guild) WHERE search.match_phrase(g.description, 'tenetur velit') RETURN g",
    "about": "<code>match_phrase</code> needs the words next to each other and in order. Only one guild says <i>tenetur velit</i>, while three mention <i>tenetur</i>."
   },
   {
    "id": "S4",
    "group": "Search one type",
    "title": "Search syntax: AND, OR, NOT",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "query_string",
-       "expr": "tenetur AND NOT modi"
-      }
-     }
-    ]
-   },
-   "later": "MATCH (g:Guild) WHERE search.query_string(g.description, 'tenetur AND NOT modi') RETURN g",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
+   "cypher": "MATCH (g:Guild) WHERE search.query_string(g.description, 'tenetur AND NOT modi') RETURN g",
    "about": "<code>query_string</code> takes the Lucene query syntax people type into a search box: <code>AND</code>, <code>OR</code>, <code>NOT</code>, quoted phrases and wildcards.",
    "physical": "One <code>query_string</code> query, with the property as its <code>default_field</code>."
   },
@@ -876,75 +764,19 @@ window.EXAMPLE = {
    "id": "S5",
    "group": "Search one type",
    "title": "A name despite a typo",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "p",
-      "eType": "Person",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "EProp",
-      "pType": "name",
-      "con": {
-       "type": "Constraint",
-       "op": "fuzzy eq",
-       "expr": "showalter"
-      }
-     }
-    ]
-   },
-   "later": "MATCH (p:Person) WHERE search.fuzzy(p.name, 'showalter') RETURN p",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
-   "about": "<code>fuzzy eq</code> finds <i>Leonora Schowalter</i> from <i>showalter</i>, a letter short. It matches words within a small edit distance, which OpenSearch sets from the word's length."
+   "cypher": "MATCH (p:Person) WHERE search.fuzzy(p.name, 'showalter') RETURN p",
+   "about": "<code>search.fuzzy</code> finds <i>Leonora Schowalter</i> from <i>showalter</i>, a letter short. It matches words within a small edit distance, which OpenSearch sets from the word's length."
   },
   {
    "id": "S6",
    "group": "Search one type",
    "title": "Guilds that don't mention a word",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "not match",
-       "expr": "tenetur"
-      }
-     }
-    ]
-   },
-   "later": "MATCH (g:Guild) WHERE NOT search.match(g.description, 'tenetur') RETURN g",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
-   "about": "<code>not match</code> keeps the documents that the <code>match</code> query doesn't find. It runs as a <code>must_not</code> clause."
+   "cypher": "MATCH (g:Guild) WHERE NOT search.match(g.description, 'tenetur') RETURN g",
+   "about": "<code>NOT search.match</code> keeps the documents that the <code>match</code> query doesn't find. It runs as a <code>must_not</code> clause."
   },
   {
    "id": "S7",
-   "group": "Part of a name (Cypher today)",
+   "group": "Part of a name",
    "title": "Names that contain …",
    "cypher": "MATCH (d:Dragon) WHERE d.name CONTAINS 'rax' RETURN d",
    "about": "Cypher's string operators compare the <b>whole value</b>, case-sensitive, as openCypher defines them. <code>CONTAINS 'rax'</code> finds <i>Ted Vermithrax</i> and <i>Alvis Tyraxes</i>. A capital <i>R</i> would find other names.",
@@ -952,21 +784,21 @@ window.EXAMPLE = {
   },
   {
    "id": "S8",
-   "group": "Part of a name (Cypher today)",
+   "group": "Part of a name",
    "title": "Names that start with …",
    "cypher": "MATCH (d:Dragon) WHERE d.name STARTS WITH 'Ted' RETURN d",
    "about": "<code>STARTS WITH</code> runs a <code>prefix</code> query on the keyword sub-field."
   },
   {
    "id": "S9",
-   "group": "Part of a name (Cypher today)",
+   "group": "Part of a name",
    "title": "Names that end with …",
    "cypher": "MATCH (d:Dragon) WHERE d.name ENDS WITH 'thrax' RETURN d",
    "about": "<code>ENDS WITH</code> runs a <code>wildcard</code> query, <code>*thrax</code>, on the keyword sub-field."
   },
   {
    "id": "S10",
-   "group": "Part of a name (Cypher today)",
+   "group": "Part of a name",
    "title": "A pattern across words",
    "cypher": "MATCH (d:Dragon) WHERE d.name =~ '.*d Ve.*' RETURN d",
    "about": "<code>=~</code> matches a pattern against the whole value: <code>.*</code> is any text. <code>.*d Ve.*</code> spans the space between the first and last name."
@@ -975,57 +807,7 @@ window.EXAMPLE = {
    "id": "S11",
    "group": "Search, then follow relationships",
    "title": "Members of guilds that mention a word",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "Quant1",
-      "qType": "all",
-      "next": [
-       3,
-       4
-      ]
-     },
-     {
-      "eNum": 3,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "match",
-       "expr": "tenetur"
-      }
-     },
-     {
-      "eNum": 4,
-      "type": "Rel",
-      "rType": "MemberOf",
-      "dir": "L",
-      "next": 5
-     },
-     {
-      "eNum": 5,
-      "type": "ETyped",
-      "eTag": "p",
-      "eType": "Person"
-     }
-    ]
-   },
-   "later": "MATCH (g:Guild)<-[:MemberOf]-(p:Person)\nWHERE search.match(g.description, 'tenetur')\nRETURN g, p",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
+   "cypher": "MATCH (g:Guild)<-[:MemberOf]-(p:Person)\nWHERE search.match(g.description, 'tenetur')\nRETURN g, p",
    "about": "The search picks the starting guilds, and the pattern goes on from them. A full-text filter works like any other filter in a pattern.",
    "physical": "A <code>match</code> query on <code>guild</code>, then one <code>terms</code> search on <code>memberof</code> for the guild ids it found, then the people at the other end."
   },
@@ -1033,134 +815,14 @@ window.EXAMPLE = {
    "id": "S12",
    "group": "Search, then follow relationships",
    "title": "… and the dragons those members own",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "Quant1",
-      "qType": "all",
-      "next": [
-       3,
-       4
-      ]
-     },
-     {
-      "eNum": 3,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "match",
-       "expr": "tenetur"
-      }
-     },
-     {
-      "eNum": 4,
-      "type": "Rel",
-      "rType": "MemberOf",
-      "dir": "L",
-      "next": 5
-     },
-     {
-      "eNum": 5,
-      "type": "ETyped",
-      "eTag": "p",
-      "eType": "Person",
-      "next": 6
-     },
-     {
-      "eNum": 6,
-      "type": "Rel",
-      "rType": "Own",
-      "dir": "R",
-      "next": 7
-     },
-     {
-      "eNum": 7,
-      "type": "ETyped",
-      "eTag": "d",
-      "eType": "Dragon"
-     }
-    ]
-   },
-   "later": "MATCH (g:Guild)<-[:MemberOf]-(p:Person)-[:Own]->(d:Dragon)\nWHERE search.match(g.description, 'tenetur')\nRETURN *",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
+   "cypher": "MATCH (g:Guild)<-[:MemberOf]-(p:Person)-[:Own]->(d:Dragon)\nWHERE search.match(g.description, 'tenetur')\nRETURN *",
    "about": "Two hops from a text search: guilds that mention <i>tenetur</i>, their members, and the dragons those members own."
   },
   {
    "id": "S13",
    "group": "Search, then follow relationships",
    "title": "Search at the far end of a pattern",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "d",
-      "eType": "Dragon",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "Rel",
-      "rType": "Own",
-      "dir": "L",
-      "next": 3
-     },
-     {
-      "eNum": 3,
-      "type": "ETyped",
-      "eTag": "p",
-      "eType": "Person",
-      "next": 4
-     },
-     {
-      "eNum": 4,
-      "type": "Rel",
-      "rType": "MemberOf",
-      "dir": "R",
-      "next": 5
-     },
-     {
-      "eNum": 5,
-      "type": "ETyped",
-      "eTag": "g",
-      "eType": "Guild",
-      "next": 6
-     },
-     {
-      "eNum": 6,
-      "type": "EProp",
-      "pType": "description",
-      "con": {
-       "type": "Constraint",
-       "op": "match_phrase",
-       "expr": "tenetur velit"
-      }
-     }
-    ]
-   },
-   "later": "MATCH (d:Dragon)<-[:Own]-(p:Person)-[:MemberOf]->(g:Guild)\nWHERE search.match_phrase(g.description, 'tenetur velit')\nRETURN *",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
+   "cypher": "MATCH (d:Dragon)<-[:Own]-(p:Person)-[:MemberOf]->(g:Guild)\nWHERE search.match_phrase(g.description, 'tenetur velit')\nRETURN *",
    "about": "The query is written from dragons, and the phrase filter is on the guild at the other end. The planner decides where to start, and it can start from the search.",
    "physical": "The cost-based planner can begin with the selective <code>match_phrase</code> on <code>guild</code> and walk back to the dragons."
   },
@@ -1168,57 +830,7 @@ window.EXAMPLE = {
    "id": "S14",
    "group": "Search, then follow relationships",
    "title": "A person despite a typo, and their dragons",
-   "v1": {
-    "ont": "Dragons",
-    "elements": [
-     {
-      "eNum": 0,
-      "type": "Start",
-      "next": 1
-     },
-     {
-      "eNum": 1,
-      "type": "ETyped",
-      "eTag": "p",
-      "eType": "Person",
-      "next": 2
-     },
-     {
-      "eNum": 2,
-      "type": "Quant1",
-      "qType": "all",
-      "next": [
-       3,
-       4
-      ]
-     },
-     {
-      "eNum": 3,
-      "type": "EProp",
-      "pType": "name",
-      "con": {
-       "type": "Constraint",
-       "op": "fuzzy eq",
-       "expr": "showalter"
-      }
-     },
-     {
-      "eNum": 4,
-      "type": "Rel",
-      "rType": "Own",
-      "dir": "R",
-      "next": 5
-     },
-     {
-      "eNum": 5,
-      "type": "ETyped",
-      "eTag": "d",
-      "eType": "Dragon"
-     }
-    ]
-   },
-   "later": "MATCH (p:Person)-[:Own]->(d:Dragon)\nWHERE search.fuzzy(p.name, 'showalter')\nRETURN *",
-   "laterLabel": "In Cypher, from YANG-DB 0.13",
+   "cypher": "MATCH (p:Person)-[:Own]->(d:Dragon)\nWHERE search.fuzzy(p.name, 'showalter')\nRETURN *",
    "about": "A fuzzy search finds the owner, and the pattern returns the dragons they own."
   },
   {
@@ -1241,7 +853,7 @@ window.EXAMPLE = {
    "group": "Search, then follow relationships",
    "title": "Text in a sentence, two hops away",
    "cypher": "MATCH (d:Dragon)<-[o:Own]-(p:Person)-[m:MemberOf]->(g:Guild) WHERE g.description CONTAINS 'tenetur' RETURN *",
-   "about": "The Cypher form available today: <code>CONTAINS</code> on a sentence field matches the text exactly, including case. Compare it with S12, the word search, which Cypher has from 0.13 (<code>search.match</code>)."
+   "about": "<code>CONTAINS</code> on a sentence field matches the text exactly, including case. Compare it with S12, the word search with <code>search.match</code>."
   }
  ]
 };

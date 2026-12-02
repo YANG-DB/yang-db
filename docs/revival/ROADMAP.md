@@ -341,6 +341,14 @@ Follow-ups (open):
       `newStructure`, and the `feature/*` branches. Recent release branches (`release/0.8.x`, `release/0.9.x`,
       `release-0.9.1`) stay
 
+## Release 0.13.0 ✅ (**[v0.13.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.13.0)**, 2026-12-01)
+- [x] Branch `release/0.13.x` from main; poms at `0.13.0`; notes in [docs/releases/v0.13.0.md](../releases/v0.13.0.md);
+      the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.13.0` and `latest`.
+      OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.12. Headline: F34.2 (full-text search in Cypher) and Q33
+      (`NOT`), F34.1 (text filters, Q27–Q30, Q32), F22.3 (saved results per ontology; list, delete, expire), Q25, A13.
+- [x] After the release: main is `0.14.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
+      point at 0.13.0; the search example page runs its full-text cases in Cypher.
+
 ## Release 0.12.0 ✅ (**[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01)
 - [x] Branch `release/0.12.x` from main; poms at `0.12.0`; notes in [docs/releases/v0.12.0.md](../releases/v0.12.0.md);
       the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.12.0` and `latest`.
@@ -760,7 +768,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - [x] F34.1 Fix the operators (2026-12-01, for 0.13.0): Q27–Q30 fixed; then Q32, found on the way (a filter on a
             hop's target moved onto relationship fields the loader never stored, under the wrong field name). All 24
             e2e text-filter cases pass. *(medium)*
-      - [x] F34.2 (2026-12-01, for 0.13.0) Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
+      - [x] F34.2 (2026-12-01, released in **[v0.13.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.13.0)**) Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
             `search.match_phrase`, `search.query_string`, `search.fuzzy` (the OpenSearch query names), with `NOT`;
             design note [F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md) (agreed 2026-12-01) *(medium)*
             - [x] F34.2a (2026-12-01, for 0.13.0) Fix Q33 first: Cypher drops every `NOT` and any `WHERE` condition it doesn't recognise,
@@ -823,7 +831,8 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
 - [x] F22.3: aggregates over saved results for any ontology (an index per ontology, for 0.13.0)
 - [ ] Smoke test of the blueprint against a real domain (3.x and 2.19), and the resulting permission list folded
       back into `docs/deploy/aws/fgac-role.json`
-- [ ] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image
+- [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
+      aggregates over saved results for any ontology)
 - **Standing rule:** AWS is a long-term target. A feature that changes how the engine connects, what it calls or
   writes in OpenSearch, its API's authentication, mappings, saved results or scaling updates the guide in the same
   PR ([the checklist](../deploy/aws.md#keeping-this-guide-current)).
