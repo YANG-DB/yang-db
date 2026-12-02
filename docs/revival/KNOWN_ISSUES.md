@@ -543,6 +543,17 @@ sequence), and when the clock steps back it keeps counting from its last timesta
 `SnowflakeRequestIdSupplierTest` (a 52-second step back; 200,000 ids within one millisecond). The benchmark waits out
 the refusal when measuring releases up to 0.9.1.
 
+### A13 — The visualize endpoints failed on Java 21: a 500, then empty 200s · **fixed** (for 0.13.0)
+Found 2026-12-01: `GET /fuse/catalog/ontology/GoldenTraces/visualize` answered 500 "None of the provided engines could
+be initialized", and every later call **200 with an empty body** until the engine restarted. The same for every SVG
+endpoint (an ontology, a query, its ASG and plan, a page of results). **Cause:** graphviz-java (0.18.0) draws with one
+of three engines, and none worked in the Docker image: Graphviz's `dot` command wasn't installed, its J2V8 JavaScript
+engine ships a macOS/x86 native library only, and Nashorn, the JDK's JavaScript engine, left the JDK in Java 15 (so
+this broke with the move to Java 21 in 0.11). After the first failure, graphviz-java writes an empty file without an
+error. **Fix:** the Docker image installs `graphviz`; `SVGGraphRenderer` uses the `dot` command only, and without it
+answers **503** with what to install, on every call; the two unusable engines' jars are no longer shipped (6.5 MB).
+Tests: `SVGGraphRendererTest`; e2e `api_reference` fetches the Dragons ontology's SVG twice.
+
 ### A12 — Error responses without CORS headers: a browser can't read a 404 or a 500 · **fixed** (for 0.12.0)
 `CorsAppRegistrar` adds `Access-Control-Allow-Origin: *` to the responses of the routes, but the 404 for an unknown
 route and the 500 of an uncaught exception come from Jooby's error handler, which doesn't pass through it. A browser

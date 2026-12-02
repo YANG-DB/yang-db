@@ -1184,7 +1184,8 @@ def playground(fuse, os_url, one_click):
 
 def api_reference(fuse):
     """The API reference (/swagger, Swagger UI 5 over the OpenAPI 3.1 file) and the V1 spec routes respond:
-    GET /fuse/query/v1/schema serves the repo's schema, POST /fuse/query/v1/print prints a query."""
+    GET /fuse/query/v1/schema serves the repo's schema, POST /fuse/query/v1/print prints a query; and the ontology's
+    visualize endpoint draws an SVG."""
     print("\nAPI reference and V1 spec")
     base = fuse.rsplit("/fuse", 1)[0]
 
@@ -1220,6 +1221,11 @@ def api_reference(fuse):
     code, _, body = get(fuse + "/query/v1/print", json.dumps(query).encode())
     checks.append(("POST /fuse/query/v1/print", code == 200 and body == "start (A:Person) -[:Own]-> (B:Dragon)",
                    f"{code} {body[:80]!r}"))
+    # the SVG of the visualize endpoints, twice: Graphviz's dot is in the image (KNOWN_ISSUES A13)
+    for n in (1, 2):
+        code, ctype, body = get(fuse + "/catalog/ontology/Dragons/visualize")
+        checks.append((f"GET /fuse/catalog/ontology/Dragons/visualize (call {n}: an SVG)",
+                       code == 200 and "<svg" in body and ctype.startswith("image/svg"), f"{code} {ctype} {len(body)} chars"))
     for name, ok, got in checks:
         print(f"  {'ok' if ok else 'FAIL':5} {name}  ({got})")
     return sum(not ok for _, ok, _ in checks)

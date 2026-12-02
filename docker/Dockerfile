@@ -6,9 +6,10 @@
 # jcmd and Java Flight Recorder are there for diagnostics (docker/bench/README.md).
 FROM eclipse-temurin:21-jdk
 
-# curl for the health check; bash runs the start script
+# curl for the health check; bash runs the start script; graphviz's dot draws the SVGs of the visualize endpoints
+# (ontology, query, ASG, plan, results; KNOWN_ISSUES A13)
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl tzdata bash \
+  && apt-get install -y --no-install-recommends curl tzdata bash graphviz \
   && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory to /opt/engine

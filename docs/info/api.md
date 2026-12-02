@@ -83,6 +83,10 @@ The plan API enables the user to understand the execution path taken for the que
 (`[GET] /fuse/query/{queryId}/plan`, `/plan/print`, `/plan/visualize`; `[GET] /fuse/query/{queryId}/asg` for the
 rewritten query).
 
+The `visualize` endpoints (`/fuse/catalog/ontology/{id}/visualize`, a query's, its ASG's and plan's, and a page of
+results') return an SVG drawn by Graphviz's `dot` command. The Docker image includes it. Elsewhere, install Graphviz;
+without it they answer 503 with a message saying so.
+
 It is also possible to get the generated traversal used to traverse the data - tinkerpop graph traversal
 (`[POST] /fuse/query/v1/traversal` with a V1 query).
 
