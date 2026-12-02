@@ -348,6 +348,8 @@ Follow-ups (open):
       (`NOT`), F34.1 (text filters, Q27–Q30, Q32), F22.3 (saved results per ontology; list, delete, expire), Q25, A13.
 - [x] After the release: main is `0.14.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
       point at 0.13.0; the search example page runs its full-text cases in Cypher.
+- [x] A release timeline page on the site (`docs/timeline.html`): every release since 0.8.0 with what it added, each
+      feature linked to its docs and example page; linked from the home page next to the compatibility page.
 
 ## Release 0.12.0 ✅ (**[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**, 2026-12-01)
 - [x] Branch `release/0.12.x` from main; poms at `0.12.0`; notes in [docs/releases/v0.12.0.md](../releases/v0.12.0.md);

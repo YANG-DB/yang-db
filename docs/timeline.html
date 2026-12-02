@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YANG-DB Release Timeline</title>
+<meta name="description" content="Every YANG-DB release since the 2026 revival, with what each one added and links to the docs and examples for each feature.">
+<meta property="og:title" content="YANG-DB Release Timeline">
+<meta property="og:description" content="What each YANG-DB release added, from OpenSearch 1.3 to full-text search in Cypher, with links to every feature's docs.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yang-db.github.io/yang-db/timeline.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%2358a6ff' stroke-width='2'%3E%3Cline x1='8' y1='9' x2='23' y2='8'/%3E%3Cline x1='8' y1='9' x2='16' y2='24'/%3E%3Cline x1='23' y1='8' x2='16' y2='24'/%3E%3C/g%3E%3Ccircle cx='8' cy='9' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='23' cy='8' r='4' fill='%23f0883e'/%3E%3Ccircle cx='16' cy='24' r='4' fill='%233fb950'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0f17; --bg-2:#0f1520; --surface:#131a26; --surface-2:#182131; --border:#253042; --border-2:#334158;
+  --text:#e6edf3; --text-2:#9aa7b8; --text-3:#6b788b;
+  --accent:#58a6ff; --accent-soft:rgba(88,166,255,.12);
+  --good:#3fb950; --good-soft:rgba(63,185,80,.12); --warn:#e3b341; --warn-soft:rgba(227,179,65,.12); --bad:#f85149;
+  --person:#58a6ff; --dragon:#f0883e; --kingdom:#3fb950;
+  --os1:#a371f7; --os2:#f0883e; --os3:#58a6ff;
+  --c-query:#58a6ff; --c-search:#db61a2; --c-data:#3fb950; --c-platform:#a371f7; --c-speed:#e3b341; --c-fix:#f85149; --c-tooling:#8b949e;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f7f9fc; --bg-2:#eef2f8; --surface:#ffffff; --surface-2:#f3f6fa; --border:#d8dee8; --border-2:#c3ccd9;
+    --text:#111827; --text-2:#4b5565; --text-3:#7a8597;
+    --accent:#0969da; --accent-soft:rgba(9,105,218,.09);
+    --good:#1a7f37; --good-soft:rgba(26,127,55,.10); --warn:#9a6700; --warn-soft:rgba(154,103,0,.10); --bad:#cf222e;
+    --person:#0969da; --dragon:#c4510d; --kingdom:#1a7f37;
+    --os1:#8250df; --os2:#c4510d; --os3:#0969da;
+    --c-query:#0969da; --c-search:#bf3989; --c-data:#1a7f37; --c-platform:#8250df; --c-speed:#9a6700; --c-fix:#cf222e; --c-tooling:#57606a;
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f7f9fc; --bg-2:#eef2f8; --surface:#ffffff; --surface-2:#f3f6fa; --border:#d8dee8; --border-2:#c3ccd9;
+  --text:#111827; --text-2:#4b5565; --text-3:#7a8597;
+  --accent:#0969da; --accent-soft:rgba(9,105,218,.09);
+  --good:#1a7f37; --good-soft:rgba(26,127,55,.10); --warn:#9a6700; --warn-soft:rgba(154,103,0,.10); --bad:#cf222e;
+  --person:#0969da; --dragon:#c4510d; --kingdom:#1a7f37;
+  --os1:#8250df; --os2:#c4510d; --os3:#0969da;
+  --c-query:#0969da; --c-search:#bf3989; --c-data:#1a7f37; --c-platform:#8250df; --c-speed:#9a6700; --c-fix:#cf222e; --c-tooling:#57606a;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:132px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.86em;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+@media (max-width:640px){.wrap{padding:0 16px}}
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--text)}
+.brand svg{width:26px;height:26px}
+.brand:hover{text-decoration:none}
+.hnav{display:flex;align-items:center;gap:18px;font-size:14px}
+.hnav a{color:var(--text-2)}
+.icon-btn{background:none;border:1px solid var(--border);border-radius:10px;width:36px;height:36px;display:grid;place-items:center;color:var(--text-2);cursor:pointer}
+.icon-btn svg{width:18px;height:18px}
+@media (max-width:640px){.hnav .opt{display:none}}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:linear-gradient(90deg,var(--os1),var(--os2),var(--os3))}
+
+.hero{padding:56px 0 8px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-40% -10% auto auto;width:620px;height:620px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--accent) 18%,transparent),transparent 65%);pointer-events:none}
+.eyebrow{font:600 12px/1 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.08;margin:14px 0 12px;letter-spacing:-.025em;max-width:880px}
+h1 .grad{background:linear-gradient(90deg,var(--os1),var(--os2) 45%,var(--os3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--text-2);font-size:18px;max-width:780px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px;max-width:760px}
+@media (max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font-size:28px;line-height:1.1;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--text-3)}
+
+/* overview band */
+.band{margin-top:32px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 20px 12px}
+.band-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.band-h h2{font-size:15px;margin:0}
+.lines{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-2)}
+.lines i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.axis-scroll{overflow-x:auto;margin:0 -8px;padding:0 8px}
+.axis{position:relative;height:86px;margin:8px 6px 0;min-width:560px}
+.axis .rail{position:absolute;left:0;right:0;top:38px;height:2px;background:var(--border)}
+.axis .seg{position:absolute;top:37px;height:4px;border-radius:2px}
+.dot{position:absolute;top:30px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer;color:var(--text-2);font:600 11.5px/1 "JetBrains Mono",monospace}
+.dot::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--bg);border:3px solid var(--c,var(--accent));box-shadow:0 0 0 4px var(--surface);transition:transform .2s}
+.dot:hover::before,.dot.on::before{transform:scale(1.25);background:var(--c)}
+.dot.on{color:var(--text)}
+.dot.up{top:auto;bottom:48px;flex-direction:column-reverse}
+.dot .dd{font-weight:400;color:var(--text-3);font-size:10.5px}
+.axis .lbl{position:absolute;bottom:0;font:500 10.5px/1 "JetBrains Mono",monospace;color:var(--text-3);transform:translateX(-50%)}
+
+/* toolbar */
+.toolbar{position:sticky;top:60px;z-index:15;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);margin-top:32px}
+.toolbar .wrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.search{flex:1 1 220px;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0 10px;min-width:0}
+.search:focus-within{border-color:var(--accent)}
+.search svg{width:16px;height:16px;color:var(--text-3);flex:none}
+.search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:14px;height:36px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:999px;padding:6px 11px;font:500 12.5px/1 Inter,sans-serif;cursor:pointer}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed="true"]{border-color:var(--c,var(--accent));color:var(--text);background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--surface))}
+.chip .n{color:var(--text-3);font-family:"JetBrains Mono",monospace;font-size:11px}
+select.chip{appearance:none;padding-right:26px;background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+.ghost{background:none;border:0;color:var(--text-3);font:500 12.5px Inter,sans-serif;cursor:pointer;padding:6px}
+.ghost:hover{color:var(--text)}
+
+/* timeline */
+.tl{position:relative;margin:36px 0 0;padding-left:56px}
+@media (max-width:640px){.tl{padding-left:34px}}
+.tl::before{content:"";position:absolute;left:19px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--os3),var(--os3) 55%,var(--os2) 70%,var(--os2) 88%,var(--os1))}
+@media (max-width:640px){.tl::before{left:9px}}
+.rel{position:relative;margin-bottom:28px;opacity:0;transform:translateY(14px);transition:opacity .5s,transform .5s}
+.rel.in{opacity:1;transform:none}
+.rel.hide{display:none}
+.rel .node{position:absolute;left:-45px;top:22px;width:20px;height:20px;border-radius:50%;background:var(--bg);border:4px solid var(--c);box-shadow:0 0 0 5px var(--bg)}
+@media (max-width:640px){.rel .node{left:-33px;width:16px;height:16px;border-width:3px}}
+.rel.latest .node{background:var(--c);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 5px var(--bg),0 0 0 5px color-mix(in srgb,var(--c) 50%,transparent)}70%{box-shadow:0 0 0 5px var(--bg),0 0 0 16px transparent}100%{box-shadow:0 0 0 5px var(--bg),0 0 0 5px transparent}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;transition:border-color .2s}
+.rel:target .card,.rel.flash .card{border-color:var(--c)}
+.card-h{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:start;padding:18px 20px;cursor:pointer;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 9%,transparent),transparent 60%)}
+.card-h:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ver{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ver h2{margin:0;font-size:26px;letter-spacing:-.02em}
+.ver h2 a{color:var(--text)}
+.ver .date{font:500 12.5px "JetBrains Mono",monospace;color:var(--text-3)}
+.tagline{margin:4px 0 0;color:var(--text-2);font-size:15px}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pill{display:inline-block;font:600 11px/1 "JetBrains Mono",monospace;border-radius:999px;padding:5px 9px;background:var(--surface-2);color:var(--text-2);border:1px solid var(--border)}
+.pill.os{color:var(--c);border-color:color-mix(in srgb,var(--c) 40%,var(--border));background:color-mix(in srgb,var(--c) 10%,transparent)}
+.pill.l{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.pill.m{color:var(--good);background:var(--good-soft);border-color:transparent}
+.tog{width:32px;height:32px;border-radius:9px;border:1px solid var(--border);display:grid;place-items:center;color:var(--text-3);transition:transform .25s}
+.rel.closed .tog{transform:rotate(-90deg)}
+.catbar{display:flex;height:4px;margin-top:12px;border-radius:2px;overflow:hidden;grid-column:1/-1;background:var(--surface-2)}
+.catbar span{background:var(--c)}
+.body{padding:4px 20px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+@media (max-width:640px){.body{grid-template-columns:1fr;padding:4px 14px 14px}}
+.rel.closed .body,.rel.closed .foot{display:none}
+.f{position:relative;background:var(--bg-2);border:1px solid var(--border);border-radius:12px;padding:13px 14px 12px 16px;transition:transform .15s,border-color .15s}
+.f::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
+.f:hover{border-color:var(--border-2);transform:translateY(-1px)}
+.f.hide{display:none}
+.f .k{font:600 10.5px/1 "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
+.f h3{margin:6px 0 4px;font-size:15px;line-height:1.35}
+.f h3 .id{font:600 11px "JetBrains Mono",monospace;color:var(--text-3);margin-left:6px}
+.f p{margin:0;font-size:13.5px;color:var(--text-2)}
+.f .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.f .links a{font-size:12.5px;font-weight:500;border:1px solid var(--border);border-radius:8px;padding:3px 8px;background:var(--surface);color:var(--accent);display:inline-flex;align-items:center;gap:5px}
+.f .links a:hover{text-decoration:none;border-color:var(--accent)}
+.f .links a.ex{color:var(--good)}
+.f .links a.ex:hover{border-color:var(--good)}
+.f .links a svg{width:11px;height:11px;opacity:.7}
+mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.foot{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:12px 20px;border-top:1px solid var(--border);font-size:13px;color:var(--text-3)}
+.foot code{font-size:12px}
+.rel.next .card{border-style:dashed;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.rel.next .node{border-style:dashed;background:var(--bg)}
+.empty{display:none;text-align:center;color:var(--text-3);padding:40px 0}
+.empty.on{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;font-size:12.5px;color:var(--text-3)}
+.legend a{display:inline-flex;gap:5px;align-items:center}
+footer{margin-top:64px;border-top:1px solid var(--border);padding:28px 0;font-size:13px;color:var(--text-3)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer nav{display:flex;gap:16px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="YANG-DB home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2" opacity=".55"><line x1="8" y1="9" x2="23" y2="8"/><line x1="8" y1="9" x2="16" y2="24"/><line x1="23" y1="8" x2="16" y2="24"/></g><circle cx="8" cy="9" r="4" fill="var(--person)"/><circle cx="23" cy="8" r="4" fill="var(--dragon)"/><circle cx="16" cy="24" r="4" fill="var(--kingdom)"/></svg>
+      YANG-DB
+    </a>
+    <nav class="hnav" aria-label="Page">
+      <a href="#timeline">Timeline</a>
+      <a href="releases.html">Compatibility</a>
+      <a class="opt" href="https://github.com/YANG-DB/yang-db/releases">GitHub releases</a>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+  <div class="progress" id="progress"></div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Release timeline</div>
+    <h1>From OpenSearch 1.3 to <span class="grad">search inside graph queries</span>.</h1>
+    <p class="lead">Every release since the 2026 revival, newest first, with what each one added. Each feature links to
+      its docs, and to an interactive example where there is one. For which release fits your cluster, see
+      <a href="releases.html">releases and compatibility</a>.</p>
+    <div class="stats" id="stats"></div>
+
+    <div class="band" aria-label="Releases on a time axis">
+      <div class="band-h">
+        <h2>Releases over time</h2>
+        <div class="lines"><span><i style="background:var(--os1)"></i>OpenSearch 1.3</span><span><i style="background:var(--os2)"></i>OpenSearch 2.19</span><span><i style="background:var(--os3)"></i>OpenSearch 3.x</span></div>
+      </div>
+      <div class="axis-scroll"><div class="axis" id="axis"><div class="rail"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<div class="toolbar" id="timeline">
+  <div class="wrap">
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Find a feature: cypher, saved results, docker…" aria-label="Find a feature"></label>
+    <div class="chips" id="cats" role="group" aria-label="Filter by kind of change"></div>
+    <select class="chip" id="line" aria-label="OpenSearch line">
+      <option value="">All OpenSearch lines</option><option value="3">OpenSearch 3.x</option><option value="2">OpenSearch 2.19</option><option value="1">OpenSearch 1.3</option>
+    </select>
+    <button class="ghost" id="toggleAll" type="button">Collapse all</button>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="tl" id="tl"></div>
+    <p class="empty" id="empty">No feature matches. <button class="ghost" id="clear" type="button">Clear the filters</button></p>
+    <div class="legend"><span>Links: <a href="#" onclick="return false" style="color:var(--accent)">docs</a> go to the guide or design note, <a href="#" onclick="return false" style="color:var(--good)">examples</a> open an interactive page on this site.</span></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>YANG-DB &middot; Apache 2.0</span>
+    <nav aria-label="Footer"><a href="./">Home</a><a href="releases.html">Compatibility</a><a href="https://github.com/YANG-DB/yang-db">GitHub</a><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md">Roadmap</a></nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var root = document.documentElement;
+  try { var t = localStorage.getItem("yangdb-theme"); if (t) root.dataset.theme = t; } catch(e){}
+  document.getElementById("themeBtn").addEventListener("click", function(){
+    var dark = root.dataset.theme ? root.dataset.theme === "dark" : !matchMedia("(prefers-color-scheme: light)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("yangdb-theme", root.dataset.theme); } catch(e){}
+  });
+})();
+
+/* ---------- data ---------- */
+var G = "https://github.com/YANG-DB/yang-db/blob/main/";
+var T = "https://github.com/YANG-DB/yang-db/tree/main/";
+var NOTES = function(v, br){ return "https://github.com/YANG-DB/yang-db/blob/" + (br || "main") + "/docs/releases/v" + v + ".md"; };
+
+var CATS = {
+  query:    {label:"Query languages", v:"--c-query"},
+  search:   {label:"Search",          v:"--c-search"},
+  data:     {label:"Data & results",  v:"--c-data"},
+  platform: {label:"Platform",        v:"--c-platform"},
+  speed:    {label:"Speed",           v:"--c-speed"},
+  fix:      {label:"Fixes",           v:"--c-fix"},
+  tooling:  {label:"Tooling & docs",  v:"--c-tooling"}
+};
+
+/* l: [label, url] docs links; x: [label, url] example pages */
+var RELEASES = [
+ {v:"0.13.0", date:"2026-12-01", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+  title:"Search inside graph queries",
+  img:"ghcr.io/yang-db/yang.db:0.13.0",
+  f:[
+   {c:"search", id:"F34.2", t:"Full-text search in Cypher",
+    d:"search.match, search.match_phrase, search.query_string and search.fuzzy at any position of a pattern, and with NOT.",
+    l:[["Release notes", NOTES("0.13.0")+"#new-full-text-search-in-cypher"],["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]],
+    x:[["Search + graph example","examples/search/index.html"]]},
+   {c:"query", id:"Q33", t:"NOT in Cypher works",
+    d:"NOT of a condition becomes its negation; a condition Cypher can't express is now an error instead of being silently ignored.",
+    l:[["Release notes", NOTES("0.13.0")+"#fixed-not-in-cypher-and-conditions-cypher-cant-express"]]},
+   {c:"search", id:"F34.1", t:"Text operators give the right answers",
+    d:"CONTAINS, STARTS WITH, ENDS WITH and V1's full-text filters are correct at every position of a pattern, checked against OpenSearch.",
+    l:[["Release notes", NOTES("0.13.0")+"#fixed-cyphers-text-operators-and-v1s-text-filters"],["V1 spec", G+"docs/spec/v1/README.md"]]},
+   {c:"data", id:"Q25", t:"One relationship type across several document types",
+    d:"A relationship stored in the documents of several types is followed from either end; the mapping assistant suggests one type for every source.",
+    l:[["Release notes", NOTES("0.13.0")+"#fixed-one-relationship-type-stored-in-the-documents-of-several-types"],["Map your indices", G+"docs/tutorial/map-your-indices.md"]]},
+   {c:"data", id:"F22.3", t:"Saved results per ontology",
+    d:"Each ontology saves its query results in its own index, so aggregating saved results works for every ontology.",
+    l:[["Release notes", NOTES("0.13.0")+"#new-saved-results-in-an-index-per-ontology"],["Long-running queries", G+"docs/tutorial/sample/dragons/long-running-queries.md"]]},
+   {c:"data", id:"F22.3", t:"List, delete and expire saved results",
+    d:"GET and DELETE /fuse/projection, with an expiry for results nobody reads any more.",
+    l:[["Clean up", G+"docs/tutorial/sample/dragons/long-running-queries.md#6-clean-up"],["REST API", G+"docs/info/api.md#saved-results-projection"]]},
+   {c:"fix", id:"A13", t:"The visualize endpoints draw again",
+    d:"Ontology, query, ASG and plan diagrams render as SVG on Java 21; Graphviz ships in the Docker image.",
+    l:[["REST API", G+"docs/info/api.md#plan"],["Release notes", NOTES("0.13.0")+"#fixed-the-visualize-endpoints"]]}
+  ]},
+ {v:"0.12.0", date:"2026-12-01", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
+  title:"Your existing indices as a graph",
+  img:"ghcr.io/yang-db/yang.db:0.12.0",
+  f:[
+   {c:"data", id:"F21", t:"Query existing indices in place",
+    d:"Event, Derived and Field mappings read the indices you already have (logs, traces, flights, orders) as a graph, without reindexing or copying.",
+    l:[["Index provider", G+"docs/info/components/IndexProvider.md#existing-indices-event-derived-and-field-since-0120"],["Design", G+"docs/revival/F21_EVENT_INDICES.md"]],
+    x:[["Flights example","examples/flights/index.html"]]},
+   {c:"data", id:"F32", t:"Mapping assistant",
+    d:"Name your indices: it suggests one graph across them, checks it against your data with advice, and registers it. An API, a CLI and a page.",
+    l:[["Map your indices", G+"docs/tutorial/map-your-indices.md"],["Mapping spec", G+"docs/spec/mapping/SPEC.md"],["Design", G+"docs/revival/F32_MAPPING_ASSISTANT.md"]],
+    x:[["Mapping assistant page","map/index.html"]]},
+   {c:"data", id:"OTel", t:"OpenTelemetry traces as a graph",
+    d:"Spans read straight from the index Data Prepper writes: services, operations and calls, no copy and no reshaping.",
+    l:[["Release notes", NOTES("0.12.0")+"#showcase-opentelemetry-traces-as-a-graph"]],
+    x:[["Traces example","examples/otel/index.html"]]},
+   {c:"platform", id:"F21.1", t:"Several ontologies in one engine",
+    d:"Each ontology is initialised, loaded and queried on its own, side by side.",
+    l:[["Release notes", NOTES("0.12.0")+"#new-more-than-one-ontology-per-engine"]]},
+   {c:"data", id:"F22.1", t:"Read saved results back, page by page",
+    d:"GET /fuse/query/{id}/projection reads a saved result set with search_after: now on OpenSearch 3.x.",
+    l:[["Projection guide", G+"docs/tutorial/sample/dragons/projection-and-count.md"],["Long-running queries", G+"docs/tutorial/sample/dragons/long-running-queries.md#3-read-the-saved-results-back"]]},
+   {c:"data", id:"F22.2", t:"Aggregate saved results",
+    d:"/projection/aggregate summarises a saved result set in OpenSearch (Dragons only in this release).",
+    l:[["Summarise them", G+"docs/tutorial/sample/dragons/long-running-queries.md#4-summarise-them"]]},
+   {c:"query", id:"", t:"A pattern may return to an entity it already matched",
+    d:"Cycles such as a person who knows someone who knows them come back as matches.",
+    l:[["Release notes", NOTES("0.12.0")+"#changed-a-pattern-may-come-back-to-an-entity-it-already-matched"]]}
+  ]},
+ {v:"0.10.1", date:"2026-11-29", line:2, os:"OpenSearch 2.19.7", java:"Java 11", maintained:true,
+  title:"Saved query results, on OpenSearch 2.19",
+  img:"ghcr.io/yang-db/yang.db:0.10.1", branch:"release/0.10.x",
+  f:[
+   {c:"data", id:"F22.1", t:"Read saved results back, page by page",
+    d:"GET /fuse/query/{id}/projection: the first release with saved results you can read back.",
+    l:[["Projection guide", G+"docs/tutorial/sample/dragons/projection-and-count.md"]]},
+   {c:"data", id:"F22.2", t:"Aggregate saved results",
+    d:"Counts and summaries over a saved result set, computed by OpenSearch.",
+    l:[["Projection guide", G+"docs/tutorial/sample/dragons/projection-and-count.md"]]},
+   {c:"tooling", id:"", t:"Long-running queries tutorial",
+    d:"Start a big query, watch it, read and summarise its results, then use them from OpenSearch directly.",
+    l:[["Tutorial", G+"docs/tutorial/sample/dragons/long-running-queries.md"]]}
+  ]},
+ {v:"0.11.0", date:"2026-11-28", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
+  title:"OpenSearch 3.10.1, Java 21",
+  img:"ghcr.io/yang-db/yang.db:0.11.0",
+  f:[
+   {c:"platform", id:"Phase 6", t:"OpenSearch 3.10.1 and Lucene 10",
+    d:"Same answers as 0.10.0, request for request. Data loaded on 2.19 opens in place, with no reindex.",
+    l:[["Upgrade notes", G+"docs/revival/OPENSEARCH_UPGRADE.md"],["Release notes", NOTES("0.11.0")]]},
+   {c:"platform", id:"", t:"Java 21",
+    d:"Compiled for Java 21, which the OpenSearch 3.x client requires; the Docker image runs on Temurin 21.",
+    l:[["Release notes", NOTES("0.11.0")]]},
+   {c:"data", id:"7.8", t:"Point in Time cursors on 3.x",
+    d:"Opt-in consistent cursors carry over to OpenSearch 3.x unchanged.",
+    l:[["Release notes", NOTES("0.11.0")]]},
+   {c:"tooling", id:"", t:"A project site with a query explorer",
+    d:"This site: run documented queries, see the graph they return, and follow the examples.",
+    x:[["Try a query","index.html#explorer"]]},
+   {c:"tooling", id:"", t:"Code coverage in CI",
+    d:"Every pull request reports line coverage across all modules.",
+    l:[["CI workflow", G+".github/workflows/ci.yml"]]}
+  ]},
+ {v:"0.10.0", date:"2026-11-28", line:2, os:"OpenSearch 2.19.7", java:"Java 11",
+  title:"Faster, consistent cursors, V1 spec",
+  img:"ghcr.io/yang-db/yang.db:0.10.0",
+  f:[
+   {c:"speed", id:"Phase 7", t:"61% fewer OpenSearch requests",
+    d:"Plain searches before scrolls, bulks that grow from 1,000 to 10,000 ids, and less engine CPU per row; each change measured with the same results.",
+    l:[["Benchmark", G+"docs/benchmark.md"],["Query lifecycle", G+"docs/tutorial/architecture/query-lifecycle.md"]]},
+   {c:"data", id:"7.8", t:"Consistent cursors with Point in Time",
+    d:"opensearch.paging.mode = pit, or \"consistent\": true on a cursor, reads one snapshot of the data for the whole query.",
+    l:[["Release notes", NOTES("0.10.0")]]},
+   {c:"query", id:"V1", t:"V1 published as a specification",
+    d:"A JSON Schema served at /fuse/query/v1/schema, a rules page checked in CI, and a compact text form.",
+    l:[["V1 spec", G+"docs/spec/v1/README.md"],["Rules", G+"docs/spec/v1/rules.md"]]},
+   {c:"tooling", id:"", t:"OpenAPI 3.1 and Swagger UI 5",
+    d:"/swagger describes every route.",
+    l:[["REST API", G+"docs/info/api.md#api-reference"]]},
+   {c:"platform", id:"", t:"Docker image for every release",
+    d:"Multi-arch images at ghcr.io/yang-db/yang.db, on Eclipse Temurin.",
+    l:[["Packages", "https://github.com/YANG-DB/yang-db/pkgs/container/yang.db"]]},
+   {c:"fix", id:"Q14 Q16 Q17", t:"Correctness and stability fixes",
+    d:"V1 OR on one property, where-by without joinType, queries kept in memory forever, start-up hangs and clock-step failures.",
+    l:[["Known issues", G+"docs/revival/KNOWN_ISSUES.md"]]}
+  ]},
+ {v:"0.9.1", date:"2026-11-25", line:2, os:"OpenSearch 2.19.7", java:"Java 11",
+  title:"Bug fixes",
+  img:"ghcr.io/yang-db/yang.db:0.9.1",
+  f:[
+   {c:"fix", id:"Q11 Q13", t:"Query results",
+    d:"Two count conditions on one relationship, relationship properties with end-entity filters, and one query's elements leaking into the next.",
+    l:[["Known issues", G+"docs/revival/KNOWN_ISSUES.md"],["Release notes", NOTES("0.9.1")]]},
+   {c:"query", id:"", t:"GraphQL relationships with several target types",
+    d:"Exposed as an interface or a union instead of only the first type.",
+    l:[["GraphQL extension", T+"extensions/graphql"]]},
+   {c:"fix", id:"A2 A5 A9 A10", t:"REST routes",
+    d:"/fuse/query/v1/run runs, Cypher and SPARQL take the language from the URL, and failed CSV loads say why.",
+    l:[["REST API", G+"docs/info/api.md#query"]]},
+   {c:"platform", id:"", t:"First Docker image on ghcr",
+    d:"ghcr.io/yang-db/yang.db:0.9.1, for amd64 and arm64.",
+    l:[["Packages", "https://github.com/YANG-DB/yang-db/pkgs/container/yang.db"]]}
+  ]},
+ {v:"0.9.0", date:"2026-11-23", line:2, os:"OpenSearch 2.19.7", java:"Java 11",
+  title:"OpenSearch 2.19",
+  f:[
+   {c:"platform", id:"Phase 5", t:"OpenSearch 2.19.7",
+    d:"Built against 2.19.7 and Lucene 9.12, with untyped indices and templates.",
+    l:[["Migration notes", G+"docs/revival/OPENSEARCH_MIGRATION.md"],["Upgrade from 0.8", NOTES("0.9.0")+"#upgrading-from-08x-opensearch-13"]]},
+   {c:"platform", id:"", t:"REST instead of the transport client",
+    d:"A new fuse-opensearch-client module talks to any OpenSearch you can reach over HTTP, port 9200.",
+    l:[["Module", T+"fuse-opensearch-client"]]},
+   {c:"tooling", id:"", t:"Release tooling",
+    d:"Every GitHub release gets a built distribution and its SHA-256 checksum attached automatically.",
+    l:[["Release workflow", G+".github/workflows/release.yml"]]}
+  ]},
+ {v:"0.8.0", date:"2026-11-23", line:1, os:"OpenSearch 1.3.0", java:"Java 11",
+  title:"The revival: builds and runs again",
+  f:[
+   {c:"platform", id:"", t:"Builds and runs again",
+    d:"Pinned to OpenSearch 1.3.0, the last with the TransportClient; one getting-started path, through Docker.",
+    l:[["Installation", G+"docs/tutorial/sample/dragons/installation.md"],["Dragons tutorial", G+"docs/tutorial/sample/dragons/README.md"]],
+    x:[["Dragons example","examples/dragons/index.html"]]},
+   {c:"query", id:"Phase 4", t:"A real extension point",
+    d:"YangDbExtension and QueryLanguages; GraphQL became an extension on graphql-java 24.",
+    l:[["Modules", G+"docs/tutorial/architecture/modules.md"],["Extensions", T+"extensions"]]},
+   {c:"fix", id:"", t:"Query correctness fixes",
+    d:"Undirected patterns match both directions, edge target types are respected, same-id edges are kept, count filters work.",
+    l:[["Release notes", NOTES("0.8.0")]]},
+   {c:"tooling", id:"", t:"End-to-end CI",
+    d:"Every pull request runs the full build and a Docker suite that runs every documented query against a live stack.",
+    l:[["e2e suite", T+"docker/e2e"]]}
+  ]}
+];
+
+var NEXT = {v:"Next", title:"On the roadmap", line:3,
+  f:[
+   {c:"search", id:"F34.3", t:"A search + graph tutorial", d:"And search on the traces example: span names and attributes.",
+    l:[["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]], x:[["Search + graph example","examples/search/index.html"]]},
+   {c:"query", id:"F4", t:"Gremlin", d:"A parser spike is done; REST first, then the Gremlin Server protocol.",
+    l:[["Design", G+"docs/revival/F4_GREMLIN.md"]]},
+   {c:"platform", id:"F1", t:"Authentication, SigV4 and basic auth to OpenSearch", d:"Until then, use a signing proxy on Amazon OpenSearch Service.",
+    l:[["AWS guide", G+"docs/deploy/aws.md"]]},
+   {c:"query", id:"F2", t:"Variable-length paths and shortestPath()", d:"Cypher -[*1..5]-> run as a bounded breadth-first search.",
+    l:[["Roadmap", G+"docs/revival/ROADMAP.md"]]},
+   {c:"data", id:"F22.4", t:"Graph queries over saved results", d:"Query a saved result set as a graph of its own.",
+    l:[["Roadmap", G+"docs/revival/ROADMAP.md"]]}
+  ]};
+
+/* ---------- render ---------- */
+var ICON_EXT = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 2H2v8h8V7.5M7 2h3v3M10 2 5.5 6.5"/></svg>';
+var ICON_PLAY = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M3 2v8l7-4z"/></svg>';
+var LINEVAR = {1:"--os1", 2:"--os2", 3:"--os3"};
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function slug(v){ return "v" + v; }
+
+function featureHTML(f){
+  var links = (f.l||[]).map(function(a){ return '<a href="'+esc(a[1])+'" target="_blank" rel="noopener">'+esc(a[0])+ICON_EXT+'</a>'; })
+    .concat((f.x||[]).map(function(a){ return '<a class="ex" href="'+esc(a[1])+'">'+ICON_PLAY+esc(a[0])+'</a>'; })).join("");
+  return '<article class="f" data-cat="'+f.c+'" style="--c:var('+CATS[f.c].v+')">'
+    + '<span class="k">'+CATS[f.c].label+'</span>'
+    + '<h3><span class="tt">'+esc(f.t)+'</span>'+(f.id ? '<span class="id">'+esc(f.id)+'</span>' : '')+'</h3>'
+    + '<p class="dd">'+esc(f.d)+'</p>'
+    + (links ? '<div class="links">'+links+'</div>' : '')
+    + '</article>';
+}
+function catbar(fs){
+  var n = {}; fs.forEach(function(f){ n[f.c] = (n[f.c]||0) + 1; });
+  return Object.keys(CATS).filter(function(k){ return n[k]; })
+    .map(function(k){ return '<span style="flex:'+n[k]+';--c:var('+CATS[k].v+')" title="'+CATS[k].label+': '+n[k]+'"></span>'; }).join("");
+}
+function relHTML(r, next){
+  var id = next ? "next" : slug(r.v);
+  var pills = next ? '<span class="pill">planned, not in a release yet</span>'
+    : '<span class="pill os">'+esc(r.os)+'</span><span class="pill">'+esc(r.java)+'</span>'
+      + (r.latest ? '<span class="pill l">latest</span>' : '') + (r.maintained ? '<span class="pill m">maintained</span>' : '');
+  var head = next ? esc(r.v) : '<a href="https://github.com/YANG-DB/yang-db/releases/tag/v'+r.v+'" onclick="event.stopPropagation()">'+esc(r.v)+'</a>';
+  var foot = next ? '<span>Candidates, not commitments: the full list is in the <a href="'+G+'docs/revival/ROADMAP.md">roadmap</a>.</span>'
+    : '<a href="'+NOTES(r.v, r.branch)+'">Release notes</a><a href="https://github.com/YANG-DB/yang-db/releases/tag/v'+r.v+'">Download</a>'
+      + (r.img ? '<code>'+esc(r.img)+'</code>' : '<span>distribution only</span>');
+  return '<div class="rel'+(r.latest?' latest':'')+(next?' next':'')+'" id="'+id+'" data-line="'+r.line+'" style="--c:var('+LINEVAR[r.line]+')">'
+    + '<span class="node" aria-hidden="true"></span><div class="card">'
+    + '<div class="card-h" tabindex="0" role="button" aria-expanded="true"><div>'
+    + '<div class="ver"><h2>'+head+'</h2>'+(r.date ? '<span class="date">'+r.date+'</span>' : '')+'</div>'
+    + '<p class="tagline">'+esc(r.title)+'</p><div class="meta">'+pills+'</div></div>'
+    + '<span class="tog" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg></span>'
+    + '<div class="catbar">'+catbar(r.f)+'</div></div>'
+    + '<div class="body">'+r.f.map(featureHTML).join("")+'</div>'
+    + '<div class="foot">'+foot+'</div></div></div>';
+}
+
+var tl = document.getElementById("tl");
+tl.innerHTML = relHTML(NEXT, true) + RELEASES.map(function(r){ return relHTML(r); }).join("");
+
+/* stats */
+var nFeat = RELEASES.reduce(function(a, r){ return a + r.f.length; }, 0);
+var first = new Date(RELEASES[RELEASES.length-1].date), last = new Date(RELEASES[0].date);
+var days = Math.round((last - first) / 864e5) + 1;
+document.getElementById("stats").innerHTML = [
+  [RELEASES.length, "releases"], [nFeat, "features and fixes"], [3, "OpenSearch lines"], [days, "days, first to latest"]
+].map(function(s){ return '<div class="stat"><b data-n="'+s[0]+'">0</b><span>'+s[1]+'</span></div>'; }).join("");
+(function count(){
+  var els = document.querySelectorAll(".stat b"), t0 = null, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function step(ts){ t0 = t0 || ts; var p = reduce ? 1 : Math.min(1, (ts - t0) / 900), e = 1 - Math.pow(1 - p, 3);
+    els.forEach(function(el){ el.textContent = Math.round(el.dataset.n * e); }); if (p < 1) requestAnimationFrame(step); }
+  requestAnimationFrame(step);
+})();
+
+/* time axis */
+(function(){
+  var axis = document.getElementById("axis");
+  var span = last - first || 1, pad = 4;
+  function x(d){ return pad + (new Date(d) - first) / span * (100 - 2*pad); }
+  var byDate = {};
+  var html = "";
+  // segments per line
+  [1,2,3].forEach(function(line){
+    var ds = RELEASES.filter(function(r){ return r.line === line; }).map(function(r){ return x(r.date); });
+    if (ds.length) html += '<span class="seg" style="left:'+Math.min.apply(null, ds)+'%;width:'+Math.max(0.8, Math.max.apply(null, ds) - Math.min.apply(null, ds))+'%;background:var('+LINEVAR[line]+')"></span>';
+  });
+  RELEASES.slice().reverse().forEach(function(r){
+    var k = r.date, i = byDate[k] = (byDate[k] || 0) + 1, nudge = (i - 1) * 3.2;
+    var up = i % 2 === 0;
+    html += '<button class="dot'+(up?' up':'')+'" data-target="'+slug(r.v)+'" style="left:calc('+x(r.date)+'% + '+nudge+'%);--c:var('+LINEVAR[r.line]+')" title="'+esc(r.v+": "+r.title)+'"><span>'+r.v+'</span></button>';
+  });
+  var seen = {};
+  RELEASES.forEach(function(r){ if (seen[r.date]) return; seen[r.date] = 1;
+    html += '<span class="lbl" style="left:'+x(r.date)+'%">'+r.date.slice(5).replace("-", "/")+'</span>'; });
+  axis.insertAdjacentHTML("beforeend", html);
+  axis.addEventListener("click", function(e){
+    var b = e.target.closest(".dot"); if (!b) return;
+    var el = document.getElementById(b.dataset.target);
+    el.classList.remove("closed", "hide"); el.querySelector(".card-h").setAttribute("aria-expanded", "true");
+    el.scrollIntoView({block:"start"});
+    history.replaceState(null, "", "#" + b.dataset.target);
+    el.classList.add("flash"); setTimeout(function(){ el.classList.remove("flash"); }, 1600);
+  });
+})();
+
+/* collapse */
+tl.addEventListener("click", function(e){
+  var h = e.target.closest(".card-h"); if (!h || e.target.closest("a")) return;
+  var rel = h.closest(".rel"); rel.classList.toggle("closed");
+  h.setAttribute("aria-expanded", String(!rel.classList.contains("closed")));
+});
+tl.addEventListener("keydown", function(e){
+  if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("card-h")) { e.preventDefault(); e.target.click(); }
+});
+var allOpen = true;
+document.getElementById("toggleAll").addEventListener("click", function(){
+  allOpen = !allOpen;
+  tl.querySelectorAll(".rel").forEach(function(r){ r.classList.toggle("closed", !allOpen); r.querySelector(".card-h").setAttribute("aria-expanded", String(allOpen)); });
+  this.textContent = allOpen ? "Collapse all" : "Expand all";
+});
+
+/* filters */
+var active = {};
+var catsEl = document.getElementById("cats");
+var counts = {}; RELEASES.concat([NEXT]).forEach(function(r){ r.f.forEach(function(f){ counts[f.c] = (counts[f.c]||0) + 1; }); });
+catsEl.innerHTML = Object.keys(CATS).map(function(k){
+  return '<button class="chip" type="button" aria-pressed="false" data-cat="'+k+'" style="--c:var('+CATS[k].v+')"><i></i>'+CATS[k].label+' <span class="n">'+counts[k]+'</span></button>';
+}).join("");
+catsEl.addEventListener("click", function(e){
+  var b = e.target.closest(".chip"); if (!b) return;
+  var on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on));
+  if (on) active[b.dataset.cat] = 1; else delete active[b.dataset.cat];
+  apply();
+});
+var q = document.getElementById("q"), lineSel = document.getElementById("line");
+q.addEventListener("input", apply); lineSel.addEventListener("change", apply);
+document.getElementById("clear").addEventListener("click", function(){
+  q.value = ""; lineSel.value = ""; active = {};
+  catsEl.querySelectorAll(".chip").forEach(function(b){ b.setAttribute("aria-pressed", "false"); });
+  apply();
+});
+
+function highlight(el, term){
+  var raw = el.dataset.raw || (el.dataset.raw = el.textContent);
+  if (!term) { el.textContent = raw; return; }
+  var i = raw.toLowerCase().indexOf(term);
+  el.innerHTML = i < 0 ? esc(raw) : esc(raw.slice(0, i)) + "<mark>" + esc(raw.slice(i, i + term.length)) + "</mark>" + esc(raw.slice(i + term.length));
+}
+function apply(){
+  var term = q.value.trim().toLowerCase(), line = lineSel.value, anyCat = Object.keys(active).length, shown = 0;
+  tl.querySelectorAll(".rel").forEach(function(rel){
+    var lineOk = !line || rel.dataset.line === line || rel.id === "next" && line === "3";
+    var vis = 0;
+    rel.querySelectorAll(".f").forEach(function(f){
+      var tt = f.querySelector(".tt"), dd = f.querySelector(".dd");
+      var idEl = f.querySelector(".id");
+      var text = [tt.dataset.raw || tt.textContent, dd.dataset.raw || dd.textContent, idEl ? idEl.textContent : "",
+                  f.querySelector(".k").textContent, rel.id].join(" ").toLowerCase();
+      var ok = lineOk && (!anyCat || active[f.dataset.cat]) && (!term || text.indexOf(term) >= 0);
+      f.classList.toggle("hide", !ok); if (ok) vis++;
+      highlight(tt, term); highlight(dd, term);
+    });
+    rel.classList.toggle("hide", !vis);
+    if (vis && (term || anyCat)) { rel.classList.remove("closed"); rel.querySelector(".card-h").setAttribute("aria-expanded", "true"); }
+    shown += vis;
+  });
+  document.getElementById("empty").classList.toggle("on", !shown);
+}
+
+/* reveal on scroll, scroll progress, active dot */
+var dots = {}; document.querySelectorAll(".dot").forEach(function(d){ dots[d.dataset.target] = d; });
+if ("IntersectionObserver" in window) {
+  var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, {rootMargin:"0px 0px -8% 0px"});
+  tl.querySelectorAll(".rel").forEach(function(r){ io.observe(r); });
+  var spy = new IntersectionObserver(function(es){ es.forEach(function(e){
+    if (e.isIntersecting && dots[e.target.id]) { Object.keys(dots).forEach(function(k){ dots[k].classList.remove("on"); }); dots[e.target.id].classList.add("on"); }
+  }); }, {rootMargin:"-40% 0px -55% 0px"});
+  tl.querySelectorAll(".rel").forEach(function(r){ spy.observe(r); });
+} else tl.querySelectorAll(".rel").forEach(function(r){ r.classList.add("in"); });
+var bar = document.getElementById("progress");
+addEventListener("scroll", function(){
+  var h = document.documentElement.scrollHeight - innerHeight;
+  bar.style.width = (h > 0 ? scrollY / h * 100 : 0) + "%";
+}, {passive:true});
+if (location.hash) { var tgt = document.querySelector(location.hash); if (tgt) { tgt.classList.add("in"); setTimeout(function(){ tgt.scrollIntoView({block:"start"}); }, 50); } }
+</script>
+</body>
+</html>
