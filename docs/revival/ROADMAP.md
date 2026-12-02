@@ -335,7 +335,7 @@ Follow-ups (open):
       and `gremlin-test` (the test-suite provider in `src/main` is deleted); `FuseClient` makes its HTTP calls with
       the JDK's `HttpClient` instead of rest-assured; libraries that modules used without declaring are declared.
       Upgrading TinkerPop itself (3.2.5) was assessed and is not worth it yet: see
-      [unipop-core/TINKERPOP_UPGRADE.md](../../unipop-core/TINKERPOP_UPGRADE.md)
+      [unipop-core/TINKERPOP_UPGRADE.md](https://github.com/YANG-DB/yang-db/blob/main/unipop-core/TINKERPOP_UPGRADE.md)
 - [x] Resolve or retire the `dragons-sys-test` profile failures: retired in Phase 1
 - [x] Prune stale remote branches (2026-11-26): 79 deleted. That's every branch already merged into `main`, the six
       2023–24 Dependabot branches, `upgrade-rehearsal`, `planning-opensearch-upgrade`, `release/0.1`–`0.4` and
