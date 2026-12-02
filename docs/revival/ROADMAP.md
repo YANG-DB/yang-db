@@ -350,7 +350,7 @@ the same plan. Main is `0.14.0-SNAPSHOT`.
 |---|---|---|
 | **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (order rows by text score), 7.11 / Q15 (Cypher `RETURN` returns only what's listed), F22.3 progress while a large result set is saved |
 | **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`) |
-| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads) |
+| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
 | **later** | Bigger bets | F4 Gremlin, F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
@@ -378,7 +378,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F34` (and `S1`–`S6` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F35` (and `S1`–`S6` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -812,6 +812,16 @@ settled than the items above: a direction to consider, with no plan yet. Where o
                   with F34.2; e2e checks every case against OpenSearch's own answer (`text_filter_check`). When
                   F34.2 lands, the V1 cases switch to Cypher.
       - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*
+- [ ] F35 **Queries, cursors and pages that survive a restart** (for 0.16.0): cursors and result pages live in the
+      memory of the engine task that made them, so a restart loses every open query and several engine tasks need
+      sticky sessions. Save them in the `fuse_system` index instead. Design note:
+      [F35_DURABLE_CURSORS.md](F35_DURABLE_CURSORS.md) (agreed 2026-12-02).
+      - [ ] F35.1 Every query, its chosen plan, and cursor documents (today only `_stored` queries are saved) *(small)*
+      - [ ] F35.2 Finished pages written and read back by any engine task, with F22.3's expiry *(small–medium)*
+      - [ ] F35.3 A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
+            skip the rows already returned; an owner-and-heartbeat lease so another task can take it over *(medium)*
+      - [ ] F35.4 The AWS blueprint without sticky sessions; AWS guide and docs *(small)*
+      - [ ] F35.5 Checkpoints per hop, with F31's stage indices *(with F31)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
@@ -854,6 +864,14 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
 - [ ] S4 **LDBC Social Network Benchmark** (benchmark; [LDBC SNB](https://ldbcouncil.org/benchmarks/snb/)). The graph
       counterpart of TPC-H: a data generator with scale factors (SF0.1, SF1, SF10…) and a published set of queries
       (Interactive and BI workloads). Persons, forums, posts, comments, tags, places and organisations.
+      - **Plan:** [S4_LDBC_SCALE_TEST.md](S4_LDBC_SCALE_TEST.md) (2026-12-02): the case that YANG-DB is the
+        cheapest practical way to query large OpenSearch data as a graph, tested at SF100 against Amazon Neptune,
+        Neo4j on EC2, Neptune Analytics and hand-written code, with pass thresholds fixed in advance (latency, added
+        cost, freshness, onboarding, impact on existing search) and the deep-path workload where YANG-DB is expected
+        to lose. Test budget ≈ $1,100 for SF10–SF100; AWS open-source credits.
+      - **Landscape:** [S4_COMPETITIVE_LANDSCAPE.md](S4_COMPETITIVE_LANDSCAPE.md) (2026-12-02): the AWS options for
+        graph queries over OpenSearch data (native PPL `join` / `graphlookup`, Neptune, Neptune Analytics, in-place
+        engines, self-managed), when YANG-DB is and isn't the better choice, and the evidence each claim needs.
       - **Why it matters:** numbers that can be compared with other graph databases, and data that grows on demand.
         It is what would make [docs/benchmark.md](../benchmark.md) credible outside the project.
       - **Scope:** start with the Interactive "short reads" (IS1–IS7) and a few complex reads that fit today's
