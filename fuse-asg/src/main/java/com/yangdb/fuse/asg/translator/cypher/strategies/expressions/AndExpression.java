@@ -58,9 +58,7 @@ public class AndExpression implements ExpressionStrategies {
         reverse(((List<Expression>) and.getChildren()))
                 .forEach(c -> {
                     final AsgEBase<? extends EBase> base = context.getScope();
-                    strategies.forEach(s -> {
-                        if(s.isApply(c)) s.apply(Optional.of(and), c, query, context);
-                    });
+                    CypherUtils.applyStrategies(strategies, Optional.of(and), c, query, context);
                     context.scope(base);
                 });
     }

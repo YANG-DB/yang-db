@@ -61,7 +61,7 @@ public class DistinctExpression extends BaseFunctionExpression<FunctionInvocatio
 
     @Override
     public boolean isApply(Expression expression) {
-        return (expression instanceof com.bpodgursky.jbool_expressions.Variable) &&
+        return (expression instanceof com.bpodgursky.jbool_expressions.Variable) && !CypherUtils.negated(expression) && 
                 (((CypherUtils.Wrapper) ((com.bpodgursky.jbool_expressions.Variable) expression).getValue()).getExpression() instanceof org.opencypher.v9_0.expressions.FunctionInvocation) &&
                 ((FunctionInvocation) ((CypherUtils.Wrapper) ((com.bpodgursky.jbool_expressions.Variable) expression).getValue()).getExpression()).name().equals(DISTINCT);
     }

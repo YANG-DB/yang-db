@@ -86,7 +86,7 @@ public class CountExpression extends BaseEqualityExpression<BinaryOperatorExpres
 
     @Override
     public boolean isApply(Expression expression) {
-        if (!(expression instanceof com.bpodgursky.jbool_expressions.Variable)) return false;
+        if (!(expression instanceof com.bpodgursky.jbool_expressions.Variable) || CypherUtils.negated(expression)) return false;
         org.opencypher.v9_0.expressions.Expression cypher =
                 ((CypherUtils.Wrapper) ((com.bpodgursky.jbool_expressions.Variable) expression).getValue()).getExpression();
         return (cypher instanceof org.opencypher.v9_0.expressions.InequalityExpression

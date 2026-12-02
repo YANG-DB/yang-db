@@ -89,9 +89,7 @@ public class OrExpression implements ExpressionStrategies {
                     context.getScope().addNext(clone);
                     //run strategies on current scope
                     context.scope(clone);
-                    strategies.forEach(s -> {
-                        if (s.isApply(c)) s.apply(Optional.of(or), c, query, context);
-                    });
+                    CypherUtils.applyStrategies(strategies, Optional.of(or), c, query, context);
                     context.scope(base);
 
                 });

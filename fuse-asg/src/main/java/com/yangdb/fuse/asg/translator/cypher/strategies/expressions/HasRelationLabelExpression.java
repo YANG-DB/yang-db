@@ -82,7 +82,7 @@ public class HasRelationLabelExpression implements ExpressionStrategies {
 
     @Override
     public boolean isApply(Expression expression) {
-        return (expression instanceof com.bpodgursky.jbool_expressions.Variable) &&
+        return (expression instanceof com.bpodgursky.jbool_expressions.Variable) && !CypherUtils.negated(expression) && 
                 ((CypherUtils.Wrapper) ((com.bpodgursky.jbool_expressions.Variable) expression).getValue()).getExpression() instanceof HasLabels;
     }
 
