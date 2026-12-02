@@ -130,7 +130,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     </div>
     <div class="tbl reveal kinds" style="margin-top:28px;max-height:none">
       <table>
-        <thead><tr><th>Filter</th><th>Finds</th><th>Field</th><th>Case</th><th>V1, and 0.12</th><th>Cypher, from 0.13</th></tr></thead>
+        <thead><tr><th>Filter</th><th>Finds</th><th>Field</th><th>Case</th><th>Up to 0.12</th><th>Cypher, from 0.13</th></tr></thead>
         <tbody>
           <tr><td><code>match</code></td><td>any of the words</td><td>analysed</td><td>ignored</td><td>V1</td><td><code>search.match(x.p, '…')</code></td></tr>
           <tr><td><code>match_phrase</code></td><td>the words together, in order</td><td>analysed</td><td>ignored</td><td>V1</td><td><code>search.match_phrase(x.p, '…')</code></td></tr>
@@ -172,7 +172,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">Step 3 · Use cases</div>
       <h2>Search, then follow the relationships.</h2>
-      <p class="lead">Each case runs in a form that works on YANG-DB 0.12 too: full-text filters through the V1 JSON API, string operators in Cypher. A full-text case also shows the same query in Cypher, with <code>search.match</code> and the other search functions of 0.13. CI checks every case on every pull request, against answers computed by OpenSearch itself, in both forms.</p>
+      <p class="lead">Every case is Cypher. The full-text ones use the search functions of YANG-DB 0.13 (<code>search.match</code>, <code>search.match_phrase</code>, <code>search.query_string</code>, <code>search.fuzzy</code>); on 0.12, use the V1 operators in the table above. CI checks every case on every pull request, against answers computed by OpenSearch itself.</p>
     </div>
     <div class="panel bench reveal">
       <div class="qlist" role="tablist" aria-label="Use cases" id="qlist"></div>
