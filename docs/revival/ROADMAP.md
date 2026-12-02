@@ -313,8 +313,8 @@ Publish V1 as a spec other tools can build on ([docs/spec/v1](../spec/v1/README.
       `/swagger` instead of jooby-apitool, V1 bodies `$ref` the served schema (rules page to here: #198)
 
 Follow-ups (open):
-- [ ] Q16: `some` (OR) between property filters behaves as `all`; the biggest of the five, it gives wrong answers
-      silently. Workaround documented in rules.md
+- [x] Q16: `some` (OR) between property filters behaves as `all`; the biggest of the five, it gives wrong answers
+      silently. Fixed in 0.10 (KNOWN_ISSUES Q16)
 - [ ] Q17–Q20: where-by without `joinType`, `/validate` checking less than `/run`, `RelUntyped` without `vTypes`,
       cycles crashing. When one is fixed, update its example's marker in rules.md (`V1RulesTest` will fail until then)
       and relax the schema where it guards against it (Q17, Q19)
@@ -757,8 +757,11 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
             `search.match_phrase`, `search.query_string`, `search.fuzzy` (the OpenSearch query names), with `NOT`;
             design note [F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md) (agreed 2026-12-01) *(medium)*
-            - [ ] F34.2a Fix Q33 first: Cypher drops every `NOT` and any `WHERE` condition it doesn't recognise,
-                  without an error *(small–medium)*
+            - [x] F34.2a (2026-12-01, for 0.13.0) Fix Q33 first: Cypher drops every `NOT` and any `WHERE` condition it doesn't recognise,
+                  without an error. Done: `NOT` of a single condition becomes the operator's negation (`NotExpression`);
+                  `NOT` of `=~`, a label or a count, and any condition no strategy handles, fail the query with a message
+                  naming it. Tests: `CypherNotTranslatorTest`, seven Cypher `NOT` cases and three refusals in e2e
+                  *(small–medium)*
             - [ ] F34.2b The predicates, and `not match_phrase` / `not query_string` operators *(medium)*
             - [ ] F34.2c e2e: Cypher cases in `text_filter_check` mirroring the V1 ones *(small)*
             - [ ] F34.2d Docs: PROJECT.md, spec, site, playground *(small)*

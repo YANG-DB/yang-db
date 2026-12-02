@@ -212,19 +212,26 @@ returns 3 guilds; OpenSearch's `match_phrase` returns 1 (the 3 are those with "t
 are right. **Cause:** `Text.matchPhrase` (unipop-core) built a `MATCH` predicate, so the phrase became a `match` query.
 **Fix:** it builds `MATCH_PHRASE`. Test: `TextQueryTranslatorTest`.
 
-### Q33 — Cypher drops `NOT` and unrecognised `WHERE` conditions without an error · open (high: wrong results; ROADMAP F34.2a)
+### Q33 — Cypher dropped `NOT` and unrecognised `WHERE` conditions without an error · **fixed** (F34.2a, for 0.13.0)
 Found while designing F34.2 (2026-12-01, a translator spike). A condition in `WHERE` that no expression strategy
-handles is removed from the query, which then returns rows it should have filtered out:
+handled was removed from the query, which then returned rows it should have filtered out:
 - **Every `NOT`:** `NOT p.name = 'abc'`, `NOT p.age > 3`, `NOT p.name CONTAINS 'abc'` and
-  `NOT d.name STARTS WITH 'a'` all translate to the query without the condition. `CypherUtils.reWrite` keeps the
-  `Not`, and the DNF rewrite pushes it down to single conditions, but no strategy accepts a negated condition.
-  (`<>` works: it is its own expression type, `NotEquals`.)
-- **Any function call**, for example `WHERE text.match(p.name, 'abc')` or a misspelt function name.
+  `NOT d.name STARTS WITH 'a'` all translated to the query without the condition. `CypherUtils.reWrite` kept the
+  `Not`, and the DNF rewrite pushed it down to single conditions, but no strategy accepted a negated condition.
+  (`<>` worked: it is its own expression type, `NotEquals`.)
+- **Any function call**, for example `WHERE text.match(p.name, 'abc')` or a misspelt function name; also a literal on
+  the left (`'abc' = p.name`) and a variable that isn't in the pattern.
 
-**Fix (planned, F34.2a):** an unhandled condition fails the query with a message that names it. `NOT` of a single
-condition becomes the operator's negation where one exists, and an error where none exists (`NOT … =~`). See
-[F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md). Also: `ContainsExpression` is registered twice in
-`M1CypherAsgStrategyRegistrar`.
+**Fix:** `NotExpression` marks the single condition under a `NOT` as negated, and its operator's strategy uses the
+negation: `=`→`ne`, `<>`→`eq`, `>`→`le`, `>=`→`lt`, `<`→`ge`, `<=`→`gt`, `IN`→`not in set`, `CONTAINS`→`not contains`,
+`STARTS WITH`→`not starts with`, `ENDS WITH`→`not ends with`. `NOT` of `=~` (there is no `not like`), of a label and of a
+count filter is refused, and so is a condition no strategy handles: the query fails with "Unsupported Cypher
+condition" and a message that names the condition. `ContainsExpression` was registered twice; now once. Tests:
+`CypherNotTranslatorTest` (12), and e2e `text_filter_check` runs seven Cypher `NOT` cases against OpenSearch's own
+answer, on one node and on the target of a hop, and three refused conditions.
+
+**Still open:** the refusal answers HTTP 500, like the other Cypher translation errors (Q5, Q9); a client error
+would be 400.
 
 ### Q32 — A filter on a hop's target, moved onto the relationship, matched nothing · **fixed** (for 0.13.0)
 Found while fixing Q27–Q30 (2026-12-01). The Dragons index provider declares redundant fields on `Own` (the person's

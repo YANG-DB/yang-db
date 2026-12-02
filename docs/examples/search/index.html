@@ -143,7 +143,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
         </tbody>
       </table>
     </div>
-    <p class="small reveal" style="margin-top:14px">Every filter works at every position of a pattern: on the node you start from, on the far end of a hop, or several hops away. The planner picks where to start. A filter on a hop's target can be answered from a copy of the field stored on the relationship, so <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/components/IndexProvider.md">map the copy like the original</a>. The negated forms are in V1 (<code>not match</code>, <code>not contains</code>, <code>fuzzy ne</code>, …). <b>Cypher ignores <code>NOT</code> in <code>WHERE</code> until Q33 is fixed</b>, so don't use it there yet.</p>
+    <p class="small reveal" style="margin-top:14px">Every filter works at every position of a pattern: on the node you start from, on the far end of a hop, or several hops away. The planner picks where to start. A filter on a hop's target can be answered from a copy of the field stored on the relationship, so <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/components/IndexProvider.md">map the copy like the original</a>. The negated forms are in V1 (<code>not match</code>, <code>not contains</code>, <code>fuzzy ne</code>, …). In Cypher, <code>NOT</code> negates a single condition: <code>WHERE NOT d.name CONTAINS 'rax'</code> (from 0.13; before, Cypher ignored it, Q33).</p>
   </div>
 </section>
 
@@ -216,7 +216,6 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
 <pre class="code nowrap">MATCH (g:Guild)&lt;-[:MemberOf]-(p:Person)
 WHERE search.match(g.description, 'tenetur')
 RETURN g, p</pre></div>
-      <div class="card reveal"><span class="pill warn">Q33 · F34.2a</span><h3><code>NOT</code> in Cypher</h3><p>Today Cypher ignores <code>NOT</code> in <code>WHERE</code> without an error, and returns rows it should have left out. The fix comes first: <code>NOT</code> becomes the negated filter, and an unknown condition becomes an error.</p></div>
       <div class="card reveal"><span class="pill c4">F34.4 · F17</span><h3>Order by relevance</h3><p>Order rows by how well the text matched, as OpenSearch scores it, for example the members of the guilds that match best.</p>
 <pre class="code nowrap">… ORDER BY search.score(g) DESC</pre></div>
       <div class="card reveal"><span class="pill c4">F16</span><h3>Similar meaning, then expand</h3><p>Semantic search: find entities whose embedding is close to a query vector with OpenSearch k-NN, then follow their relationships (the retrieval step of GraphRAG).</p>

@@ -33,13 +33,18 @@ import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
 import com.yangdb.fuse.model.query.properties.RelPropGroup;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
+import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import org.opencypher.v9_0.expressions.BinaryOperatorExpression;
 import org.opencypher.v9_0.expressions.Literal;
 import org.opencypher.v9_0.expressions.Property;
 import org.opencypher.v9_0.expressions.Variable;
 
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
+
+import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.*;
 
 public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression> extends BaseExpressionStrategy {
 
@@ -50,7 +55,9 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
         org.opencypher.v9_0.expressions.Expression rhs = getRhs(exp);
 
         Optional<String> keyNameOp = getKeyName(lhs);
-        if(!keyNameOp.isPresent()) return;
+        if (!keyNameOp.isPresent()) {
+            throw CypherUtils.unsupportedCondition(expression, "its left side must be a property of a pattern variable, such as p.name");
+        }
 
         String keyName = keyNameOp.get();
         String tag = getTagName(lhs);
@@ -60,7 +67,9 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
         if (!byTag.isPresent())
             byTag = AsgQueryUtil.getByTag(query.getStart(), tag);
 
-        if (!byTag.isPresent()) return;
+        if (!byTag.isPresent()) {
+            throw CypherUtils.unsupportedCondition(expression, "'" + tag + "' is not a variable of the MATCH pattern");
+        }
 
         //when tag is of entity type
         if (EEntityBase.class.isAssignableFrom(byTag.get().geteBase().getClass())) {
@@ -77,7 +86,7 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
             }
 
             ((EPropGroup) AsgQueryUtil.nextAdjacentDescendant(quantAsg, EPropGroup.class).get().geteBase())
-                    .getProps().add(addPredicate(current, keyName, constraint(exp.canonicalOperatorSymbol(), rhs)));
+                    .getProps().add(addPredicate(current, keyName, negateIf(expression, constraint(exp.canonicalOperatorSymbol(), rhs))));
         }
 
         //when tag is of relation type
@@ -93,8 +102,42 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
             final int current = Math.max(byTag.get().getB().stream().mapToInt(p -> p.geteNum()).max().orElse(0), byTag.get().geteNum());
             ((RelPropGroup) AsgQueryUtil.bAdjacentDescendant(byTag.get(), RelPropGroup.class).get().geteBase())
                     .getProps().add(addRelPredicate(current + 1, keyName,
-                    constraint(exp.canonicalOperatorSymbol(), (org.opencypher.v9_0.expressions.Expression) literal(lhs, rhs))));
+                    negateIf(expression, constraint(exp.canonicalOperatorSymbol(), (org.opencypher.v9_0.expressions.Expression) literal(lhs, rhs)))));
         }
+    }
+
+    /**
+     * Q33: {@code NOT} of the condition, as its operator's negation. An operator without one ({@code =~}) fails the
+     * query, since dropping the {@code NOT} would return the rows it excludes.
+     */
+    protected Constraint negateIf(Expression expression, Constraint constraint) {
+        if (!CypherUtils.negated(expression)) return constraint;
+        ConstraintOp negation = constraint.getOp() == null ? null : NEGATION.get(constraint.getOp());
+        if (negation == null) {
+            throw CypherUtils.unsupportedCondition(expression, constraint.getOp() == like
+                    ? "there is no negated regular-expression filter" : "this operator has no negated form");
+        }
+        Constraint negated = constraint.clone();
+        negated.setOp(negation);
+        return negated;
+    }
+
+    /** each operator the Cypher strategies produce, and its negation */
+    static final Map<ConstraintOp, ConstraintOp> NEGATION;
+
+    static {
+        Map<ConstraintOp, ConstraintOp> m = new EnumMap<>(ConstraintOp.class);
+        m.put(eq, ne);
+        m.put(ne, eq);
+        m.put(gt, le);
+        m.put(ge, lt);
+        m.put(lt, ge);
+        m.put(le, gt);
+        m.put(inSet, notInSet);
+        m.put(contains, notContains);
+        m.put(startsWith, notStartsWith);
+        m.put(endsWith, notEndsWith);
+        NEGATION = Collections.unmodifiableMap(m);
     }
 
     protected String getTagName(org.opencypher.v9_0.expressions.Expression prop) {

@@ -182,11 +182,70 @@ public interface CypherUtils {
 
     }
 
+    /** True when the jbool variable wraps a negated condition ({@code NOT ...}, folded in by {@code NotExpression}). */
+    static boolean negated(com.bpodgursky.jbool_expressions.Expression expression) {
+        return expression instanceof Variable
+                && ((Variable) expression).getValue() instanceof Wrapper
+                && ((Wrapper) ((Variable) expression).getValue()).isNegated();
+    }
+
+    /** The condition as the user wrote it, for error messages. */
+    static String describe(com.bpodgursky.jbool_expressions.Expression expression) {
+        if (expression instanceof Variable && ((Variable) expression).getValue() instanceof Wrapper) {
+            return ((Variable) expression).getValue().toString();
+        }
+        if (expression instanceof com.bpodgursky.jbool_expressions.Not) {
+            return "NOT " + describe(((com.bpodgursky.jbool_expressions.Not) expression).getE());
+        }
+        if (expression instanceof NExpression) {
+            StringJoiner joiner = new StringJoiner(" " + expression.getExprType().toUpperCase(Locale.ROOT) + " ", "(", ")");
+            ((NExpression<?>) expression).getChildren().forEach(e -> joiner.add(describe(e)));
+            return joiner.toString();
+        }
+        return String.valueOf(expression);
+    }
+
+    /**
+     * Q33: runs every strategy that accepts the condition, and fails when none does, instead of dropping the condition
+     * (which returned the rows it should have filtered out).
+     */
+    static void applyStrategies(Iterable<? extends com.yangdb.fuse.asg.translator.cypher.strategies.expressions.ExpressionStrategies> strategies,
+                                Optional<com.bpodgursky.jbool_expressions.Expression> parent,
+                                com.bpodgursky.jbool_expressions.Expression expression,
+                                AsgQuery query, CypherStrategyContext context) {
+        boolean applied = false;
+        for (com.yangdb.fuse.asg.translator.cypher.strategies.expressions.ExpressionStrategies s : strategies) {
+            if (s.isApply(expression)) {
+                s.apply(parent, expression, query, context);
+                applied = true;
+            }
+        }
+        if (!applied) {
+            throw unsupportedCondition(expression, null);
+        }
+    }
+
+    static com.yangdb.fuse.model.resourceInfo.FuseError.FuseErrorException unsupportedCondition(
+            com.bpodgursky.jbool_expressions.Expression expression, String why) {
+        String description = "The WHERE condition '" + describe(expression) + "' is not supported"
+                + (why == null ? "" : ": " + why) + ". Supported: comparisons (=, <>, <, <=, >, >=), IN, CONTAINS, "
+                + "STARTS WITH, ENDS WITH and =~ on a property of a pattern variable, labels (n:Label), count(...) "
+                + "filters, and NOT of a single comparison, IN, CONTAINS, STARTS WITH or ENDS WITH.";
+        return new com.yangdb.fuse.model.resourceInfo.FuseError.FuseErrorException("Unsupported Cypher condition",
+                new com.yangdb.fuse.model.resourceInfo.FuseError("Unsupported Cypher condition", description));
+    }
+
     class Wrapper {
         private org.opencypher.v9_0.expressions.Expression expression;
+        private boolean negated;
 
         private Wrapper(Expression expression) {
+            this(expression, false);
+        }
+
+        private Wrapper(Expression expression, boolean negated) {
             this.expression = expression;
+            this.negated = negated;
         }
 
         public static Wrapper of(Expression expression) {
@@ -195,6 +254,15 @@ public interface CypherUtils {
 
         public Expression getExpression() {
             return expression;
+        }
+
+        /** {@code NOT} of this condition */
+        public boolean isNegated() {
+            return negated;
+        }
+
+        public Wrapper negate() {
+            return new Wrapper(expression, !negated);
         }
 
         List<org.opencypher.v9_0.expressions.Variable> var() {
@@ -211,7 +279,7 @@ public interface CypherUtils {
 
         @Override
         public String toString() {
-            return expression.asCanonicalStringVal();
+            return (negated ? "NOT " : "") + expression.asCanonicalStringVal();
         }
 
         @Override
@@ -219,12 +287,13 @@ public interface CypherUtils {
             if (this == o) return true;
             if (o == null || getClass() != o.getClass()) return false;
             Wrapper wrapper = (Wrapper) o;
-            return Objects.equals(expression, wrapper.expression);
+            return negated == wrapper.negated && Objects.equals(expression, wrapper.expression);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(expression);
+            // unchanged for a plain condition: jbool orders an AND / OR's children by hash, and so the ASG's shape
+            return negated ? Objects.hash(expression, true) : Objects.hash(expression);
         }
     }
 }

@@ -1040,6 +1040,22 @@ def text_filter_check(fuse, os_url):
         ("V1 starts with", lambda: v1("Dragon", "name", "starts with", "Ted"), {"Dragon": ted}, []),
         ("V1 not starts with", lambda: v1("Dragon", "name", "not starts with", "Ted"),
          {"Dragon": ids("dragon", nope({"prefix": {"name.keyword": "Ted"}}))}, []),
+        # Q33: Cypher dropped every NOT and returned the rows it should have excluded
+        ("Cypher NOT CONTAINS", lambda: cypher("MATCH (d:Dragon) WHERE NOT d.name CONTAINS 'rax' RETURN d"),
+         {"Dragon": ids("dragon", nope(wc("name.keyword", "*rax*")))}, []),
+        ("Cypher NOT STARTS WITH", lambda: cypher("MATCH (d:Dragon) WHERE NOT d.name STARTS WITH 'Ted' RETURN d"),
+         {"Dragon": ids("dragon", nope({"prefix": {"name.keyword": "Ted"}}))}, []),
+        ("Cypher NOT ENDS WITH", lambda: cypher("MATCH (d:Dragon) WHERE NOT d.name ENDS WITH 'thrax' RETURN d"),
+         {"Dragon": ids("dragon", nope(wc("name.keyword", "*thrax")))}, []),
+        ("Cypher NOT =", lambda: cypher(f"MATCH (d:Dragon) WHERE NOT d.name = '{owned_name}' RETURN d"),
+         {"Dragon": ids("dragon", nope({"term": {"name.keyword": owned_name}}))}, []),
+        ("Cypher NOT >", lambda: cypher("MATCH (p:Person) WHERE NOT p.height > 180 RETURN p"),
+         {"Person": ids("person", {"range": {"height": {"lte": 180}}})}, []),
+        ("Cypher NOT (a OR b)", lambda: cypher("MATCH (d:Dragon) WHERE NOT (d.name CONTAINS 'rax' OR d.name STARTS WITH 'Ted') RETURN d"),
+         {"Dragon": ids("dragon", nope(wc("name.keyword", "*rax*"))) - ted}, []),
+        ("Cypher NOT on the target of a hop",
+         lambda: cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE NOT d.name CONTAINS 'rax' RETURN *"),
+         {"Person": {p for p, d in all_own if d not in rax}, "Dragon": {d for _, d in all_own if d not in rax}}, []),
     ]
     # the search page's use cases (docs/examples/search/data.js), each against its own OpenSearch answer
     def v1_query(q):
@@ -1087,6 +1103,14 @@ def text_filter_check(fuse, os_url):
         cases.append((f"search page {q['id']}: {q['title']}", call, page_truth[q["id"]], []))
 
     failed = 0
+    # Q33: a condition the translator can't express fails the query, instead of being dropped
+    for q in ("MATCH (d:Dragon) WHERE NOT d.name =~ 'Ted.*' RETURN d",
+              "MATCH (d:Dragon) WHERE text.match(d.name, 'rax') RETURN d",
+              "MATCH (d:Dragon) WHERE NOT d:Dragon RETURN d"):
+        got = cypher(q)
+        ok = "is not supported" in str(got.get("error"))
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} refused: {q}\n        got: {str(got.get('error') or got.get('ents'))[:200]}")
     for label, call, want, open_issues in cases:
         got = call()
         if got.get("error"):

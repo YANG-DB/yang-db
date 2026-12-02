@@ -61,6 +61,7 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         whereExpressionStrategies = new ArrayList<>();
         whereExpressionStrategies.add(new OrExpression(whereExpressionStrategies));
         whereExpressionStrategies.add(new AndExpression(whereExpressionStrategies));
+        whereExpressionStrategies.add(new NotExpression(whereExpressionStrategies));
         whereExpressionStrategies.add(new HasLabelExpression());
         whereExpressionStrategies.add(new HasRelationLabelExpression());
         whereExpressionStrategies.add(new InequalityExpression());
@@ -69,7 +70,6 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         whereExpressionStrategies.add(new StartsWithExpression());
         whereExpressionStrategies.add(new EndsWithExpression());
         whereExpressionStrategies.add(new InExpression());
-        whereExpressionStrategies.add(new ContainsExpression());
         whereExpressionStrategies.add(new ContainsExpression());
         whereExpressionStrategies.add(new CountExpression());
         whereExpressionStrategies.add(new DistinctExpression());

@@ -939,7 +939,7 @@ window.EXAMPLE = {
    },
    "later": "MATCH (g:Guild) WHERE NOT search.match(g.description, 'tenetur') RETURN g",
    "laterLabel": "In Cypher from F34.2 (planned)",
-   "laterNote": "the same query in Cypher. Until Q33 is fixed, Cypher ignores NOT, so don't use NOT in Cypher yet",
+   "laterNote": "the same query in Cypher, once F34.2 adds the search predicates",
    "about": "<code>not match</code> keeps the documents that the <code>match</code> query doesn't find. It runs as a <code>must_not</code> clause."
   },
   {
