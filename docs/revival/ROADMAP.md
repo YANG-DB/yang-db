@@ -754,7 +754,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - [x] F34.1 Fix the operators (2026-12-01, for 0.13.0): Q27–Q30 fixed; then Q32, found on the way (a filter on a
             hop's target moved onto relationship fields the loader never stored, under the wrong field name). All 24
             e2e text-filter cases pass. *(medium)*
-      - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
+      - [x] F34.2 (2026-12-01, for 0.13.0) Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
             `search.match_phrase`, `search.query_string`, `search.fuzzy` (the OpenSearch query names), with `NOT`;
             design note [F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md) (agreed 2026-12-01) *(medium)*
             - [x] F34.2a (2026-12-01, for 0.13.0) Fix Q33 first: Cypher drops every `NOT` and any `WHERE` condition it doesn't recognise,
@@ -769,7 +769,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
                   *(medium)*
             - [x] F34.2c (2026-12-01) e2e: Cypher cases in `text_filter_check` mirroring the V1 ones: each function,
                   each under `NOT`, `OR`, the start and the target of a hop, two hops out; and two refusals *(small)*
-            - [ ] F34.2d Docs: PROJECT.md, spec, site, playground *(small)*
+            - [x] F34.2d (2026-12-01) Docs: PROJECT.md, spec, site, playground. Done: PROJECT.md Cypher notes, V1
+                  spec (the two new operators), the playground's T1–T4 (search, two hops, fuzzy, `NOT`; checked in e2e),
+                  the search page labels its Cypher forms "from 0.13" and e2e runs each of them. The page's cases keep
+                  running V1 until 0.13 is released (so they work on 0.12 engines); the release switches them *(small)*
       - [ ] F34.3 Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
             (guilds whose description mentions a word → their members → the dragons they own), playground queries;
             then the traces example's span names and attributes *(medium)*

@@ -1,5 +1,6 @@
 /* The search page's data: the Dragons ontology (as on the Dragons page) and the search + graph use cases.
-   A case is Cypher ("cypher") or V1 JSON ("v1"); "later" is the Cypher it becomes with F34.2 (docs/revival/F34_SEARCH_IN_CYPHER.md).
+   A case is Cypher ("cypher") or V1 JSON ("v1"); "later" is the same query in Cypher, which works from 0.13 (F34.2,
+   docs/revival/F34_SEARCH_IN_CYPHER.md). The cases run V1 until 0.13 is released, so they work on 0.12 engines too.
    docker/e2e/doc_queries.py (search_page_check) checks every case against answers computed by OpenSearch, and
    docker/e2e/record_example_pages.py records their results into recorded.js. Read by ../assets/example.js. */
 window.EXAMPLE = {
@@ -761,7 +762,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "The V1 <code>match</code> filter finds guilds whose description contains the word <i>tenetur</i>. It is a word search on the analysed field, so <i>Tenetur</i> matches too. Cypher's <code>CONTAINS</code> compares the whole value exactly instead.",
    "physical": "One <code>match</code> query on the <code>guild</code> index's <code>description</code> field."
   },
@@ -797,7 +798,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') RETURN g",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "A <code>match</code> with several words finds documents that have <b>any</b> of them, as in OpenSearch."
   },
   {
@@ -832,7 +833,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (g:Guild) WHERE search.match_phrase(g.description, 'tenetur velit') RETURN g",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "<code>match_phrase</code> needs the words next to each other and in order. Only one guild says <i>tenetur velit</i>, while three mention <i>tenetur</i>."
   },
   {
@@ -867,7 +868,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (g:Guild) WHERE search.query_string(g.description, 'tenetur AND NOT modi') RETURN g",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "<code>query_string</code> takes the Lucene query syntax people type into a search box: <code>AND</code>, <code>OR</code>, <code>NOT</code>, quoted phrases and wildcards.",
    "physical": "One <code>query_string</code> query, with the property as its <code>default_field</code>."
   },
@@ -903,7 +904,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (p:Person) WHERE search.fuzzy(p.name, 'showalter') RETURN p",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "<code>fuzzy eq</code> finds <i>Leonora Schowalter</i> from <i>showalter</i>, a letter short. It matches words within a small edit distance, which OpenSearch sets from the word's length."
   },
   {
@@ -938,8 +939,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (g:Guild) WHERE NOT search.match(g.description, 'tenetur') RETURN g",
-   "laterLabel": "In Cypher from F34.2 (planned)",
-   "laterNote": "the same query in Cypher, once F34.2 adds the search predicates",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "<code>not match</code> keeps the documents that the <code>match</code> query doesn't find. It runs as a <code>must_not</code> clause."
   },
   {
@@ -1025,7 +1025,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (g:Guild)<-[:MemberOf]-(p:Person)\nWHERE search.match(g.description, 'tenetur')\nRETURN g, p",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "The search picks the starting guilds, and the pattern goes on from them. A full-text filter works like any other filter in a pattern.",
    "physical": "A <code>match</code> query on <code>guild</code>, then one <code>terms</code> search on <code>memberof</code> for the guild ids it found, then the people at the other end."
   },
@@ -1097,7 +1097,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (g:Guild)<-[:MemberOf]-(p:Person)-[:Own]->(d:Dragon)\nWHERE search.match(g.description, 'tenetur')\nRETURN *",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "Two hops from a text search: guilds that mention <i>tenetur</i>, their members, and the dragons those members own."
   },
   {
@@ -1160,7 +1160,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (d:Dragon)<-[:Own]-(p:Person)-[:MemberOf]->(g:Guild)\nWHERE search.match_phrase(g.description, 'tenetur velit')\nRETURN *",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "The query is written from dragons, and the phrase filter is on the guild at the other end. The planner decides where to start, and it can start from the search.",
    "physical": "The cost-based planner can begin with the selective <code>match_phrase</code> on <code>guild</code> and walk back to the dragons."
   },
@@ -1218,7 +1218,7 @@ window.EXAMPLE = {
     ]
    },
    "later": "MATCH (p:Person)-[:Own]->(d:Dragon)\nWHERE search.fuzzy(p.name, 'showalter')\nRETURN *",
-   "laterLabel": "In Cypher from F34.2 (planned)",
+   "laterLabel": "In Cypher, from YANG-DB 0.13",
    "about": "A fuzzy search finds the owner, and the pattern returns the dragons they own."
   },
   {
@@ -1241,7 +1241,7 @@ window.EXAMPLE = {
    "group": "Search, then follow relationships",
    "title": "Text in a sentence, two hops away",
    "cypher": "MATCH (d:Dragon)<-[o:Own]-(p:Person)-[m:MemberOf]->(g:Guild) WHERE g.description CONTAINS 'tenetur' RETURN *",
-   "about": "The Cypher form available today: <code>CONTAINS</code> on a sentence field matches the text exactly, including case. Compare it with S12, the word search, which F34.2 brings to Cypher."
+   "about": "The Cypher form available today: <code>CONTAINS</code> on a sentence field matches the text exactly, including case. Compare it with S12, the word search, which Cypher has from 0.13 (<code>search.match</code>)."
   }
  ]
 };

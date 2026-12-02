@@ -297,6 +297,38 @@
                 "x-known": [
                   "Q23"
                 ]
+              },
+              "T1": {
+                "summary": "T1 - Guilds whose description mentions a word (full-text search)",
+                "value": "Match (g:Guild) where search.match(g.description, 'tenetur') return *",
+                "x-doc": "docs/examples/search (F34)",
+                "x-known": [
+                  "Q31"
+                ]
+              },
+              "T2": {
+                "summary": "T2 - Members of those guilds, and the dragons they own",
+                "value": "Match (g:Guild)<-[m:MemberOf]-(p:Person)-[o:Own]->(d:Dragon) where search.match(g.description, 'tenetur') return *",
+                "x-doc": "docs/examples/search (F34)",
+                "x-known": [
+                  "Q31"
+                ]
+              },
+              "T3": {
+                "summary": "T3 - A person despite a typo (fuzzy), and their dragons",
+                "value": "Match (p:Person)-[o:Own]->(d:Dragon) where search.fuzzy(p.name, 'showalter') return *",
+                "x-doc": "docs/examples/search (F34)",
+                "x-known": [
+                  "Q31"
+                ]
+              },
+              "T4": {
+                "summary": "T4 - Dragons whose name doesn't contain 'rax' (NOT)",
+                "value": "Match (d:Dragon) where NOT d.name CONTAINS 'rax' return *",
+                "x-doc": "docs/examples/search (F34)",
+                "x-known": [
+                  "Q33"
+                ]
               }
             }
           },

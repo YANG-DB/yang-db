@@ -3,8 +3,8 @@
 Status: **agreed** (2026-12-01): the names, field rules and steps below; decisions [at the end](#decisions-2026-12-01). Roadmap: [ROADMAP.md, Phase 9, F34](ROADMAP.md).
 Issue it closes: [KNOWN_ISSUES Q31](KNOWN_ISSUES.md). Prerequisite found while writing it: [Q33](KNOWN_ISSUES.md).
 Step IDs are `F34.2a`–`F34.2d`. **F34.2a–c are done** (2026-12-01): Q33 is fixed, so `NOT` works and an unhandled
-condition is an error; the four predicates work as designed below, checked against OpenSearch in e2e. F34.2d (the
-search page, the playground) is next.
+condition is an error; the four predicates work as designed below, checked against OpenSearch in e2e. F34.2d is done
+too: the playground has search queries, and the search page shows each case's Cypher form, run in e2e.
 
 ## Goal
 

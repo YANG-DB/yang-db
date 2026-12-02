@@ -150,6 +150,19 @@ def expectations(os_url):
                 for p2 in owner_of[d2]:
                     qg_p |= {p1, p2}; qg_d |= {d1, d2}
     exp["QG"] = {"ents": {"Person": len(qg_p), "Dragon": len(qg_d)}}
+    # full-text search and NOT in Cypher (F34.2, Q31, Q33): the expected ids come from OpenSearch's own queries
+    def os_ids(index, query):
+        r = http("POST", f"{os_url}/{index}/_search?size=10000&_source=false", {"query": query})
+        return {h["_id"] for h in r["hits"]["hits"]}
+    tenetur = os_ids("guild", {"match": {"description": "tenetur"}})
+    t_members = {e[1] for e in E["MemberOf"] if e[3] in tenetur and exists("Person", e[1])}
+    t_owners = {p for p in t_members if own_pd[p]}
+    exp["T1"] = {"ents": {"Guild": len(tenetur)}}
+    exp["T2"] = {"ents": {"Guild": len({e[3] for e in E["MemberOf"] if e[3] in tenetur and e[1] in t_owners}),
+                          "Person": len(t_owners), "Dragon": len(set().union(*[own_pd[p] for p in t_owners]))}}
+    fuzzy = {p for p in os_ids("person", {"fuzzy": {"name": "showalter"}}) if own_pd[p]}
+    exp["T3"] = {"ents": {"Person": len(fuzzy), "Dragon": len(set().union(*[own_pd[p] for p in fuzzy]))}}
+    exp["T4"] = {"ents": {"Dragon": len(os_ids("dragon", {"bool": {"must_not": {"wildcard": {"name.keyword": {"value": "*rax*"}}}}}))}}
     # GraphQL examples
     exp["GQ1"] = {"ents": {"Dragon": len(ent["Dragon"])}, "rels": 0}
     exp["GQ2"] = {"ents": {"Dragon": sum(1 for d in ent["Dragon"].values() if d.get("color") == "BLACK")}, "rels": 0}
@@ -1148,6 +1161,8 @@ def text_filter_check(fuse, os_url):
             continue
         call = (lambda v=q["v1"]: v1_query(v)) if q.get("v1") else (lambda c=q["cypher"]: cypher(c))
         cases.append((f"search page {q['id']}: {q['title']}", call, page_truth[q["id"]], []))
+        if q.get("later"):   # the same case in Cypher (search.* from 0.13), shown on the page next to the V1 form
+            cases.append((f"search page {q['id']} in Cypher", lambda c=q["later"]: cypher(c), page_truth[q["id"]], []))
 
     failed = 0
     # Q33: a condition the translator can't express fails the query, instead of being dropped
