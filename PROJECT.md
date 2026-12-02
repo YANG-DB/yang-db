@@ -156,8 +156,13 @@ architecture. How the modules work together, and the path of a query through the
   whatever `RETURN` lists (`RETURN d.name` returns all of `d` and the rest of the path too). Planned (Q15, ROADMAP 7.11).
 - Text filters (ROADMAP F34): `CONTAINS`, `STARTS WITH`, `ENDS WITH` and `=~` compare the whole value,
   case-sensitive (on 0.12.0 and earlier only `=~` works, and a text filter on a hop's target can return nothing:
-  KNOWN_ISSUES Q27–Q29, Q32). Cypher has no full-text predicates yet (Q31); V1 has `match`, `match_phrase`,
-  `query_string` and `fuzzy eq`.
+  KNOWN_ISSUES Q27–Q29, Q32).
+- Full-text search (from 0.13): `search.match(x.p, 'words')`, `search.match_phrase`, `search.query_string` and
+  `search.fuzzy` run OpenSearch's query of the same name on the property's analysed text, at any position in a
+  pattern, and combine with `AND`, `OR` and `NOT`:
+  `MATCH (d:Dragon)<-[:Own]-(p:Person)-[:MemberOf]->(g:Guild) WHERE search.match(g.description, 'tenetur') RETURN *`.
+  They take a property and a string; options such as `{fuzziness: 1}` are not supported yet. V1 has the same
+  filters as operators (`match`, `match_phrase`, `query_string`, `fuzzy eq` and their `not` forms).
 - `NOT` of a single condition is its negated filter: `NOT d.name CONTAINS 'rax'`, `NOT p.height > 180`,
   `NOT (a OR b)`. `NOT` of `=~`, of a label or of a count filter is refused, and so is any `WHERE` condition the
   translator can't express, such as an unknown function; before 0.13 they were dropped without an error (Q33).

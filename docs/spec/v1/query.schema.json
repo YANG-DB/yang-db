@@ -360,7 +360,7 @@
     "noValueOps":   { "enum": ["empty", "not empty"] },
     "singleValueOps": {
       "enum": ["eq", "ne", "gt", "ge", "lt", "le", "contains", "not contains", "starts with", "not starts with",
-               "not ends with", "fuzzy eq", "fuzzy ne", "match", "match_phrase", "not match", "query_string"]
+               "not ends with", "fuzzy eq", "fuzzy ne", "match", "match_phrase", "not match", "not match_phrase", "query_string", "not query_string"]
     },
     "twoValueOps":  { "enum": ["in range", "not in range"] },
     "listValueOps": { "enum": ["in set", "not in set", "like any"] },

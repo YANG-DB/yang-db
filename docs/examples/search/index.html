@@ -130,7 +130,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     </div>
     <div class="tbl reveal kinds" style="margin-top:28px;max-height:none">
       <table>
-        <thead><tr><th>Filter</th><th>Finds</th><th>Field</th><th>Case</th><th>Today</th><th>From F34.2</th></tr></thead>
+        <thead><tr><th>Filter</th><th>Finds</th><th>Field</th><th>Case</th><th>V1, and 0.12</th><th>Cypher, from 0.13</th></tr></thead>
         <tbody>
           <tr><td><code>match</code></td><td>any of the words</td><td>analysed</td><td>ignored</td><td>V1</td><td><code>search.match(x.p, '…')</code></td></tr>
           <tr><td><code>match_phrase</code></td><td>the words together, in order</td><td>analysed</td><td>ignored</td><td>V1</td><td><code>search.match_phrase(x.p, '…')</code></td></tr>
@@ -143,7 +143,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
         </tbody>
       </table>
     </div>
-    <p class="small reveal" style="margin-top:14px">Every filter works at every position of a pattern: on the node you start from, on the far end of a hop, or several hops away. The planner picks where to start. A filter on a hop's target can be answered from a copy of the field stored on the relationship, so <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/components/IndexProvider.md">map the copy like the original</a>. The negated forms are in V1 (<code>not match</code>, <code>not contains</code>, <code>fuzzy ne</code>, …). In Cypher, <code>NOT</code> negates a single condition: <code>WHERE NOT d.name CONTAINS 'rax'</code> (from 0.13; before, Cypher ignored it, Q33).</p>
+    <p class="small reveal" style="margin-top:14px">Every filter works at every position of a pattern: on the node you start from, on the far end of a hop, or several hops away. The planner picks where to start. A filter on a hop's target can be answered from a copy of the field stored on the relationship, so <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/components/IndexProvider.md">map the copy like the original</a>. The negated forms are in V1 (<code>not match</code>, <code>not contains</code>, <code>fuzzy ne</code>, …). In Cypher, <code>NOT</code> negates a single condition: <code>WHERE NOT d.name CONTAINS 'rax'</code>, <code>WHERE NOT search.match(g.description, 'tenetur')</code> (from 0.13; before, Cypher ignored it, Q33).</p>
   </div>
 </section>
 
@@ -172,7 +172,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">Step 3 · Use cases</div>
       <h2>Search, then follow the relationships.</h2>
-      <p class="lead">Each case runs as it can today: full-text filters through the V1 JSON API, string operators in Cypher. A full-text case also shows the Cypher it becomes with F34.2. CI checks every case on every pull request, against answers computed by OpenSearch itself.</p>
+      <p class="lead">Each case runs in a form that works on YANG-DB 0.12 too: full-text filters through the V1 JSON API, string operators in Cypher. A full-text case also shows the same query in Cypher, with <code>search.match</code> and the other search functions of 0.13. CI checks every case on every pull request, against answers computed by OpenSearch itself, in both forms.</p>
     </div>
     <div class="panel bench reveal">
       <div class="qlist" role="tablist" aria-label="Use cases" id="qlist"></div>
@@ -212,10 +212,6 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
       <p class="lead">Planned, not available yet. The IDs refer to the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md">roadmap</a>.</p>
     </div>
     <div class="soon">
-      <div class="card reveal"><span class="pill warn">F34.2</span><h3>Full-text search in Cypher</h3><p>The four full-text filters as Cypher predicates, at any position of a pattern. Designed in <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F34_SEARCH_IN_CYPHER.md">F34_SEARCH_IN_CYPHER.md</a>.</p>
-<pre class="code nowrap">MATCH (g:Guild)&lt;-[:MemberOf]-(p:Person)
-WHERE search.match(g.description, 'tenetur')
-RETURN g, p</pre></div>
       <div class="card reveal"><span class="pill c4">F34.4 · F17</span><h3>Order by relevance</h3><p>Order rows by how well the text matched, as OpenSearch scores it, for example the members of the guilds that match best.</p>
 <pre class="code nowrap">… ORDER BY search.score(g) DESC</pre></div>
       <div class="card reveal"><span class="pill c4">F16</span><h3>Similar meaning, then expand</h3><p>Semantic search: find entities whose embedding is close to a query vector with OpenSearch k-NN, then follow their relationships (the retrieval step of GraphRAG).</p>

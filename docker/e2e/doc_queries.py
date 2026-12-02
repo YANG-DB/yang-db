@@ -150,6 +150,19 @@ def expectations(os_url):
                 for p2 in owner_of[d2]:
                     qg_p |= {p1, p2}; qg_d |= {d1, d2}
     exp["QG"] = {"ents": {"Person": len(qg_p), "Dragon": len(qg_d)}}
+    # full-text search and NOT in Cypher (F34.2, Q31, Q33): the expected ids come from OpenSearch's own queries
+    def os_ids(index, query):
+        r = http("POST", f"{os_url}/{index}/_search?size=10000&_source=false", {"query": query})
+        return {h["_id"] for h in r["hits"]["hits"]}
+    tenetur = os_ids("guild", {"match": {"description": "tenetur"}})
+    t_members = {e[1] for e in E["MemberOf"] if e[3] in tenetur and exists("Person", e[1])}
+    t_owners = {p for p in t_members if own_pd[p]}
+    exp["T1"] = {"ents": {"Guild": len(tenetur)}}
+    exp["T2"] = {"ents": {"Guild": len({e[3] for e in E["MemberOf"] if e[3] in tenetur and e[1] in t_owners}),
+                          "Person": len(t_owners), "Dragon": len(set().union(*[own_pd[p] for p in t_owners]))}}
+    fuzzy = {p for p in os_ids("person", {"fuzzy": {"name": "showalter"}}) if own_pd[p]}
+    exp["T3"] = {"ents": {"Person": len(fuzzy), "Dragon": len(set().union(*[own_pd[p] for p in fuzzy]))}}
+    exp["T4"] = {"ents": {"Dragon": len(os_ids("dragon", {"bool": {"must_not": {"wildcard": {"name.keyword": {"value": "*rax*"}}}}}))}}
     # GraphQL examples
     exp["GQ1"] = {"ents": {"Dragon": len(ent["Dragon"])}, "rels": 0}
     exp["GQ2"] = {"ents": {"Dragon": sum(1 for d in ent["Dragon"].values() if d.get("color") == "BLACK")}, "rels": 0}
@@ -1072,6 +1085,53 @@ def text_filter_check(fuse, os_url):
         owners_ = {p for p, _ in o}
         return {"Guild": {g for g, p in m if p in owners_}, "Person": owners_, "Dragon": {d for _, d in o}}
 
+    # F34.2: the full-text predicates in Cypher, each against the same OpenSearch query as its V1 operator
+    def match(field, q): return {"match": {field: q}}
+    def phrase(field, q): return {"match_phrase": {field: q}}
+    def qs(field, q): return {"query_string": {"query": q, "default_field": field}}
+    tenetur = text("guild", match("description", "tenetur"))
+    owned_word = owned_name.split()[0]
+    word_dragons = text("dragon", match("name", owned_word)) & {d for _, d in all_own}
+
+    def guild_members(guilds):
+        m = hop("memberof", guilds, "Guild", "Person", a="entityB", b="entityA")
+        return {"Guild": {g for g, _ in m}, "Person": {p for _, p in m}}
+    cases += [
+        ("Cypher search.match", lambda: cypher("MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g"),
+         {"Guild": tenetur}, []),
+        ("Cypher search.match, two words (either)",
+         lambda: cypher("MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') RETURN g"),
+         {"Guild": text("guild", match("description", "tenetur modi"))}, []),
+        ("Cypher search.match_phrase",
+         lambda: cypher("MATCH (g:Guild) WHERE search.match_phrase(g.description, 'tenetur velit') RETURN g"),
+         {"Guild": text("guild", phrase("description", "tenetur velit"))}, []),
+        ("Cypher search.query_string",
+         lambda: cypher("MATCH (g:Guild) WHERE search.query_string(g.description, 'tenetur AND NOT modi') RETURN g"),
+         {"Guild": text("guild", qs("description", "tenetur AND NOT modi"))}, []),
+        ("Cypher search.fuzzy", lambda: cypher("MATCH (g:Guild) WHERE search.fuzzy(g.description, 'teneter') RETURN g"),
+         {"Guild": text("guild", {"fuzzy": {"description": "teneter"}})}, []),
+        ("Cypher NOT search.match",
+         lambda: cypher("MATCH (g:Guild) WHERE NOT search.match(g.description, 'tenetur') RETURN g"),
+         {"Guild": text("guild", nope(match("description", "tenetur")))}, []),
+        ("Cypher NOT search.match_phrase",
+         lambda: cypher("MATCH (g:Guild) WHERE NOT search.match_phrase(g.description, 'tenetur velit') RETURN g"),
+         {"Guild": text("guild", nope(phrase("description", "tenetur velit")))}, []),
+        ("Cypher NOT search.query_string",
+         lambda: cypher("MATCH (g:Guild) WHERE NOT search.query_string(g.description, 'tenetur OR modi') RETURN g"),
+         {"Guild": text("guild", nope(qs("description", "tenetur OR modi")))}, []),
+        ("Cypher search.match OR search.match_phrase",
+         lambda: cypher("MATCH (g:Guild) WHERE search.match(g.description, 'modi') OR search.match_phrase(g.description, 'tenetur velit') RETURN g"),
+         {"Guild": text("guild", match("description", "modi")) | text("guild", phrase("description", "tenetur velit"))}, []),
+        ("Cypher search.match on the start of a hop",
+         lambda: cypher("MATCH (g:Guild)<-[m:MemberOf]-(p:Person) WHERE search.match(g.description, 'tenetur') RETURN *"),
+         guild_members(tenetur), []),
+        ("Cypher search.match on the target of a hop",
+         lambda: cypher(f"MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE search.match(d.name, '{owned_word}') RETURN *"),
+         {"Person": {p for p, d in all_own if d in word_dragons}, "Dragon": word_dragons}, []),
+        ("Cypher search.match on the far end of two hops",
+         lambda: cypher("MATCH (d:Dragon)<-[o:Own]-(p:Person)-[m:MemberOf]->(g:Guild) WHERE search.match(g.description, 'tenetur') RETURN *"),
+         members_owners(tenetur), []),
+    ]
     g_match = text("guild", {"match": {"description": "tenetur"}})
     g_members = hop("memberof", g_match, "Guild", "Person", a="entityB", b="entityA")
     showalter = text("person", {"fuzzy": {"name": "showalter"}})
@@ -1101,12 +1161,16 @@ def text_filter_check(fuse, os_url):
             continue
         call = (lambda v=q["v1"]: v1_query(v)) if q.get("v1") else (lambda c=q["cypher"]: cypher(c))
         cases.append((f"search page {q['id']}: {q['title']}", call, page_truth[q["id"]], []))
+        if q.get("later"):   # the same case in Cypher (search.* from 0.13), shown on the page next to the V1 form
+            cases.append((f"search page {q['id']} in Cypher", lambda c=q["later"]: cypher(c), page_truth[q["id"]], []))
 
     failed = 0
     # Q33: a condition the translator can't express fails the query, instead of being dropped
     for q in ("MATCH (d:Dragon) WHERE NOT d.name =~ 'Ted.*' RETURN d",
               "MATCH (d:Dragon) WHERE text.match(d.name, 'rax') RETURN d",
-              "MATCH (d:Dragon) WHERE NOT d:Dragon RETURN d"):
+              "MATCH (d:Dragon) WHERE NOT d:Dragon RETURN d",
+              "MATCH (d:Dragon) WHERE search.matches(d.name, 'rax') RETURN d",
+              "MATCH (d:Dragon) WHERE search.fuzzy(d.name, 'rax', {fuzziness: 1}) RETURN d"):
         got = cypher(q)
         ok = "is not supported" in str(got.get("error"))
         failed += not ok

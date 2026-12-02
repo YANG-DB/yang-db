@@ -124,6 +124,10 @@ public enum ConstraintOp {
 
     @JsonProperty("not match")
     notMatch,
+    @JsonProperty("not match_phrase")
+    notMatchPhrase,
+    @JsonProperty("not query_string")
+    notQueryString,
 
     @JsonProperty("fuzzy eq")
     fuzzyEq,
@@ -151,7 +155,7 @@ public enum ConstraintOp {
         noValueOps = Stream.of(empty,notEmpty).toJavaSet();
 
         singleValueOps = Stream.of(eq, ne, gt, ge, lt, le, contains, startsWith, notContains, notStartsWith, notEndsWith,
-                fuzzyEq, fuzzyNe, match, match_phrase, notMatch, empty, notEmpty, query_string).toJavaSet();
+                fuzzyEq, fuzzyNe, match, match_phrase, notMatch, notMatchPhrase, empty, notEmpty, query_string, notQueryString).toJavaSet();
 
         multiValueOps = Stream.of(inRange, notInRange, inSet, notInSet, likeAny).toJavaSet();
 

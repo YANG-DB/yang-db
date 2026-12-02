@@ -37,6 +37,10 @@ public class ConversionUtilTextTest {
         assertConverts(ConstraintOp.notMatch, "tenetur", Text.TextPredicate.UNMATCH, "tenetur");
         assertConverts(ConstraintOp.fuzzyEq, "teneter", Text.TextPredicate.FUZZY, "teneter");
         assertConverts(ConstraintOp.fuzzyNe, "teneter", Text.TextPredicate.UNFUZZY, "teneter");
+        assertConverts(ConstraintOp.query_string, "tenetur AND modi", Text.TextPredicate.QUERY_STRING, "tenetur AND modi");
+        // F34.2: the negations Cypher's NOT search.match_phrase / NOT search.query_string need
+        assertConverts(ConstraintOp.notMatchPhrase, "tenetur velit", Text.TextPredicate.UNMATCH_PHRASE, "tenetur velit");
+        assertConverts(ConstraintOp.notQueryString, "tenetur AND modi", Text.TextPredicate.UN_QUERY_STRING, "tenetur AND modi");
     }
 
     @Test
