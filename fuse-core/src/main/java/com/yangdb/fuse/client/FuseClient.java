@@ -39,17 +39,11 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
 
-import static io.restassured.RestAssured.given;
-
 public interface FuseClient {
     //region Protected Methods
 
     static String postRequest(String url, Object body) throws IOException {
-      return given().contentType("application/json")
-                .body(body)
-                .post(url)
-                .thenReturn()
-                .asString();
+        return FuseHttp.post(url, body);
     }
 
     static String getRequest(String url) {
@@ -57,10 +51,7 @@ public interface FuseClient {
     }
 
     static String getRequest(String url, String contentType) {
-        return given().contentType(contentType)
-                .get(url)
-                .thenReturn()
-                .asString();
+        return FuseHttp.get(url, contentType);
     }
 
     static <T> T unwrapDouble(String response) throws IOException {

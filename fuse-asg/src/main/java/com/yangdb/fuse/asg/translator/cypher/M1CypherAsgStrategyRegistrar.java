@@ -26,7 +26,6 @@ import com.yangdb.fuse.asg.translator.cypher.strategies.*;
 import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.*;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.dispatcher.ontology.OntologyTransformerProvider;
-import org.codehaus.groovy.ast.expr.VariableExpression;
 
 import java.util.ArrayList;
 import java.util.Arrays;
