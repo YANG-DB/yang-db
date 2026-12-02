@@ -341,6 +341,21 @@ Follow-ups (open):
       `newStructure`, and the `feature/*` branches. Recent release branches (`release/0.8.x`, `release/0.9.x`,
       `release-0.9.1`) stay
 
+## Release plan (set 2026-12-02)
+Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
+and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
+the same plan. Main is `0.14.0-SNAPSHOT`.
+
+| Release | Theme | Items |
+|---|---|---|
+| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (order rows by text score), 7.11 / Q15 (Cypher `RETURN` returns only what's listed), F22.3 progress while a large result set is saved |
+| **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`) |
+| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads) |
+| **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
+| **later** | Bigger bets | F4 Gremlin, F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
+
+When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
+
 ## Release 0.13.0 ✅ (**[v0.13.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.13.0)**, 2026-12-01)
 - [x] Branch `release/0.13.x` from main; poms at `0.13.0`; notes in [docs/releases/v0.13.0.md](../releases/v0.13.0.md);
       the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.13.0` and `latest`.
@@ -363,7 +378,7 @@ Follow-ups (open):
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F34` (and `S1`–`S2` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F34` (and `S1`–`S6` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -820,7 +835,55 @@ in any Dashboards, including Amazon OpenSearch Service.
       - **Why it matters:** the index format is the one Data Prepper writes, so a demo that works on the sample works
         on users' real trace data.
       - **Path depth:** deep call chains need variable-length paths (F2).
-- **Reviewed and set aside:**
+
+**More showcase datasets** (proposed 2026-12-02, planned for **0.17.0**, see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
+synthetic social graph. These add well-known public data from other domains, each chosen for a kind of graph question
+the existing examples don't ask. Each one follows the S1/S2 pattern: a loader under `examples/<name>/`, 5–10 queries in
+e2e, an interactive page under `docs/examples/<name>/`, and queries that use paths, patterns, `NOT` and `search.*`.
+- [ ] S3 **IMDb** (entertainment; the [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/),
+      ~10M titles, ~15M people). The model is `(Person)-[ActedIn {character, order}]->(Title)`,
+      `(Person)-[Directed|Wrote|Produced]->(Title)`, `(Episode)-[EpisodeOf {season, number}]->(Series)` and
+      `(Title)-[HasGenre]->(Genre)`.
+      - **Queries it shows off:** degrees of separation between two actors (the Kevin Bacon game, needs F2), co-star
+        networks, actor–director pairs that recur, actors who never worked with a given director (`NOT`), text search
+        on titles and character names inside a pattern.
+      - **Licence:** personal and non-commercial use, no redistribution. The loader downloads the TSVs itself; the repo
+        ships no IMDb data, and e2e uses a small generated fixture with the same shape.
+      - **Size:** load a subset by default (titles with more than N votes, roughly 50k titles and their people); the
+        full set is an opt-in stress test. Popular actors with thousands of edges test fan-out *(medium)*
+- [ ] S4 **LDBC Social Network Benchmark** (benchmark; [LDBC SNB](https://ldbcouncil.org/benchmarks/snb/)). The graph
+      counterpart of TPC-H: a data generator with scale factors (SF0.1, SF1, SF10…) and a published set of queries
+      (Interactive and BI workloads). Persons, forums, posts, comments, tags, places and organisations.
+      - **Why it matters:** numbers that can be compared with other graph databases, and data that grows on demand.
+        It is what would make [docs/benchmark.md](../benchmark.md) credible outside the project.
+      - **Scope:** start with the Interactive "short reads" (IS1–IS7) and a few complex reads that fit today's
+        language; record which queries need F2 (variable-length paths) or aggregates, and track them as gaps.
+      - **Overlap:** a social graph like Dragons; the reason to add it is the benchmark, not the domain *(medium–large)*
+- [ ] S5 **Financial transactions / fraud** (finance; [LDBC FinBench](https://ldbcouncil.org/benchmarks/finbench/), or
+      [PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1) as a smaller start). The model is
+      `(Account)-[Transfer {amount, ts}]->(Account)`, `(Person|Company)-[Owns]->(Account)`, `(Loan)-[DepositTo]->(Account)`,
+      `(Medium)-[SignIn]->(Account)`.
+      - **Queries it shows off:** money that goes round in a cycle, multi-hop transfer chains inside a time window,
+        accounts that share a device or a guarantor, fan-in/fan-out of transfers. This is where graph queries beat SQL
+        most clearly.
+      - **Why it fits OpenSearch:** transaction logs already live in OpenSearch for many users, so a mapping onto an
+        event index (like S1 and S2) is the realistic case *(medium)*
+- [ ] S6 **ICIJ Offshore Leaks** (investigation; [Offshore Leaks Database](https://offshoreleaks.icij.org/pages/database),
+      ODbL licence, ~800k entities). The model is `(Officer)-[OfficerOf]->(Entity)`, `(Intermediary)-[IntermediaryOf]->(Entity)`,
+      `(Entity|Officer)-[RegisteredAddress]->(Address)`, and `SameAs` links between records.
+      - **Queries it shows off:** "how are these two companies connected?", officers shared across jurisdictions, entities
+        registered at the same address, fuzzy name search (`search.fuzzy`) as the starting point of a path.
+      - **Licence:** ODbL needs attribution, and the data names real people; the page says where it comes from and
+        avoids featuring private individuals in its examples *(medium)*
+- **Order within 0.17.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
+  whose queries that need aggregates (F18) are recorded as gaps.
+- **Reviewed and set aside (2026-12-02):**
+  - **NYC Taxi trips:** a fact table rather than a graph: ~265 zones as nodes and hundreds of millions of trips as
+    edges between them, the same origin–destination shape as S1. Useful only as an edge-volume stress test for the
+    benchmark suite.
+  - **TPC-H / TPC-DS:** relational star schemas built for aggregates and joins, not traversals; S4 gives the same
+    "standard benchmark with a scalable generator" with queries meant for graphs.
+- **Reviewed and set aside (2026-11-28):**
   - **eCommerce:** only 46 customers, and the products sit in an array inside each order.
   - **Web logs:** randomly generated, so any pattern a query finds is noise.
   - **Jaeger:** 379 spans; a smaller copy of S2.
@@ -840,7 +903,8 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
   PR ([the checklist](../deploy/aws.md#keeping-this-guide-current)).
 
 **Suggested order:** F1, F3 and F15 (small, unblock real users); then F2 and F16 (the clearest positioning: graph and
-vector search over the OpenSearch data you already have); then F4; then the write path (F6–F10).
+vector search over the OpenSearch data you already have); then F4; then the write path (F6–F10). The target release
+for each is in the [release plan](#release-plan-set-2026-12-02).
 
 Sources: [JanusGraph changelog](https://docs.janusgraph.org/changelog),
 [JanusGraph Elasticsearch/OpenSearch index backend](https://docs.janusgraph.org/index-backend/elasticsearch/).

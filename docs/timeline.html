@@ -200,7 +200,7 @@ footer nav{display:flex;gap:16px}
   <div class="wrap">
     <div class="eyebrow">Release timeline</div>
     <h1>From OpenSearch 1.3 to <span class="grad">search inside graph queries</span>.</h1>
-    <p class="lead">Every release since the 2026 revival, newest first, with what each one added. Each feature links to
+    <p class="lead">Every release since the 2026 revival, newest first, with what each one added, and the releases planned next. Each feature links to
       its docs, and to an interactive example where there is one. For which release fits your cluster, see
       <a href="releases.html">releases and compatibility</a>.</p>
     <div class="stats" id="stats"></div>
@@ -433,19 +433,65 @@ var RELEASES = [
   ]}
 ];
 
-var NEXT = {v:"Next", title:"On the roadmap", line:3,
+/* Planned releases, from the release plan in ROADMAP.md: furthest first, so the page reads newest first. */
+var RP = G+"docs/revival/ROADMAP.md#release-plan-set-2026-12-02";
+var PLANNED = [
+ {v:"Later", title:"Bigger bets", line:3, closed:true,
   f:[
-   {c:"search", id:"F34.3", t:"A search + graph tutorial", d:"And search on the traces example: span names and attributes.",
-    l:[["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]], x:[["Search + graph example","examples/search/index.html"]]},
    {c:"query", id:"F4", t:"Gremlin", d:"A parser spike is done; REST first, then the Gremlin Server protocol.",
     l:[["Design", G+"docs/revival/F4_GREMLIN.md"]]},
+   {c:"data", id:"F22.4", t:"Graph queries over saved results", d:"Query a saved result set as a graph of its own.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"F13", t:"Graph exploration in OpenSearch Dashboards", d:"A graph-view plugin that calls the YANG-DB API.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"F12", t:"A Python SDK", d:"Generated from the OpenAPI spec.",
+    l:[["Roadmap", RP]]},
+   {c:"data", id:"F6–F9", t:"Writing to the graph", d:"Cypher CREATE / MERGE / SET / DELETE, schema rules checked on write, index lifecycle and TTL.",
+    l:[["Roadmap", RP]]}
+  ]},
+ {v:"0.17.0", title:"Showcase datasets", line:3, closed:true,
+  f:[
+   {c:"tooling", id:"S3", t:"IMDb as a graph", d:"People, titles and roles: degrees of separation between two actors, co-star networks, recurring actor–director pairs.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"S4", t:"LDBC Social Network Benchmark", d:"The standard graph benchmark, with data generated at any scale and its published queries.",
+    l:[["Roadmap", RP],["Benchmark", G+"docs/benchmark.md"]]},
+   {c:"tooling", id:"S5", t:"Financial transfers and fraud", d:"Money that goes round in a cycle, transfer chains inside a time window, accounts that share a device.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"S6", t:"ICIJ Offshore Leaks", d:"An investigation graph: how two companies connect, officers across jurisdictions, fuzzy name search as a starting point.",
+    l:[["Roadmap", RP]]}
+  ]},
+ {v:"0.16.0", title:"Production readiness", line:3, closed:true,
+  f:[
    {c:"platform", id:"F1", t:"Authentication, SigV4 and basic auth to OpenSearch", d:"Until then, use a signing proxy on Amazon OpenSearch Service.",
     l:[["AWS guide", G+"docs/deploy/aws.md"]]},
+   {c:"platform", id:"AWS", t:"The AWS blueprint tested on a real domain", d:"On OpenSearch 3.x and 2.19, with the resulting permission list in the guide.",
+    l:[["AWS guide", G+"docs/deploy/aws.md"]]},
+   {c:"platform", id:"F15", t:"A metrics endpoint", d:"Query latency, OpenSearch calls and open cursors, for Prometheus.",
+    l:[["Roadmap", RP]]},
+   {c:"data", id:"F10", t:"Large loads in pieces", d:"Big CSV files sent in chunks with backpressure, not one bulk request.",
+    l:[["Roadmap", RP]]},
+   {c:"speed", id:"R10", t:"OR branches in parallel", d:"The branches of an OR query run at the same time, on virtual threads.",
+    l:[["Roadmap", RP]]}
+  ]},
+ {v:"0.15.0", title:"Paths", line:3, closed:true,
+  f:[
    {c:"query", id:"F2", t:"Variable-length paths and shortestPath()", d:"Cypher -[*1..5]-> run as a bounded breadth-first search.",
-    l:[["Roadmap", G+"docs/revival/ROADMAP.md"]]},
-   {c:"data", id:"F22.4", t:"Graph queries over saved results", d:"Query a saved result set as a graph of its own.",
-    l:[["Roadmap", G+"docs/revival/ROADMAP.md"]]}
-  ]};
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"F3", t:"Per-query profiling", d:"?profile=true returns, per step, the searches, hits, time and the planner's estimate.",
+    l:[["Roadmap", RP]]}
+  ]},
+ {v:"0.14.0", title:"Search everywhere, leaner results", line:3,
+  f:[
+   {c:"search", id:"F34.3", t:"A search + graph tutorial", d:"And search on the traces example: span names and attributes.",
+    l:[["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]], x:[["Search + graph example","examples/search/index.html"],["Traces example","examples/otel/index.html"]]},
+   {c:"search", id:"F34.4", t:"Rows ordered by text score", d:"Keep OpenSearch's relevance score from a text match and order the results by it.",
+    l:[["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]]},
+   {c:"query", id:"Q15", t:"Cypher RETURN returns only what's listed", d:"RETURN d.name fetches and returns that property, not every field of every element in the path.",
+    l:[["Roadmap", RP]]},
+   {c:"data", id:"F22.3", t:"Progress while results are saved", d:"Report how far a large result set has got while it is being saved.",
+    l:[["Long-running queries", G+"docs/tutorial/sample/dragons/long-running-queries.md"]]}
+  ]}
+];
 
 /* ---------- render ---------- */
 var ICON_EXT = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 2H2v8h8V7.5M7 2h3v3M10 2 5.5 6.5"/></svg>';
@@ -470,17 +516,17 @@ function catbar(fs){
     .map(function(k){ return '<span style="flex:'+n[k]+';--c:var('+CATS[k].v+')" title="'+CATS[k].label+': '+n[k]+'"></span>'; }).join("");
 }
 function relHTML(r, next){
-  var id = next ? "next" : slug(r.v);
-  var pills = next ? '<span class="pill">planned, not in a release yet</span>'
+  var id = next ? "plan-" + r.v.toLowerCase().replace(/\./g, "-") : slug(r.v);
+  var pills = next ? '<span class="pill">planned</span>'
     : '<span class="pill os">'+esc(r.os)+'</span><span class="pill">'+esc(r.java)+'</span>'
       + (r.latest ? '<span class="pill l">latest</span>' : '') + (r.maintained ? '<span class="pill m">maintained</span>' : '');
   var head = next ? esc(r.v) : '<a href="https://github.com/YANG-DB/yang-db/releases/tag/v'+r.v+'" onclick="event.stopPropagation()">'+esc(r.v)+'</a>';
-  var foot = next ? '<span>Candidates, not commitments: the full list is in the <a href="'+G+'docs/revival/ROADMAP.md">roadmap</a>.</span>'
+  var foot = next ? '<span>A target, not a promise: items can move. The plan is in the <a href="'+RP+'">roadmap</a>.</span>'
     : '<a href="'+NOTES(r.v, r.branch)+'">Release notes</a><a href="https://github.com/YANG-DB/yang-db/releases/tag/v'+r.v+'">Download</a>'
       + (r.img ? '<code>'+esc(r.img)+'</code>' : '<span>distribution only</span>');
-  return '<div class="rel'+(r.latest?' latest':'')+(next?' next':'')+'" id="'+id+'" data-line="'+r.line+'" style="--c:var('+LINEVAR[r.line]+')">'
+  return '<div class="rel'+(r.latest?' latest':'')+(next?' next':'')+(r.closed?' closed':'')+'" id="'+id+'" data-line="'+r.line+'" style="--c:var('+LINEVAR[r.line]+')">'
     + '<span class="node" aria-hidden="true"></span><div class="card">'
-    + '<div class="card-h" tabindex="0" role="button" aria-expanded="true"><div>'
+    + '<div class="card-h" tabindex="0" role="button" aria-expanded="'+!r.closed+'"><div>'
     + '<div class="ver"><h2>'+head+'</h2>'+(r.date ? '<span class="date">'+r.date+'</span>' : '')+'</div>'
     + '<p class="tagline">'+esc(r.title)+'</p><div class="meta">'+pills+'</div></div>'
     + '<span class="tog" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg></span>'
@@ -490,7 +536,7 @@ function relHTML(r, next){
 }
 
 var tl = document.getElementById("tl");
-tl.innerHTML = relHTML(NEXT, true) + RELEASES.map(function(r){ return relHTML(r); }).join("");
+tl.innerHTML = PLANNED.map(function(r){ return relHTML(r, true); }).join("") + RELEASES.map(function(r){ return relHTML(r); }).join("");
 
 /* stats */
 var nFeat = RELEASES.reduce(function(a, r){ return a + r.f.length; }, 0);
@@ -556,7 +602,7 @@ document.getElementById("toggleAll").addEventListener("click", function(){
 /* filters */
 var active = {};
 var catsEl = document.getElementById("cats");
-var counts = {}; RELEASES.concat([NEXT]).forEach(function(r){ r.f.forEach(function(f){ counts[f.c] = (counts[f.c]||0) + 1; }); });
+var counts = {}; RELEASES.concat(PLANNED).forEach(function(r){ r.f.forEach(function(f){ counts[f.c] = (counts[f.c]||0) + 1; }); });
 catsEl.innerHTML = Object.keys(CATS).map(function(k){
   return '<button class="chip" type="button" aria-pressed="false" data-cat="'+k+'" style="--c:var('+CATS[k].v+')"><i></i>'+CATS[k].label+' <span class="n">'+counts[k]+'</span></button>';
 }).join("");
@@ -583,7 +629,7 @@ function highlight(el, term){
 function apply(){
   var term = q.value.trim().toLowerCase(), line = lineSel.value, anyCat = Object.keys(active).length, shown = 0;
   tl.querySelectorAll(".rel").forEach(function(rel){
-    var lineOk = !line || rel.dataset.line === line || rel.id === "next" && line === "3";
+    var lineOk = !line || rel.dataset.line === line || rel.id.indexOf("plan-") === 0 && line === "3";
     var vis = 0;
     rel.querySelectorAll(".f").forEach(function(f){
       var tt = f.querySelector(".tt"), dd = f.querySelector(".dd");
