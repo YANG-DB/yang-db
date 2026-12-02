@@ -449,6 +449,19 @@ var PLANNED = [
    {c:"data", id:"F6–F9", t:"Writing to the graph", d:"Cypher CREATE / MERGE / SET / DELETE, schema rules checked on write, index lifecycle and TTL.",
     l:[["Roadmap", RP]]}
   ]},
+ {v:"0.18.0", title:"GraphRAG on OpenSearch", line:3, closed:true,
+  f:[
+   {c:"query", id:"F16", t:"Vector similarity in graph patterns", d:"knn() over the embeddings already in your OpenSearch indices finds the starting nodes; the pattern expands from them.",
+    l:[["Roadmap", RP]]},
+   {c:"platform", id:"F26", t:"Traversal budgets", d:"Limits on nodes visited, edges per node and time, so a hop into a node with millions of edges fails fast.",
+    l:[["Roadmap", RP]]},
+   {c:"query", id:"F27", t:"A subgraph result format", d:"The distinct nodes and edges a query matched: a compact context for an LLM, and ready to draw.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"F28", t:"An MCP server for agents", d:"The ontology, Cypher run and explain as tools, so an agent writes queries that match your graph.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"S7", t:"Documents and entities (OpenAlex)", d:"Papers, authors, institutions and citations, with abstracts embedded: similar papers and the people around them.",
+    l:[["Roadmap", RP]]}
+  ]},
  {v:"0.17.0", title:"Showcase datasets", line:3, closed:true,
   f:[
    {c:"tooling", id:"S3", t:"IMDb as a graph", d:"People, titles and roles: degrees of separation between two actors, co-star networks, recurring actor–director pairs.",

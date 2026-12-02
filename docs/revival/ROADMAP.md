@@ -361,6 +361,7 @@ the same plan. Main is `0.14.0-SNAPSHOT`.
 | **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`) |
 | **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
+| **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
 | **later** | Bigger bets | F4 Gremlin, F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
@@ -387,7 +388,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 
 ## Phase 9 — Future ideas (from a comparison with JanusGraph, 2026-11-28)
 Candidates for versions after the revival, not commitments: each needs the maintainer's go-ahead and a design note
-before work starts. IDs `F1`–`F35` (and `S1`–`S6` for the showcase datasets) are for referring to them.
+before work starts. IDs `F1`–`F35` (and `S1`–`S7` for the showcase datasets) are for referring to them.
 
 **How the two differ.** JanusGraph can't run on OpenSearch alone: it keeps the graph in a separate store (Cassandra,
 ScyllaDB, HBase, BerkeleyDB) and uses OpenSearch only as an optional *mixed index* for full-text, geo and range
@@ -902,6 +903,16 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         registered at the same address, fuzzy name search (`search.fuzzy`) as the starting point of a path.
       - **Licence:** ODbL needs attribution, and the data names real people; the page says where it comes from and
         avoids featuring private individuals in its examples *(medium)*
+- [ ] S7 **Documents and entities for GraphRAG** (0.18.0; [OpenAlex](https://openalex.org), CC0): a topic-sized subset of
+      papers with their abstracts, authors, institutions, topics and citations. Abstracts are embedded with an open model
+      into a `knn_vector` field of the same index.
+      - **Queries it shows off:** "papers similar to this question, and the authors and institutions two hops from them",
+        hybrid keyword + vector starting points (F34 + F16), the subgraph returned as an LLM's context (F27), and the same
+        questions asked by an agent through the MCP server (F28).
+      - **Why not S6:** the Offshore Leaks database holds entities and links but not the leaked documents' text, so it
+        has nothing to embed.
+      - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
+        freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
 - **Order within 0.17.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
   whose queries that need aggregates (F18) are recorded as gaps.
 - **Reviewed and set aside (2026-12-02):**
