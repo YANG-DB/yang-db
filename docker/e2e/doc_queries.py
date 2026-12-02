@@ -1041,6 +1041,51 @@ def text_filter_check(fuse, os_url):
         ("V1 not starts with", lambda: v1("Dragon", "name", "not starts with", "Ted"),
          {"Dragon": ids("dragon", nope({"prefix": {"name.keyword": "Ted"}}))}, []),
     ]
+    # the search page's use cases (docs/examples/search/data.js), each against its own OpenSearch answer
+    def v1_query(q):
+        try:
+            raw = http("POST", f"{fuse}/query/v1/run?pageSize=100000", q)
+        except urllib.error.HTTPError as e:
+            return {"error": f"HTTP {e.code}"}
+        return {"error": error_of(raw), "ents": answer(raw)}
+
+    def members_owners(guilds):
+        """guild -> members -> dragons they own: {type: ids} of the full two-hop pattern"""
+        m = hop("memberof", guilds, "Guild", "Person", a="entityB", b="entityA")
+        o = hop("own", {p for _, p in m}, "Person", "Dragon")
+        owners_ = {p for p, _ in o}
+        return {"Guild": {g for g, p in m if p in owners_}, "Person": owners_, "Dragon": {d for _, d in o}}
+
+    g_match = text("guild", {"match": {"description": "tenetur"}})
+    g_members = hop("memberof", g_match, "Guild", "Person", a="entityB", b="entityA")
+    showalter = text("person", {"fuzzy": {"name": "showalter"}})
+    showalter_own = hop("own", showalter, "Person", "Dragon")
+    page_truth = {
+        "S1": {"Guild": g_match},
+        "S2": {"Guild": text("guild", {"match": {"description": "tenetur modi"}})},
+        "S3": {"Guild": text("guild", {"match_phrase": {"description": "tenetur velit"}})},
+        "S4": {"Guild": text("guild", {"query_string": {"query": "tenetur AND NOT modi", "default_field": "description"}})},
+        "S5": {"Person": showalter},
+        "S6": {"Guild": text("guild", nope({"match": {"description": "tenetur"}}))},
+        "S7": {"Dragon": rax}, "S8": {"Dragon": ted}, "S9": {"Dragon": thrax}, "S10": {"Dragon": two_words},
+        "S11": {"Guild": {g for g, _ in g_members}, "Person": {p for _, p in g_members}},
+        "S12": members_owners(g_match),
+        "S13": members_owners(text("guild", {"match_phrase": {"description": "tenetur velit"}})),
+        "S14": {"Person": {p for p, _ in showalter_own}, "Dragon": {d for _, d in showalter_own}},
+        "S15": {"Person": {p for p, d in all_own if d in rax}, "Dragon": {d for _, d in all_own if d in rax}},
+        "S16": {"Person": {p for p, d in n_own if d in rax}, "Dragon": n_dragons & rax},
+        "S17": far,
+    }
+    page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "search", "data.js")
+    text_ = open(page).read()
+    page_cases = json.loads(text_[text_.index("window.EXAMPLE = ") + len("window.EXAMPLE = "):text_.rindex(";")])["queries"]
+    for q in page_cases:
+        if q["id"] not in page_truth:
+            cases.append((f"search page {q['id']}: no expected answer in doc_queries.py", lambda: {"error": "add it to page_truth"}, {}, []))
+            continue
+        call = (lambda v=q["v1"]: v1_query(v)) if q.get("v1") else (lambda c=q["cypher"]: cypher(c))
+        cases.append((f"search page {q['id']}: {q['title']}", call, page_truth[q["id"]], []))
+
     failed = 0
     for label, call, want, open_issues in cases:
         got = call()

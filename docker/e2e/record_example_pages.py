@@ -3,12 +3,14 @@
 their results into docs/examples/<page>/recorded.js, which the pages show to visitors who have no engine.
 
 For each page it reads data.js and:
-  - runs every query and keeps the first --page-size rows; a query that fails or returns nothing fails the script;
+  - runs every query (Cypher, or V1 JSON through POST /query/v1/run) and keeps the first --page-size rows; a query
+    that fails or returns nothing fails the script;
   - projects the walkthrough's query (cursorType=projection), then records the aggregate call for every tag, for
     every field of each tag, and the first three pages of saved rows. When the aggregate call fails (another
     ontology's saved results on an engine before 0.13, ROADMAP F22.3), it computes the same numbers from the saved rows, as the page does,
     and marks them as computed;
   - deletes the saved rows it created.
+A page without a projection walkthrough (data.js has no "projection", e.g. the search page) records its queries only.
 
 A page with several layouts (data.js "layouts", e.g. Flights reshaped and in place) is recorded once per layout,
 into each layout's own file. The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons), examples/flights/load_flights.py (and --in-place) and
@@ -124,7 +126,7 @@ def record(page, fuse, os_url, page_size, label, layout=None):
     for q in X["queries"]:
         t0 = time.time()
         try:
-            _, data = run(fuse, ont, q["cypher"], pageSize=page_size)
+            _, data = run_v1(fuse, q["v1"], pageSize=page_size) if q.get("v1") else run(fuse, ont, q["cypher"], pageSize=page_size)
             rows = data.get("assignments") or []
             ms = round((time.time() - t0) * 1000)
             ok = bool(rows)
@@ -135,6 +137,9 @@ def record(page, fuse, os_url, page_size, label, layout=None):
             print(f"  FAIL  {q['id']:4} {type(e).__name__}: {str(e)[:200]}")
         failed += not ok
 
+    out = {"recordedWith": label, "recordedAt": datetime.date.today().isoformat(), "runs": runs}
+    if not X.get("projection"):
+        return failed + write_recorded(page, layout, out)
     pq = next(q for q in X["queries"] if q["id"] == X["projection"]["query"])
     print(f"  projection of {pq['id']}: {pq['cypher']}")
     qid, _ = run(fuse, ont, pq["cypher"], cursorType="projection")
@@ -184,16 +189,19 @@ def record(page, fuse, os_url, page_size, label, layout=None):
     if os_url:   # leave no saved rows behind
         http("POST", f"{os_url}/projection*/_delete_by_query?refresh=true", {"query": {"term": {"queryId": qid}}})
 
-    out = {"recordedWith": label, "recordedAt": datetime.date.today().isoformat(), "runs": runs,
-           "projection": {"id": pq["id"], "cypher": pq["cypher"], "queryId": qid, "total": total, "computed": computed,
-                          "aggregate": aggregate, "pages": pages}}
+    out["projection"] = {"id": pq["id"], "cypher": pq["cypher"], "queryId": qid, "total": total, "computed": computed,
+                         "aggregate": aggregate, "pages": pages}
+    return failed + write_recorded(page, layout, out)
+
+
+def write_recorded(page, layout, out):
     path = os.path.join(EXAMPLES, page, layout.get("recorded") or "recorded.js")
     with open(path, "w") as f:
         f.write("/* Responses recorded from a real engine by docker/e2e/record_example_pages.py, shown by the page when no engine is\n"
                 "   connected. Regenerate it after changing the page's queries. */\n")
         f.write("window.RECORDED = " + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")
     print(f"  wrote {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KB)")
-    return failed
+    return 0
 
 
 # the "Map your indices" page's samples: what a visitor without an engine can try
@@ -219,6 +227,17 @@ MAP_SAMPLES = [
      "blurb": "Data YANG-DB loaded in its own layout: entity and relationship indices, time partitions.",
      "load": "python3 docker/e2e/load_tutorial.py"},
 ]
+
+
+def run_v1(fuse, query, **params):
+    body = http("POST", f"{fuse}/query/v1/run?" + urllib.parse.urlencode(params), query)
+    d = body["data"]
+    if d.get("errorDescription") or d.get("error"):
+        raise RuntimeError(d.get("errorDescription") or d["error"])
+    cursor = d["cursorResourceInfos"][0]
+    if cursor.get("error"):
+        raise RuntimeError(cursor["error"])
+    return d["resourceId"], cursor["pageResourceInfos"][0]["data"]
 
 
 def first_queries(ontology):
@@ -291,7 +310,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
-    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "map"])
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "search", "map"])
     p.add_argument("--map-samples", nargs="*", help="map page: only these samples (default: all)")
     p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
     a = p.parse_args(argv)
