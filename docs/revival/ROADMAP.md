@@ -756,7 +756,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             e2e text-filter cases pass. *(medium)*
       - [ ] F34.2 Full-text predicates in Cypher, mapped to the V1 operators: proposed as `search.match`,
             `search.match_phrase`, `search.query_string`, `search.fuzzy` (the OpenSearch query names), with `NOT`;
-            design note [F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md) (2026-12-01, for review) *(medium)*
+            design note [F34_SEARCH_IN_CYPHER.md](F34_SEARCH_IN_CYPHER.md) (agreed 2026-12-01) *(medium)*
             - [ ] F34.2a Fix Q33 first: Cypher drops every `NOT` and any `WHERE` condition it doesn't recognise,
                   without an error *(small–medium)*
             - [ ] F34.2b The predicates, and `not match_phrase` / `not query_string` operators *(medium)*
