@@ -5,7 +5,7 @@ Living plan for bringing YANG-DB back to a maintained, promotable state. Update 
 [docs/index.html#roadmap](../index.html)) in the same PR: tick what it finished, move items between Done / Next /
 Ideas, and add what it found.
 Bugs referenced by ID (e.g. `L1`, `Q2`) are described in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-Live progress and blockers of the running work: [STATUS.md](STATUS.md). Resume points per agent: [agents/](agents/README.md).
+Choices still to make: [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). Live progress and blockers of the running work: [STATUS.md](STATUS.md). Resume points per agent: [agents/](agents/README.md).
 
 ## Goals
 1. Simpler to test-drive
