@@ -235,15 +235,30 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 **Done (7.11a):** refused with "Unsupported Cypher clause" naming the clause; `UNION` too. Unit
 `CypherReturnTranslatorTest`, e2e refusals of a second `MATCH` and `WITH`.
 
+### Q37 — QG returns bound pairs its relationship doesn't join, and far fewer rows than it matches · **open**
+Found by 7.13 (2026-12-04, CI diagnostics). Query QG, `match (p1:Person)-[own1:Own]-(d1:Dragon),
+(d1:Dragon)-[fire:Fire]-(d2:Dragon), (d2:Dragon)<-[own2:Own]-(p2:Person) where fire.temperature > 600 return *`:
+- **Rows whose `fire` doesn't join `d1` and `d2`:** 134 of its 412 rows bind `d1` and `d2` to the same dragon while
+  their `fire` relationship joins two different dragons (e.g. `Fire:2_33_5`, ends 2 and 33, with `d1` = `d2` = 33).
+  The stored data has no Fire from a dragon to itself. The plan is
+  `Person p1 <-Own- Dragon d1 <-Fire- Dragon d2 <-Own- Person p2`.
+- **Far fewer rows than matches:** computed from the stored data, the pattern has 36,934 matches (1,953 Fire
+  relationships above 600, each way, times the owners of each end). The engine returns 412 rows. The sets of
+  persons and dragons are right (80 and 53, the doc-query check), so each one is reached, but not every combination.
+
+Not fixed: the cause is in the traversal or the planner (how comma-separated patterns that share a node, and an
+undirected relationship, are joined), not in the cursors. To investigate before changing the planner.
+
 ### Q36 — Smaller result-shape bugs found while designing 7.11 · **open**
 - **CSV:** the columns come from a HashMap (order not guaranteed) and from the first row's properties, so later rows
   can be wider or narrower than the header; `CsvTraversalCursor` discards the result of `convertProperties`. 7.11b
   **fixed the header for a return spec**: columns follow `RETURN`, every row has the same width (`RETURN *` CSV is as before).
-- **Duplicate matches:** the default (forward-paths) cursor removes duplicate rows, the `paths`, `csv` and `count`
-  cursors keep one row per raw match, so `RETURN *` on the same pattern gives different row counts (QG:
-  412 rows on the default cursor, 618 on csv, count and paths). Found by the 7.11b e2e check; not fixed.
-  The e2e check reports `count` for such a query as XFAIL: what count's numbers should be for QG is not understood
-  yet (it counts 1236 Person elements where the check expects 1030), to be settled by 7.13.
+- ~~**Duplicate matches:**~~ **fixed by 7.13 (for 0.14.0).** The cursors gave different row counts for one query
+  (QG: 412 rows on the default cursor, 618 on csv, count and paths). The 206 extra rows were not repeats: they were
+  paths that use one `Own` relationship as both `own1` and `own2`, which only the default cursor dropped (Cypher's
+  relationship uniqueness, Q24). Every cursor now applies the same rules in one place (`DistinctMatches`). The
+  count numbers the check could not explain (1236 `Person` where it expected 1030) came from the check: it counted
+  a person bound to both `p1` and `p2` once, while `count` counts each variable; the check is fixed.
 - **Graph cursor merges by id only:** an id used by two types (a Person 5 and a Dragon 5) becomes one merged entity
   in the `graph` cursor (the same for relationship ids). Suspected from the 7.11b e2e check (QG); to confirm.
 - **Graph cursor:** its tag filter compares a `Set` with a `String` (`GraphTraversalCursor`), so it never applies.

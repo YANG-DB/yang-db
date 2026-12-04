@@ -543,6 +543,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>F34.4 / F17</b> Best matches first: <code>ORDER BY search.score(g) DESC LIMIT 5</code> on a search over one node returns the top matches by relevance, in one OpenSearch search (0.14)</li>
         <li><b>Q34 / Q35</b> Cypher refuses clauses it can't run (<code>ORDER BY</code>, <code>LIMIT</code>, a second <code>MATCH</code>&hellip;) instead of ignoring them (0.14)</li>
         <li><b>Q15 / 7.11</b> Cypher <code>RETURN</code> returns only what it lists, and OpenSearch fetches only those properties: <code>RETURN d.name</code> gives the dragons' names, not the whole path; <code>RETURN *</code> keeps today's output, and the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/cypher-return.md">reference page</a> and release-note warning are written (0.14)</li>
+        <li><b>7.13</b> One row per distinct match on every cursor: <code>paths</code>, <code>csv</code>, <code>count</code> and the default cursor give the same rows for one query, across pages (QG: 412 rows everywhere, <code>csv</code> used to give 618) (0.14)</li>
         <li><b>F22.3</b> Progress of a large save: <code>GET /fuse/query/{id}/projection/progress</code> reports state, rows and pages saved while it runs, and <code>async</code> saves in the background (0.14)</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
         <li><b>CI retries Maven downloads</b> and keeps its cache after a failed run, so Maven Central refusing the runner no longer costs a manual re-run</li>
@@ -553,7 +554,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Smaller runtime</b>: Groovy 2.4, rest-assured and test libraries no longer ship in the engine jar</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
-        <li><b>0.14.0</b> Search everywhere, leaner results: one row per distinct match on every cursor (7.13), then the release (everything else is done, above)</li>
+        <li><b>0.14.0</b> Search everywhere, leaner results: the release (everything is done, above)</li>
         <li><b>0.15.0</b> Paths: variable-length paths and <code>shortestPath()</code> (F2), per-query profiling with <code>?profile=true</code> (F3)</li>
         <li><b>0.16.0</b> Production readiness: authentication and SigV4 / basic auth to OpenSearch (F1), the AWS blueprint tested on a real domain, a metrics endpoint, large loads in pieces, <code>OR</code> branches in parallel, queries and cursors that survive a restart (F35)</li>
         <li><b>0.17.0</b> Showcase datasets: IMDb, financial fraud transfers, the ICIJ Offshore Leaks, and the LDBC social-network benchmark at 1.7 billion relationships on AWS, against Amazon Neptune and Neo4j</li>
@@ -561,7 +562,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       </ul></div>
       <div class="idea reveal"><h3>Ideas</h3><ul>
         <li><b>F4</b> Gremlin: a parser spike is done; REST first, then the Gremlin Server protocol</li>
-        <li><b>Open decisions</b> One list of the choices still to make (the duplicate-matches question is decided: every cursor will return one row per distinct match, 7.13) (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/OPEN_QUESTIONS.md">OPEN_QUESTIONS.md</a>)</li>
+        <li><b>Open decisions</b> One list of the choices still to make (none open right now) (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/OPEN_QUESTIONS.md">OPEN_QUESTIONS.md</a>)</li>
         <li><b>F22.4</b> Graph queries over saved results</li>
         <li><b>F12</b> A Python SDK from the OpenAPI spec</li>
         <li><b>F13</b> Graph exploration in OpenSearch Dashboards</li>
