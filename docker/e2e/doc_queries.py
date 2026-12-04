@@ -601,11 +601,12 @@ def _page_data(r):
 
 
 def _elements(a):
-    """one assignment as {tag: (kind, id, type, props, ends)}"""
+    """one assignment as {tag: (kind, id, type, props, ends)}; an entity bound to two variables (p1 and p2 the same
+    person) is in the assignment once, with both tags: it is an element of each"""
     out = {}
     for e in a.get("entities", []):
-        tag = sorted(e.get("eTag") or [e.get("tag")])[0]
-        out[tag] = ("e", str(e.get("id") or e.get("eID")), e["eType"], _pmap(e), None)
+        for tag in e.get("eTag") or [e.get("tag")]:
+            out[tag] = ("e", str(e.get("id") or e.get("eID")), e["eType"], _pmap(e), None)
     for r in a.get("relationships", []):
         out[r["rTag"]] = ("r", str(r.get("rID") or r.get("id")), r["rType"], _pmap(r), (str(r["eID1"]), str(r["eID2"])))
     return out
@@ -661,17 +662,15 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
         if not base_rows:
             print(f"  skip  {qid} (no rows to compare)")
             continue
-        # csv and count never remove duplicate matches (KNOWN_ISSUES Q36), the default cursor does: their baseline is
-        # `return *` on the paths cursor, which keeps one row per match like they do
+        # every cursor gives one row per distinct match (7.13): the default cursor's `return *` rows are the baseline
         raw = run(fuse, q, "paths", ontology=ontology)
-        raw_data = _page_data(raw)
-        raw_rows = [_elements(a) for a in (raw_data or {}).get("assignments") or []]
+        raw_rows = [_elements(a) for a in ((_page_data(raw) or {}).get("assignments") or [])]
         star_csv = run(fuse, q, "csv", ontology=ontology)
         star_lines = next((v for k, v in (_page_data(star_csv) or {}).items() if isinstance(v, list) and "header" not in k.lower()), None)
         check(f"{qid} return * rows: csv {None if star_lines is None else len(star_lines)}, paths cursor {len(raw_rows)}, "
-              f"default cursor {len(base_rows)}", star_lines is not None and len(star_lines) == len(raw_rows),
-              "csv and the paths cursor should both keep one row per match")
-        cursors_differ = star_lines is None or len({len(star_lines), len(raw_rows), len(base_rows)}) > 1
+              f"default cursor {len(base_rows)}", star_lines is not None and len(star_lines) == len(raw_rows) == len(base_rows)
+              and _freeze(raw_rows) == _freeze(base_rows), "csv, the paths cursor and the default cursor should give the "
+              "same rows: one per distinct match")
         var_kind, var_props = {}, defaultdict(Counter)
         for row in base_rows:
             for tag, (kind, _i, _t, props, _e) in row.items():
@@ -752,9 +751,9 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
                 check(f"csv    {tag}", False, c.get("error") or c["errors"][:1] or f"no lines in {str(cdata)[:200]}")
             else:
                 cells = [next(csv_module.reader([ln]), []) for ln in lines]
-                ok, detail = len(cells) == len(raw_rows), f"rows got {len(cells)} expected {len(raw_rows)}"
+                ok, detail = len(cells) == len(base_rows), f"rows got {len(cells)} expected {len(base_rows)}"
                 if ok and all(prop is not None for prop in spec.values()):
-                    pool = [[str(restrict(r)[t][2].get(prop, "")) if t in r else "" for t, prop in spec.items()] for r in raw_rows]
+                    pool = [[str(restrict(r)[t][2].get(prop, "")) if t in r else "" for t, prop in spec.items()] for r in base_rows]
                     for cell in cells:
                         match = next((e for e in pool if len(e) == len(cell) and all(_same_cell(x, y) for x, y in zip(cell, e))), None)
                         if match is None:
@@ -763,87 +762,54 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
                         pool.remove(match)
                 check(f"csv    {tag}", ok, detail)
 
-            # count: one per returned element of every row, by element type
-            labels = Counter(v[1] for r in raw_rows for v in restrict(r).values())
+            # count: one per returned variable of every row, by element type (p1 and p2 the same person count twice)
+            labels = Counter(v[1] for r in base_rows for v in restrict(r).values())
             cnt = run(fuse, vq, "count", ontology=ontology)
             ca = ((_page_data(cnt) or {}).get("assignments") or [{}])[0]
             got_c = {k: v for k, v in ca.items() if isinstance(v, int) and k != "id"}  # the result carries a random id
             ok = not cnt.get("error") and got_c == dict(labels)
-            if not ok and not cnt.get("error") and cursors_differ:
-                # the cursors disagree on `return *` itself (Q36 / 7.13: one row per distinct match everywhere): what
-                # count should give is not settled, so this is an expected failure, with the numbers for 7.13
-                print(f"  XFAIL count  {tag} (Q36, 7.13: csv {len(star_lines)} / paths {len(raw_rows)} / default "
-                      f"{len(base_rows)} rows on return *)\n        got {got_c} expected {dict(labels)}")
-            else:
-                check(f"count  {tag}", ok, cnt.get("error") or f"got {got_c} expected {dict(labels)}")
+            check(f"count  {tag}", ok, cnt.get("error") or f"got {got_c} expected {dict(labels)}")
     if not checked:
         check("at least one query was compared", False, "no sampled query returned rows")
     return failed
 
 
 def duplicate_matches_diag(fuse, os_url):
-    """7.13 diagnostic (temporary): why QG's raw rows repeat"""
-    print("\nDIAG 7.13 duplicate matches")
-    q = next((c for _, qid, c, _ in QUERIES if qid == "QG"), None)
-    if q is None:
-        print("  DIAG no QG"); return
-    print(f"  DIAG query {q}")
-    fd = scan(os_url, "idx_fire_*")
-    print(f"  DIAG fire docs {len(fd)}; sample {json.dumps(fd[:2], default=str)[:600]}")
-    od = scan(os_url, "own")
-    print(f"  DIAG own docs {len(od)}; sample {json.dumps(od[:2], default=str)[:600]}")
-    # true Cypher matches from stored data: own1 (p1-d1), a hot fire between d1 and d2 (either way), own2 (p2->d2)
-    own = [(d["entityA"]["id"], d["entityB"]["id"], d.get("id")) for d in od
-           if d.get("direction") == "out" and d["entityA"]["type"] == "Person" and d["entityB"]["type"] == "Dragon"]
-    by_d = defaultdict(list)
-    for p, dd, i in own: by_d[dd].append((p, i))
-    hot = [(d["entityA"]["id"], d["entityB"]["id"], d.get("id")) for d in fd
-           if d.get("direction") == "out" and d.get("temperature") is not None and float(d["temperature"]) > 600]
-    selfloops = sum(1 for a, b, _ in hot if a == b)
-    m_all = m_uniq = 0
-    for a, b, fi in hot:
-        for d1, d2 in ({(a, b), (b, a)}):
-            for p1, o1 in by_d[d1]:
-                for p2, o2 in by_d[d2]:
-                    m_all += 1
-                    m_uniq += o1 != o2
-    print(f"  DIAG stored data: own {len(own)}, hot fire edges {len(hot)} (self-loops {selfloops}); matches {m_all}, "
-          f"of which own1 != own2: {m_uniq}")
-    for cur in ("paths", None, "csv"):
-        r = run(fuse, q, cur)
+    """7.13 diagnostic (temporary): rows and a hash of the rows of every documented query per cursor, to compare two
+    builds; QG's rows whose fire relationship doesn't connect d1 and d2"""
+    import hashlib
+    print("\nDIAG 7.13 rows per documented query")
+    def digest(r):
         data = _page_data(r) or {}
-        if cur == "csv":
-            lines = next((v for k, v in data.items() if isinstance(v, list) and "header" not in k.lower()), [])
-            print(f"  DIAG csv lines {len(lines)}, distinct lines {len(set(lines))}; "
-                  f"header {[(k, v) for k, v in data.items() if 'header' in k.lower()][:1]}; first {lines[:2]}")
-            continue
-        asg = data.get("assignments") or []
-        idkey, printkey, ownsame, p_same, d_same = Counter(), Counter(), 0, 0, 0
-        ex = {}
-        for a in asg:
-            tagid = []
-            for e in a.get("entities", []):
-                for t in e.get("eTag") or []: tagid.append((t, "V", e["eType"], str(e.get("eID") or e.get("id"))))
-            for x in a.get("relationships", []): tagid.append((x["rTag"], "E", x["rType"], str(x.get("rID") or x.get("id"))))
-            k = tuple(sorted(tagid))
-            idkey[k] += 1
-            ents = {str(e.get("eID") or e.get("id")): (",".join(sorted(e.get("eTag") or [])), e["eType"]) for e in a.get("entities", [])}
-            pk = tuple(sorted((str(x["eID1"]), ents.get(str(x["eID1"])), str(x.get("rID")), x["rType"], str(x["eID2"]),
-                               ents.get(str(x["eID2"]))) for x in a.get("relationships", [])))
-            printkey[pk] += 1
-            ex.setdefault(pk, set()).add(k)
-            m = {t: i for t, _, _, i in tagid}
-            ownsame += m.get("own1") == m.get("own2")
-            p_same += m.get("p1") == m.get("p2")
-            d_same += m.get("d1") == m.get("d2")
-        print(f"  DIAG cursor {cur or 'default'}: rows {len(asg)}, distinct by tag->id {len(idkey)}, distinct by printed key "
-              f"{len(printkey)}; rows own1==own2 {ownsame}, p1==p2 {p_same}, d1==d2 {d_same}; "
-              f"id-key multiplicities {Counter(idkey.values())}")
-        dup = next((k for k, c in idkey.items() if c > 1), None)
-        if dup: print(f"  DIAG same ids twice, e.g. {dup}")
-        merged = next((ks for ks in ex.values() if len(ks) > 1), None)
-        if merged: print(f"  DIAG one printed key, different ids, e.g. {sorted(merged)[:2]}")
-        if asg: print(f"  DIAG first assignment {json.dumps(asg[0], default=str)[:800]}")
+        asg = data.get("assignments")
+        if asg is None:
+            asg = next((v for k, v in data.items() if isinstance(v, list) and "header" not in k.lower()), None)
+        if asg is None: return "-", None
+        return hashlib.sha1(json.dumps(asg, sort_keys=False, default=str).encode()).hexdigest()[:12], len(asg)
+    for _, qid, q, _ in QUERIES:
+        for cur in (None, "paths", "csv"):
+            r = run(fuse, q, cur)
+            if r.get("error"): print(f"  DIAGROWS cypher {qid} {cur or 'default'} error"); continue
+            h, n = digest(r)
+            print(f"  DIAGROWS cypher {qid} {cur or 'default'} rows {n} sha {h}")
+    for _, qid, q, _ in GRAPHQL_QUERIES:
+        r = run(fuse, q, language="graphQL")
+        h, n = ("-", None) if r.get("error") else digest(r)
+        print(f"  DIAGROWS graphql {qid} default rows {n} sha {h}")
+    q = next((c for _, qid, c, _ in QUERIES if qid == "QG"), None)
+    if q is None: return
+    r = run(fuse, q, "paths")
+    _print_plan(fuse, r)
+    bad = 0
+    for a in (_page_data(r) or {}).get("assignments") or []:
+        tag_id = {}
+        for e in a.get("entities", []):
+            for t in e.get("eTag") or []: tag_id[t] = str(e.get("id") or e.get("eID"))
+        for x in a.get("relationships", []):
+            if x["rTag"] == "fire" and {str(x["eID1"]), str(x["eID2"])} != {tag_id.get("d1"), tag_id.get("d2")}:
+                bad += 1
+                if bad <= 3: print(f"  DIAG QG fire {x.get('rID')} ends {x['eID1']},{x['eID2']} but d1={tag_id.get('d1')} d2={tag_id.get('d2')}")
+    print(f"  DIAG QG rows whose fire doesn't join d1 and d2: {bad}")
 
 
 def flights_compare_check(fuse):

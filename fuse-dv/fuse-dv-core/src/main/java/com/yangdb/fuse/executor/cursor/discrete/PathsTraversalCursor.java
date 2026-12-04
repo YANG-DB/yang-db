@@ -24,6 +24,7 @@ import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
 import com.yangdb.fuse.dispatcher.utils.PlanUtil;
 import com.yangdb.fuse.executor.cursor.BaseCursor;
+import com.yangdb.fuse.executor.cursor.DistinctMatches;
 import com.yangdb.fuse.executor.cursor.ReturnProjection;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.utils.ConversionUtil;
@@ -136,10 +137,18 @@ public class PathsTraversalCursor extends BaseCursor {
                 .withCursorId(context.getQueryResource().getCurrentCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime());
 
-        //build assignments
-        List<Path> paths = context.next(numResults);
+        //build assignments: one row per distinct match, across pages (7.13)
+        List<Path> paths = distinctMatches().next(context::next, numResults);
         paths.forEach(path -> builder.withAssignment(toAssignment(path)));
         return builder.build();
+    }
+
+    /** the matches this cursor has returned, to drop repeats of them (7.13); one per cursor, kept across pages */
+    protected DistinctMatches distinctMatches() {
+        if (distinctMatches == null) {
+            distinctMatches = new DistinctMatches();
+        }
+        return distinctMatches;
     }
 
 
@@ -302,6 +311,7 @@ public class PathsTraversalCursor extends BaseCursor {
     /** what RETURN lists (7.11b); with no spec every method answers "all", so nothing is trimmed */
     protected ReturnProjection returnProjection;
     private boolean relationshipEndStubs;
+    private DistinctMatches distinctMatches;
     private Set<String> endStubTags;
     //endregion
 }

@@ -22,6 +22,7 @@ package com.yangdb.fuse.executor.cursor.discrete;
 
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
+import com.yangdb.fuse.executor.cursor.DistinctMatches;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
@@ -32,16 +33,8 @@ import com.yangdb.fuse.model.query.quant.Quant1;
 import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
-import com.yangdb.fuse.model.GlobalConstants;
-import org.apache.tinkerpop.gremlin.process.traversal.Path;
-import org.apache.tinkerpop.gremlin.structure.Edge;
-import org.unipop.structure.UniElement;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
-import java.util.stream.Collectors;
 
 import static com.yangdb.fuse.model.results.AssignmentsQueryResult.Builder.instance;
 
@@ -65,54 +58,22 @@ public class ForwardOnlyPathsTraversalCursor extends PathsTraversalCursor {
     //endregion
 
     //region Private Methods
+    /**
+     * One row per distinct match (7.13), as every cursor: {@link DistinctMatches}, shared with
+     * {@link PathsTraversalCursor}. Rows used to be made distinct here by their printed content, within a page.
+     */
     protected AssignmentsQueryResult toQuery(int numResults) {
         AssignmentsQueryResult.Builder builder = instance();
         final Query pattern = getContext().getQueryResource().getQuery();
         builder.withPattern(pattern);
-        // A selective RETURN (7.11b) trims rows, so two different matches can look alike: duplicates are then removed
-        // on the whole matched path (one row per match), not on the trimmed row. RETURN * is as before.
-        final boolean bySpec = projection().isActive();
-        final Set<String> seen = new HashSet<>();
-        (getContext().getTraversal().next(numResults)).forEach(path -> {
-            if (usesEachRelationshipOnce(path) && (!bySpec || seen.add(pathKey(path))))
-                builder.withAssignment(toAssignment(path));
-        });
-        AssignmentsQueryResult result = builder
+        distinctMatches().next(n -> getContext().getTraversal().next(n), numResults)
+                .forEach(path -> builder.withAssignment(toAssignment(path)));
+        return builder
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
                 .withCursorId(context.getQueryResource().getCurrentCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime())
                 .build();
-        return bySpec ? result : AssignmentsQueryResult.distinct(result);
     }
-
-    private static String pathKey(Path path) {
-        return path.objects().stream()
-                .filter(o -> o instanceof UniElement)
-                .map(o -> elementKey((UniElement) o))
-                .collect(Collectors.joining("\u0001"));
-    }
-
-    /**
-     * A pattern matches each relationship at most once, as in Cypher: a path that walks back over the relationship it
-     * came by ({@code (a)-[r1]->(b)<-[r2]-(c)} with r2 = r1) is not a match. An entity may appear more than once:
-     * {@code (s:Service)<-[:Of]-(p)<-[:ChildOf]-(x)-[:Of]->(t:Service)} has t = s whenever a service calls itself
-     * (KNOWN_ISSUES Q24; these rows were dropped as circles). A relationship is its type and id, so relationships of
-     * different types read from one document (a span's ChildOf and Of) are different.
-     */
-    static boolean usesEachRelationshipOnce(Path path) {
-        List<String> relationships = path.objects().stream()
-                .filter(element -> element instanceof Edge)
-                .map(element -> (UniElement) element)
-                .filter(edge -> !GlobalConstants.Labels.PROMISE_FILTER.equals(edge.label()))
-                .map(ForwardOnlyPathsTraversalCursor::elementKey)
-                .collect(Collectors.toList());
-        return new HashSet<>(relationships).size() == relationships.size();
-    }
-
-    private static String elementKey(UniElement element) {
-        return String.join("\u0000",
-                element instanceof org.apache.tinkerpop.gremlin.structure.Vertex ? "V" : "E",
-                element.label(), element.id().toString());
-    }
+    //endregion
 
 }
