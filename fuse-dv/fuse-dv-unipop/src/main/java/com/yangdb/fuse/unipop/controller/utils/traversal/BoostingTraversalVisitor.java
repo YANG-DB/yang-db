@@ -24,8 +24,23 @@ import com.yangdb.fuse.unipop.step.BoostingStepWrapper;
 import com.yangdb.fuse.unipop.step.NestedStepWrapper;
 import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
 import org.apache.tinkerpop.gremlin.process.traversal.step.filter.*;
+import org.unipop.process.predicate.Text;
 
 public class BoostingTraversalVisitor {
+    public BoostingTraversalVisitor() {
+        this(false);
+    }
+
+    /**
+     * @param scoring F34.4: a full-text predicate (match, match_phrase, query_string, fuzzy) counts as scoring too, so
+     *                it lands in the {@code must} clause of its bool query while every other condition stays in
+     *                {@code filter}. Under OR / NOT nothing counts as scoring: a should clause beside a filter would
+     *                become optional.
+     */
+    public BoostingTraversalVisitor(boolean scoring) {
+        this.scoring = scoring;
+    }
+
     //Public Methods
     public boolean visit(Traversal traversal) {
         return visitRecursive(traversal);
@@ -60,6 +75,7 @@ public class BoostingTraversalVisitor {
 
 
     protected boolean visitNotStep(NotStep<?> notStep) {
+        if (scoring) return false;
         return notStep.getLocalChildren().stream().map(this::visitRecursive).reduce((a,b) -> a || b ).orElse(false);
     }
 
@@ -68,6 +84,7 @@ public class BoostingTraversalVisitor {
     }
 
     protected boolean visitOrStep(OrStep<?> orStep) {
+        if (scoring) return false;
         return orStep.getLocalChildren().stream().map(this::visitRecursive).reduce((a,b) -> a || b ).orElse(false);
     }
 
@@ -77,7 +94,21 @@ public class BoostingTraversalVisitor {
 
     protected boolean visitHasStep(HasStep<?> hasStep)
     {
-        return false;
+        return scoring && hasStep.getHasContainers().stream().anyMatch(c -> isScoringText(c.getPredicate()));
+    }
+
+    /** the positive full-text predicates, the ones that give a document a relevance score */
+    public static boolean isScoringText(org.apache.tinkerpop.gremlin.process.traversal.P<?> predicate) {
+        if (predicate == null || !(predicate.getBiPredicate() instanceof Text.TextPredicate)) return false;
+        switch ((Text.TextPredicate) predicate.getBiPredicate()) {
+            case MATCH:
+            case MATCH_PHRASE:
+            case QUERY_STRING:
+            case FUZZY:
+                return true;
+            default:
+                return false;
+        }
     }
 
     protected boolean visitTraversalFilterStep(TraversalFilterStep<?> traversalFilterStep) {
@@ -86,4 +117,5 @@ public class BoostingTraversalVisitor {
 
     }
 
+    private final boolean scoring;
 }

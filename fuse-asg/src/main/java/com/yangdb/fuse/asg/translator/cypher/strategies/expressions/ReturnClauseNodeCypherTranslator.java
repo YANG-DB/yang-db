@@ -35,6 +35,12 @@ import com.yangdb.fuse.model.query.entity.EConcrete;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
+import com.yangdb.fuse.model.query.entity.EEntityBase;
+import com.yangdb.fuse.model.query.properties.EPropGroup;
+import com.yangdb.fuse.model.query.quant.QuantType;
+import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
+import org.opencypher.v9_0.ast.DescSortItem;
+import org.opencypher.v9_0.ast.SortItem;
 import org.opencypher.v9_0.ast.AliasedReturnItem;
 import org.opencypher.v9_0.ast.Return;
 import org.opencypher.v9_0.ast.ReturnItem;
@@ -46,6 +52,7 @@ import java.util.*;
 import java.util.function.Function;
 
 import static scala.collection.JavaConverters.asJavaCollectionConverter;
+import static scala.collection.JavaConverters.seqAsJavaListConverter;
 
 /**
  * Reads the {@code RETURN} clause (7.11a). What it lists is recorded on {@link AsgQuery#getReturnSpec()} by
@@ -74,7 +81,7 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
 
     /** @param pathVariables names of path variables ({@code MATCH x = ...}) of the pattern, refused if returned */
     public void apply(Return aReturn, AsgQuery query, CypherStrategyContext context, Set<String> pathVariables) {
-        checkOrderSkipLimit(aReturn);
+        checkOrderSkipLimit(aReturn, query);
         if (aReturn.distinct()) {
             throw unsupported("RETURN DISTINCT is not supported (the result already has no duplicate rows)");
         }
@@ -103,6 +110,9 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
                 final String name = ((Variable) ((FunctionInvocation) e).args().head()).name();
                 element(name, query, pathVariables);
                 query.getReturnSpec().put(name, new ArrayList<>()); // distinct(x): x is returned whole
+            } else if (isScore(e)) {
+                throw unsupported("RETURN search.score(...) is not supported yet; the score only orders the rows: "
+                        + "ORDER BY search.score(n) DESC");
             } else {
                 throw unsupported("the expression '" + item.name() + "' is not supported");
             }
@@ -117,17 +127,81 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
     }
 
     /**
-     * The one place that refuses {@code ORDER BY}, {@code SKIP} and {@code LIMIT} (Q34); F34.4 adds its single
-     * accepted form ({@code ORDER BY search.score(n) DESC [LIMIT k]}) here.
+     * The one place that refuses {@code ORDER BY}, {@code SKIP} and {@code LIMIT} (Q34), except F34.4's single
+     * accepted form: {@code MATCH (n:T) WHERE ...search.match(n.p, ...)... RETURN n ORDER BY search.score(n) DESC
+     * [LIMIT k]}, which sets {@link AsgQuery#setScoreOrder} (one scoring search of the single entity).
      */
-    protected void checkOrderSkipLimit(Return aReturn) {
-        if (aReturn.orderBy().isDefined())
-            throw unsupported("ORDER BY is not supported (it would be ignored)");
+    protected void checkOrderSkipLimit(Return aReturn, AsgQuery query) {
         if (aReturn.skip().isDefined())
             throw unsupported("SKIP is not supported (it would be ignored)");
-        if (aReturn.limit().isDefined())
-            throw unsupported("LIMIT is not supported (it would be ignored)");
+        if (!aReturn.orderBy().isDefined()) {
+            if (aReturn.limit().isDefined())
+                throw unsupported("LIMIT is not supported without ORDER BY search.score(n) DESC (it would be ignored)");
+            return;
+        }
+        final String form = "ORDER BY is supported only as 'ORDER BY search.score(n) DESC [LIMIT k]' on a query of one "
+                + "node with a search predicate";
+        final List<SortItem> sorts = new ArrayList<>(asJavaCollectionConverter(aReturn.orderBy().get().sortItems()).asJavaCollection());
+        if (sorts.size() != 1 || !isScore(sorts.get(0).expression())) {
+            throw unsupported("this ORDER BY is not supported (it would be ignored); " + form);
+        }
+        if (!(sorts.get(0) instanceof DescSortItem)) {
+            throw unsupported("ORDER BY search.score(...) ASC is not supported, the best matches come first: use DESC");
+        }
+        final String tag = ((Variable) ((FunctionInvocation) sorts.get(0).expression()).args().head()).name();
+        final List<AsgEBase<EEntityBase>> entities = AsgQueryUtil.elements(query, EEntityBase.class);
+        if (entities.size() != 1 || !AsgQueryUtil.elements(query, Rel.class).isEmpty()) {
+            throw unsupported("ORDER BY search.score(...) is supported on a pattern of a single node only; " + form);
+        }
+        if (!tag.equals(entities.get(0).geteBase().geteTag())) {
+            throw unsupported("'" + tag + "' in ORDER BY search.score(" + tag + ") is not the node of the MATCH pattern ("
+                    + entities.get(0).geteBase().geteTag() + ")");
+        }
+        if (!hasSearchPredicate(entities.get(0))) {
+            throw unsupported("ORDER BY search.score(" + tag + ") needs a search predicate in the WHERE clause, such as "
+                    + "search.match(" + tag + ".description, 'words'), joined to the other conditions with AND");
+        }
+        long limit = AsgQuery.SCORE_ORDER_NO_LIMIT;
+        if (aReturn.limit().isDefined()) {
+            final org.opencypher.v9_0.expressions.Expression e = aReturn.limit().get().expression();
+            if (!(e instanceof org.opencypher.v9_0.expressions.IntegerLiteral)) {
+                throw unsupported("LIMIT must be an integer number, not an expression or a parameter");
+            }
+            try {
+                limit = ((org.opencypher.v9_0.expressions.IntegerLiteral) e).value().longValue();
+            } catch (NumberFormatException ex) {
+                limit = Long.MAX_VALUE;
+            }
+            if (limit < 1 || limit > MAX_SCORE_LIMIT) {
+                throw unsupported("LIMIT with ORDER BY search.score(...) must be between 1 and " + MAX_SCORE_LIMIT
+                        + " (one search returns at most that many hits)");
+            }
+        }
+        query.setScoreOrder(limit);
     }
+
+    /** the largest k: OpenSearch's default {@code index.max_result_window} */
+    public static final long MAX_SCORE_LIMIT = 10000;
+
+    private static boolean isScore(org.opencypher.v9_0.expressions.Expression e) {
+        if (!(e instanceof FunctionInvocation)) return false;
+        final FunctionInvocation f = (FunctionInvocation) e;
+        final List<String> parts = seqAsJavaListConverter(f.namespace().parts()).asJava();
+        return parts.size() == 1 && parts.get(0).equalsIgnoreCase(SearchFunctionExpression.NAMESPACE)
+                && f.functionName().name().equalsIgnoreCase("score")
+                && f.args().size() == 1 && f.args().head() instanceof Variable;
+    }
+
+    /** a positive search predicate among the AND-ed conditions of the entity (not inside an OR or a NOT) */
+    private static boolean hasSearchPredicate(AsgEBase<? extends EBase> entity) {
+        return AsgQueryUtil.nextDescendants(entity, EPropGroup.class).stream()
+                .map(g -> (EPropGroup) g.geteBase())
+                .anyMatch(g -> g.getQuantType() == QuantType.all && g.getProps().stream().anyMatch(p -> p.getCon() != null
+                        && SEARCH_OPS.contains(p.getCon().getOp())));
+    }
+
+    private static final Set<ConstraintOp> SEARCH_OPS = EnumSet.of(ConstraintOp.match, ConstraintOp.match_phrase,
+            ConstraintOp.query_string, ConstraintOp.fuzzyEq);
 
     private AsgEBase<EBase> element(String name, AsgQuery query, Set<String> pathVariables) {
         if (pathVariables.contains(name))

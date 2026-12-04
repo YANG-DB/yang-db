@@ -58,14 +58,14 @@
     <div class="hero-inner">
       <div class="crumbs"><a href="../../index.html">YANG-DB</a> › <span>Examples</span> › <span>Search inside graph queries</span></div>
       <h1>Search <span class="grad">inside graph queries</span>.</h1>
-      <p class="sub">A step-by-step tutorial. Start with a plain text search, make it the start of a hop, then two hops out, then <code>NOT</code>, typos, and ordinary filters. Everything runs on the Dragons data, in Cypher.</p>
+      <p class="sub">A step-by-step tutorial. Start with a plain text search, make it the start of a hop, then two hops out, then <code>NOT</code>, typos, ordinary filters, and the best matches first. Everything runs on the Dragons data, in Cypher.</p>
       <div class="cta">
         <a class="btn btn-primary" href="#kinds">Start the walkthrough</a>
         <a class="btn btn-ghost" href="#queries">Open the workbench</a>
       </div>
       <div class="hstats" aria-label="On this page">
-        <div><b>6</b><span>steps</span></div>
-        <div><b>11</b><span>queries</span></div>
+        <div><b>7</b><span>steps</span></div>
+        <div><b>12</b><span>queries</span></div>
         <div><b>2</b><span>hops from a search</span></div>
       </div>
     </div>
@@ -76,7 +76,7 @@
   <div class="wrap">
     <nav class="toc toc4" aria-label="Steps">
       <a href="#connect"><span class="k">Step 1</span><h4>Connect</h4><p>Point the page at your YANG-DB, or keep the recorded results.</p></a>
-      <a href="#kinds"><span class="k">Step 2</span><h4>The walkthrough</h4><p>Six steps, from one search to two hops out.</p></a>
+      <a href="#kinds"><span class="k">Step 2</span><h4>The walkthrough</h4><p>Seven steps, from one search to the best matches first.</p></a>
       <a href="#queries"><span class="k">Step 3</span><h4>The workbench</h4><p>Run and edit every query.</p></a>
       <a href="../search/index.html"><span class="k">Next</span><h4>All use cases</h4><p>17 cases, and which filter when.</p></a>
     </nav>
@@ -125,7 +125,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">Step 2 · The walkthrough</div>
       <h2>From one search to a search two hops out.</h2>
-      <p class="lead">Six steps on the Dragons data. Each query below is one the project's tests run against OpenSearch itself, and every one can be run in the workbench further down. <code>search.*</code> needs YANG-DB 0.13 or later. The search sees the field the way OpenSearch analyses it: use it on <code>text</code> fields (the guilds' <code>description</code>, names), and the string operators (<code>CONTAINS</code>, <code>STARTS WITH</code>, <code>=~</code>) on exact values.</p>
+      <p class="lead">Seven steps on the Dragons data. Each query below is one the project's tests run against OpenSearch itself, and every one can be run in the workbench further down. <code>search.*</code> needs YANG-DB 0.13 or later. The search sees the field the way OpenSearch analyses it: use it on <code>text</code> fields (the guilds' <code>description</code>, names), and the string operators (<code>CONTAINS</code>, <code>STARTS WITH</code>, <code>=~</code>) on exact values.</p>
     </div>
       <div class="card reveal step" style="margin-top:18px"><span class="k">Step 1</span><h3 style="margin:6px 0 4px">Search for a word</h3>
         <p style="margin:12px 0 0"><b>Guilds that mention a word.</b> <code>search.match</code> finds the guilds whose description has the word, however it is written (any case, plural or not, as the field's analyzer sees it). It is a plain search, with no relationship yet.</p>
@@ -181,6 +181,11 @@ RETURN g, p</pre>
         <p style="margin:12px 0 0"><b>String filters on both ends.</b> The same shape with two string operators and no search: <code>STARTS WITH</code> on the person, <code>CONTAINS</code> on the dragon.</p>
         <pre class="code nowrap" data-case="T11">MATCH (p:Person)-[o:Own]-&gt;(d:Dragon) WHERE p.name STARTS WITH &#x27;N&#x27; AND d.name CONTAINS &#x27;rax&#x27; RETURN *</pre>
         <div class="runbar"><button class="btn btn-ghost btn-sm" data-try="T11">Run T11 below</button></div>
+      </div>
+      <div class="card reveal step" style="margin-top:18px"><span class="k">Step 7</span><h3 style="margin:6px 0 4px">Top matches by relevance</h3>
+        <p style="margin:12px 0 0"><b>The three best matches, best first.</b> <code>ORDER BY search.score(g) DESC LIMIT 3</code> returns the guilds that match best: OpenSearch scores each match by how rare the words are and how often they appear, and the engine asks for the top three in one search. It works on a query of one node with a search predicate; other conditions on that node (<code>AND g.name STARTS WITH 'B'</code>) only filter and don't change the score. <code>ASC</code>, <code>SKIP</code>, another <code>ORDER BY</code> and more than one node are refused for now, and the score itself can't be returned yet.</p>
+        <pre class="code nowrap" data-case="T12">MATCH (g:Guild) WHERE search.match(g.description, &#x27;tenetur modi&#x27;) RETURN g ORDER BY search.score(g) DESC LIMIT 3</pre>
+        <div class="runbar"><button class="btn btn-ghost btn-sm" data-try="T12">Run T12 below</button></div>
       </div>
     <p class="small reveal" style="margin-top:18px">Which filter when, every filter's field and case rules: the <a href="../search/index.html#kinds">search page's table</a>. The same ideas on traces (span names) are on the <a href="../otel/index.html">Traces example</a>.</p>
   </div>
