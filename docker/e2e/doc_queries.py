@@ -601,11 +601,12 @@ def _page_data(r):
 
 
 def _elements(a):
-    """one assignment as {tag: (kind, id, type, props, ends)}"""
+    """one assignment as {tag: (kind, id, type, props, ends)}; an entity bound to two variables (p1 and p2 the same
+    person) is in the assignment once, with both tags: it is an element of each"""
     out = {}
     for e in a.get("entities", []):
-        tag = sorted(e.get("eTag") or [e.get("tag")])[0]
-        out[tag] = ("e", str(e.get("id") or e.get("eID")), e["eType"], _pmap(e), None)
+        for tag in e.get("eTag") or [e.get("tag")]:
+            out[tag] = ("e", str(e.get("id") or e.get("eID")), e["eType"], _pmap(e), None)
     for r in a.get("relationships", []):
         out[r["rTag"]] = ("r", str(r.get("rID") or r.get("id")), r["rType"], _pmap(r), (str(r["eID1"]), str(r["eID2"])))
     return out
@@ -661,17 +662,15 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
         if not base_rows:
             print(f"  skip  {qid} (no rows to compare)")
             continue
-        # csv and count never remove duplicate matches (KNOWN_ISSUES Q36), the default cursor does: their baseline is
-        # `return *` on the paths cursor, which keeps one row per match like they do
+        # every cursor gives one row per distinct match (7.13): the default cursor's `return *` rows are the baseline
         raw = run(fuse, q, "paths", ontology=ontology)
-        raw_data = _page_data(raw)
-        raw_rows = [_elements(a) for a in (raw_data or {}).get("assignments") or []]
+        raw_rows = [_elements(a) for a in ((_page_data(raw) or {}).get("assignments") or [])]
         star_csv = run(fuse, q, "csv", ontology=ontology)
         star_lines = next((v for k, v in (_page_data(star_csv) or {}).items() if isinstance(v, list) and "header" not in k.lower()), None)
         check(f"{qid} return * rows: csv {None if star_lines is None else len(star_lines)}, paths cursor {len(raw_rows)}, "
-              f"default cursor {len(base_rows)}", star_lines is not None and len(star_lines) == len(raw_rows),
-              "csv and the paths cursor should both keep one row per match")
-        cursors_differ = star_lines is None or len({len(star_lines), len(raw_rows), len(base_rows)}) > 1
+              f"default cursor {len(base_rows)}", star_lines is not None and len(star_lines) == len(raw_rows) == len(base_rows)
+              and _freeze(raw_rows) == _freeze(base_rows), "csv, the paths cursor and the default cursor should give the "
+              "same rows: one per distinct match")
         var_kind, var_props = {}, defaultdict(Counter)
         for row in base_rows:
             for tag, (kind, _i, _t, props, _e) in row.items():
@@ -752,9 +751,9 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
                 check(f"csv    {tag}", False, c.get("error") or c["errors"][:1] or f"no lines in {str(cdata)[:200]}")
             else:
                 cells = [next(csv_module.reader([ln]), []) for ln in lines]
-                ok, detail = len(cells) == len(raw_rows), f"rows got {len(cells)} expected {len(raw_rows)}"
+                ok, detail = len(cells) == len(base_rows), f"rows got {len(cells)} expected {len(base_rows)}"
                 if ok and all(prop is not None for prop in spec.values()):
-                    pool = [[str(restrict(r)[t][2].get(prop, "")) if t in r else "" for t, prop in spec.items()] for r in raw_rows]
+                    pool = [[str(restrict(r)[t][2].get(prop, "")) if t in r else "" for t, prop in spec.items()] for r in base_rows]
                     for cell in cells:
                         match = next((e for e in pool if len(e) == len(cell) and all(_same_cell(x, y) for x, y in zip(cell, e))), None)
                         if match is None:
@@ -763,19 +762,13 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
                         pool.remove(match)
                 check(f"csv    {tag}", ok, detail)
 
-            # count: one per returned element of every row, by element type
-            labels = Counter(v[1] for r in raw_rows for v in restrict(r).values())
+            # count: one per returned variable of every row, by element type (p1 and p2 the same person count twice)
+            labels = Counter(v[1] for r in base_rows for v in restrict(r).values())
             cnt = run(fuse, vq, "count", ontology=ontology)
             ca = ((_page_data(cnt) or {}).get("assignments") or [{}])[0]
             got_c = {k: v for k, v in ca.items() if isinstance(v, int) and k != "id"}  # the result carries a random id
             ok = not cnt.get("error") and got_c == dict(labels)
-            if not ok and not cnt.get("error") and cursors_differ:
-                # the cursors disagree on `return *` itself (Q36 / 7.13: one row per distinct match everywhere): what
-                # count should give is not settled, so this is an expected failure, with the numbers for 7.13
-                print(f"  XFAIL count  {tag} (Q36, 7.13: csv {len(star_lines)} / paths {len(raw_rows)} / default "
-                      f"{len(base_rows)} rows on return *)\n        got {got_c} expected {dict(labels)}")
-            else:
-                check(f"count  {tag}", ok, cnt.get("error") or f"got {got_c} expected {dict(labels)}")
+            check(f"count  {tag}", ok, cnt.get("error") or f"got {got_c} expected {dict(labels)}")
     if not checked:
         check("at least one query was compared", False, "no sampled query returned rows")
     return failed

@@ -160,7 +160,7 @@ architecture. How the modules work together, and the path of a query through the
   `hierarchyFlatten` rows have `p` with all properties and `d` with only `name` (ids, types and tags always), no `o`;
   `graph`, `graphHierarchy` and `projection` hold those elements, and a returned relationship (`RETURN o`) brings its
   unreturned ends in as id-only entities, so no edge dangles; `csv` columns follow `RETURN` (`p.id`, `p.<each
-  property>`, `d.name`; an explicit `csvElements` wins); `count` counts the returned elements only. It refuses, with `Unsupported Cypher RETURN`, aliases (`AS`), `RETURN DISTINCT`,
+  property>`, `d.name`; an explicit `csvElements` wins); `count` counts the returned elements only. Every cursor returns one row per distinct match (7.13): a path that uses one relationship twice is not a match, and a match that comes again (every variable bound to the same element) is dropped, across pages. It refuses, with `Unsupported Cypher RETURN`, aliases (`AS`), `RETURN DISTINCT`,
   functions and expressions, path variables, unknown variables or properties, and `ORDER BY` / `SKIP` / `LIMIT`
   (they used to be silently ignored, Q34). Any clause other than the first `MATCH` and the `RETURN` (a second `MATCH`,
   `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`) is refused with `Unsupported Cypher clause` (Q35).

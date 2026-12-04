@@ -310,8 +310,8 @@ Items, in the recommended order:
   - [x] **7.11d (2026-12-04, for 0.14.0)** Docs and release warning: the reference page
         [cypher-return.md](../tutorial/sample/dragons/cypher-return.md) (supported forms, refusals with their error
         text, the score form, rows per cursor), every query on it run by `cypher_return_page_check`; the 0.14.0
-        release-note text, with the "use `RETURN *`" migration, in `docs/releases/v0.14.0-draft.md` (7.13 adds its
-        line when it lands).
+        release-note text, with the "use `RETURN *`" migration, in `docs/releases/v0.14.0-draft.md` (7.13's section is
+        in it too).
 - [~] 7.12 **Profile the engine side** (measured 2026-11-27): OpenSearch is only 2–15% of a query's time on the
       tutorial data (Q9: 41 of 272 ms; Q5: 15 of 146 ms; Q2a: 1 of 60 ms); the rest is the engine's traversal and
       row assembly (Q9 ~170 ms) and JSON rendering (Q9 41 ms, 2.7 MB, about 900 bytes per relationship). Phase 7
@@ -323,17 +323,29 @@ Items, in the recommended order:
       latency at scale 10** (Q9 −10%, QG −19%, QA −21%). The profile is flat now; next candidates are small
       (string hashing in `UniGraphVertexStep`, OpenSearch JSON parsing).
 
-- [ ] 7.13 **One row per distinct match on every cursor** (OQ1, decided 2026-12-04, option B; for 0.14.0 with 7.11):
-      the default cursor drops repeated matches (`AssignmentsQueryResult.distinct`), while `paths`, `csv` and `count`
-      keep one row per raw match, so one query gives different row counts per cursor (QG: 412 rows against 618).
-      - **Rule:** two rows are the same match when every element of the matched path has the same id; drop the later
-        one, on every cursor, in one shared place.
-      - **First find out why a raw match repeats** (undirected edges, several comma-separated patterns?). If the
-        traversal produces it twice, fix that at the source and keep the dedupe as a safeguard.
-      - **Output changes:** `csv` and `count` on queries with repeated matches (a release-note item, with 7.11d);
-        the default cursor's `RETURN *` rows stay as they are. Check with `docker/bench/snapshot.py` and the e2e
-        `return_projection_check`, which then compares every cursor with the same baseline. Closes the dedupe bullet
-        of Q36. *(small–medium)*
+- [x] 7.13 **One row per distinct match on every cursor** (OQ1, decided 2026-12-04, option B; for 0.14.0 with 7.11):
+      the default cursor dropped some rows that `paths`, `csv` and `count` kept, so one query gave different row
+      counts per cursor (QG: 412 rows against 618).
+      **Done 2026-12-04 (for 0.14.0).** **Cause:** QG's raw rows never repeat a match (618 rows, 618 distinct by the
+      element bound to each variable and by printed content). The 206 extra rows used one `Own` relationship as both
+      `own1` and `own2` (so `p1` = `p2`, `d1` = `d2`); the default cursor dropped them by Cypher's relationship
+      uniqueness (Q24), the others didn't. Its printed-content `distinct` removed nothing on any documented query.
+      **Change:** `DistinctMatches` (fuse-dv-core, `executor.cursor`) is the one shared step: a path that uses a
+      relationship twice is not a match, and two paths are the same match when every variable (tag) is bound to the
+      same element (kind, type, id); the later one is dropped. `PathsTraversalCursor` uses it, so `paths`, the
+      default cursor, `csv`, `graph`, `projection`, `inner`, `hierarchyFlatten` and GraphQL do; `count` and
+      `graphHierarchy` call it on their own reads (`findPaths` keeps its own `distinct`). The default cursor's
+      printed-content `distinct` is gone. **Paging:** one instance per cursor, so a repeat is dropped across pages,
+      and a page is filled up from the traversal past dropped rows. A match is remembered as a 128-bit hash, at most
+      1,000,000 per cursor (JVM property `fuse.cursor.distinctMatches.max`, about 80 MB); past that new matches are
+      returned but not remembered, with one warning in the log. **Output:** csv, paths and count change only on rows
+      that use one relationship twice (QG: 618 → 412 rows, count 1,236 → 824 `Person`s); the default cursor's
+      `RETURN *` rows are the same set on every documented query, GraphQL's too (CI, hashes of the rows before and
+      after; their order already varies from run to run for queries over Fire). CSV `RETURN` cells of an entity bound
+      to two variables were empty for the second one; fixed. Unit `DistinctMatchesTest`, `CsvTraversalCursorTest`,
+      two cursor tests in `ReturnProjectionCursorTest`; e2e `return_projection_check` is strict again (csv, paths
+      and default `RETURN *` rows equal, every variant against that one baseline, no XFAIL). Found on the way:
+      KNOWN_ISSUES Q37 (QG returns pairs its relationship doesn't join, and far fewer rows than it matches).
 
 Sequencing: 7.1 first. 7.2 and 7.3 are small and low-risk and can land before Phase 6; 7.4–7.6 are the big wins;
 7.9 only on evidence.

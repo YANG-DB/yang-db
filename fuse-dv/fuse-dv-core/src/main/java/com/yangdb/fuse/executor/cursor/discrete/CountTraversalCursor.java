@@ -74,7 +74,8 @@ public class CountTraversalCursor extends PathsTraversalCursor {
             labelsCount.put("Elements",new AtomicLong(0));
         } else {
             while (getContext().getTraversal().hasNext()) {
-                (getContext().getTraversal().next(numResults)).forEach(path -> {
+                // each distinct match once, as the other cursors (7.13)
+                (getContext().getTraversal().next(numResults)).stream().filter(distinctMatches()::firstTime).forEach(path -> {
                     Map<String, Long> collect = returnedElements(path).stream()
                             .collect(groupingBy(Element::label, Collectors.counting()));
 

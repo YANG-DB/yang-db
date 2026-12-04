@@ -124,6 +124,9 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                 }
 
                 Path path = paths.get(0);
+                if (!distinctMatches.firstTime(path)) {
+                    continue; // a repeat, or a path using one relationship twice: not a match (7.13)
+                }
                 List<Object> pathObjects = path.objects();
                 List<Set<String>> pathLabels = path.labels();
                 for (int objectIndex = 0; objectIndex < path.objects().size(); objectIndex++) {
@@ -285,6 +288,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
     //region Fields
     private Set<String> countTags;
     private Set<String> distinctIds;
+    private final com.yangdb.fuse.executor.cursor.DistinctMatches distinctMatches = new com.yangdb.fuse.executor.cursor.DistinctMatches();
     private Ontology.Accessor ont;
 
     private com.yangdb.fuse.model.ontology.Property typeProperty;

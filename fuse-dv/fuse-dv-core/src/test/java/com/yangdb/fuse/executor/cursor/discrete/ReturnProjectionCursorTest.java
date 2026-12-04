@@ -215,4 +215,46 @@ public class ReturnProjectionCursorTest {
         Assert.assertEquals(Arrays.asList("p", "d"), new ArrayList<>(rp.tags()));
         Assert.assertTrue(new ReturnProjection(new HashMap<>(), ont).returned("o"));
     }
+    // --- 7.13: one row per distinct match, on every cursor, across pages ---
+
+    private static com.yangdb.fuse.executor.cursor.TraversalCursorContext attach(com.yangdb.fuse.executor.cursor.BaseCursor cursor) {
+        com.yangdb.fuse.executor.cursor.TraversalCursorContext context =
+                Mockito.mock(com.yangdb.fuse.executor.cursor.TraversalCursorContext.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(context.getQueryResource().getQueryMetadata())
+                .thenReturn(new com.yangdb.fuse.model.query.QueryMetadata(null, "q1", "q1", false, 0L, 0L));
+        try {
+            java.lang.reflect.Field field = com.yangdb.fuse.executor.cursor.BaseCursor.class.getDeclaredField("context");
+            field.setAccessible(true);
+            field.set(cursor, context);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        return context;
+    }
+
+    @Test
+    public void testPathsCursorReturnsAMatchOnceAcrossPages() {
+        PathsTraversalCursor cursor = cursor(new HashMap<>(), false);
+        com.yangdb.fuse.executor.cursor.TraversalCursorContext context = attach(cursor);
+        // page 1 reads the match twice and fills up from the traversal; page 2 sees it again: nothing new
+        Mockito.when(context.next(Mockito.anyInt()))
+                .thenReturn(Arrays.asList(path, path), Collections.emptyList(), Collections.singletonList(path), Collections.emptyList());
+        Assert.assertEquals(1, cursor.toQuery(2).getAssignments().size());
+        Assert.assertEquals(0, cursor.toQuery(2).getAssignments().size());
+    }
+
+    @Test
+    public void testCountCursorCountsAMatchOnce() {
+        CountTraversalCursor count = Mockito.mock(CountTraversalCursor.class, Mockito.CALLS_REAL_METHODS);
+        PathsTraversalCursor base = cursor(new HashMap<>(), false);
+        count.eRels = base.eRels;
+        count.returnProjection = base.returnProjection;
+        com.yangdb.fuse.executor.cursor.TraversalCursorContext context = attach(count);
+        Mockito.when(context.getTraversal().hasNext()).thenReturn(true, true, true, false);
+        Mockito.when(context.getTraversal().next(Mockito.anyInt())).thenReturn(Arrays.asList(path, path), Collections.singletonList(path));
+        com.yangdb.fuse.model.results.AssignmentCount counts =
+                (com.yangdb.fuse.model.results.AssignmentCount) count.toQuery(10).getAssignments().get(0);
+        Assert.assertEquals(1L, counts.getLabelsCount().get("Person").get());
+        Assert.assertEquals(1L, counts.getLabelsCount().get("Own").get());
+    }
 }
