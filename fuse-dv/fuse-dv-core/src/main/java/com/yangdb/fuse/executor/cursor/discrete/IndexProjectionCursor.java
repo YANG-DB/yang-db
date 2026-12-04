@@ -72,6 +72,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         //endregion
 
         private final ProjectionProgressRegistry progress;
+    // the response of the last bulk write: one success per saved document, one failure per refused one
+    private Response lastBulk;
     }
 
     /**
@@ -203,12 +205,9 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
 
         DataTransformerContext<List<ProjectionAssignment>> context = transformer().transform(result, GraphDataLoader.Directive.INSERT);
         LoadResponse<String, FuseError> load = load(this.context.getClient(), context);
-        long saved = 0, refused = 0;
-        for (LoadResponse.CommitResponse<String, FuseError> r : load.getResponses()) {
-            saved += r.getSuccesses().size();
-            refused += r.getFailures().size();
-        }
-        progress.page(result.getQueryId(), saved, refused);
+        // count the bulk write's own response only: the transformation's response lists every document as well,
+        // so summing all of load.getResponses() would count each saved row twice
+        progress.page(result.getQueryId(), lastBulk.getSuccesses().size(), lastBulk.getFailures().size());
         //report back the projection results
         projectionResult.setAssignments(Collections.singletonList(buildAssignment(load)));
         return projectionResult;
@@ -225,6 +224,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         Tuple2<Response, BulkRequestBuilder> tuple = LoadUtils.load(resolver, client, context, IndexRequest.OpType.INDEX);
         //submit bulk request
         LoadUtils.submit(tuple._2(), tuple._1());
+        lastBulk = tuple._1();
         return new LoadResponseImpl().response(context.getTransformationResponse()).response(tuple._1());
     }
 
@@ -232,6 +232,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     private PartitionResolver.StaticPartitionResolver resolver;
     private ProjectionTransformer transformer;
     private final ProjectionProgressRegistry progress;
+    // the response of the last bulk write: one success per saved document, one failure per refused one
+    private Response lastBulk;
 
 
 }
