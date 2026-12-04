@@ -155,9 +155,12 @@ The release note says: what changes, an example, "use `RETURN *` to keep today's
 - **7.11a** Translator: parse `RETURN` into a return spec on the ASG (`AsgQuery`), set `projectedFields` from it, and
   refuse every unsupported item, and the clauses after the first `MATCH` (Q35); fix the benchmark warm-up query. No row changes yet except the new errors.
   *(small)*
-- **7.11b** Rows: trim in `PathsTraversalCursor`, `CountTraversalCursor` and `NewGraphHierarchyTraversalCursor`;
-  stubs for graph and projection; CSV header from the spec. e2e `return_projection_check`. *(medium)*
-- **7.11c** Fetch less: the two default selection strategies follow the spec; benchmark variant. *(small)*
+- **7.11b** Rows and fetching, in one PR (decided 2026-12-03): trim in `PathsTraversalCursor`, `CountTraversalCursor`
+  and `NewGraphHierarchyTraversalCursor`; stubs for graph and projection; CSV header from the spec; the two default
+  selection strategies follow the spec, so OpenSearch fetches only returned properties (`_source` includes, or
+  `_source: false` for unreturned elements). e2e `return_projection_check`; a benchmark variant shows the bytes
+  saved. *(medium)*
+- ~~7.11c~~ merged into 7.11b.
 - **7.11d** Docs and release: the Cypher reference page (what `RETURN` supports), the 0.14.0 release note's warning,
   KNOWN_ISSUES Q15 fixed, the AWS guide if response sizes are mentioned there. *(small)*
 - 7.11e (later, not in 0.14.0) Aliases, `RETURN DISTINCT`, `LIMIT` / `SKIP`, with a tabular result shape. *(medium)*
