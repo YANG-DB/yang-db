@@ -238,6 +238,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Duplicate matches:** the default (forward-paths) cursor removes duplicate rows, the `paths`, `csv` and `count`
   cursors keep one row per raw match, so `RETURN *` on the same pattern gives different row counts (QG:
   412 rows on the default cursor, 618 on csv, count and paths). Found by the 7.11b e2e check; not fixed.
+  The e2e check reports `count` for such a query as XFAIL: what count's numbers should be for QG is not understood
+  yet (it counts 1236 Person elements where the check expects 1030), to be settled by 7.13.
 - **Graph cursor merges by id only:** an id used by two types (a Person 5 and a Dragon 5) becomes one merged entity
   in the `graph` cursor (the same for relationship ids). Suspected from the 7.11b e2e check (QG); to confirm.
 - **Graph cursor:** its tag filter compares a `Set` with a `String` (`GraphTraversalCursor`), so it never applies.
