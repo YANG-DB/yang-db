@@ -123,6 +123,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     public IndexProjectionCursor(TraversalCursorContext context, ProjectionProgressRegistry progress) {
         super(context);
         this.progress = progress;
+        withRelationshipEndStubs();
     }
 
     /**

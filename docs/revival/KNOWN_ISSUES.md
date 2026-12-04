@@ -144,6 +144,9 @@ The engine always returns the whole matched pattern with every ontology property
 relationships too, and every property of each dragon. The OpenSearch requests match: they fetch every property of
 every element (`DefaultSelectionAsgStrategy` projects them all into `_source.includes`). Found 2026-11-26 from the
 search slow log while checking Phase 7.2. GraphQL is not affected: it fetches and returns the selected fields.
+**7.11b (2026-12-03, 0.14.0):** a selective `RETURN` now returns, and fetches from OpenSearch, only what it lists;
+`RETURN *` is unchanged. The CSV cursor's header and cells follow the `RETURN` (the HashMap-ordered header of a
+selective `RETURN` is gone; `RETURN *` CSV is as before). Closed with the release note and docs in 7.11d.
 
 ### Q16 — V1: `some` (OR) between filters on the same property behaved as AND · **fixed** (0.10)
 Found while writing the V1 spec (2026-11-26): `height < 165` OR `height > 182` on Person (8 + 9 = 17 persons) returned 0

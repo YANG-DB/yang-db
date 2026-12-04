@@ -137,7 +137,7 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     /**
      * What a Cypher {@code RETURN} lists (7.11a): tag to property names, in {@code RETURN} order; an empty list means
      * the whole element with all its properties. An empty map means no spec ({@code RETURN *}, V1, GraphQL):
-     * everything is returned. Recorded only; no cursor reads it yet (7.11b).
+     * everything is returned. Read by the cursors (rows) and the selection strategies (fetch) since 7.11b.
      */
     public Map<String, List<String>> getReturnSpec() {
         return returnSpec;
@@ -246,6 +246,12 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
 
         public AsgQueryBuilder withElements(Collection<AsgEBase<? extends EBase>> values) {
             this.asgQuery.elements = values;
+            return this;
+        }
+
+        /** what a Cypher RETURN lists (7.11b); copies of a query must keep it */
+        public AsgQueryBuilder withReturnSpec(Map<String, List<String>> returnSpec) {
+            this.asgQuery.setReturnSpec(returnSpec);
             return this;
         }
 

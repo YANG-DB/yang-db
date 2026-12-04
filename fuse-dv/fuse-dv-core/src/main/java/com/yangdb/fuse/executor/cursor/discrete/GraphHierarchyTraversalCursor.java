@@ -47,7 +47,7 @@ public class GraphHierarchyTraversalCursor extends BaseCursor {
         @Override
         public Cursor createCursor(Context context) {
             return new GraphHierarchyTraversalCursor(
-                    new PathsTraversalCursor((TraversalCursorContext)context),
+                    new PathsTraversalCursor((TraversalCursorContext)context).withRelationshipEndStubs(),
                     ((CreateGraphHierarchyCursorRequest)context.getCursorRequest()).getCountTags());
         }
         //endregion

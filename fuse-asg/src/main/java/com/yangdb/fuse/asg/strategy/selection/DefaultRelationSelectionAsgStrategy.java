@@ -65,10 +65,15 @@ public class DefaultRelationSelectionAsgStrategy implements AsgStrategy {
                             .isEmpty()) {
 
                         Optional<AsgEBase<Rel>> relAsgEBase = AsgQueryUtil.ancestor(relPropGroup, Rel.class);
-                        if (relAsgEBase.isPresent()) {
+                        // a selective RETURN (7.11b): an unreturned relationship fetches no property, a returned one the listed
+                        final List<String> returned = !query.getReturnSpec().isEmpty() && relAsgEBase.isPresent()
+                                ? query.getReturnSpec().get(relAsgEBase.get().geteBase().geteTag()) : null;
+                        if (relAsgEBase.isPresent() && !(returned == null && !query.getReturnSpec().isEmpty())) {
                             List<RelProp> projectionProps =
                                     Stream.ofAll(ont.$relation$(relAsgEBase.get().geteBase().getrType()).getProperties())
                                     .filter(pType -> !this.nonSelectablePTypes.contains(pType))
+                                    .filter(pType -> returned == null || returned.isEmpty() || returned.stream().anyMatch(name ->
+                                            name.equals(pType) || ont.property(name).map(p -> p.getpType().equals(pType)).orElse(false)))
                                             .map(pType -> new RelProp(0, pType, new IdentityProjection(),0))
                                             .toJavaList();
 

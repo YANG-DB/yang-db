@@ -73,11 +73,19 @@ public class DefaultSelectionAsgStrategy implements AsgStrategy {
 
                         Optional<AsgEBase<ETyped>> eTypedAsgEBase = AsgQueryUtil.ancestor(ePropGroupAsgEBase, ETyped.class);
                         List<EProp> projectionProps = Collections.emptyList();
+                        // a selective RETURN (7.11b): the owner of this group decides what is fetched
+                        final String ownerTag = ownerTag(ePropGroupAsgEBase);
+                        final boolean selective = !query.getReturnSpec().isEmpty();
+                        final List<String> returned = selective ? query.getReturnSpec().get(ownerTag) : null;
+                        if (selective && returned == null) {
+                            return; // not returned: no projected property, only the id is fetched
+                        }
 
                          if (eTypedAsgEBase.isPresent()) {
                             projectionProps =
                                     Stream.ofAll(ont.$entity$(eTypedAsgEBase.get().geteBase().geteType()).getProperties())
                                     .filter(pType -> !this.nonSelectablePTypes.contains(pType))
+                                    .filter(pType -> listed(ont, returned, pType))
                                     .map(pType -> new EProp(0, pType, new IdentityProjection()))
                                     .toJavaList();
                         } else {
@@ -87,6 +95,7 @@ public class DefaultSelectionAsgStrategy implements AsgStrategy {
                                         Stream.ofAll(ont.entities())
                                         .flatMap(EntityType::getProperties)
                                         .filter(pType -> !this.nonSelectablePTypes.contains(pType))
+                                        .filter(pType -> listed(ont, returned, pType))
                                         .map(pType -> new EProp(0, pType, new IdentityProjection()))
                                         .toJavaList();
                             }
@@ -112,6 +121,21 @@ public class DefaultSelectionAsgStrategy implements AsgStrategy {
         );
     }
     //endregion
+
+    /** the tag of the entity that owns a property group */
+    private static String ownerTag(AsgEBase<EPropGroup> group) {
+        Optional<AsgEBase<ETyped>> typed = AsgQueryUtil.ancestor(group, ETyped.class);
+        if (typed.isPresent()) return typed.get().geteBase().geteTag();
+        Optional<AsgEBase<EUntyped>> untyped = AsgQueryUtil.ancestor(group, EUntyped.class);
+        return untyped.map(e -> e.geteBase().geteTag()).orElse(null);
+    }
+
+    /** is the property fetched: no list (no spec) or an empty one (whole element) means all of them */
+    private static boolean listed(Ontology.Accessor ont, List<String> returned, String pType) {
+        if (returned == null || returned.isEmpty()) return true;
+        return returned.stream().anyMatch(name -> name.equals(pType) ||
+                ont.property(name).map(p -> p.getpType().equals(pType)).orElse(false));
+    }
 
     //region Fields
     private OntologyProvider ontologyProvider;
