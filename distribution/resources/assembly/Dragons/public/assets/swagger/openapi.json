@@ -3274,6 +3274,34 @@
         }
       }
     },
+    "/query/{queryId}/projection/progress": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "How far saving a query's results has got",
+        "description": "Progress of the query's `cursorType=projection` save: `state` (`running`, `done` or `failed`), `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused), `startedAt`, `finishedAt` and, when it failed, `error`. Kept in this engine's memory, so a restart forgets it. Create the cursor with `\"async\": true` to save on a background thread and poll this call.",
+        "parameters": [
+          {
+            "name": "queryId",
+            "in": "path",
+            "description": "query ID.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns <code>200</code> with the progress record."
+          },
+          "404": {
+            "description": "This engine has no projection of the query."
+          }
+        }
+      }
+    },
     "/projection": {
       "get": {
         "tags": [

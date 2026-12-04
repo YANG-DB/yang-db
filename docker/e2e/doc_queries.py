@@ -11,7 +11,7 @@ with what the engine returns: entity ids per type and distinct relationship ids.
 Exits non-zero if any query or cursor check does not pass (known or not); the text-filter cases marked with an
 open issue are the exception (XFAIL), see text_filter_check. Python 3 standard library only.
 """
-import argparse, json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
 
 import load_tutorial
@@ -199,7 +199,53 @@ def projection_check(fuse, os_url):
     ok = stored == rows["rels"] and shape
     print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
-    return (0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
+    return ((0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
+            + projection_progress_check(fuse, qid, stored) + projection_async_check(fuse))
+
+
+def projection_progress_check(fuse, qid, stored):
+    """F22.3: GET /query/{id}/projection/progress says `done` after a blocking projection, with the rows saved equal to
+    what is stored; an unknown query is a 404. Returns 0 or 1."""
+    try:
+        p = http("GET", f"{fuse}/query/{qid}/projection/progress")["data"]
+        ok = p.get("state") == "done" and p.get("rows") == stored and p.get("errors") == 0 \
+            and p.get("pages", 0) >= 1 and isinstance(p.get("finishedAt"), int)
+        try:
+            http("GET", f"{fuse}/query/no-such-query/projection/progress")
+            missing = False
+        except urllib.error.HTTPError as e:
+            missing = e.code == 404
+        print(f"  {'PASS' if ok and missing else 'FAIL':5} projection progress  {p} (unknown query 404: {missing})")
+        return 0 if ok and missing else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  projection progress  {type(e).__name__}: {str(e)[:300]}")
+        return 1
+
+
+def projection_async_check(fuse, timeout=120):
+    """F22.3: a projection cursor created with async=true answers at once; its progress is polled until `done`, and the
+    rows saved equal the Person count of the same query run normally. Returns 0 or 1."""
+    try:
+        expected = run(fuse, "Match (p:Person) return p")["ents"]["Person"]
+        body = {"id": "async-projection-check", "name": "async projection", "ontology": "Dragons",
+                "query": {"ont": "Dragons", "name": "all persons", "elements": [
+                    {"type": "Start", "eNum": 0, "next": 1},
+                    {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Person"}]},
+                "createCursorRequest": {"cursorType": "projection", "async": True, "createPageRequest": {"pageSize": 100}}}
+        qid = (http("POST", f"{fuse}/query", body)["data"] or {}).get("resourceId") or "async-projection-check"
+        deadline = time.time() + timeout
+        p = {}
+        while time.time() < deadline:
+            p = http("GET", f"{fuse}/query/{qid}/projection/progress")["data"]
+            if p.get("state") != "running":
+                break
+            time.sleep(0.5)
+        ok = p.get("state") == "done" and p.get("rows") == expected and p.get("errors") == 0
+        print(f"  {'PASS' if ok else 'FAIL':5} projection async  expected={expected} progress={p}")
+        return 0 if ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  projection async  {type(e).__name__}: {str(e)[:300]}")
+        return 1
 
 
 def projection_other_ontology_check(fuse, os_url):

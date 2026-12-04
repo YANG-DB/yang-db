@@ -25,6 +25,7 @@ import com.google.inject.multibindings.Multibinder;
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory.Binding;
 import com.yangdb.fuse.dispatcher.modules.ModuleBase;
 import com.yangdb.fuse.executor.cursor.discrete.*;
+import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.model.transport.cursor.*;
 import com.typesafe.config.Config;
 import org.jooby.Env;
@@ -83,10 +84,15 @@ public class CursorsModule extends ModuleBase {
                 CreateCsvCursorRequest.class,
                 new CsvTraversalCursor.Factory()));
 
+        // one progress registry per engine: the cursor writes it, GET /fuse/query/{id}/projection/progress reads it
+        ProjectionProgressRegistry progress = new ProjectionProgressRegistry(
+                config.hasPath("fuse.projection.async.threads") ? config.getInt("fuse.projection.async.threads")
+                        : ProjectionProgressRegistry.DEFAULT_THREADS);
+        binder.bind(ProjectionProgressRegistry.class).toInstance(progress);
         Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
                 ProjectionCursorRequest.CursorType,
                 ProjectionCursorRequest.class,
-                new IndexProjectionCursor.Factory()));
+                new IndexProjectionCursor.Factory(progress)));
     }
     //endregion
 }

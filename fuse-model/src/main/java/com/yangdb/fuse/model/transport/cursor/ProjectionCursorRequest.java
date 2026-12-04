@@ -20,6 +20,7 @@ package com.yangdb.fuse.model.transport.cursor;
  * #L%
  */
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
 
 public class ProjectionCursorRequest extends CreateCursorRequest {
@@ -37,4 +38,24 @@ public class ProjectionCursorRequest extends CreateCursorRequest {
     public ProjectionCursorRequest(Include include, CreatePageRequest createPageRequest) {
         super(CursorType, include, createPageRequest);
     }
+
+    /**
+     * Save the rows on a background thread and answer at once (ROADMAP F22.3): poll
+     * {@code GET /fuse/query/{id}/projection/progress}. Default false: the request blocks until all rows are saved.
+     */
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public boolean isAsync() {
+        return async;
+    }
+
+    public void setAsync(boolean async) {
+        this.async = async;
+    }
+
+    public ProjectionCursorRequest async(boolean async) {
+        this.async = async;
+        return this;
+    }
+
+    private boolean async = false;
 }

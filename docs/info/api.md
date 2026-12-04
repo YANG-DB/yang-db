@@ -129,6 +129,15 @@ works after the query itself has expired.
 - per tag, the rows it appears in and the distinct elements it matched;
 - with `field`, the field's most frequent values, plus statistics for numeric fields.
 
+A large projection can be watched while it runs (since 0.14). `[GET] /fuse/query/{queryId}/projection/progress`
+answers `state` (`running`, `done` or `failed`), `rows` and `pages` (bulk batches) saved so far, `errors` (documents
+the bulk writes refused), `startedAt`, `finishedAt` and, when it failed, `error`. It answers 404 for a query this
+engine has not projected: the record is kept in memory, so a restart forgets it. By default the request that creates
+the projection cursor waits until every row is saved. With `"async": true` in the cursor request it answers at once
+and the rows are saved on a background thread (2 threads, `fuse.projection.async.threads`); poll the progress call
+until `state` is `done`. Async needs the cursor created with a body (`POST /fuse/query` with `createCursorRequest`, or
+`POST /fuse/query/{queryId}/cursor`); `/query/<language>/run` stays blocking.
+
 Saved rows stay until you delete them (since 0.13):
 - `[GET] /fuse/projection?size=&ontology=` lists the queries with saved results, newest first: `queryId`, `ontology`,
   `index`, `rows` and `created` (the query's creation time);

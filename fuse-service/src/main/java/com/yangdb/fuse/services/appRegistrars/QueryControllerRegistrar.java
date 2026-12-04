@@ -45,6 +45,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.graph.Graph;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.executor.projection.ProjectionAggregator;
+import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
 import com.yangdb.fuse.executor.projection.SavedResultsStore;
 import com.yangdb.fuse.model.transport.SavedResults;
@@ -149,6 +150,7 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
         app.delete(appUrlSupplier.resourceUrl(":queryId"), req -> {
             Route.of("deleteQuery").write();
             ContentResponse response = this.getController(app).delete(req.param(QUERY_ID_KEY).value());
+            app.require(ProjectionProgressRegistry.class).remove(req.param(QUERY_ID_KEY).value());
             return Results.with(response, response.status().getStatus());
         });
 
@@ -178,6 +180,12 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
         app.get(appUrlSupplier.resourceUrl(":queryId") + "/projection/aggregate", req -> {
             Route.of("aggregateProjection").write();
             return API.aggregateProjection(app, req);
+        });
+
+        /** how far saving a query's results has got (ROADMAP F22.3) */
+        app.get(appUrlSupplier.resourceUrl(":queryId") + "/projection/progress", req -> {
+            Route.of("projectionProgress").write();
+            return API.projectionProgress(app, req);
         });
 
         /** get the query verbose plan */
@@ -459,10 +467,21 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
             }
         }
 
+        /** GET /fuse/query/{queryId}/projection/progress : state, rows, pages and errors of the query's projection; 404 when this engine has none */
+        public static Result projectionProgress(Jooby app, final Request req) {
+            String queryId = req.param(QUERY_ID_KEY).value();
+            Optional<ProjectionProgress> data = app.require(ProjectionProgressRegistry.class).get(queryId);
+            ContentResponse<ProjectionProgress> response = ContentResponse.Builder.<ProjectionProgress>builder(OK, NOT_FOUND)
+                    .data(data)
+                    .compose();
+            return Results.with(response, data.isPresent() ? OK.getStatus() : NOT_FOUND.getStatus());
+        }
+
         /** DELETE /fuse/query/{queryId}/projection : deletes the query's saved rows; answers how many */
         public static Result deleteProjection(Jooby app, final Request req) {
             String queryId = req.param(QUERY_ID_KEY).value();
             SavedResults.Deleted data = app.require(SavedResultsStore.class).delete(queryId);
+            app.require(ProjectionProgressRegistry.class).remove(queryId);
             ContentResponse<SavedResults.Deleted> response = ContentResponse.Builder.<SavedResults.Deleted>builder(OK, NOT_FOUND)
                     .data(Optional.of(data))
                     .compose();
@@ -493,6 +512,9 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                 String olderThan = req.param("olderThan").toOptional().orElse(null);
                 String ontology = req.param("ontology").toOptional().orElse(null);
                 SavedResults.Deleted data = app.require(SavedResultsStore.class).deleteOlderThan(olderThan, ontology);
+                // progress records of every ontology older than the cutoff go too: the registry doesn't know ontologies
+                app.require(ProjectionProgressRegistry.class)
+                        .removeFinishedBefore(System.currentTimeMillis() - SavedResultsStore.duration(olderThan).toMillis());
                 ContentResponse<SavedResults.Deleted> response = ContentResponse.Builder.<SavedResults.Deleted>builder(OK, NOT_FOUND)
                         .data(Optional.of(data))
                         .compose();
