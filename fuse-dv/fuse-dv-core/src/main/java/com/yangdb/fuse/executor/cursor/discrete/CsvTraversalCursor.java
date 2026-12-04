@@ -191,7 +191,9 @@ public class CsvTraversalCursor extends BaseCursor {
                     properties = r.get().getProperties();
                 }
             } else {
-                Optional<Entity> e = assignment.getEntityByTag(column.tag);
+                // an entity bound to two variables (p1 and p2 the same person) is one entity with both tags (7.13)
+                Optional<Entity> e = assignment.getEntities().stream()
+                        .filter(x -> x.geteTag() != null && x.geteTag().contains(column.tag)).findFirst();
                 if (e.isPresent()) {
                     id = e.get().geteID();
                     properties = e.get().getProperties();

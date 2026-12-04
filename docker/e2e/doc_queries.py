@@ -785,7 +785,9 @@ def duplicate_matches_diag(fuse, os_url):
         if asg is None:
             asg = next((v for k, v in data.items() if isinstance(v, list) and "header" not in k.lower()), None)
         if asg is None: return "-", None
-        return hashlib.sha1(json.dumps(asg, sort_keys=False, default=str).encode()).hexdigest()[:12], len(asg)
+        ordered = hashlib.sha1(json.dumps(asg, sort_keys=False, default=str).encode()).hexdigest()[:12]
+        rows = sorted(json.dumps(x, sort_keys=False, default=str) for x in asg)
+        return ordered + " set " + hashlib.sha1("\n".join(rows).encode()).hexdigest()[:12], len(asg)
     for _, qid, q, _ in QUERIES:
         for cur in (None, "paths", "csv"):
             r = run(fuse, q, cur)
