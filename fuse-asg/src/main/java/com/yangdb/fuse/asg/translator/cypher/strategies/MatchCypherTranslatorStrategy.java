@@ -26,11 +26,15 @@ import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.ReturnClause
 import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.WhereClauseNodeCypherTranslator;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import org.opencypher.v9_0.ast.*;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
+import org.opencypher.v9_0.expressions.NamedPatternPart;
 import org.opencypher.v9_0.expressions.PatternElement;
 import org.opencypher.v9_0.expressions.PatternPart;
 import scala.collection.Seq;
 
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,10 +55,54 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
 
         Query cypherQuery = (Query) statement;
         final QueryPart part = cypherQuery.part();
+        if (!(part instanceof SingleQuery)) {
+            throw unsupportedClause("UNION", "a query must be one MATCH ... RETURN");
+        }
         if (part instanceof SingleQuery) {
+            checkClauses((SingleQuery) part);
             manageMatchStatement(query, context, (SingleQuery) part);
             manageReturnStatement(query, context, (SingleQuery) part);
         }
+    }
+
+    /**
+     * Q35: only the first MATCH and the RETURN are translated; every other clause used to be dropped without an
+     * error, so the query returned rows it shouldn't. Anything else is refused, naming the clause.
+     */
+    private void checkClauses(SingleQuery part) {
+        boolean seenMatch = false;
+        for (Clause clause : asJavaCollectionConverter(part.clauses()).asJavaCollection()) {
+            if (clause instanceof Return) continue;
+            if (clause instanceof Match && !((Match) clause).optional() && !seenMatch) {
+                seenMatch = true;
+                continue;
+            }
+            final String name = clauseName(clause);
+            throw unsupportedClause(name, name.contains("MATCH") && seenMatch
+                    ? "only one MATCH clause is translated (list further patterns in the same MATCH, separated by commas)"
+                    : "only MATCH ... [WHERE ...] RETURN is translated");
+        }
+    }
+
+    private static String clauseName(Clause clause) {
+        if (clause instanceof Match) return ((Match) clause).optional() ? "OPTIONAL MATCH" : "MATCH";
+        return clause.name().toUpperCase();
+    }
+
+    static FuseError.FuseErrorException unsupportedClause(String name, String why) {
+        return new FuseError.FuseErrorException("Unsupported Cypher clause", new FuseError("Unsupported Cypher clause",
+                "The " + name + " clause is not supported: " + why + ". It would be ignored, so the query is refused."));
+    }
+
+    private Set<String> pathVariables(SingleQuery part) {
+        final Set<String> names = new HashSet<>();
+        asJavaCollectionConverter(part.clauses()).asJavaCollection().stream()
+                .filter(c -> c instanceof Match && !((Match) c).optional()).findFirst()
+                .ifPresent(m -> asJavaCollectionConverter(((Match) m).pattern().patternParts()).asJavaCollection()
+                        .forEach(p -> {
+                            if (p instanceof NamedPatternPart) names.add(((NamedPatternPart) p).variable().name());
+                        }));
+        return names;
     }
 
     private void manageReturnStatement(AsgQuery query, CypherStrategyContext context, SingleQuery part) {
@@ -66,7 +114,7 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
 
         Return aReturn = (Return) clause.get();
         // handle return aliases and functions (distinct / groupBy )
-        returnClause.apply(aReturn, query, context);
+        returnClause.apply(aReturn, query, context, pathVariables(part));
     }
 
     private void manageMatchStatement(AsgQuery query, CypherStrategyContext context, SingleQuery part) {

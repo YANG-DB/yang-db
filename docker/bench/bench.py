@@ -95,7 +95,7 @@ def measure(fuse, os_url, language, query, runs, warmup):
         times.append((time.perf_counter() - t0) * 1000)
         after = os_ops(os_url)
         if CLOCK_REFUSAL.search(str(got.get("error") or "")):  # A11: wait it out, then measure this run again
-            run_query(fuse, language, "MATCH (d:Dragon) RETURN d LIMIT 1")
+            run_query(fuse, language, "MATCH (d:Dragon) RETURN d")
             return measure(fuse, os_url, language, query, runs, 0)
         qid = got.get("raw", {}).get("data", {}).get("resourceId") if isinstance(got.get("raw"), dict) else None
         if qid:  # outside the measured window; see run_and_drop

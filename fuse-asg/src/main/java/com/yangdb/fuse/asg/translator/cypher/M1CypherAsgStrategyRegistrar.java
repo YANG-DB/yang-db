@@ -80,7 +80,9 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         returnExpressionStrategies.add(new ReturnVariableExpression());
 
         whereClause = new WhereClauseNodeCypherTranslator(whereExpressionStrategies);
-        returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies);
+        returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies,
+                name -> ontologyProvider == null ? java.util.Optional.empty()
+                        : ontologyProvider.get(name).map(com.yangdb.fuse.model.ontology.Ontology.Accessor::new));
         match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause);
 
 

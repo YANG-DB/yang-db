@@ -287,6 +287,11 @@ Items, in the recommended order:
 - [ ] 7.11 **Cypher `RETURN` selects elements and properties** (Q15): return only the listed elements, and for
       `RETURN d.name` only those properties, fetching only them. A behaviour change of the API (fewer properties or
       elements per row), with its own tests and release note. *(medium)*
+  - [x] **7.11a (2026-12-03, for 0.14.0)** Translator records what `RETURN` lists (`AsgQuery.returnSpec`: tag to
+        property names, empty = whole element; `RETURN *` = no spec) and refuses aliases, `RETURN DISTINCT`, functions,
+        path variables, unknown variables and properties, `ORDER BY` / `SKIP` / `LIMIT` (Q34) and every clause after
+        the first `MATCH` (Q35). No row changes; the benchmark warm-up no longer uses `LIMIT`. Unit
+        `CypherReturnTranslatorTest`, e2e refusals next to Q33's.
 - [~] 7.12 **Profile the engine side** (measured 2026-11-27): OpenSearch is only 2–15% of a query's time on the
       tutorial data (Q9: 41 of 272 ms; Q5: 15 of 146 ms; Q2a: 1 of 60 ms); the rest is the engine's traversal and
       row assembly (Q9 ~170 ms) and JSON rendering (Q9 41 ms, 2.7 MB, about 900 bytes per relationship). Phase 7

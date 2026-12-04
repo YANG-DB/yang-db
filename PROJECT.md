@@ -154,6 +154,12 @@ architecture. How the modules work together, and the path of a query through the
 - Cyclic patterns, which close a loop back to an already-matched node, are rejected with an explicit error.
 - `RETURN` doesn't narrow the answer: every element of the matched pattern comes back with all its properties,
   whatever `RETURN` lists (`RETURN d.name` returns all of `d` and the rest of the path too). Planned (Q15, ROADMAP 7.11).
+- `RETURN` accepts `*`, whole pattern variables (`RETURN p, o`), properties of them (`RETURN d.name`, checked against
+  the ontology) and the legacy `distinct(x)`. What it lists is recorded on the query (`AsgQuery.returnSpec`); rows are
+  not narrowed yet (7.11b). It refuses, with `Unsupported Cypher RETURN`, aliases (`AS`), `RETURN DISTINCT`,
+  functions and expressions, path variables, unknown variables or properties, and `ORDER BY` / `SKIP` / `LIMIT`
+  (they used to be silently ignored, Q34). Any clause other than the first `MATCH` and the `RETURN` (a second `MATCH`,
+  `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`) is refused with `Unsupported Cypher clause` (Q35).
 - Text filters (ROADMAP F34): `CONTAINS`, `STARTS WITH`, `ENDS WITH` and `=~` compare the whole value,
   case-sensitive (on 0.12.0 and earlier only `=~` works, and a text filter on a hop's target can return nothing:
   KNOWN_ISSUES Q27–Q29, Q32).
