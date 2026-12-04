@@ -121,6 +121,47 @@ def git_sha():
         return None
 
 
+# 7.11b: a selective RETURN fetches less. Same pattern, `RETURN *` against `RETURN <one property>`: the size of the
+# engine's response, and the bytes OpenSearch sent over its transport port while the query ran (where the engine
+# fetches from it; `_nodes/stats/transport`, shows n/a when the node does not report it).
+RETURN_VARIANTS = [
+    ("MATCH (d:Dragon) RETURN *", "MATCH (d:Dragon) RETURN d.name"),
+    ("MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *", "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN d.name"),
+]
+
+
+def transport_bytes(os_url):
+    try:
+        nodes = http("GET", f"{os_url}/_nodes/stats/transport")["nodes"].values()
+        return sum(n["transport"]["tx_size_in_bytes"] for n in nodes)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def return_bytes(fuse, os_url):
+    """Prints the response and transport bytes of each RETURN_VARIANTS pair, and the OpenSearch ops of each."""
+    print("\nRETURN projection: bytes for `RETURN *` vs one property (the same rows)")
+    print(f"  {'query':72} {'response B':>11} {'OpenSearch tx B':>16} {'ops':>5} {'rows':>5}")
+    for full, narrow in RETURN_VARIANTS:
+        for q in (full, narrow):
+            run_query(fuse, "cypher", q)  # warm-up: planner counts, caches
+            ops0, tx0 = os_ops(os_url), transport_bytes(os_url)
+            got = doc_queries.run(fuse, q, page_size=PAGE_SIZE)
+            ops1, tx1 = os_ops(os_url), transport_bytes(os_url)
+            qid = got.get("raw", {}).get("data", {}).get("resourceId") if isinstance(got.get("raw"), dict) else None
+            if qid:
+                try:
+                    http("DELETE", f"{fuse}/query/{qid}")
+                except Exception:  # noqa: BLE001
+                    pass
+            if "error" in got or got["errors"]:
+                print(f"  {q:72} ERROR {got.get('error') or got['errors'][0]}")
+                continue
+            size = len(json.dumps(got["raw"]))
+            tx = "n/a" if tx0 is None or tx1 is None else tx1 - tx0
+            print(f"  {q:72} {size:11} {tx!s:>16} {sum(ops1[k] - ops0[k] for k in OPS):5} {got['rows']:>5}")
+
+
 def total_ops(r):
     return sum(r["ops"].values())
 
@@ -224,6 +265,8 @@ def main(argv=None):
     p.add_argument("--label", help="a name for this run, kept in the results (e.g. the version)")
     p.add_argument("--report", nargs="+", metavar="RESULTS", help="print a comparison table of these results files")
     p.add_argument("--only", nargs="*", help="run only these query ids")
+    p.add_argument("--return-bytes", action="store_true",
+                   help="only print the bytes of `RETURN *` vs a property RETURN (7.11b), then exit")
     p.add_argument("--out", help="write the results as JSON")
     p.add_argument("--baseline", help="compare OpenSearch work with this results file; exit 1 if any query does more")
     p.add_argument("--write-baseline", help="write the results to this file as the new baseline")
@@ -243,6 +286,9 @@ def main(argv=None):
             if load_tutorial.load(a.fuse, a.opensearch, csv_dir=d, reset=True, chunk_rows=a.chunk_rows):
                 print("LOAD FAILED"); return 1
             print(f"Loaded in {time.perf_counter() - t0:.0f} s\n")
+    if a.return_bytes:
+        return_bytes(a.fuse, a.opensearch)
+        return 0
     stored = http("GET", f"{a.opensearch}/_stats/docs")["_all"]["primaries"]["docs"]["count"]
 
     results = {}

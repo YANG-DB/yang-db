@@ -62,6 +62,7 @@ public class AsgUnionSplitQueryTransformer implements QueryTransformer<AsgQuery,
                         .withStart((AsgEBase<Start>) (AsgEBase<?>) permutationQueryStart)
                         .withElements(new ArrayList<>(AsgQueryUtil.elements(permutationQueryStart)))
                         .withParams(query.getParameters())
+                        .withReturnSpec(query.getReturnSpec())
                         .build())
                 .map(q -> queryTransformer.transform(q))
                 .toJavaList();

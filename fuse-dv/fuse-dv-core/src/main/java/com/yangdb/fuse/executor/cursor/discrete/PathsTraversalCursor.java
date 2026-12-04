@@ -24,6 +24,7 @@ import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
 import com.yangdb.fuse.dispatcher.utils.PlanUtil;
 import com.yangdb.fuse.executor.cursor.BaseCursor;
+import com.yangdb.fuse.executor.cursor.ReturnProjection;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.utils.ConversionUtil;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
@@ -104,6 +105,16 @@ public class PathsTraversalCursor extends BaseCursor {
         }
 
         this.typeProperty = this.ont.property$("type");
+        this.returnProjection = ReturnProjection.of(context.getQueryResource().getAsgQuery(), this.ont);
+    }
+
+    /**
+     * Graph-shaped cursors (graph, projection) ask for this: a returned relationship whose end is not returned
+     * brings that end in as an id-only stub, so the graph has no dangling edge (7.11b).
+     */
+    public PathsTraversalCursor withRelationshipEndStubs() {
+        this.relationshipEndStubs = true;
+        return this;
     }
     //endregion
 
@@ -143,9 +154,16 @@ public class PathsTraversalCursor extends BaseCursor {
             String pathLabel = pathlabels.get(objectIndex).iterator().next();
 
             if (Vertex.class.isAssignableFrom(pathObject.getClass()) && this.includeEntities) {
-                builder.withEntity(toEntity((Vertex) pathObject, this.eEntityBases.get(pathLabel)));
+                if (projection().returned(pathLabel)) {
+                    builder.withEntity(toEntity((Vertex) pathObject, this.eEntityBases.get(pathLabel)));
+                } else if (relationshipEndStubs && endStubTags().contains(pathLabel)) {
+                    builder.withEntity(toEntityStub((Vertex) pathObject, pathLabel));
+                }
             } else if (Edge.class.isAssignableFrom(pathObject.getClass()) && this.includeRelationships) {
                 Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(pathLabel);
+                if (!projection().returned(relTuple._2().geteTag())) {
+                    continue; // matched, but not part of RETURN
+                }
                 Relationship relationship = toRelationship(
                         (Edge) pathObject,
                         relTuple._1(),
@@ -171,6 +189,7 @@ public class PathsTraversalCursor extends BaseCursor {
                 .map(this::toProperty)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
+                .filter(p -> projection().keeps(element.geteTag(), p.getpType()))
                 .toJavaList();
 
         Entity.Builder builder = Entity.Builder.instance();
@@ -179,6 +198,41 @@ public class PathsTraversalCursor extends BaseCursor {
         builder.withETag(new HashSet<>(Collections.singletonList(element.geteTag())));
         builder.withProperties(properties);
         return builder.build();
+    }
+
+    /** an entity with its id, type and tag only: the unreturned end of a returned relationship */
+    protected Entity toEntityStub(Vertex vertex, String tag) {
+        Entity.Builder builder = Entity.Builder.instance();
+        builder.withEID(vertex.id().toString());
+        builder.withEType(vertex.label());
+        builder.withETag(new HashSet<>(Collections.singletonList(tag)));
+        builder.withProperties(new ArrayList<>());
+        return builder.build();
+    }
+
+    /** what RETURN lists; no spec when not set (tests build cursors without the constructor) */
+    protected ReturnProjection projection() {
+        if (returnProjection == null) {
+            returnProjection = new ReturnProjection(null, null);
+        }
+        return returnProjection;
+    }
+
+    /** tags of unreturned entities that are an end of a returned relationship */
+    private Set<String> endStubTags() {
+        if (endStubTags == null) {
+            endStubTags = new HashSet<>();
+            if (projection().isActive() && eRels != null) {
+                eRels.values().forEach(t -> {
+                    if (projection().returned(t._2().geteTag())) {
+                        endStubTags.add(t._1().geteTag());
+                        endStubTags.add(t._3().geteTag());
+                    }
+                });
+                endStubTags.removeIf(projection()::returned);
+            }
+        }
+        return endStubTags;
     }
 
     protected Relationship toRelationship(Edge edge, EEntityBase prevEntity, Rel rel, EEntityBase nextEntity) {
@@ -193,6 +247,7 @@ public class PathsTraversalCursor extends BaseCursor {
                 .map(this::toProperty)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
+                .filter(p -> projection().keeps(rel.geteTag(), p.getpType()))
                 .toJavaList();
 
         builder.withProperties(properties);
@@ -243,5 +298,10 @@ public class PathsTraversalCursor extends BaseCursor {
 
     boolean includeEntities;
     boolean includeRelationships;
+
+    /** what RETURN lists (7.11b); with no spec every method answers "all", so nothing is trimmed */
+    protected ReturnProjection returnProjection;
+    private boolean relationshipEndStubs;
+    private Set<String> endStubTags;
     //endregion
 }

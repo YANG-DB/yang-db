@@ -70,6 +70,13 @@ public class CypherScoreOrderTest {
     }
 
     @Test
+    public void scoreOrderWithWholeVariableKeepsTheSpecAndTheOrder() {
+        AsgQuery q = translate(MATCH + "RETURN g ORDER BY search.score(g) DESC LIMIT 2");
+        assertEquals(Long.valueOf(2), q.getScoreOrder());
+        assertEquals(Collections.emptyList(), q.getReturnSpec().get("g")); // 7.11b: g returned whole
+    }
+
+    @Test
     public void acceptedWithOtherFiltersAndProperties() {
         AsgQuery q = translate("MATCH (g:Guild) WHERE search.match_phrase(g.description, 'tenetur velit') AND g.name STARTS WITH 'B' "
                 + "RETURN g.name ORDER BY search.score(g) DESC LIMIT 3");

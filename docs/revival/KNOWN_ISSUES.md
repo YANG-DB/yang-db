@@ -144,6 +144,8 @@ The engine always returns the whole matched pattern with every ontology property
 relationships too, and every property of each dragon. The OpenSearch requests match: they fetch every property of
 every element (`DefaultSelectionAsgStrategy` projects them all into `_source.includes`). Found 2026-11-26 from the
 search slow log while checking Phase 7.2. GraphQL is not affected: it fetches and returns the selected fields.
+**7.11b (2026-12-03, 0.14.0):** a selective `RETURN` now returns, and fetches from OpenSearch, only what it lists;
+`RETURN *` is unchanged. Closed with the release note and docs in 7.11d.
 
 ### Q16 — V1: `some` (OR) between filters on the same property behaved as AND · **fixed** (0.10)
 Found while writing the V1 spec (2026-11-26): `height < 165` OR `height > 182` on Person (8 + 9 = 17 persons) returned 0
@@ -232,7 +234,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q36 — Smaller result-shape bugs found while designing 7.11 · **open**
 - **CSV:** the columns come from a HashMap (order not guaranteed) and from the first row's properties, so later rows
   can be wider or narrower than the header; `CsvTraversalCursor` discards the result of `convertProperties`. 7.11b
-  fixes the header when `RETURN` lists what to return.
+  **fixed the header for a return spec**: columns follow `RETURN`, every row has the same width (`RETURN *` CSV is as before).
+- **Duplicate matches:** the default (forward-paths) cursor removes duplicate rows, the `paths`, `csv` and `count`
+  cursors keep one row per raw match, so `RETURN *` on the same pattern gives different row counts (QG:
+  412 rows on the default cursor, 618 on csv, count and paths). Found by the 7.11b e2e check; not fixed.
+  The e2e check reports `count` for such a query as XFAIL: what count's numbers should be for QG is not understood
+  yet (it counts 1236 Person elements where the check expects 1030), to be settled by 7.13.
+- **Graph cursor merges by id only:** an id used by two types (a Person 5 and a Dragon 5) becomes one merged entity
+  in the `graph` cursor (the same for relationship ids). Suspected from the 7.11b e2e check (QG); to confirm.
 - **Graph cursor:** its tag filter compares a `Set` with a `String` (`GraphTraversalCursor`), so it never applies.
 - **SPARQL:** the projection filter is inverted (`ProjectionPatternTranslatorStrategy`) and keeps every tag.
 

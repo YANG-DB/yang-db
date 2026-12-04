@@ -25,8 +25,16 @@ import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
 import com.yangdb.fuse.executor.cursor.BaseCursor;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
+import com.yangdb.fuse.executor.cursor.ReturnProjection;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
+import com.yangdb.fuse.model.ontology.BaseElement;
+import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.EBase;
+import com.yangdb.fuse.model.query.Rel;
+import com.yangdb.fuse.model.query.entity.EConcrete;
+import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.results.*;
 import com.yangdb.fuse.model.transport.cursor.CreateCsvCursorRequest;
 import javaslang.collection.Stream;
@@ -75,6 +83,19 @@ public class CsvTraversalCursor extends BaseCursor {
         CsvQueryResult.Builder builder = CsvQueryResult.Builder.instance();
         AssignmentsQueryResult<Entity, Relationship> newResult = (AssignmentsQueryResult<Entity, Relationship>) this.cursor.getNextResults(numResults);
 
+        // a selective RETURN names the columns (an explicit csvElements in the request still wins)
+        final boolean bySpec = ArrayUtils.isEmpty(csvCursorRequest.getCsvElements()) && returnProjection().isActive();
+        if (bySpec) {
+            if (specColumns == null) {
+                specColumns = specColumns(newResult);
+            }
+            Stream.ofAll(newResult.getAssignments()).forEach(res -> builder.withLine(convertToCsvBySpec(res)));
+            if (csvCursorRequest.isWithHeaders()) {
+                builder.withHeader(specColumns.stream().map(c -> c.header).toArray(String[]::new));
+            }
+            return builder.build();
+        }
+
         if (ArrayUtils.isEmpty(csvCursorRequest.getCsvElements())) {
             populateHeaderColumns(newResult);
         }
@@ -85,6 +106,108 @@ public class CsvTraversalCursor extends BaseCursor {
         }
         return builder.build();
     }
+
+    //region Return spec columns (7.11b)
+    static class SpecColumn {
+        SpecColumn(String header, String tag, boolean rel, String pType) {
+            this.header = header;
+            this.tag = tag;
+            this.rel = rel;
+            this.pType = pType; // null: the element's id
+        }
+
+        final String header;
+        final String tag;
+        final boolean rel;
+        final String pType;
+    }
+
+    private ReturnProjection returnProjection() {
+        if (returnProjection == null) {
+            returnProjection = ReturnProjection.of(getContext().getQueryResource().getAsgQuery(),
+                    new Ontology.Accessor(getContext().getOntology()));
+        }
+        return returnProjection;
+    }
+
+    /**
+     * The header, in RETURN order: for a whole variable its id and then each ontology property (sorted), for
+     * properties the listed ones. Built once, so every row has the same width.
+     */
+    List<SpecColumn> specColumns(AssignmentsQueryResult<Entity, Relationship> firstPage) {
+        final AsgQuery asg = getContext().getQueryResource().getAsgQuery();
+        final Ontology.Accessor ont = new Ontology.Accessor(getContext().getOntology());
+        final List<SpecColumn> columns = new ArrayList<>();
+        for (String tag : returnProjection().tags()) {
+            final Optional<AsgEBase<EBase>> element = AsgQueryUtil.getByTag(asg.getStart(), tag);
+            final boolean rel = element.isPresent() && element.get().geteBase() instanceof Rel;
+            if (returnProjection().wholeElement(tag)) {
+                columns.add(new SpecColumn(tag + "." + ID, tag, rel, null));
+                final List<String> pTypes = new ArrayList<>();
+                final List<String> known = knownProperties(ont, element);
+                if (known != null) {
+                    pTypes.addAll(known);
+                } else if (!firstPage.getAssignments().isEmpty()) { // untyped element: what the first row has
+                    final Assignment<Entity, Relationship> row = firstPage.getAssignments().get(0);
+                    if (rel) row.getRelationByTag(tag).ifPresent(r -> r.getProperties().forEach(p -> pTypes.add(p.getpType())));
+                    else row.getEntityByTag(tag).ifPresent(e -> e.getProperties().forEach(p -> pTypes.add(p.getpType())));
+                }
+                Collections.sort(pTypes);
+                pTypes.forEach(t -> columns.add(new SpecColumn(tag + "." + t, tag, rel, t)));
+            } else {
+                final Iterator<String> pTypes = returnProjection().propertyTypes(tag).iterator();
+                for (String listed : asg.getReturnSpec().get(tag)) {
+                    columns.add(new SpecColumn(tag + "." + listed, tag, rel, pTypes.next()));
+                }
+            }
+        }
+        return columns;
+    }
+
+    private static List<String> knownProperties(Ontology.Accessor ont, Optional<AsgEBase<EBase>> element) {
+        if (!element.isPresent()) return null;
+        final EBase base = element.get().geteBase();
+        Optional<? extends BaseElement> type = Optional.empty();
+        if (base instanceof Rel) type = ont.$relation(((Rel) base).getrType());
+        else if (base instanceof ETyped) type = ont.$entity(((ETyped) base).geteType());
+        else if (base instanceof EConcrete) type = ont.$entity(((EConcrete) base).geteType());
+        if (!type.isPresent() || type.get().getProperties() == null) return null;
+        return type.get().getProperties().stream()
+                .filter(p -> !ID.equals(p) && !"type".equals(p))
+                .collect(Collectors.toList());
+    }
+
+    private String convertToCsvBySpec(Assignment<Entity, Relationship> assignment) {
+        StringWriter writer = new StringWriter();
+        CSVWriter csvWriter = new CSVWriter(writer, separator, quotechar, "");
+        List<String> values = new ArrayList<>();
+        for (SpecColumn column : specColumns) {
+            String id = null;
+            Collection<Property> properties = Collections.emptyList();
+            if (column.rel) {
+                Optional<Relationship> r = assignment.getRelationByTag(column.tag);
+                if (r.isPresent()) {
+                    id = r.get().getrID();
+                    properties = r.get().getProperties();
+                }
+            } else {
+                Optional<Entity> e = assignment.getEntityByTag(column.tag);
+                if (e.isPresent()) {
+                    id = e.get().geteID();
+                    properties = e.get().getProperties();
+                }
+            }
+            if (column.pType == null || ID.equals(column.pType)) {
+                values.add(id == null ? "" : id);
+            } else {
+                values.add(properties.stream().filter(p -> p.getpType().equals(column.pType)).findFirst()
+                        .map(p -> String.valueOf(p.getValue())).orElse(""));
+            }
+        }
+        csvWriter.writeNext(values.toArray(new String[0]));
+        return writer.getBuffer().toString();
+    }
+    //endregion
 
     private void populateHeaderColumns(AssignmentsQueryResult<Entity, Relationship> newResult) {
         //populate csv element
@@ -267,6 +390,8 @@ public class CsvTraversalCursor extends BaseCursor {
     //endregion
 
     private Map<String, List<AsgEBase<EBase>>> projection;
+    private ReturnProjection returnProjection;
+    private List<SpecColumn> specColumns;
     //region Fields
     private Cursor<TraversalCursorContext> cursor;
     private CreateCsvCursorRequest csvCursorRequest;

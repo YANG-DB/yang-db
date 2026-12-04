@@ -24,6 +24,7 @@ import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
 import com.yangdb.fuse.dispatcher.utils.PlanUtil;
 import com.yangdb.fuse.executor.cursor.BaseCursor;
+import com.yangdb.fuse.executor.cursor.ReturnProjection;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.utils.ConversionUtil;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
@@ -69,6 +70,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
         this.context = context;
         this.ont = new Ontology.Accessor(context.getOntology());
         this.typeProperty = this.ont.property$("type");
+        this.returnProjection = ReturnProjection.of(context.getQueryResource().getAsgQuery(), this.ont);
 
         this.includeEntities = context.getCursorRequest().getInclude().equals(CreateCursorRequest.Include.all) ||
                 context.getCursorRequest().getInclude().equals(CreateCursorRequest.Include.entities);
@@ -133,9 +135,15 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                     }
 
                     if (Vertex.class.isAssignableFrom(element.getClass()) && this.includeEntities) {
+                        if (!returnProjection.returned(pathLabel)) {
+                            continue; // matched (and counted above), but not part of RETURN
+                        }
                         Map<Vertex, Set<String>> vertexEtagsMap = idVertexEtagsMap.computeIfAbsent(element.id().toString(), id -> new HashMap<>());
                         vertexEtagsMap.computeIfAbsent((Vertex)element, vertex -> new HashSet<>()).add(pathLabel);
                     } else if (Edge.class.isAssignableFrom(element.getClass()) && this.includeRelationships) {
+                        if (!returnProjection.returned(this.eRels.get(pathLabel)._2().geteTag())) {
+                            continue;
+                        }
                         idEdgeEtagMap.computeIfAbsent(element.id().toString(), id -> new Tuple2<>((Edge)element, pathLabel));
                     }
                 }
@@ -159,7 +167,37 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                     relTuple._3()));
         }
 
+        addRelationshipEndStubs(idVertexEtagsMap, idEdgeEtagMap, builder);
+
         return returnResults(pattern, builder);
+    }
+
+    /**
+     * A returned relationship whose end is not returned brings that end in as an id-only stub, so the graph has no
+     * dangling edge (7.11b). Never happens without a return spec.
+     */
+    private void addRelationshipEndStubs(Map<String, Map<Vertex, Set<String>>> idVertexEtagsMap,
+                                         Map<String, Tuple2<Edge, String>> idEdgeEtagMap,
+                                         Assignment.Builder builder) {
+        if (!returnProjection.isActive()) return;
+        Set<String> stubbed = new HashSet<>(idVertexEtagsMap.keySet());
+        for (Tuple2<Edge, String> edgeAndLabel : idEdgeEtagMap.values()) {
+            Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(edgeAndLabel._2());
+            Edge edge = edgeAndLabel._1();
+            boolean right = relTuple._2().getDir() != Rel.Direction.L;
+            String outTag = (right ? relTuple._1() : relTuple._3()).geteTag();
+            String inTag = (right ? relTuple._3() : relTuple._1()).geteTag();
+            for (Tuple2<Vertex, String> end : Arrays.asList(new Tuple2<>(edge.outVertex(), outTag), new Tuple2<>(edge.inVertex(), inTag))) {
+                if (stubbed.add(end._1().id().toString())) {
+                    builder.withEntity(Entity.Builder.instance()
+                            .withEID(end._1().id().toString())
+                            .withEType(end._1().label())
+                            .withETag(new HashSet<>(Collections.singleton(end._2())))
+                            .withProperties(new ArrayList<>())
+                            .build());
+                }
+            }
+        }
     }
 
     private AssignmentsQueryResult returnResults(Query pattern, Assignment.Builder builder) {
@@ -178,6 +216,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                 .map(this::toProperty)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
+                .filter(p -> returnProjection.keeps(eTags, p.getpType()))
                 .toJavaList();
 
         Entity.Builder builder = Entity.Builder.instance();
@@ -255,5 +294,6 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
 
     boolean includeEntities;
     boolean includeRelationships;
+    private ReturnProjection returnProjection;
     //endregion
 }

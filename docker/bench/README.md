@@ -18,6 +18,7 @@ cd docker && docker compose -f docker-compose-os.yml up -d     # the quickstart 
 python3 bench/bench.py --load                    # load the tutorial data, then benchmark (31 queries x 5 runs)
 python3 bench/bench.py --load --scale 10         # 10 copies of the tutorial data (~220k rows, ~440k documents)
 python3 bench/bench.py --only Q5 Q9 --runs 10    # some queries only
+python3 bench/bench.py --return-bytes              # bytes of RETURN * vs a property RETURN (7.11b), then exit
 ```
 
 Options: `--runs` (default 5) and `--warmup` (default 1, unmeasured, so the planner's cached counts are in place),
