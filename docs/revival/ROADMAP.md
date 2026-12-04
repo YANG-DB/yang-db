@@ -284,10 +284,11 @@ Items, in the recommended order:
       touches one shard instead of all. Needs a reindex, so it comes last, and only if 7.1 shows hops dominate. *(large)*
 - [ ] 7.10 **Try concurrent segment search** (an OpenSearch cluster setting) on the benchmark; helps large single
       searches at no code cost.
-- [ ] 7.11 **Cypher `RETURN` selects elements and properties** (Q15): return only the listed elements, and for
+- [x] 7.11 **Cypher `RETURN` selects elements and properties** (Q15): return only the listed elements, and for
       `RETURN d.name` only those properties, fetching only them. A behaviour change of the API (fewer properties or
       elements per row), with its own tests and release note. *(medium)*
       Design note: [Q15_RETURN_PROJECTION.md](Q15_RETURN_PROJECTION.md), agreed 2026-12-03.
+      **Done 2026-12-04 (for 0.14.0)** with 7.11a, 7.11b and 7.11d below; duplicate matches are 7.13.
   - [x] **7.11a (2026-12-03, for 0.14.0)** Translator records what `RETURN` lists (`AsgQuery.returnSpec`: tag to
         property names, empty = whole element; `RETURN *` = no spec) and refuses aliases, `RETURN DISTINCT`, functions,
         path variables, unknown variables and properties, `ORDER BY` / `SKIP` / `LIMIT` (Q34) and every clause after
@@ -306,6 +307,11 @@ Items, in the recommended order:
         `return_projection_check` (three RETURN rewrites of a sample of playground queries vs their `return *`
         rows, on paths, graph, csv and count); `bench.py --return-bytes` prints response and OpenSearch transport
         bytes for `RETURN *` vs a property.
+  - [x] **7.11d (2026-12-04, for 0.14.0)** Docs and release warning: the reference page
+        [cypher-return.md](../tutorial/sample/dragons/cypher-return.md) (supported forms, refusals with their error
+        text, the score form, rows per cursor), every query on it run by `cypher_return_page_check`; the 0.14.0
+        release-note text, with the "use `RETURN *`" migration, in `docs/releases/v0.14.0-draft.md` (7.13 adds its
+        line when it lands).
 - [~] 7.12 **Profile the engine side** (measured 2026-11-27): OpenSearch is only 2–15% of a query's time on the
       tutorial data (Q9: 41 of 272 ms; Q5: 15 of 146 ms; Q2a: 1 of 60 ms); the rest is the engine's traversal and
       row assembly (Q9 ~170 ms) and JSON rendering (Q9 41 ms, 2.7 MB, about 900 bytes per relationship). Phase 7

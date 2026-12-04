@@ -138,14 +138,18 @@ every 30 seconds in the background; the maps are concurrent. Checked live: a que
 after 25 seconds; three Q9 queries from `/run` (default ttl, never deleted) took the heap from 33 to 200 MB and were all removed after 316 s, heap back to 34 MB.
 `InMemoryResourceStoreTest`.
 
-### Q15 — Cypher `RETURN` doesn't select elements or properties · open (feature, ROADMAP 7.11)
+### Q15 — Cypher `RETURN` doesn't select elements or properties · **fixed** (7.11a/7.11b, for 0.14.0)
 The engine always returns the whole matched pattern with every ontology property of each element, whatever the
 `RETURN` clause lists: `MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN d.name` returns the persons and the `Own`
 relationships too, and every property of each dragon. The OpenSearch requests match: they fetch every property of
 every element (`DefaultSelectionAsgStrategy` projects them all into `_source.includes`). Found 2026-11-26 from the
 search slow log while checking Phase 7.2. GraphQL is not affected: it fetches and returns the selected fields.
-**7.11b (2026-12-03, 0.14.0):** a selective `RETURN` now returns, and fetches from OpenSearch, only what it lists;
-`RETURN *` is unchanged. Closed with the release note and docs in 7.11d.
+**Fixed (7.11a 2026-12-03, 7.11b 2026-12-03, for 0.14.0):** a selective `RETURN` now returns, and fetches from
+OpenSearch, only what it lists; `RETURN *` (and V1, GraphQL) is unchanged, so `RETURN *` keeps the old output. The
+change is on by default, with no setting, and a breaking-change entry in the 0.14.0 release notes
+(`docs/releases/v0.14.0-draft.md`, 7.11d). Reference page:
+[cypher-return.md](../tutorial/sample/dragons/cypher-return.md), checked by `cypher_return_page_check`. Tests:
+`CypherReturnTranslatorTest`, `ReturnProjectionCursorTest`, e2e `return_projection_check`.
 
 ### Q16 — V1: `some` (OR) between filters on the same property behaved as AND · **fixed** (0.10)
 Found while writing the V1 spec (2026-11-26): `height < 165` OR `height > 182` on Person (8 + 9 = 17 persons) returned 0
