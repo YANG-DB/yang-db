@@ -623,7 +623,7 @@ def _same_cell(a, b):
         return False
 
 
-def return_projection_check(fuse, sample=8):
+def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
     """ROADMAP 7.11b: a selective RETURN gives exactly what it lists. For a sample of the playground's single-MATCH
     `return *` queries (every k-th, at most `sample`, plus one with a relationship variable), runs three rewrites of
     the RETURN - one variable; one property of every variable; a mix (the first variable whole, a property of the
@@ -632,14 +632,15 @@ def return_projection_check(fuse, sample=8):
       graph  the same elements merged by id; an unreturned end of a returned relationship is an id-only stub
       csv    same number of rows; the property rewrite has one column per listed property, cells equal
       count  counts only the returned elements
+    `queries` [(id, cypher)] replaces the sampled playground queries (used with another `ontology`, see otel_check).
     Returns the number of failed checks."""
     import csv as csv_module
-    print("\nRETURN projection (7.11b): variants of the playground queries vs their `return *` rows")
+    print(f"\nRETURN projection (7.11b): variants of {'the playground' if queries is None else ontology} queries vs their `return *` rows")
     star = re.compile(r"(?i)\breturn\s+\*\s*$")
     has_rel = lambda q: re.search(r"\[\s*[A-Za-z_]\w*\s*[:\]{*]", q)
     cands = [(qid, q.strip()) for _, qid, q, _ in QUERIES
              if star.search(q.strip()) and len(re.findall(r"(?i)\bmatch\b", q)) == 1 and "distinct(" not in q]
-    picked = cands[::max(1, len(cands) // sample)][:sample]
+    picked = cands[::max(1, len(cands) // sample)][:sample] if queries is None else list(queries)
     extra = next((c for c in cands if has_rel(c[1])), None)
     if extra and not any(has_rel(c[1]) for c in picked): picked.append(extra)
     failed = checked = 0
@@ -651,7 +652,7 @@ def return_projection_check(fuse, sample=8):
         print(f"  {'PASS' if ok else 'FAIL':5} {label}" + ("" if ok else f"\n        {detail}"))
 
     for qid, q in picked:
-        base = run(fuse, q)
+        base = run(fuse, q, ontology=ontology)
         data = _page_data(base)
         if base.get("error") or base["errors"] or data is None:
             check(f"{qid} return * runs", False, base.get("error") or base["errors"][:1])
@@ -687,7 +688,7 @@ def return_projection_check(fuse, sample=8):
                 return out
 
             want = _freeze([restrict(r) for r in base_rows])
-            got = run(fuse, vq)
+            got = run(fuse, vq, ontology=ontology)
             gd = _page_data(got)
             if got.get("error") or got["errors"] or gd is None:
                 check(f"paths  {tag}", False, got.get("error") or got["errors"][:1])
@@ -704,7 +705,7 @@ def return_projection_check(fuse, sample=8):
                     else:
                         exp_r[i] = props
                         for end in r[t][4]: exp_e[end].update({})
-            g = run(fuse, vq, "graph")
+            g = run(fuse, vq, "graph", ontology=ontology)
             ga = ((_page_data(g) or {}).get("assignments") or [{}])[0]
             got_e = {str(e.get("id") or e.get("eID")): _pmap(e) for e in ga.get("entities", [])}
             got_r = {str(x.get("rID") or x.get("id")): _pmap(x) for x in ga.get("relationships", [])}
@@ -713,7 +714,7 @@ def return_projection_check(fuse, sample=8):
                   f"relationships got {len(got_r)} expected {len(exp_r)}")
 
             # csv: one line per row; for properties one cell per listed property
-            c = run(fuse, vq, "csv")
+            c = run(fuse, vq, "csv", ontology=ontology)
             cdata = _page_data(c) or {}
             lines = next((v for k, v in cdata.items() if isinstance(v, list) and "header" not in k.lower()), None)
             if c.get("error") or c["errors"] or lines is None:
@@ -733,7 +734,7 @@ def return_projection_check(fuse, sample=8):
 
             # count: one per returned element of every row, by element type
             labels = Counter(v[1] for r in base_rows for v in restrict(r).values())
-            cnt = run(fuse, vq, "count")
+            cnt = run(fuse, vq, "count", ontology=ontology)
             ca = ((_page_data(cnt) or {}).get("assignments") or [{}])[0]
             got_c = {k: v for k, v in ca.items() if isinstance(v, int)}
             check(f"count  {tag}", not cnt.get("error") and got_c == dict(labels),
@@ -1130,6 +1131,15 @@ def otel_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {title}\n        {query}\n        got: {got}  expected: {want}")
         if not ok:
             _print_plan(fuse, r)
+    # 7.11b + F21: a filter on a derived entity's property (Trace.traceGroup, evaluated in memory) with a RETURN that
+    # does not list it: the filter must still run although the property is no longer fetched
+    groups = collections.Counter(d["traceGroup"] for d in docs if d.get("traceGroup"))
+    if groups:
+        group = groups.most_common(1)[0][0].replace("'", "\\'")
+        failed += return_projection_check(fuse, ontology="OtelTraces", queries=[
+            ("derived", f"Match (s:Span)-[i:In]->(t:Trace) where t.traceGroup = '{group}' return *"),
+            ("derived-id", "Match (s:Span)-[o:Of]->(v:Service {id: 'checkoutservice'}) return *")])
+
     return failed
 
 
