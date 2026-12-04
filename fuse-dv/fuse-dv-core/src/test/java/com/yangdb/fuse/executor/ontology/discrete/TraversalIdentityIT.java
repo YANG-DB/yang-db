@@ -285,6 +285,29 @@ public class TraversalIdentityIT implements BaseITMarker {
         Assert.assertEquals(fromSource, fromTarget);
     }
 
+    // Q37: an undirected step from a bulk holding both ends of a relationship (Dragons 4 and 465, 44 and 65) gives
+    // each relationship once from each end, and its other vertex is always the other end, never the vertex it came from
+    @Test
+    public void testUndirectedFromBothEndsInOneBulkReachesTheOtherEnd() {
+        List<Path> paths = g.V().as("A")
+                .has(CONSTRAINT, Constraint.by(__.has(T.label, "Dragon")))
+                .bothE().as("A--B").has(CONSTRAINT, Constraint.by(__.has(T.label, "Fire")))
+                .otherV().as("B")
+                .path().toList();
+        List<String> rows = paths.stream()
+                .map(p -> {
+                    Edge e = p.get("A--B");
+                    return vertexKey(p.get("A")) + " " + vertexKey(e.outVertex()) + "->" + vertexKey(e.inVertex())
+                            + " " + vertexKey(p.get("B"));
+                })
+                .sorted().collect(Collectors.toList());
+        Assert.assertEquals(Arrays.asList(
+                "Dragon:4 Dragon:4->Dragon:465 Dragon:465", "Dragon:4 Dragon:4->Dragon:465 Dragon:465",
+                "Dragon:44 Dragon:44->Dragon:65 Dragon:65",
+                "Dragon:465 Dragon:4->Dragon:465 Dragon:4", "Dragon:465 Dragon:4->Dragon:465 Dragon:4",
+                "Dragon:65 Dragon:44->Dragon:65 Dragon:44"), rows);
+    }
+
     // untyped node: the planner expands (p) to every entity type of the ontology, including the nested Profession
     @Test
     public void testUntypedVertexReturnsAllEntityTypes() {

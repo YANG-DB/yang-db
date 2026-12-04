@@ -149,7 +149,10 @@ def expectations(os_url):
             for d2 in hot_nb[d1]:
                 for p2 in owner_of[d2]:
                     qg_p |= {p1, p2}; qg_d |= {d1, d2}
-    exp["QG"] = {"ents": {"Person": len(qg_p), "Dragon": len(qg_d)}}
+    # rows (Q37): one per hot Fire relationship, each way round (d1, d2), times an owner of each end
+    qg_rows = sum(len(owner_of[x]) * len(owner_of[y]) for _, a, _, b, t in fire
+                  if t is not None and float(t) > 600 for x, y in ((a, b), (b, a)))
+    exp["QG"] = {"ents": {"Person": len(qg_p), "Dragon": len(qg_d)}, "rows": qg_rows}
     # full-text search and NOT in Cypher (F34.2, Q31, Q33): the expected ids come from OpenSearch's own queries
     def os_ids(index, query):
         r = http("POST", f"{os_url}/{index}/_search?size=10000&_source=false", {"query": query})
@@ -821,7 +824,7 @@ def row_violations(row, labels, rels):
     return bad
 
 
-def pattern_consistency_check(fuse, strict=False):
+def pattern_consistency_check(fuse, strict=True):
     """KNOWN_ISSUES Q37: every row of every documented Cypher query matches its own pattern - each relationship
     variable's relationship joins the elements bound to its two ends (in the pattern's direction when directed), and
     each element has its variable's type. The RETURN variants of return_projection_check are cut from these same
@@ -1740,6 +1743,7 @@ def verdict(got, exp):
     if "error" in got or got["errors"]: return "ERROR"
     ok = all(got["ents"].get(t, 0) == n for t, n in exp.get("ents", {}).items())
     if "rels" in exp: ok &= got["rels"] == exp["rels"]
+    if "rows" in exp: ok &= got["rows"] == exp["rows"]
     if ok and not any(exp.get("ents", {}).values()) and not exp.get("rels"):
         return "PASS (vacuous: expected nothing)"  # passes, but proves little - check the data
     return "PASS" if ok else "FAIL"
@@ -1850,7 +1854,7 @@ def main(argv=None):
         v = verdict(got, e)
         failed += not v.startswith("PASS")
         label = v if v.startswith("PASS") or not known else f"{v} (known: {', '.join(known)})"
-        shown = got.get("error") or f"ents={got['ents']} rels={got['rels']}" + (f" errors={got['errors'][:1]}" if got["errors"] else "")
+        shown = got.get("error") or f"ents={got['ents']} rels={got['rels']} rows={got['rows']}" + (f" errors={got['errors'][:1]}" if got["errors"] else "")
         want = ", ".join(f"{k}={x}" for k, x in e.items() if k != "note")
         print(f"  {qid:4} {label} - {doc}\n       {cypher}\n       got:      {shown}\n       expected: {want} {e.get('note', '')}")
 
@@ -1898,7 +1902,7 @@ def main(argv=None):
     failed += text_filter_check(a.fuse, a.opensearch)
     failed += return_projection_check(a.fuse)
     failed += cypher_return_page_check(a.fuse)
-    failed += pattern_consistency_check(a.fuse)
+    failed += pattern_consistency_check(a.fuse, strict=True)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

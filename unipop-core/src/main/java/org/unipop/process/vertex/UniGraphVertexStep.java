@@ -68,6 +68,7 @@ import org.unipop.query.predicates.PredicatesHolderFactory;
 import org.unipop.query.search.DeferredVertexQuery;
 import org.unipop.query.search.SearchVertexQuery;
 import org.unipop.schema.reference.DeferredVertex;
+import org.unipop.structure.UniEdge;
 import org.unipop.structure.UniGraph;
 import org.unipop.structure.UniVertex;
 
@@ -166,8 +167,12 @@ public class UniGraphVertexStep<E extends Element> extends UniPredicatesStep<Ver
 
     private Iterable<Traverser.Admin<E>> toTraversers(Edge edge, Map<Object, List<Traverser<Vertex>>> traversers) {
         List<Traverser.Admin<E>> newTraversers = new ArrayList<>();
+        Object expandedFrom = expandedEndKey(edge);
 
         edge.vertices(direction).forEachRemaining(originalVertex -> {
+            if (expandedFrom != null && !expandedFrom.equals(vertexKey(originalVertex))) {
+                return;
+            }
             List<Traverser<Vertex>> vertexTraversers = traversers.get(vertexKey(originalVertex));
             if (vertexTraversers != null) {
                 for (Traverser<Vertex> vertexTraverser : vertexTraversers) {
@@ -191,6 +196,32 @@ public class UniGraphVertexStep<E extends Element> extends UniPredicatesStep<Ver
                         return vertexTraverser.asAdmin().split(result, this);
                     });
                 }).filter(Objects::nonNull);*/
+    }
+
+    /**
+     * An undirected step ({@code bothE}) attaches an edge to every end of it that is in the bulk. An edge read from a
+     * document that names its other end ({@link UniEdge#otherVertex()}) was read for the end opposite that one only:
+     * attached to its other end as well, the path would come back to the vertex it started from (KNOWN_ISSUES Q37: a Fire
+     * between two dragons of one bulk bound both pattern ends to the same dragon). Returns the key of the end the edge
+     * was expanded from, or null to keep every end (a directed step, no recorded other end, or a self-loop).
+     */
+    private Object expandedEndKey(Edge edge) {
+        if (direction != Direction.BOTH || !(edge instanceof UniEdge) || ((UniEdge) edge).otherVertex() == null) {
+            return null;
+        }
+        Object outKey = vertexKey(edge.outVertex());
+        Object inKey = vertexKey(edge.inVertex());
+        Object otherKey = vertexKey(((UniEdge) edge).otherVertex());
+        if (outKey.equals(inKey)) {
+            return null;
+        }
+        if (otherKey.equals(inKey)) {
+            return outKey;
+        }
+        if (otherKey.equals(outKey)) {
+            return inKey;
+        }
+        return null;
     }
 
     private static Object vertexKey(Vertex vertex) {
