@@ -1,0 +1,157 @@
+# Cypher `RETURN`: what you get back
+
+From 0.14.0 a Cypher query returns what its `RETURN` clause lists, and OpenSearch fetches only that. Before, every
+query returned the whole matched pattern with every property of every element, whatever `RETURN` said.
+
+**Moving from 0.13 or earlier:** use `RETURN *` to keep the output you have today. It is unchanged.
+
+Every query on this page is run against the Dragons tutorial data by the end-to-end check
+(`cypher_return_page_check` in `docker/e2e/doc_queries.py`), which also fails if a query is added to the page and not
+to the check. Run them from the playground (`http://localhost:8888/dragons/swagger`, `GET /query/cypher/run`) or with
+`curl`; the rows below are described for the default cursor (`cursorType` not given), the other cursors are in
+[the table below](#what-each-cursor-returns).
+
+## What `RETURN` supports
+
+Three forms, and any mix of them. The example pattern: person 69 owns dragon 1.
+
+**`RETURN *`**: every element of the pattern, with all its properties (as before).
+
+```cypher
+MATCH (p:Person {id: '69'})-[o:Own]->(d:Dragon {id: '1'}) RETURN *
+```
+
+One row: `p` (Pattie Luettgen, every property), `o` (the `Own` relationship) and `d` (Evert Vermithrax, every property).
+
+**Whole variables**: the listed elements with all their properties; the others are matched and filtered but not
+returned.
+
+```cypher
+MATCH (p:Person {id: '69'})-[o:Own]->(d:Dragon {id: '1'}) RETURN p, d
+```
+
+One row with `p` and `d`, no `o`.
+
+```cypher
+MATCH (p:Person {id: '69'})-[o:Own]->(d:Dragon {id: '1'}) RETURN o
+```
+
+One row with `o` only (on the graph cursors its two ends come back as id-only entities, see below).
+
+**Properties**: only those properties of the element (its id, type and tag always come with it), and OpenSearch
+fetches only those fields. The property must exist for that type in the ontology.
+
+```cypher
+MATCH (p:Person {id: '69'})-[o:Own]->(d:Dragon {id: '1'}) RETURN d.name
+```
+
+One row with `d` only, holding `name` = `Evert Vermithrax`: no `p`, no `o`, none of the dragon's other properties.
+
+**A mix**: whole variables and properties together.
+
+```cypher
+MATCH (p:Person {id: '69'})-[o:Own]->(d:Dragon {id: '1'}) RETURN p, d.name
+```
+
+One row: `p` with every property, `d` with `name` only, no `o`.
+
+## What is refused
+
+A query with a `RETURN` item or a clause the engine can't run fails with an error instead of being answered with the
+item or clause ignored, as 0.13 did silently (KNOWN_ISSUES Q34, Q35). The error code is `Unsupported Cypher RETURN`
+or `Unsupported Cypher clause`, and the description says what and ends with what is supported (`Supported: RETURN *,
+whole pattern variables (RETURN p, o) and properties of pattern variables (RETURN d.name).`). Over HTTP the
+Cypher translation errors answer 500, like the other Cypher translation errors.
+
+| Query | Error description (start) |
+|---|---|
+| `RETURN d.name AS dragon` | the alias in 'd.name AS dragon' is not supported |
+| `RETURN DISTINCT d` | RETURN DISTINCT is not supported (the result already has no duplicate rows) |
+| `RETURN count(d)` | the expression 'count(d)' is not supported |
+| `RETURN d.nonsense` | 'd.nonsense': the type of 'd' has no property 'nonsense' in the ontology |
+| `RETURN zzz` | 'zzz' is not a variable of the MATCH pattern |
+| `RETURN d LIMIT 1` | LIMIT is not supported without ORDER BY search.score(n) DESC (it would be ignored) |
+| `RETURN d ORDER BY d.name` | this ORDER BY is not supported (it would be ignored) |
+| `RETURN d SKIP 1` | SKIP is not supported (it would be ignored) |
+| a second `MATCH` | The MATCH clause is not supported: only one MATCH clause is translated |
+| `WITH`, `OPTIONAL MATCH`, `UNWIND`, `UNION` | The WITH clause is not supported: only MATCH ... [WHERE ...] RETURN is translated |
+
+Also refused: path variables (`MATCH x = (...) RETURN x`) and `RETURN *` combined with other items. To list several
+patterns, separate them with commas inside one `MATCH`.
+
+```cypher
+MATCH (d:Dragon) RETURN d.name AS dragon
+```
+
+```cypher
+MATCH (d:Dragon) RETURN DISTINCT d
+```
+
+```cypher
+MATCH (d:Dragon) RETURN count(d)
+```
+
+```cypher
+MATCH (d:Dragon) RETURN d.nonsense
+```
+
+```cypher
+MATCH (d:Dragon) RETURN zzz
+```
+
+```cypher
+MATCH (d:Dragon) RETURN d LIMIT 1
+```
+
+```cypher
+MATCH (d:Dragon) RETURN d ORDER BY d.name
+```
+
+```cypher
+MATCH (d:Dragon) RETURN d SKIP 1
+```
+
+```cypher
+MATCH (d:Dragon) MATCH (p:Person) RETURN d
+```
+
+```cypher
+MATCH (d:Dragon) WITH d RETURN d
+```
+
+## The top matches by score
+
+The one `ORDER BY` that is accepted puts the best full-text matches first:
+
+```cypher
+MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) DESC LIMIT 5
+```
+
+The five best-scoring guilds, best first, from one scoring OpenSearch search (checked against OpenSearch's own top
+five, in order). The rules:
+- the pattern is a single node with at least one `search.*` predicate, joined to its other conditions with `AND`;
+- `DESC` only; `LIMIT k` is optional, 1 to 10,000 (without it, the 10,000 best);
+- `SKIP`, `ASC`, any other `ORDER BY`, more than one node, and `RETURN search.score(g)` (the score itself) are refused.
+
+```cypher
+MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) ASC LIMIT 3
+```
+
+```cypher
+MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g.name, search.score(g)
+```
+
+See [search inside graph queries](https://yang-db.github.io/yang-db/examples/search-tutorial/index.html).
+
+## What each cursor returns
+
+For `MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN p, d.name`:
+
+| Cursor (`cursorType`) | Result |
+|---|---|
+| default, `paths`, `forwardPaths`, `findPaths`, `inner`, `hierarchyFlatten` | rows with `p` (all properties) and `d` (`name` only); ids, types and tags always; no `o` |
+| `graph`, `graphHierarchy`, `projection` | the same elements merged by id. A returned relationship (`RETURN o`) brings its unreturned ends as id-only entities, so no edge dangles |
+| `csv` | columns follow `RETURN`: `p.id`, `p.<each property>`, `d.name`; an explicit `csvElements` wins |
+| `count` | counts the returned elements only (here `Person` and `Dragon`, not `Own`) |
+
+`RETURN *`, V1 and GraphQL are unchanged: GraphQL already fetched and returned only the fields it selected.
