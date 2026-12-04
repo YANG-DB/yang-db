@@ -76,10 +76,11 @@ Related: [Q36 in KNOWN_ISSUES](KNOWN_ISSUES.md), PR #285 (7.11b).
 
 Raised 2026-12-03. Not decided.
 
-Two runs of one PR failed their build with "Too Many Requests (429)" and then "Network is unreachable" while
-downloading a Maven plugin from Maven Central. Re-running fixed it. The workflow
+Three runs failed their build while downloading a Maven plugin from Maven Central: two on #278 ("Too Many Requests
+(429)", then "Network is unreachable") and one on #286 (the plugin could not be resolved, after a 9-minute attempt).
+Re-running fixed the first; each failure cost a CI cycle. The workflow
 ([ci.yml](https://github.com/YANG-DB/yang-db/blob/main/.github/workflows/ci.yml)) could retry downloads
 (`-Dmaven.wagon.http.retryHandler.count=3`), or keep the Maven cache after a failed run so the next run needs fewer
 downloads. Either is a small change to the workflow, in its own PR.
 
-If it keeps happening, do it; if it was a one-off, leave it.
+Three in one day is more than a one-off; leaning towards doing it.
