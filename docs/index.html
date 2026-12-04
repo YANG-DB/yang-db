@@ -501,6 +501,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       <a class="reveal" href="examples/flights/index.html"><span class="k">Interactive</span><h4>The Flights example</h4><p>OpenSearch's sample flights as a graph, from the sample index as it is or a reshaped copy.</p></a>
       <a class="reveal" href="examples/dragons/index.html"><span class="k">Interactive</span><h4>The Dragons example</h4><p>The tutorial dataset: every index layout, live Cypher queries, and a projection walkthrough.</p></a>
       <a class="reveal" href="examples/search/index.html"><span class="k">Interactive</span><h4>Search + graph</h4><p>17 use cases: word, phrase, query-string and fuzzy search, and text filters at any position of a pattern.</p></a>
+      <a class="reveal" href="examples/search-tutorial/index.html"><span class="k">Tutorial</span><h4>Search inside graph queries</h4><p>Step by step: a word, then a hop, two hops out, NOT, typos, and ordinary filters.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/map-your-indices.md"><span class="k">Guide</span><h4>Map your existing indices</h4><p>From your indices to a registered ontology, with the assistant's API, CLI or page.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/architecture/query-lifecycle.md"><span class="k">Architecture</span><h4>The life of a query</h4><p>From text to results, through every module it passes.</p></a>
       <a class="reveal" href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md"><span class="k">Honesty</span><h4>Known issues</h4><p>What doesn't work yet, with IDs and causes.</p></a>
@@ -538,6 +539,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>F34.2</b> Full-text search in Cypher: <code>search.match</code>, <code>match_phrase</code>, <code>query_string</code>, <code>fuzzy</code> at any position in a pattern, checked against OpenSearch (0.13)</li>
         <li><b>Q33</b> <code>NOT</code> in Cypher works, and a condition Cypher can't express is an error instead of being ignored (0.13)</li>
         <li><b>Search + graph</b> example page: <a href="examples/search/index.html">17 use cases</a> of text search inside graph patterns, each checked against OpenSearch in CI</li>
+        <li><b>F34.3</b> A <a href="examples/search-tutorial/index.html">search inside graph queries tutorial</a> (a word, a hop, two hops, <code>NOT</code>, typos, ordinary filters), a search section on the Dragons page, and search on span names in the Traces example, all checked against OpenSearch in CI (0.14)</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
         <li><b>Release timeline</b>: <a href="timeline.html">every release and what it added</a>, each feature linked to its docs and examples</li>
         <li><b>Agent playbook</b>: measured cost per unit of work, which model does what, and a cost estimate before every task</li>
@@ -546,7 +548,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Smaller runtime</b>: Groovy 2.4, rest-assured and test libraries no longer ship in the engine jar</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
-        <li><b>0.14.0</b> Search everywhere, leaner results: a search + graph tutorial and search on the traces example (F34.3), rows ordered by text score (F34.4), Cypher <code>RETURN</code> returns only what's listed, progress while results are saved</li>
+        <li><b>0.14.0</b> Search everywhere, leaner results: rows ordered by text score (F34.4), Cypher <code>RETURN</code> returns only what's listed, progress while results are saved</li>
         <li><b>0.15.0</b> Paths: variable-length paths and <code>shortestPath()</code> (F2), per-query profiling with <code>?profile=true</code> (F3)</li>
         <li><b>0.16.0</b> Production readiness: authentication and SigV4 / basic auth to OpenSearch (F1), the AWS blueprint tested on a real domain, a metrics endpoint, large loads in pieces, <code>OR</code> branches in parallel, queries and cursors that survive a restart (F35)</li>
         <li><b>0.17.0</b> Showcase datasets: IMDb, financial fraud transfers, the ICIJ Offshore Leaks, and the LDBC social-network benchmark at 1.7 billion relationships on AWS, against Amazon Neptune and Neo4j</li>

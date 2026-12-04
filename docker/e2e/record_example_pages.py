@@ -310,7 +310,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
-    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "search", "map"])
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "search", "search-tutorial", "map"])
     p.add_argument("--map-samples", nargs="*", help="map page: only these samples (default: all)")
     p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
     a = p.parse_args(argv)

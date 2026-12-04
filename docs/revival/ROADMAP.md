@@ -813,9 +813,16 @@ settled than the items above: a direction to consider, with no plan yet. Where o
                   spec (the two new operators), the playground's T1–T4 (search, two hops, fuzzy, `NOT`; checked in e2e),
                   the search page labels its Cypher forms "from 0.13" and e2e runs each of them. The page's cases keep
                   running V1 until 0.13 is released (so they work on 0.12 engines); the release switches them *(small)*
-      - [ ] F34.3 Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
+      - [x] F34.3 (2026-12-03, for 0.14.0) Examples: a "Search inside graph queries" tutorial page, a section of the Dragons example page
             (guilds whose description mentions a word → their members → the dragons they own), playground queries;
-            then the traces example's span names and attributes *(medium)*
+            then the traces example's span names and attributes *(medium)*.
+            Done: [docs/examples/search-tutorial](../examples/search-tutorial/index.html), six steps (a word, a hop,
+            two hops, `NOT`, fuzzy, ordinary filters) with a workbench; a "Search" query on the Dragons page (QS);
+            the playground already carried the same queries (F34.2d); the Traces page's "Search span names" group
+            (O7–O11). e2e runs every query (`page_truth` for the tutorial and Dragons page, `otel_check` for traces).
+            Gap: the Traces ontology maps only the span's name, service, kind and times, not its attributes, and the
+            name is a keyword field, so search there is whole-value `search.match` / `search.fuzzy` plus the string
+            operators, not word search; attributes and word search need a mapping change (not done).
             - [x] The search + graph example page, `docs/examples/search` (2026-12-01): 17 use cases on the Dragons
                   data, full-text through V1 and string operators through Cypher, each with the Cypher it becomes
                   with F34.2; e2e checks every case against OpenSearch's own answer (`text_filter_check`). When

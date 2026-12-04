@@ -282,6 +282,42 @@ window.EXAMPLE = {
    "title": "What checkout's spans call",
    "cypher": "Match (p:Span {serviceName: 'checkoutservice'})<-[c:ChildOf]-(x:Span) return *",
    "about": "Every call made from a checkout span: 1,067 rows. Project it to see which services and operations they go to, and how long they take."
+  },
+  {
+   "id": "O7",
+   "group": "Search span names",
+   "title": "Spans with exactly this name",
+   "cypher": "MATCH (s:Span) WHERE search.match(s.name, 'HTTP POST') RETURN s",
+   "about": "The span name is a keyword field in the Data Prepper mapping, so <code>search.match</code> compares the whole value: it finds the spans named exactly <code>HTTP POST</code>, not those that merely contain the words. There is no word search on a keyword field; use the string operators below for parts of a name.",
+   "physical": "OpenSearch runs <code>match</code> on a keyword field as a term query on the whole value."
+  },
+  {
+   "id": "O8",
+   "group": "Search span names",
+   "title": "Names that start with …",
+   "cypher": "MATCH (s:Span) WHERE s.name STARTS WITH 'oteldemo.CartService' RETURN s",
+   "about": "<code>STARTS WITH</code>, <code>CONTAINS</code>, <code>ENDS WITH</code> and <code>=~</code> match parts of an exact value, case-sensitive."
+  },
+  {
+   "id": "O9",
+   "group": "Search span names",
+   "title": "A name despite a typo",
+   "cypher": "MATCH (s:Span) WHERE search.fuzzy(s.name, 'HGTE') RETURN s",
+   "about": "<code>search.fuzzy</code> allows typos in the whole value: <code>HGTE</code> finds the spans named <code>HGET</code>, the Redis command."
+  },
+  {
+   "id": "O10",
+   "group": "Search span names",
+   "title": "Not these spans",
+   "cypher": "MATCH (s:Span) WHERE NOT search.match(s.name, 'HTTP POST') RETURN s",
+   "about": "<code>NOT</code> negates the search: every span except those named <code>HTTP POST</code>."
+  },
+  {
+   "id": "O11",
+   "group": "Search span names",
+   "title": "Search, then follow the calls",
+   "cypher": "MATCH (c:Span {serviceName: 'checkoutservice'})<-[r:ChildOf]-(x:Span) WHERE x.name CONTAINS 'GetQuote' RETURN *",
+   "about": "A condition on the name of the span at the far end of a hop: the calls checkout makes to a quote service. The same filter works at any position of a pattern."
   }
  ],
  "projection": {

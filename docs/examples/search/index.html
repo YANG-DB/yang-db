@@ -39,6 +39,7 @@
       <a href="#kinds">Two kinds</a>
       <a href="#queries">Use cases</a>
       <a href="#next">Coming next</a>
+      <a href="../search-tutorial/index.html">Tutorial</a>
       <a href="../dragons/index.html">Dragons</a>
     </nav>
     <div class="nav-actions">
@@ -172,7 +173,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <div class="reveal">
       <div class="eyebrow">Step 3 · Use cases</div>
       <h2>Search, then follow the relationships.</h2>
-      <p class="lead">Every case is Cypher. The full-text ones use the search functions of YANG-DB 0.13 (<code>search.match</code>, <code>search.match_phrase</code>, <code>search.query_string</code>, <code>search.fuzzy</code>); on 0.12, use the V1 operators in the table above. CI checks every case on every pull request, against answers computed by OpenSearch itself.</p>
+      <p class="lead">New to this? Start with the <a href="../search-tutorial/index.html">step-by-step tutorial</a>. Every case is Cypher. The full-text ones use the search functions of YANG-DB 0.13 (<code>search.match</code>, <code>search.match_phrase</code>, <code>search.query_string</code>, <code>search.fuzzy</code>); on 0.12, use the V1 operators in the table above. CI checks every case on every pull request, against answers computed by OpenSearch itself.</p>
     </div>
     <div class="panel bench reveal">
       <div class="qlist" role="tablist" aria-label="Use cases" id="qlist"></div>
@@ -217,7 +218,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
       <div class="card reveal"><span class="pill c4">F16</span><h3>Similar meaning, then expand</h3><p>Semantic search: find entities whose embedding is close to a query vector with OpenSearch k-NN, then follow their relationships (the retrieval step of GraphRAG).</p>
 <pre class="code nowrap">WHERE knn(d.embedding, $v, 10)</pre></div>
       <div class="card reveal"><span class="pill c4">F29</span><h3>Search inside a neighbourhood</h3><p>Run a text, vector or aggregation query only over what a pattern reached, such as the descriptions of the guilds a person's friends belong to.</p></div>
-      <div class="card reveal"><span class="pill c4">F34.3</span><h3>A tutorial and more data</h3><p>A step-by-step tutorial built on this page, and the same use cases on the traces example: span names and attributes.</p></div>
+      <div class="card reveal"><span class="pill c4">F34.3 · done</span><h3>A tutorial, and traces</h3><p>A <a href="../search-tutorial/index.html">step-by-step tutorial</a> built on these cases, and the same search on span names in the <a href="../otel/index.html#queries">Traces example</a>.</p></div>
     </div>
   </div>
 </section>
@@ -229,6 +230,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
     <p style="margin:0;max-width:520px">YANG-DB: a graph query engine on OpenSearch. Apache 2.0. The Dragons data is the tutorial's, in <a href="https://github.com/YANG-DB/yang-db/tree/main/docs/tutorial/sample/dragons/csv">docs/tutorial/sample/dragons/csv</a>. The filters' reference is in the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/spec/v1/README.md">V1 spec</a>.</p>
     <nav aria-label="Footer">
       <a href="../../index.html">Home</a>
+      <a href="../search-tutorial/index.html">Search tutorial</a>
       <a href="../dragons/index.html">Dragons example</a>
       <a href="../flights/index.html">Flights example</a>
       <a href="../otel/index.html">Traces example</a>
