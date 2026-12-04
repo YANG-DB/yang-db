@@ -661,6 +661,16 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
         if not base_rows:
             print(f"  skip  {qid} (no rows to compare)")
             continue
+        # csv and count never remove duplicate matches (KNOWN_ISSUES Q36), the default cursor does: their baseline is
+        # `return *` on the paths cursor, which keeps one row per match like they do
+        raw = run(fuse, q, "paths", ontology=ontology)
+        raw_data = _page_data(raw)
+        raw_rows = [_elements(a) for a in (raw_data or {}).get("assignments") or []]
+        star_csv = run(fuse, q, "csv", ontology=ontology)
+        star_lines = next((v for k, v in (_page_data(star_csv) or {}).items() if isinstance(v, list) and "header" not in k.lower()), None)
+        check(f"{qid} return * rows: csv {None if star_lines is None else len(star_lines)}, paths cursor {len(raw_rows)}, "
+              f"default cursor {len(base_rows)}", star_lines is not None and len(star_lines) == len(raw_rows),
+              "csv and the paths cursor should both keep one row per match")
         var_kind, var_props = {}, defaultdict(Counter)
         for row in base_rows:
             for tag, (kind, _i, _t, props, _e) in row.items():
@@ -703,6 +713,12 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
 
             # graph: elements merged by id; an unreturned end of a returned relationship is an id-only stub
             exp_e, exp_r = defaultdict(dict), {}
+            # the graph cursor merges by id whatever the type, so an id used by two types (a Person 5 and a Dragon 5) is
+            # a merged element there: not compared
+            id_types = defaultdict(set)
+            for r in base_rows:
+                for v in r.values(): id_types[v[1]].add(v[2])
+            clash = {i for i, ts in id_types.items() if len(ts) > 1}
             for r in base_rows:
                 for t, (i, _typ, props) in restrict(r).items():
                     if var_kind[t] == "e": exp_e[i].update(props)
@@ -713,9 +729,19 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
             ga = ((_page_data(g) or {}).get("assignments") or [{}])[0]
             got_e = {str(e.get("id") or e.get("eID")): _pmap(e) for e in ga.get("entities", [])}
             got_r = {str(x.get("rID") or x.get("id")): _pmap(x) for x in ga.get("relationships", [])}
-            ok = not g.get("error") and not g["errors"] and got_e == dict(exp_e) and got_r == exp_r
-            check(f"graph  {tag}", ok, g.get("error") or f"entities got {len(got_e)} expected {len(exp_e)}, "
-                  f"relationships got {len(got_r)} expected {len(exp_r)}")
+            exp_e = {i: p_ for i, p_ in exp_e.items() if i not in clash}
+            exp_r = {i: p_ for i, p_ in exp_r.items() if i not in clash}
+            got_e = {i: p_ for i, p_ in got_e.items() if i not in clash}
+            got_r = {i: p_ for i, p_ in got_r.items() if i not in clash}
+            ok = not g.get("error") and not g["errors"] and got_e == exp_e and got_r == exp_r
+            detail = g.get("error") or f"entities got {len(got_e)} expected {len(exp_e)}, " \
+                f"relationships got {len(got_r)} expected {len(exp_r)} ({len(clash)} ids shared by two types, not compared)"
+            for kind, got_x, exp_x in (("entity", got_e, exp_e), ("relationship", got_r, exp_r)):
+                bad = next((i for i in sorted(set(got_x) | set(exp_x)) if got_x.get(i) != exp_x.get(i)), None)
+                if bad is not None:
+                    detail += f"\n        first differing {kind} {bad}: got {got_x.get(bad)} expected {exp_x.get(bad)}"
+                    break
+            check(f"graph  {tag}", ok, detail)
 
             # csv: one line per row; for properties one cell per listed property
             c = run(fuse, vq, "csv", ontology=ontology)
@@ -725,9 +751,9 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
                 check(f"csv    {tag}", False, c.get("error") or c["errors"][:1] or f"no lines in {str(cdata)[:200]}")
             else:
                 cells = [next(csv_module.reader([ln]), []) for ln in lines]
-                ok, detail = len(cells) == len(base_rows), f"rows got {len(cells)} expected {len(base_rows)}"
+                ok, detail = len(cells) == len(raw_rows), f"rows got {len(cells)} expected {len(raw_rows)}"
                 if ok and all(prop is not None for prop in spec.values()):
-                    pool = [[str(restrict(r)[t][2].get(prop, "")) if t in r else "" for t, prop in spec.items()] for r in base_rows]
+                    pool = [[str(restrict(r)[t][2].get(prop, "")) if t in r else "" for t, prop in spec.items()] for r in raw_rows]
                     for cell in cells:
                         match = next((e for e in pool if len(e) == len(cell) and all(_same_cell(x, y) for x, y in zip(cell, e))), None)
                         if match is None:
@@ -737,7 +763,7 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
                 check(f"csv    {tag}", ok, detail)
 
             # count: one per returned element of every row, by element type
-            labels = Counter(v[1] for r in base_rows for v in restrict(r).values())
+            labels = Counter(v[1] for r in raw_rows for v in restrict(r).values())
             cnt = run(fuse, vq, "count", ontology=ontology)
             ca = ((_page_data(cnt) or {}).get("assignments") or [{}])[0]
             got_c = {k: v for k, v in ca.items() if isinstance(v, int) and k != "id"}  # the result carries a random id

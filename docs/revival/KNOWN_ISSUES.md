@@ -235,6 +235,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **CSV:** the columns come from a HashMap (order not guaranteed) and from the first row's properties, so later rows
   can be wider or narrower than the header; `CsvTraversalCursor` discards the result of `convertProperties`. 7.11b
   **fixed the header for a return spec**: columns follow `RETURN`, every row has the same width (`RETURN *` CSV is as before).
+- **Duplicate matches:** the default (forward-paths) cursor removes duplicate rows, the `paths`, `csv` and `count`
+  cursors keep one row per raw match, so `RETURN *` on the same pattern gives different row counts (QG:
+  412 rows on the default cursor, 618 on csv, count and paths). Found by the 7.11b e2e check; not fixed.
+- **Graph cursor merges by id only:** an id used by two types (a Person 5 and a Dragon 5) becomes one merged entity
+  in the `graph` cursor (the same for relationship ids). Suspected from the 7.11b e2e check (QG); to confirm.
 - **Graph cursor:** its tag filter compares a `Set` with a `String` (`GraphTraversalCursor`), so it never applies.
 - **SPARQL:** the projection filter is inverted (`ProjectionPatternTranslatorStrategy`) and keeps every tag.
 
