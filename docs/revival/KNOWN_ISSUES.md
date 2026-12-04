@@ -147,7 +147,7 @@ search slow log while checking Phase 7.2. GraphQL is not affected: it fetches an
 **Fixed (7.11a 2026-12-03, 7.11b 2026-12-03, for 0.14.0):** a selective `RETURN` now returns, and fetches from
 OpenSearch, only what it lists; `RETURN *` (and V1, GraphQL) is unchanged, so `RETURN *` keeps the old output. The
 change is on by default, with no setting, and a breaking-change entry in the 0.14.0 release notes
-(`docs/releases/v0.14.0-draft.md`, 7.11d). Reference page:
+(`docs/releases/v0.14.0.md`, 7.11d). Reference page:
 [cypher-return.md](../tutorial/sample/dragons/cypher-return.md), checked by `cypher_return_page_check`. Tests:
 `CypherReturnTranslatorTest`, `ReturnProjectionCursorTest`, e2e `return_projection_check`.
 

@@ -310,7 +310,7 @@ Items, in the recommended order:
   - [x] **7.11d (2026-12-04, for 0.14.0)** Docs and release warning: the reference page
         [cypher-return.md](../tutorial/sample/dragons/cypher-return.md) (supported forms, refusals with their error
         text, the score form, rows per cursor), every query on it run by `cypher_return_page_check`; the 0.14.0
-        release-note text, with the "use `RETURN *`" migration, in `docs/releases/v0.14.0-draft.md` (7.13's section is
+        release-note text, with the "use `RETURN *`" migration, in `docs/releases/v0.14.0.md` (7.13's section is
         in it too).
 - [~] 7.12 **Profile the engine side** (measured 2026-11-27): OpenSearch is only 2–15% of a query's time on the
       tutorial data (Q9: 41 of 272 ms; Q5: 15 of 146 ms; Q2a: 1 of 60 ms); the rest is the engine's traversal and
