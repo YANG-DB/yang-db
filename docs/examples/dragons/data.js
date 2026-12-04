@@ -817,6 +817,15 @@ window.EXAMPLE = {
    "title": "Each pair of dragons that fought, once",
    "cypher": "Match (d1:Dragon)-[f:Fire]->(d2:Dragon)  return d1, distinct(f), d2",
    "about": "<code>distinct</code> returns each pair of dragons once, however many fires there were between them."
+  },
+  {
+   "id": "QS",
+   "group": "Search",
+   "case": "S12",
+   "title": "Guilds that mention a word, their members, their dragons",
+   "cypher": "MATCH (g:Guild)<-[:MemberOf]-(p:Person)-[:Own]->(d:Dragon)\nWHERE search.match(g.description, 'tenetur')\nRETURN *",
+   "about": "Full-text search inside a graph query (0.13 or later). <code>search.match</code> finds the guilds whose <code>description</code> contains the word, then the pattern follows <code>MemberOf</code> to their members and <code>Own</code> to the dragons they own. The <a href=\"../search-tutorial/index.html\">search tutorial</a> builds this up step by step.",
+   "physical": "A <code>match</code> query on the analysed <code>description</code> of the <code>guild</code> index, then one <code>terms</code> search on <code>memberof</code> for the guilds found, then on <code>own</code> for the people, then on <code>dragon</code>."
   }
  ],
  "projection": {
