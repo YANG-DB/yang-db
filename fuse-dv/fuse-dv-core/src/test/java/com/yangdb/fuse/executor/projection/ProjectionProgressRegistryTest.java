@@ -1,0 +1,92 @@
+package com.yangdb.fuse.executor.projection;
+
+/*-
+ * #%L
+ * fuse-dv-core
+ * %%
+ * Copyright (C) 2016 - 2026 The YangDb Graph Database Project
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import com.yangdb.fuse.model.transport.ProjectionProgress;
+import org.junit.Assert;
+import org.junit.Test;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+public class ProjectionProgressRegistryTest {
+
+    @Test
+    public void anUnknownQueryHasNoProgress() {
+        Assert.assertFalse(new ProjectionProgressRegistry().get("nope").isPresent());
+    }
+
+    @Test
+    public void everyBulkWriteIsCountedAndFinishingSetsTheState() {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry();
+        Assert.assertEquals(ProjectionProgress.State.running, r.start("q1").getState());
+        r.page("q1", 100, 0);
+        r.page("q1", 50, 2);
+        ProjectionProgress mid = r.get("q1").get();
+        Assert.assertEquals(150, mid.getRows());
+        Assert.assertEquals(2, mid.getPages());
+        Assert.assertEquals(2, mid.getErrors());
+        Assert.assertEquals(ProjectionProgress.State.running, mid.getState());
+        Assert.assertNull(mid.getFinishedAt());
+
+        r.done("q1");
+        ProjectionProgress end = r.get("q1").get();
+        Assert.assertEquals(ProjectionProgress.State.done, end.getState());
+        Assert.assertNotNull(end.getFinishedAt());
+        Assert.assertEquals("a reader's copy never changes under it", ProjectionProgress.State.running, mid.getState());
+    }
+
+    @Test
+    public void aFailureKeepsItsMessageAndAnotherQueryIsUntouched() {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry();
+        r.start("a");
+        r.start("b");
+        r.page("a", 10, 0);
+        r.failed("a", new IllegalStateException("bulk refused"));
+        Assert.assertEquals(ProjectionProgress.State.failed, r.get("a").get().getState());
+        Assert.assertEquals("bulk refused", r.get("a").get().getError());
+        Assert.assertEquals(10, r.get("a").get().getRows());
+        Assert.assertEquals(ProjectionProgress.State.running, r.get("b").get().getState());
+    }
+
+    @Test
+    public void aRestartedProjectionStartsFromZero() {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry();
+        r.start("q");
+        r.page("q", 5, 0);
+        r.done("q");
+        r.start("q");
+        Assert.assertEquals(0, r.get("q").get().getRows());
+        Assert.assertEquals(ProjectionProgress.State.running, r.get("q").get().getState());
+    }
+
+    @Test
+    public void aTaskThatThrowsDoesNotKillThePool() throws Exception {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry(1);
+        r.executor().submit(() -> { throw new IllegalStateException("boom"); });
+        CountDownLatch ran = new CountDownLatch(1);
+        AtomicReference<String> thread = new AtomicReference<>();
+        r.executor().submit(() -> { thread.set(Thread.currentThread().getName()); ran.countDown(); });
+        Assert.assertTrue(ran.await(5, TimeUnit.SECONDS));
+        Assert.assertTrue(thread.get().startsWith("projection-drain-"));
+    }
+}

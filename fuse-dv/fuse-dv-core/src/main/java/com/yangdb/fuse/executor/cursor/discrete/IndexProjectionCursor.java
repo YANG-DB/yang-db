@@ -26,7 +26,10 @@ import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.ontology.schema.PartitionResolver;
 import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
 import com.yangdb.fuse.executor.ontology.schema.load.*;
+import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
+import com.yangdb.fuse.model.transport.ProjectionProgress;
+import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.projection.ProjectionAssignment;
 import com.yangdb.fuse.model.query.Query;
@@ -53,12 +56,22 @@ import static com.yangdb.fuse.model.results.LoadResponse.buildAssignment;
 public class IndexProjectionCursor extends PathsTraversalCursor {
 
     public static class Factory implements CursorFactory {
+        public Factory() {
+            this(new ProjectionProgressRegistry());
+        }
+
+        public Factory(ProjectionProgressRegistry progress) {
+            this.progress = progress;
+        }
+
         //region CursorFactory Implementation
         @Override
         public Cursor createCursor(Context context) {
-            return new IndexProjectionCursor((TraversalCursorContext) context);
+            return new IndexProjectionCursor((TraversalCursorContext) context, progress);
         }
         //endregion
+
+        private final ProjectionProgressRegistry progress;
     }
 
     /**
@@ -102,7 +115,12 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
      *
      */
     public IndexProjectionCursor(TraversalCursorContext context) {
+        this(context, new ProjectionProgressRegistry());
+    }
+
+    public IndexProjectionCursor(TraversalCursorContext context, ProjectionProgressRegistry progress) {
         super(context);
+        this.progress = progress;
     }
 
     /**
@@ -128,14 +146,44 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
                 .withCursorId(context.getQueryResource().getCurrentCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime());
 
-        boolean empty = false;
-        do {
-            //todo run this via async thread pool
-            AssignmentsQueryResult results = super.getNextResults(numResults);
-            empty = results.getAssignments().isEmpty();
-        } while (!empty);
+        final String queryId = context.getQueryResource().getQueryMetadata().getId();
+        if (async() && progress.get(queryId).map(p -> p.getState() == ProjectionProgress.State.running).orElse(false)) {
+            // a drain of this query is already running: report it, never start a second one
+            return builder.build();
+        }
+        progress.start(queryId);
+        if (async()) {
+            try {
+                progress.executor().submit(() -> drain(queryId, numResults));
+            } catch (RuntimeException e) { // the pool refused it (shut down)
+                progress.failed(queryId, e);
+            }
+        } else {
+            drain(queryId, numResults);
+        }
 
         return builder.build();
+    }
+
+    private boolean async() {
+        return context.getCursorRequest() instanceof ProjectionCursorRequest
+                && ((ProjectionCursorRequest) context.getCursorRequest()).isAsync();
+    }
+
+    /** pages through the query, saving each page, until it is empty; progress is updated after every bulk write */
+    private void drain(String queryId, int numResults) {
+        try {
+            boolean empty;
+            do {
+                empty = super.getNextResults(numResults).getAssignments().isEmpty();
+            } while (!empty);
+            progress.done(queryId);
+        } catch (RuntimeException | Error e) { // never let a failure kill the pool thread
+            progress.failed(queryId, e);
+            if (!async()) {
+                throw e;
+            }
+        }
     }
 
     protected AssignmentsQueryResult toQuery(int numResults) {
@@ -155,6 +203,12 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
 
         DataTransformerContext<List<ProjectionAssignment>> context = transformer().transform(result, GraphDataLoader.Directive.INSERT);
         LoadResponse<String, FuseError> load = load(this.context.getClient(), context);
+        long saved = 0, refused = 0;
+        for (LoadResponse.CommitResponse<String, FuseError> r : load.getResponses()) {
+            saved += r.getSuccesses().size();
+            refused += r.getFailures().size();
+        }
+        progress.page(result.getQueryId(), saved, refused);
         //report back the projection results
         projectionResult.setAssignments(Collections.singletonList(buildAssignment(load)));
         return projectionResult;
@@ -177,6 +231,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     // private region
     private PartitionResolver.StaticPartitionResolver resolver;
     private ProjectionTransformer transformer;
+    private final ProjectionProgressRegistry progress;
 
 
 }

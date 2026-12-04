@@ -547,7 +547,7 @@ ideas below should give it up.
         distinct elements; with a field, its top values and numeric stats. One search with nested aggregations;
         unit tests plus e2e, with expected numbers taken from the same query run normally. Planned as: Aggregations over saved results: counts and terms per tag or property ("slice and dice", which the
         projection index was designed for), as an endpoint or through the existing count cursor *(small–medium)*
-  - [ ] F22.3 Lifecycle:
+  - [x] F22.3 Lifecycle:
         - [x] **Naming** (2026-12-01, for 0.13.0): one saved-results index per ontology, `projection_<ontology>`,
           created with the ontology's mapping on the first save (`ProjectionIndex`), so the aggregate call works for
           every ontology; before, it failed (HTTP 500, `nested path [Flight] is not nested`) for any ontology but
@@ -560,7 +560,16 @@ ideas below should give it up.
           enforces itself would need F9's scheduler). `SavedResultsStore`, and delete-by-query in the REST bridge.
           Tests: `SavedResultsStoreTest`, `RestBridgeClientTest`, `RestBridgeClientRemoteIT`, and e2e lists, expires
           and deletes saved FlightEvents rows.
-        - [ ] **Progress:** report it while a large projection runs, instead of blocking until it finishes.
+        - [x] **Progress** (2026-12-03, for 0.14.0): `GET /fuse/query/{id}/projection/progress` reports `running` /
+          `done` / `failed`, rows and pages (bulk batches) saved, bulk errors, start and finish time and the failure
+          message, updated after every bulk write; 404 for a query this engine has no projection of. The record is
+          an in-memory registry (`ProjectionProgressRegistry`, a Guice singleton), so a restart forgets it; durable
+          state comes with F35. `"async": true` on the projection cursor request saves on a small daemon pool
+          (2 threads, `fuse.projection.async.threads`) and answers at once; a failure there marks the record
+          `failed` and leaves the pool running. Default stays blocking. Async needs a cursor request body: the
+          `/query/<language>/run` shortcut takes no options and stays blocking. Tests:
+          `ProjectionProgressRegistryTest`, and e2e checks `done` and rows == saved rows after a blocking projection
+          and polls an async one to `done` with the same count as the query run normally.
         *(medium)*
   - [ ] F22.4 Query saved results as a graph: describe the projection index with an F21 mapping (entities nested by
         type, relationships nested with `entityB.id`), so a later query can run over a saved result set. Depends on

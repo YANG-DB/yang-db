@@ -24,6 +24,7 @@ public class CreateCursorRequestDeserializerTest {
                 Stream.of(
                         new Binding(CreatePathsCursorRequest.CursorType, CreatePathsCursorRequest.class, null),
                         new Binding(CreateGraphCursorRequest.CursorType, CreateGraphCursorRequest.class, null),
+                        new Binding(ProjectionCursorRequest.CursorType, ProjectionCursorRequest.class, null),
                         new Binding(CreateGraphHierarchyCursorRequest.CursorType, CreateGraphHierarchyCursorRequest.class, null))
                 .toJavaList()));
         objectMapper.registerModule(module);
@@ -58,6 +59,15 @@ public class CreateCursorRequestDeserializerTest {
         Assert.assertEquals(CreateGraphHierarchyCursorRequest.CursorType, createCursorRequest.getCursorType());
         Assert.assertEquals(CreateGraphHierarchyCursorRequest.class, createCursorRequest.getClass());
         Assert.assertEquals(Arrays.asList("A", "B"), ((CreateGraphHierarchyCursorRequest)createCursorRequest).getCountTags());
+    }
+
+    @Test
+    public void testProjectionCursorRequestAsync() throws IOException {
+        CreateCursorRequest async = objectMapper.readValue("{\"cursorType\":\"projection\",\"async\":true}", CreateCursorRequest.class);
+        Assert.assertEquals(ProjectionCursorRequest.class, async.getClass());
+        Assert.assertTrue(((ProjectionCursorRequest) async).isAsync());
+        CreateCursorRequest blocking = objectMapper.readValue("{\"cursorType\":\"projection\"}", CreateCursorRequest.class);
+        Assert.assertFalse(((ProjectionCursorRequest) blocking).isAsync());
     }
 
     //region Fields
