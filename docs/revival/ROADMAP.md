@@ -287,6 +287,7 @@ Items, in the recommended order:
 - [ ] 7.11 **Cypher `RETURN` selects elements and properties** (Q15): return only the listed elements, and for
       `RETURN d.name` only those properties, fetching only them. A behaviour change of the API (fewer properties or
       elements per row), with its own tests and release note. *(medium)*
+      Design note: [Q15_RETURN_PROJECTION.md](Q15_RETURN_PROJECTION.md), agreed 2026-12-03.
   - [x] **7.11a (2026-12-03, for 0.14.0)** Translator records what `RETURN` lists (`AsgQuery.returnSpec`: tag to
         property names, empty = whole element; `RETURN *` = no spec) and refuses aliases, `RETURN DISTINCT`, functions,
         path variables, unknown variables and properties, `ORDER BY` / `SKIP` / `LIMIT` (Q34) and every clause after
@@ -337,6 +338,8 @@ Follow-ups (open):
 - [x] Agent efficiency playbook (2026-12-02): [agents/EFFICIENCY.md](agents/EFFICIENCY.md) with measured costs per unit
       of work, model choice per kind of task, and an estimate card every task starts with; a root `CLAUDE.md` so
       every session reads it; `.github/scripts/agent_cost.py` to recalibrate after each release
+- [x] Terse replies (2026-12-03): `CLAUDE.md` asks for short replies with no recaps, since every reply is sent
+      again with each later turn
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
 - [x] Groovy and test libraries out of the runtime (2026-12-02): the `-all` jar no longer carries Groovy 2.4
       (CVE-2020-17521), rest-assured, TinkerPop's test suite, JUnit or Mockito. `unipop-core` drops `gremlin-groovy`
@@ -362,7 +365,7 @@ the same plan. Main is `0.14.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (order rows by text score), 7.11 / Q15 (Cypher `RETURN` returns only what's listed), F22.3 progress while a large result set is saved |
+| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (top matches by text score, single-node form), 7.11 / Q15 (Cypher `RETURN` returns only what's listed; Q34/Q35: unsupported clauses refused instead of ignored), F22.3 progress while a large result set is saved |
 | **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`) |
 | **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
