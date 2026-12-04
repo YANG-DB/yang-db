@@ -545,6 +545,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Q15 / 7.11b</b> Cypher <code>RETURN</code> returns only what it lists, and OpenSearch fetches only those properties: <code>RETURN d.name</code> gives the dragons' names, not the whole path (<code>RETURN *</code> is unchanged) (0.14)</li>
         <li><b>F22.3</b> Progress of a large save: <code>GET /fuse/query/{id}/projection/progress</code> reports state, rows and pages saved while it runs, and <code>async</code> saves in the background (0.14)</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
+        <li><b>CI retries Maven downloads</b> and keeps its cache after a failed run, so Maven Central refusing the runner no longer costs a manual re-run</li>
         <li><b>Release timeline</b>: <a href="timeline.html">every release and what it added</a>, each feature linked to its docs and examples</li>
         <li><b>Agent playbook</b>: measured cost per unit of work, which model does what, and a cost estimate before every task; short replies to keep each session cheap</li>
         <li><b>A13</b> The <code>visualize</code> endpoints draw SVGs again on Java 21: Graphviz in the Docker image (0.13)</li>

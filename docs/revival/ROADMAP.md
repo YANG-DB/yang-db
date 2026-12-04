@@ -356,6 +356,13 @@ Follow-ups (open):
 ## Phase 8 — Ongoing hygiene
 - [x] CI Maven cache falls back to the latest cache when a `pom.xml` changes (#199). Before, a changed POM meant
       ~600 MB from Maven Central in all three jobs at once, and HTTP 429 failures (#196's JDK 11 job)
+- [x] CI survives Maven Central refusing the runner (2026-12-04, OQ2): the Maven cache is saved even when the build
+      fails (`actions/cache/restore` + `save` with `if: always()`), downloads get a longer connect/read timeout and
+      retry a request that got no answer, and a build that failed on a download is run again up to 3 times
+      (`.github/scripts/mvn_retry.sh`; test failures are not retried). Also in `release.yml`
+- [x] Cause of the 3 failed CI runs on #278 / #286 (2026-12-03): Maven Central answered the shared runner with 429, then
+      "Network is unreachable", then not at all for 9 minutes, while downloading `maven-clean-plugin`; a failed run
+      saved no cache, so the next one started cold and hit the same limit
 - [x] Site main page shortened (2026-12-01, from reader feedback): the mapping assistant moves up to right after the
       hero; Traces leads the examples, the hero graph and the query explorer; the feature grid, pipeline, layout
       diagram, AWS section, comparison table and benchmark chart move to

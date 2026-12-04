@@ -24,6 +24,9 @@ env:
     -Daether.connector.http.retryHandler.count=8
     -Daether.connector.http.retryHandler.interval=15000
     -Daether.connector.http.retryHandler.serviceUnavailable=429,503
+    -Daether.connector.http.retryHandler.requestSentEnabled=true
+    -Daether.connector.connectTimeout=30000
+    -Daether.connector.requestTimeout=120000
 
 jobs:
   distribution:
@@ -44,7 +47,7 @@ jobs:
           cache: maven
 
       - name: Build the distribution
-        run: $MVN package -DskipTests -P core,dragons-assembly
+        run: bash .github/scripts/mvn_retry.sh package -DskipTests -P core,dragons-assembly
 
       - name: Package it
         run: |
