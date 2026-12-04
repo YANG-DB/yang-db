@@ -774,46 +774,6 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
     return failed
 
 
-def duplicate_matches_diag(fuse, os_url):
-    """7.13 diagnostic (temporary): rows and a hash of the rows of every documented query per cursor, to compare two
-    builds; QG's rows whose fire relationship doesn't connect d1 and d2"""
-    import hashlib
-    print("\nDIAG 7.13 rows per documented query")
-    def digest(r):
-        data = _page_data(r) or {}
-        asg = data.get("assignments")
-        if asg is None:
-            asg = next((v for k, v in data.items() if isinstance(v, list) and "header" not in k.lower()), None)
-        if asg is None: return "-", None
-        ordered = hashlib.sha1(json.dumps(asg, sort_keys=False, default=str).encode()).hexdigest()[:12]
-        rows = sorted(json.dumps(x, sort_keys=False, default=str) for x in asg)
-        return ordered + " set " + hashlib.sha1("\n".join(rows).encode()).hexdigest()[:12], len(asg)
-    for _, qid, q, _ in QUERIES:
-        for cur in (None, "paths", "csv"):
-            r = run(fuse, q, cur)
-            if r.get("error"): print(f"  DIAGROWS cypher {qid} {cur or 'default'} error"); continue
-            h, n = digest(r)
-            print(f"  DIAGROWS cypher {qid} {cur or 'default'} rows {n} sha {h}")
-    for _, qid, q, _ in GRAPHQL_QUERIES:
-        r = run(fuse, q, language="graphQL")
-        h, n = ("-", None) if r.get("error") else digest(r)
-        print(f"  DIAGROWS graphql {qid} default rows {n} sha {h}")
-    q = next((c for _, qid, c, _ in QUERIES if qid == "QG"), None)
-    if q is None: return
-    r = run(fuse, q, "paths")
-    _print_plan(fuse, r)
-    bad = 0
-    for a in (_page_data(r) or {}).get("assignments") or []:
-        tag_id = {}
-        for e in a.get("entities", []):
-            for t in e.get("eTag") or []: tag_id[t] = str(e.get("id") or e.get("eID"))
-        for x in a.get("relationships", []):
-            if x["rTag"] == "fire" and {str(x["eID1"]), str(x["eID2"])} != {tag_id.get("d1"), tag_id.get("d2")}:
-                bad += 1
-                if bad <= 3: print(f"  DIAG QG fire {x.get('rID')} ends {x['eID1']},{x['eID2']} but d1={tag_id.get('d1')} d2={tag_id.get('d2')}")
-    print(f"  DIAG QG rows whose fire doesn't join d1 and d2: {bad}")
-
-
 def flights_compare_check(fuse):
     """ROADMAP F21.5: the same queries on the flights reshaped into YANG-DB's layout (Flights, flights_check) and on
     the sample index as it is (FlightEvents, event_index_check), loaded from the same 200 flights, return the same
@@ -1799,7 +1759,6 @@ def main(argv=None):
     failed += mapping_golden_check(a.fuse, a.opensearch)
     failed += redundant_fields_check(a.opensearch)
     failed += text_filter_check(a.fuse, a.opensearch)
-    duplicate_matches_diag(a.fuse, a.opensearch)
     failed += return_projection_check(a.fuse)
 
     failed += api_reference(a.fuse)
