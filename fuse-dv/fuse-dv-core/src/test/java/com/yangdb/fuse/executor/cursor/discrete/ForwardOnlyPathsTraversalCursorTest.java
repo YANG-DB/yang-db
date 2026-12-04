@@ -69,6 +69,10 @@ public class ForwardOnlyPathsTraversalCursorTest {
     }
 
     private static List<String> results(Path... paths) {
+        return results(new HashMap<>(), paths);
+    }
+
+    private static List<String> results(Map<String, List<String>> spec, Path... paths) {
         ForwardOnlyPathsTraversalCursor cursor = Mockito.mock(ForwardOnlyPathsTraversalCursor.class, Mockito.CALLS_REAL_METHODS);
         TraversalCursorContext context = Mockito.mock(TraversalCursorContext.class, Mockito.RETURNS_DEEP_STUBS);
         when(context.getTraversal().next(anyInt())).thenReturn(Arrays.asList(paths));
@@ -99,6 +103,7 @@ public class ForwardOnlyPathsTraversalCursorTest {
         cursor.eRels = rels;
         cursor.includeEntities = true;
         cursor.includeRelationships = true;
+        cursor.returnProjection = new com.yangdb.fuse.executor.cursor.ReturnProjection(spec, null);
 
         AssignmentsQueryResult<Entity, ?> result = cursor.toQuery(100);
         return result.getAssignments().stream()
@@ -135,5 +140,20 @@ public class ForwardOnlyPathsTraversalCursorTest {
         Vertex guild = vertex("Guild", "1");
         Vertex kingdom = vertex("Kingdom", "0");
         Assert.assertEquals(Collections.emptyList(), results(path(guild, kingdom, guild, "RegisteredIn:r1", "RegisteredIn:r1")));
+    }
+
+    @Test
+    public void testSelectiveReturnKeepsOneRowPerMatchEvenWhenTrimmedRowsAreEqual() {
+        // RETURN B: two different matches (Guild 1 and Guild 2 in Kingdom 0) give the same row, both are kept (7.11b)
+        Vertex kingdom = vertex("Kingdom", "0");
+        Map<String, List<String>> spec = new HashMap<>();
+        spec.put("B", new ArrayList<>());
+        Path one = path(vertex("Guild", "1"), kingdom, "RegisteredIn:r1");
+        Path two = path(vertex("Guild", "2"), kingdom, "RegisteredIn:r2");
+        Assert.assertEquals(Arrays.asList("Kingdom:0", "Kingdom:0"), results(spec, one, two));
+        // the very same match twice is still one row, as RETURN * does
+        Assert.assertEquals(Collections.singletonList("Kingdom:0"), results(spec, one, one));
+        // RETURN *: unchanged, rows with equal content are collapsed as before
+        Assert.assertEquals(Arrays.asList("Guild:1,Kingdom:0", "Guild:2,Kingdom:0"), results(one, two));
     }
 }

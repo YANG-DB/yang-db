@@ -39,6 +39,7 @@ import org.unipop.structure.UniElement;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import java.util.stream.Collectors;
 
@@ -68,15 +69,27 @@ public class ForwardOnlyPathsTraversalCursor extends PathsTraversalCursor {
         AssignmentsQueryResult.Builder builder = instance();
         final Query pattern = getContext().getQueryResource().getQuery();
         builder.withPattern(pattern);
+        // A selective RETURN (7.11b) trims rows, so two different matches can look alike: duplicates are then removed
+        // on the whole matched path (one row per match), not on the trimmed row. RETURN * is as before.
+        final boolean bySpec = projection().isActive();
+        final Set<String> seen = new HashSet<>();
         (getContext().getTraversal().next(numResults)).forEach(path -> {
-            if (usesEachRelationshipOnce(path))
+            if (usesEachRelationshipOnce(path) && (!bySpec || seen.add(pathKey(path))))
                 builder.withAssignment(toAssignment(path));
         });
-        return AssignmentsQueryResult.distinct(builder
+        AssignmentsQueryResult result = builder
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
                 .withCursorId(context.getQueryResource().getCurrentCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime())
-                .build());
+                .build();
+        return bySpec ? result : AssignmentsQueryResult.distinct(result);
+    }
+
+    private static String pathKey(Path path) {
+        return path.objects().stream()
+                .filter(o -> o instanceof UniElement)
+                .map(o -> elementKey((UniElement) o))
+                .collect(Collectors.joining("\u0001"));
     }
 
     /**

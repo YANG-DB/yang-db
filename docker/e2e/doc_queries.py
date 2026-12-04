@@ -673,6 +673,10 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
         variants = []  # (name, spec): spec maps a variable to None (whole) or to one property, in RETURN order
         if order: variants.append(("one variable", {order[-1]: None}))
         if propful: variants.append(("a property of each variable", {t: prop_of[t] for t in propful}))
+        if len(order) > 1 and propful[:1] == order[:1]:
+            # the first variable only, a property of it: the others are matched and filtered, nothing of theirs is
+            # fetched (a filter on a derived entity's property runs in memory, see otel_check)
+            variants.append(("a property of the first variable only", {order[0]: prop_of[order[0]]}))
         if len(propful) > 1: variants.append(("a mix", {propful[0]: None, **{t: prop_of[t] for t in propful[1:]}}))
         for name, spec in variants:
             items = ", ".join(t if prop is None else f"{t}.{prop}" for t, prop in spec.items())
@@ -736,7 +740,7 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
             labels = Counter(v[1] for r in base_rows for v in restrict(r).values())
             cnt = run(fuse, vq, "count", ontology=ontology)
             ca = ((_page_data(cnt) or {}).get("assignments") or [{}])[0]
-            got_c = {k: v for k, v in ca.items() if isinstance(v, int)}
+            got_c = {k: v for k, v in ca.items() if isinstance(v, int) and k != "id"}  # the result carries a random id
             check(f"count  {tag}", not cnt.get("error") and got_c == dict(labels),
                   cnt.get("error") or f"got {got_c} expected {dict(labels)}")
     if not checked:
