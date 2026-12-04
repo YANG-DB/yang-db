@@ -49,7 +49,7 @@ class CypherTestUtils {
         returnExpressionStrategies.add(new DistinctExpression());
 
         whereClause = new WhereClauseNodeCypherTranslator(whereExpressionStrategies);
-        returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies);
+        returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies, name -> java.util.Optional.of(ont));
         match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause);
         return this;
     }

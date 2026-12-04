@@ -1273,6 +1273,16 @@ def text_filter_check(fuse, os_url):
         ok = "is not supported" in str(got.get("error"))
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL':5} refused: {q}\n        got: {str(got.get('error') or got.get('ents'))[:200]}")
+    # Q34 / Q35 / 7.11a: RETURN items and clauses the translator can't run fail the query, instead of being ignored
+    for q, mention in (("MATCH (d:Dragon) RETURN d LIMIT 1", "LIMIT"),
+                       ("MATCH (d:Dragon) RETURN d ORDER BY d.name", "ORDER BY"),
+                       ("MATCH (d:Dragon) MATCH (p:Person) RETURN d", "MATCH"),
+                       ("MATCH (d:Dragon) WITH d RETURN d", "WITH"),
+                       ("MATCH (d:Dragon) RETURN d.name AS dragon", "alias")):
+        got = cypher(q)
+        ok = "is not supported" in str(got.get("error")) and mention in str(got.get("error"))
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} refused: {q}\n        got: {str(got.get('error') or got.get('ents'))[:200]}")
     for label, call, want, open_issues in cases:
         got = call()
         if got.get("error"):

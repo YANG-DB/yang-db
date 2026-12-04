@@ -540,6 +540,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Q33</b> <code>NOT</code> in Cypher works, and a condition Cypher can't express is an error instead of being ignored (0.13)</li>
         <li><b>Search + graph</b> example page: <a href="examples/search/index.html">17 use cases</a> of text search inside graph patterns, each checked against OpenSearch in CI</li>
         <li><b>F34.3</b> A <a href="examples/search-tutorial/index.html">search inside graph queries tutorial</a> (a word, a hop, two hops, <code>NOT</code>, typos, ordinary filters), a search section on the Dragons page, and search on span names in the Traces example, all checked against OpenSearch in CI (0.14)</li>
+        <li><b>Q34 / Q35</b> Cypher refuses clauses it can't run (<code>ORDER BY</code>, <code>LIMIT</code>, a second <code>MATCH</code>&hellip;) instead of ignoring them (0.14)</li>
         <li><b>F22.3</b> Progress of a large save: <code>GET /fuse/query/{id}/projection/progress</code> reports state, rows and pages saved while it runs, and <code>async</code> saves in the background (0.14)</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
         <li><b>Release timeline</b>: <a href="timeline.html">every release and what it added</a>, each feature linked to its docs and examples</li>

@@ -133,6 +133,19 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     public void setProjectedFields(Map<String, List<AsgEBase<EBase>>> projectedFields) {
         this.projectedFields = projectedFields;
     }
+
+    /**
+     * What a Cypher {@code RETURN} lists (7.11a): tag to property names, in {@code RETURN} order; an empty list means
+     * the whole element with all its properties. An empty map means no spec ({@code RETURN *}, V1, GraphQL):
+     * everything is returned. Recorded only; no cursor reads it yet (7.11b).
+     */
+    public Map<String, List<String>> getReturnSpec() {
+        return returnSpec;
+    }
+
+    public void setReturnSpec(Map<String, List<String>> returnSpec) {
+        this.returnSpec = returnSpec == null ? new java.util.LinkedHashMap<>() : returnSpec;
+    }
 //endregion
 
     @Override
@@ -185,6 +198,7 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     private AsgEBase<Start> start;
     private Query origin;
     private Map<String, List<AsgEBase<EBase>>> projectedFields = new HashMap<>();
+    private Map<String, List<String>> returnSpec = new java.util.LinkedHashMap<>();
 
     private Collection<NamedParameter> parameters = new ArrayList<>();
     private Collection<AsgEBase<? extends EBase>> elements = new ArrayList<>();
