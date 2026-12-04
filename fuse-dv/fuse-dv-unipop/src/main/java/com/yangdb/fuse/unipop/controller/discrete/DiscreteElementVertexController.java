@@ -46,6 +46,8 @@ import org.apache.tinkerpop.gremlin.structure.Element;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.transport.client.Client;
 import org.opensearch.search.SearchHit;
+import org.opensearch.search.sort.SortBuilders;
+import org.opensearch.search.sort.SortOrder;
 import org.unipop.process.Profiler;
 import org.unipop.process.predicate.DistinctFilterP;
 import org.unipop.query.search.SearchQuery;
@@ -138,10 +140,20 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
                         wrap(new NormalizeRoutingSearchAppender(50)),
                         wrap(new NormalizeIndexSearchAppender(100)));
 
+        // F34.4: the top matches by relevance score
+        Optional<Long> scoreOrder = Stream.ofAll(searchQuery.getPredicates().getPredicates())
+                .filter(hasContainer -> hasContainer.getKey().equals(GlobalConstants.HasKeys.SCORE_ORDER))
+                .map(hasContainer -> ((Number) hasContainer.getValue()).longValue())
+                .headOption().toJavaOptional();
+
         SearchBuilder searchBuilder = new SearchBuilder();
+        searchBuilder.setScoring(scoreOrder.isPresent());
         searchAppender.append(searchBuilder, context);
 
         SearchRequestBuilder searchRequest = searchBuilder.build(client, GlobalConstants.INCLUDE_AGGREGATION);
+        if (scoreOrder.isPresent()) {
+            return (Iterator<E>) scoredSearch(searchRequest, scoreOrder.get(), context);
+        }
         SearchHitScrollIterable searchHits = new SearchHitScrollIterable(
                 client,
                 new ScrollProvisioning.MetricRegistryScrollProvisioning(metricRegistry,searchQuery.getContext()),
@@ -173,6 +185,33 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         return results;
     }
 
+    /**
+     * F34.4: one scoring search, never a scroll: a scroll or a point in time re-run wraps the query in a filter, which
+     * drops the scores. The hits sort by {@code _score} descending, then {@code _index} and {@code _id} so equal scores
+     * come back in a stable order; the size is the LIMIT, at most the index's result window.
+     */
+    private <E extends Element> Iterator<E> scoredSearch(SearchRequestBuilder searchRequest, long limit,
+                                                         CompositeControllerContext context) {
+        applyScoreOrder(searchRequest, limit, configuration.getElasticGraphMaxSearchSize());
+        context.getStepDescriptor().getDescription().ifPresent(v ->
+                profiler.get().setAnnotation(v, searchRequest.toString()));
+        ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context, profiler);
+        SearchHit[] hits = searchRequest.execute().actionGet().getHits().getHits();
+        return Stream.ofAll(java.util.Arrays.asList(hits))
+                .flatMap(elementConverter::convert)
+                .filter(Objects::nonNull).iterator();
+    }
+
+    /** the size and the sort of the scoring search: top {@code limit} (-1: the most one search returns) by relevance */
+    public static void applyScoreOrder(SearchRequestBuilder searchRequest, long limit, long maxSearchSize) {
+        long size = Math.min(limit < 0 ? MAX_SCORED_RESULTS : limit, Math.min(MAX_SCORED_RESULTS, maxSearchSize));
+        searchRequest.setSize((int) size)
+                .setTrackScores(true)
+                .addSort(SortBuilders.scoreSort().order(SortOrder.DESC))
+                .addSort("_index", SortOrder.ASC)
+                .addSort("_id", SortOrder.ASC);
+    }
+
     @Override
     public Profiler getProfiler() {
         return this.profiler;
@@ -185,6 +224,8 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
     //endregion
 
     //region Fields
+    /** OpenSearch's default {@code index.max_result_window}: the most hits a single search returns */
+    public static final long MAX_SCORED_RESULTS = 10000;
     private Client client;
     private OpensearchGraphConfiguration configuration;
     private UniGraph graph;

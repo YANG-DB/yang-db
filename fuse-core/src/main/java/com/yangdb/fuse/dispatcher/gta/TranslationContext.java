@@ -36,7 +36,18 @@ public class TranslationContext {
     }
     //endregion
 
+    public TranslationContext(Ontology.Accessor ont, GraphTraversalSource graphTraversalSource, Long scoreOrder) {
+        this(ont, graphTraversalSource);
+        this.scoreOrder = scoreOrder;
+    }
+    //endregion
+
     //region Properties
+    /** F34.4: empty, or the limit k (-1 for none) of an {@code ORDER BY search.score(n) DESC [LIMIT k]} request */
+    public java.util.Optional<Long> getScoreOrder() {
+        return java.util.Optional.ofNullable(scoreOrder);
+    }
+
     public Ontology.Accessor getOnt() {
         return ont;
     }
@@ -49,5 +60,6 @@ public class TranslationContext {
     //region Fields
     private Ontology.Accessor ont;
     private GraphTraversalSource graphTraversalSource;
+    private Long scoreOrder;
     //endregion
 }

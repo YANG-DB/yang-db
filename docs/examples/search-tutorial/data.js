@@ -815,6 +815,14 @@ window.EXAMPLE = {
    "title": "String filters on both ends",
    "about": "The same shape with two string operators and no search: <code>STARTS WITH</code> on the person, <code>CONTAINS</code> on the dragon.",
    "cypher": "MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' AND d.name CONTAINS 'rax' RETURN *"
+  },
+  {
+   "id": "T12",
+   "case": "R1",
+   "group": "Step 7 · Top matches by relevance",
+   "title": "The three best matches, best first",
+   "about": "<code>ORDER BY search.score(g) DESC LIMIT 3</code> returns the guilds that match best: OpenSearch scores each match by how rare the words are and how often they appear, and the engine asks for the top three in one search. It works on a query of one node with a search predicate; other conditions on that node (<code>AND g.name STARTS WITH 'B'</code>) only filter and don't change the score.",
+   "cypher": "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') RETURN g ORDER BY search.score(g) DESC LIMIT 3"
   }
  ]
 };

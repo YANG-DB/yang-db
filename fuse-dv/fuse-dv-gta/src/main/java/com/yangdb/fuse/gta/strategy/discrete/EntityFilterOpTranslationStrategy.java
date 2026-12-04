@@ -91,6 +91,10 @@ public class EntityFilterOpTranslationStrategy extends PlanOpTranslationStrategy
                     entityOp.getAsgEbase().geteBase(),
                     entityFilterOp.getAsgEbase().geteBase(),
                     context.getOnt());
+            if (context.getScoreOrder() != null && context.getScoreOrder().isPresent()) {
+                // F34.4: the start search returns the top matches by relevance score
+                traversal.has(GlobalConstants.HasKeys.SCORE_ORDER, P.eq(context.getScoreOrder().get()));
+            }
 
         } else {
             traversal = appendPropertyGroup(

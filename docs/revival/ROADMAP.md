@@ -482,7 +482,7 @@ ideas below should give it up.
 **Tier 4: OpenSearch features JanusGraph can't offer**
 - [ ] F16 **Vector similarity in patterns**: `WHERE knn(d.embedding, $v, 10)` with OpenSearch k-NN, then expand from
       the matches (GraphRAG: retrieval by embedding followed by graph expansion). *(medium)*
-- [ ] F17 **Relevance-scored results**: keep `_score` from text matches and order paths by it. *(small–medium)*
+- [x] F17 **Relevance-scored results**: keep `_score` from text matches and order paths by it. *(small–medium)* Done 2026-12-03 for the scoped form (a single node, `ORDER BY search.score(n) DESC [LIMIT k]`, 0.14.0), see F34.4. Open: ordering multi-hop paths by a node's score (F34.4b, 7.11e).
 - [ ] F18 **Aggregations in graph queries**: Cypher `count` / `sum` / `avg` with grouping, pushed down as OpenSearch
       aggregations. *(medium)*
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
@@ -848,12 +848,8 @@ settled than the items above: a direction to consider, with no plan yet. Where o
                   data, full-text through V1 and string operators through Cypher, each with the Cypher it becomes
                   with F34.2; e2e checks every case against OpenSearch's own answer (`text_filter_check`). When
                   F34.2 lands, the V1 cases switch to Cypher.
-      - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score. **Scoped for 0.14.0
-            (2026-12-03):** the single-node form `MATCH (n:T) WHERE search.…(n…) RETURN n ORDER BY search.score(n) DESC
-            [LIMIT k]`, run as one scoring search with the limit pushed down; every other `ORDER BY` / `LIMIT` is
-            refused (Q34). Scores across multi-hop patterns and general ordering come with 7.11e. Today no score
-            reaches the engine (search predicates run as filters), so this keeps `_score` for the first time. After
-            7.11a *(medium)*
+      - [x] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*. **Done 2026-12-03 (scoped form, for 0.14.0):** `MATCH (n:T) WHERE <conditions incl. a search.match / match_phrase / query_string / fuzzy on n> RETURN n [or n.prop, ...] ORDER BY search.score(n) DESC [LIMIT k]` runs as one scoring OpenSearch search (search predicates in `must`, the other conditions in `filter`, `sort _score desc, _index, _id`, `size` = k, at most 10000); every other ORDER BY / SKIP / LIMIT stays refused (Q34), and `RETURN search.score(n)` is refused for now. How it's carried: `AsgQuery.scoreOrder` -> `TranslationContext` -> a `scoreOrder` step on the start search -> `DiscreteElementVertexController`. Checked against OpenSearch's own top-k, in order (`docker/e2e/doc_queries.py`, `CypherScoreOrderTest`, `ScoreOrderTraversalTest`).
+      - [ ] F34.4b Scoring beyond one node: order rows of a multi-hop pattern by the score of one of its nodes, general `ORDER BY` / `SKIP`, `RETURN search.score(n)` (a read-only `_score`): with 7.11e *(medium)*
 - [ ] F35 **Queries, cursors and pages that survive a restart** (for 0.16.0): cursors and result pages live in the
       memory of the engine task that made them, so a restart loses every open query and several engine tasks need
       sticky sessions. Save them in the `fuse_system` index instead. Design note:

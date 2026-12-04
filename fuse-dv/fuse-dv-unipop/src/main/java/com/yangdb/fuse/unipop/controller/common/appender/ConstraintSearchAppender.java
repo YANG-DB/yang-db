@@ -121,7 +121,7 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
 
         QueryBuilder queryBuilder = searchBuilder.getQueryBuilder().seekRoot().query();//.filtered().filter();
         AggregationBuilder aggregationBuilder = searchBuilder.getAggregationBuilder().seekRoot();
-        TraversalQueryTranslator traversalQueryTranslator = new TraversalQueryTranslator(queryBuilder, aggregationBuilder, false);
+        TraversalQueryTranslator traversalQueryTranslator = new TraversalQueryTranslator(queryBuilder, aggregationBuilder, false, searchBuilder.isScoring());
         traversalQueryTranslator.visit(newConstraint);
         return true;
     }

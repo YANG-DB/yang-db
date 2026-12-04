@@ -80,6 +80,8 @@ public class GlobalConstants {
         public static final String CONSTRAINT = "constraint";
         public static final String DIRECTION = GlobalConstants.EdgeSchema.DIRECTION;
         public static final String COUNT = "count";
+        /** F34.4: the start search is the top matches by relevance score; the value is the limit (-1 for none) */
+        public static final String SCORE_ORDER = "scoreOrder";
     }
 
     public static class Labels {
