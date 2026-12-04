@@ -212,6 +212,26 @@ returns 3 guilds; OpenSearch's `match_phrase` returns 1 (the 3 are those with "t
 are right. **Cause:** `Text.matchPhrase` (unipop-core) built a `MATCH` predicate, so the phrase became a `match` query.
 **Fix:** it builds `MATCH_PHRASE`. Test: `TextQueryTranslatorTest`.
 
+### Q34 — Cypher ignores `ORDER BY`, `SKIP` and `LIMIT` without an error · **open** (7.11a, for 0.14.0)
+Found while designing 7.11 and F34.4 (2026-12-03). Nothing in the Cypher translator reads these clauses
+(`MatchCypherTranslatorStrategy.manageReturnStatement` passes on only the `RETURN` items), so `RETURN d LIMIT 1`
+returns every dragon and `ORDER BY` has no effect. **Fix (agreed):** 7.11a refuses them with "Unsupported Cypher
+RETURN"; F34.4 then accepts one form, `ORDER BY search.score(n) DESC [LIMIT k]` on a single-node search, run as one
+scoring search. General ordering and limits come later (7.11e). The benchmark's warm-up query
+(`docker/bench/bench.py`) uses `LIMIT 1` and changes with the fix.
+
+### Q35 — Cypher reads only the first `MATCH`; later clauses are dropped without an error · **open** (7.11a, for 0.14.0)
+Found while designing 7.11 (2026-12-03). `MatchCypherTranslatorStrategy` takes the first `MATCH` clause (`findAny`), so
+a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the query returns rows it shouldn't. **Fix
+(agreed):** refuse them with a message naming the clause, as Q33 did for conditions.
+
+### Q36 — Smaller result-shape bugs found while designing 7.11 · **open**
+- **CSV:** the columns come from a HashMap (order not guaranteed) and from the first row's properties, so later rows
+  can be wider or narrower than the header; `CsvTraversalCursor` discards the result of `convertProperties`. 7.11b
+  fixes the header when `RETURN` lists what to return.
+- **Graph cursor:** its tag filter compares a `Set` with a `String` (`GraphTraversalCursor`), so it never applies.
+- **SPARQL:** the projection filter is inverted (`ProjectionPatternTranslatorStrategy`) and keeps every tag.
+
 ### Q33 — Cypher dropped `NOT` and unrecognised `WHERE` conditions without an error · **fixed** (F34.2a, for 0.13.0)
 Found while designing F34.2 (2026-12-01, a translator spike). A condition in `WHERE` that no expression strategy
 handled was removed from the query, which then returned rows it should have filtered out:

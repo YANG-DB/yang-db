@@ -287,6 +287,7 @@ Items, in the recommended order:
 - [ ] 7.11 **Cypher `RETURN` selects elements and properties** (Q15): return only the listed elements, and for
       `RETURN d.name` only those properties, fetching only them. A behaviour change of the API (fewer properties or
       elements per row), with its own tests and release note. *(medium)*
+      Design note: [Q15_RETURN_PROJECTION.md](Q15_RETURN_PROJECTION.md), agreed 2026-12-03.
 - [~] 7.12 **Profile the engine side** (measured 2026-11-27): OpenSearch is only 2–15% of a query's time on the
       tutorial data (Q9: 41 of 272 ms; Q5: 15 of 146 ms; Q2a: 1 of 60 ms); the rest is the engine's traversal and
       row assembly (Q9 ~170 ms) and JSON rendering (Q9 41 ms, 2.7 MB, about 900 bytes per relationship). Phase 7
@@ -357,7 +358,7 @@ the same plan. Main is `0.14.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (order rows by text score), 7.11 / Q15 (Cypher `RETURN` returns only what's listed), F22.3 progress while a large result set is saved |
+| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (top matches by text score, single-node form), 7.11 / Q15 (Cypher `RETURN` returns only what's listed; Q34/Q35: unsupported clauses refused instead of ignored), F22.3 progress while a large result set is saved |
 | **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`) |
 | **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
@@ -840,7 +841,12 @@ settled than the items above: a direction to consider, with no plan yet. Where o
                   data, full-text through V1 and string operators through Cypher, each with the Cypher it becomes
                   with F34.2; e2e checks every case against OpenSearch's own answer (`text_filter_check`). When
                   F34.2 lands, the V1 cases switch to Cypher.
-      - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*
+      - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score. **Scoped for 0.14.0
+            (2026-12-03):** the single-node form `MATCH (n:T) WHERE search.…(n…) RETURN n ORDER BY search.score(n) DESC
+            [LIMIT k]`, run as one scoring search with the limit pushed down; every other `ORDER BY` / `LIMIT` is
+            refused (Q34). Scores across multi-hop patterns and general ordering come with 7.11e. Today no score
+            reaches the engine (search predicates run as filters), so this keeps `_score` for the first time. After
+            7.11a *(medium)*
 - [ ] F35 **Queries, cursors and pages that survive a restart** (for 0.16.0): cursors and result pages live in the
       memory of the engine task that made them, so a restart loses every open query and several engine tasks need
       sticky sessions. Save them in the `fuse_system` index instead. Design note:
