@@ -64,6 +64,15 @@ public class SearchBuilder {
         this.aggregationBuilder = aggregationBuilder;
     }
 
+    /** F34.4: the search ranks by relevance: full-text predicates are scoring clauses and the hits sort by _score */
+    public boolean isScoring() {
+        return this.scoring;
+    }
+
+    public void setScoring(boolean scoring) {
+        this.scoring = scoring;
+    }
+
     public long getSize() {
         return this.size;
     }
@@ -183,6 +192,7 @@ public class SearchBuilder {
     private QueryBuilder queryBuilder;
     private AggregationBuilder aggregationBuilder;
 
+    private boolean scoring;
     private long size;
     private long limit;
     private int scrollSize;

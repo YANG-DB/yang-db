@@ -540,18 +540,19 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Q33</b> <code>NOT</code> in Cypher works, and a condition Cypher can't express is an error instead of being ignored (0.13)</li>
         <li><b>Search + graph</b> example page: <a href="examples/search/index.html">17 use cases</a> of text search inside graph patterns, each checked against OpenSearch in CI</li>
         <li><b>F34.3</b> A <a href="examples/search-tutorial/index.html">search inside graph queries tutorial</a> (a word, a hop, two hops, <code>NOT</code>, typos, ordinary filters), a search section on the Dragons page, and search on span names in the Traces example, all checked against OpenSearch in CI (0.14)</li>
+        <li><b>F34.4 / F17</b> Best matches first: <code>ORDER BY search.score(g) DESC LIMIT 5</code> on a search over one node returns the top matches by relevance, in one OpenSearch search (0.14)</li>
         <li><b>Q34 / Q35</b> Cypher refuses clauses it can't run (<code>ORDER BY</code>, <code>LIMIT</code>, a second <code>MATCH</code>&hellip;) instead of ignoring them (0.14)</li>
         <li><b>Q15 / 7.11b</b> Cypher <code>RETURN</code> returns only what it lists, and OpenSearch fetches only those properties: <code>RETURN d.name</code> gives the dragons' names, not the whole path (<code>RETURN *</code> is unchanged) (0.14)</li>
         <li><b>F22.3</b> Progress of a large save: <code>GET /fuse/query/{id}/projection/progress</code> reports state, rows and pages saved while it runs, and <code>async</code> saves in the background (0.14)</li>
         <li><b>F22.3</b> Saved results per ontology: aggregates work for every ontology; list, delete and expire them through the API (0.13)</li>
         <li><b>Release timeline</b>: <a href="timeline.html">every release and what it added</a>, each feature linked to its docs and examples</li>
-        <li><b>Agent playbook</b>: measured cost per unit of work, which model does what, and a cost estimate before every task</li>
+        <li><b>Agent playbook</b>: measured cost per unit of work, which model does what, and a cost estimate before every task; short replies to keep each session cheap</li>
         <li><b>A13</b> The <code>visualize</code> endpoints draw SVGs again on Java 21: Graphviz in the Docker image (0.13)</li>
         <li><b>F32</b> Mapping assistant: point it at your indices, get one graph across them, checked against your data with advice, then registered; an API, a CLI and a <a href="map/index.html">page</a> (0.12)</li>
         <li><b>Smaller runtime</b>: Groovy 2.4, rest-assured and test libraries no longer ship in the engine jar</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
-        <li><b>0.14.0</b> Search everywhere, leaner results: rows ordered by text score (F34.4), Cypher <code>RETURN</code> returns only what's listed, progress while results are saved</li>
+        <li><b>0.14.0</b> Search everywhere, leaner results: Cypher <code>RETURN</code> returns only what's listed, and OpenSearch fetches only those fields (the tutorial, top matches by score, save progress and the clause refusals are done, above)</li>
         <li><b>0.15.0</b> Paths: variable-length paths and <code>shortestPath()</code> (F2), per-query profiling with <code>?profile=true</code> (F3)</li>
         <li><b>0.16.0</b> Production readiness: authentication and SigV4 / basic auth to OpenSearch (F1), the AWS blueprint tested on a real domain, a metrics endpoint, large loads in pieces, <code>OR</code> branches in parallel, queries and cursors that survive a restart (F35)</li>
         <li><b>0.17.0</b> Showcase datasets: IMDb, financial fraud transfers, the ICIJ Offshore Leaks, and the LDBC social-network benchmark at 1.7 billion relationships on AWS, against Amazon Neptune and Neo4j</li>

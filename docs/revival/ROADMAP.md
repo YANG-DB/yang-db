@@ -287,6 +287,7 @@ Items, in the recommended order:
 - [ ] 7.11 **Cypher `RETURN` selects elements and properties** (Q15): return only the listed elements, and for
       `RETURN d.name` only those properties, fetching only them. A behaviour change of the API (fewer properties or
       elements per row), with its own tests and release note. *(medium)*
+      Design note: [Q15_RETURN_PROJECTION.md](Q15_RETURN_PROJECTION.md), agreed 2026-12-03.
   - [x] **7.11a (2026-12-03, for 0.14.0)** Translator records what `RETURN` lists (`AsgQuery.returnSpec`: tag to
         property names, empty = whole element; `RETURN *` = no spec) and refuses aliases, `RETURN DISTINCT`, functions,
         path variables, unknown variables and properties, `ORDER BY` / `SKIP` / `LIMIT` (Q34) and every clause after
@@ -350,6 +351,8 @@ Follow-ups (open):
 - [x] Agent efficiency playbook (2026-12-02): [agents/EFFICIENCY.md](agents/EFFICIENCY.md) with measured costs per unit
       of work, model choice per kind of task, and an estimate card every task starts with; a root `CLAUDE.md` so
       every session reads it; `.github/scripts/agent_cost.py` to recalibrate after each release
+- [x] Terse replies (2026-12-03): `CLAUDE.md` asks for short replies with no recaps, since every reply is sent
+      again with each later turn
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
 - [x] Groovy and test libraries out of the runtime (2026-12-02): the `-all` jar no longer carries Groovy 2.4
       (CVE-2020-17521), rest-assured, TinkerPop's test suite, JUnit or Mockito. `unipop-core` drops `gremlin-groovy`
@@ -375,7 +378,7 @@ the same plan. Main is `0.14.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (order rows by text score), 7.11 / Q15 (Cypher `RETURN` returns only what's listed), F22.3 progress while a large result set is saved |
+| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (top matches by text score, single-node form), 7.11 / Q15 (Cypher `RETURN` returns only what's listed; Q34/Q35: unsupported clauses refused instead of ignored), F22.3 progress while a large result set is saved |
 | **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`) |
 | **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
@@ -492,7 +495,7 @@ ideas below should give it up.
 **Tier 4: OpenSearch features JanusGraph can't offer**
 - [ ] F16 **Vector similarity in patterns**: `WHERE knn(d.embedding, $v, 10)` with OpenSearch k-NN, then expand from
       the matches (GraphRAG: retrieval by embedding followed by graph expansion). *(medium)*
-- [ ] F17 **Relevance-scored results**: keep `_score` from text matches and order paths by it. *(small–medium)*
+- [x] F17 **Relevance-scored results**: keep `_score` from text matches and order paths by it. *(small–medium)* Done 2026-12-03 for the scoped form (a single node, `ORDER BY search.score(n) DESC [LIMIT k]`, 0.14.0), see F34.4. Open: ordering multi-hop paths by a node's score (F34.4b, 7.11e).
 - [ ] F18 **Aggregations in graph queries**: Cypher `count` / `sum` / `avg` with grouping, pushed down as OpenSearch
       aggregations. *(medium)*
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
@@ -858,7 +861,8 @@ settled than the items above: a direction to consider, with no plan yet. Where o
                   data, full-text through V1 and string operators through Cypher, each with the Cypher it becomes
                   with F34.2; e2e checks every case against OpenSearch's own answer (`text_filter_check`). When
                   F34.2 lands, the V1 cases switch to Cypher.
-      - [ ] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*
+      - [x] F34.4 With F17 (relevance-scored results): order rows by the text match's score *(small–medium)*. **Done 2026-12-03 (scoped form, for 0.14.0):** `MATCH (n:T) WHERE <conditions incl. a search.match / match_phrase / query_string / fuzzy on n> RETURN n [or n.prop, ...] ORDER BY search.score(n) DESC [LIMIT k]` runs as one scoring OpenSearch search (search predicates in `must`, the other conditions in `filter`, `sort _score desc, _index, _id`, `size` = k, at most 10000); every other ORDER BY / SKIP / LIMIT stays refused (Q34), and `RETURN search.score(n)` is refused for now. How it's carried: `AsgQuery.scoreOrder` -> `TranslationContext` -> a `scoreOrder` step on the start search -> `DiscreteElementVertexController`. Checked against OpenSearch's own top-k, in order (`docker/e2e/doc_queries.py`, `CypherScoreOrderTest`, `ScoreOrderTraversalTest`).
+      - [ ] F34.4b Scoring beyond one node: order rows of a multi-hop pattern by the score of one of its nodes, general `ORDER BY` / `SKIP`, `RETURN search.score(n)` (a read-only `_score`): with 7.11e *(medium)*
 - [ ] F35 **Queries, cursors and pages that survive a restart** (for 0.16.0): cursors and result pages live in the
       memory of the engine task that made them, so a restart loses every open query and several engine tasks need
       sticky sessions. Save them in the `fuse_system` index instead. Design note:

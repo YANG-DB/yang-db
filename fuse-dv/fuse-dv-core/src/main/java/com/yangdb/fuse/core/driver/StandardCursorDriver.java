@@ -116,7 +116,7 @@ public class StandardCursorDriver extends CursorDriverBase {
         Ontology ontology = this.ontologyProvider.get(queryResource.getAsgQuery().getOnt())
                 .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No target Ontology field found ", "No target Ontology field found for " + queryResource.getAsgQuery().getOnt())));
 
-        GraphTraversal<?, ?> traversal = createTraversal(executionPlan, ontology);
+        GraphTraversal<?, ?> traversal = createTraversal(executionPlan, ontology, queryResource.getAsgQuery().getScoreOrder());
 
         //execution context
         String prefix = String.format("%s.%s", queryResource.getQueryMetadata().getId(), cursorId);
@@ -233,12 +233,17 @@ public class StandardCursorDriver extends CursorDriverBase {
     }
 
     protected GraphTraversal<?, ?> createTraversal(PlanWithCost<Plan, PlanDetailedCost> plan, Ontology ontology) {
+        return createTraversal(plan, ontology, null);
+    }
+
+    protected GraphTraversal<?, ?> createTraversal(PlanWithCost<Plan, PlanDetailedCost> plan, Ontology ontology, Long scoreOrder) {
         try {
             return this.planTraversalTranslator.translate(
                     plan,
                     new TranslationContext(
                             new Ontology.Accessor(ontology),
-                            uniGraphProvider.getGraph(ontology).traversal()));
+                            uniGraphProvider.getGraph(ontology).traversal(),
+                            scoreOrder));
         } catch (Exception ex) {
             throw new RuntimeException(ex);
         }

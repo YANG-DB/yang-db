@@ -146,6 +146,22 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     public void setReturnSpec(Map<String, List<String>> returnSpec) {
         this.returnSpec = returnSpec == null ? new java.util.LinkedHashMap<>() : returnSpec;
     }
+
+    /**
+     * F34.4: the query asks for its full-text matches ordered by relevance ({@code ORDER BY search.score(n) DESC
+     * [LIMIT k]} over a single entity). Null means no such request; otherwise the limit k, or
+     * {@link #SCORE_ORDER_NO_LIMIT} when the query has none. The search runs as one scoring search (the search
+     * predicates in scoring context, sorted by {@code _score} descending), see TranslationContext#getScoreOrder.
+     */
+    public Long getScoreOrder() {
+        return scoreOrder;
+    }
+
+    public void setScoreOrder(Long scoreOrder) {
+        this.scoreOrder = scoreOrder;
+    }
+
+    public static final long SCORE_ORDER_NO_LIMIT = -1L;
 //endregion
 
     @Override
@@ -199,6 +215,7 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     private Query origin;
     private Map<String, List<AsgEBase<EBase>>> projectedFields = new HashMap<>();
     private Map<String, List<String>> returnSpec = new java.util.LinkedHashMap<>();
+    private Long scoreOrder;
 
     private Collection<NamedParameter> parameters = new ArrayList<>();
     private Collection<AsgEBase<? extends EBase>> elements = new ArrayList<>();

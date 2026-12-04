@@ -45,6 +45,14 @@ public class TraversalQueryTranslator extends TraversalVisitor<Boolean>{
     public TraversalQueryTranslator(
             QueryBuilder queryBuilder,
             AggregationBuilder aggregationBuilder, boolean shouldCache) {
+        this(queryBuilder, aggregationBuilder, shouldCache, false);
+    }
+
+    /** @param scoring F34.4: full-text predicates go to the scoring {@code must} clauses, see {@link BoostingTraversalVisitor} */
+    public TraversalQueryTranslator(
+            QueryBuilder queryBuilder,
+            AggregationBuilder aggregationBuilder, boolean shouldCache, boolean scoring) {
+        this.scoring = scoring;
         this.aggregationBuilder = aggregationBuilder;
         this.queryBuilder = queryBuilder;
         this.sequenceSupplier = () -> this.sequenceNumber++;
@@ -105,7 +113,7 @@ public class TraversalQueryTranslator extends TraversalVisitor<Boolean>{
 
         queryBuilder.bool(currentBoolLabel);
         List<? extends Traversal.Admin<?, ?>> localChildren = andStep.getLocalChildren();
-        BoostingTraversalVisitor boostingTraversalVisitor = new BoostingTraversalVisitor();
+        BoostingTraversalVisitor boostingTraversalVisitor = new BoostingTraversalVisitor(scoring);
         Stream<Tuple2<Traversal, Boolean>> isBoostingTraversal = Stream.ofAll(localChildren).map(t -> new Tuple2(t, boostingTraversalVisitor.visit(t)));
         Stream<Traversal> filters = isBoostingTraversal.filter(t -> !t._2).map(t -> t._1);
         Stream<Traversal> mustFilters = isBoostingTraversal.filter(t -> t._2).map(t -> t._1);
@@ -196,5 +204,6 @@ public class TraversalQueryTranslator extends TraversalVisitor<Boolean>{
     private Supplier<Integer> sequenceSupplier;
 
     private boolean shouldCache;
+    private boolean scoring;
     //endregion
 }

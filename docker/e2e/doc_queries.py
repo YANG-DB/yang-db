@@ -1386,6 +1386,10 @@ def text_filter_check(fuse, os_url):
         # the search tutorial's search + ordinary filter cases (docs/examples/search-tutorial)
         "N1": {"Guild": text("guild", {"bool": {"filter": [match("description", "tenetur"), {"prefix": {"name.keyword": "B"}}]}})},
         "N2": {"Guild": {g for g, p in g_members if p in n_persons}, "Person": {p for _, p in g_members if p in n_persons}},
+        # F34.4: the tutorial's top three matches, OpenSearch's own top three (same sort as the engine's: score, then index and id)
+        "R1": {"Guild": {h["_id"] for h in http("POST", f"{os_url}/guild/_search?size=3", {
+            "query": {"match": {"description": "tenetur modi"}}, "_source": False,
+            "sort": [{"_score": "desc"}, {"_index": "asc"}, {"_id": "asc"}]})["hits"]["hits"]}},
     }
     page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "search", "data.js")
     text_ = open(page).read()
@@ -1441,6 +1445,66 @@ def text_filter_check(fuse, os_url):
                        ("MATCH (d:Dragon) RETURN d.name AS dragon", "alias")):
         got = cypher(q)
         ok = "is not supported" in str(got.get("error")) and mention in str(got.get("error"))
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} refused: {q}\n        got: {str(got.get('error') or got.get('ents'))[:200]}")
+    # F34.4: the top matches by relevance, in order: the engine's ids must be OpenSearch's own top-k of the same query
+    # (equal scores: the same set within each group of equal scores)
+    def ordered_ids(raw):
+        try:
+            rows = raw["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"].get("assignments") or []
+        except (KeyError, IndexError, TypeError):
+            return None
+        return [e.get("eID") or e.get("id") for a in rows for e in a.get("entities", [])]
+
+    def top_matches_ok(cypher_text, index, os_query, k):
+        r = run(fuse, cypher_text)
+        got = ordered_ids(r["raw"]) if "raw" in r else None
+        if got is None:
+            return False, f"error: {str(r.get('error') or error_of(r.get('raw')))[-160:]}"
+        full = http("POST", f"{os_url}/{index}/_search?size=10000", {
+            "query": os_query, "_source": False, "track_scores": True,
+            "sort": [{"_score": "desc"}, {"_index": "asc"}, {"_id": "asc"}]})["hits"]["hits"]
+        want = full[:k] if k else full
+        if len(got) != len(want):
+            return False, f"{len(got)} rows, OpenSearch's top {len(want)}"
+        pos = 0
+        while pos < len(want):
+            score = want[pos]["_score"]
+            group = [h["_id"] for h in want if h["_score"] == score]
+            span = len(group)
+            every = {h["_id"] for h in full if h["_score"] == score}   # a tie cut by the limit: any of its members
+            chunk = got[pos:pos + span]
+            if not (set(chunk) == set(group) or (pos + span >= len(want) and set(chunk) <= every)):
+                return False, f"rows {pos}..{pos + span - 1} (score {score}): {chunk} vs {group}"
+            pos += span
+        return True, f"{len(got)} rows in OpenSearch's order, scores {want[0]['_score']:.3f}..{want[-1]['_score']:.3f}" if want else "0 rows"
+
+    def mt(field, q): return {"match": {field: q}}
+    for label, text_, index, osq, k in (
+            ("Guild search.match, top 5", "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) DESC LIMIT 5",
+             "guild", mt("description", "tenetur"), 5),
+            ("Guild search.match two words, top 10", "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') RETURN g ORDER BY search.score(g) DESC LIMIT 10",
+             "guild", mt("description", "tenetur modi"), 10),
+            ("Guild search.match_phrase, top 3", "MATCH (g:Guild) WHERE search.match_phrase(g.description, 'tenetur velit') RETURN g ORDER BY search.score(g) DESC LIMIT 3",
+             "guild", {"match_phrase": {"description": "tenetur velit"}}, 3),
+            ("Person search.fuzzy, top 5", "MATCH (p:Person) WHERE search.fuzzy(p.name, 'showalter') RETURN p ORDER BY search.score(p) DESC LIMIT 5",
+             "person", {"fuzzy": {"name": "showalter"}}, 5),
+            ("Guild search.match and a filter, top 5", "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') AND g.name STARTS WITH 'B' RETURN g ORDER BY search.score(g) DESC LIMIT 5",
+             "guild", {"bool": {"must": [mt("description", "tenetur modi")], "filter": [{"prefix": {"name.keyword": "B"}}]}}, 5),
+            ("Guild search.match, no LIMIT: every match, best first", "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur modi') RETURN g ORDER BY search.score(g) DESC",
+             "guild", mt("description", "tenetur modi"), 0)):
+        ok, shown = top_matches_ok(text_, index, osq, k)
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} top matches: {label}\n        {shown}")
+    # the neighbours of that form are refused
+    for q, mention in (("MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) ASC LIMIT 3", "DESC"),
+                       ("MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) DESC SKIP 1", "SKIP"),
+                       ("MATCH (g:Guild) WHERE g.name STARTS WITH 'B' RETURN g ORDER BY search.score(g) DESC", "search predicate"),
+                       ("MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g.name, search.score(g) ORDER BY search.score(g) DESC", "RETURN search.score"),
+                       ("MATCH (g:Guild)<-[:MemberOf]-(p:Person) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) DESC LIMIT 3", "single node")):
+        got = cypher(q)
+        ok = "is not supported" in str(got.get("error")) or mention in str(got.get("error"))
+        ok = ok and mention in str(got.get("error"))
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL':5} refused: {q}\n        got: {str(got.get('error') or got.get('ents'))[:200]}")
     for label, call, want, open_issues in cases:

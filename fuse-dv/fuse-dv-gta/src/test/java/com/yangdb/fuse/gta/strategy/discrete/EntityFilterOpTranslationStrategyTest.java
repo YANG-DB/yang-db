@@ -128,6 +128,59 @@ public class EntityFilterOpTranslationStrategyTest {
     }
 
     @Test
+    public void test_entity3_filter9_scoreOrder() throws Exception {
+        AsgQuery query = simpleQuery2("name", "ontName");
+        Plan plan = new Plan(
+                new EntityOp(AsgQueryUtil.<EEntityBase>element(query, 3).get()),
+                new EntityFilterOp(AsgQueryUtil.<EPropGroup>element(query, 9).get())
+        );
+
+        Ontology ontology = Mockito.mock(Ontology.class);
+        when(ontology.getEntityTypes()).thenAnswer(invocationOnMock ->
+                {
+                    ArrayList<EntityType> entityTypes = new ArrayList<>();
+                    entityTypes.add(EntityType.Builder.get()
+                            .withEType("2").withName("Person").build());
+                    return entityTypes;
+                }
+        );
+        when(ontology.getProperties()).then(invocationOnMock -> {
+            Property nameProperty = new Property();
+            nameProperty.setpType("1");
+            nameProperty.setName("name");
+            nameProperty.setType("string");
+
+            Property ageProperty = new Property();
+            ageProperty.setpType("2");
+            ageProperty.setName("age");
+            ageProperty.setType("int");
+
+            return new HashSet<>(Arrays.asList(nameProperty, ageProperty));
+        });
+
+        TranslationContext context = Mockito.mock(TranslationContext.class);
+        when(context.getScoreOrder()).thenReturn(java.util.Optional.of(7L));
+        when(context.getOnt()).thenAnswer(invocationOnMock -> new Ontology.Accessor(ontology));
+
+        EntityFilterOpTranslationStrategy strategy = new EntityFilterOpTranslationStrategy(EntityTranslationOptions.none);
+        GraphTraversal actualTraversal = strategy.translate(
+                __.start().has("willBeDeleted", "doesnt matter"),
+                new PlanWithCost<>(plan, null),
+                plan.getOps().get(1),
+                context);
+
+        GraphTraversal expectedTraversal = __.start()
+                .has(GlobalConstants.HasKeys.CONSTRAINT,
+                        Constraint.by(__.start().and(
+                                __.start().has(T.label, "Person"),
+                                __.start().and(__.start().has("name", "value1"),
+                                        __.start().has("age", 30)))))
+                .has(GlobalConstants.HasKeys.SCORE_ORDER, 7L);
+
+        Assert.assertEquals(expectedTraversal, actualTraversal);
+    }
+
+    @Test
     public void test_entity3_filter9_none() throws Exception {
         AsgQuery query = simpleQuery2("name", "ontName");
         Plan plan = new Plan(

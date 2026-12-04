@@ -21,7 +21,7 @@ V1 already has these filters (`match`, `match_phrase`, `query_string`, `fuzzy eq
 the e2e suite checks them against OpenSearch. Cypher has only the string operators (`CONTAINS`, `STARTS WITH`,
 `ENDS WITH`, `=~`). Those compare the whole value exactly and are case-sensitive, so they can't search for words.
 
-**Out of scope:** ordering by relevance (F34.4 with F17), highlighting, searching several fields at once, and
+**Out of scope here:** ordering by relevance (F34.4 with F17, done later for one node, see below), highlighting, searching several fields at once, and
 choosing analyzers.
 
 ## What the code does today (spike, 2026-12-01)
@@ -56,7 +56,7 @@ choosing analyzers.
 | `NOT search.match_phrase(…)` | *new* `not match_phrase` | `must_not` + `match_phrase` | the translator already has `UNMATCH_PHRASE` |
 | `NOT search.query_string(…)` | *new* `not query_string` | `must_not` + `query_string` | the translator already has `UN_QUERY_STRING` |
 
-Later, with F34.4: `search.score(x)` in `RETURN` and `ORDER BY`.
+F34.4 (done 2026-12-03, scoped): `ORDER BY search.score(n) DESC [LIMIT k]` over a query of one node with a search predicate runs as one scoring search (search predicates in `must`, other conditions in `filter`, sorted by `_score` descending then `_index`, `_id`; size k, at most 10000). `ASC`, `SKIP`, other orderings, several nodes and `RETURN search.score(n)` stay refused; ordering multi-hop patterns and returning the score are left to 7.11e (F34.4b).
 
 ### Why these names
 
