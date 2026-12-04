@@ -1,6 +1,6 @@
 # 7.11 / Q15: Cypher `RETURN` returns only what's listed (design note)
 
-Status: **proposed**, 2026-12-03. Target release **0.14.0**. See [ROADMAP 7.11](ROADMAP.md) and
+Status: **agreed**, 2026-12-03 (decisions below).  Target release **0.14.0**. See [ROADMAP 7.11](ROADMAP.md) and
 [KNOWN_ISSUES Q15](KNOWN_ISSUES.md).
 
 ## The problem
@@ -62,7 +62,11 @@ Anything outside "yes" fails with `Unsupported Cypher RETURN` and a message nami
 like the `Unsupported Cypher condition` error of Q33 (`CypherUtils.java:228-236`). A variable that is not in the
 pattern, or a property its type doesn't have in the ontology, fails the same way.
 
-**For the owner:** the `ORDER BY` / `SKIP` / `LIMIT` errors are a behaviour change of their own, for queries that run
+**Decided (2026-12-03):** refuse `ORDER BY` / `SKIP` / `LIMIT` (Q34), with one exception that F34.4 adds in 0.14.0:
+the single-node form `MATCH (n:T) WHERE search.…(n…) RETURN n ORDER BY search.score(n) DESC [LIMIT k]`, run as one
+scoring search. A second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are refused too (Q35), in 7.11a.
+
+*The question as it was put:* the `ORDER BY` / `SKIP` / `LIMIT` errors are a behaviour change of their own, for queries that run
 today. Recommended: refuse them in 7.11 (the project's rule since Q33), and fix the one known user, the benchmark's
 warm-up query (`docker/bench/bench.py:98`), in the same PR. The alternative is to honour `LIMIT n` as a cap on rows,
 which is small but is a feature of its own.
@@ -107,6 +111,8 @@ emit unreturned elements, as id-only stubs.
 
 Today a client gets everything; after the change `RETURN p` gives less. Options:
 
+**Decided (2026-12-03): (A).**
+
 - **(A) On by default in 0.14.0, with a release-note warning. Recommended.** The old behaviour is one edit away for any
   client: `RETURN *` is exactly today's output, so a setting would only keep a mismatch with Cypher alive. No
   documented query changes, and the playground's queries are all `return *` or return every variable.
@@ -147,7 +153,7 @@ The release note says: what changes, an example, "use `RETURN *` to keep today's
 ## Steps
 
 - **7.11a** Translator: parse `RETURN` into a return spec on the ASG (`AsgQuery`), set `projectedFields` from it, and
-  refuse every unsupported item; fix the benchmark warm-up query. No row changes yet except the new errors.
+  refuse every unsupported item, and the clauses after the first `MATCH` (Q35); fix the benchmark warm-up query. No row changes yet except the new errors.
   *(small)*
 - **7.11b** Rows: trim in `PathsTraversalCursor`, `CountTraversalCursor` and `NewGraphHierarchyTraversalCursor`;
   stubs for graph and projection; CSV header from the spec. e2e `return_projection_check`. *(medium)*
