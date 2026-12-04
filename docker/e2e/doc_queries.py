@@ -803,8 +803,8 @@ def cypher_return_page_check(fuse):
         "MATCH (d:Dragon) RETURN d.name AS dragon": "alias",
         "MATCH (d:Dragon) RETURN DISTINCT d": "DISTINCT",
         "MATCH (d:Dragon) RETURN count(d)": "count(d)",
-        "MATCH (d:Dragon) RETURN d.nonsense": "no property 'nonsense'",
-        "MATCH (d:Dragon) RETURN zzz": "not a variable",
+        "MATCH (d:Dragon) RETURN d.nonsense": "has no property 'nonsense'",
+        "MATCH (d:Dragon) RETURN zzz": "is not a variable of the MATCH pattern",
         "MATCH (d:Dragon) RETURN d LIMIT 1": "LIMIT",
         "MATCH (d:Dragon) RETURN d ORDER BY d.name": "ORDER BY",
         "MATCH (d:Dragon) RETURN d SKIP 1": "SKIP",
@@ -838,10 +838,12 @@ def cypher_return_page_check(fuse):
     for q, mention in refused.items():
         got = run(fuse, q)
         err = str(got.get("error") or got["errors"] or got["ents"])
-        report("is not supported" in err and mention in err, q, err[:200])
+        report(mention in err and ("is not supported" in err or "has no property" in mention or "is not a variable" in mention), q, err[:200])
     got = run(fuse, top)
     ids = [e.get("eID") or e.get("id") for a in (_page_data(got) or {}).get("assignments") or [] for e in a.get("entities", [])]
-    report(len(ids) == 5 and not got.get("error"), top, f"{len(ids)} rows; the order is checked against OpenSearch in text_filter_check")
+    all_g = run(fuse, guild + "RETURN g")["ents"].get("Guild", 0)   # this data has only a few guilds that mention the word
+    report(not got.get("error") and 1 <= len(ids) == min(5, all_g), top,
+           f"{len(ids)} rows, expected min(5, {all_g} matching guilds); the order is checked against OpenSearch in the F34.4 cases")
     return failed
 
 

@@ -127,8 +127,8 @@ The one `ORDER BY` that is accepted puts the best full-text matches first:
 MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) DESC LIMIT 5
 ```
 
-The five best-scoring guilds, best first, from one scoring OpenSearch search (checked against OpenSearch's own top
-five, in order). The rules:
+Up to five best-scoring guilds, best first (the tutorial data has three guilds that mention the word, so three rows), from one scoring OpenSearch search (checked against OpenSearch's own top
+k, in order). The rules:
 - the pattern is a single node with at least one `search.*` predicate, joined to its other conditions with `AND`;
 - `DESC` only; `LIMIT k` is optional, 1 to 10,000 (without it, the 10,000 best);
 - `SKIP`, `ASC`, any other `ORDER BY`, more than one node, and `RETURN search.score(g)` (the score itself) are refused.
