@@ -212,18 +212,22 @@ returns 3 guilds; OpenSearch's `match_phrase` returns 1 (the 3 are those with "t
 are right. **Cause:** `Text.matchPhrase` (unipop-core) built a `MATCH` predicate, so the phrase became a `match` query.
 **Fix:** it builds `MATCH_PHRASE`. Test: `TextQueryTranslatorTest`.
 
-### Q34 — Cypher ignores `ORDER BY`, `SKIP` and `LIMIT` without an error · **open** (7.11a, for 0.14.0)
+### Q34 — Cypher ignored `ORDER BY`, `SKIP` and `LIMIT` without an error · **fixed** (7.11a refuses them, for 0.14.0)
 Found while designing 7.11 and F34.4 (2026-12-03). Nothing in the Cypher translator reads these clauses
 (`MatchCypherTranslatorStrategy.manageReturnStatement` passes on only the `RETURN` items), so `RETURN d LIMIT 1`
 returns every dragon and `ORDER BY` has no effect. **Fix (agreed):** 7.11a refuses them with "Unsupported Cypher
 RETURN"; F34.4 then accepts one form, `ORDER BY search.score(n) DESC [LIMIT k]` on a single-node search, run as one
 scoring search. General ordering and limits come later (7.11e). The benchmark's warm-up query
 (`docker/bench/bench.py`) uses `LIMIT 1` and changes with the fix.
+**Done (7.11a):** all three refused with "Unsupported Cypher RETURN"; unit `CypherReturnTranslatorTest`, e2e
+refusals of `LIMIT` and `ORDER BY`. F34.4 adds its one accepted form.
 
-### Q35 — Cypher reads only the first `MATCH`; later clauses are dropped without an error · **open** (7.11a, for 0.14.0)
+### Q35 — Cypher read only the first `MATCH`; later clauses were dropped without an error · **fixed** (7.11a, for 0.14.0)
 Found while designing 7.11 (2026-12-03). `MatchCypherTranslatorStrategy` takes the first `MATCH` clause (`findAny`), so
 a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the query returns rows it shouldn't. **Fix
 (agreed):** refuse them with a message naming the clause, as Q33 did for conditions.
+**Done (7.11a):** refused with "Unsupported Cypher clause" naming the clause; `UNION` too. Unit
+`CypherReturnTranslatorTest`, e2e refusals of a second `MATCH` and `WITH`.
 
 ### Q36 — Smaller result-shape bugs found while designing 7.11 · **open**
 - **CSV:** the columns come from a HashMap (order not guaranteed) and from the first row's properties, so later rows
