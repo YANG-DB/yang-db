@@ -774,6 +774,72 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
     return failed
 
 
+def cypher_return_page_check(fuse):
+    """ROADMAP 7.11d: every ```cypher block of docs/tutorial/sample/dragons/cypher-return.md runs and gives what the page
+    says: the rows of an accepted query hold exactly the listed variables with the listed properties (None: every
+    property); a refused query fails with the named error. The page and this table must list the same queries.
+    Returns the number of failed checks."""
+    page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "tutorial", "sample", "dragons",
+                        "cypher-return.md")
+    print("\nCypher RETURN page (7.11d): every query of cypher-return.md")
+    on_page = [" ".join(b.split()) for b in re.findall(r"```cypher\n(.*?)\n```", open(page).read(), re.S)]
+    pat = "MATCH (p:Person {id: '69'})-[o:Own]->(d:Dragon {id: '1'}) "
+    guild = "MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') "
+    rows = {  # query -> {variable: [property] or None}
+        pat + "RETURN *": {"p": None, "o": None, "d": None},
+        pat + "RETURN p, d": {"p": None, "d": None},
+        pat + "RETURN o": {"o": None},
+        pat + "RETURN d.name": {"d": ["name"]},
+        pat + "RETURN p, d.name": {"p": None, "d": ["name"]},
+    }
+    refused = {  # query -> text the error holds
+        "MATCH (d:Dragon) RETURN d.name AS dragon": "alias",
+        "MATCH (d:Dragon) RETURN DISTINCT d": "DISTINCT",
+        "MATCH (d:Dragon) RETURN count(d)": "count(d)",
+        "MATCH (d:Dragon) RETURN d.nonsense": "has no property 'nonsense'",
+        "MATCH (d:Dragon) RETURN zzz": "is not a variable of the MATCH pattern",
+        "MATCH (d:Dragon) RETURN d LIMIT 1": "LIMIT",
+        "MATCH (d:Dragon) RETURN d ORDER BY d.name": "ORDER BY",
+        "MATCH (d:Dragon) RETURN d SKIP 1": "SKIP",
+        "MATCH (d:Dragon) MATCH (p:Person) RETURN d": "MATCH clause",
+        "MATCH (d:Dragon) WITH d RETURN d": "WITH clause",
+        guild + "RETURN g ORDER BY search.score(g) ASC LIMIT 3": "DESC",
+        guild + "RETURN g.name, search.score(g)": "search.score",
+    }
+    top = guild + "RETURN g ORDER BY search.score(g) DESC LIMIT 5"
+    failed = 0
+
+    def report(ok, q, detail=""):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {q}" + ("" if ok else f"\n        {detail}"))
+
+    known = set(rows) | set(refused) | {top}
+    report(set(on_page) == known, "the page's queries are the check's queries",
+           f"only on the page: {sorted(set(on_page) - known)}; only in the check: {sorted(known - set(on_page))}")
+    for q, want in rows.items():
+        got = run(fuse, q)
+        data = _page_data(got)
+        if got.get("error") or got["errors"] or data is None:
+            report(False, q, got.get("error") or got["errors"][:1])
+            continue
+        rs = [_elements(a) for a in data.get("assignments") or []]
+        ok = bool(rs) and all(set(r) == set(want) for r in rs) and all(
+            (props is None and all(r[t][3] for r in rs)) or (props is not None and all(set(r[t][3]) == set(props) for r in rs))
+            for t, props in want.items())
+        report(ok, q, f"{len(rs)} rows, e.g. {rs[:1]}")
+    for q, mention in refused.items():
+        got = run(fuse, q)
+        err = str(got.get("error") or got["errors"] or got["ents"])
+        report(mention in err and ("is not supported" in err or "has no property" in mention or "is not a variable" in mention), q, err[:200])
+    got = run(fuse, top)
+    ids = [e.get("eID") or e.get("id") for a in (_page_data(got) or {}).get("assignments") or [] for e in a.get("entities", [])]
+    all_g = run(fuse, guild + "RETURN g")["ents"].get("Guild", 0)   # this data has only a few guilds that mention the word
+    report(not got.get("error") and 1 <= len(ids) == min(5, all_g), top,
+           f"{len(ids)} rows, expected min(5, {all_g} matching guilds); the order is checked against OpenSearch in the F34.4 cases")
+    return failed
+
+
 def flights_compare_check(fuse):
     """ROADMAP F21.5: the same queries on the flights reshaped into YANG-DB's layout (Flights, flights_check) and on
     the sample index as it is (FlightEvents, event_index_check), loaded from the same 200 flights, return the same
@@ -1760,6 +1826,7 @@ def main(argv=None):
     failed += redundant_fields_check(a.opensearch)
     failed += text_filter_check(a.fuse, a.opensearch)
     failed += return_projection_check(a.fuse)
+    failed += cypher_return_page_check(a.fuse)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)
