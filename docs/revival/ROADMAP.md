@@ -425,7 +425,7 @@ the same plan. Main is `0.14.0-SNAPSHOT`.
 | Release | Theme | Items |
 |---|---|---|
 | **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (top matches by text score, single-node form), 7.11 / Q15 (Cypher `RETURN` returns only what's listed; Q34/Q35: unsupported clauses refused instead of ignored), F22.3 progress while a large result set is saved |
-| **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`) |
+| **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`), F36.1–F36.2 (Cypher compatibility table, first published numbers) |
 | **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
 | **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
@@ -919,6 +919,27 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over *(medium)*
       - [ ] F35.4 The AWS blueprint without sticky sessions; AWS guide and docs *(small)*
       - [ ] F35.5 Checkpoints per hop, with F31's stage indices *(with F31)*
+
+- [ ] F36 **Cypher coverage and compatibility table**: no such table exists today (checked 2026-12-04); support is
+      only implied by unit tests, e2e cases and scattered notes in PROJECT.md. Publish one page that says, per
+      openCypher feature, whether YANG-DB runs it, refuses it with an error, or silently differs, with a percentage
+      for the whole language, checked in CI so it can't go stale.
+      - [ ] F36.1 Inventory: list every clause, expression, operator, function and pattern form of openCypher 9
+            (`MATCH`, `OPTIONAL MATCH`, `WHERE`, `RETURN`, `WITH`, `UNWIND`, `ORDER BY` / `SKIP` / `LIMIT`, `UNION`,
+            variable-length paths, aggregates, list / map / string / math functions, `CASE`, parameters, write
+            clauses) as rows in `docs/spec/cypher-coverage.yml`, each with status `supported` / `partial` /
+            `refused` / `wrong` and a linked test or Q-number. Seed it from the translator's visitors and
+            `KNOWN_ISSUES` (Q1, Q5, Q15, Q34, Q35). *(small–medium, Sonnet)*
+      - [ ] F36.2 Measure instead of assert: run the openCypher TCK feature files (Gherkin, read-only subset)
+            against the Docker e2e stack with a small runner, mapping each scenario to pass / refused / wrong
+            (a scenario that returns different rows than the TCK expects is "wrong", not "refused"; Q34/Q35 make
+            "refused" reliable). Report scenarios passing per feature group. *(medium, Opus for the runner)*
+      - [ ] F36.3 Generate the page `docs/cypher-compatibility.html` from the yml and the TCK result, with the overall
+            percentage and a per-clause table; CI fails if a row's linked test disappears or the TCK numbers drop.
+            Link it from the site, PROJECT.md and the Cypher tutorials. *(small, Sonnet)*
+      - [ ] F36.4 Use it to drive the backlog: every `refused` / `wrong` row that users are likely to hit becomes a
+            Q-number or an F-item, ordered by TCK scenarios unlocked. Write queries (F6) and paths (F2) rows flip
+            as those land. *(ongoing)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
