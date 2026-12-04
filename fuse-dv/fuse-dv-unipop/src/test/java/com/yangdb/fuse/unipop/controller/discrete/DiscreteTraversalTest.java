@@ -1041,6 +1041,36 @@ public class DiscreteTraversalTest {
         Assert.assertEquals(10, Stream.ofAll(vertices).map(Element::id).distinct().size());
         Assert.assertTrue(Stream.ofAll(vertices).forAll(vertex -> vertex.label().equals("Dragon")));
     }
+
+    /**
+     * KNOWN_ISSUES Q37: an undirected step from a bulk holding both ends of a fire (d000 fires on d001) gives each edge
+     * document to the dragon it was read from only, so the edge's other end is never the dragon the path is at
+     * (unless the fire is a dragon's on itself). Before the fix the d000 -> d001 document read from d000 was also given
+     * to d001, whose path then went on to d001 again.
+     */
+    @Test
+    public void g_V_hasXid_within_d000_d001X_as_A_bothE_fire_as_E_path_otherEndIsNeverTheStart() {
+        List<org.apache.tinkerpop.gremlin.process.traversal.Path> paths = g.V()
+                .has(CONSTRAINT, Constraint.by(__.and(__.has(T.label, "Dragon"), __.has(T.id, P.within("d000", "d001")))))
+                .as("A")
+                .bothE().has(CONSTRAINT, Constraint.by(__.has(T.label, "fire"))).as("E")
+                .path().toList();
+
+        List<String> wrong = new ArrayList<>();
+        int selfLoops = 0;
+        for (org.apache.tinkerpop.gremlin.process.traversal.Path path : paths) {
+            Vertex start = path.get("A");
+            org.unipop.structure.UniEdge edge = path.get("E");
+            if (edge.outVertex().id().equals(edge.inVertex().id())) {
+                selfLoops++;
+            } else if (edge.otherVertex().id().equals(start.id())) {
+                wrong.add(start.id() + " " + edge.outVertex().id() + "->" + edge.inVertex().id());
+            }
+        }
+        Assert.assertEquals(Collections.emptyList(), wrong);
+        // d000 and d001 each: fires on d+1 and d+2, fired on by d-1 and d-2 (one document each from its side)
+        Assert.assertEquals(8, paths.size() - selfLoops);
+    }
     //endregion
 
     //region SchemaProvider

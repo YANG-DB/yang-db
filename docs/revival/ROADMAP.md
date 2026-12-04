@@ -346,6 +346,15 @@ Items, in the recommended order:
       two cursor tests in `ReturnProjectionCursorTest`; e2e `return_projection_check` is strict again (csv, paths
       and default `RETURN *` rows equal, every variant against that one baseline, no XFAIL). Found on the way:
       KNOWN_ISSUES Q37 (QG returns pairs its relationship doesn't join, and far fewer rows than it matches).
+- [x] 7.14 **Q37: an undirected relationship between two nodes of one type bound both ends to the same node**
+      (blocks 0.14.0, owner decision 2026-12-04). **Done 2026-12-04 (for 0.14.0).** A new e2e check validates every
+      row of every documented Cypher query against its own pattern (`pattern_consistency_check`, strict): Q2a, Q2, Q5
+      and QG broke it, all undirected between two nodes of one type. **Cause:** `UniGraphVertexStep` gave an edge read
+      from one end's document to every end of it in the bulk, so `otherV` went back to the node the path was at.
+      **Fix:** an undirected edge that records its other end goes only to the end it was read from. **Rows:** only the
+      wrong ones go (QG 412 → 278, its real number of matches; Q2a 1,900 → 950; Q2 709 → 469; Q5 2,854 → 2,576); the
+      elements each query returns are unchanged. The "far fewer rows" was a miscount (owners that are not stored
+      Persons). Unit `DiscreteTraversalTest`, `TraversalIdentityIT`.
 
 Sequencing: 7.1 first. 7.2 and 7.3 are small and low-risk and can land before Phase 6; 7.4–7.6 are the big wins;
 7.9 only on evidence.

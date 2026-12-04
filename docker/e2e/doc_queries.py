@@ -149,7 +149,10 @@ def expectations(os_url):
             for d2 in hot_nb[d1]:
                 for p2 in owner_of[d2]:
                     qg_p |= {p1, p2}; qg_d |= {d1, d2}
-    exp["QG"] = {"ents": {"Person": len(qg_p), "Dragon": len(qg_d)}}
+    # rows (Q37): one per hot Fire relationship, each way round (d1, d2), times an owner of each end
+    qg_rows = sum(len(owner_of[x]) * len(owner_of[y]) for _, a, _, b, t in fire
+                  if t is not None and float(t) > 600 for x, y in ((a, b), (b, a)))
+    exp["QG"] = {"ents": {"Person": len(qg_p), "Dragon": len(qg_d)}, "rows": qg_rows}
     # full-text search and NOT in Cypher (F34.2, Q31, Q33): the expected ids come from OpenSearch's own queries
     def os_ids(index, query):
         r = http("POST", f"{os_url}/{index}/_search?size=10000&_source=false", {"query": query})
@@ -771,6 +774,77 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
             check(f"count  {tag}", ok, cnt.get("error") or f"got {got_c} expected {dict(labels)}")
     if not checked:
         check("at least one query was compared", False, "no sampled query returned rows")
+    return failed
+
+
+# --- pattern consistency (KNOWN_ISSUES Q37) -------------------------------------------------------------------------
+
+_NODE = r"\(\s*(?P<nv>[A-Za-z_]\w*)?\s*(?::\s*(?P<nl>\w+))?[^)]*\)"
+_REL = r"(?P<lt><)?-\[\s*(?P<rv>[A-Za-z_]\w*)?\s*(?::\s*(?P<rl>\w+))?[^\]]*\]-(?P<gt>>)?"
+
+
+def pattern_of(q):
+    """the MATCH patterns of a Cypher query: ({node var: label}, [(rel var, type, a, b, directed)]) where a directed
+    relationship goes from a to b; comma-separated parts and several MATCH clauses share node variables"""
+    labels, rels = {}, []
+    for clause in re.findall(r"(?is)\bmatch\b(.*?)(?=\bwhere\b|\breturn\b|\bmatch\b|$)", q):
+        prev = pending = None
+        for m in re.finditer(f"{_NODE}|{_REL}|(?P<comma>,)", clause):
+            if m.group("comma"):
+                prev = pending = None
+            elif m.group(0).startswith("("):
+                v = m.group("nv") or f"_anon{m.start()}"
+                if m.group("nl"): labels.setdefault(v, m.group("nl"))
+                if pending and prev:
+                    rv, rt, lt, gt = pending
+                    a, b = (v, prev) if lt else (prev, v)
+                    rels.append((rv, rt, a, b, bool(lt) != bool(gt)))
+                prev, pending = v, None
+            else:
+                pending = (m.group("rv"), m.group("rl"), m.group("lt"), m.group("gt"))
+    return labels, rels
+
+
+def row_violations(row, labels, rels):
+    """the ways one returned row (an assignment) breaks its pattern: a relationship whose ends are not the elements
+    bound to its two variables (in the pattern's direction when it is directed), or an element of another type"""
+    ents = {}
+    for e in row.get("entities", []):
+        for tag in e.get("eTag") or []:
+            ents[tag] = (str(e.get("id") or e.get("eID")), e.get("eType"))
+    bad = [f"{v} is a {ents[v][1]}, not a {t}" for v, t in labels.items() if v in ents and ents[v][1] != t]
+    by_tag = {r_.get("rTag"): r_ for r_ in row.get("relationships", [])}
+    for rv, rt, a, b, directed in rels:
+        r_ = by_tag.get(rv)
+        if not rv or r_ is None or a not in ents or b not in ents: continue
+        ends, want = (str(r_["eID1"]), str(r_["eID2"])), (ents[a][0], ents[b][0])
+        if rt and r_.get("rType") != rt: bad.append(f"{rv} is a {r_.get('rType')}, not a {rt}")
+        if ends != want and (directed or ends != want[::-1]):
+            bad.append(f"{rv} {r_.get('rID') or r_.get('id')} joins {ends[0]}-{ends[1]} but {a}={want[0]}, {b}={want[1]}")
+    return bad
+
+
+def pattern_consistency_check(fuse, strict=True):
+    """KNOWN_ISSUES Q37: every row of every documented Cypher query matches its own pattern - each relationship
+    variable's relationship joins the elements bound to its two ends (in the pattern's direction when directed), and
+    each element has its variable's type. The RETURN variants of return_projection_check are cut from these same
+    rows. Report-only unless `strict`; returns the number of failed checks."""
+    print(f"\nPattern consistency (Q37): every row's relationships join the elements bound to their ends"
+          f"{'' if strict else ' (report-only)'}")
+    failed = 0
+    for _doc, qid, q, _known in QUERIES:
+        labels, rels = pattern_of(q)
+        r = run(fuse, q)
+        data = _page_data(r)
+        if r.get("error") or r["errors"] or data is None:
+            print(f"  skip  {qid} (does not run: {r.get('error') or r['errors'][:1]})")
+            continue
+        rows = data.get("assignments") or []
+        broken = [(row, v) for row in rows for v in [row_violations(row, labels, rels)] if v]
+        ok = not broken
+        failed += strict and not ok
+        print(f"  {'PASS' if ok else ('FAIL' if strict else 'WARN'):5} {qid}: {len(broken)} of {len(rows)} rows break the pattern"
+              + ("" if ok else f"\n        {q}\n        e.g. {'; '.join(broken[0][1])}"))
     return failed
 
 
@@ -1669,6 +1743,7 @@ def verdict(got, exp):
     if "error" in got or got["errors"]: return "ERROR"
     ok = all(got["ents"].get(t, 0) == n for t, n in exp.get("ents", {}).items())
     if "rels" in exp: ok &= got["rels"] == exp["rels"]
+    if "rows" in exp: ok &= got["rows"] == exp["rows"]
     if ok and not any(exp.get("ents", {}).values()) and not exp.get("rels"):
         return "PASS (vacuous: expected nothing)"  # passes, but proves little - check the data
     return "PASS" if ok else "FAIL"
@@ -1779,7 +1854,7 @@ def main(argv=None):
         v = verdict(got, e)
         failed += not v.startswith("PASS")
         label = v if v.startswith("PASS") or not known else f"{v} (known: {', '.join(known)})"
-        shown = got.get("error") or f"ents={got['ents']} rels={got['rels']}" + (f" errors={got['errors'][:1]}" if got["errors"] else "")
+        shown = got.get("error") or f"ents={got['ents']} rels={got['rels']} rows={got['rows']}" + (f" errors={got['errors'][:1]}" if got["errors"] else "")
         want = ", ".join(f"{k}={x}" for k, x in e.items() if k != "note")
         print(f"  {qid:4} {label} - {doc}\n       {cypher}\n       got:      {shown}\n       expected: {want} {e.get('note', '')}")
 
@@ -1827,6 +1902,7 @@ def main(argv=None):
     failed += text_filter_check(a.fuse, a.opensearch)
     failed += return_projection_check(a.fuse)
     failed += cypher_return_page_check(a.fuse)
+    failed += pattern_consistency_check(a.fuse, strict=True)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

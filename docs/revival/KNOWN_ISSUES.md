@@ -235,19 +235,32 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 **Done (7.11a):** refused with "Unsupported Cypher clause" naming the clause; `UNION` too. Unit
 `CypherReturnTranslatorTest`, e2e refusals of a second `MATCH` and `WITH`.
 
-### Q37 — QG returns bound pairs its relationship doesn't join, and far fewer rows than it matches · **open**
-Found by 7.13 (2026-12-04, CI diagnostics). Query QG, `match (p1:Person)-[own1:Own]-(d1:Dragon),
+### Q37 — An undirected relationship between two nodes of one type could bind both ends to the same node · **fixed** (for 0.14.0)
+Found by 7.13 (2026-12-04, CI diagnostics) on QG, `match (p1:Person)-[own1:Own]-(d1:Dragon),
 (d1:Dragon)-[fire:Fire]-(d2:Dragon), (d2:Dragon)<-[own2:Own]-(p2:Person) where fire.temperature > 600 return *`:
-- **Rows whose `fire` doesn't join `d1` and `d2`:** 134 of its 412 rows bind `d1` and `d2` to the same dragon while
-  their `fire` relationship joins two different dragons (e.g. `Fire:2_33_5`, ends 2 and 33, with `d1` = `d2` = 33).
-  The stored data has no Fire from a dragon to itself. The plan is
-  `Person p1 <-Own- Dragon d1 <-Fire- Dragon d2 <-Own- Person p2`.
-- **Far fewer rows than matches:** computed from the stored data, the pattern has 36,934 matches (1,953 Fire
-  relationships above 600, each way, times the owners of each end). The engine returns 412 rows. The sets of
-  persons and dragons are right (80 and 53, the doc-query check), so each one is reached, but not every combination.
-
-Not fixed: the cause is in the traversal or the planner (how comma-separated patterns that share a node, and an
-undirected relationship, are joined), not in the cursors. To investigate before changing the planner.
+134 of its 412 rows bound `d1` and `d2` to the same dragon while their `fire` joined two different dragons (e.g.
+`Fire:2_33_5`, ends 2 and 33, with `d1` = `d2` = 33). The stored data has no Fire from a dragon to itself.
+- **Which queries:** a new e2e check (`pattern_consistency_check` in `docker/e2e/doc_queries.py`) checks every row of
+  every documented Cypher query against its own pattern: each relationship joins the elements bound to its two ends
+  (in the pattern's direction when it is directed), and each element has its variable's type. Four queries broke it,
+  all with an undirected relationship between two nodes of the same type: Q2a (950 of 1,900 rows, `Know`), Q2 (240 of
+  709), Q5 (278 of 2,854, `Fire`) and QG (134 of 412). Directed patterns, and undirected ones between two types (QE,
+  QF, Q6), had none. The comma form plays no part: QG's comma patterns and the one-chain form translate to the same
+  query tree.
+- **Cause:** in the traversal, not the planner. An undirected step (`bothE`) searches the edge documents of every
+  vertex of a bulk; each document is read from one end (its `entityA`), and the edge built from it records its other
+  end (`otherVertex`). `UniGraphVertexStep` then gave the edge to every end of it that was in the bulk
+  (`edge.vertices(BOTH)`). When both dragons of a Fire were in one bulk, the document read from dragon 2 was also given
+  to dragon 33's path, and the next step (`otherV`, which follows `otherVertex`) went from 33 to 33.
+- **Fix:** `UniGraphVertexStep` gives an undirected edge that records its other end only to the end it was read from.
+  Each relationship still comes once from each end (each end has a document of its own). Unit:
+  `DiscreteTraversalTest` (fuse-dv-unipop) and `TraversalIdentityIT` (fuse-dv-core); e2e: the pattern check is strict.
+- **Rows:** only the wrong rows go. Q2a 1,900 → 950, Q2 709 → 469, Q5 2,854 → 2,576, QG 412 → 278; the elements and
+  relationships each query returns are the same. The "far fewer rows than it matches" of the first report was a
+  miscount: the 36,934 counted owners that are not stored Persons (the tutorial has 100 Persons; 96 `Own`
+  relationships join a stored Person to a stored Dragon). From the stored data QG has 278 matches; the doc-query check
+  now compares QG's row count too. The 206 rows 7.13 dropped from `csv` and `paths` for QG (one `Own` used as both
+  `own1` and `own2`) came from this bug as well: `d1` = `d2` let both relationships be the same one.
 
 ### Q36 — Smaller result-shape bugs found while designing 7.11 · **open**
 - **CSV:** the columns come from a HashMap (order not guaranteed) and from the first row's properties, so later rows
