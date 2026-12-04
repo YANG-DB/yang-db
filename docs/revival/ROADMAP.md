@@ -304,6 +304,18 @@ Items, in the recommended order:
       latency at scale 10** (Q9 −10%, QG −19%, QA −21%). The profile is flat now; next candidates are small
       (string hashing in `UniGraphVertexStep`, OpenSearch JSON parsing).
 
+- [ ] 7.13 **One row per distinct match on every cursor** (OQ1, decided 2026-12-04, option B; for 0.14.0 with 7.11):
+      the default cursor drops repeated matches (`AssignmentsQueryResult.distinct`), while `paths`, `csv` and `count`
+      keep one row per raw match, so one query gives different row counts per cursor (QG: 412 rows against 618).
+      - **Rule:** two rows are the same match when every element of the matched path has the same id; drop the later
+        one, on every cursor, in one shared place.
+      - **First find out why a raw match repeats** (undirected edges, several comma-separated patterns?). If the
+        traversal produces it twice, fix that at the source and keep the dedupe as a safeguard.
+      - **Output changes:** `csv` and `count` on queries with repeated matches (a release-note item, with 7.11d);
+        the default cursor's `RETURN *` rows stay as they are. Check with `docker/bench/snapshot.py` and the e2e
+        `return_projection_check`, which then compares every cursor with the same baseline. Closes the dedupe bullet
+        of Q36. *(small–medium)*
+
 Sequencing: 7.1 first. 7.2 and 7.3 are small and low-risk and can land before Phase 6; 7.4–7.6 are the big wins;
 7.9 only on evidence.
 

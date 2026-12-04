@@ -6,7 +6,11 @@ here. Bugs stay in [KNOWN_ISSUES.md](KNOWN_ISSUES.md); this file is for choices.
 
 ## OQ1. Should every cursor drop duplicate matches the same way?
 
-Raised 2026-12-04, while checking 7.11b ([Q15 design note](Q15_RETURN_PROJECTION.md)). Not decided.
+Raised 2026-12-04, while checking 7.11b ([Q15 design note](Q15_RETURN_PROJECTION.md)).
+
+**Decided 2026-12-04: option B.** Every cursor drops repeats of the same match, by the ids of the matched path's
+elements. Carried out as roadmap item 7.13 (below); once that lands, delete this entry. The "leaning" section is kept
+only as the reasoning.
 
 ### What happens today
 
@@ -58,10 +62,13 @@ path**, not by what is printed, so `RETURN t` over 1,892 matches gives 1,892 row
    hiding it, and may make B and C the same thing.
 3. Ask whether any client relies on the repeats (the playground and example pages use the default cursor).
 
-### Leaning
+### Reasoning (the leaning, now the decision)
 
 B, after step 2: one row per distinct match on every cursor, announced in a release note. It keeps `RETURN *` on the
-default cursor as it is and makes the counts agree. Not a decision.
+default cursor as it is and makes the counts agree.
+
+**Condition on the decision:** step 2 (why a raw match repeats) is part of 7.13. If the traversal itself produces the
+same match twice, fix that at the source and keep the output step as a safeguard.
 
 Related: [Q36 in KNOWN_ISSUES](KNOWN_ISSUES.md), PR #285 (7.11b).
 
