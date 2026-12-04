@@ -11,7 +11,7 @@ with what the engine returns: entity ids per type and distinct relationship ids.
 Exits non-zero if any query or cursor check does not pass (known or not); the text-filter cases marked with an
 open issue are the exception (XFAIL), see text_filter_check. Python 3 standard library only.
 """
-import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
 
 import load_tutorial
@@ -889,7 +889,33 @@ def otel_check(fuse, os_url):
         ("a trace, its spans, their children, and back to the trace: rows",
          f"Match (s:Trace {{id: '{trace}'}})<-[i1:In]-(p:Span)<-[c:ChildOf]-(x:Span)-[i2:In]->(t:Trace) return *",
          lambda r: r["rows"], len(in_trace)),
+        # F34.3: search on span names (a keyword field: search.match is a whole-value term query), expected counts
+        # from the fixture, and from OpenSearch itself for the fuzzy form
+        ("search.match on a keyword span name: the whole value",
+         "MATCH (s:Span) WHERE search.match(s.name, 'HTTP POST') RETURN s",
+         lambda r: r["ents"].get("Span", 0), sum(1 for d in docs if d["name"] == "HTTP POST")),
+        ("STARTS WITH on a span name",
+         "MATCH (s:Span) WHERE s.name STARTS WITH 'oteldemo.CartService' RETURN s",
+         lambda r: r["ents"].get("Span", 0), sum(1 for d in docs if d["name"].startswith("oteldemo.CartService"))),
+        ("search.fuzzy on a span name (OpenSearch's own answer)",
+         "MATCH (s:Span) WHERE search.fuzzy(s.name, 'HGTE') RETURN s",
+         lambda r: r["ents"].get("Span", 0),
+         http("POST", f"{os_url}/otel_spans/_count", {"query": {"fuzzy": {"name": "HGTE"}}})["count"]),
+        ("NOT search.match on a span name",
+         "MATCH (s:Span) WHERE NOT search.match(s.name, 'HTTP POST') RETURN s",
+         lambda r: r["ents"].get("Span", 0), sum(1 for d in docs if d["name"] != "HTTP POST")),
+        ("CONTAINS on the far end of a hop: checkout's calls to GetQuote spans",
+         "MATCH (c:Span {serviceName: 'checkoutservice'})<-[r:ChildOf]-(x:Span) WHERE x.name CONTAINS 'GetQuote' RETURN *",
+         lambda r: r["rels"], sum(1 for d in docs if svc(parent(d), "checkoutservice") and "GetQuote" in d["name"])),
     ]
+    # the Traces page's search queries are the ones checked above
+    t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "otel", "data.js")).read()
+    page_q = {q["id"]: q["cypher"] for q in json.loads(t[t.index("window.EXAMPLE = ") + 17:t.rindex(";")])["queries"]}
+    checked = {c[1] for c in checks}
+    for qid in ("O7", "O8", "O9", "O10", "O11"):
+        ok = page_q.get(qid) in checked
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} Traces page {qid} is checked above")
     for title, query, measure, want, *size in checks:
         r = run(fuse, query, ontology="OtelTraces", **({"page_size": size[0]} if size else {}))
         got = r.get("error") or measure(r)
@@ -1151,6 +1177,9 @@ def text_filter_check(fuse, os_url):
         "S15": {"Person": {p for p, d in all_own if d in rax}, "Dragon": {d for _, d in all_own if d in rax}},
         "S16": {"Person": {p for p, d in n_own if d in rax}, "Dragon": n_dragons & rax},
         "S17": far,
+        # the search tutorial's search + ordinary filter cases (docs/examples/search-tutorial)
+        "N1": {"Guild": text("guild", {"bool": {"filter": [match("description", "tenetur"), {"prefix": {"name.keyword": "B"}}]}})},
+        "N2": {"Guild": {g for g, p in g_members if p in n_persons}, "Person": {p for _, p in g_members if p in n_persons}},
     }
     page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "search", "data.js")
     text_ = open(page).read()
@@ -1163,6 +1192,29 @@ def text_filter_check(fuse, os_url):
         cases.append((f"search page {q['id']}: {q['title']}", call, page_truth[q["id"]], []))
         if q.get("later"):   # the same case in Cypher (search.* from 0.13), shown on the page next to the V1 form
             cases.append((f"search page {q['id']} in Cypher", lambda c=q["later"]: cypher(c), page_truth[q["id"]], []))
+
+    # other pages that show search cases (the search tutorial; the Dragons page's Search group): each query names its
+    # expected answer ("case"), and when that is one of the search page's cases it must be the same query text
+    def page_queries(page):
+        t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", page, "data.js")).read()
+        return json.loads(t[t.index("window.EXAMPLE = ") + len("window.EXAMPLE = "):t.rindex(";")])["queries"]
+    page_cypher = {q["id"]: q.get("cypher") for q in page_cases}
+    for page in ("search-tutorial", "dragons"):
+        for q in page_queries(page):
+            case = q.get("case")
+            if page == "dragons" and not case:
+                continue
+            if case not in page_truth or (case in page_cypher and page_cypher[case] != q["cypher"]):
+                cases.append((f"{page} page {q['id']}: no matching expected answer ({case})", lambda: {"error": "fix its case"}, {}, []))
+                continue
+            cases.append((f"{page} page {q['id']}: {q['title']}", lambda c=q["cypher"]: cypher(c), page_truth[case], []))
+    # the tutorial's code blocks show the queries of its data.js as written
+    import html as htmllib
+    tutorial_html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "search-tutorial", "index.html")).read()
+    for q in page_queries("search-tutorial"):
+        shown = re.search(r'<pre class="code nowrap" data-case="%s">(.*?)</pre>' % q["id"], tutorial_html, re.S)
+        ok = bool(shown) and htmllib.unescape(shown.group(1)) == q["cypher"]
+        cases.append((f"search tutorial {q['id']}: its code block is the query", lambda ok=ok: {"ents": {}} if ok else {"error": "code block differs from data.js"}, {}, []))
 
     failed = 0
     # Q33: a condition the translator can't express fails the query, instead of being dropped
