@@ -271,7 +271,7 @@ var CATS = {
 
 /* l: [label, url] docs links; x: [label, url] example pages */
 var RELEASES = [
- {v:"0.13.0", date:"2026-12-01", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+ {v:"0.13.0", date:"2026-12-01", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
   title:"Search inside graph queries",
   img:"ghcr.io/yang-db/yang.db:0.13.0",
   f:[
@@ -495,16 +495,24 @@ var PLANNED = [
    {c:"tooling", id:"F3", t:"Per-query profiling", d:"?profile=true returns, per step, the searches, hits, time and the planner's estimate.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.14.0", title:"Search everywhere, leaner results", line:3,
+ {v:"0.14.0", date:"2026-12-04", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+  title:"Search everywhere, leaner results",
+  img:"ghcr.io/yang-db/yang.db:0.14.0",
   f:[
+   {c:"query", id:"Q15", t:"Cypher RETURN returns only what's listed", d:"RETURN d.name fetches and returns that property, not every field of every element in the path. RETURN * keeps the old output. A breaking change.",
+    l:[["Release notes", NOTES("0.14.0")+"#breaking-change-cypher-return-returns-what-it-lists"],["Cypher RETURN", G+"docs/tutorial/sample/dragons/cypher-return.md"]]},
+   {c:"query", id:"Q34", t:"Clauses Cypher can't run are refused", d:"An alias, DISTINCT, expressions, ORDER BY, LIMIT or a second MATCH fail with a message naming the item, instead of being silently ignored.",
+    l:[["Release notes", NOTES("0.14.0")+"#new-refusals-no-more-silently-ignored-clauses"]]},
+   {c:"query", id:"7.13", t:"One row per distinct match on every cursor", d:"paths, csv, count and the default cursor give the same rows for one query, across pages.",
+    l:[["Release notes", NOTES("0.14.0")+"#changed-one-row-per-distinct-match-on-every-cursor"]]},
+   {c:"search", id:"F34.4", t:"Top matches by text score", d:"ORDER BY search.score(n) DESC LIMIT k on a search over one node returns the best matches first, in one OpenSearch search.",
+    l:[["Release notes", NOTES("0.14.0")+"#new-top-matches-by-score"],["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]]},
    {c:"search", id:"F34.3", t:"A search + graph tutorial", d:"And search on the traces example: span names and attributes.",
-    l:[["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]], x:[["Search + graph example","examples/search/index.html"],["Traces example","examples/otel/index.html"]]},
-   {c:"search", id:"F34.4", t:"Rows ordered by text score", d:"Keep OpenSearch's relevance score from a text match and order the results by it.",
-    l:[["Design", G+"docs/revival/F34_SEARCH_IN_CYPHER.md"]]},
-   {c:"query", id:"Q15", t:"Cypher RETURN returns only what's listed", d:"RETURN d.name fetches and returns that property, not every field of every element in the path.",
-    l:[["Roadmap", RP]]},
-   {c:"data", id:"F22.3", t:"Progress while results are saved", d:"Report how far a large result set has got while it is being saved.",
-    l:[["Long-running queries", G+"docs/tutorial/sample/dragons/long-running-queries.md"]]}
+    l:[["Release notes", NOTES("0.14.0")+"#new-a-search-tutorial-and-examples"]], x:[["Search + graph tutorial","examples/search-tutorial/index.html"],["Search + graph example","examples/search/index.html"],["Traces example","examples/otel/index.html"]]},
+   {c:"data", id:"F22.3", t:"Progress while results are saved", d:"GET /fuse/query/{id}/projection/progress reports state, rows and pages saved while a large result set is written; async saves run in the background.",
+    l:[["Release notes", NOTES("0.14.0")+"#new-progress-of-saving-a-large-result-set"],["Long-running queries", G+"docs/tutorial/sample/dragons/long-running-queries.md"]]},
+   {c:"fix", id:"Q37", t:"Undirected relationships between one type", d:"(a:Person)-[k:Know]-(b:Person) no longer binds both ends to the same node.",
+    l:[["Known issues", G+"docs/revival/KNOWN_ISSUES.md"]]}
   ]}
 ];
 
