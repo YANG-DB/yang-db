@@ -28,6 +28,7 @@ Keep one model per session, and hand other work to subagents.
 - Hand reading-heavy work to subagents.
 - Read line ranges, not whole files, and keep tool output short.
 - Run builds and CI watches in the background.
+- Replies: terse, no recaps, no restating the plan.
 
 ## Where things are
 
