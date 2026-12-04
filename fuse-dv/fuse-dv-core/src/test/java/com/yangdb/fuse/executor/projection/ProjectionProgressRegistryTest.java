@@ -89,4 +89,42 @@ public class ProjectionProgressRegistryTest {
         Assert.assertTrue(ran.await(5, TimeUnit.SECONDS));
         Assert.assertTrue(thread.get().startsWith("projection-drain-"));
     }
+
+    @Test
+    public void removeForgetsAFinishedRecordButNotARunningOne() {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry();
+        r.start("running");
+        r.start("finished");
+        r.done("finished");
+        Assert.assertFalse("a running drain keeps its record", r.remove("running"));
+        Assert.assertTrue(r.remove("finished"));
+        Assert.assertFalse(r.get("finished").isPresent());
+        Assert.assertTrue(r.get("running").isPresent());
+        Assert.assertFalse("an unknown query is a no-op", r.remove("nope"));
+    }
+
+    @Test
+    public void expiryRemovesOnlyRecordsThatFinishedBeforeTheCutoff() {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry();
+        r.start("old");
+        r.done("old");
+        r.start("running");
+        long cutoff = System.currentTimeMillis() + 1;
+        Assert.assertEquals(1, r.removeFinishedBefore(cutoff));
+        Assert.assertFalse(r.get("old").isPresent());
+        Assert.assertTrue(r.get("running").isPresent());
+    }
+
+    @Test
+    public void finishedRecordsAreCappedOldestFirstAndRunningOnesAreKept() {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry();
+        r.start("running");
+        for (int i = 0; i < ProjectionProgressRegistry.MAX_FINISHED + 5; i++) {
+            r.start("q" + i);
+            r.done("q" + i);
+        }
+        Assert.assertEquals(ProjectionProgressRegistry.MAX_FINISHED + 1, r.size());
+        Assert.assertTrue(r.get("running").isPresent());
+        Assert.assertTrue(r.get("q" + (ProjectionProgressRegistry.MAX_FINISHED + 4)).isPresent());
+    }
 }

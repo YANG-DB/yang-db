@@ -23,7 +23,8 @@ package com.yangdb.fuse.executor.projection;
 import com.google.inject.Singleton;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
 
-import java.util.HashMap;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
@@ -41,8 +42,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Singleton
 public class ProjectionProgressRegistry {
     public static final int DEFAULT_THREADS = 2;
+    /** finished records kept at most; the oldest finished ones go first, running ones are never dropped */
+    public static final int MAX_FINISHED = 1000;
 
-    private final Map<String, ProjectionProgress> records = new HashMap<>();
+    private final Map<String, ProjectionProgress> records = new LinkedHashMap<>();
     private final ExecutorService executor;
 
     public ProjectionProgressRegistry() {
@@ -95,6 +98,45 @@ public class ProjectionProgressRegistry {
             p.setError(error);
             p.setFinishedAt(System.currentTimeMillis());
         }
+        trim();
+    }
+
+    /** forgets a query's record, unless its drain is still running; true when one was removed */
+    public synchronized boolean remove(String queryId) {
+        ProjectionProgress p = records.get(queryId);
+        if (p == null || p.getState() == ProjectionProgress.State.running) {
+            return false;
+        }
+        records.remove(queryId);
+        return true;
+    }
+
+    /** forgets every finished record that finished before {@code cutoffMillis}; returns how many */
+    public synchronized int removeFinishedBefore(long cutoffMillis) {
+        int before = records.size();
+        records.values().removeIf(p -> p.getState() != ProjectionProgress.State.running
+                && p.getFinishedAt() != null && p.getFinishedAt() < cutoffMillis);
+        return before - records.size();
+    }
+
+    /** the number of records held, running or finished */
+    public synchronized int size() {
+        return records.size();
+    }
+
+    // keeps at most MAX_FINISHED finished records, dropping those that finished first
+    private void trim() {
+        long finished = records.values().stream().filter(p -> p.getState() != ProjectionProgress.State.running).count();
+        if (finished <= MAX_FINISHED) {
+            return;
+        }
+        records.values().stream()
+                .filter(p -> p.getState() != ProjectionProgress.State.running)
+                .sorted(Comparator.comparing(ProjectionProgress::getFinishedAt))
+                .limit(finished - MAX_FINISHED)
+                .map(ProjectionProgress::getQueryId)
+                .collect(java.util.stream.Collectors.toList())
+                .forEach(records::remove);
     }
 
     /** the query's progress, or empty when this engine has no projection of it */

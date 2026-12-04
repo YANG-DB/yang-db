@@ -135,7 +135,7 @@ public class SavedResultsStore {
     }
 
     /** {@code 7d}, {@code 12h}, {@code 30m}, {@code 45s}, {@code 500ms}, {@code 2w} */
-    static Duration duration(String value) {
+    public static Duration duration(String value) {
         if (value == null) {
             throw new IllegalArgumentException("olderThan is required, as a duration: 7d, 12h, 30m");
         }

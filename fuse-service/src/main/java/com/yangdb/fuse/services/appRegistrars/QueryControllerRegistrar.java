@@ -150,6 +150,7 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
         app.delete(appUrlSupplier.resourceUrl(":queryId"), req -> {
             Route.of("deleteQuery").write();
             ContentResponse response = this.getController(app).delete(req.param(QUERY_ID_KEY).value());
+            app.require(ProjectionProgressRegistry.class).remove(req.param(QUERY_ID_KEY).value());
             return Results.with(response, response.status().getStatus());
         });
 
@@ -480,6 +481,7 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
         public static Result deleteProjection(Jooby app, final Request req) {
             String queryId = req.param(QUERY_ID_KEY).value();
             SavedResults.Deleted data = app.require(SavedResultsStore.class).delete(queryId);
+            app.require(ProjectionProgressRegistry.class).remove(queryId);
             ContentResponse<SavedResults.Deleted> response = ContentResponse.Builder.<SavedResults.Deleted>builder(OK, NOT_FOUND)
                     .data(Optional.of(data))
                     .compose();
@@ -510,6 +512,9 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                 String olderThan = req.param("olderThan").toOptional().orElse(null);
                 String ontology = req.param("ontology").toOptional().orElse(null);
                 SavedResults.Deleted data = app.require(SavedResultsStore.class).deleteOlderThan(olderThan, ontology);
+                // progress records of every ontology older than the cutoff go too: the registry doesn't know ontologies
+                app.require(ProjectionProgressRegistry.class)
+                        .removeFinishedBefore(System.currentTimeMillis() - SavedResultsStore.duration(olderThan).toMillis());
                 ContentResponse<SavedResults.Deleted> response = ContentResponse.Builder.<SavedResults.Deleted>builder(OK, NOT_FOUND)
                         .data(Optional.of(data))
                         .compose();

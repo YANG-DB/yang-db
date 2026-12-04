@@ -567,7 +567,10 @@ ideas below should give it up.
           state comes with F35. `"async": true` on the projection cursor request saves on a small daemon pool
           (2 threads, `fuse.projection.async.threads`) and answers at once; a failure there marks the record
           `failed` and leaves the pool running. Default stays blocking. Async needs a cursor request body: the
-          `/query/<language>/run` shortcut takes no options and stays blocking. Tests:
+          `/query/<language>/run` shortcut takes no options and stays blocking. Records don't pile up: deleting a
+          query or its saved rows removes its record, expiry (`DELETE /fuse/projection?olderThan=`) removes those
+          finished before the cutoff, and at most 1,000 finished records are kept (oldest dropped first; running ones
+          never). Tests:
           `ProjectionProgressRegistryTest`, and e2e checks `done` and rows == saved rows after a blocking projection
           and polls an async one to `done` with the same count as the query run normally.
         *(medium)*
