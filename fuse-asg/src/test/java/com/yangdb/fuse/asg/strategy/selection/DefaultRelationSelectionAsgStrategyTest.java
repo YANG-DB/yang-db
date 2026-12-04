@@ -7,6 +7,7 @@ import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.RelProp;
 import com.yangdb.fuse.model.query.properties.RelPropGroup;
@@ -110,5 +111,77 @@ public class DefaultRelationSelectionAsgStrategyTest {
         Optional<AsgEBase<RelPropGroup>> relPropAsgEBase = AsgQueryUtil.element(query, 20);
         Assert.assertTrue(relPropAsgEBase.isPresent());
         Assert.assertEquals(2, relPropAsgEBase.get().geteBase().getProps().size());
+    }
+
+    // 7.11b: a selective RETURN decides what is fetched for a relationship
+
+    private AsgQuery personOwnsHorse() {
+        return AsgQuery.Builder.start("Q1", "Dragons")
+                .next(typed(1, OntologyTestUtils.PERSON.type, "p"))
+                .next(AsgQuery.Builder.ePropGroup(10, EProp.of(11, FIRST_NAME.type, of(eq, "Moshe"))))
+                .next(rel(2, OntologyTestUtils.OWN.getrType(), R).below(relProp(20, RelProp.of(10, START_DATE.type, of(eq, new Date())))))
+                .next(typed(3, OntologyTestUtils.HORSE.type, "h"))
+                .next(AsgQuery.Builder.ePropGroup(12, EProp.of(13, NAME.type, of(eq, "bubu"))))
+                .build();
+    }
+
+    private void apply(AsgQuery query) {
+        new DefaultRelationSelectionAsgStrategy(new OntologyProvider() {
+            @Override
+            public Optional<Ontology> get(String id) {
+                return Optional.of(ontology);
+            }
+
+            @Override
+            public Collection<Ontology> getAll() {
+                return Collections.singleton(ontology);
+            }
+
+            @Override
+            public Ontology add(Ontology ontology) {
+                return ontology;
+            }
+        }).apply(query, new AsgStrategyContext(new Ontology.Accessor(ontology)));
+    }
+
+    private static java.util.Set<String> projected(AsgQuery query) {
+        Optional<AsgEBase<RelPropGroup>> group = AsgQueryUtil.element(query, 20);
+        return Stream.ofAll(group.get().geteBase().getProps())
+                .filter(p -> p.getProj() instanceof IdentityProjection).map(RelProp::getpType).toJavaSet();
+    }
+
+    private static String relTag(AsgQuery query) {
+        Optional<AsgEBase<Rel>> rel = AsgQueryUtil.element(query, 2);
+        return rel.get().geteBase().geteTag();
+    }
+
+    @Test
+    public void testListedRelationshipPropertyIsTheOnlyOneFetched() {
+        AsgQuery query = personOwnsHorse();
+        query.getReturnSpec().put(relTag(query), new java.util.ArrayList<>(Collections.singletonList(START_DATE.type)));
+        apply(query);
+        Assert.assertEquals(Collections.singleton(START_DATE.type), projected(query));
+    }
+
+    @Test
+    public void testUnreturnedRelationshipFetchesNoProperty() {
+        AsgQuery query = personOwnsHorse();
+        query.getReturnSpec().put("someOtherTag", new java.util.ArrayList<>());
+        apply(query);
+        Assert.assertTrue(projected(query).isEmpty());
+        // the filter is still there
+        Optional<AsgEBase<RelPropGroup>> group = AsgQueryUtil.element(query, 20);
+        Assert.assertEquals(1, Stream.ofAll(group.get().geteBase().getProps()).filter(p -> p.getProj() == null).size());
+    }
+
+    @Test
+    public void testWholeRelationshipAndNoSpecFetchEveryProperty() {
+        AsgQuery whole = personOwnsHorse();
+        whole.getReturnSpec().put(relTag(whole), new java.util.ArrayList<>());
+        apply(whole);
+        AsgQuery none = personOwnsHorse();
+        apply(none);
+        Assert.assertEquals(projected(none), projected(whole));
+        Assert.assertTrue(projected(none).contains(START_DATE.type));
     }
 }

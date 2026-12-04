@@ -583,6 +583,204 @@ def _rows(r):
     return rows
 
 
+# --- RETURN projection (ROADMAP 7.11b) ------------------------------------------------------------------------------
+
+def _pmap(el):
+    """{property: value} of a result entity or relationship (its properties are a list of {pType, value})"""
+    props = el.get("properties") or []
+    if isinstance(props, dict):
+        return {k: (v.get("value") if isinstance(v, dict) else v) for k, v in props.items()}
+    return {x["pType"]: x.get("value") for x in props if isinstance(x, dict) and "pType" in x}
+
+
+def _page_data(r):
+    try:
+        return r["raw"]["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+    except (KeyError, IndexError, TypeError):
+        return None
+
+
+def _elements(a):
+    """one assignment as {tag: (kind, id, type, props, ends)}"""
+    out = {}
+    for e in a.get("entities", []):
+        tag = sorted(e.get("eTag") or [e.get("tag")])[0]
+        out[tag] = ("e", str(e.get("id") or e.get("eID")), e["eType"], _pmap(e), None)
+    for r in a.get("relationships", []):
+        out[r["rTag"]] = ("r", str(r.get("rID") or r.get("id")), r["rType"], _pmap(r), (str(r["eID1"]), str(r["eID2"])))
+    return out
+
+
+def _freeze(rows):
+    return Counter(json.dumps(sorted(row.items()), sort_keys=True, default=str) for row in rows)
+
+
+def _same_cell(a, b):
+    if str(a) == str(b): return True
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return False
+
+
+def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
+    """ROADMAP 7.11b: a selective RETURN gives exactly what it lists. For a sample of the playground's single-MATCH
+    `return *` queries (every k-th, at most `sample`, plus one with a relationship variable), runs three rewrites of
+    the RETURN - one variable; one property of every variable; a mix (the first variable whole, a property of the
+    rest) - and checks, against the rows of the `return *` run on the same stored data:
+      paths  same number of rows; each row has only the listed variables, ids equal, only the listed properties
+      graph  the same elements merged by id; an unreturned end of a returned relationship is an id-only stub
+      csv    same number of rows; the property rewrite has one column per listed property, cells equal
+      count  counts only the returned elements
+    `queries` [(id, cypher)] replaces the sampled playground queries (used with another `ontology`, see otel_check).
+    Returns the number of failed checks."""
+    import csv as csv_module
+    print(f"\nRETURN projection (7.11b): variants of {'the playground' if queries is None else ontology} queries vs their `return *` rows")
+    star = re.compile(r"(?i)\breturn\s+\*\s*$")
+    has_rel = lambda q: re.search(r"\[\s*[A-Za-z_]\w*\s*[:\]{*]", q)
+    cands = [(qid, q.strip()) for _, qid, q, _ in QUERIES
+             if star.search(q.strip()) and len(re.findall(r"(?i)\bmatch\b", q)) == 1 and "distinct(" not in q]
+    picked = cands[::max(1, len(cands) // sample)][:sample] if queries is None else list(queries)
+    extra = next((c for c in cands if has_rel(c[1])), None)
+    if extra and not any(has_rel(c[1]) for c in picked): picked.append(extra)
+    failed = checked = 0
+
+    def check(label, ok, detail=""):
+        nonlocal failed, checked
+        checked += 1
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {label}" + ("" if ok else f"\n        {detail}"))
+
+    for qid, q in picked:
+        base = run(fuse, q, ontology=ontology)
+        data = _page_data(base)
+        if base.get("error") or base["errors"] or data is None:
+            check(f"{qid} return * runs", False, base.get("error") or base["errors"][:1])
+            continue
+        base_rows = [_elements(a) for a in data.get("assignments") or []]
+        if not base_rows:
+            print(f"  skip  {qid} (no rows to compare)")
+            continue
+        # csv and count never remove duplicate matches (KNOWN_ISSUES Q36), the default cursor does: their baseline is
+        # `return *` on the paths cursor, which keeps one row per match like they do
+        raw = run(fuse, q, "paths", ontology=ontology)
+        raw_data = _page_data(raw)
+        raw_rows = [_elements(a) for a in (raw_data or {}).get("assignments") or []]
+        star_csv = run(fuse, q, "csv", ontology=ontology)
+        star_lines = next((v for k, v in (_page_data(star_csv) or {}).items() if isinstance(v, list) and "header" not in k.lower()), None)
+        check(f"{qid} return * rows: csv {None if star_lines is None else len(star_lines)}, paths cursor {len(raw_rows)}, "
+              f"default cursor {len(base_rows)}", star_lines is not None and len(star_lines) == len(raw_rows),
+              "csv and the paths cursor should both keep one row per match")
+        cursors_differ = star_lines is None or len({len(star_lines), len(raw_rows), len(base_rows)}) > 1
+        var_kind, var_props = {}, defaultdict(Counter)
+        for row in base_rows:
+            for tag, (kind, _i, _t, props, _e) in row.items():
+                var_kind[tag] = kind
+                var_props[tag].update(props.keys())
+        order = [t for t in dict.fromkeys(re.findall(r"[(\[]\s*([A-Za-z_]\w*)\s*[:)\]{*]", q)) if t in var_kind]
+        # the property to ask for: the one most rows have
+        prop_of = {t: sorted(var_props[t].items(), key=lambda kv: (-kv[1], kv[0]))[0][0] for t in order if var_props[t]}
+        propful = [t for t in order if t in prop_of]
+        variants = []  # (name, spec): spec maps a variable to None (whole) or to one property, in RETURN order
+        if order: variants.append(("one variable", {order[-1]: None}))
+        if propful: variants.append(("a property of each variable", {t: prop_of[t] for t in propful}))
+        if len(order) > 1 and propful[:1] == order[:1]:
+            # the first variable only, a property of it: the others are matched and filtered, nothing of theirs is
+            # fetched (a filter on a derived entity's property runs in memory, see otel_check)
+            variants.append(("a property of the first variable only", {order[0]: prop_of[order[0]]}))
+        if len(propful) > 1: variants.append(("a mix", {propful[0]: None, **{t: prop_of[t] for t in propful[1:]}}))
+        for name, spec in variants:
+            items = ", ".join(t if prop is None else f"{t}.{prop}" for t, prop in spec.items())
+            vq = star.sub("RETURN " + items, q)
+            tag = f"{qid} {name}: {vq}"
+
+            def restrict(row):  # the base row cut down to what the spec returns: {var: [id, type, props]}
+                out = {}
+                for t, prop in spec.items():
+                    if t in row:
+                        _k, i, typ, props, _e = row[t]
+                        out[t] = [i, typ, props if prop is None else {k: v for k, v in props.items() if k == prop}]
+                return out
+
+            want = _freeze([restrict(r) for r in base_rows])
+            got = run(fuse, vq, ontology=ontology)
+            gd = _page_data(got)
+            if got.get("error") or got["errors"] or gd is None:
+                check(f"paths  {tag}", False, got.get("error") or got["errors"][:1])
+                continue
+            have = _freeze([{t: [v[1], v[2], v[3]] for t, v in _elements(a).items()} for a in gd.get("assignments") or []])
+            check(f"paths  {tag}", have == want, f"rows got {sum(have.values())} expected {sum(want.values())}; "
+                  f"e.g. got {next(iter(have), None)} expected {next(iter(want), None)}")
+
+            # graph: elements merged by id; an unreturned end of a returned relationship is an id-only stub
+            exp_e, exp_r = defaultdict(dict), {}
+            # the graph cursor merges by id whatever the type, so an id used by two types (a Person 5 and a Dragon 5) is
+            # a merged element there: not compared
+            id_types = defaultdict(set)
+            for r in base_rows:
+                for v in r.values(): id_types[v[1]].add(v[2])
+            clash = {i for i, ts in id_types.items() if len(ts) > 1}
+            for r in base_rows:
+                for t, (i, _typ, props) in restrict(r).items():
+                    if var_kind[t] == "e": exp_e[i].update(props)
+                    else:
+                        exp_r[i] = props
+                        for end in r[t][4]: exp_e[end].update({})
+            g = run(fuse, vq, "graph", ontology=ontology)
+            ga = ((_page_data(g) or {}).get("assignments") or [{}])[0]
+            got_e = {str(e.get("id") or e.get("eID")): _pmap(e) for e in ga.get("entities", [])}
+            got_r = {str(x.get("rID") or x.get("id")): _pmap(x) for x in ga.get("relationships", [])}
+            exp_e = {i: p_ for i, p_ in exp_e.items() if i not in clash}
+            exp_r = {i: p_ for i, p_ in exp_r.items() if i not in clash}
+            got_e = {i: p_ for i, p_ in got_e.items() if i not in clash}
+            got_r = {i: p_ for i, p_ in got_r.items() if i not in clash}
+            ok = not g.get("error") and not g["errors"] and got_e == exp_e and got_r == exp_r
+            detail = g.get("error") or f"entities got {len(got_e)} expected {len(exp_e)}, " \
+                f"relationships got {len(got_r)} expected {len(exp_r)} ({len(clash)} ids shared by two types, not compared)"
+            for kind, got_x, exp_x in (("entity", got_e, exp_e), ("relationship", got_r, exp_r)):
+                bad = next((i for i in sorted(set(got_x) | set(exp_x)) if got_x.get(i) != exp_x.get(i)), None)
+                if bad is not None:
+                    detail += f"\n        first differing {kind} {bad}: got {got_x.get(bad)} expected {exp_x.get(bad)}"
+                    break
+            check(f"graph  {tag}", ok, detail)
+
+            # csv: one line per row; for properties one cell per listed property
+            c = run(fuse, vq, "csv", ontology=ontology)
+            cdata = _page_data(c) or {}
+            lines = next((v for k, v in cdata.items() if isinstance(v, list) and "header" not in k.lower()), None)
+            if c.get("error") or c["errors"] or lines is None:
+                check(f"csv    {tag}", False, c.get("error") or c["errors"][:1] or f"no lines in {str(cdata)[:200]}")
+            else:
+                cells = [next(csv_module.reader([ln]), []) for ln in lines]
+                ok, detail = len(cells) == len(raw_rows), f"rows got {len(cells)} expected {len(raw_rows)}"
+                if ok and all(prop is not None for prop in spec.values()):
+                    pool = [[str(restrict(r)[t][2].get(prop, "")) if t in r else "" for t, prop in spec.items()] for r in raw_rows]
+                    for cell in cells:
+                        match = next((e for e in pool if len(e) == len(cell) and all(_same_cell(x, y) for x, y in zip(cell, e))), None)
+                        if match is None:
+                            ok, detail = False, f"unexpected row {cell}; columns should be {[f'{t}.{p}' for t, p in spec.items()]}"
+                            break
+                        pool.remove(match)
+                check(f"csv    {tag}", ok, detail)
+
+            # count: one per returned element of every row, by element type
+            labels = Counter(v[1] for r in raw_rows for v in restrict(r).values())
+            cnt = run(fuse, vq, "count", ontology=ontology)
+            ca = ((_page_data(cnt) or {}).get("assignments") or [{}])[0]
+            got_c = {k: v for k, v in ca.items() if isinstance(v, int) and k != "id"}  # the result carries a random id
+            ok = not cnt.get("error") and got_c == dict(labels)
+            if not ok and not cnt.get("error") and cursors_differ:
+                # the cursors disagree on `return *` itself (Q36 / 7.13: one row per distinct match everywhere): what
+                # count should give is not settled, so this is an expected failure, with the numbers for 7.13
+                print(f"  XFAIL count  {tag} (Q36, 7.13: csv {len(star_lines)} / paths {len(raw_rows)} / default "
+                      f"{len(base_rows)} rows on return *)\n        got {got_c} expected {dict(labels)}")
+            else:
+                check(f"count  {tag}", ok, cnt.get("error") or f"got {got_c} expected {dict(labels)}")
+    if not checked:
+        check("at least one query was compared", False, "no sampled query returned rows")
+    return failed
+
+
 def flights_compare_check(fuse):
     """ROADMAP F21.5: the same queries on the flights reshaped into YANG-DB's layout (Flights, flights_check) and on
     the sample index as it is (FlightEvents, event_index_check), loaded from the same 200 flights, return the same
@@ -970,6 +1168,15 @@ def otel_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {title}\n        {query}\n        got: {got}  expected: {want}")
         if not ok:
             _print_plan(fuse, r)
+    # 7.11b + F21: a filter on a derived entity's property (Trace.traceGroup, evaluated in memory) with a RETURN that
+    # does not list it: the filter must still run although the property is no longer fetched
+    groups = collections.Counter(d["traceGroup"] for d in docs if d.get("traceGroup"))
+    if groups:
+        group = groups.most_common(1)[0][0].replace("'", "\\'")
+        failed += return_projection_check(fuse, ontology="OtelTraces", queries=[
+            ("derived", f"Match (s:Span)-[i:In]->(t:Trace) where t.traceGroup = '{group}' return *"),
+            ("derived-id", "Match (s:Span)-[o:Of]->(v:Service {id: 'checkoutservice'}) return *")])
+
     return failed
 
 
@@ -1559,6 +1766,7 @@ def main(argv=None):
     failed += mapping_golden_check(a.fuse, a.opensearch)
     failed += redundant_fields_check(a.opensearch)
     failed += text_filter_check(a.fuse, a.opensearch)
+    failed += return_projection_check(a.fuse)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)

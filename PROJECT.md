@@ -152,11 +152,15 @@ architecture. How the modules work together, and the path of a query through the
 ### Cypher support notes
 - Node label union `(n:A|B)` is not supported (openCypher 9 grammar). Use `MATCH (n) WHERE n:A OR n:B`.
 - Cyclic patterns, which close a loop back to an already-matched node, are rejected with an explicit error.
-- `RETURN` doesn't narrow the answer: every element of the matched pattern comes back with all its properties,
-  whatever `RETURN` lists (`RETURN d.name` returns all of `d` and the rest of the path too). Planned (Q15, ROADMAP 7.11).
 - `RETURN` accepts `*`, whole pattern variables (`RETURN p, o`), properties of them (`RETURN d.name`, checked against
-  the ontology) and the legacy `distinct(x)`. What it lists is recorded on the query (`AsgQuery.returnSpec`); rows are
-  not narrowed yet (7.11b). It refuses, with `Unsupported Cypher RETURN`, aliases (`AS`), `RETURN DISTINCT`,
+  the ontology) and the legacy `distinct(x)`. What it lists is recorded on the query (`AsgQuery.returnSpec`) and the
+  answer holds only that (7.11b; `RETURN *` is everything, as before). Elements that aren't listed are still matched
+  and filtered, but not returned and not fetched from OpenSearch. Per cursor, for
+  `MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN p, d.name`: `paths`, `forwardPaths`, `findPaths`, `inner` and
+  `hierarchyFlatten` rows have `p` with all properties and `d` with only `name` (ids, types and tags always), no `o`;
+  `graph`, `graphHierarchy` and `projection` hold those elements, and a returned relationship (`RETURN o`) brings its
+  unreturned ends in as id-only entities, so no edge dangles; `csv` columns follow `RETURN` (`p.id`, `p.<each
+  property>`, `d.name`; an explicit `csvElements` wins); `count` counts the returned elements only. It refuses, with `Unsupported Cypher RETURN`, aliases (`AS`), `RETURN DISTINCT`,
   functions and expressions, path variables, unknown variables or properties, and `ORDER BY` / `SKIP` / `LIMIT`
   (they used to be silently ignored, Q34). Any clause other than the first `MATCH` and the `RETURN` (a second `MATCH`,
   `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`) is refused with `Unsupported Cypher clause` (Q35).

@@ -45,7 +45,7 @@ public class GraphTraversalCursor extends BaseCursor {
         //region CursorFactory Implementation
         @Override
         public Cursor createCursor(Context context) {
-            return new GraphTraversalCursor(new PathsTraversalCursor((TraversalCursorContext) context));
+            return new GraphTraversalCursor(new PathsTraversalCursor((TraversalCursorContext) context).withRelationshipEndStubs());
         }
         //endregion
     }

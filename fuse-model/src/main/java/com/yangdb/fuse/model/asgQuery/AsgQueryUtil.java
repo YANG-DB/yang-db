@@ -841,7 +841,8 @@ public class AsgQueryUtil {
         List elements = elements(clonedStart);
         AsgQuery clonedMainQuery = AsgQuery.AsgQueryBuilder.anAsgQuery().withStart(clonedStart)
                 .withOrigin(query.getOrigin())
-                .withName(query.getName()).withOnt(query.getOnt()).withElements(elements).build();
+                .withName(query.getName()).withOnt(query.getOnt()).withElements(elements)
+                .withReturnSpec(query.getReturnSpec()).build();
         OptionalStrippedQuery.Builder builder = OptionalStrippedQuery.Builder.get();
         builder.withMainQuery(clonedMainQuery);
         for (AsgEBase<OptionalComp> optionalElement : optionals) {

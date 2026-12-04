@@ -293,6 +293,19 @@ Items, in the recommended order:
         path variables, unknown variables and properties, `ORDER BY` / `SKIP` / `LIMIT` (Q34) and every clause after
         the first `MATCH` (Q35). No row changes; the benchmark warm-up no longer uses `LIMIT`. Unit
         `CypherReturnTranslatorTest`, e2e refusals next to Q33's.
+  - [x] **7.11b (2026-12-03, for 0.14.0)** Rows contain only what `RETURN` lists, and OpenSearch fetches only that
+        (7.11c merged into this step). `PathsTraversalCursor` (so paths, forward/find paths, inner, hierarchy
+        flatten, csv, projection) drops unreturned entities and relationships and keeps only the listed properties;
+        `CountTraversalCursor` counts returned elements only; `NewGraphHierarchyTraversalCursor` as the paths
+        cursor; the graph, graph-hierarchy and projection cursors add an id-only stub for the unreturned end of a
+        returned relationship; the CSV header and cells follow `RETURN` (an explicit `csvElements` still wins).
+        `DefaultSelectionAsgStrategy` / `DefaultRelationSelectionAsgStrategy` project only the listed properties of
+        a returned element and none for an unreturned one (its id is still fetched, `_source` is then `false`);
+        filters and the join's redundant edge fields are untouched. `RETURN *`, V1 and GraphQL set no spec and are
+        unchanged. Unit `ReturnProjectionCursorTest` and both selection-strategy tests; e2e
+        `return_projection_check` (three RETURN rewrites of a sample of playground queries vs their `return *`
+        rows, on paths, graph, csv and count); `bench.py --return-bytes` prints response and OpenSearch transport
+        bytes for `RETURN *` vs a property.
 - [~] 7.12 **Profile the engine side** (measured 2026-11-27): OpenSearch is only 2–15% of a query's time on the
       tutorial data (Q9: 41 of 272 ms; Q5: 15 of 146 ms; Q2a: 1 of 60 ms); the rest is the engine's traversal and
       row assembly (Q9 ~170 ms) and JSON rendering (Q9 41 ms, 2.7 MB, about 900 bytes per relationship). Phase 7

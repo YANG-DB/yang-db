@@ -31,8 +31,13 @@ import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Element;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
 
+import org.apache.tinkerpop.gremlin.process.traversal.Path;
+
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -70,7 +75,7 @@ public class CountTraversalCursor extends PathsTraversalCursor {
         } else {
             while (getContext().getTraversal().hasNext()) {
                 (getContext().getTraversal().next(numResults)).forEach(path -> {
-                    Map<String, Long> collect = path.objects().stream().map(e -> (Element) e)
+                    Map<String, Long> collect = returnedElements(path).stream()
                             .collect(groupingBy(Element::label, Collectors.counting()));
 
                     collect.forEach((key, value) -> {
@@ -88,5 +93,28 @@ public class CountTraversalCursor extends PathsTraversalCursor {
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime())
                 .build();
+    }
+
+    /**
+     * The elements of a path that RETURN lists (7.11b); every element when there is no return spec, as before.
+     */
+    protected List<Element> returnedElements(Path path) {
+        List<Object> objects = path.objects();
+        if (!projection().isActive()) {
+            return objects.stream().map(e -> (Element) e).collect(Collectors.toList());
+        }
+        List<Set<String>> labels = path.labels();
+        List<Element> returned = new ArrayList<>();
+        for (int i = 0; i < objects.size(); i++) {
+            Element element = (Element) objects.get(i);
+            String label = labels.get(i).iterator().next();
+            String tag = element instanceof Edge && this.eRels != null && this.eRels.containsKey(label)
+                    ? this.eRels.get(label)._2().geteTag()
+                    : label;
+            if (projection().returned(tag)) {
+                returned.add(element);
+            }
+        }
+        return returned;
     }
 }
