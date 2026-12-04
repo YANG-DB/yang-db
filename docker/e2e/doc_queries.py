@@ -781,6 +781,71 @@ def return_projection_check(fuse, sample=8, queries=None, ontology="Dragons"):
     return failed
 
 
+def duplicate_matches_diag(fuse, os_url):
+    """7.13 diagnostic (temporary): why QG's raw rows repeat"""
+    print("\nDIAG 7.13 duplicate matches")
+    q = next((c for _, qid, c, _ in QUERIES if qid == "QG"), None)
+    if q is None:
+        print("  DIAG no QG"); return
+    print(f"  DIAG query {q}")
+    fd = scan(os_url, "idx_fire_*")
+    print(f"  DIAG fire docs {len(fd)}; sample {json.dumps(fd[:2], default=str)[:600]}")
+    od = scan(os_url, "own")
+    print(f"  DIAG own docs {len(od)}; sample {json.dumps(od[:2], default=str)[:600]}")
+    # true Cypher matches from stored data: own1 (p1-d1), a hot fire between d1 and d2 (either way), own2 (p2->d2)
+    own = [(d["entityA"]["id"], d["entityB"]["id"], d.get("id")) for d in od
+           if d.get("direction") == "out" and d["entityA"]["type"] == "Person" and d["entityB"]["type"] == "Dragon"]
+    by_d = defaultdict(list)
+    for p, dd, i in own: by_d[dd].append((p, i))
+    hot = [(d["entityA"]["id"], d["entityB"]["id"], d.get("id")) for d in fd
+           if d.get("direction") == "out" and d.get("temperature") is not None and float(d["temperature"]) > 600]
+    selfloops = sum(1 for a, b, _ in hot if a == b)
+    m_all = m_uniq = 0
+    for a, b, fi in hot:
+        for d1, d2 in ({(a, b), (b, a)}):
+            for p1, o1 in by_d[d1]:
+                for p2, o2 in by_d[d2]:
+                    m_all += 1
+                    m_uniq += o1 != o2
+    print(f"  DIAG stored data: own {len(own)}, hot fire edges {len(hot)} (self-loops {selfloops}); matches {m_all}, "
+          f"of which own1 != own2: {m_uniq}")
+    for cur in ("paths", None, "csv"):
+        r = run(fuse, q, cur)
+        data = _page_data(r) or {}
+        if cur == "csv":
+            lines = next((v for k, v in data.items() if isinstance(v, list) and "header" not in k.lower()), [])
+            print(f"  DIAG csv lines {len(lines)}, distinct lines {len(set(lines))}; "
+                  f"header {[(k, v) for k, v in data.items() if 'header' in k.lower()][:1]}; first {lines[:2]}")
+            continue
+        asg = data.get("assignments") or []
+        idkey, printkey, ownsame, p_same, d_same = Counter(), Counter(), 0, 0, 0
+        ex = {}
+        for a in asg:
+            tagid = []
+            for e in a.get("entities", []):
+                for t in e.get("eTag") or []: tagid.append((t, "V", e["eType"], str(e.get("eID") or e.get("id"))))
+            for x in a.get("relationships", []): tagid.append((x["rTag"], "E", x["rType"], str(x.get("rID") or x.get("id"))))
+            k = tuple(sorted(tagid))
+            idkey[k] += 1
+            ents = {str(e.get("eID") or e.get("id")): (",".join(sorted(e.get("eTag") or [])), e["eType"]) for e in a.get("entities", [])}
+            pk = tuple(sorted((str(x["eID1"]), ents.get(str(x["eID1"])), str(x.get("rID")), x["rType"], str(x["eID2"]),
+                               ents.get(str(x["eID2"]))) for x in a.get("relationships", [])))
+            printkey[pk] += 1
+            ex.setdefault(pk, set()).add(k)
+            m = {t: i for t, _, _, i in tagid}
+            ownsame += m.get("own1") == m.get("own2")
+            p_same += m.get("p1") == m.get("p2")
+            d_same += m.get("d1") == m.get("d2")
+        print(f"  DIAG cursor {cur or 'default'}: rows {len(asg)}, distinct by tag->id {len(idkey)}, distinct by printed key "
+              f"{len(printkey)}; rows own1==own2 {ownsame}, p1==p2 {p_same}, d1==d2 {d_same}; "
+              f"id-key multiplicities {Counter(idkey.values())}")
+        dup = next((k for k, c in idkey.items() if c > 1), None)
+        if dup: print(f"  DIAG same ids twice, e.g. {dup}")
+        merged = next((ks for ks in ex.values() if len(ks) > 1), None)
+        if merged: print(f"  DIAG one printed key, different ids, e.g. {sorted(merged)[:2]}")
+        if asg: print(f"  DIAG first assignment {json.dumps(asg[0], default=str)[:800]}")
+
+
 def flights_compare_check(fuse):
     """ROADMAP F21.5: the same queries on the flights reshaped into YANG-DB's layout (Flights, flights_check) and on
     the sample index as it is (FlightEvents, event_index_check), loaded from the same 200 flights, return the same
@@ -1766,6 +1831,7 @@ def main(argv=None):
     failed += mapping_golden_check(a.fuse, a.opensearch)
     failed += redundant_fields_check(a.opensearch)
     failed += text_filter_check(a.fuse, a.opensearch)
+    duplicate_matches_diag(a.fuse, a.opensearch)
     failed += return_projection_check(a.fuse)
 
     failed += api_reference(a.fuse)
