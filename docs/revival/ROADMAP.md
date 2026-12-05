@@ -420,11 +420,10 @@ Follow-ups (open):
 ## Release plan (set 2026-12-02)
 Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
-the same plan. Main is `0.14.0-SNAPSHOT`.
+the same plan. Main is `0.15.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.14.0** | Search everywhere, leaner results | F34.3 (search + graph tutorial; search on the traces example), F34.4 with F17 (top matches by text score, single-node form), 7.11 / Q15 (Cypher `RETURN` returns only what's listed; Q34/Q35: unsupported clauses refused instead of ignored), F22.3 progress while a large result set is saved |
 | **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`), F36.1–F36.2 (Cypher compatibility table, first published numbers) |
 | **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
@@ -432,6 +431,15 @@ the same plan. Main is `0.14.0-SNAPSHOT`.
 | **later** | Bigger bets | F4 Gremlin, F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
+
+## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
+- [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);
+      the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.14.0` and `latest`.
+      OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.13 apart from the Cypher changes. Headline: 7.11 / Q15
+      (`RETURN` returns what it lists; `RETURN *` keeps the old output), Q34 / Q35 (refused clauses), 7.13 (one row per
+      distinct match), F34.4 (top matches by score), F34.3 (search tutorial), F22.3 (save progress), Q37.
+- [x] After the release: main is `0.15.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
+      point at 0.14.0; the release timeline lists 0.14.0 as latest.
 
 ## Release 0.13.0 ✅ (**[v0.13.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.13.0)**, 2026-12-01)
 - [x] Branch `release/0.13.x` from main; poms at `0.13.0`; notes in [docs/releases/v0.13.0.md](../releases/v0.13.0.md);
