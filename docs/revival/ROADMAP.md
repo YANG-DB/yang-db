@@ -399,6 +399,14 @@ Follow-ups (open):
       every session reads it; `.github/scripts/agent_cost.py` to recalibrate after each release
 - [x] Terse replies (2026-12-03): `CLAUDE.md` asks for short replies with no recaps, since every reply is sent
       again with each later turn
+- [x] Local agent dashboard (2026-12-06): agents report their status with one call to
+      `.github/scripts/trace.py` (working / done / blocked, step, next, PR, estimate) into `.claude/traces/`;
+      `python3 .github/scripts/dashboard.py` serves a live page on 127.0.0.1 (`docs/dashboard/index.html`) with the
+      working agents, their next steps, the partly done ROADMAP items and their blockers, the next release's progress,
+      and per completed release the cost, active hours and merged PRs from the transcripts (`agent_cost.py`), plus a Trends panel (cost by model, tokens by type, cost per PR or
+      per active hour, per release from 0.8.0). `dashboard.py --snapshot` commits a static `docs/dashboard/data.json`
+      so the page also works on GitHub Pages (banner, agents "last known"; soft CI check). See
+      [COORDINATOR.md](agents/COORDINATOR.md#dashboard)
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
 - [x] Groovy and test libraries out of the runtime (2026-12-02): the `-all` jar no longer carries Groovy 2.4
       (CVE-2020-17521), rest-assured, TinkerPop's test suite, JUnit or Mockito. `unipop-core` drops `gremlin-groovy`

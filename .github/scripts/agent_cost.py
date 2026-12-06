@@ -30,17 +30,40 @@ def transcripts_dir():
     return pathlib.Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", root)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--since", help="first day, YYYY-MM-DD (UTC)")
-    ap.add_argument("--until", help="last day, YYYY-MM-DD (UTC)")
-    ap.add_argument("--dir", help="transcripts folder (default: derived from this checkout)")
-    ap.add_argument("--total", action="store_true", help="print only the total")
-    a = ap.parse_args()
-    base = pathlib.Path(a.dir) if a.dir else transcripts_dir()
+def transcript_files(base):
+    """Every transcript under base (main sessions and subagents), plus those of sessions started inside a worktree of
+    this checkout (Claude Code files them under a sibling folder named after the worktree path)."""
+    base = pathlib.Path(base)
+    roots = [base] + sorted(pathlib.Path(p) for p in glob.glob(str(base) + "--claude-worktrees-*"))
+    for root in roots:
+        for f in glob.glob(str(root / "**" / "*.jsonl"), recursive=True):
+            yield f, os.path.dirname(f) != str(root)
+
+
+def call_cost(m):
+    """(usd, input, output, cache read, cache write) for one API response's message, or None when the model isn't in
+    PRICES. Raises KeyError for the '<synthetic>' placeholder Claude Code writes, which is not an API call."""
+    if m.get("model") == "<synthetic>":
+        raise KeyError(m.get("model"))
+    p = PRICES.get(m.get("model"))
+    if not p:
+        return None
+    u = m["usage"]
+    cc = u.get("cache_creation") or {}
+    w5, w1 = cc.get("ephemeral_5m_input_tokens"), cc.get("ephemeral_1h_input_tokens")
+    if w5 is None and w1 is None:
+        w5, w1 = 0, u.get("cache_creation_input_tokens") or 0
+    w5, w1 = w5 or 0, w1 or 0
+    i, out, cr = u.get("input_tokens") or 0, u.get("output_tokens") or 0, u.get("cache_read_input_tokens") or 0
+    usd = (i * p[0] + out * p[1] + cr * p[2] + w5 * p[3] + w1 * p[4]) / 1e6
+    return usd, i, out, cr, w5 + w1
+
+
+def collect(base, since=None, until=None):
+    """({day: Counter of usd, out, read, write, calls, read_usd, sub_usd, usd:<model>}, Counter of unpriced models)
+    for the transcripts under base, each API response counted once; since/until are inclusive UTC days."""
     seen, days, unknown = set(), collections.defaultdict(collections.Counter), collections.Counter()
-    for f in glob.glob(str(base / "**" / "*.jsonl"), recursive=True):
-        sub = os.path.dirname(f) != str(base)
+    for f, sub in transcript_files(base):
         for line in open(f, errors="ignore"):
             try:
                 o = json.loads(line)
@@ -54,27 +77,32 @@ def main():
                 continue
             seen.add(key)
             day = o.get("timestamp", "")[:10]
-            if (a.since and day < a.since) or (a.until and day > a.until):
+            if (since and day < since) or (until and day > until):
                 continue
-            p = PRICES.get(m.get("model"))
-            if m.get("model") == "<synthetic>":  # placeholder written by Claude Code, not an API call
+            try:
+                cost = call_cost(m)
+            except KeyError:
                 continue
-            if not p:
+            if not cost:
                 unknown[m.get("model")] += 1
                 continue
-            u = m["usage"]
-            cc = u.get("cache_creation") or {}
-            w5, w1 = cc.get("ephemeral_5m_input_tokens"), cc.get("ephemeral_1h_input_tokens")
-            if w5 is None and w1 is None:
-                w5, w1 = 0, u.get("cache_creation_input_tokens") or 0
-            w5, w1 = w5 or 0, w1 or 0
-            i, out, cr = u.get("input_tokens") or 0, u.get("output_tokens") or 0, u.get("cache_read_input_tokens") or 0
-            usd = (i * p[0] + out * p[1] + cr * p[2] + w5 * p[3] + w1 * p[4]) / 1e6
+            usd, i, out, cr, w = cost
             c = days[day]
-            c["usd"] += usd; c["out"] += out; c["read"] += cr; c["write"] += w5 + w1; c["calls"] += 1
-            c["read_usd"] += cr * p[2] / 1e6
+            c["usd"] += usd; c["out"] += out; c["read"] += cr; c["write"] += w; c["calls"] += 1
+            c["read_usd"] += cr * PRICES[m["model"]][2] / 1e6
             c["sub_usd"] += usd if sub else 0
             c["usd:" + m["model"]] += usd
+    return days, unknown
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--since", help="first day, YYYY-MM-DD (UTC)")
+    ap.add_argument("--until", help="last day, YYYY-MM-DD (UTC)")
+    ap.add_argument("--dir", help="transcripts folder (default: derived from this checkout)")
+    ap.add_argument("--total", action="store_true", help="print only the total")
+    a = ap.parse_args()
+    days, unknown = collect(pathlib.Path(a.dir) if a.dir else transcripts_dir(), a.since, a.until)
     total = collections.Counter()
     for d in sorted(days):
         total.update(days[d])

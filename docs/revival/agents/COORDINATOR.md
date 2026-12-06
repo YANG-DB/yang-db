@@ -87,6 +87,16 @@ Rules:
   module (0 failures, non-zero integration tests), anything out of scope.
 ```
 
+**Reporting block** (paste into every spawn prompt, stream or one-off, after the brief):
+```
+Reporting: report your status to the dashboard with ONE command, no extra text around it:
+  python3 .github/scripts/trace.py --agent <your-name> --task "<task, <=100 chars>" --model <opus|sonnet|haiku> \
+    --status <working|done|blocked> --step "<what you are doing now>" [--next "<next step>"] [--est <USD>] \
+    [--blocker "<why, <=120 chars>"] [--pr <PR URL>]
+Report: at start (with --est from your estimate card); after each major step, and at least every 5 minutes of work;
+on every status change; when blocked (--status blocked --blocker "..."); and a final --status done --pr <URL>.
+```
+
 **Port and data-dir allocation** (each agent's test node needs its own):
 
 | Stream | HTTP / transport | Data dir |
@@ -186,3 +196,29 @@ python3 docker/e2e/doc_queries.py --load --reset             # exit 0 = all pass
   stopped. Agents exclude it (`-pl '!fuse-dv/fuse-dv-stat'`, or run epb tests by package).
 - Internal disk: 14 GB free after the colima move (2026-11-20). Docker data is in `/Volumes/DockerVM` (150 GB
   image).
+
+## Dashboard
+A local live page of the agents' work: who is working, done or blocked (from their reports), their next steps, the
+partly done ROADMAP items and their blockers, the next release's progress, and per completed release the cost, active
+hours and merged PRs (from the transcripts, API-equivalent, not a bill).
+
+```bash
+python3 .github/scripts/dashboard.py            # http://127.0.0.1:8765/ (localhost only; --port to change)
+python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
+```
+- **Reports:** agents write `.claude/traces/<agent>.json` (and append to `history.jsonl`) with
+  `.github/scripts/trace.py` (the reporting block in §4). Ignored by git. A worktree agent whose sandbox refuses the
+  main checkout writes to its worktree's `.claude/traces/`, which the dashboard also reads.
+- **Status:** as reported; a `working` report older than 10 min shows as stale. Sessions with no trace file appear
+  from their transcripts, marked "no trace".
+- **Trends:** `/api/data` has `trends`, one entry per release from 0.8.0 whose window has calls (cost, cost by model,
+  input/output/cache-read/cache-write tokens, PRs, active hours, cost per PR and per hour); panel F draws it as three
+  inline SVG charts (no CDN) with hover tooltips.
+- **Snapshot (GitHub Pages):** `python3 .github/scripts/dashboard.py --snapshot [--out docs/dashboard/data.json]` writes
+  the `/api/data` payload with `snapshot: true` and `snapshot_at`, each agent marked `as_of`, and no absolute paths,
+  user names or e-mail addresses. The page tries `/api/data` first and falls back to `./data.json` with a banner
+  ("Snapshot as of ... start the local server for live data"); agents then show as "last known" and polling stops.
+  **Every PR commits a fresh snapshot.** Install the hook once per clone: `git config core.hooksPath .github/scripts/hooks`
+  (`pre-commit` regenerates and stages the snapshot when changes are staged and it is over 1 h old; it skips with a
+  note if transcripts are missing, and never fails a commit). CI runs `check_snapshot.py` as a soft check (warning
+  only): missing file, older than 7 days, or the latest merged PR not listed.

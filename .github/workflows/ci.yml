@@ -37,6 +37,18 @@ env:
   # wrapper (it runs $MVN with its arguments), up to 3 times; a build or test failure is not retried
 
 jobs:
+  # Soft check: warns (never fails) when the committed dashboard snapshot is missing, over 7 days old or behind the
+  # latest merged PR. Refresh with `python3 .github/scripts/dashboard.py --snapshot`.
+  dashboard-snapshot:
+    name: Dashboard snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 .github/scripts/check_snapshot.py || true
+
   # JDK 21: OpenSearch 3.x's client is compiled for Java 21 (Phase 6), and so is the engine. The test JVMs need the
   # --add-opens in test.jvm.opens (root pom).
   build-test:

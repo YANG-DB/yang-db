@@ -1,0 +1,15 @@
+#!/bin/sh
+# Refreshes docs/dashboard/data.json when there are staged changes and the snapshot is older than 1 hour.
+# Never fails the commit: if the snapshot can't be made (no transcripts, no python), it skips with a note.
+# Install once per clone:  git config core.hooksPath .github/scripts/hooks
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+snap="$root/docs/dashboard/data.json"
+git diff --cached --quiet && exit 0                      # nothing staged
+fresh=$(python3 -c "import json,sys,datetime as d;t=d.datetime.strptime(json.load(open(sys.argv[1]))['snapshot_at'],'%Y-%m-%dT%H:%M:%SZ');print(int((d.datetime.utcnow()-t).total_seconds()<3600))" "$snap" 2>/dev/null)
+[ "$fresh" = 1 ] && exit 0                               # snapshot_at is under 1 hour old
+if python3 "$root/.github/scripts/dashboard.py" --snapshot --out "$snap" >/dev/null 2>&1; then
+  git add "$snap" 2>/dev/null || echo "pre-commit: could not stage the dashboard snapshot (skipped)"
+else
+  echo "pre-commit: dashboard snapshot skipped (transcripts or python missing)"
+fi
+exit 0
