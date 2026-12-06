@@ -87,6 +87,23 @@ ul.tight li{margin:2px 0}
 h3{font-size:14px;margin:14px 0 6px;color:var(--text-2)}
 .err{color:var(--bad)}
 .blocked-row td{background:var(--bad-soft)}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.chart{background:var(--bg-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-width:0}
+.chart.wide{grid-column:1/-1}
+.chart h3{margin:0 0 6px}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart text{fill:var(--text-3);font:11px Inter,system-ui,sans-serif}
+.chart .grid{stroke:var(--border);stroke-width:1}
+.chart .hit{fill:transparent}
+.chart .hit:hover,.chart .hit:focus{fill:var(--accent-soft);outline:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-2);margin:6px 0 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.seg{display:inline-flex;gap:0;float:right}
+.seg button{background:var(--surface-2);color:var(--text-2);border:1px solid var(--border-2);padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
+.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface-2);border:1px solid var(--border-2);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.45;box-shadow:0 4px 16px rgba(0,0,0,.4);display:none;max-width:260px}
+@media (max-width:820px){.charts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -134,7 +151,12 @@ h3{font-size:14px;margin:14px 0 6px;color:var(--text-2)}
 <section class="panel" id="p-done"><h2><span class="n">E</span>Completed releases</h2>
   <p class="src">Window: previous release to this one (release times from <code>gh release list</code>, else the tagged commit). Cost and active hours: every transcript call in the window (as <code>agent_cost.py --since/--until</code>, to the minute); active time sums gaps under 10 min. Tasks: PRs merged in the window, priced by calls on their branch, else by a session linked to that PR alone, else —.</p>
   <div id="releases"></div></section>
+
+<section class="panel" id="p-trends"><h2><span class="n">F</span>Trends</h2>
+  <p class="src">One point per release from 0.8.0 (releases whose window has transcript calls). Window as in E: previous release to this one. Costs are API-equivalent list prices <span class="tag act">actual</span>. Hover or focus a bar or point for the values. Token charts are linear, so cache reads (usually by far the largest) dominate the stack.</p>
+  <div id="trends"></div></section>
 </main>
+<div id="tip" role="tooltip"></div>
 
 <script>
 (function(){
@@ -230,8 +252,70 @@ function renderReleases(d){
         return '<tr><td><a href="https://github.com/YANG-DB/yang-db/pull/'+esc(x.pr)+'">#'+esc(x.pr)+'</a> '+esc(x.title)+'</td><td>'+(a?byModel(a.by_model).replace(/ \$[\d.]+/g,''):(x.trace&&x.trace.model?esc(x.trace.model)+tag('rep'):'—'))+'</td><td>'+(a?usd(a.cost)+tag('act'):'—')+'</td><td>'+(a?dur(a.active_min)+tag('act'):'—')+'</td><td class="muted">'+esc(x.source||'not attributable')+'</td></tr>'}).join('')+'</table>':'<p class="muted">No merged PRs in the window.</p>')+'</details>'}).join('');
   document.getElementById('releases').innerHTML=h||'<p class="muted">No release inside the transcripts’ time range.</p>';
 }
+
+var MODEL_COLORS=['#4c9be8','#e69f00','#2bb39b','#cc79a7','#d55e00','#9b8cf0'];
+var TOKEN_TYPES=[['input','Input','#4c9be8'],['output','Output','#e69f00'],['cache_read','Cache read','#2bb39b'],['cache_write','Cache write','#cc79a7']];
+var trendMode='pr', tipEl=null;
+function fmtTok(v){return v>=1e9?(v/1e9).toFixed(2)+' B':v>=1e6?(v/1e6).toFixed(1)+' M':v>=1e3?(v/1e3).toFixed(1)+' k':String(v)}
+function niceMax(v){if(v<=0)return 1;var p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
+function chartFrame(n,W,H,m,ymax,fmt,labels){
+  var s='',i,iw=W-m.l-m.r,ih=H-m.t-m.b;
+  for(i=0;i<=4;i++){var y=m.t+ih-ih*i/4;s+='<line class="grid" x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(m.l-6)+'" y="'+(y+4)+'" text-anchor="end">'+esc(fmt(ymax*i/4))+'</text>'}
+  var step=Math.max(1,Math.ceil(n/12));
+  labels.forEach(function(l,k){if(k%step===0||k===n-1)s+='<text x="'+(m.l+iw*(k+.5)/n)+'" y="'+(H-m.b+15)+'" text-anchor="middle">'+esc(l)+'</text>'});
+  return s;
+}
+function legend(items){return '<div class="legend">'+items.map(function(x){return '<span><i style="background:'+x[1]+'"></i>'+esc(x[0])+'</span>'}).join('')+'</div>'}
+function stackChart(title,rows,series,valueOf,fmt,tipRow){
+  var W=520,H=260,m={l:52,r:10,t:10,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b,n=rows.length;
+  var tot=rows.map(function(r){return series.reduce(function(a,x){return a+valueOf(r,x[0])},0)}), ymax=niceMax(Math.max.apply(null,tot));
+  var s=chartFrame(n,W,H,m,ymax,fmt,rows.map(function(r){return r.version})), bw=Math.min(40,iw/n*.62);
+  rows.forEach(function(r,k){
+    var cx=m.l+iw*(k+.5)/n, y=m.t+ih;
+    series.forEach(function(x){var v=valueOf(r,x[0]),h=ih*v/ymax;if(h<=0)return;y-=h;s+='<rect x="'+(cx-bw/2)+'" y="'+y+'" width="'+bw+'" height="'+Math.max(h,.5)+'" fill="'+x[2]+'" rx="1.5"/>'});
+    s+='<rect class="hit" tabindex="0" x="'+(m.l+iw*k/n)+'" y="'+m.t+'" width="'+(iw/n)+'" height="'+ih+'" data-tip="'+esc(tipRow(r))+'" aria-label="'+esc(tipRow(r).replace(/<[^>]+>/g,' '))+'"/>';
+  });
+  return '<div class="chart"><h3>'+esc(title)+'</h3><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(title)+'">'+s+'</svg>'+legend(series.map(function(x){return [x[1],x[2]]}))+'</div>';
+}
+function lineChart(rows,mode){
+  var key=mode==='pr'?'cost_per_pr':'cost_per_h', label=mode==='pr'?'per merged PR':'per active hour';
+  var W=1060,H=240,m={l:52,r:14,t:10,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b,n=rows.length;
+  var vals=rows.map(function(r){return r[key]}).filter(function(v){return v!=null});
+  var btn='<span class="seg"><button data-mode="pr" aria-pressed="'+(mode==='pr')+'">per PR</button><button data-mode="h" aria-pressed="'+(mode==='h')+'">per active hour</button></span>';
+  var head='<h3>'+btn+'Cost '+label+' <span class="muted">(USD)</span></h3>';
+  if(!vals.length)return '<div class="chart wide">'+head+'<p class="muted">No release has '+(mode==='pr'?'merged PRs':'active time')+' in its window.</p></div>';
+  var ymax=niceMax(Math.max.apply(null,vals)), s=chartFrame(n,W,H,m,ymax,function(v){return '$'+(+v.toFixed(2))},rows.map(function(r){return r.version}));
+  var pts=[];
+  var d='',prevOk=false;rows.forEach(function(r,k){var v=r[key];if(v==null){prevOk=false;return}var x=m.l+iw*(k+.5)/n,y=m.t+ih-ih*v/ymax;d+=(prevOk?' L ':' M ')+x.toFixed(1)+' '+y.toFixed(1);prevOk=true;pts.push([x,y,r])});
+  s+='<path d="'+d+'" fill="none" stroke="#4c9be8" stroke-width="2.5" stroke-linejoin="round"/>';
+  pts.forEach(function(p){
+    var r=p[2],t='<b>'+esc(r.version)+'</b><br>'+usd(r.cost)+' total<br>'+r.prs+' merged PR'+(r.prs===1?'':'s')+(r.cost_per_pr!=null?' · '+usd(r.cost_per_pr)+' per PR':'')+'<br>'+r.active_h+' h active'+(r.cost_per_h!=null?' · '+usd(r.cost_per_h)+' per h':'');
+    s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#4c9be8" stroke="var(--surface)" stroke-width="2"/><circle class="hit" tabindex="0" cx="'+p[0]+'" cy="'+p[1]+'" r="14" data-tip="'+esc(t)+'" aria-label="'+esc(t.replace(/<[^>]+>/g,' '))+'"/>';
+  });
+  return '<div class="chart wide">'+head+'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Cost '+label+' per release">'+s+'</svg></div>';
+}
+function renderTrends(d){
+  var el=document.getElementById('trends'), rows=d.trends||[], sig=trendMode+JSON.stringify(rows);
+  if(sig===el.dataset.sig)return;el.dataset.sig=sig;
+  if(!rows.length){el.innerHTML='<p class="muted">No release since 0.8.0 has transcript data yet, so there is nothing to chart.</p>';return}
+  var models=[];rows.forEach(function(r){Object.keys(r.by_model).forEach(function(k){if(models.indexOf(k)<0)models.push(k)})});
+  models.sort();
+  var ms=models.map(function(k,i){return [k,short(k),MODEL_COLORS[i%MODEL_COLORS.length]]});
+  var c1=stackChart('Cost per release by model (USD)',rows,ms,function(r,k){return r.by_model[k]||0},function(v){return '$'+(+v.toFixed(2))},function(r){
+    return '<b>'+r.version+'</b> · '+(r.date||'').slice(0,10)+'<br>'+ms.filter(function(x){return r.by_model[x[0]]}).map(function(x){return x[1]+' '+usd(r.by_model[x[0]])}).join('<br>')+'<br>Total '+usd(r.cost)});
+  var c2=stackChart('Tokens per release by type',rows,TOKEN_TYPES,function(r,k){return r.tokens[k]||0},fmtTok,function(r){
+    return '<b>'+r.version+'</b> · '+r.calls+' calls<br>'+TOKEN_TYPES.map(function(x){return x[1]+' '+fmtTok(r.tokens[x[0]]||0)}).join('<br>')});
+  el.innerHTML='<div class="charts">'+c1+c2+lineChart(rows,trendMode)+'</div>';
+}
+document.addEventListener('mouseover',function(e){showTip(e.target,e)});
+document.addEventListener('mousemove',function(e){if(tipEl&&tipEl.style.display==='block')placeTip(e.clientX,e.clientY)});
+document.addEventListener('focusin',function(e){var r=e.target.getBoundingClientRect&&e.target.getBoundingClientRect();if(e.target.dataset&&e.target.dataset.tip)showTip(e.target,{clientX:r.left+r.width/2,clientY:r.top})});
+document.addEventListener('focusout',function(){if(tipEl)tipEl.style.display='none'});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.seg button');if(b){trendMode=b.dataset.mode;if(window.lastData)renderTrends(window.lastData)}});
+function showTip(t,e){tipEl=tipEl||document.getElementById('tip');if(t.dataset&&t.dataset.tip){tipEl.innerHTML=t.dataset.tip;tipEl.style.display='block';placeTip(e.clientX,e.clientY)}else tipEl.style.display='none'}
+function placeTip(x,y){var w=tipEl.offsetWidth,h=tipEl.offsetHeight,l=x+14,t=y+14;if(l+w>innerWidth-8)l=x-w-14;if(t+h>innerHeight-8)t=y-h-14;tipEl.style.left=Math.max(4,l)+'px';tipEl.style.top=Math.max(4,t)+'px'}
 function render(d){
-  renderAgents(d);renderNext(d);renderCurrent(d);renderRelease(d);renderReleases(d);
+  window.lastData=d;renderTrends(d);renderAgents(d);renderNext(d);renderCurrent(d);renderRelease(d);renderReleases(d);
   document.getElementById('updated').textContent='data '+d.generated_at.slice(11,19)+' UTC · refresh 10 s'+(d.sources.gh?'':' · gh off');
   document.getElementById('error').textContent=d.sources.transcripts_found?'':'No transcripts found: costs are empty.';
 }

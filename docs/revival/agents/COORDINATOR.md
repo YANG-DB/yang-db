@@ -211,4 +211,7 @@ python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
   main checkout writes to its worktree's `.claude/traces/`, which the dashboard also reads.
 - **Status:** as reported; a `working` report older than 10 min shows as stale. Sessions with no trace file appear
   from their transcripts, marked "no trace".
+- **Trends:** `/api/data` has `trends`, one entry per release from 0.8.0 whose window has calls (cost, cost by model,
+  input/output/cache-read/cache-write tokens, PRs, active hours, cost per PR and per hour); panel F draws it as three
+  inline SVG charts (no CDN) with hover tooltips.
 - The page (`docs/dashboard/index.html`) needs the local server and is not linked from the site.

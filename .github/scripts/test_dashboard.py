@@ -110,5 +110,40 @@ class StaleTest(unittest.TestCase):
         self.assertEqual([r["collapsed"] for r in rows], [False, False, False, True])
 
 
+class TrendsTest(unittest.TestCase):
+    def scan(self):
+        # (t, model, usd, session, branch, (input, output, cache read, cache write))
+        calls = [(100, "opus", 2.0, "s", "b", (10, 20, 300, 40)), (150, "sonnet", 1.0, "s", "b", (1, 2, 3, 4)),
+                 (250, "opus", 4.0, "s", "b", (5, 5, 5, 5))]
+        return {"calls": calls, "stamps": [100, 150, 250]}
+
+    def test_window_tokens_and_models(self):
+        w = dashboard.window(self.scan(), 50, 200)
+        self.assertEqual(w["tokens"], {"input": 11, "output": 22, "cache_read": 303, "cache_write": 44})
+        self.assertEqual((w["cost"], w["by_model"], w["calls"]), (3.0, {"opus": 2.0, "sonnet": 1.0}, 2))
+        self.assertEqual(dashboard.window(self.scan(), 200, 300)["tokens"]["cache_read"], 5)
+
+    def test_window_empty(self):
+        w = dashboard.window(self.scan(), 1000, 2000)
+        self.assertEqual((w["cost"], w["calls"], sum(w["tokens"].values())), (0, 0, 0))
+
+    def card(self, v, cost, calls, prs, hours):
+        return {"version": v, "date": "2026-12-01T00:00:00Z", "tasks": [{}] * prs,
+                "window": {"cost": cost, "by_model": {"opus": cost}, "calls": calls, "active_h": hours,
+                           "tokens": {"input": 1, "output": 2, "cache_read": 3, "cache_write": 4}}}
+
+    def test_trends_order_filter_and_ratios(self):
+        cards = [self.card("0.10.0", 10.0, 5, 4, 2.0), self.card("0.7.0", 9.0, 5, 1, 1.0),
+                 self.card("0.9.0", 6.0, 3, 0, 0.0), self.card("0.8.0", 3.0, 0, 2, 1.0)]
+        out = dashboard.trends(cards)
+        self.assertEqual([r["version"] for r in out], ["0.9.0", "0.10.0"])  # numeric order; 0.7 and no-call 0.8 out
+        self.assertEqual((out[0]["cost_per_pr"], out[0]["cost_per_h"]), (None, None))
+        self.assertEqual((out[1]["cost_per_pr"], out[1]["cost_per_h"], out[1]["prs"]), (2.5, 5.0, 4))
+        self.assertEqual(out[1]["tokens"]["cache_read"], 3)
+
+    def test_trends_empty(self):
+        self.assertEqual(dashboard.trends([]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

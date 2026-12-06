@@ -153,7 +153,8 @@ def first_text(m):
 
 def scan_transcripts(base):
     """{'calls': [(t, model, usd, session, branch)] sorted by t, 'stamps': sorted record times,
-        'sessions': {session: summary}}; nothing but numbers, branch names and a <=100-char title is kept."""
+        'sessions': {session: summary}}; a call's last item is its (input, output, cache read, cache write) tokens;
+        nothing but numbers, branch names and a <=100-char title is kept."""
     seen, calls, stamps, sessions = set(), [], [], {}
     for f, sub in agent_cost.transcript_files(base):
         key = pathlib.Path(f).stem if not sub else pathlib.Path(f).parent.parent.name + "/" + pathlib.Path(f).stem
@@ -204,7 +205,7 @@ def scan_transcripts(base):
                 continue
             if not cost or not t:
                 continue
-            calls.append((t, m["model"], cost[0], key, o.get("gitBranch") or ""))
+            calls.append((t, m["model"], cost[0], key, o.get("gitBranch") or "", cost[1:]))
             s["models"][m["model"]] += cost[0]
             s["cost"] += cost[0]
         st = sorted(s["stamps"])
@@ -223,13 +224,31 @@ def window(scan, t0, t1):
     """Cost by model, calls and active hours of every session with records in (t0, t1]."""
     calls = scan["calls"]
     i, j = bisect.bisect_right(calls, (t0, "￿")), bisect.bisect_right(calls, (t1, "￿"))
-    by = collections.Counter()
+    by, tok = collections.Counter(), [0, 0, 0, 0]
     for c in calls[i:j]:
         by[c[1]] += c[2]
+        tok = [x + y for x, y in zip(tok, c[5])]
     st = scan["stamps"]
     a, b = bisect.bisect_right(st, t0), bisect.bisect_right(st, t1)
     return {"cost": round(sum(by.values()), 2), "by_model": {k: round(v, 2) for k, v in by.most_common()},
-            "calls": j - i, "active_h": round(active_seconds(st[a:b]) / 3600, 1)}
+            "calls": j - i, "active_h": round(active_seconds(st[a:b]) / 3600, 1),
+            "tokens": dict(zip(("input", "output", "cache_read", "cache_write"), tok))}
+
+
+def trends(cards, since="0.8.0"):
+    """Per-release series for the Trends panel, oldest first: releases from `since` on whose window has API calls.
+    cost per PR counts the PRs merged in the window (None when there are none), cost per active hour likewise."""
+    out = []
+    for c in sorted(cards, key=lambda c: vkey(c["version"])):
+        w = c["window"]
+        if vkey(c["version"]) < vkey(since) or not w["calls"]:
+            continue
+        prs = len(c["tasks"])
+        out.append({"version": c["version"], "date": c["date"], "cost": w["cost"], "by_model": w["by_model"],
+                    "tokens": w["tokens"], "calls": w["calls"], "prs": prs, "active_h": w["active_h"],
+                    "cost_per_pr": round(w["cost"] / prs, 2) if prs else None,
+                    "cost_per_h": round(w["cost"] / w["active_h"], 2) if w["active_h"] else None})
+    return out
 
 
 def calls_summary(calls):
@@ -569,7 +588,7 @@ class Dashboard:
                             "gh": prs is not None, "rate_known": known, "rate_new": new},
                 "no_trace_all": fallback,
                 "current": {"items": inprog, "blockers": blockers},
-                "next_release": next_release, "releases": cards,
+                "next_release": next_release, "releases": cards, "trends": trends(cards),
                 "units": units}
 
 
