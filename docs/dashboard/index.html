@@ -69,6 +69,8 @@ tr:last-child td{border-bottom:none}
 .pill.working{background:var(--accent-soft);color:var(--accent)}
 .pill.done{background:var(--good-soft);color:var(--good)}
 .pill.blocked{background:var(--bad-soft);color:var(--bad)}
+.pill.known{background:var(--panel2,rgba(128,128,128,.15));color:var(--muted,#888)}
+.banner{margin:12px 0;padding:10px 14px;border:1px solid var(--warn);border-radius:8px;background:var(--warn-soft);color:var(--warn);font-weight:600}
 .pill.stale,.pill.idle{background:var(--warn-soft);color:var(--warn)}
 .pill.unknown{background:var(--surface-2);color:var(--text-2)}
 .tag{display:inline-block;border:1px solid var(--border-2);border-radius:5px;padding:0 5px;font-size:10.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--text-3);margin-left:5px;vertical-align:1px}
@@ -121,15 +123,16 @@ h3{font-size:14px;margin:14px 0 6px;color:var(--text-2)}
 </header>
 <main class="wrap">
 <section class="hero">
-  <div class="eyebrow">Local · live</div>
+  <div class="eyebrow" id="eyebrow">Local · live</div>
   <h1>How the <span class="grad">Claude agents</span> are working on YANG-DB</h1>
   <p class="lead">Agents report their own status with <code>.github/scripts/trace.py</code>; costs and times of finished work come
     from the local Claude Code transcripts. Every number is tagged <span class="tag rep">reported</span> (written by the agent),
     <span class="tag act">actual</span> (from transcripts) or <span class="tag est">estimate</span> (ROADMAP size × $/unit from EFFICIENCY.md).</p>
-  <p class="note">Costs are API-equivalent list prices, not your bill. This page needs the local server:
-    <code>python3 .github/scripts/dashboard.py</code>, then open <code>http://127.0.0.1:8765/</code>.</p>
+  <p class="note">Costs are API-equivalent list prices, not your bill. For live data run the local server:
+    <code>python3 .github/scripts/dashboard.py</code>, then open <code>http://127.0.0.1:8765/</code>; otherwise this page shows the committed snapshot (<code>data.json</code>).</p>
   <div class="counts" id="counts"></div>
   <p class="err" id="error"></p>
+  <p class="banner" id="banner" hidden></p>
 </section>
 
 <section class="panel" id="p-agents"><h2><span class="n">A</span>Working agents now</h2>
@@ -314,17 +317,40 @@ document.addEventListener('focusout',function(){if(tipEl)tipEl.style.display='no
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.seg button');if(b){trendMode=b.dataset.mode;if(window.lastData)renderTrends(window.lastData)}});
 function showTip(t,e){tipEl=tipEl||document.getElementById('tip');if(t.dataset&&t.dataset.tip){tipEl.innerHTML=t.dataset.tip;tipEl.style.display='block';placeTip(e.clientX,e.clientY)}else tipEl.style.display='none'}
 function placeTip(x,y){var w=tipEl.offsetWidth,h=tipEl.offsetHeight,l=x+14,t=y+14;if(l+w>innerWidth-8)l=x-w-14;if(t+h>innerHeight-8)t=y-h-14;tipEl.style.left=Math.max(4,l)+'px';tipEl.style.top=Math.max(4,t)+'px'}
-function render(d){
+function lastKnown(d){
+  // snapshot mode: no working/stale claim, only what was last reported and when
+  d.agents.traces.forEach(function(t){t.last_status=t.status;t.view='last known';t.note='reported '+(t.status||'?')+' as of '+(t.as_of||t.reported_at||'?').replace('T',' ').slice(0,16)+' UTC';t.age_min=since(t.as_of||t.reported_at)});
+  d.agents.no_trace.forEach(function(s){s.writing=false;s.last_write_min=since(s.last)});
+}
+function render(d,snap){
+  if(snap)lastKnown(d);
   window.lastData=d;renderTrends(d);renderAgents(d);renderNext(d);renderCurrent(d);renderRelease(d);renderReleases(d);
-  document.getElementById('updated').textContent='data '+d.generated_at.slice(11,19)+' UTC · refresh 10 s'+(d.sources.gh?'':' · gh off');
+  var b=document.getElementById('banner');
+  if(snap){
+    var at=(d.snapshot_at||d.generated_at||'').replace('T',' ').slice(0,16)+' UTC';
+    b.textContent='Snapshot as of '+at+' \u2014 start the local server for live data';b.hidden=false;
+    document.getElementById('eyebrow').textContent='Snapshot';
+    document.getElementById('updated').textContent='snapshot '+at;
+    var c={};d.agents.traces.forEach(function(t){c[t.last_status]=(c[t.last_status]||0)+1});
+    document.getElementById('counts').innerHTML=['working','blocked','done'].map(function(k){return '<div class="count"><b>'+(c[k]||0)+'</b><span>last known '+esc(k)+'</span></div>'}).join('');
+  }else{
+    b.hidden=true;
+    document.getElementById('updated').textContent='data '+d.generated_at.slice(11,19)+' UTC · refresh 10 s'+(d.sources.gh?'':' · gh off');
+  }
   document.getElementById('error').textContent=d.sources.transcripts_found?'':'No transcripts found: costs are empty.';
+}
+var timer=null;
+function loadSnapshot(why){
+  return fetch('./data.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+    .then(function(d){if(timer){clearInterval(timer);timer=null}render(d,true)})
+    .catch(function(e){document.getElementById('error').textContent='No live data and no snapshot: the local server is not running ('+why+') and data.json could not be loaded ('+e.message+'). Run: python3 .github/scripts/dashboard.py (live) or python3 .github/scripts/dashboard.py --snapshot (writes docs/dashboard/data.json).'});
 }
 function load(){
   fetch('/api/data',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
-    .then(function(d){if(d.error)throw new Error(d.error);render(d)})
-    .catch(function(e){document.getElementById('error').textContent='Cannot reach the local server ('+e.message+'). Run: python3 .github/scripts/dashboard.py'});
+    .then(function(d){if(d.error)throw new Error(d.error);render(d,false)})
+    .catch(function(e){return loadSnapshot(e.message)});
 }
-load();setInterval(load,POLL_MS);
+load();timer=setInterval(load,POLL_MS);
 </script>
 </body>
 </html>

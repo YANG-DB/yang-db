@@ -3,12 +3,13 @@
 
     python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
 """
-import argparse, json, os, pathlib, sys, tempfile, unittest
+import argparse, datetime, json, os, pathlib, sys, tempfile, unittest
 from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard  # noqa: E402
+import check_snapshot  # noqa: E402
 
 trace = dashboard.trace  # loaded by path: the standard library also has a module named trace
 
@@ -143,6 +144,80 @@ class TrendsTest(unittest.TestCase):
 
     def test_trends_empty(self):
         self.assertEqual(dashboard.trends([]), [])
+
+
+class SnapshotTest(unittest.TestCase):
+    def data(self, root):
+        return {"generated_at": "2026-12-06T10:00:00Z", "releases": [],
+                "sources": {"traces": f"{root}/.claude/traces", "transcripts_found": True},
+                "agents": {"traces": [{"agent": "a", "reported_at": "2026-12-06T09:00:00Z", "view": "working",
+                                       "task": f"edit {root}/docs/x.md for /Users/jdoe/proj by jdoe@example.com"}],
+                           "no_trace": []}}
+
+    def test_snapshot_flags_and_scrubs(self):
+        now = 1796551200
+        out = dashboard.snapshot(self.data("/Volumes/X/yang"), now, "/Volumes/X/yang", home="/Users/jdoe", user="jdoe",
+                                 merged=["292", "290"])
+        self.assertIs(out["snapshot"], True)
+        self.assertEqual(out["snapshot_at"], dashboard.iso(now))
+        self.assertEqual(out["merged_prs"], [290, 292])
+        self.assertEqual(out["agents"]["traces"][0]["as_of"], "2026-12-06T09:00:00Z")
+        self.assertEqual(out["sources"]["traces"], ".claude/traces")
+        text = json.dumps(out)
+        for bad in ("/Volumes", "/Users", "jdoe", "example.com"):
+            self.assertNotIn(bad, text)
+        self.assertIn("edit docs/x.md", text)
+
+    def test_write_snapshot_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            dash = mock.Mock(root=pathlib.Path(d))
+            dash.data.return_value = self.data(d)
+            out = pathlib.Path(d) / "docs" / "dashboard" / "data.json"
+            with mock.patch.object(dashboard, "merges", return_value=[{"pr": "5"}]):
+                dashboard.write_snapshot(dash, out, now=1796551200)
+            got = json.loads(out.read_text())
+            self.assertTrue(got["snapshot"])
+            self.assertEqual(got["merged_prs"], [5])
+            self.assertNotIn(d, out.read_text())
+
+
+class CheckSnapshotTest(unittest.TestCase):
+    NOW = datetime.datetime(2026, 12, 6, 12, 0, tzinfo=datetime.timezone.utc)
+
+    def write(self, d, at, prs=("292",), merged=()):
+        p = pathlib.Path(d) / "data.json"
+        p.write_text(json.dumps({"snapshot_at": at, "merged_prs": list(merged),
+                                 "releases": [{"tasks": [{"pr": x} for x in prs]}]}))
+        return p
+
+    def test_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(len(check_snapshot.check(pathlib.Path(d) / "none.json", self.NOW, 292)), 1)
+
+    def test_ok(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(check_snapshot.check(self.write(d, "2026-12-06T11:00:00Z"), self.NOW, 292), [])
+
+    def test_merged_prs_field_counts(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(check_snapshot.check(self.write(d, "2026-12-06T11:00:00Z", (), [291, 292]), self.NOW, 292), [])
+
+    def test_old(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = check_snapshot.check(self.write(d, "2026-11-20T11:00:00Z"), self.NOW, 292)
+            self.assertEqual(len(w), 1)
+            self.assertIn("days old", w[0])
+
+    def test_latest_pr_not_listed(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = check_snapshot.check(self.write(d, "2026-12-06T11:00:00Z"), self.NOW, 293)
+            self.assertIn("#293", w[0])
+
+    def test_corrupt(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "data.json"
+            p.write_text("{nope")
+            self.assertEqual(len(check_snapshot.check(p, self.NOW, None)), 1)
 
 
 if __name__ == "__main__":

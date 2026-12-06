@@ -610,6 +610,53 @@ def with_traces(snap, traces):
     return out
 
 
+# ---------------------------------------------------------------- snapshot
+
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+ABS_PATH = re.compile(r"(?<![\w.])/(?:Users|home|Volumes|private|tmp|var)/[^\s\"',;)\]]*")
+
+
+def scrub(obj, root, home, user):
+    """A copy of obj with no absolute local paths, user names or e-mail addresses (paths become repo-relative)."""
+    if isinstance(obj, dict):
+        return {k: scrub(v, root, home, user) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [scrub(v, root, home, user) for v in obj]
+    if not isinstance(obj, str):
+        return obj
+    for base in sorted({str(root), str(pathlib.Path(root).resolve())}, key=len, reverse=True):
+        obj = obj.replace(base + "/", "").replace(base, ".")
+    obj = obj.replace(home + "/", "~/").replace(home, "~")
+    obj = EMAIL.sub("<email>", obj)
+    obj = ABS_PATH.sub("<path>", obj)
+    if user and len(user) > 2:
+        obj = re.sub(r"(?<![\w])" + re.escape(user) + r"(?![\w])", "<user>", obj, flags=re.I)
+    return obj
+
+
+def snapshot(data, now, root, home=None, user=None, merged=()):
+    """The /api/data payload as a static snapshot: flagged, timestamped, agents marked as_of, local details removed."""
+    out = dict(data)
+    out["snapshot"] = True
+    out["snapshot_at"] = iso(now)
+    out["merged_prs"] = sorted({int(p) for p in merged})
+    out["sources"] = dict(out["sources"], traces=".claude/traces")
+    agents = dict(out["agents"])
+    agents["traces"] = [dict(t, as_of=t.get("reported_at")) for t in agents["traces"]]
+    out["agents"] = agents
+    return scrub(out, root, home or str(pathlib.Path.home()), user or os.environ.get("USER") or
+                 pathlib.Path.home().name)
+
+
+def write_snapshot(dash, out_path, now=None):
+    now = time.time() if now is None else now
+    snap = snapshot(dash.data(), now, dash.root, merged=[m["pr"] for m in merges(dash.root)])
+    out = pathlib.Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(snap, indent=1, sort_keys=False) + "\n")
+    return snap
+
+
 # ---------------------------------------------------------------- server
 
 def make_handler(dash, port):
@@ -650,11 +697,18 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--dir", help="transcripts folder (default: derived from this checkout)")
     ap.add_argument("--traces", help="traces folder (default: <main checkout>/.claude/traces)")
+    ap.add_argument("--snapshot", action="store_true", help="write the /api/data payload to a JSON file and exit")
+    ap.add_argument("--out", default=None, help="snapshot file (default: <repo>/docs/dashboard/data.json)")
     a = ap.parse_args()
     os.chdir(HERE)
     root = pathlib.Path(run(["git", "rev-parse", "--show-toplevel"]).strip())
     dash = Dashboard(root, pathlib.Path(a.dir) if a.dir else agent_cost.transcripts_dir(),
                      a.traces or trace.traces_dir())
+    if a.snapshot:
+        out = a.out or root / "docs" / "dashboard" / "data.json"
+        write_snapshot(dash, out)
+        print(f"dashboard: snapshot written to {out}")
+        return
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(dash, a.port))
     srv.daemon_threads = True
     print(f"dashboard: http://127.0.0.1:{a.port}/  (Ctrl-C to stop)")

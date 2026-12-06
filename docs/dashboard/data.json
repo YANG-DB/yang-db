@@ -1,0 +1,2581 @@
+{
+ "generated_at": "2026-12-06T21:22:31Z",
+ "cache_s": 30,
+ "stale_min": 10,
+ "sources": {
+  "traces": ".claude/traces",
+  "transcripts_found": true,
+  "gh": true,
+  "rate_known": 5.5,
+  "rate_new": 10.0
+ },
+ "current": {
+  "items": [
+   {
+    "id": "F22",
+    "title": "Materialized query results",
+    "done": 6,
+    "total": 8,
+    "pending": [
+     "F22.4 Query saved results as a graph: describe the projection index with an F21 mapping (entities nested by type, relationships nested with\u2026",
+     "F22.5 Known gaps: (small)"
+    ],
+    "in_next_release": false,
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": null,
+    "actual": null
+   },
+   {
+    "id": "F34",
+    "title": "Search inside graph queries",
+    "done": 9,
+    "total": 10,
+    "pending": [
+     "F34.4b Scoring beyond one node: order rows of a multi-hop pattern by the score of one of its nodes, general ORDER BY / SKIP, RETURN search.\u2026"
+    ],
+    "in_next_release": false,
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null,
+    "actual": {
+     "cost": 12.53,
+     "by_model": {
+      "claude-sonnet-5-5": 7.46,
+      "claude-opus-5-5": 5.08
+     },
+     "active_min": 73
+    }
+   },
+   {
+    "id": "F4",
+    "title": "Gremlin front-end",
+    "done": 1,
+    "total": 10,
+    "pending": [
+     "F4.1 extensions/gremlin skeleton: language gremlin, the generic /fuse/query/gremlin[/run] routes, syntax and unsupported-step errors with p\u2026",
+     "F4.2 Tier A translator: V/hasLabel/has with P and TextP predicates, out/in/both, edge steps, as/select/values/valueMap, path/count/limit/de\u2026",
+     "F4.3 gremlin cursor: results shaped as values, elements, maps, paths or counts (small\u2013medium)",
+     "F4.4 Tests and docs: ASG equal to the Cypher translator's; Dragons Gremlin queries in e2e with the same rows as Cypher; tutorial page, play\u2026",
+     "F4.5 Tier B: where/not/and/or, match(), order, project, range/skip (medium)",
+     "F4.6 gremlin-gateway: 3.x WebSocket eval and HTTP /gremlin, GraphBinary 1 and GraphSON 2/3; the console, notebooks and client.submit verifi\u2026",
+     "F4.7 Bytecode op, for code-built traversals from 3.x drivers (medium)",
+     "F4.8 TinkerPop 4 HTTP protocol, once 4.0 is GA (small\u2013medium)",
+     "F4.9 AWS Graph Explorer: recognise its fixed schema, search and expansion queries and answer them from the ontology and pattern queries, as\u2026"
+    ],
+    "in_next_release": false,
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 5,
+     "usd": 27.5,
+     "rate": 5.5,
+     "size": "medium\u2013large"
+    },
+    "actual": {
+     "cost": 4.36,
+     "by_model": {
+      "claude-opus-5-5": 4.36
+     },
+     "active_min": 13
+    }
+   }
+  ],
+  "blockers": {
+   "known_issues": [
+    {
+     "id": "L5",
+     "title": "A large CSV load fails as a whole: the loader sends the entire file as one bulk request"
+    },
+    {
+     "id": "Q18",
+     "title": "/fuse/query/v1/validate validates before rewriting, unlike /run"
+    },
+    {
+     "id": "Q36",
+     "title": "Smaller result-shape bugs found while designing 7.11"
+    },
+    {
+     "id": "Q26",
+     "title": "A Gremlin-level count of a hop ignores the vertices it starts from"
+    },
+    {
+     "id": "Q21",
+     "title": "0.11: queries that return few rows take 7\u201350 ms longer than on 0.10"
+    },
+    {
+     "id": "Q20",
+     "title": "V1: a cycle crashes instead of being reported"
+    },
+    {
+     "id": "Q19",
+     "title": "V1: RelUntyped with no vTypes drops the relation"
+    }
+   ],
+   "failing_prs": [],
+   "agents": []
+  }
+ },
+ "next_release": {
+  "version": "0.15.0",
+  "theme": "Paths",
+  "items_text": "F2 (variable-length paths, shortestPath()), F3 (per-query profiling, ?profile=true), F36.1\u2013F36.2 (Cypher compatibility table, first published numbers)",
+  "ids": [
+   "F2",
+   "F3",
+   "F36.1",
+   "F36.2"
+  ],
+  "items": [
+   {
+    "id": "F2",
+    "found": true,
+    "title": "Variable-length paths and shortest path",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 8,
+     "usd": 44.0,
+     "rate": 5.5,
+     "size": "large"
+    }
+   },
+   {
+    "id": "F3",
+    "found": true,
+    "title": "Query profiling",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F36.1",
+    "found": true,
+    "title": "Inventory: list every clause, expression, operator, function and pattern form of openCypher 9 (MATCH, OPTIONAL MATCH, WHERE, RETURN, WITH, \u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F36.2",
+    "found": true,
+    "title": "Measure instead of assert: run the openCypher TCK feature files (Gherkin, read-only subset) against the Docker e2e stack with a small runne\u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   }
+  ],
+  "done": 0,
+  "total": 4
+ },
+ "releases": [
+  {
+   "version": "0.14.0",
+   "date": "2026-12-04T23:22:40Z",
+   "from": "2026-12-02T02:55:23Z",
+   "items": [
+    "Branch release/0.14.x from main; poms at 0.14.0; notes in docs/releases/v0.14.0.md; the Release workflow attaches the distribution and publishes ghcr.io/yang-db/yang.db:0.14.0 and latest. OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.13 apart from the Cypher changes. Headline: 7.11 / Q15 (RETURN returns what it lists; RETURN keeps the old output), Q34 / Q35 (refused clauses), 7.13 (one row\u2026",
+    "After the release: main is 0.15.0-SNAPSHOT; the site, the compatibility page, PROJECT.md and the AWS guide point at 0.14.0; the release timeline lists 0.14.0 as latest."
+   ],
+   "window": {
+    "cost": 62.41,
+    "by_model": {
+     "claude-opus-5-5": 43.05,
+     "claude-sonnet-5-5": 19.35,
+     "claude-haiku-5-5": 0.01
+    },
+    "calls": 1305,
+    "active_h": 5.6,
+    "tokens": {
+     "input": 2858,
+     "output": 908305,
+     "cache_read": 173860286,
+     "cache_write": 4699205
+    }
+   },
+   "tasks": [
+    {
+     "pr": "291",
+     "title": "ROADMAP: F36 Cypher compatibility table",
+     "branch": "docs/f36-cypher-compat",
+     "actual": {
+      "cost": 0.03,
+      "by_model": {
+       "claude-sonnet-5-5": 0.03
+      },
+      "active_min": 0
+     },
+     "source": "calls on branch docs/f36-cypher-compat",
+     "trace": null
+    },
+    {
+     "pr": "290",
+     "title": "Q37: an undirected relationship between two nodes of one type no longer binds both ends to the same node",
+     "branch": "fix/q37-pattern-bindings",
+     "actual": {
+      "cost": 5.61,
+      "by_model": {
+       "claude-opus-5-5": 5.16,
+       "claude-sonnet-5-5": 0.45
+      },
+      "active_min": 16
+     },
+     "source": "calls on branch fix/q37-pattern-bindings",
+     "trace": null
+    },
+    {
+     "pr": "289",
+     "title": "7.13: one row per distinct match on every cursor",
+     "branch": "feat/713-distinct-matches",
+     "actual": {
+      "cost": 7.14,
+      "by_model": {
+       "claude-opus-5-5": 5.63,
+       "claude-sonnet-5-5": 1.51
+      },
+      "active_min": 36
+     },
+     "source": "calls on branch feat/713-distinct-matches",
+     "trace": null
+    },
+    {
+     "pr": "288",
+     "title": "7.11d: Cypher RETURN docs and 0.14.0 release warning",
+     "branch": "docs/711d-return-docs",
+     "actual": {
+      "cost": 2.45,
+      "by_model": {
+       "claude-opus-5-5": 2.11,
+       "claude-sonnet-5-5": 0.34
+      },
+      "active_min": 6
+     },
+     "source": "calls on branch docs/711d-return-docs",
+     "trace": null
+    },
+    {
+     "pr": "287",
+     "title": "CI survives Maven Central refusing the runner (OQ2)",
+     "branch": "ci/maven-download-resilience",
+     "actual": {
+      "cost": 0.41,
+      "by_model": {
+       "claude-opus-5-5": 0.27,
+       "claude-sonnet-5-5": 0.14
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch ci/maven-download-resilience",
+     "trace": null
+    },
+    {
+     "pr": "286",
+     "title": "Open questions: one list of decisions still to make (OQ1 duplicate matches, OQ2 CI downloads)",
+     "branch": "docs/open-questions",
+     "actual": {
+      "cost": 3.37,
+      "by_model": {
+       "claude-sonnet-5-5": 3.2,
+       "claude-opus-5-5": 0.16
+      },
+      "active_min": 15
+     },
+     "source": "calls on branch docs/open-questions",
+     "trace": null
+    },
+    {
+     "pr": "285",
+     "title": "7.11b: Cypher RETURN returns and fetches only what it lists (Q15)",
+     "branch": "feat/q15-711b-return-rows",
+     "actual": {
+      "cost": 0.55,
+      "by_model": {
+       "claude-opus-5-5": 0.45,
+       "claude-sonnet-5-5": 0.1
+      },
+      "active_min": 9
+     },
+     "source": "calls on branch feat/q15-711b-return-rows",
+     "trace": null
+    },
+    {
+     "pr": "284",
+     "title": "F34.4 / F17: top full-text matches by relevance (ORDER BY search.score(n) DESC LIMIT k)",
+     "branch": "feat/f34-4-score-top-matches",
+     "actual": {
+      "cost": 6.12,
+      "by_model": {
+       "claude-sonnet-5-5": 5.2,
+       "claude-opus-5-5": 0.93
+      },
+      "active_min": 39
+     },
+     "source": "calls on branch feat/f34-4-score-top-matches",
+     "trace": null
+    },
+    {
+     "pr": "282",
+     "title": "7.11a: Cypher RETURN spec on the ASG; refuse what it can't run (Q34, Q35)",
+     "branch": "feat/q15-711a-return-spec",
+     "actual": {
+      "cost": 1.89,
+      "by_model": {
+       "claude-opus-5-5": 0.98,
+       "claude-sonnet-5-5": 0.92
+      },
+      "active_min": 13
+     },
+     "source": "calls on branch feat/q15-711a-return-spec",
+     "trace": null
+    },
+    {
+     "pr": "283",
+     "title": "CLAUDE.md: terse replies to cut token use",
+     "branch": "docs/terse-replies",
+     "actual": {
+      "cost": 0.75,
+      "by_model": {
+       "claude-opus-5-5": 0.56,
+       "claude-sonnet-5-5": 0.2
+      },
+      "active_min": 2
+     },
+     "source": "calls on branch docs/terse-replies",
+     "trace": null
+    },
+    {
+     "pr": "281",
+     "title": "Design (agreed): Cypher RETURN returns only what's listed (7.11 / Q15); Q34\u2013Q36",
+     "branch": "docs/q15-return-design",
+     "actual": {
+      "cost": 1.58,
+      "by_model": {
+       "claude-opus-5-5": 1.58
+      },
+      "active_min": 9
+     },
+     "source": "calls on branch docs/q15-return-design",
+     "trace": null
+    },
+    {
+     "pr": "279",
+     "title": "F22.3 Progress: projection progress endpoint and opt-in async save",
+     "branch": "feat/f22-3-projection-progress",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "278",
+     "title": "Release plan: 0.18.0 GraphRAG on OpenSearch",
+     "branch": "docs/release-plan-0.18",
+     "actual": {
+      "cost": 1.59,
+      "by_model": {
+       "claude-opus-5-5": 1.59
+      },
+      "active_min": 3
+     },
+     "source": "calls on branch docs/release-plan-0.18",
+     "trace": null
+    },
+    {
+     "pr": "280",
+     "title": "F34.3: search inside graph queries tutorial, Dragons and Traces search",
+     "branch": "docs/f34-3-search-tutorial",
+     "actual": {
+      "cost": 5.32,
+      "by_model": {
+       "claude-opus-5-5": 3.19,
+       "claude-sonnet-5-5": 2.13
+      },
+      "active_min": 33
+     },
+     "source": "calls on branch docs/f34-3-search-tutorial",
+     "trace": null
+    },
+    {
+     "pr": "277",
+     "title": "Agent efficiency playbook: estimate every task first, pick the model by the work",
+     "branch": "docs/agent-efficiency-playbook",
+     "actual": {
+      "cost": 1.45,
+      "by_model": {
+       "claude-opus-5-5": 1.45
+      },
+      "active_min": 4
+     },
+     "source": "calls on branch docs/agent-efficiency-playbook",
+     "trace": null
+    },
+    {
+     "pr": "275",
+     "title": "Groovy and test libraries out of the engine jar",
+     "branch": "chore/unipop-drop-groovy",
+     "actual": {
+      "cost": 3.66,
+      "by_model": {
+       "claude-opus-5-5": 3.66,
+       "claude-haiku-5-5": 0.0
+      },
+      "active_min": 44
+     },
+     "source": "calls on branch chore/unipop-drop-groovy",
+     "trace": null
+    },
+    {
+     "pr": "276",
+     "title": "S4 plan and landscape; F35 durable queries and cursors (design)",
+     "branch": "docs/s4-ldbc-scale-plan",
+     "actual": {
+      "cost": 9.4,
+      "by_model": {
+       "claude-opus-5-5": 9.39,
+       "claude-haiku-5-5": 0.01
+      },
+      "active_min": 60
+     },
+     "source": "calls on branch docs/s4-ldbc-scale-plan",
+     "trace": null
+    },
+    {
+     "pr": "274",
+     "title": "Release plan: target releases 0.14\u20130.17, and showcase datasets S3\u2013S6",
+     "branch": "docs/release-plan",
+     "actual": {
+      "cost": 1.13,
+      "by_model": {
+       "claude-opus-5-5": 1.13
+      },
+      "active_min": 6
+     },
+     "source": "calls on branch docs/release-plan",
+     "trace": null
+    },
+    {
+     "pr": "273",
+     "title": "Site: release timeline page",
+     "branch": "docs/release-timeline",
+     "actual": {
+      "cost": 2.01,
+      "by_model": {
+       "claude-opus-5-5": 2.01
+      },
+      "active_min": 17
+     },
+     "source": "calls on branch docs/release-timeline",
+     "trace": null
+    },
+    {
+     "pr": "272",
+     "title": "After 0.13.0: main to 0.14.0-SNAPSHOT; site, compatibility page and guides point at 0.13.0",
+     "branch": "post-release-0.13.0",
+     "actual": {
+      "cost": 2.52,
+      "by_model": {
+       "claude-opus-5-5": 2.52
+      },
+      "active_min": 23
+     },
+     "source": "calls on branch post-release-0.13.0",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.13.0",
+   "date": "2026-12-02T02:55:23Z",
+   "from": "2026-12-01T17:11:45Z",
+   "items": [
+    "Branch release/0.13.x from main; poms at 0.13.0; notes in docs/releases/v0.13.0.md; the Release workflow attaches the distribution and publishes ghcr.io/yang-db/yang.db:0.13.0 and latest. OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.12. Headline: F34.2 (full-text search in Cypher) and Q33 (NOT), F34.1 (text filters, Q27\u2013Q30, Q32), F22.3 (saved results per ontology; list, delete, expire), \u2026",
+    "After the release: main is 0.14.0-SNAPSHOT; the site, the compatibility page, PROJECT.md and the AWS guide point at 0.13.0; the search example page runs its full-text cases in Cypher.",
+    "A release timeline page on the site (docs/timeline.html): every release since 0.8.0 with what it added, each feature linked to its docs and example page; linked from the home page next to the compatibility page."
+   ],
+   "window": {
+    "cost": 63.38,
+    "by_model": {
+     "claude-opus-5-5": 63.38
+    },
+    "calls": 805,
+    "active_h": 3.2,
+    "tokens": {
+     "input": 1680,
+     "output": 571642,
+     "cache_read": 194195917,
+     "cache_write": 1638181
+    }
+   },
+   "tasks": [
+    {
+     "pr": "270",
+     "title": "A13: the visualize endpoints draw SVGs again on Java 21",
+     "branch": "fix/svg-rendering-graphviz",
+     "actual": {
+      "cost": 5.45,
+      "by_model": {
+       "claude-opus-5-5": 5.45
+      },
+      "active_min": 23
+     },
+     "source": "calls on branch fix/svg-rendering-graphviz",
+     "trace": null
+    },
+    {
+     "pr": "269",
+     "title": "F34.2: full-text search predicates in Cypher (search.match, match_phrase, query_string, fuzzy)",
+     "branch": "feat/f34.2-search-predicates",
+     "actual": {
+      "cost": 3.83,
+      "by_model": {
+       "claude-opus-5-5": 3.83
+      },
+      "active_min": 16
+     },
+     "source": "calls on branch feat/f34.2-search-predicates",
+     "trace": null
+    },
+    {
+     "pr": "268",
+     "title": "Q33: NOT in Cypher works; conditions Cypher can't express are errors (F34.2a)",
+     "branch": "fix/q33-cypher-not",
+     "actual": {
+      "cost": 3.43,
+      "by_model": {
+       "claude-opus-5-5": 3.43
+      },
+      "active_min": 8
+     },
+     "source": "calls on branch fix/q33-cypher-not",
+     "trace": null
+    },
+    {
+     "pr": "257",
+     "title": "Site: mapping assistant and traces first, a shorter main page",
+     "branch": "docs/site-declutter",
+     "actual": {
+      "cost": 3.87,
+      "by_model": {
+       "claude-opus-5-5": 3.87
+      },
+      "active_min": 15
+     },
+     "source": "session linked to this PR only",
+     "trace": null
+    },
+    {
+     "pr": "267",
+     "title": "Search + graph example page: 17 use cases of text search inside graph patterns",
+     "branch": "docs/f34.3-search-examples",
+     "actual": {
+      "cost": 4.49,
+      "by_model": {
+       "claude-opus-5-5": 4.49
+      },
+      "active_min": 19
+     },
+     "source": "calls on branch docs/f34.3-search-examples",
+     "trace": null
+    },
+    {
+     "pr": "266",
+     "title": "F34.2 design note: full-text search predicates in Cypher; Q33",
+     "branch": "docs/f34.2-design-note",
+     "actual": {
+      "cost": 2.33,
+      "by_model": {
+       "claude-opus-5-5": 2.33
+      },
+      "active_min": 10
+     },
+     "source": "calls on branch docs/f34.2-design-note",
+     "trace": null
+    },
+    {
+     "pr": "265",
+     "title": "Q32: filters on a hop's target, moved onto the relationship, match again",
+     "branch": "fix/q32-redundant-fields",
+     "actual": {
+      "cost": 7.65,
+      "by_model": {
+       "claude-opus-5-5": 7.65
+      },
+      "active_min": 16
+     },
+     "source": "calls on branch fix/q32-redundant-fields",
+     "trace": null
+    },
+    {
+     "pr": "264",
+     "title": "F22.3: list, delete and expire saved results through the API",
+     "branch": "feat/f22.3-saved-results-api",
+     "actual": {
+      "cost": 5.16,
+      "by_model": {
+       "claude-opus-5-5": 5.16
+      },
+      "active_min": 18
+     },
+     "source": "calls on branch feat/f22.3-saved-results-api",
+     "trace": null
+    },
+    {
+     "pr": "263",
+     "title": "F22.3: saved results in an index per ontology",
+     "branch": "feat/f22.3-projection-per-ontology",
+     "actual": {
+      "cost": 8.0,
+      "by_model": {
+       "claude-opus-5-5": 8.0
+      },
+      "active_min": 36
+     },
+     "source": "calls on branch feat/f22.3-projection-per-ontology",
+     "trace": null
+    },
+    {
+     "pr": "262",
+     "title": "F34.1: text operators work (Q27\u2013Q30); Q32 found",
+     "branch": "fix/f34.1-text-operators",
+     "actual": {
+      "cost": 4.34,
+      "by_model": {
+       "claude-opus-5-5": 4.34
+      },
+      "active_min": 11
+     },
+     "source": "calls on branch fix/f34.1-text-operators",
+     "trace": null
+    },
+    {
+     "pr": "261",
+     "title": "Text filters: e2e coverage, known issues Q27\u2013Q31, docs that match reality",
+     "branch": "e2e/text-filters",
+     "actual": {
+      "cost": 1.88,
+      "by_model": {
+       "claude-opus-5-5": 1.88
+      },
+      "active_min": 12
+     },
+     "source": "calls on branch e2e/text-filters",
+     "trace": null
+    },
+    {
+     "pr": "260",
+     "title": "Mapping assistant: one relationship type for every source of a link field",
+     "branch": "feat/mapping-one-hasservice",
+     "actual": {
+      "cost": 3.41,
+      "by_model": {
+       "claude-opus-5-5": 3.41
+      },
+      "active_min": 27
+     },
+     "source": "calls on branch feat/mapping-one-hasservice",
+     "trace": null
+    },
+    {
+     "pr": "259",
+     "title": "Q25: follow a relationship type from several source types through every pair",
+     "branch": "fix/q25-multi-pair-field",
+     "actual": {
+      "cost": 5.55,
+      "by_model": {
+       "claude-opus-5-5": 5.55
+      },
+      "active_min": 20
+     },
+     "source": "calls on branch fix/q25-multi-pair-field",
+     "trace": null
+    },
+    {
+     "pr": "255",
+     "title": "ROADMAP: tick F20, delivered by F32",
+     "branch": "docs/roadmap-f20-done",
+     "actual": {
+      "cost": 0.44,
+      "by_model": {
+       "claude-opus-5-5": 0.44
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch docs/roadmap-f20-done",
+     "trace": null
+    },
+    {
+     "pr": "258",
+     "title": "After 0.12.0: main to 0.13.0-SNAPSHOT; site, compatibility page and guides point at 0.12.0",
+     "branch": "post-release-0.12.0",
+     "actual": {
+      "cost": 2.17,
+      "by_model": {
+       "claude-opus-5-5": 2.17
+      },
+      "active_min": 17
+     },
+     "source": "calls on branch post-release-0.12.0",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.12.0",
+   "date": "2026-12-01T17:11:45Z",
+   "from": "2026-11-29T21:07:22Z",
+   "items": [
+    "Branch release/0.12.x from main; poms at 0.12.0; notes in docs/releases/v0.12.0.md; the Release workflow attaches the distribution and publishes ghcr.io/yang-db/yang.db:0.12.0 and latest. OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.11. Headline: F21 (existing indices as a graph), F32 (the mapping assistant), F22.1\u2013F22.2 on 3.x, several ontologies per engine; fixes Q22, Q23, Q24, A12.",
+    "After the release: main is 0.13.0-SNAPSHOT; the site, the compatibility page, PROJECT.md and the AWS guide point at 0.12.0.",
+    "Fixed for 0.13.0: A13, the SVG visualize endpoints, broken since Java 21 (0.11): the Docker image installs Graphviz, and without it they answer 503 instead of a 500 and then empty bodies."
+   ],
+   "window": {
+    "cost": 201.0,
+    "by_model": {
+     "claude-opus-5-5": 200.98,
+     "claude-haiku-5-5": 0.02
+    },
+    "calls": 1479,
+    "active_h": 8.4,
+    "tokens": {
+     "input": 3188,
+     "output": 1463655,
+     "cache_read": 571737090,
+     "cache_write": 7300402
+    }
+   },
+   "tasks": [
+    {
+     "pr": "254",
+     "title": "Site: feature Map your indices in Learn",
+     "branch": "docs/learn-map-page",
+     "actual": {
+      "cost": 3.05,
+      "by_model": {
+       "claude-opus-5-5": 3.05
+      },
+      "active_min": 8
+     },
+     "source": "calls on branch docs/learn-map-page",
+     "trace": null
+    },
+    {
+     "pr": "253",
+     "title": "F32.4-F32.6: CLI, Map your indices page, guide and golden tests (F32 done)",
+     "branch": "feat/f32.4-cli-page",
+     "actual": {
+      "cost": 15.43,
+      "by_model": {
+       "claude-opus-5-5": 15.43
+      },
+      "active_min": 63
+     },
+     "source": "calls on branch feat/f32.4-cli-page",
+     "trace": null
+    },
+    {
+     "pr": "251",
+     "title": "F32.3: recommendations in the validate report",
+     "branch": "feat/f32.3-recommend",
+     "actual": {
+      "cost": 5.49,
+      "by_model": {
+       "claude-opus-5-5": 5.49
+      },
+      "active_min": 15
+     },
+     "source": "calls on branch feat/f32.3-recommend",
+     "trace": null
+    },
+    {
+     "pr": "250",
+     "title": "F32.2: validate and register, with seven built-in checks",
+     "branch": "feat/f32.2-validate",
+     "actual": {
+      "cost": 5.84,
+      "by_model": {
+       "claude-opus-5-5": 5.84
+      },
+      "active_min": 12
+     },
+     "source": "calls on branch feat/f32.2-validate",
+     "trace": null
+    },
+    {
+     "pr": "249",
+     "title": "F32.1: the mapping assistant, an extension with a plugin interface of its own",
+     "branch": "feat/f32.1-mapping-assistant",
+     "actual": {
+      "cost": 10.89,
+      "by_model": {
+       "claude-opus-5-5": 10.89
+      },
+      "active_min": 26
+     },
+     "source": "calls on branch feat/f32.1-mapping-assistant",
+     "trace": null
+    },
+    {
+     "pr": "248",
+     "title": "F32.0 spike: mapping assistant rules recover Dragons, flights and OTel from the indices",
+     "branch": "feat/f32-mapping-assistant",
+     "actual": {
+      "cost": 3.95,
+      "by_model": {
+       "claude-opus-5-5": 3.95
+      },
+      "active_min": 10
+     },
+     "source": "calls on branch feat/f32-mapping-assistant",
+     "trace": null
+    },
+    {
+     "pr": "247",
+     "title": "F21.5 done: the Flights example page in place; F21 complete",
+     "branch": "feat/f21.5-flights-page",
+     "actual": {
+      "cost": 3.31,
+      "by_model": {
+       "claude-opus-5-5": 3.31
+      },
+      "active_min": 11
+     },
+     "source": "calls on branch feat/f21.5-flights-page",
+     "trace": null
+    },
+    {
+     "pr": "246",
+     "title": "F21.5: flights in place return the same rows as the reshaped copy",
+     "branch": "feat/f21.5-flights-in-place",
+     "actual": {
+      "cost": 3.81,
+      "by_model": {
+       "claude-opus-5-5": 3.81
+      },
+      "active_min": 11
+     },
+     "source": "calls on branch feat/f21.5-flights-in-place",
+     "trace": null
+    },
+    {
+     "pr": "245",
+     "title": "Roadmap: catch-up after F21 and Q24; F32 mapping assistant",
+     "branch": "docs/roadmap-f32",
+     "actual": {
+      "cost": 0.97,
+      "by_model": {
+       "claude-opus-5-5": 0.97
+      },
+      "active_min": 2
+     },
+     "source": "calls on branch docs/roadmap-f32",
+     "trace": null
+    },
+    {
+     "pr": "244",
+     "title": "Fix Q24: a pattern may come back to an entity it already matched",
+     "branch": "fix/q24-derived-hops",
+     "actual": {
+      "cost": 10.26,
+      "by_model": {
+       "claude-opus-5-5": 10.26
+      },
+      "active_min": 35
+     },
+     "source": "calls on branch fix/q24-derived-hops",
+     "trace": null
+    },
+    {
+     "pr": "243",
+     "title": "Traces example page: OpenTelemetry spans as a graph, queried in place",
+     "branch": "docs/otel-example-page",
+     "actual": {
+      "cost": 8.62,
+      "by_model": {
+       "claude-opus-5-5": 8.62
+      },
+      "active_min": 29
+     },
+     "source": "calls on branch docs/otel-example-page",
+     "trace": null
+    },
+    {
+     "pr": "242",
+     "title": "S2: OpenTelemetry traces as a graph (showcase)",
+     "branch": "feat/s2-otel-traces",
+     "actual": {
+      "cost": 3.82,
+      "by_model": {
+       "claude-opus-5-5": 3.82
+      },
+      "active_min": 17
+     },
+     "source": "calls on branch feat/s2-otel-traces",
+     "trace": null
+    },
+    {
+     "pr": "241",
+     "title": "F21: renamed fields and ids from a chosen field (Event entities)",
+     "branch": "feat/f21-fields-and-ids",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "240",
+     "title": "F21.4: start a graph pattern at a derived entity (Airport, Carrier)",
+     "branch": "feat/f21-4-derived-start",
+     "actual": {
+      "cost": 4.7,
+      "by_model": {
+       "claude-opus-5-5": 4.7
+      },
+      "active_min": 17
+     },
+     "source": "calls on branch feat/f21-4-derived-start",
+     "trace": null
+    },
+    {
+     "pr": "239",
+     "title": "Docs: YANG-DB on an existing Amazon OpenSearch Service domain",
+     "branch": "docs/deploy-aws",
+     "actual": {
+      "cost": 5.99,
+      "by_model": {
+       "claude-opus-5-5": 5.99,
+       "claude-haiku-5-5": 0.0
+      },
+      "active_min": 18
+     },
+     "source": "calls on branch docs/deploy-aws",
+     "trace": null
+    },
+    {
+     "pr": "238",
+     "title": "ROADMAP: F31 staged execution through OpenSearch",
+     "branch": "docs/roadmap-f31-staged-execution",
+     "actual": {
+      "cost": 0.91,
+      "by_model": {
+       "claude-opus-5-5": 0.91
+      },
+      "active_min": 16
+     },
+     "source": "calls on branch docs/roadmap-f31-staged-execution",
+     "trace": null
+    },
+    {
+     "pr": "237",
+     "title": "ROADMAP: graph concepts worth thinking about (F23\u2013F30)",
+     "branch": "docs/roadmap-graph-concepts",
+     "actual": {
+      "cost": 0.53,
+      "by_model": {
+       "claude-opus-5-5": 0.53
+      },
+      "active_min": 12
+     },
+     "source": "calls on branch docs/roadmap-graph-concepts",
+     "trace": null
+    },
+    {
+     "pr": "236",
+     "title": "Portfolio: redesigned in the project site's style",
+     "branch": "docs/portfolio-redesign",
+     "actual": {
+      "cost": 10.09,
+      "by_model": {
+       "claude-opus-5-5": 10.07,
+       "claude-haiku-5-5": 0.01
+      },
+      "active_min": 27
+     },
+     "source": "calls on branch docs/portfolio-redesign",
+     "trace": null
+    },
+    {
+     "pr": "235",
+     "title": "Badges: coverage, CodeQL, docs site, OpenSearch/Java, Docker image, activity",
+     "branch": "docs/badges",
+     "actual": {
+      "cost": 2.14,
+      "by_model": {
+       "claude-opus-5-5": 2.14
+      },
+      "active_min": 4
+     },
+     "source": "calls on branch docs/badges",
+     "trace": null
+    },
+    {
+     "pr": "234",
+     "title": "Landing page: hero cards for the Dragons and Flights examples",
+     "branch": "docs/hero-example-links",
+     "actual": {
+      "cost": 0.85,
+      "by_model": {
+       "claude-opus-5-5": 0.85
+      },
+      "active_min": 5
+     },
+     "source": "calls on branch docs/hero-example-links",
+     "trace": null
+    },
+    {
+     "pr": "233",
+     "title": "Fix Q23 (filters on the wrong end of a hop) and A12 (errors without CORS headers)",
+     "branch": "fix/q23-a12-chain-filters-cors",
+     "actual": {
+      "cost": 8.34,
+      "by_model": {
+       "claude-opus-5-5": 8.34
+      },
+      "active_min": 25
+     },
+     "source": "calls on branch fix/q23-a12-chain-filters-cors",
+     "trace": null
+    },
+    {
+     "pr": "230",
+     "title": "F21.2-F21.3: query an existing event index as a graph (Event / Derived / Field mappings)",
+     "branch": "feat/f21-2-event-mappings",
+     "actual": {
+      "cost": 23.13,
+      "by_model": {
+       "claude-opus-5-5": 23.13
+      },
+      "active_min": 48
+     },
+     "source": "calls on branch feat/f21-2-event-mappings",
+     "trace": null
+    },
+    {
+     "pr": "232",
+     "title": "docs: fix site links that point outside docs/, and check for them in CI",
+     "branch": "docs/fix-site-links-outside-docs",
+     "actual": {
+      "cost": 0.6,
+      "by_model": {
+       "claude-opus-5-5": 0.6
+      },
+      "active_min": 2
+     },
+     "source": "calls on branch docs/fix-site-links-outside-docs",
+     "trace": null
+    },
+    {
+     "pr": "231",
+     "title": "Interactive example pages for Dragons and Flights",
+     "branch": "docs/example-tutorial-pages",
+     "actual": {
+      "cost": 3.62,
+      "by_model": {
+       "claude-opus-5-5": 3.62
+      },
+      "active_min": 12
+     },
+     "source": "calls on branch docs/example-tutorial-pages",
+     "trace": null
+    },
+    {
+     "pr": "229",
+     "title": "F21.1: more than one ontology per engine (fixes L6)",
+     "branch": "feat/f21-1-per-request-ontology",
+     "actual": {
+      "cost": 17.93,
+      "by_model": {
+       "claude-opus-5-5": 17.93
+      },
+      "active_min": 15
+     },
+     "source": "calls on branch feat/f21-1-per-request-ontology",
+     "trace": null
+    },
+    {
+     "pr": "228",
+     "title": "F21.0 spike: query the unchanged flight sample as a graph",
+     "branch": "spike/f21-0-event-indices",
+     "actual": {
+      "cost": 12.25,
+      "by_model": {
+       "claude-opus-5-5": 12.25
+      },
+      "active_min": 37
+     },
+     "source": "calls on branch spike/f21-0-event-indices",
+     "trace": null
+    },
+    {
+     "pr": "227",
+     "title": "Docs: a README for every Maven module, linked from the architecture docs",
+     "branch": "docs/module-readmes",
+     "actual": {
+      "cost": 4.61,
+      "by_model": {
+       "claude-opus-5-5": 4.61
+      },
+      "active_min": 7
+     },
+     "source": "calls on branch docs/module-readmes",
+     "trace": null
+    },
+    {
+     "pr": "226",
+     "title": "Site: releases and compatibility page; saved results and roadmap on the landing page",
+     "branch": "docs/compat-and-site",
+     "actual": {
+      "cost": 2.52,
+      "by_model": {
+       "claude-opus-5-5": 2.52
+      },
+      "active_min": 4
+     },
+     "source": "calls on branch docs/compat-and-site",
+     "trace": null
+    },
+    {
+     "pr": "225",
+     "title": "After 0.10.1: point OpenSearch 2.19 users to 0.10.1",
+     "branch": "docs/after-0.10.1",
+     "actual": {
+      "cost": 5.45,
+      "by_model": {
+       "claude-opus-5-5": 5.45
+      },
+      "active_min": 3
+     },
+     "source": "calls on branch docs/after-0.10.1",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.10.1",
+   "date": "2026-11-29T21:07:22Z",
+   "from": "2026-11-28T23:52:20Z",
+   "items": null,
+   "window": {
+    "cost": 32.43,
+    "by_model": {
+     "claude-opus-5-5": 32.43,
+     "claude-haiku-5-5": 0.0
+    },
+    "calls": 358,
+    "active_h": 1.6,
+    "tokens": {
+     "input": 774,
+     "output": 273449,
+     "cache_read": 91981918,
+     "cache_write": 1121374
+    }
+   },
+   "tasks": [
+    {
+     "pr": "223",
+     "title": "Tutorial: long-running graph queries, results saved in the engine",
+     "branch": "docs/long-running-queries",
+     "actual": {
+      "cost": 1.5,
+      "by_model": {
+       "claude-opus-5-5": 1.5
+      },
+      "active_min": 7
+     },
+     "source": "calls on branch docs/long-running-queries",
+     "trace": null
+    },
+    {
+     "pr": "221",
+     "title": "F22.2: aggregate saved query results",
+     "branch": "feat/projection-aggs",
+     "actual": {
+      "cost": 1.91,
+      "by_model": {
+       "claude-opus-5-5": 1.91
+      },
+      "active_min": 4
+     },
+     "source": "calls on branch feat/projection-aggs",
+     "trace": null
+    },
+    {
+     "pr": "220",
+     "title": "F22.1: read saved query results back, page by page",
+     "branch": "feat/projection-read",
+     "actual": {
+      "cost": 6.69,
+      "by_model": {
+       "claude-opus-5-5": 6.69
+      },
+      "active_min": 11
+     },
+     "source": "calls on branch feat/projection-read",
+     "trace": null
+    },
+    {
+     "pr": "219",
+     "title": "Plan F21 (event indices) and F22 (materialized results); flights prototype; L6",
+     "branch": "feat/flights-showcase",
+     "actual": {
+      "cost": 5.31,
+      "by_model": {
+       "claude-opus-5-5": 5.31
+      },
+      "active_min": 12
+     },
+     "source": "calls on branch feat/flights-showcase",
+     "trace": null
+    },
+    {
+     "pr": "218",
+     "title": "F4.0 spike: Gremlin parser, client requests, gateway decision",
+     "branch": "spike/f4-0-gremlin",
+     "actual": {
+      "cost": 3.26,
+      "by_model": {
+       "claude-opus-5-5": 3.26
+      },
+      "active_min": 5
+     },
+     "source": "calls on branch spike/f4-0-gremlin",
+     "trace": null
+    },
+    {
+     "pr": "217",
+     "title": "Plan F4: Gremlin front-end",
+     "branch": "docs/f4-gremlin-plan",
+     "actual": {
+      "cost": 1.1,
+      "by_model": {
+       "claude-opus-5-5": 1.1
+      },
+      "active_min": 2
+     },
+     "source": "calls on branch docs/f4-gremlin-plan",
+     "trace": null
+    },
+    {
+     "pr": "216",
+     "title": "Remove leftovers: es-plugins/, ide/.run/, root src/ and the dead checkstyle setup",
+     "branch": "chore/remove-leftovers",
+     "actual": {
+      "cost": 3.06,
+      "by_model": {
+       "claude-opus-5-5": 3.06,
+       "claude-haiku-5-5": 0.0
+      },
+      "active_min": 14
+     },
+     "source": "calls on branch chore/remove-leftovers",
+     "trace": null
+    },
+    {
+     "pr": "215",
+     "title": "0.11.0 release notes: scale-10 benchmark against 0.10.0; README shows the site URL",
+     "branch": "docs/bench-0.11",
+     "actual": {
+      "cost": 0.67,
+      "by_model": {
+       "claude-opus-5-5": 0.67
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch docs/bench-0.11",
+     "trace": null
+    },
+    {
+     "pr": "214",
+     "title": "Record the v0.11.0 release; main moves to 0.12.0-SNAPSHOT; site updated for 0.11",
+     "branch": "post-release-0.11.0",
+     "actual": {
+      "cost": 4.95,
+      "by_model": {
+       "claude-opus-5-5": 4.95
+      },
+      "active_min": 21
+     },
+     "source": "calls on branch post-release-0.11.0",
+     "trace": null
+    },
+    {
+     "pr": "213",
+     "title": "Pages: keep the landing page's coverage figure current",
+     "branch": "ci/pages-coverage",
+     "actual": {
+      "cost": 1.73,
+      "by_model": {
+       "claude-opus-5-5": 1.73
+      },
+      "active_min": 14
+     },
+     "source": "calls on branch ci/pages-coverage",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.11.0",
+   "date": "2026-11-28T23:52:20Z",
+   "from": "2026-11-28T19:09:49Z",
+   "items": null,
+   "window": {
+    "cost": 31.95,
+    "by_model": {
+     "claude-opus-5-5": 31.95
+    },
+    "calls": 324,
+    "active_h": 2.1,
+    "tokens": {
+     "input": 704,
+     "output": 261254,
+     "cache_read": 110582785,
+     "cache_write": 575292
+    }
+   },
+   "tasks": [
+    {
+     "pr": "210",
+     "title": "Phase 6.1\u20136.3: OpenSearch 3.10.1 (#209, which merged into the #208 branch)",
+     "branch": "phase6-0-jdk21",
+     "actual": {
+      "cost": 0.22,
+      "by_model": {
+       "claude-opus-5-5": 0.22
+      },
+      "active_min": 0
+     },
+     "source": "calls on branch phase6-0-jdk21",
+     "trace": null
+    },
+    {
+     "pr": "212",
+     "title": "CI: line coverage across all modules",
+     "branch": "ci/coverage",
+     "actual": {
+      "cost": 1.76,
+      "by_model": {
+       "claude-opus-5-5": 1.76
+      },
+      "active_min": 16
+     },
+     "source": "calls on branch ci/coverage",
+     "trace": null
+    },
+    {
+     "pr": "211",
+     "title": "Add a landing page for GitHub Pages",
+     "branch": "site/landing-page",
+     "actual": {
+      "cost": 4.47,
+      "by_model": {
+       "claude-opus-5-5": 4.47
+      },
+      "active_min": 24
+     },
+     "source": "calls on branch site/landing-page",
+     "trace": null
+    },
+    {
+     "pr": "209",
+     "title": "Phase 6.1\u20136.3: OpenSearch 3.10.1 and Lucene 10 (stacked on #208)",
+     "branch": "phase6-1-census",
+     "actual": {
+      "cost": 11.46,
+      "by_model": {
+       "claude-opus-5-5": 11.46
+      },
+      "active_min": 27
+     },
+     "source": "calls on branch phase6-1-census",
+     "trace": null
+    },
+    {
+     "pr": "208",
+     "title": "Phase 6.0: JDK 21 for build, tests and the engine (still OpenSearch 2.19)",
+     "branch": "phase6-0-jdk21",
+     "actual": {
+      "cost": 0.22,
+      "by_model": {
+       "claude-opus-5-5": 0.22
+      },
+      "active_min": 0
+     },
+     "source": "calls on branch phase6-0-jdk21",
+     "trace": null
+    },
+    {
+     "pr": "207",
+     "title": "Roadmap: Phase 9 future ideas from a JanusGraph comparison",
+     "branch": "docs/roadmap-future-ideas",
+     "actual": {
+      "cost": 7.52,
+      "by_model": {
+       "claude-opus-5-5": 7.52
+      },
+      "active_min": 27
+     },
+     "source": "calls on branch docs/roadmap-future-ideas",
+     "trace": null
+    },
+    {
+     "pr": "206",
+     "title": "Record the v0.10.0 release; main moves to 0.11.0-SNAPSHOT",
+     "branch": "post-release-0.10.0",
+     "actual": {
+      "cost": 1.09,
+      "by_model": {
+       "claude-opus-5-5": 1.09
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch post-release-0.10.0",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.10.0",
+   "date": "2026-11-28T19:09:49Z",
+   "from": "2026-11-25T01:47:52Z",
+   "items": null,
+   "window": {
+    "cost": 122.43,
+    "by_model": {
+     "claude-opus-5-5": 122.43
+    },
+    "calls": 920,
+    "active_h": 6.9,
+    "tokens": {
+     "input": 2006,
+     "output": 742043,
+     "cache_read": 360770412,
+     "cache_write": 4458327
+    }
+   },
+   "tasks": [
+    {
+     "pr": "205",
+     "title": "Before 0.10: quiet startup log, maintained image base, pinned plugins; fix Q16 and Q17",
+     "branch": "release-prep-0.10",
+     "actual": {
+      "cost": 16.85,
+      "by_model": {
+       "claude-opus-5-5": 16.85
+      },
+      "active_min": 22
+     },
+     "source": "calls on branch release-prep-0.10",
+     "trace": null
+    },
+    {
+     "pr": "204",
+     "title": "Phase 7.8: Point in Time per cursor, opt-in (config or per cursor); scroll stays the default",
+     "branch": "phase7.8-pit",
+     "actual": {
+      "cost": 10.46,
+      "by_model": {
+       "claude-opus-5-5": 10.46
+      },
+      "active_min": 27
+     },
+     "source": "calls on branch phase7.8-pit",
+     "trace": null
+    },
+    {
+     "pr": "203",
+     "title": "Phase 7.7: remove idle queries (fixes a memory leak, Q14); PIT becomes 7.8",
+     "branch": "phase7.7-memory",
+     "actual": {
+      "cost": 4.78,
+      "by_model": {
+       "claude-opus-5-5": 4.78
+      },
+      "active_min": 16
+     },
+     "source": "calls on branch phase7.7-memory",
+     "trace": null
+    },
+    {
+     "pr": "202",
+     "title": "Phase 7.11, first round: per-row text without String.format (\u221212% latency at scale 10)",
+     "branch": "phase7.11-profile",
+     "actual": {
+      "cost": 6.46,
+      "by_model": {
+       "claude-opus-5-5": 6.46
+      },
+      "active_min": 20
+     },
+     "source": "calls on branch phase7.11-profile",
+     "trace": null
+    },
+    {
+     "pr": "201",
+     "title": "Phase 7.5 and 7.6 measured; latency is in the engine (new 7.11)",
+     "branch": "phase7.5-concurrency",
+     "actual": {
+      "cost": 2.51,
+      "by_model": {
+       "claude-opus-5-5": 2.51
+      },
+      "active_min": 9
+     },
+     "source": "calls on branch phase7.5-concurrency",
+     "trace": null
+    },
+    {
+     "pr": "200",
+     "title": "Roadmap: V1 spec workstream done, follow-ups, CI cache fix",
+     "branch": "docs/roadmap-v1-spec",
+     "actual": {
+      "cost": 0.77,
+      "by_model": {
+       "claude-opus-5-5": 0.77
+      },
+      "active_min": 2
+     },
+     "source": "calls on branch docs/roadmap-v1-spec",
+     "trace": null
+    },
+    {
+     "pr": "199",
+     "title": "CI: Maven cache falls back to the latest cache when a pom.xml changes",
+     "branch": "ci/maven-cache-fallback",
+     "actual": {
+      "cost": 0.8,
+      "by_model": {
+       "claude-opus-5-5": 0.8
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch ci/maven-cache-fallback",
+     "trace": null
+    },
+    {
+     "pr": "198",
+     "title": "V1 spec: rules page, schema endpoint, text printer, OpenAPI 3.1 reference (re-land #197)",
+     "branch": "spec/v1-rules-endpoint-printer",
+     "actual": {
+      "cost": 16.1,
+      "by_model": {
+       "claude-opus-5-5": 16.1
+      },
+      "active_min": 53
+     },
+     "source": "calls on branch spec/v1-rules-endpoint-printer",
+     "trace": null
+    },
+    {
+     "pr": "196",
+     "title": "V1 spec: JSON Schema of the query wire format",
+     "branch": "spec/v1-json-schema",
+     "actual": {
+      "cost": 3.5,
+      "by_model": {
+       "claude-opus-5-5": 3.5
+      },
+      "active_min": 18
+     },
+     "source": "calls on branch spec/v1-json-schema",
+     "trace": null
+    },
+    {
+     "pr": "195",
+     "title": "Phase 7.4: growing bulks (\u221233% OpenSearch operations at scale), measured instead of msearch",
+     "branch": "phase7.4-msearch",
+     "actual": {
+      "cost": 0.63,
+      "by_model": {
+       "claude-opus-5-5": 0.63
+      },
+      "active_min": 0
+     },
+     "source": "calls on branch phase7.4-msearch",
+     "trace": null
+    },
+    {
+     "pr": "194",
+     "title": "Phase 7.3: plain search first (\u221250% OpenSearch operations); 7.2 findings; fix A11 and S1",
+     "branch": "phase7.3-plain-search",
+     "actual": {
+      "cost": 0.6,
+      "by_model": {
+       "claude-opus-5-5": 0.6
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch phase7.3-plain-search",
+     "trace": null
+    },
+    {
+     "pr": "192",
+     "title": "Record the benchmark, the community review and the published image",
+     "branch": "record-review-and-image",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "189",
+     "title": "Phase 7.1: benchmark, and the comparison with earlier releases",
+     "branch": "phase7-benchmark",
+     "actual": {
+      "cost": 5.66,
+      "by_model": {
+       "claude-opus-5-5": 5.66
+      },
+      "active_min": 38
+     },
+     "source": "calls on branch phase7-benchmark",
+     "trace": null
+    },
+    {
+     "pr": "191",
+     "title": "README: one-line pointer to PROJECT.md",
+     "branch": "readme-project-pointer",
+     "actual": {
+      "cost": 3.85,
+      "by_model": {
+       "claude-opus-5-5": 3.85
+      },
+      "active_min": 24
+     },
+     "source": "calls on branch readme-project-pointer",
+     "trace": null
+    },
+    {
+     "pr": "190",
+     "title": "Address the community review of v0.9.1",
+     "branch": "community-review",
+     "actual": {
+      "cost": 5.76,
+      "by_model": {
+       "claude-opus-5-5": 5.76
+      },
+      "active_min": 21
+     },
+     "source": "calls on branch community-review",
+     "trace": null
+    },
+    {
+     "pr": "188",
+     "title": "B1: fuse-core's main jar is the plain jar again",
+     "branch": "fix-b1-shaded-core",
+     "actual": {
+      "cost": 1.27,
+      "by_model": {
+       "claude-opus-5-5": 1.27
+      },
+      "active_min": 9
+     },
+     "source": "calls on branch fix-b1-shaded-core",
+     "trace": null
+    },
+    {
+     "pr": "187",
+     "title": "Dependencies: fix the open security alerts",
+     "branch": "deps-security",
+     "actual": {
+      "cost": 1.14,
+      "by_model": {
+       "claude-opus-5-5": 1.14
+      },
+      "active_min": 8
+     },
+     "source": "calls on branch deps-security",
+     "trace": null
+    },
+    {
+     "pr": "184",
+     "title": "Record the v0.9.1 release",
+     "branch": "post-release-0.9.1",
+     "actual": {
+      "cost": 0.56,
+      "by_model": {
+       "claude-opus-5-5": 0.56
+      },
+      "active_min": 9
+     },
+     "source": "calls on branch post-release-0.9.1",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.9.1",
+   "date": "2026-11-25T01:47:52Z",
+   "from": "2026-11-23T04:41:18Z",
+   "items": null,
+   "window": {
+    "cost": 84.19,
+    "by_model": {
+     "claude-opus-5-5": 84.19
+    },
+    "calls": 1165,
+    "active_h": 2.5,
+    "tokens": {
+     "input": 2438,
+     "output": 688945,
+     "cache_read": 164140348,
+     "cache_write": 6201903
+    }
+   },
+   "tasks": [
+    {
+     "pr": "183",
+     "title": "CI: also check pull requests to release branches",
+     "branch": "ci-release-branches",
+     "actual": {
+      "cost": 0.26,
+      "by_model": {
+       "claude-opus-5-5": 0.26
+      },
+      "active_min": 7
+     },
+     "source": "calls on branch ci-release-branches",
+     "trace": null
+    },
+    {
+     "pr": "181",
+     "title": "Roadmap: Phase 7, speed and efficiency",
+     "branch": "roadmap-phase7-speed",
+     "actual": {
+      "cost": 1.72,
+      "by_model": {
+       "claude-opus-5-5": 1.72
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch roadmap-phase7-speed",
+     "trace": null
+    },
+    {
+     "pr": "180",
+     "title": "Docs: OpenSearch 1.3 \u2192 2.19 changes at a glance, and the Point in Time plan",
+     "branch": "docs-os-transition-pit",
+     "actual": {
+      "cost": 0.88,
+      "by_model": {
+       "claude-opus-5-5": 0.88
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch docs-os-transition-pit",
+     "trace": null
+    },
+    {
+     "pr": "179",
+     "title": "Bug-fix round 2: every open known issue fixed",
+     "branch": "bugfix-round-2",
+     "actual": {
+      "cost": 16.96,
+      "by_model": {
+       "claude-opus-5-5": 16.96
+      },
+      "active_min": 34
+     },
+     "source": "calls on branch bugfix-round-2",
+     "trace": null
+    },
+    {
+     "pr": "178",
+     "title": "Docs review: all documents checked against the current code",
+     "branch": "docs-review",
+     "actual": {
+      "cost": 16.2,
+      "by_model": {
+       "claude-opus-5-5": 16.2
+      },
+      "active_min": 32
+     },
+     "source": "calls on branch docs-review",
+     "trace": null
+    },
+    {
+     "pr": "177",
+     "title": "Docs: architecture tutorial \u2014 the modules, and the life of a query",
+     "branch": "docs-architecture-tutorial",
+     "actual": {
+      "cost": 2.12,
+      "by_model": {
+       "claude-opus-5-5": 2.12
+      },
+      "active_min": 5
+     },
+     "source": "calls on branch docs-architecture-tutorial",
+     "trace": null
+    },
+    {
+     "pr": "176",
+     "title": "Phase 5: the 1.3 \u2192 2.19 in-place upgrade rehearsal passed",
+     "branch": "upgrade-rehearsal",
+     "actual": {
+      "cost": 0.47,
+      "by_model": {
+       "claude-opus-5-5": 0.47
+      },
+      "active_min": 5
+     },
+     "source": "calls on branch upgrade-rehearsal",
+     "trace": null
+    },
+    {
+     "pr": "175",
+     "title": "After 0.9.0: main is 0.10.0-SNAPSHOT; record the release",
+     "branch": "post-release-0.9.0",
+     "actual": {
+      "cost": 0.43,
+      "by_model": {
+       "claude-opus-5-5": 0.43
+      },
+      "active_min": 6
+     },
+     "source": "calls on branch post-release-0.9.0",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.9.0",
+   "date": "2026-11-23T04:41:18Z",
+   "from": "2026-11-23T04:08:13Z",
+   "items": null,
+   "window": {
+    "cost": 0.85,
+    "by_model": {
+     "claude-opus-5-5": 0.85
+    },
+    "calls": 30,
+    "active_h": 0.2,
+    "tokens": {
+     "input": 68,
+     "output": 11353,
+     "cache_read": 2240211,
+     "cache_write": 22246
+    }
+   },
+   "tasks": [
+    {
+     "pr": "169",
+     "title": "Phase 5: upgrade to OpenSearch 2.19.7 (REST bridge, untyped mappings, dependency alignment)",
+     "branch": "phase5-opensearch-2.19",
+     "actual": {
+      "cost": 59.9,
+      "by_model": {
+       "claude-opus-5-5": 59.9
+      },
+      "active_min": 88
+     },
+     "source": "calls on branch phase5-opensearch-2.19",
+     "trace": null
+    }
+   ]
+  },
+  {
+   "version": "0.8.0",
+   "date": "2026-11-23T04:08:13Z",
+   "from": "2018-06-13T06:20:44Z",
+   "items": null,
+   "window": {
+    "cost": 360.86,
+    "by_model": {
+     "claude-opus-5-5": 322.16,
+     "claude-sonnet-5": 38.7
+    },
+    "calls": 3362,
+    "active_h": 11.8,
+    "tokens": {
+     "input": 7090,
+     "output": 2420958,
+     "cache_read": 976467336,
+     "cache_write": 20215935
+    }
+   },
+   "tasks": [
+    {
+     "pr": "168",
+     "title": "CI: full build and Docker e2e on every pull request",
+     "branch": "ci-pr-e2e-workflow",
+     "actual": {
+      "cost": 7.99,
+      "by_model": {
+       "claude-opus-5-5": 7.99
+      },
+      "active_min": 24
+     },
+     "source": "calls on branch ci-pr-e2e-workflow",
+     "trace": null
+    },
+    {
+     "pr": "167",
+     "title": "Phase 4: extension API (ServiceLoader SPI, generic language routes) and GraphQL as a working extension",
+     "branch": "phase4-extension-api",
+     "actual": {
+      "cost": 29.48,
+      "by_model": {
+       "claude-opus-5-5": 29.48
+      },
+      "active_min": 75
+     },
+     "source": "calls on branch phase4-extension-api",
+     "trace": null
+    },
+    {
+     "pr": "165",
+     "title": "Bring the #164 bug fixes to main (merged into the Phase 3 branch by stacking)",
+     "branch": "phase3-structural-assertions",
+     "actual": {
+      "cost": 16.31,
+      "by_model": {
+       "claude-opus-5-5": 16.31
+      },
+      "active_min": 25
+     },
+     "source": "calls on branch phase3-structural-assertions",
+     "trace": null
+    },
+    {
+     "pr": "164",
+     "title": "Bug fixes: count filter =/>=/<>, Cypher property maps, multi-type relationships, statistics inSet",
+     "branch": "bugfix-count-and-cypher-rels",
+     "actual": {
+      "cost": 7.84,
+      "by_model": {
+       "claude-opus-5-5": 7.84
+      },
+      "active_min": 32
+     },
+     "source": "calls on branch bugfix-count-and-cypher-rels",
+     "trace": null
+    },
+    {
+     "pr": "163",
+     "title": "Phase 3: structural test assertions, re-enabled tests, legacy-test cleanup",
+     "branch": "phase3-structural-assertions",
+     "actual": {
+      "cost": 16.31,
+      "by_model": {
+       "claude-opus-5-5": 16.31
+      },
+      "active_min": 25
+     },
+     "source": "calls on branch phase3-structural-assertions",
+     "trace": null
+    },
+    {
+     "pr": "162",
+     "title": "Phase 2: remove dead test fixtures and reference the shipped Dragons ontology",
+     "branch": "phase2-shared-fixtures",
+     "actual": {
+      "cost": 7.18,
+      "by_model": {
+       "claude-opus-5-5": 7.18
+      },
+      "active_min": 10
+     },
+     "source": "calls on branch phase2-shared-fixtures",
+     "trace": null
+    },
+    {
+     "pr": "161",
+     "title": "Dragons playground at /dragons/swagger, and a main page for the Dragons tutorial",
+     "branch": "dragons-swagger-playground",
+     "actual": {
+      "cost": 0.78,
+      "by_model": {
+       "claude-opus-5-5": 0.78
+      },
+      "active_min": 10
+     },
+     "source": "calls on branch dragons-swagger-playground",
+     "trace": null
+    },
+    {
+     "pr": "160",
+     "title": "Phase 1: move the Dragons demo to examples/, assembly to distribution/, retire dragons-sys-test",
+     "branch": "phase1-examples-layout",
+     "actual": {
+      "cost": 1.65,
+      "by_model": {
+       "claude-opus-5-5": 1.65
+      },
+      "active_min": 7
+     },
+     "source": "calls on branch phase1-examples-layout",
+     "trace": null
+    },
+    {
+     "pr": "89",
+     "title": "Bump junit from 4.12 to 4.13.1",
+     "branch": "dependabot/maven/junit-junit-4.13.1",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "105",
+     "title": "Bump commons-io from 2.5 to 2.7",
+     "branch": "dependabot/maven/commons-io-commons-io-2.7",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "141",
+     "title": "Bump log4j-core from 2.7 to 2.17.1",
+     "branch": "dependabot/maven/org.apache.logging.log4j-log4j-core-2.17.1",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "142",
+     "title": "Bump log4j-api from 2.7 to 2.17.1",
+     "branch": "dependabot/maven/org.apache.logging.log4j-log4j-api-2.17.1",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "150",
+     "title": "Bump json from 20160212 to 20230227 in /unipop-core",
+     "branch": "dependabot/maven/unipop-core/org.json-json-20230227",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "143",
+     "title": "[SECURITY] Fix Zip Slip Vulnerability",
+     "branch": "fix/JLL/zip-slip-vulnerability",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "145",
+     "title": "Add CodeQL workflow for GitHub code scanning",
+     "branch": "codeql",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "146",
+     "title": "[SECURITY] Fix Temporary File Information Disclosure Vulnerability",
+     "branch": "fix/JLL/temporary_file_local_information_disclosure",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "147",
+     "title": "Bump opensearch from 1.3.0 to 2.5.0",
+     "branch": "dependabot/maven/org.opensearch-opensearch-2.5.0",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "148",
+     "title": "Bump json-smart from 2.3 to 2.4.9 in /fuse-domain/fuse-domain-dragons/fuse-domain-dragons-test",
+     "branch": "dependabot/maven/fuse-domain/fuse-domain-dragons/fuse-domain-dragons-test/net.minidev-json-smart-2.4.9",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "149",
+     "title": "Bump jackson-databind from 2.13.2 to 2.13.4.2",
+     "branch": "dependabot/maven/com.fasterxml.jackson.core-jackson-databind-2.13.4.2",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "151",
+     "title": "replace http://www.yangdb.org to https",
+     "branch": "https_website_change",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "115",
+     "title": "Query data as insert index",
+     "branch": "query-data-as-insert-index",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "1",
+     "title": "Create CODE_OF_CONDUCT.md",
+     "branch": "add-code-of-conduct-1",
+     "actual": null,
+     "source": null,
+     "trace": null
+    }
+   ]
+  }
+ ],
+ "trends": [
+  {
+   "version": "0.8.0",
+   "date": "2026-11-23T04:08:13Z",
+   "cost": 360.86,
+   "by_model": {
+    "claude-opus-5-5": 322.16,
+    "claude-sonnet-5": 38.7
+   },
+   "tokens": {
+    "input": 7090,
+    "output": 2420958,
+    "cache_read": 976467336,
+    "cache_write": 20215935
+   },
+   "calls": 3362,
+   "prs": 22,
+   "active_h": 11.8,
+   "cost_per_pr": 16.4,
+   "cost_per_h": 30.58
+  },
+  {
+   "version": "0.9.0",
+   "date": "2026-11-23T04:41:18Z",
+   "cost": 0.85,
+   "by_model": {
+    "claude-opus-5-5": 0.85
+   },
+   "tokens": {
+    "input": 68,
+    "output": 11353,
+    "cache_read": 2240211,
+    "cache_write": 22246
+   },
+   "calls": 30,
+   "prs": 1,
+   "active_h": 0.2,
+   "cost_per_pr": 0.85,
+   "cost_per_h": 4.25
+  },
+  {
+   "version": "0.9.1",
+   "date": "2026-11-25T01:47:52Z",
+   "cost": 84.19,
+   "by_model": {
+    "claude-opus-5-5": 84.19
+   },
+   "tokens": {
+    "input": 2438,
+    "output": 688945,
+    "cache_read": 164140348,
+    "cache_write": 6201903
+   },
+   "calls": 1165,
+   "prs": 8,
+   "active_h": 2.5,
+   "cost_per_pr": 10.52,
+   "cost_per_h": 33.68
+  },
+  {
+   "version": "0.10.0",
+   "date": "2026-11-28T19:09:49Z",
+   "cost": 122.43,
+   "by_model": {
+    "claude-opus-5-5": 122.43
+   },
+   "tokens": {
+    "input": 2006,
+    "output": 742043,
+    "cache_read": 360770412,
+    "cache_write": 4458327
+   },
+   "calls": 920,
+   "prs": 18,
+   "active_h": 6.9,
+   "cost_per_pr": 6.8,
+   "cost_per_h": 17.74
+  },
+  {
+   "version": "0.10.1",
+   "date": "2026-11-29T21:07:22Z",
+   "cost": 32.43,
+   "by_model": {
+    "claude-opus-5-5": 32.43,
+    "claude-haiku-5-5": 0.0
+   },
+   "tokens": {
+    "input": 774,
+    "output": 273449,
+    "cache_read": 91981918,
+    "cache_write": 1121374
+   },
+   "calls": 358,
+   "prs": 10,
+   "active_h": 1.6,
+   "cost_per_pr": 3.24,
+   "cost_per_h": 20.27
+  },
+  {
+   "version": "0.11.0",
+   "date": "2026-11-28T23:52:20Z",
+   "cost": 31.95,
+   "by_model": {
+    "claude-opus-5-5": 31.95
+   },
+   "tokens": {
+    "input": 704,
+    "output": 261254,
+    "cache_read": 110582785,
+    "cache_write": 575292
+   },
+   "calls": 324,
+   "prs": 7,
+   "active_h": 2.1,
+   "cost_per_pr": 4.56,
+   "cost_per_h": 15.21
+  },
+  {
+   "version": "0.12.0",
+   "date": "2026-12-01T17:11:45Z",
+   "cost": 201.0,
+   "by_model": {
+    "claude-opus-5-5": 200.98,
+    "claude-haiku-5-5": 0.02
+   },
+   "tokens": {
+    "input": 3188,
+    "output": 1463655,
+    "cache_read": 571737090,
+    "cache_write": 7300402
+   },
+   "calls": 1479,
+   "prs": 29,
+   "active_h": 8.4,
+   "cost_per_pr": 6.93,
+   "cost_per_h": 23.93
+  },
+  {
+   "version": "0.13.0",
+   "date": "2026-12-02T02:55:23Z",
+   "cost": 63.38,
+   "by_model": {
+    "claude-opus-5-5": 63.38
+   },
+   "tokens": {
+    "input": 1680,
+    "output": 571642,
+    "cache_read": 194195917,
+    "cache_write": 1638181
+   },
+   "calls": 805,
+   "prs": 15,
+   "active_h": 3.2,
+   "cost_per_pr": 4.23,
+   "cost_per_h": 19.81
+  },
+  {
+   "version": "0.14.0",
+   "date": "2026-12-04T23:22:40Z",
+   "cost": 62.41,
+   "by_model": {
+    "claude-opus-5-5": 43.05,
+    "claude-sonnet-5-5": 19.35,
+    "claude-haiku-5-5": 0.01
+   },
+   "tokens": {
+    "input": 2858,
+    "output": 908305,
+    "cache_read": 173860286,
+    "cache_write": 4699205
+   },
+   "calls": 1305,
+   "prs": 20,
+   "active_h": 5.6,
+   "cost_per_pr": 3.12,
+   "cost_per_h": 11.14
+  }
+ ],
+ "units": {
+  "small": 1,
+  "small\u2013medium": 2,
+  "medium": 3,
+  "medium\u2013large": 5,
+  "large": 8
+ },
+ "agents": {
+  "traces": [
+   {
+    "agent": "snapshot",
+    "task": "Dashboard static snapshot",
+    "model": "sonnet",
+    "status": "working",
+    "blocker": "",
+    "step": "headless Chrome check",
+    "next": "",
+    "branch": "tools/dashboard",
+    "pr": "",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 4.35,
+    "started_at": "2026-12-06T21:22:06Z",
+    "reported_at": "2026-12-06T21:22:06Z",
+    "view": "working",
+    "note": "",
+    "age_min": 0.5,
+    "collapsed": false,
+    "as_of": "2026-12-06T21:22:06Z"
+   },
+   {
+    "agent": "trends",
+    "task": "Dashboard trends graphs across releases",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "pushed to PR 293",
+    "next": "",
+    "branch": "tools/dashboard",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/293",
+    "est_cost_usd": 3.0,
+    "cost_so_far_usd": 3.91,
+    "started_at": "2026-12-06T21:14:22Z",
+    "reported_at": "2026-12-06T21:16:22Z",
+    "view": "done",
+    "note": "",
+    "age_min": 6.2,
+    "collapsed": false,
+    "as_of": "2026-12-06T21:16:22Z"
+   }
+  ],
+  "no_trace": []
+ },
+ "next": {
+  "agents": [],
+  "unassigned": [
+   {
+    "id": "F2",
+    "found": true,
+    "title": "Variable-length paths and shortest path",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 8,
+     "usd": 44.0,
+     "rate": 5.5,
+     "size": "large"
+    }
+   },
+   {
+    "id": "F3",
+    "found": true,
+    "title": "Query profiling",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F36.1",
+    "found": true,
+    "title": "Inventory: list every clause, expression, operator, function and pattern form of openCypher 9 (MATCH, OPTIONAL MATCH, WHERE, RETURN, WITH, \u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F36.2",
+    "found": true,
+    "title": "Measure instead of assert: run the openCypher TCK feature files (Gherkin, read-only subset) against the Docker e2e stack with a small runne\u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   }
+  ]
+ },
+ "snapshot": true,
+ "snapshot_at": "2026-12-06T21:22:31Z",
+ "merged_prs": [
+  1,
+  89,
+  105,
+  115,
+  141,
+  142,
+  143,
+  145,
+  146,
+  147,
+  148,
+  149,
+  150,
+  151,
+  160,
+  161,
+  162,
+  163,
+  164,
+  165,
+  167,
+  168,
+  169,
+  175,
+  176,
+  177,
+  178,
+  179,
+  180,
+  181,
+  183,
+  184,
+  187,
+  188,
+  189,
+  190,
+  191,
+  192,
+  194,
+  195,
+  196,
+  198,
+  199,
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209,
+  210,
+  211,
+  212,
+  213,
+  214,
+  215,
+  216,
+  217,
+  218,
+  219,
+  220,
+  221,
+  223,
+  225,
+  226,
+  227,
+  228,
+  229,
+  230,
+  231,
+  232,
+  233,
+  234,
+  235,
+  236,
+  237,
+  238,
+  239,
+  240,
+  241,
+  242,
+  243,
+  244,
+  245,
+  246,
+  247,
+  248,
+  249,
+  250,
+  251,
+  253,
+  254,
+  255,
+  257,
+  258,
+  259,
+  260,
+  261,
+  262,
+  263,
+  264,
+  265,
+  266,
+  267,
+  268,
+  269,
+  270,
+  272,
+  273,
+  274,
+  275,
+  276,
+  277,
+  278,
+  279,
+  280,
+  281,
+  282,
+  283,
+  284,
+  285,
+  286,
+  287,
+  288,
+  289,
+  290,
+  291,
+  292
+ ]
+}

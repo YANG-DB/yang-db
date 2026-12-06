@@ -214,4 +214,11 @@ python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
 - **Trends:** `/api/data` has `trends`, one entry per release from 0.8.0 whose window has calls (cost, cost by model,
   input/output/cache-read/cache-write tokens, PRs, active hours, cost per PR and per hour); panel F draws it as three
   inline SVG charts (no CDN) with hover tooltips.
-- The page (`docs/dashboard/index.html`) needs the local server and is not linked from the site.
+- **Snapshot (GitHub Pages):** `python3 .github/scripts/dashboard.py --snapshot [--out docs/dashboard/data.json]` writes
+  the `/api/data` payload with `snapshot: true` and `snapshot_at`, each agent marked `as_of`, and no absolute paths,
+  user names or e-mail addresses. The page tries `/api/data` first and falls back to `./data.json` with a banner
+  ("Snapshot as of ... start the local server for live data"); agents then show as "last known" and polling stops.
+  **Every PR commits a fresh snapshot.** Install the hook once per clone: `git config core.hooksPath .github/scripts/hooks`
+  (`pre-commit` regenerates and stages the snapshot when changes are staged and it is over 1 h old; it skips with a
+  note if transcripts are missing, and never fails a commit). CI runs `check_snapshot.py` as a soft check (warning
+  only): missing file, older than 7 days, or the latest merged PR not listed.

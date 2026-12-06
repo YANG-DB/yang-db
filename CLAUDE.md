@@ -42,6 +42,8 @@ Keep one model per session, and hand other work to subagents.
 - **Pull requests:**
   - Work goes through pull requests only. Never push to `main`, and merge only when the user says so.
   - Every PR updates the ROADMAP and the site's "Where the project is heading" (`docs/index.html`).
+  - Every PR commits a fresh dashboard snapshot (`python3 .github/scripts/dashboard.py --snapshot`, writes
+    `docs/dashboard/data.json`; the pre-commit hook does it, see COORDINATOR.md "Dashboard").
   - PRs that touch connection, permissions, indices, auth, mappings, scaling or releases also update
     `docs/deploy/aws.md`.
 - **Links:** a doc under `docs/` must not link outside `docs/` with a relative path; use a GitHub URL
