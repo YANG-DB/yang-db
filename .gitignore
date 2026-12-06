@@ -41,3 +41,6 @@ __pycache__/
 
 # macOS AppleDouble sidecar files (created on non-APFS drives)
 ._*
+
+# agent status reports for the local dashboard (.github/scripts/trace.py)
+.claude/traces/
