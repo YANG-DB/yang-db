@@ -407,6 +407,9 @@ Follow-ups (open):
       per active hour, per release from 0.8.0). `dashboard.py --snapshot` commits a static `docs/dashboard/data.json`
       so the page also works on GitHub Pages (banner, agents "last known"; soft CI check). See
       [COORDINATOR.md](agents/COORDINATOR.md#dashboard)
+- [x] How-we-build page (2026-12-06): `docs/how-we-build.html`, an interactive walk through the agent workflow (lifecycle stepper,
+      topology and trace protocol, model helper, estimate calculator, gates, branches and releases, version matrix, live
+      numbers from the dashboard snapshot, lessons and limits), linked from the home and compatibility pages
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
 - [x] Groovy and test libraries out of the runtime (2026-12-02): the `-all` jar no longer carries Groovy 2.4
       (CVE-2020-17521), rest-assured, TinkerPop's test suite, JUnit or Mockito. `unipop-core` drops `gremlin-groovy`
