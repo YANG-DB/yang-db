@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T21:22:31Z",
+ "generated_at": "2026-12-06T21:36:34Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -2332,24 +2332,44 @@
  "agents": {
   "traces": [
    {
-    "agent": "snapshot",
-    "task": "Dashboard static snapshot",
+    "agent": "howwebuild",
+    "task": "Build docs/how-we-build.html page",
     "model": "sonnet",
     "status": "working",
     "blocker": "",
-    "step": "headless Chrome check",
+    "step": "page drafted; adding extra sections (testing, branching, arch, matrix)",
+    "next": "",
+    "branch": "docs/how-we-build",
+    "pr": "",
+    "est_cost_usd": 8.0,
+    "cost_so_far_usd": 5.5,
+    "started_at": "2026-12-06T21:23:46Z",
+    "reported_at": "2026-12-06T21:29:35Z",
+    "view": "working",
+    "note": "",
+    "age_min": 7.0,
+    "collapsed": false,
+    "as_of": "2026-12-06T21:29:35Z"
+   },
+   {
+    "agent": "snapshot",
+    "task": "Dashboard static snapshot",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "pushed",
     "next": "",
     "branch": "tools/dashboard",
     "pr": "",
     "est_cost_usd": "",
-    "cost_so_far_usd": 4.35,
+    "cost_so_far_usd": 4.42,
     "started_at": "2026-12-06T21:22:06Z",
-    "reported_at": "2026-12-06T21:22:06Z",
-    "view": "working",
+    "reported_at": "2026-12-06T21:22:40Z",
+    "view": "done",
     "note": "",
-    "age_min": 0.5,
+    "age_min": 13.9,
     "collapsed": false,
-    "as_of": "2026-12-06T21:22:06Z"
+    "as_of": "2026-12-06T21:22:40Z"
    },
    {
     "agent": "trends",
@@ -2367,7 +2387,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6.2,
+    "age_min": 20.2,
     "collapsed": false,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -2444,7 +2464,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-06T21:22:31Z",
+ "snapshot_at": "2026-12-06T21:36:34Z",
  "merged_prs": [
   1,
   89,
