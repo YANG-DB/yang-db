@@ -974,6 +974,9 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             *(medium, Opus for the diff mapping)*
       - [ ] F37.3 Ratchet: raise the baseline each release; show coverage per release in the release notes, the
             dashboard trends and `docs/how-we-build.html`. *(small, Sonnet)*
+      - [ ] F37.5 Style guard in CI: Spotless (or similar) with `ratchetFrom origin/main`, so only the lines a PR
+            changes must follow the style and the old code is never mass-reformatted. The first rules (match
+            neighbours, don't reformat unrelated lines, `.editorconfig`) are in CLAUDE.md already. *(small–medium, Sonnet)*
       - [ ] F37.4 Backfill: use the per-module coverage report to list the least-covered code that changes most often
             (translator, planner, executors) and add tests there first, as Q-numbers or F-items. *(ongoing)*
 

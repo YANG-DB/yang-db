@@ -46,6 +46,12 @@ Keep one model per session, and hand other work to subagents.
     `docs/dashboard/data.json`; the pre-commit hook does it, see COORDINATOR.md "Dashboard").
   - PRs that touch connection, permissions, indices, auth, mappings, scaling or releases also update
     `docs/deploy/aws.md`.
+- **Code style:**
+  - Match the nearest neighbouring code in the same module; `.editorconfig` sets Java to 4-space indent, LF line
+    endings and a final newline.
+  - Don't reformat lines you don't change, so diffs stay reviewable.
+  - Tests: name each one after the behaviour it checks, reuse the existing fixtures and assertion helpers
+    (`QueryDslAssert`, `JsonTreeAssert`), and don't add new golden JSON strings.
 - **Links:** a doc under `docs/` must not link outside `docs/` with a relative path; use a GitHub URL
   (`.github/scripts/doc_links.py`).
 - **Breakage:** flag breakage unrelated to your task instead of fixing it.
