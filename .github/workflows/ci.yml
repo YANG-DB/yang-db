@@ -92,6 +92,7 @@ jobs:
         run: |
           python3 .github/scripts/cypher_coverage.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
+          python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test
@@ -215,6 +216,25 @@ jobs:
         run: |
           python3 docker/bench/bench.py --runs 5 --label "CI (${GITHUB_SHA::7})" --out bench.json \
             --baseline docker/bench/baseline.json --summary "$GITHUB_STEP_SUMMARY"
+
+      # F36.2, report only (never fails the job): the read-only openCypher TCK 2024.3 scenarios go to the Cypher route
+      # without a cursor, so nothing executes. Counts accepted / refused / error; says nothing about result
+      # correctness. Design: docs/revival/F36_TCK.md.
+      - name: openCypher TCK (translate-only, report only)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 docker/tck/run_tck.py --out tck-results.json --ontology-out tck-ontology.json
+
+      - name: Upload TCK results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tck
+          path: |
+            tck-results.json
+            tck-ontology.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Upload benchmark results
         if: always()
