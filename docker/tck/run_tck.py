@@ -275,13 +275,65 @@ def aggregate(scen):
     return total, dict(sorted(groups.items()))
 
 
-def build_results(scen, engine):
+BUCKETS_FILE = os.path.join(HERE, "buckets.json")
+BUCKETS = ("out_of_scope", "planned_gap", "bug")
+
+
+def load_buckets(path=BUCKETS_FILE):
+    with open(path) as f:
+        return json.load(f)
+
+
+def bucket_of(s, cfg):
+    """(bucket, roadmap) of one scenario record, or ("", "") when nothing needs attention.
+    bug: an expects-error scenario that was accepted, and every `error` outcome (crash, unexpected message).
+    out_of_scope: a refusal in a group listed in buckets.json under out_of_scope (deliberately not supported).
+    planned_gap: any other refusal; roadmap is the first buckets.json rule whose regex matches the reason."""
+    if s["expects_error"]:
+        return ("bug", "") if s["outcome"] == "accepted" else ("", "")
+    if s["outcome"] == "error":
+        return "bug", ""
+    if s["outcome"] != "refused":
+        return "", ""
+    if s["group"] in cfg.get("out_of_scope", {}):
+        return "out_of_scope", ""
+    for rule in cfg.get("planned_gap", []):
+        if re.search(rule["match"], s.get("reason", ""), re.I):
+            return "planned_gap", rule["roadmap"]
+    return "planned_gap", cfg.get("default_roadmap", "")
+
+
+def bucket_counts(scen):
+    """{bucket: n, "planned_gap_by_roadmap": {id: n}} over scenario records that carry a `bucket`."""
+    out = {b: 0 for b in BUCKETS}
+    by = {}
+    for s in scen:
+        if s.get("bucket"):
+            out[s["bucket"]] += 1
+            if s["bucket"] == "planned_gap":
+                by[s["roadmap"] or "unmapped"] = by.get(s["roadmap"] or "unmapped", 0) + 1
+    out["planned_gap_by_roadmap"] = dict(sorted(by.items()))
+    return out
+
+
+def build_results(scen, engine, cfg=None, generated=None):
+    cfg = cfg if cfg is not None else load_buckets()
+    scen = [dict(s) for s in scen]
+    for s in scen:
+        s["bucket"], s["roadmap"] = bucket_of(s, cfg)
+        if not s["bucket"]:
+            del s["bucket"]
+        if not s["roadmap"]:
+            del s["roadmap"]
     total, groups = aggregate(scen)
+    for g, c in groups.items():
+        c["buckets"] = bucket_counts([s for s in scen if s["group"] == g])
     neg = total.pop("negative")
     totals = {k: total[k] for k in ("measured", "accepted", "refused", "error")}
     return {"claim": CLAIM, "tck": {"release": TCK_RELEASE, "commit": TCK_COMMIT}, "engine": engine, "route": ROUTE,
-            "ontology": ONTOLOGY, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "totals": totals, "negative": neg, "groups": groups,
+            "ontology": ONTOLOGY, "generated": generated or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "totals": totals, "negative": neg, "buckets": bucket_counts(scen),
+            "out_of_scope_groups": cfg.get("out_of_scope", {}), "groups": groups,
             "scenarios": sorted(scen, key=lambda s: (s["id"], s["row"] or 0))}
 
 
@@ -304,6 +356,10 @@ def summary(res):
              f"{n['scenarios']} that expect an error: {n['rejected']} rejected, {n['accepted']} accepted.",
              "'Accepted' means the query translates and passes validation; it does not mean the query returns "
              "the rows the TCK expects."]
+    b = res["buckets"]
+    lines.append(f"Not accepted, in three buckets: out of scope by design {b['out_of_scope']}, planned gap "
+                 f"{b['planned_gap']} (by roadmap item: {b['planned_gap_by_roadmap']}), bug {b['bug']} "
+                 "(errors, and error-expecting scenarios that were accepted).")
     for g, c in res["groups"].items():
         if c["measured"]:
             lines.append(f"  {g:36} {c['accepted']:4} accepted {c['refused']:4} refused {c['error']:4} error  of {c['measured']}")
@@ -318,9 +374,20 @@ def main(argv=None):
     p.add_argument("--ontology-out", default=os.path.join(HERE, "tck-ontology.json"))
     p.add_argument("--limit", type=int, help="run only the first N measured scenarios (debugging)")
     p.add_argument("--timeout", type=int, default=30, help="seconds per request")
+    p.add_argument("--rebucket", metavar="RESULTS", help="recompute the buckets of an existing results.json in place "
+                   "(after editing buckets.json); needs no service")
     p.add_argument("--dry-run", action="store_true", help="parse and count only")
     a = p.parse_args(argv)
 
+    if a.rebucket:
+        with open(a.rebucket) as f:
+            old = json.load(f)
+        res = build_results(old["scenarios"], old["engine"], generated=old["generated"])
+        with open(a.rebucket, "w") as f:
+            json.dump(res, f, indent=1)
+            f.write("\n")
+        print(summary(res))
+        return 0
     features = a.features
     if not features:
         import tempfile

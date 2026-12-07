@@ -205,6 +205,59 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(len(t.classify(s, b)[2]), 200)
 
 
+CFG = {"out_of_scope": {"expressions/temporal": "x"},
+       "planned_gap": [{"match": "Variable-length", "roadmap": "F2.2"}, {"match": r"\bWITH clause", "roadmap": "Q35"}],
+       "default_roadmap": "F36.4"}
+
+
+class BucketTest(unittest.TestCase):
+    def b(self, **kw):
+        return t.bucket_of(row(**kw), CFG)
+
+    def test_refusalInAnOutOfScopeGroupIsOutOfScope(self):
+        self.assertEqual(self.b(group="expressions/temporal", outcome="refused", reason="anything"), ("out_of_scope", ""))
+
+    def test_refusalElsewhereIsAPlannedGapWithTheFirstMatchingRoadmapId(self):
+        self.assertEqual(self.b(outcome="refused", reason="Variable-length relationships are supported only"), ("planned_gap", "F2.2"))
+        self.assertEqual(self.b(outcome="refused", reason="The WITH clause is not supported"), ("planned_gap", "Q35"))
+
+    def test_unmatchedRefusalGetsTheDefaultRoadmapId(self):
+        self.assertEqual(self.b(outcome="refused", reason="SKIP is not supported"), ("planned_gap", "F36.4"))
+
+    def test_errorsAreBugsEvenInAnOutOfScopeGroup(self):
+        self.assertEqual(self.b(outcome="error", reason="x"), ("bug", ""))
+        self.assertEqual(self.b(group="expressions/temporal", outcome="error"), ("bug", ""))
+
+    def test_errorExpectingScenarioThatWasAcceptedIsABug(self):
+        self.assertEqual(self.b(expects_error=True, outcome="accepted"), ("bug", ""))
+
+    def test_acceptedAndRejectedNegativesNeedNoBucket(self):
+        self.assertEqual(self.b(outcome="accepted"), ("", ""))
+        self.assertEqual(self.b(expects_error=True, outcome="refused"), ("", ""))
+        self.assertEqual(self.b(expects_error=True, outcome="error"), ("", ""))
+
+    def test_resultsCountBucketsTotalAndPerGroup(self):
+        scen = [row(id="1", group="expressions/temporal", outcome="refused", reason="r"),
+                row(id="2", group="a", outcome="refused", reason="The WITH clause"),
+                row(id="3", group="a", outcome="refused", reason="other"),
+                row(id="4", group="a", outcome="error"),
+                row(id="5", group="a", expects_error=True, outcome="accepted"),
+                row(id="6", group="a", outcome="accepted")]
+        res = t.build_results(scen, {}, CFG)
+        self.assertEqual(res["buckets"], {"out_of_scope": 1, "planned_gap": 2, "bug": 2,
+                                          "planned_gap_by_roadmap": {"F36.4": 1, "Q35": 1}})
+        self.assertEqual(res["groups"]["a"]["buckets"]["bug"], 2)
+        self.assertEqual(res["totals"], {"measured": 5, "accepted": 1, "refused": 3, "error": 1})
+        self.assertIn("three buckets", t.summary(res))
+
+    def test_theCommittedConfigIsWellFormed(self):
+        cfg = t.load_buckets()
+        self.assertIn("expressions/temporal", cfg["out_of_scope"])
+        for rule in cfg["planned_gap"]:
+            self.assertTrue(rule["roadmap"])
+            t.re.compile(rule["match"])
+
+
 class AggregateTest(unittest.TestCase):
     def test_negativeScenariosAreKeptOutOfTheMeasuredShare(self):
         scen = [row(group="a", outcome="accepted"), row(group="a", outcome="refused"), row(group="a", outcome="error"),

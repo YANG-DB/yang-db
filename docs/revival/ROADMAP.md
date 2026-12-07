@@ -1024,6 +1024,12 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             table, not the total. Review flag, not an edit: `match-single`, `match-comma` and `match-where` are
             `supported` while 6/139 and 5/32 of their TCK scenarios are accepted (the TCK queries mostly `RETURN`
             expressions). The 38 errors are F36.4 candidates.
+            **Buckets** (`docker/tck/buckets.json`, editable; `run_tck.py --rebucket docker/tck/results.json`
+            recomputes them): *out of scope by design* (refusals in `expressions/temporal` and
+            `expressions/quantifier`: 1,578), *planned gap* (other refusals, 1,263, mapped to a roadmap item by the
+            reason: F2.2 21, Q6 14, Q35 656, F36.4 572), *bug* (every `error`, plus the 2 error-expecting scenarios
+            that were accepted: 40). These numbers are internal: the public site and release notes say only that
+            the TCK is measured in CI, translate-only, report-only.
       - [ ] F36.3 Generate the page `docs/cypher-compatibility.html` from the yml and the TCK result, with the overall
             percentage and a per-clause table; CI fails if a row's linked test disappears or the TCK numbers drop.
             Link it from the site, PROJECT.md and the Cypher tutorials. *(small, Sonnet)*
