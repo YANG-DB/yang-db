@@ -184,7 +184,7 @@ def build_ontology(queries):
 
 # ---------------------------------------------------------------- classification
 
-CRASH = re.compile(r"\b[\w.]*(?:Exception|Error)\b|cannot be cast|\bCannot invoke\b|\bat [\w.$]+\([\w.]*:\d+\)|\bjava\.|\bNPE\b", re.I)
+CRASH = re.compile(r"\b[\w.]*(?-i:Exception|Error)\b|cannot be cast|\bCannot invoke\b|\bat [\w.$]+\([\w.]*:\d+\)|\bjava\.|\bNPE\b", re.I)
 REFUSED = re.compile(r"\bUnsupported Cypher\b|\b(?:is|are) not supported\b|Relation with No entity Attached", re.I)
 PARSE = re.compile(r"SyntaxException|syntax error|Invalid input|mismatched input|extraneous input|no viable alternative|"
                    r"missing \S+ at|token recognition error|ParseCancellation", re.I)
