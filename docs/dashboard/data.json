@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T16:53:44Z",
+ "generated_at": "2026-12-07T17:40:28Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -119,9 +119,10 @@
  "next_release": {
   "version": "0.15.0",
   "theme": "Paths",
-  "items_text": "F2 (variable-length paths, shortestPath()), F3 (per-query profiling, ?profile=true), F36.1\u2013F36.2 (Cypher compatibility table, first published numbers), F37.1\u2013F37.2 (test and coverage gate)",
+  "items_text": "F2.1 (shortestPath(); moves to 0.15.1 if not merged by Fri 2026-12-11 noon), F3 (per-query profiling, ?profile=true), F36.1\u2013F36.2 (Cypher compatibility table; first published numbers are translate-only: accepted / refused / error per feature group, no result-correctness claim), F37.1\u2013F37.2 (test and coverage gate)",
   "ids": [
-   "F2",
+   "F2.1",
+   "15.1",
    "F3",
    "F36.1",
    "F36.2",
@@ -130,20 +131,26 @@
   ],
   "items": [
    {
-    "id": "F2",
+    "id": "F2.1",
     "found": true,
-    "title": "Variable-length paths and shortest path",
+    "title": "shortestPath()",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
     "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 8,
-     "usd": 44.0,
-     "rate": 5.5,
-     "size": "large"
-    }
+    "estimate": null
+   },
+   {
+    "id": "15.1",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
    },
    {
     "id": "F3",
@@ -180,17 +187,17 @@
    {
     "id": "F36.2",
     "found": true,
-    "title": "Measure instead of assert: run the openCypher TCK feature files (Gherkin, read-only subset) against the Docker e2e stack with a small runne\u2026",
+    "title": "Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK feature files (Gherkin, read-only subset)\u2026",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
-    "model_why": "named in the item",
+    "model_why": "design / planner / executors",
     "estimate": {
-     "units": 3,
-     "usd": 16.5,
+     "units": 2,
+     "usd": 11.0,
      "rate": 5.5,
-     "size": "medium"
+     "size": "small\u2013medium"
     }
    },
    {
@@ -2381,7 +2388,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 2.6,
+    "age_min": 49.3,
     "collapsed": false,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2401,8 +2408,8 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 25.2,
-    "collapsed": false,
+    "age_min": 72.0,
+    "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
    {
@@ -2421,7 +2428,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 849.1,
+    "age_min": 895.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2441,7 +2448,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 860.5,
+    "age_min": 907.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2461,7 +2468,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1155.8,
+    "age_min": 1202.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2481,7 +2488,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1171.1,
+    "age_min": 1217.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2501,7 +2508,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1177.4,
+    "age_min": 1224.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -2512,13 +2519,13 @@
     "kind": "subagent",
     "task": "Research OS 3.9/Lucene 10.5 report",
     "model": "claude-opus-5-5",
-    "cost": 2.11,
+    "cost": 2.28,
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
-    "last": "2026-12-07T16:53:44Z",
-    "last_write_min": 0.0,
+    "last": "2026-12-07T16:54:18Z",
+    "last_write_min": 46.2,
     "branch": "docs/opensearch-39-lucene-105-review",
-    "writing": true
+    "writing": false
    },
    {
     "session": "4d7af739-7188-47b0-b1fa-be8a5503a149",
@@ -2529,9 +2536,9 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 2.1,
+    "last_write_min": 48.8,
     "branch": "docs/opensearch-39-lucene-105-review",
-    "writing": true
+    "writing": false
    },
    {
     "session": "4d7af739-7188-47b0-b1fa-be8a5503a149/agent-a32d221c499a0d184",
@@ -2542,9 +2549,9 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 2.2,
+    "last_write_min": 49.0,
     "branch": "docs/opensearch-39-lucene-105-review",
-    "writing": true
+    "writing": false
    }
   ]
  },
@@ -2552,20 +2559,15 @@
   "agents": [],
   "unassigned": [
    {
-    "id": "F2",
+    "id": "F2.1",
     "found": true,
-    "title": "Variable-length paths and shortest path",
+    "title": "shortestPath()",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
     "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 8,
-     "usd": 44.0,
-     "rate": 5.5,
-     "size": "large"
-    }
+    "estimate": null
    },
    {
     "id": "F3",
@@ -2602,17 +2604,17 @@
    {
     "id": "F36.2",
     "found": true,
-    "title": "Measure instead of assert: run the openCypher TCK feature files (Gherkin, read-only subset) against the Docker e2e stack with a small runne\u2026",
+    "title": "Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK feature files (Gherkin, read-only subset)\u2026",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
-    "model_why": "named in the item",
+    "model_why": "design / planner / executors",
     "estimate": {
-     "units": 3,
-     "usd": 16.5,
+     "units": 2,
+     "usd": 11.0,
      "rate": 5.5,
-     "size": "medium"
+     "size": "small\u2013medium"
     }
    },
    {
@@ -2650,7 +2652,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T16:53:44Z",
+ "snapshot_at": "2026-12-07T17:40:28Z",
  "merged_prs": [
   1,
   89,
@@ -2786,6 +2788,7 @@
   293,
   294,
   295,
-  296
+  296,
+  298
  ]
 }

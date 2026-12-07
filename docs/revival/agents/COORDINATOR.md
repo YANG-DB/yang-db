@@ -21,7 +21,7 @@ git worktree list                                            # stream worktrees
 ```
 - `~/.colima` is a symlink to `/Volumes/DockerVM/colima`. If the image isn't mounted, colima finds no VM. **Don't**
   run `colima delete`; mount the image instead.
-- JDK 11: `export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-11.jdk/Contents/Home`. Maven runs offline
+- JDK 21: `export JAVA_HOME=/opt/homebrew/opt/openjdk@21`. Maven runs offline
   (`-o`).
 
 ## 2. Read order
@@ -65,7 +65,7 @@ give them a full brief.
 **Brief template** (fill in the angle brackets):
 ```
 You are stream <X> of the YANG-DB "Stabilize" workstream: an ontology-driven graph query engine over OpenSearch
-1.3.0, Java 11 + Maven, repo /Volumes/X9 Pro/projects/yang-db. You work ONLY in your own git worktree.
+3.10.1, Java 21 + Maven, repo /Volumes/X9 Pro/projects/yang-db. You work ONLY in your own git worktree.
 
 FIRST: run `git reset --hard main` (or `git rebase main` if you already have commits). New worktrees start from
 origin/main, not the local main that holds all the merged work. Then read docs/revival/agents/COORDINATOR.md §6-§7,
