@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T18:56:29Z",
+ "generated_at": "2026-12-07T19:10:21Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -2426,6 +2426,66 @@
  "agents": {
   "traces": [
    {
+    "agent": "weekplan-b3a-tck-note",
+    "task": "F36.2 translate-only TCK design note + spike (B3a)",
+    "model": "opus",
+    "status": "working",
+    "blocker": "",
+    "step": "spike done (translator level, stack down): 2 accepted, 8 refused, 0 error",
+    "next": "write F36_TCK.md",
+    "branch": "docs/f36-2-tck-design",
+    "pr": "",
+    "est_cost_usd": 4.5,
+    "cost_so_far_usd": 17.96,
+    "started_at": "2026-12-07T19:04:19Z",
+    "reported_at": "2026-12-07T19:08:26Z",
+    "view": "working",
+    "note": "",
+    "age_min": 2.0,
+    "collapsed": false,
+    "as_of": "2026-12-07T19:08:26Z"
+   },
+   {
+    "agent": "weekplan-a3-f2",
+    "task": "F2.1 shortestPath() ladder + Q38 refusals",
+    "model": "opus",
+    "status": "working",
+    "blocker": "",
+    "step": "estimate card posted; exploring translator/driver",
+    "next": "characterization tests + refusals",
+    "branch": "feat/f2-shortest-path",
+    "pr": "",
+    "est_cost_usd": 18.0,
+    "cost_so_far_usd": 15.67,
+    "started_at": "2026-12-07T19:04:21Z",
+    "reported_at": "2026-12-07T19:04:21Z",
+    "view": "working",
+    "note": "",
+    "age_min": 6.0,
+    "collapsed": false,
+    "as_of": "2026-12-07T19:04:21Z"
+   },
+   {
+    "agent": "weekplan-c2-f15",
+    "task": "F15 /fuse/metrics Micrometer endpoint",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "PR open",
+    "next": "",
+    "branch": "feat/f15-metrics",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/305",
+    "est_cost_usd": 2.5,
+    "cost_so_far_usd": 18.6,
+    "started_at": "2026-12-07T19:04:26Z",
+    "reported_at": "2026-12-07T19:09:22Z",
+    "view": "done",
+    "note": "",
+    "age_min": 1.0,
+    "collapsed": false,
+    "as_of": "2026-12-07T19:09:22Z"
+   },
+   {
     "agent": "weekplan-lane-a",
     "task": "A1+A2 design notes (F2.1, F3)",
     "model": "opus",
@@ -2441,7 +2501,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 46.1,
+    "age_min": 60.0,
     "collapsed": false,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2461,8 +2521,8 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 51.5,
-    "collapsed": false,
+    "age_min": 65.3,
+    "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
    {
@@ -2481,8 +2541,8 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 52.0,
-    "collapsed": false,
+    "age_min": 65.8,
+    "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
    {
@@ -2501,7 +2561,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 125.3,
+    "age_min": 139.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2521,7 +2581,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 148.0,
+    "age_min": 161.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2541,7 +2601,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 971.9,
+    "age_min": 985.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2561,7 +2621,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 983.2,
+    "age_min": 997.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2581,7 +2641,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1278.5,
+    "age_min": 1292.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2601,7 +2661,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1293.9,
+    "age_min": 1307.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2621,25 +2681,12 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1300.2,
+    "age_min": 1314.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.97,
-    "active_min": 58,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-07T18:56:29Z",
-    "last_write_min": 0.0,
-    "branch": "docs/materialized-view-proposals",
-    "writing": true
-   },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aae901ae3f54b8350",
     "kind": "subagent",
@@ -2649,7 +2696,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 122.2,
+    "last_write_min": 136.1,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2662,7 +2709,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 124.8,
+    "last_write_min": 138.7,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2675,35 +2722,33 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 125.0,
+    "last_write_min": 138.8,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
   ]
  },
  "next": {
-  "agents": [],
-  "unassigned": [
+  "agents": [
    {
-    "id": "F36.2",
-    "found": true,
-    "title": "Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK feature files (Gherkin, read-only subset)\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
+    "agent": "weekplan-b3a-tck-note",
+    "next": "write F36_TCK.md",
     "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 2,
-     "usd": 11.0,
-     "rate": 5.5,
-     "size": "small\u2013medium"
-    }
+    "est_cost_usd": 4.5,
+    "view": "working"
+   },
+   {
+    "agent": "weekplan-a3-f2",
+    "next": "characterization tests + refusals",
+    "model": "opus",
+    "est_cost_usd": 18.0,
+    "view": "working"
    }
-  ]
+  ],
+  "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T18:56:29Z",
+ "snapshot_at": "2026-12-07T19:10:21Z",
  "merged_prs": [
   1,
   89,
@@ -2845,6 +2890,7 @@
   299,
   300,
   301,
+  302,
   303
  ]
 }
