@@ -1,0 +1,334 @@
+# openCypher 9 coverage inventory (F36.1), checked by .github/scripts/cypher_coverage.py --check.
+# status: supported | partial | refused | wrong. Evidence: test:<Class>[#method] | e2e:<id> | issue:<Qn> | none.
+# 'supported' needs real evidence; 'none' is allowed only for the other statuses, and the note says what is unverified.
+rows:
+  - id: match-single
+    feature: "MATCH single pattern"
+    group: clause
+    status: supported
+    evidence: test:CypherMatchSimpleTranslatorTest
+    note: "first MATCH only"
+  - id: match-comma
+    feature: "MATCH comma-separated patterns"
+    group: clause
+    status: supported
+    evidence: test:CypherMatchMultiStatementTest
+    note: ""
+  - id: match-multi
+    feature: "second MATCH clause"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    note: "Q35: later clauses refused with an error"
+  - id: match-optional
+    feature: "OPTIONAL MATCH"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    note: "MatchCypherTranslatorStrategy.checkClauses"
+  - id: match-where
+    feature: "WHERE"
+    group: clause
+    status: supported
+    evidence: test:CypherMatchMultiHopsWithWhereTest
+    note: ""
+  - id: return-vars
+    feature: "RETURN whole variables, properties, *"
+    group: clause
+    status: supported
+    evidence: test:CypherReturnTranslatorTest#wholeVariables
+    note: "Q15 fixed"
+  - id: return-distinct
+    feature: "RETURN DISTINCT"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: return-alias
+    feature: "RETURN ... AS alias"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: return-expr
+    feature: "RETURN expressions (functions, arithmetic)"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: with
+    feature: "WITH"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    note: "Q35"
+  - id: unwind
+    feature: "UNWIND"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    note: "Q35"
+  - id: union
+    feature: "UNION / UNION ALL"
+    group: clause
+    status: refused
+    evidence: none
+    note: "unverified by a test: MatchCypherTranslatorStrategy.java:59 refuses"
+  - id: order-by
+    feature: "ORDER BY"
+    group: clause
+    status: refused
+    evidence: test:CypherScoreOrderTest#otherOrderingsAreRefused
+    note: "Q34; only ORDER BY search.score(n) DESC is accepted"
+  - id: order-score
+    feature: "ORDER BY search.score(n) DESC"
+    group: clause
+    status: supported
+    evidence: test:CypherScoreOrderTest#acceptedFormWithAndWithoutLimit
+    note: "single node with a search predicate"
+  - id: skip
+    feature: "SKIP"
+    group: clause
+    status: refused
+    evidence: test:CypherScoreOrderTest#skipAndPlainLimitAreRefused
+    note: "Q34"
+  - id: limit
+    feature: "LIMIT"
+    group: clause
+    status: partial
+    evidence: test:CypherScoreOrderTest#acceptedFormWithAndWithoutLimit
+    note: "only together with the score ORDER BY (Q34)"
+  - id: create
+    feature: "CREATE"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    note: "Q35; write clauses are out of scope (F6)"
+  - id: merge
+    feature: "MERGE"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    note: "Q35; F6"
+  - id: set-delete
+    feature: "SET / DELETE / REMOVE"
+    group: clause
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    note: "Q35; F6"
+  - id: call
+    feature: "CALL procedures"
+    group: clause
+    status: refused
+    evidence: none
+    note: "unverified by a test: falls to the unsupported-clause refusal"
+  - id: pat-node-label
+    feature: "node with one label"
+    group: pattern
+    status: supported
+    evidence: test:CypherMatchSimpleTranslatorTest#testMatch_A_ofType_Dragon_Return_A
+    note: ""
+  - id: pat-node-untyped
+    feature: "untyped node"
+    group: pattern
+    status: supported
+    evidence: test:CypherUntypedLabelPredicateM2Test
+    note: "Q5 fixed"
+  - id: pat-node-labelunion
+    feature: "node label union (n:A|B)"
+    group: pattern
+    status: refused
+    evidence: test:CypherLabelUnionTranslatorTest#nodeLabelUnionFailsWithExplicitUnsupportedError
+    note: "Q5"
+  - id: pat-node-props
+    feature: "node property map"
+    group: pattern
+    status: supported
+    evidence: test:CypherNodePropertiesTranslatorTest
+    note: ""
+  - id: pat-rel-directed
+    feature: "directed relationship"
+    group: pattern
+    status: supported
+    evidence: test:CypherUndirectedTranslatorTest#directedPatternsKeepTheirDirection
+    note: ""
+  - id: pat-rel-undirected
+    feature: "undirected relationship"
+    group: pattern
+    status: supported
+    evidence: test:CypherUndirectedTranslatorTest#undirectedPatternTranslatesToBothDirections
+    note: "Q1 fixed; e2e Q2a"
+  - id: pat-rel-props
+    feature: "relationship property map"
+    group: pattern
+    status: supported
+    evidence: test:CypherRelationshipPropertiesTranslatorTest
+    note: ""
+  - id: pat-rel-typeunion
+    feature: "relationship type union [:A|B]"
+    group: pattern
+    status: refused
+    evidence: test:CypherRelationshipTypeUnionTranslatorTest#multiTypeRelationshipIsRejected
+    note: ""
+  - id: pat-multihop
+    feature: "multi-hop chain"
+    group: pattern
+    status: supported
+    evidence: test:CypherMatchMultiHopsWithWhereTest
+    note: ""
+  - id: pat-cycle
+    feature: "cyclic or bound-node pattern"
+    group: pattern
+    status: refused
+    evidence: test:CypherCyclicPatternTranslatorTest#cycleWithinOneChainIsRejectedExplicitly
+    note: ""
+  - id: pat-varlength
+    feature: "variable-length path [*m..n]"
+    group: pattern
+    status: wrong
+    evidence: none
+    note: "unverified: the translator never reads the length, so it reads as one plain hop (F2.2)"
+  - id: pat-shortest
+    feature: "shortestPath()"
+    group: pattern
+    status: wrong
+    evidence: none
+    note: "unverified: non-chain pattern elements are skipped silently (F2.1)"
+  - id: pat-pathvar
+    feature: "path variable (MATCH p = ...)"
+    group: pattern
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#pathVariableRefused
+    note: ""
+  - id: op-and
+    feature: "AND"
+    group: operator
+    status: supported
+    evidence: test:CypherMatchHasLabelWithWhereAndOpLabelTranslatorTest
+    note: ""
+  - id: op-or
+    feature: "OR"
+    group: operator
+    status: supported
+    evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
+    note: ""
+  - id: op-not
+    feature: "NOT"
+    group: operator
+    status: supported
+    evidence: test:CypherNotTranslatorTest#notOfEachOperatorIsItsNegation
+    note: "NOT of a regex or label is refused"
+  - id: op-xor
+    feature: "XOR"
+    group: operator
+    status: refused
+    evidence: none
+    note: "unverified by a test: no strategy registered, CypherUtils.applyStrategies refuses"
+  - id: op-cmp
+    feature: "= <> < <= > >="
+    group: operator
+    status: supported
+    evidence: test:CypherMatchGreaterThanEqualWithWhereOrOpLabelTranslatorTest
+    note: ""
+  - id: op-in
+    feature: "IN"
+    group: operator
+    status: supported
+    evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
+    note: ""
+  - id: op-starts
+    feature: "STARTS WITH"
+    group: operator
+    status: supported
+    evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
+    note: ""
+  - id: op-ends
+    feature: "ENDS WITH"
+    group: operator
+    status: supported
+    evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
+    note: ""
+  - id: op-contains
+    feature: "CONTAINS"
+    group: operator
+    status: supported
+    evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
+    note: ""
+  - id: op-regex
+    feature: "=~ regular expression"
+    group: operator
+    status: partial
+    evidence: test:CypherNotTranslatorTest#notOfARegularExpressionFails
+    note: "accepted un-negated through LikeExpression; NOT of it is refused"
+  - id: op-isnull
+    feature: "IS NULL / IS NOT NULL"
+    group: operator
+    status: refused
+    evidence: none
+    note: "unverified by a test: no strategy registered"
+  - id: op-arith
+    feature: "arithmetic + - * / % ^"
+    group: operator
+    status: refused
+    evidence: none
+    note: "unverified by a test: WHERE refuses as unsupported condition, RETURN refuses"
+  - id: fn-count
+    feature: "count() in WHERE on a relationship"
+    group: function
+    status: partial
+    evidence: test:CypherCountFilterTranslatorTest
+    note: "count filter only, not a general aggregate"
+  - id: fn-agg
+    feature: "count/sum/min/max/avg/collect in RETURN"
+    group: function
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: fn-search
+    feature: "search.* full-text functions"
+    group: function
+    status: supported
+    evidence: test:CypherSearchTranslatorTest
+    note: "YANG-DB extension"
+  - id: fn-distinct
+    feature: "legacy distinct(x) function"
+    group: function
+    status: supported
+    evidence: test:CypherReturnTranslatorTest#legacyDistinctFunctionKeepsWorking
+    note: ""
+  - id: fn-string
+    feature: "string functions (toUpper, substring, ...)"
+    group: function
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: fn-math
+    feature: "math functions (abs, round, ...)"
+    group: function
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: fn-list
+    feature: "list functions (size, head, range, ...)"
+    group: function
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: expr-case
+    feature: "CASE expression"
+    group: expression
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    note: ""
+  - id: expr-param
+    feature: "parameters ($x)"
+    group: expression
+    status: refused
+    evidence: none
+    note: "unverified by a test: no handling found"
+  - id: expr-listmap
+    feature: "list and map literals, comprehensions"
+    group: expression
+    status: refused
+    evidence: none
+    note: "unverified by a test: no strategy"

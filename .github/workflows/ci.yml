@@ -57,6 +57,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0    # the diff-coverage step diffs against the base branch
 
       - uses: actions/setup-java@v4
         with:
@@ -85,6 +87,11 @@ jobs:
       # The Pages site publishes only docs/, so a relative link out of docs/ is a 404 there
       - name: No doc links outside docs/
         run: python3 .github/scripts/doc_links.py
+
+      - name: Cypher coverage rows link to real tests
+        run: |
+          python3 .github/scripts/cypher_coverage.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test
@@ -118,6 +125,15 @@ jobs:
       # (pages.yml) publishes this artifact's coverage.json with the site, for the landing page's coverage figure.
       - name: Coverage
         run: bash .github/scripts/coverage.sh >> "$GITHUB_STEP_SUMMARY"
+
+      # F37.2 diff-coverage gate (.github/scripts/diff_coverage.py): the Java lines this PR changes must be covered at
+      # least 80%, and total coverage may not fall below docs/coverage-badge.json on the base branch (minus 0.1).
+      # Uncovered changed lines go to the step summary. continue-on-error: report only until the lead makes it
+      # blocking (delete that line; it is also what keeps it out of the required "Build & test" result).
+      - name: Diff coverage
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python3 .github/scripts/diff_coverage.py --base "${{ github.base_ref }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
