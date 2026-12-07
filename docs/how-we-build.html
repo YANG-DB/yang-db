@@ -62,6 +62,17 @@ h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em}
 .muted{color:var(--text-2)}
 .small{font-size:13px;color:var(--text-3)}
 ul.tight{margin:6px 0;padding-left:20px}
+ul.bl{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px;color:var(--text-2)}
+ul.bl li{position:relative;padding-left:16px;margin:0}
+ul.bl li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+ul.bl.lead{font-size:18px;gap:6px}
+ul.bl.lead li::before{top:.7em}
+.kv dd ul.bl{margin:0}
+.sub+ul.bl,.panel>ul.bl{margin-bottom:12px}
+.card ul.bl{font-size:15px}
+.ld ul.bl{font-size:14px;margin:0 0 6px}
+#covHint{border-left:4px solid var(--accent);background:var(--accent-soft)}
+#covHint>b{font-size:16px;color:var(--text)}
 ul.tight li{margin:3px 0}
 
 /* header (as the home page) */
@@ -380,7 +391,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 </header>
 <div class="snav" id="snav">
   <nav class="wrap" aria-label="On this page">
-    <a href="#top">Loop</a><a href="#lifecycle">Lifecycle</a><a href="#roles">Roles</a><a href="#arch">Architecture</a><a href="#models">Models</a><a href="#cost">Cost</a><a href="#gates">Gates</a><a href="#humans">Humans</a><a href="#branches">Branches</a><a href="#release">Release</a><a href="#matrix">Matrix</a><a href="#live">Live numbers</a><a href="#lessons">Lessons</a><a href="#hygiene">Sessions</a><a href="#limits">Limits</a>
+    <a href="#top">Loop</a><a href="#lifecycle">Lifecycle</a><a href="#roles">Roles</a><a href="#arch">Architecture</a><a href="#models">Models</a><a href="#estimate">Estimation</a><a href="#cost">Cost</a><a href="#gates">Gates</a><a href="#humans">Humans</a><a href="#branches">Branches</a><a href="#release">Release</a><a href="#matrix">Matrix</a><a href="#live">Live numbers</a><a href="#lessons">Lessons</a><a href="#hygiene">Sessions</a><a href="#limits">Limits</a>
   </nav>
   <div class="prog" id="prog"></div>
 </div>
@@ -392,7 +403,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     <div>
       <div class="eyebrow">How we build</div>
       <h1>A project built by agents, kept honest by gates.</h1>
-      <p class="lead">YANG-DB is developed with Claude agents under a fixed loop: size the work, pick the cheapest model that can do it, run agents in their own worktrees, make them report, and let pull requests, CI and a short checklist decide what ships. This page walks the loop with the commands, files and rules behind each step.</p>
+      <ul class="bl lead"><li>Size the work first.</li><li>Pick the cheapest capable model.</li><li>Run agents in their own worktrees.</li><li>Agents report as they work.</li><li>Every feature ships with tests and measured coverage.</li><li>PRs, CI and a checklist decide what ships.</li><li>Below: the commands, files and rules for each step.</li></ul>
       <div class="cta">
         <a class="btn btn-primary" href="#lifecycle">Walk the lifecycle</a>
         <a class="btn btn-ghost" href="#cost">Estimate a task</a>
@@ -413,7 +424,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
         </svg>
       </div>
       <div class="chips" id="loopChips" role="group" aria-label="Pick a stage of the loop"></div>
-      <p class="small" style="margin-top:8px">Pick a stage to open it in the lifecycle below. The loop pauses while you hover it.</p>
+      <p class="small" style="margin-top:8px">Pick a stage to open it below. Hover pauses the loop.</p>
     </div>
   </div>
 </section>
@@ -423,7 +434,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <div class="wrap reveal">
     <div class="eyebrow">Lifecycle</div>
     <h2>From idea to a release, one stage at a time.</h2>
-    <p class="lead">Every item on the roadmap travels the same stages, from the idea to the post-release update. Pick one to see what happens, who does it, which files it touches, what gates it and a command you can run.</p>
+    <p class="lead">Every roadmap item follows these stages. Pick one for its owner, files, gate and a command.</p>
     <div class="stepper">
       <div class="tabs" role="tablist" aria-label="Lifecycle stages" aria-orientation="vertical" id="tabs"></div>
       <div class="panel" id="stagePanel" role="tabpanel" tabindex="0" aria-live="polite"></div>
@@ -436,7 +447,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <div class="wrap reveal">
     <div class="eyebrow">Roles and topology</div>
     <h2>One coordinator, many agents, everything reported.</h2>
-    <p class="lead">The coordinator (lead) works in the main checkout and merges. Stream agents each own a git worktree and a set of modules. Subagents do reading-heavy work and hand back only a conclusion. Every agent reports through a trace file that the dashboard reads.</p>
+    <ul class="bl lead"><li>Coordinator (lead): main checkout; merges.</li><li>Stream agents: own git worktree and modules.</li><li>Subagents: reading-heavy work; return only a conclusion.</li><li>Every agent reports via a trace file the dashboard reads.</li></ul>
     <div class="scroll" style="margin-top:24px" tabindex="0" aria-label="Agent topology diagram, scrolls sideways on narrow screens">
       <svg viewBox="0 0 900 430" id="topo" role="group" aria-label="Agent topology. Select a box for its role.">
         <path class="edge" d="M165 70 H300"/>
@@ -469,11 +480,11 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <div class="panel" id="rolePanel" style="min-height:0" aria-live="polite"></div>
       <div class="card">
         <h3>The trace-file protocol</h3>
-        <p>One command, no extra text. Fields of <code>trace.py</code>:</p>
+        <p>Fields of <code>trace.py</code> (one command, no extra text):</p>
         <div class="fields"><code>--agent</code><code>--task ≤100</code><code>--model</code><code>--status working|done|blocked</code><code>--step ≤100</code><code>--next ≤100</code><code>--blocker ≤120</code><code>--pr</code><code>--est</code><code>--branch</code></div>
-        <p><b>When:</b> at start (with <code>--est</code>), after each major step and at least every 5 minutes of work, on every status change, when blocked, and a final <code>done</code> with the PR link.</p>
+        <ul class="bl"><li>At start (with <code>--est</code>).</li><li>After each major step; at least every 5 minutes.</li><li>On status change and when blocked.</li><li>Final <code>done</code> with the PR link.</li></ul>
         <div class="sim"><label for="age" class="small" style="min-width:150px">Minutes since last report: <b id="ageV">3</b></label><input type="range" id="age" min="0" max="15" value="3"><span class="badge working" id="ageB"><i></i>working</span></div>
-        <p class="small" style="margin-top:8px">A <code>working</code> report older than 10 minutes shows as stale on the dashboard. A session with no trace file appears from its transcripts, marked "no trace".</p>
+        <p class="small" style="margin-top:8px">A <code>working</code> report over 10 minutes old shows as stale. Sessions without a trace file show as "no trace".</p>
       </div>
     </div>
     <pre class="cmd"><code>python3 .github/scripts/trace.py --agent howwebuild --task "Build docs/how-we-build.html" --model sonnet \
@@ -487,7 +498,7 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Architecture and agent work</div>
     <h2>Which part of the engine, which model.</h2>
-    <p class="lead">A query flows from a language front-end through translators, the planner and the executors to OpenSearch. The rule for a model follows what a change does to the answers, so each layer below says which kinds of change go to Opus and which to Sonnet or Haiku.</p>
+    <ul class="bl lead"><li>Query flow: front-end, translators, planner, executors, OpenSearch.</li><li>Model choice follows what a change does to answers.</li><li>Each layer lists its Opus, Sonnet and Haiku work.</li></ul>
     <div class="pipe" id="archPipe" role="tablist" aria-label="Engine layers"></div>
     <div class="panel" id="archPanel" role="tabpanel" tabindex="0" style="margin-top:16px;min-height:0" aria-live="polite"></div>
     <p class="small" style="margin-top:10px">Module map: <a href="https://github.com/YANG-DB/yang-db/blob/main/PROJECT.md">PROJECT.md</a>. Model rules: <a href="https://github.com/YANG-DB/yang-db/blob/main/CLAUDE.md">CLAUDE.md</a>.</p>
@@ -499,33 +510,82 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Model selection</div>
     <h2>The cheapest model that can do the job.</h2>
-    <p class="lead">Pick the kind of work. The helper applies the rule from <a href="https://github.com/YANG-DB/yang-db/blob/main/CLAUDE.md">CLAUDE.md</a> and the table in <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/EFFICIENCY.md">EFFICIENCY.md</a>.</p>
+    <p class="lead">Pick a kind of work. The helper applies <a href="https://github.com/YANG-DB/yang-db/blob/main/CLAUDE.md">CLAUDE.md</a> and the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/EFFICIENCY.md">EFFICIENCY.md</a> table.</p>
     <div class="opts" id="taskOpts" role="group" aria-label="Kind of work"></div>
     <div class="card"><div class="res" id="modelRes" aria-live="polite"></div></div>
     <div class="grid2" style="margin-top:16px">
       <div class="card">
         <h3>One model per session</h3>
-        <p>A cache belongs to one model. Switching models mid-session re-pays for the whole context, so change models by handing the work to a subagent.</p>
+        <ul class="bl"><li>A cache belongs to one model.</li><li>Switching mid-session re-pays the whole context.</li><li>Change models by handing work to a subagent.</li></ul>
         <div class="session">
-          <div class="box bad"><b>Avoid</b><br>Opus session, switch to Sonnet for the docs: the whole history is paid for again.</div>
+          <div class="box bad"><b>Avoid</b><br>Switching an Opus session to Sonnet for docs: full history re-paid.</div>
           <div class="arr" aria-hidden="true">&rarr;</div>
-          <div class="box good"><b>Do</b><br>Opus session spawns a <code>model: sonnet</code> subagent with a brief; only its result comes back.</div>
+          <div class="box good"><b>Do</b><br>Spawn a <code>model: sonnet</code> subagent with a brief; only its result returns.</div>
         </div>
       </div>
       <div class="card">
         <h3>Effort</h3>
-        <p><code>low</code> or <code>medium</code> for mechanical and reading work, <code>high</code> for design and debugging. Raise it only when the result shows it is needed.</p>
-        <p class="small">Fable is used only after Opus has failed at a hard design problem, and only after asking the user.</p>
+        <ul class="bl"><li><code>low</code> or <code>medium</code>: mechanical and reading work.</li><li><code>high</code>: design and debugging.</li><li>Raise only when results demand it.</li></ul>
+        <p class="small">Fable: only after Opus fails a hard design, and after asking the user.</p>
       </div>
     </div>
     <div class="tbl"><table>
       <thead><tr><th>Model</th><th>USD per million tokens (in / out / cache read)</th><th>Used for here</th></tr></thead>
       <tbody>
-        <tr><td><b>Opus 5.5</b> <span class="tag b">default</span></td><td class="mono">$4 / $20 / $0.20</td><td>design, root-cause debugging, planner, translators, executors, anything that changes query answers</td></tr>
-        <tr><td><b>Sonnet 5.5</b></td><td class="mono">$2 / $10 / $0.10</td><td>release prep, docs and tutorials, example pages, e2e cases from a list, tests to a spec, dependency bumps</td></tr>
-        <tr><td><b>Haiku 5.5</b></td><td class="mono">$0.10 / $0.50 / $0.01</td><td>file and symbol searches, inventories, log scraping, CI and link checks, summaries</td></tr>
-        <tr><td><b>Fable 5.2</b></td><td class="mono">$8 / $40 / $0.20</td><td>only when Opus has failed at a hard design problem, after asking the user</td></tr>
+        <tr><td><b>Opus 5.5</b> <span class="tag b">default</span></td><td class="mono">$4 / $20 / $0.20</td><td>design, root-cause debugging, planner, translators, executors, anything changing query answers</td></tr>
+        <tr><td><b>Sonnet 5.5</b></td><td class="mono">$2 / $10 / $0.10</td><td>release prep, docs, example pages, e2e cases, spec tests, dependency bumps</td></tr>
+        <tr><td><b>Haiku 5.5</b></td><td class="mono">$0.10 / $0.50 / $0.01</td><td>searches, inventories, log scraping, CI and link checks, summaries</td></tr>
+        <tr><td><b>Fable 5.2</b></td><td class="mono">$8 / $40 / $0.20</td><td>only after Opus fails a hard design; ask the user first</td></tr>
       </tbody></table></div>
+  </div>
+</section>
+
+<!-- ESTIMATION -->
+<section id="estimate" data-spy>
+  <div class="wrap reveal">
+    <div class="eyebrow">How estimation works</div>
+    <h2>Size the task, pick the model, price it, then check.</h2>
+    <ul class="bl lead"><li>Estimates are sizes, not quotes.</li><li>Open each card; pick a size below.</li><li>For your own numbers, use the <a href="#cost">calculator</a>.</li></ul>
+    <div class="card" style="margin-top:18px">
+      <h3>Pick a task size</h3>
+      <div class="seg" role="group" aria-label="Task size" id="esOpts"></div>
+      <div class="grid3" style="margin-top:14px" aria-live="polite">
+        <div><div class="k">Units</div><div class="big" id="esU" style="font-size:30px"></div></div>
+        <div><div class="k">Cost</div><div class="big" id="esC" style="font-size:30px"></div></div>
+        <div><div class="k">Active hours</div><div class="big" id="esH" style="font-size:30px"></div></div>
+      </div>
+      <div class="verdict" id="esV" style="margin-top:12px"></div>
+      <p class="small" style="margin-top:8px">Numbers: EFFICIENCY.md sections 1 and 2. Hours at 0.32 per unit.</p>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <details class="dd" open><summary>1. What a unit is</summary>
+        <ul class="bl small"><li>A unit is one roadmap size tag, priced from transcripts.</li><li>Small 1, small–medium 2, medium 3, medium–large 5, large 8.</li><li>Each release adds 2 units.</li><li>Known code: $5–6 per unit.</li><li>New territory: $10 per unit.</li><li>Example: 0.14 is 14 units, priced $94.</li><li>Example: 0.15 has F2, new territory: 12 units, $80.</li></ul>
+        <p class="small">Source: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/EFFICIENCY.md">EFFICIENCY.md</a> section 2</p></details>
+      <details class="dd"><summary>2. The estimate card</summary>
+        <ul class="bl small"><li><b>Size:</b> S to L, with units.</li><li><b>Plan:</b> steps, and the model for each.</li><li><b>Estimate:</b> cost, active hours, low–high range.</li><li><b>Cheaper/faster:</b> alternatives and their saving.</li><li><b>Questions:</b> only those that change the plan.</li></ul>
+        <pre class="cmd"><code>Task:    Add an example page to the site
+Size:    S–M = 2 units
+Plan:    Sonnet writes page; Haiku checks links
+Estimate: ~$11, ~0.6 h; range $8–17
+Cheaper/faster: none
+Questions: none</code></pre>
+        <p class="small">Worked example; range is 0.75x to 1.5x.</p></details>
+      <details class="dd"><summary>3. Why the model drives cost</summary>
+        <ul class="bl small"><li><b>Opus:</b> design, debugging, anything that changes query answers.</li><li><b>Sonnet:</b> clear spec or existing pattern: docs, tests, release prep.</li><li><b>Haiku:</b> reading, searching, watching CI.</li><li><b>Fable:</b> only after asking the user.</li><li>Prices per million tokens: input / output / cache read.</li></ul>
+        <div id="esModels" style="margin:8px 0"></div>
+        <ul class="bl small"><li>Same token profile per unit, priced per model.</li><li>Cache reads dominate: each call re-reads the whole session.</li><li>On Opus: cache reads 59%, writes 25%, output 16%.</li><li>Shorter sessions and fewer tokens beat any discount.</li></ul>
+        <p class="small">Source: EFFICIENCY.md section 3; <a href="https://github.com/YANG-DB/yang-db/blob/main/.github/scripts/agent_cost.py">agent_cost.py</a> PRICES</p></details>
+      <details class="dd"><summary>4. When to ask first</summary>
+        <ul class="bl small"><li>An alternative saves about <b>25% or more</b>.</li><li>Independent parts could run in parallel.</li><li>The task is <b>L</b> or new territory.</li><li>A wrong guess means redoing work.</li></ul>
+        <p class="small">Otherwise: state the estimate and start. One question round, recommendation first.</p></details>
+      <details class="dd"><summary>5. Closing the loop</summary>
+        <ul class="bl small"><li>After the work, run agent_cost.py for the task window.</li><li>Report actual next to estimate, in the PR.</li><li>0.14.0 planned: <b>$94</b>, about 4.5 hours.</li><li>0.14.0 measured: <b>$62.41</b>, 5.6 hours, window rough.</li><li>The window also holds the dashboard and F36 work.</li><li>Dashboard trends: cost, tokens, cost per PR, per hour, per release.</li><li>After each release, EFFICIENCY.md is recalibrated.</li></ul>
+        <pre class="cmd"><code>python3 .github/scripts/agent_cost.py --since 2026-12-06 --total</code><button class="copy" type="button">Copy</button></pre>
+        <p class="small"><a href="#live">See the live numbers</a></p></details>
+      <details class="dd"><summary>6. Known limits</summary>
+        <ul class="bl small"><li>Estimates are sizes, not quotes.</li><li>Subagent cost attribution is approximate.</li><li>Review time and cluster time are not counted.</li><li><b>Planned (F37.6):</b> estimate card lists complexity of touched methods.</li><li><b>Planned:</b> a method above about 15 raises units, moves to Opus.</li><li><b>Planned:</b> risk-weighted diff coverage for complex changed methods.</li></ul>
+        <p class="small">Planned items are not built yet. More: <a href="#limits">honest limits</a>.</p></details>
+    </div>
   </div>
 </section>
 
@@ -534,7 +594,7 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Cost estimation</div>
     <h2>The estimate card comes before the work.</h2>
-    <p class="lead">Work is counted in units from the roadmap's size tags, priced from the project's own transcripts. Fill in the task and the calculator writes the card and tells you whether to ask the user first.</p>
+    <ul class="bl lead"><li>Units come from roadmap size tags; priced from project transcripts.</li><li>Fill in the task to get the card.</li><li>The verdict says whether to ask the user first.</li></ul>
     <div class="calc">
       <div class="card">
         <div class="fld"><div class="lab">Items by size tag <span>units each</span></div>
@@ -561,21 +621,21 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
         <div class="verdict" id="oVerdict"></div>
         <pre class="cmd" id="oCard"><code></code><button class="copy" type="button">Copy</button></pre>
         <details class="dd"><summary>How this is computed</summary>
-          <p class="small" style="margin:0">Units: small 1, small–medium 2, medium 3, medium–large 5, large 8, plus 2 per release. $ per unit: $5–6 on code the project already knows (mid-point $5.50 used), $10 for new subsystems; both measured mostly on Opus. Per-model split: each model's cost per unit from the average token profile in EFFICIENCY.md (about 19M cache-read, 0.32M cache-write, 50k output tokens per unit) at the list prices in <code>agent_cost.py</code>, relative to Opus. Range: the planned-release table's ratio, 0.75x to 1.5x. Hours: 0.32 per unit (0.23 to 0.42 measured). Parallel hours are a lower bound (units / lanes); EFFICIENCY.md measures no cost multiplier, only that parallel work costs more in total because each agent re-reads the context.</p></details>
+          <ul class="bl small" style="margin:0"><li>Units: small 1, small–medium 2, medium 3, medium–large 5, large 8; +2 per release.</li><li>$ per unit: $5–6 on known code (mid-point $5.50 used), $10 for new subsystems; measured mostly on Opus.</li><li>Per-model split: EFFICIENCY.md token profile per unit (about 19M cache-read, 0.32M cache-write, 50k output) at <code>agent_cost.py</code> list prices, relative to Opus.</li><li>Range: 0.75x to 1.5x, from the planned-release table.</li><li>Hours: 0.32 per unit (0.23 to 0.42 measured).</li><li>Parallel hours are a lower bound (units / lanes).</li><li>EFFICIENCY.md measures no parallel cost multiplier, only higher total cost: each agent re-reads context.</li></ul></details>
       </div>
     </div>
     <div class="grid2" style="margin-top:16px">
       <div class="card">
         <h3>Ask before starting when...</h3>
-        <ul class="tight muted"><li>a cheaper model, smaller scope or reuse saves about <b>25% or more</b>;</li><li>two or more independent parts could run in parallel;</li><li>the task is <b>L</b> or new territory for the codebase;</li><li>the request is ambiguous enough that a wrong guess means redoing work.</li></ul>
-        <p class="small">One question round, options with your recommendation first. Otherwise state the estimate and start.</p>
+        <ul class="bl"><li>A cheaper model, smaller scope or reuse saves about <b>25% or more</b>.</li><li>Independent parts could run in parallel.</li><li>The task is <b>L</b> or new territory.</li><li>A wrong guess would mean redoing work.</li></ul>
+        <p class="small">One question round, recommendation first. Otherwise state the estimate and start.</p>
       </div>
       <div class="card">
         <h3>After the work: actual against estimate</h3>
-        <p>Report the actual next to the estimate, in the PR description and the handoff file.</p>
+        <p>Report the actual next to the estimate, in the PR and the handoff file.</p>
         <pre class="cmd"><code>python3 .github/scripts/agent_cost.py --since 2026-12-06 --total</code><button class="copy" type="button">Copy</button></pre>
         <div class="sim"><label for="act" class="small">Actual USD</label><input class="num" style="width:200px" type="number" id="act" min="0" step="0.5" placeholder="from the command"><span class="badge" id="actB" style="display:none"></span></div>
-        <p class="small" style="margin-top:8px">Numbers are API-equivalent list prices: on a subscription the bill differs, so read them as relative effort.</p>
+        <p class="small" style="margin-top:8px">API-equivalent list prices; on a subscription, read them as relative effort.</p>
       </div>
     </div>
   </div>
@@ -586,8 +646,10 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Gates</div>
     <h2>Nothing reaches main without passing the pipeline.</h2>
-    <p class="lead">Some gates are automated and block, some warn, some are rules every agent and reviewer applies. Click a gate for what it checks and how to run it locally, or send a pull request through all of them.</p>
+    <p class="lead">Gates block, warn, or are rules. Click one for its check and command.</p>
     <div class="pipe" id="pipe" role="tablist" aria-label="Gates"></div>
+    <div class="hint" id="covHint" style="margin-top:18px;flex-direction:column;gap:6px"><b>Tests are the gate against bugs in CI/CD delivery.</b>
+      <ul class="bl"><li>Every feature ships with tests.</li><li><code>mvn clean test</code> (unit + integration) and Docker e2e run on every PR; red blocks merge.</li><li>JaCoCo line coverage is measured across all modules (<a href="https://github.com/YANG-DB/yang-db/blob/main/.github/scripts/coverage.sh">coverage.sh</a>), shown in the CI step summary, uploaded as an artifact and published with the site.</li><li>No minimum threshold is enforced.</li><li id="covLive" hidden></li><li>Sources: <a href="https://github.com/YANG-DB/yang-db/blob/main/.github/workflows/ci.yml">ci.yml</a> · <a href="https://github.com/YANG-DB/yang-db/blob/main/.github/workflows/pages.yml">pages.yml</a></li></ul></div>
     <div class="simrow"><button class="btn btn-primary btn-sm" type="button" id="simGo">Send a PR through the gates</button><span class="simmsg" id="simMsg"></span></div>
     <div class="panel" id="gatePanel" role="tabpanel" tabindex="0" style="margin-top:16px;min-height:0" aria-live="polite"></div>
   </div>
@@ -609,7 +671,7 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Branching and release lines</div>
     <h2>Main is the next SNAPSHOT; each release gets a branch.</h2>
-    <p class="lead">Main always carries the next <code>-SNAPSHOT</code> version. A release is cut onto <code>release/X.Y.x</code>, tagged there, and main moves on in a post-release PR. Pick a scenario, including the ones where something goes wrong, and step through it.</p>
+    <ul class="bl lead"><li>Main carries the next <code>-SNAPSHOT</code>.</li><li>A release is cut onto <code>release/X.Y.x</code> and tagged there.</li><li>A post-release PR moves main on.</li><li>Pick a scenario, failures included, and step through.</li></ul>
     <div class="opts" id="scnOpts" role="group" aria-label="Scenario"></div>
     <div class="scroll"><svg class="tlsvg" id="tl" viewBox="0 0 1000 300" role="img" aria-label="Branch timeline for the chosen scenario; the steps are listed below the diagram"></svg></div>
     <div class="pn" style="flex-wrap:wrap"><button class="btn btn-ghost btn-sm" type="button" id="tlPrev">Previous</button><button class="btn btn-primary btn-sm" type="button" id="tlNext">Next step</button><button class="btn btn-ghost btn-sm" type="button" id="tlAll">Show all</button></div>
@@ -623,13 +685,13 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Release process</div>
     <h2>Branch, version, notes, tag, publish, move main on.</h2>
-    <p class="lead">A release is cut from main onto its own <code>release/X.Y.x</code> branch, so patch releases have a home. Type the next version and the commands follow.</p>
+    <p class="lead">Each release gets its own <code>release/X.Y.x</code> branch, so patches have a home. Type a version for the commands.</p>
     <div class="verin"><label for="ver" class="small">Release version</label><input class="num" type="text" id="ver" value="0.15.0" inputmode="decimal" pattern="[0-9]+\.[0-9]+\.[0-9]+" aria-describedby="verMsg"><span class="small" id="verMsg">Format X.Y.0, for example 0.15.0</span></div>
     <div class="rel" id="rel2"></div>
     <div class="card relpanel" id="relPanel" aria-live="polite"></div>
     <div class="grid2" style="margin-top:16px">
-      <div class="card"><h3>Patch releases</h3><p>Branch from <code>release/X.Y.x</code>, merge main (resolve the pom versions to <code>X.Y.Z</code>), add <code>docs/releases/vX.Y.Z.md</code>, open a PR to <code>release/X.Y.x</code> and merge it with a merge commit, then <code>gh release create vX.Y.Z --target &lt;merge sha&gt; --latest</code>.</p></div>
-      <div class="card"><h3>Which line gets what</h3><p>Main and 0.11 onward run on OpenSearch 3.x (Java 21). OpenSearch 2.19 lives on <code>release/0.10.x</code> for patch releases; the label <code>opensearch-1.3</code> marks fixes for the 1.3 line on <code>release/0.8.x</code>. See <a href="releases.html">the compatibility page</a>.</p></div>
+      <div class="card"><h3>Patch releases</h3><ul class="bl"><li>Branch from <code>release/X.Y.x</code>; merge main (poms to <code>X.Y.Z</code>).</li><li>Add <code>docs/releases/vX.Y.Z.md</code>.</li><li>PR to <code>release/X.Y.x</code>; merge with a merge commit.</li><li><code>gh release create vX.Y.Z --target &lt;merge sha&gt; --latest</code></li></ul></div>
+      <div class="card"><h3>Which line gets what</h3><ul class="bl"><li>Main and 0.11+: OpenSearch 3.x, Java 21.</li><li><code>release/0.10.x</code>: OpenSearch 2.19 patches.</li><li><code>release/0.8.x</code>: label <code>opensearch-1.3</code> marks 1.3 fixes.</li><li>See <a href="releases.html">the compatibility page</a>.</li></ul></div>
     </div>
   </div>
 </section>
@@ -639,7 +701,7 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Versions and compatibility</div>
     <h2>What each release runs on.</h2>
-    <p class="lead">One row per release, from the <a href="releases.html">compatibility page</a>. Filter by OpenSearch line, then pick a row for its image, branch and upgrade path.</p>
+    <p class="lead">One row per release, from the <a href="releases.html">compatibility page</a>. Filter by line; pick a row for image, branch and upgrade.</p>
     <div class="opts" id="mxOpts" role="group" aria-label="OpenSearch line"></div>
     <div class="tbl"><table>
       <thead><tr><th>Release</th><th>OpenSearch</th><th>Java</th><th>Connects over</th><th>Branch</th><th>Released</th></tr></thead>
@@ -653,9 +715,9 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Live numbers</div>
     <h2>What each release actually cost.</h2>
-    <p class="lead">Read from <a href="dashboard/data.json">dashboard/data.json</a>, the committed snapshot of the agent dashboard: cost by model, tokens and merged PRs per release, from the transcripts. API-equivalent prices, not a bill.</p>
+    <p class="lead">From <a href="dashboard/data.json">dashboard/data.json</a>, the committed dashboard snapshot: cost, tokens and merged PRs per release. API-equivalent prices, not a bill.</p>
     <div id="liveBox"><div class="empty">Loading the snapshot...</div></div>
-    <p class="small" style="margin-top:12px"><a href="dashboard/index.html">Open the full dashboard</a> (live when you run <code>python3 .github/scripts/dashboard.py</code> locally, snapshot here).</p>
+    <p class="small" style="margin-top:12px"><a href="dashboard/index.html">Open the full dashboard</a> (live via <code>python3 .github/scripts/dashboard.py</code>; snapshot here).</p>
   </div>
 </section>
 
@@ -664,7 +726,7 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Pitfalls and lessons learned</div>
     <h2>What went wrong, and what the repo does about it.</h2>
-    <p class="lead">Each card is a mistake the project made or an environment trap, with the fix that is now written down.</p>
+    <p class="lead">Each card: a past mistake or environment trap, and its written fix.</p>
     <div class="pipe" id="lsPipe" role="tablist" aria-label="Lessons"></div>
     <div class="panel" id="lsPanel" role="tabpanel" tabindex="0" style="margin-top:16px;min-height:0" aria-live="polite"></div>
   </div>
@@ -675,40 +737,40 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
   <div class="wrap reveal">
     <div class="eyebrow">Handoff and session hygiene</div>
     <h2>Write it down, then start fresh.</h2>
-    <p class="lead">Long sessions re-read their own history on every call, which is where most of the money goes. So work is split into short sessions that restart from files.</p>
+    <p class="lead">Long sessions re-read their history on every call, which is most of the cost. Work in short sessions that restart from files.</p>
     <div class="grid2" style="margin-top:22px">
       <div class="card">
         <h3>Where the money goes</h3>
-        <p class="small">Average across 118 PRs; pick a slice for the lever.</p>
+        <p class="small">Average across 118 PRs; pick a slice for its levers.</p>
         <div class="cost" id="costBar" role="group" aria-label="Cost split"></div>
-        <p id="costTxt" class="muted" style="font-size:14.5px;margin:10px 0 0" aria-live="polite"></p>
+        <div id="costTxt" class="muted" style="font-size:14.5px;margin:10px 0 0" aria-live="polite"></div>
       </div>
       <div class="card">
         <h3>Handoff files</h3>
-        <p>Every agent keeps a file in <a href="https://github.com/YANG-DB/yang-db/tree/main/docs/revival/agents">docs/revival/agents/</a> so work continues after a session, machine or agent restart. Same sections each time:</p>
+        <p>Each agent keeps one in <a href="https://github.com/YANG-DB/yang-db/tree/main/docs/revival/agents">docs/revival/agents/</a>, so work survives restarts. Same sections:</p>
         <div class="fields"><code>Goal</code><code>Tasks</code><code>Status → next step</code><code>Discoveries</code><code>Commits</code><code>Log</code></div>
-        <p class="small">Stream agents edit theirs inside their own worktree and leave it uncommitted; the lead copies it to main. Write the handoff first, so nothing is lost.</p>
+        <ul class="bl small"><li>Stream agents edit theirs in their worktree, uncommitted; the lead copies it to main.</li><li>Write the handoff first.</li></ul>
       </div>
     </div>
     <div class="grid2" style="margin-top:16px">
       <div class="card">
         <h3>Resume order (new session)</h3>
         <ol class="tight muted" style="padding-left:22px">
-          <li><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/EFFICIENCY.md">EFFICIENCY.md</a>: costs, models, the estimate card</li>
+          <li><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/EFFICIENCY.md">EFFICIENCY.md</a>: costs, models, estimate card</li>
           <li><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/COORDINATOR.md">COORDINATOR.md</a>, then <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/lead.md">lead.md</a> (the exact next step)</li>
           <li><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/STATUS.md">STATUS.md</a>, <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md">ROADMAP.md</a>, <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md">KNOWN_ISSUES.md</a></li>
-          <li>The stream's own <code>stream-*.md</code>; the worktree copy is the freshest</li>
+          <li>The stream's <code>stream-*.md</code> (worktree copy is freshest)</li>
         </ol>
       </div>
       <div class="card">
         <h3>Cheap-session rules</h3>
-        <ul class="tight muted">
-          <li>One feature per session; start fresh from the handoff file.</li>
-          <li>Hand reading-heavy work to a subagent (Explore, <code>haiku</code> or <code>sonnet</code>).</li>
-          <li>Read line ranges; search first; do not re-read a file you just edited.</li>
-          <li>Keep tool output small: <code>mvn -q</code>, <code>| tail</code>, <code>grep -c</code>.</li>
-          <li>Run builds and CI watches in the background; do not poll with sleeps.</li>
-          <li>Replies terse, no recaps, no restating the plan.</li>
+        <ul class="bl">
+          <li>One feature per session; restart from the handoff file.</li>
+          <li>Reading-heavy work to a subagent (Explore, <code>haiku</code>, <code>sonnet</code>).</li>
+          <li>Read line ranges; search first; don't re-read edited files.</li>
+          <li>Small tool output: <code>mvn -q</code>, <code>| tail</code>, <code>grep -c</code>.</li>
+          <li>Builds and CI watches in the background; no sleep polling.</li>
+          <li>Terse replies; no recaps or restated plans.</li>
         </ul>
       </div>
     </div>
@@ -722,7 +784,7 @@ mvn -o -q -pl &lt;module&gt; -am install -DskipTests    <span class="cm"># build
   <div class="wrap reveal">
     <div class="eyebrow">Honest limits</div>
     <h2>What these numbers do not say.</h2>
-    <p class="lead">The cost and effort figures on this page are measurements with known gaps. Open each to see which.</p>
+    <p class="lead">These figures have known gaps. Open each to see which.</p>
     <div id="limitList" style="margin-top:14px"></div>
   </div>
 </section>
@@ -753,6 +815,7 @@ var root = document.documentElement;
 var GH = "https://github.com/YANG-DB/yang-db/blob/main/";
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function bt(v){ return Array.isArray(v) ? '<ul class="bl">'+v.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>' : esc(v); }
 function src(p, label){ return '<a href="'+GH+p+'">'+esc(label||p)+'</a>'; }
 function el(tag, cls, html){ var e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
 var NS = "http://www.w3.org/2000/svg";
@@ -798,89 +861,89 @@ document.addEventListener("click", function(ev){
 
 /* ============ STAGES (shared by hero loop, stepper) ============ */
 var STAGES = [
- {id:"idea", t:"Idea", short:"A need or a bug", d:"Something to build or fix enters the plan as a ROADMAP item or a KNOWN_ISSUES bug ID.",
-  who:"Maintainer, coordinator. No model yet: this is a conversation.",
+ {id:"idea", t:"Idea", short:"A need or a bug", d:["A need or bug enters as a ROADMAP item or KNOWN_ISSUES bug ID."],
+  who:["Maintainer, coordinator.", "No model yet: a conversation."],
   files:["docs/revival/ROADMAP.md","docs/revival/KNOWN_ISSUES.md"],
-  gate:"Check the roadmap, KNOWN_ISSUES and existing design notes before designing: most items already have a note or a spike. Each feature gets a design note before work starts.",
+  gate:["Check roadmap, KNOWN_ISSUES and design notes first; most items have a note or spike.", "Each feature gets a design note before work starts."],
   cmd:"grep -n 'F34' docs/revival/ROADMAP.md | head"},
- {id:"roadmap", t:"ROADMAP", short:"Sized and scheduled", d:"The item is a checkbox with a size tag (small, small-medium, medium, medium-large, large) and sits in the release plan; the site mirrors it.",
-  who:"Coordinator. Sonnet is enough for the bookkeeping.",
+ {id:"roadmap", t:"ROADMAP", short:"Sized and scheduled", d:["A checkbox with a size tag (small, small-medium, medium, medium-large, large).", "Sits in the release plan; the site mirrors it."],
+  who:["Coordinator; Sonnet suffices for bookkeeping."],
   files:["docs/revival/ROADMAP.md","docs/index.html (Where the project is heading)","docs/timeline.html"],
-  gate:"Every PR updates the ROADMAP and the site's \"Where the project is heading\" (Done, Next, Ideas). The release plan is a target, not a promise.",
+  gate:["Every PR updates ROADMAP and the site's \"Where the project is heading\" (Done, Next, Ideas).", "The release plan is a target, not a promise."],
   cmd:"grep -n 'Release plan' docs/revival/ROADMAP.md"},
- {id:"estimate", t:"Estimate card", short:"Cost and time first", d:"Before reading code or writing anything, the first output is the estimate card: size in units, model per step, expected cost and hours, cheaper or faster alternatives.",
-  who:"The agent doing the task, to the user (or, for a subagent, to the coordinator).",
+ {id:"estimate", t:"Estimate card", short:"Cost and time first", d:["First output, before reading code: the estimate card.", "Contents: size in units, model per step, expected cost and hours, cheaper or faster alternatives."],
+  who:["The agent doing the task, to the user.", "Subagents report to the coordinator."],
   files:["docs/revival/agents/EFFICIENCY.md","CLAUDE.md"],
-  gate:"Ask the user first if an alternative saves ~25% or more, independent parts could run in parallel, the task is L or new territory, or the request is ambiguous.",
+  gate:["Ask the user first if an alternative saves ~25% or more.", "Also ask if parts could run in parallel, the task is L or new territory, or the request is ambiguous."],
   cmd:"Task:         <one line>\nSize:         <S | S-M | M | M-L | L> = <units>\nPlan:         <steps, and which model runs each one>\nEstimate:     ~$<cost>, ~<active hours>; range <low>-<high>\nCheaper/faster: <alternatives with their saving, or none>\nQuestions:    <only those whose answer changes the plan>"},
- {id:"model", t:"Model assignment", short:"Cheapest that can do it", d:"Each step is given to a model: Opus for design, debugging and anything that changes query answers; Sonnet for spec-driven or pattern work; Haiku for searching and watching. Fable only after asking.",
-  who:"Whoever plans the step. One model per session; other work goes to a subagent.",
+ {id:"model", t:"Model assignment", short:"Cheapest that can do it", d:["Opus: design, debugging, anything changing query answers.", "Sonnet: spec-driven or pattern work.", "Haiku: searching and watching.", "Fable: only after asking."],
+  who:["Whoever plans the step.", "One model per session; other work goes to a subagent."],
   files:["CLAUDE.md (Models)","docs/revival/agents/EFFICIENCY.md §3"],
-  gate:"Switching models inside a session re-pays for the whole context, so hand the work to a subagent with a brief instead.",
+  gate:["Switching models in a session re-pays the whole context.", "Hand work to a subagent with a brief instead."],
   cmd:"Agent(subagent_type: \"general-purpose\", model: \"sonnet\", description: \"Release notes draft\", prompt: \"<brief>\")"},
- {id:"spawn", t:"Agent spawn", short:"A worktree per stream", d:"The coordinator spawns one fresh agent per stream into its own git worktree with a full brief: goal, issue IDs, modules it may edit, its test ports, and the rules. Agents start with git reset --hard main.",
-  who:"Coordinator (Opus) spawns; stream agents run in worktrees; subagents for reading.",
+ {id:"spawn", t:"Agent spawn", short:"A worktree per stream", d:["One fresh agent per stream, each in its own git worktree.", "Brief: goal, issue IDs, editable modules, test ports, rules.", "Agents start with git reset --hard main."],
+  who:["Coordinator (Opus) spawns.", "Stream agents run in worktrees; subagents read."],
   files:["docs/revival/agents/COORDINATOR.md §4","docs/revival/agents/stream-<X>.md (handoff)"],
-  gate:"One agent edits a given module at a time. The Docker container has at most one writer. Each agent's test node gets its own ports and data dir.",
+  gate:["One agent edits a module at a time.", "The Docker container has one writer.", "Each test node gets its own ports and data dir."],
   cmd:"Agent: subagent_type=general-purpose, isolation=\"worktree\", name=\"stream-<X>-<topic>\"\n# in the brief:\ngit reset --hard main\n-Dfuse.test.http.port=92X0 -Dfuse.test.transport.port=93X0 -Dfuse.test.data.dir=/tmp/yangdb-es-<X>"},
- {id:"trace", t:"Trace reports", short:"Every 5 minutes", d:"Agents report with one trace.py call at start, after each major step, at least every 5 minutes, on status changes, when blocked and at the end. The dashboard shows who is working, done or blocked.",
-  who:"Every agent, on its own model.",
+ {id:"trace", t:"Trace reports", short:"Every 5 minutes", d:["One trace.py call: at start, after each major step, at least every 5 minutes, on status change, when blocked, at the end.", "The dashboard shows who is working, done or blocked."],
+  who:["Every agent, on its own model."],
   files:[".github/scripts/trace.py",".github/scripts/dashboard.py",".claude/traces/<agent>.json (git-ignored)"],
-  gate:"A working report older than 10 minutes shows as stale. Blocked needs --blocker.",
+  gate:["A working report over 10 minutes old shows as stale.", "Blocked needs --blocker."],
   cmd:"python3 .github/scripts/trace.py --agent <your-name> --task \"<task, <=100 chars>\" --model <opus|sonnet|haiku> \\\n  --status <working|done|blocked> --step \"<what you are doing now>\" [--next \"<next step>\"] [--est <USD>] \\\n  [--blocker \"<why>\"] [--pr <PR URL>]"},
- {id:"test", t:"Test", short:"Failing test first", d:"Write a failing test that fails for the right reason, then the fix. Tests run in layers, fast to final: unit and integration tests, the Docker e2e suite, a benchmark baseline. Only the e2e suite settles a fix.",
-  who:"Stream agent writes the tests: Opus when they pin query answers, Sonnet for tests to a spec. The coordinator runs the full pipeline.",
+ {id:"test", t:"Test", short:"Failing test first", d:["Every feature ships with tests; failing tests block the PR.", "Write a failing test that fails for the right reason, then the fix.", "Layers, fast to final: unit and integration tests, Docker e2e, benchmark baseline.", "Line coverage is measured every CI run (JaCoCo); only the e2e suite settles a fix."],
+  who:["Stream agent writes tests: Opus when they pin query answers, Sonnet to a spec.", "Coordinator runs the full pipeline."],
   files:["docs/revival/agents/COORDINATOR.md §7","docker/e2e/doc_queries.py","docs/revival/ROADMAP.md (F36)"],
-  gate:"A change to query answers goes to Opus: the planner keeps the cheapest partial plan from real counts, so results depend on the data, and green module tests have repeatedly not meant the service works.",
+  gate:["Answer-changing work goes to Opus: the planner keeps the cheapest partial plan from real counts, so results depend on data.", "Green module tests have repeatedly not meant the service works."],
   cmd:"mvn -o -q -pl <module> test -Dtest='<Class>, !**/._*'     # narrow, offline\npython3 docker/e2e/doc_queries.py --load --reset     # exit 0 = all pass",
   layers:[
-   {t:"Unit",g:"b",tag:"CI, blocks",d:"Fast tests per module, run by CI as mvn clean test. The last full build recorded in lead.md (Phase 6) was 1,358 tests, 0 failures. Every ignored test must give a reason (ignored_tests.py).",c:"bash .github/scripts/mvn_retry.sh clean test"},
-   {t:"Integration",g:"b",tag:"CI, blocks",d:"Tests against an embedded OpenSearch node (fuse-test). Each agent's node gets its own HTTP and transport ports and data dir, so streams do not collide. The default ports 9200/9300 are left for the coordinator's full build.",c:"-Dfuse.test.http.port=92X0 -Dfuse.test.transport.port=93X0 -Dfuse.test.data.dir=/tmp/yangdb-es-<X>"},
-   {t:"Docker e2e",g:"b",tag:"CI, blocks",d:"The distribution runs as an image next to OpenSearch, loaded with the Dragons data; every documented query, regression query and GraphQL example is checked against results computed from the stored data. This is what settles a fix.",c:"python3 docker/e2e/doc_queries.py --load --reset"},
-   {t:"Benchmark",g:"b",tag:"CI, blocks",d:"Latency and OpenSearch work per query on the e2e data. The work is exact: the step fails if a query does more than docker/bench/baseline.json allows.",c:"python3 docker/bench/bench.py --runs 5 --baseline docker/bench/baseline.json"},
-   {t:"openCypher TCK",g:"w",tag:"planned, F36.2",d:"Not built yet. The plan: run the openCypher TCK feature files (read-only subset) against the e2e stack with a small runner, map each scenario to pass, refused or wrong, and report passing scenarios per feature group. Runner is Opus work.",c:"# planned: ROADMAP F36.2, release 0.15.0"},
-   {t:"Cypher compatibility table",g:"w",tag:"planned, F36",d:"Not published yet. The plan: docs/spec/cypher-coverage.yml (Sonnet) plus the TCK result generate docs/cypher-compatibility.html with an overall percentage; CI fails if a row's linked test disappears or the TCK numbers drop.",c:"# planned: ROADMAP F36.1 and F36.3, release 0.15.0"}
+   {t:"Unit",g:"b",tag:"CI, blocks",d:["Fast per-module tests; CI runs mvn clean test.", "Last full build in lead.md (Phase 6): 1,358 tests, 0 failures.", "Every ignored test needs a reason (ignored_tests.py)."],c:"bash .github/scripts/mvn_retry.sh clean test"},
+   {t:"Integration",g:"b",tag:"CI, blocks",d:["Tests against an embedded OpenSearch node (fuse-test).", "Each agent's node gets its own HTTP and transport ports and data dir.", "Default ports 9200/9300 stay free for the coordinator's full build."],c:"-Dfuse.test.http.port=92X0 -Dfuse.test.transport.port=93X0 -Dfuse.test.data.dir=/tmp/yangdb-es-<X>"},
+   {t:"Docker e2e",g:"b",tag:"CI, blocks",d:["Distribution runs as an image next to OpenSearch, loaded with Dragons data.", "Every documented query, regression query and GraphQL example is checked against results computed from stored data.", "This settles a fix."],c:"python3 docker/e2e/doc_queries.py --load --reset"},
+   {t:"Benchmark",g:"b",tag:"CI, blocks",d:["Latency and OpenSearch work per query on the e2e data.", "Fails if a query does more work than docker/bench/baseline.json allows."],c:"python3 docker/bench/bench.py --runs 5 --baseline docker/bench/baseline.json"},
+   {t:"openCypher TCK",g:"w",tag:"planned, F36.2",d:["Not built yet.", "Plan: run read-only openCypher TCK feature files against the e2e stack with a small runner.", "Map each scenario to pass, refused or wrong; report passing scenarios per feature group.", "Runner is Opus work."],c:"# planned: ROADMAP F36.2, release 0.15.0"},
+   {t:"Cypher compatibility table",g:"w",tag:"planned, F36",d:["Not published yet.", "Plan: docs/spec/cypher-coverage.yml (Sonnet) plus TCK results generate docs/cypher-compatibility.html with an overall percentage.", "CI fails if a row's linked test disappears or TCK numbers drop."],c:"# planned: ROADMAP F36.1 and F36.3, release 0.15.0"}
   ]},
- {id:"docs", t:"Docs upkeep", short:"Plan and site stay true", d:"Documentation is part of the change, not a follow-up: the plan, the status, the bug list and the site are updated by whoever lands the work, batched into the same commit.",
-  who:"The PR's author for its own change; the coordinator for STATUS and release-time pages (Sonnet is enough).",
+ {id:"docs", t:"Docs upkeep", short:"Plan and site stay true", d:["Docs are part of the change, not a follow-up.", "Plan, status, bug list and site are updated by whoever lands the work, in the same commit."],
+  who:["PR author for their own change.", "Coordinator for STATUS and release-time pages (Sonnet suffices)."],
   files:["docs/revival/ROADMAP.md","docs/revival/STATUS.md","docs/revival/KNOWN_ISSUES.md","docs/index.html","docs/timeline.html","docs/releases.html","PROJECT.md","docs/deploy/aws.md"],
-  gate:"Every PR updates the ROADMAP and the site's \"Where the project is heading\". Docs under docs/ link outside docs/ only by GitHub URL (doc_links.py).",
+  gate:["Every PR updates ROADMAP and the site's \"Where the project is heading\".", "Docs link outside docs/ only by GitHub URL (doc_links.py)."],
   cmd:"python3 .github/scripts/doc_links.py\ngrep -n 'Where the project is heading' docs/index.html",
   layers:[
-   {t:"ROADMAP",g:"b",tag:"every PR",d:"The plan and its checklist. The PR's author ticks the item and adds its line; the release plan table moves a row into a \"Release x.y.z\" section when it ships.",c:"docs/revival/ROADMAP.md"},
-   {t:"Site table",g:"b",tag:"every PR",d:"\"Where the project is heading\" in docs/index.html (Done, Next, Ideas). Updated by the PR's author, one line.",c:"docs/index.html"},
-   {t:"STATUS",g:"g",tag:"coordinator",d:"The one-page overview. Agents cannot write the main checkout, so the coordinator copies their reports into it and mirrors their handoff files.",c:"docs/revival/STATUS.md"},
-   {t:"KNOWN_ISSUES",g:"g",tag:"when found or fixed",d:"Bug IDs (L, Q, A, D, S, T). Unrelated breakage is flagged here (or with @Ignore plus a comment) instead of fixed; fixing an ID ticks it.",c:"docs/revival/KNOWN_ISSUES.md"},
-   {t:"AWS guide",g:"w",tag:"when it applies",d:"PRs that touch connection, OpenSearch calls, written indices, API authentication, mappings, saved results, scaling or releases also update docs/deploy/aws.md and docs/deploy/aws/.",c:"docs/deploy/aws.md"},
-   {t:"timeline.html",g:"b",tag:"each release",d:"A dated entry per release with what it added, each feature linked to its docs and example page. Part of release prep.",c:"docs/timeline.html"},
-   {t:"releases.html",g:"b",tag:"each release",d:"The compatibility page: OpenSearch, Java, image and feature matrix. A row is added and \"latest\" moves in the post-release PR.",c:"docs/releases.html"},
-   {t:"PROJECT.md",g:"b",tag:"each release",d:"Project documentation (the root README.MD is the maintainer's profile and is never replaced). Points at the new release in the post-release PR.",c:"PROJECT.md"},
-   {t:"EFFICIENCY.md",g:"g",tag:"after each release",d:"The coordinator adds a row to the calibration table from agent_cost.py, moves the released row out of the planned table and re-prices the rest.",c:"docs/revival/agents/EFFICIENCY.md"}
+   {t:"ROADMAP",g:"b",tag:"every PR",d:["The plan and checklist.", "PR author ticks the item and adds its line.", "On ship, the release plan table moves a row into a \"Release x.y.z\" section."],c:"docs/revival/ROADMAP.md"},
+   {t:"Site table",g:"b",tag:"every PR",d:["\"Where the project is heading\" in docs/index.html (Done, Next, Ideas).", "PR author adds one line."],c:"docs/index.html"},
+   {t:"STATUS",g:"g",tag:"coordinator",d:["The one-page overview.", "Agents cannot write the main checkout, so the coordinator copies their reports in and mirrors handoff files."],c:"docs/revival/STATUS.md"},
+   {t:"KNOWN_ISSUES",g:"g",tag:"when found or fixed",d:["Bug IDs (L, Q, A, D, S, T).", "Unrelated breakage is flagged here (or @Ignore plus comment), not fixed.", "Fixing an ID ticks it."],c:"docs/revival/KNOWN_ISSUES.md"},
+   {t:"AWS guide",g:"w",tag:"when it applies",d:["PRs touching connection, OpenSearch calls, written indices, API authentication, mappings, saved results, scaling or releases also update docs/deploy/aws.md and docs/deploy/aws/."],c:"docs/deploy/aws.md"},
+   {t:"timeline.html",g:"b",tag:"each release",d:["A dated entry per release: what it added, each feature linked to docs and example page.", "Part of release prep."],c:"docs/timeline.html"},
+   {t:"releases.html",g:"b",tag:"each release",d:["The compatibility page: OpenSearch, Java, image and feature matrix.", "Post-release PR adds a row and moves \"latest\"."],c:"docs/releases.html"},
+   {t:"PROJECT.md",g:"b",tag:"each release",d:["Project documentation; the root README.MD is the maintainer's profile and is never replaced.", "Post-release PR points it at the new release."],c:"PROJECT.md"},
+   {t:"EFFICIENCY.md",g:"g",tag:"after each release",d:["Coordinator adds a calibration-table row from agent_cost.py.", "Moves the released row out of the planned table; re-prices the rest."],c:"docs/revival/agents/EFFICIENCY.md"}
   ]},
- {id:"pr", t:"Pull request", short:"PR only, never main", d:"Work goes through pull requests only. Failing test first, then the fix; one commit per issue ID (\"Fix <ID>: ...\"). The PR carries the roadmap and site updates, the actual cost next to the estimate and the attribution line.",
-  who:"The agent opens it; the maintainer reviews. Merge only when the user says so.",
+ {id:"pr", t:"Pull request", short:"PR only, never main", d:["Pull requests only.", "Failing test first, then the fix; one commit per issue ID (\"Fix <ID>: ...\").", "PR carries roadmap and site updates, actual cost next to estimate, and the attribution line."],
+  who:["The agent opens it; the maintainer reviews.", "Merge only when the user says so."],
   files:["ROADMAP.md + docs/index.html (every PR)","docs/deploy/aws.md (connection, permissions, indices, auth, mappings, scaling, releases)","docs/dashboard/data.json (fresh snapshot)"],
-  gate:"Never push to main. Docs under docs/ link outside docs/ only by GitHub URL. Unrelated breakage is flagged, not fixed.",
+  gate:["Never push to main.", "Docs link outside docs/ only by GitHub URL.", "Flag unrelated breakage; don't fix it."],
   cmd:"python3 .github/scripts/dashboard.py --snapshot     # fresh snapshot before the last commit\ngit push -u origin <branch>\ngh pr create --base main --title \"...\" --body \"...\""},
- {id:"ci", t:"CI gates", short:"Build and Docker e2e", d:"Every PR to main or a release branch runs two jobs in parallel: Build & test (full Maven build, unit and integration tests, coverage) and Docker e2e (distribution into an image, every documented query checked against OpenSearch results, benchmark, logging check).",
-  who:"GitHub Actions; nobody's model.",
+ {id:"ci", t:"CI gates", short:"Build and Docker e2e", d:["Every PR to main or a release branch runs two parallel jobs.", "Build & test: full Maven build, unit and integration tests, coverage.", "Docker e2e: distribution image, every documented query checked against OpenSearch results, benchmark, logging check."],
+  who:["GitHub Actions; no model."],
   files:[".github/workflows/ci.yml",".github/scripts/doc_links.py",".github/scripts/ignored_tests.py","docker/e2e/doc_queries.py"],
-  gate:"Only the e2e suite settles a fix: green module tests have repeatedly not meant the service works. Pushes to release branches do not trigger CI, so run it by hand there.",
+  gate:["Only the e2e suite settles a fix; green module tests have repeatedly misled.", "Pushes to release branches don't trigger CI; run it by hand."],
   cmd:"python3 .github/scripts/ignored_tests.py && python3 .github/scripts/doc_links.py\nbash .github/scripts/mvn_retry.sh clean test\npython3 docker/e2e/doc_queries.py --load --reset"},
- {id:"merge", t:"Merge", short:"When the user says so", d:"The maintainer merges, never the agent. After a merge to main CI runs again, the Pages workflow publishes docs/ and CodeQL scans the Java code. The coordinator reads each agent diff first (trust but verify).",
-  who:"Maintainer; coordinator verifies.",
+ {id:"merge", t:"Merge", short:"When the user says so", d:["The maintainer merges, never the agent.", "After merge to main: CI reruns, Pages publishes docs/, CodeQL scans the Java code.", "Coordinator reads each agent diff first (trust but verify)."],
+  who:["Maintainer merges; coordinator verifies."],
   files:[".github/workflows/pages.yml",".github/workflows/codeql.yml"],
-  gate:"Read the diff before merging. CodeQL runs after merge and weekly, not on PRs.",
+  gate:["Read the diff before merging.", "CodeQL runs after merge and weekly, not on PRs."],
   cmd:"git log --oneline main..worktree-agent-<id>     # what is new before merging"},
- {id:"release", t:"Release", short:"release/X.Y.x, tag, publish", d:"Cut release/X.Y.x from main, set the poms, write the notes, run CI on the branch, then create the GitHub release; the Release workflow builds and attaches everything.",
-  who:"Coordinator; Sonnet for release prep (poms, notes, site, timeline).",
+ {id:"release", t:"Release", short:"release/X.Y.x, tag, publish", d:["Cut release/X.Y.x from main; set the poms; write the notes.", "Run CI on the branch, then create the GitHub release.", "The Release workflow builds and attaches everything."],
+  who:["Coordinator; Sonnet for release prep (poms, notes, site, timeline)."],
   files:["docs/releases/vX.Y.0.md",".github/workflows/release.yml"],
-  gate:"CI green on the release branch before tagging.",
+  gate:["CI green on the release branch before tagging."],
   cmd:"gh workflow run ci.yml --ref release/0.15.x\ngh release create v0.15.0 --target release/0.15.x --latest"},
- {id:"post", t:"Post-release", short:"Main moves on", d:"A post-release PR moves main to the next SNAPSHOT and points the site, the compatibility page, PROJECT.md and the AWS guide at the new release; the timeline lists it. The coordinator recalibrates the cost table.",
-  who:"Coordinator; Sonnet.",
+ {id:"post", t:"Post-release", short:"Main moves on", d:["Post-release PR moves main to the next SNAPSHOT.", "It points the site, compatibility page, PROJECT.md and AWS guide at the new release; timeline lists it.", "Coordinator recalibrates the cost table."],
+  who:["Coordinator; Sonnet."],
   files:["docs/index.html","docs/releases.html","docs/timeline.html","PROJECT.md","docs/deploy/aws.md","docs/revival/agents/EFFICIENCY.md §2"],
-  gate:"Add a row to the calibration table with the units delivered; re-price the rest if $/unit moved.",
+  gate:["Add a calibration row with units delivered.", "Re-price the rest if $/unit moved."],
   cmd:"python3 .github/scripts/agent_cost.py --since <previous release day> --until <release day> --total"}
 ];
 
@@ -944,17 +1007,17 @@ function selectStage(i, scroll){
   panel.innerHTML = "";
   panel.appendChild(el("div","k","Stage "+(i+1)+" of "+N));
   panel.appendChild(el("h3",null,esc(s.t)));
-  panel.appendChild(el("p","sub",esc(s.d)));
+  panel.appendChild(el("div","sub",bt(s.d)));
   var dl = el("dl","kv");
   function row(k,v){ dl.appendChild(el("dt",null,k)); dl.appendChild(el("dd",null,v)); }
-  row("Who / model", esc(s.who));
+  row("Who / model", bt(s.who));
   row("Files", s.files.map(function(f){ var p=f.split(" ")[0]; if(p.indexOf("<")>-1||p.indexOf(".claude")===0) return "<code>"+esc(f)+"</code>"; return src(p, f); }).join("<br>"));
-  row("Gate", esc(s.gate));
+  row("Gate", bt(s.gate));
   panel.appendChild(dl);
   if (s.layers) {
     var lk = el("div","k",s.id==="test"?"Test layers (click one)":"Who updates what, and when (click one)"); lk.style.marginTop="14px"; panel.appendChild(lk);
     panel.appendChild(chipGroup(s.layers, function(l){ return esc(l.t); }, function(l){
-      return '<p><b>'+esc(l.t)+'</b> <span class="tag '+l.g+'">'+esc(l.tag)+'</span></p><p>'+esc(l.d)+'</p>'+(l.c.indexOf("docs/")===0||l.c.indexOf("PROJECT")===0?'<p class="small">'+src(l.c)+'</p>':'<pre class="cmd"><code>'+esc(l.c)+'</code><button class="copy" type="button">Copy</button></pre>');
+      return '<p><b>'+esc(l.t)+'</b> <span class="tag '+l.g+'">'+esc(l.tag)+'</span></p>'+bt(l.d)+(l.c.indexOf("docs/")===0||l.c.indexOf("PROJECT")===0?'<p class="small">'+src(l.c)+'</p>':'<pre class="cmd"><code>'+esc(l.c)+'</code><button class="copy" type="button">Copy</button></pre>');
     }));
   }
   panel.appendChild(el("div","k",null)).style.marginTop="14px";
@@ -971,19 +1034,19 @@ selectStage(Math.min(N-1, Math.max(0, parseInt(qp.get("stage")||"1",10)-1)), fal
 
 /* ============ ROLES ============ */
 var ROLES = {
- user:{t:"Maintainer",b:"Decides. Answers the estimate card's questions, confirms anything that pushes, and says when to merge. Their review time is not in the cost numbers.",f:["CLAUDE.md"]},
- lead:{t:"Coordinator (lead)",b:"Runs in the main checkout on Opus. Spawns stream agents into worktrees, merges their work (one commit at a time), runs the verification pipeline and keeps ROADMAP, KNOWN_ISSUES and STATUS current. Agents cannot write the main checkout, so the coordinator copies their reports and handoff files in.",f:["docs/revival/agents/COORDINATOR.md","docs/revival/agents/lead.md","docs/revival/STATUS.md"]},
- streamA:{t:"Stream agent",b:"One agent per stream, spawned with isolation: worktree and a name like stream-A-cypher. Edits only its assigned modules, writes a failing test first, commits once per issue ID, never pushes, and keeps its handoff file in its worktree.",f:["docs/revival/agents/stream-A.md","docs/revival/agents/README.md"]},
- streamB:{t:"Stream agent (own ports)",b:"Each stream's test node has its own HTTP and transport ports and data dir (A 9230/9330, B 9210/9310, C 9220/9320, then 9260+). Ports and the Docker container's single writer keep streams from colliding.",f:["docs/revival/agents/COORDINATOR.md"]},
- sub:{t:"Subagents",b:"Reading-heavy work (Explore, or a haiku or sonnet agent): they read many files and only the conclusion enters the parent's context. A fresh subagent knows only its brief, so the brief states the goal, files and scope.",f:["docs/revival/agents/EFFICIENCY.md"]},
- trace:{t:"Trace files",b:"trace.py writes .claude/traces/<agent>.json and appends to history.jsonl. Git-ignored. A worktree agent whose sandbox refuses the main checkout writes to its worktree's .claude/traces/, which the dashboard also reads.",f:[".github/scripts/trace.py"]},
- dash:{t:"Dashboard",b:"A local page on 127.0.0.1:8765: working, done and blocked agents, next steps, partly done ROADMAP items, the next release's progress, and per release the cost, hours and merged PRs from the transcripts. A Trends panel charts them.",f:[".github/scripts/dashboard.py","docs/dashboard/index.html"]},
- snap:{t:"Snapshot",b:"dashboard.py --snapshot writes docs/dashboard/data.json (no absolute paths, user names or e-mail addresses) so the page also works on GitHub Pages. Every PR commits a fresh one; the pre-commit hook regenerates it when it is over an hour old, and CI warns (never fails) if it is missing, over 7 days old or behind the latest merged PR.",f:[".github/scripts/check_snapshot.py",".github/scripts/hooks/pre-commit"]}
+ user:{t:"Maintainer",b:["Decides.", "Answers the estimate card's questions; confirms anything that pushes; says when to merge.", "Review time is not in the cost numbers."],f:["CLAUDE.md"]},
+ lead:{t:"Coordinator (lead)",b:["Main checkout, Opus.", "Spawns stream agents into worktrees.", "Merges their work, one commit at a time.", "Runs the verification pipeline.", "Keeps ROADMAP, KNOWN_ISSUES, STATUS current.", "Agents can't write the main checkout, so the lead copies their reports and handoff files in."],f:["docs/revival/agents/COORDINATOR.md","docs/revival/agents/lead.md","docs/revival/STATUS.md"]},
+ streamA:{t:"Stream agent",b:["One agent per stream: isolation worktree, named like stream-A-cypher.", "Edits only its assigned modules.", "Failing test first; one commit per issue ID.", "Never pushes.", "Keeps its handoff file in its worktree."],f:["docs/revival/agents/stream-A.md","docs/revival/agents/README.md"]},
+ streamB:{t:"Stream agent (own ports)",b:["Each stream's test node has its own HTTP and transport ports and data dir.", "A 9230/9330, B 9210/9310, C 9220/9320, then 9260+.", "With the Docker container's single writer, this prevents collisions."],f:["docs/revival/agents/COORDINATOR.md"]},
+ sub:{t:"Subagents",b:["Reading-heavy work: Explore, or a haiku or sonnet agent.", "Reads many files; only the conclusion enters the parent's context.", "Knows only its brief: state goal, files and scope."],f:["docs/revival/agents/EFFICIENCY.md"]},
+ trace:{t:"Trace files",b:["trace.py writes .claude/traces/<agent>.json and appends to history.jsonl; git-ignored.", "A worktree agent whose sandbox refuses the main checkout writes to its worktree's .claude/traces/; the dashboard reads both."],f:[".github/scripts/trace.py"]},
+ dash:{t:"Dashboard",b:["Local page on 127.0.0.1:8765.", "Shows working, done and blocked agents, next steps, partly done ROADMAP items, next-release progress.", "Per release: cost, hours and merged PRs from transcripts.", "A Trends panel charts them."],f:[".github/scripts/dashboard.py","docs/dashboard/index.html"]},
+ snap:{t:"Snapshot",b:["dashboard.py --snapshot writes docs/dashboard/data.json (no absolute paths, user names or e-mail addresses) for GitHub Pages.", "Every PR commits a fresh one; the pre-commit hook regenerates it when over an hour old.", "CI warns (never fails) if it is missing, over 7 days old or behind the latest merged PR."],f:[".github/scripts/check_snapshot.py",".github/scripts/hooks/pre-commit"]}
 };
 function showRole(k){
   var r = ROLES[k]; if(!r) return;
   Object.keys(ROLES).forEach(function(x){ var n=$("n-"+x); if(n) n.classList.toggle("on", x===k); });
-  $("rolePanel").innerHTML = '<h3>'+esc(r.t)+'</h3><p>'+esc(r.b)+'</p><p class="small">'+r.f.map(function(f){return src(f);}).join(" · ")+'</p>';
+  $("rolePanel").innerHTML = '<h3>'+esc(r.t)+'</h3>'+bt(r.b)+'<p class="small">'+r.f.map(function(f){return src(f);}).join(" · ")+'</p>';
 }
 Object.keys(ROLES).forEach(function(k){
   var n = $("n-"+k);
@@ -997,21 +1060,21 @@ age.addEventListener("input", ageUpd); ageUpd();
 
 /* ============ MODELS ============ */
 var TASKS = [
- {l:"Design or architecture",m:"opus",e:"high",r:"Opus: design, debugging, the planner, translators, executors, anything that changes query answers.",w:"Design choices are expensive to get wrong; the extra price per token is cheaper than redoing the work. Examples here: F2 paths, F21 mappings."},
- {l:"Root-cause debugging",m:"opus",e:"high",r:"Opus: design, debugging, ...",w:"Green module tests have repeatedly not meant the service works; finding the real path needs judgement."},
- {l:"Planner, translator or executor change",m:"opus",e:"high",r:"Opus: ... the planner, translators, executors, anything that changes query answers.",w:"The planner picks the cheapest partial plan from real counts, so a change can alter results. Example: Q33 NOT, F35 restartable cursors."},
- {l:"Anything that changes query answers",m:"opus",e:"high",r:"Opus: ... anything that changes query answers.",w:"Only the e2e suite settles such a change; the author should be the strongest model, and so should the reviewer."},
- {l:"Review of a change that alters answers",m:"opus",e:"high",r:"Opus: ... reviewing such changes.",w:"Reviewing is held to the same bar as writing for this class of change."},
- {l:"Release prep (poms, notes, site)",m:"sonnet",e:"medium",r:"Sonnet: spec-driven or pattern work, such as release prep, docs, example pages, e2e cases and tests to a spec.",w:"The release checklist is the spec, and earlier releases are the pattern."},
- {l:"Docs or a tutorial",m:"sonnet",e:"medium",r:"Sonnet: ... docs and tutorials.",w:"Clear spec, existing pattern: the cheaper model does it as well."},
- {l:"An example page",m:"sonnet",e:"medium",r:"Sonnet: ... example pages.",w:"Existing example pages are the pattern to follow."},
- {l:"e2e cases from a list",m:"sonnet",e:"medium",r:"Sonnet: ... e2e cases from a list.",w:"Reuse the e2e helpers and fixtures; the list is the spec."},
- {l:"Tests to a spec",m:"sonnet",e:"medium",r:"Sonnet: ... tests to a spec.",w:"The spec says what to assert. If writing the test uncovers a design question, hand that part back to Opus."},
- {l:"Dependency bump",m:"sonnet",e:"medium",r:"Sonnet: ... dependency bumps.",w:"A mechanical change with a build as the check."},
- {l:"File or symbol search, inventory",m:"haiku",e:"low",r:"Haiku: searching, inventories, log and CI watching.",w:"Reading without judgement. Better still, run it as a subagent so only the answer enters your context."},
- {l:"Watching CI, logs or links",m:"haiku",e:"low",r:"Haiku: ... log and CI watching.",w:"Run it in the background and get notified; do not poll with sleeps."},
- {l:"Summarising long output",m:"haiku",e:"low",r:"Haiku: ... summarising long output.",w:"Keeps the long text out of the expensive session."},
- {l:"Opus failed a hard design twice",m:"fable",e:"high",r:"Fable: only after asking the user.",w:"Priced at $8 / $40 per million tokens: reserved for a planner design that Opus got wrong twice, and only with the user's yes."}
+ {l:"Design or architecture",m:"opus",e:"high",r:"Opus: design, debugging, the planner, translators, executors, anything that changes query answers.",w:["Wrong design is costly; Opus's price beats redoing work.", "Examples: F2 paths, F21 mappings."]},
+ {l:"Root-cause debugging",m:"opus",e:"high",r:"Opus: design, debugging, ...",w:["Green module tests have repeatedly misled; finding the real path needs judgement."]},
+ {l:"Planner, translator or executor change",m:"opus",e:"high",r:"Opus: ... the planner, translators, executors, anything that changes query answers.",w:["The planner keeps the cheapest partial plan from real counts, so changes can alter results.", "Examples: Q33 NOT, F35 restartable cursors."]},
+ {l:"Anything that changes query answers",m:"opus",e:"high",r:"Opus: ... anything that changes query answers.",w:["Only the e2e suite settles such a change.", "The strongest model writes and reviews it."]},
+ {l:"Review of a change that alters answers",m:"opus",e:"high",r:"Opus: ... reviewing such changes.",w:["Reviewing meets the same bar as writing."]},
+ {l:"Release prep (poms, notes, site)",m:"sonnet",e:"medium",r:"Sonnet: spec-driven or pattern work, such as release prep, docs, example pages, e2e cases and tests to a spec.",w:["The release checklist is the spec; earlier releases are the pattern."]},
+ {l:"Docs or a tutorial",m:"sonnet",e:"medium",r:"Sonnet: ... docs and tutorials.",w:["Clear spec, existing pattern: the cheaper model does as well."]},
+ {l:"An example page",m:"sonnet",e:"medium",r:"Sonnet: ... example pages.",w:["Existing example pages are the pattern."]},
+ {l:"e2e cases from a list",m:"sonnet",e:"medium",r:"Sonnet: ... e2e cases from a list.",w:["Reuse e2e helpers and fixtures; the list is the spec."]},
+ {l:"Tests to a spec",m:"sonnet",e:"medium",r:"Sonnet: ... tests to a spec.",w:["The spec says what to assert.", "If a design question appears, hand that part to Opus."]},
+ {l:"Dependency bump",m:"sonnet",e:"medium",r:"Sonnet: ... dependency bumps.",w:["Mechanical change; the build is the check."]},
+ {l:"File or symbol search, inventory",m:"haiku",e:"low",r:"Haiku: searching, inventories, log and CI watching.",w:["Reading without judgement.", "Run as a subagent so only the answer enters your context."]},
+ {l:"Watching CI, logs or links",m:"haiku",e:"low",r:"Haiku: ... log and CI watching.",w:["Run in the background and get notified; don't poll with sleeps."]},
+ {l:"Summarising long output",m:"haiku",e:"low",r:"Haiku: ... summarising long output.",w:["Keeps long text out of the expensive session."]},
+ {l:"Opus failed a hard design twice",m:"fable",e:"high",r:"Fable: only after asking the user.",w:["Priced $8 / $40 per million tokens.", "Only for a design Opus got wrong twice, with the user's yes."]}
 ];
 var PRICE = {opus:"$4 / $20 / $0.20",sonnet:"$2 / $10 / $0.10",haiku:"$0.10 / $0.50 / $0.01",fable:"$8 / $40 / $0.20"};
 var NAME = {opus:"Opus 5.5",sonnet:"Sonnet 5.5",haiku:"Haiku 5.5",fable:"Fable 5.2"};
@@ -1020,7 +1083,7 @@ function showTask(i){
   var t = TASKS[i];
   Array.prototype.forEach.call(tOpts.children, function(b,k){ b.setAttribute("aria-pressed", k===i); });
   $("modelRes").innerHTML = '<div class="model" data-m="'+t.m+'"><div class="k">Use</div><div class="nm">'+NAME[t.m]+'</div><div class="pr">'+PRICE[t.m]+'</div><div class="pr" style="margin-top:8px">effort: '+t.e+'</div></div>'
-    +'<div><h3>The rule</h3><blockquote>'+esc(t.r)+'</blockquote><h3>Why</h3><p class="muted" style="margin:0 0 10px">'+esc(t.w)+'</p><p class="small" style="margin:0">Keep one model per session. If part of the work belongs to another model, hand it to a subagent (<code>model: '+t.m+'</code> for this kind of work) rather than switching.</p></div>';
+    +'<div><h3>The rule</h3><blockquote>'+esc(t.r)+'</blockquote><h3>Why</h3>'+bt(t.w)+'<p class="small" style="margin:0">One model per session; hand other work to a subagent (<code>model: '+t.m+'</code> here), don\'t switch.</p></div>';
 }
 TASKS.forEach(function(t,i){ var b = el("button","opt",esc(t.l)); b.type="button"; b.setAttribute("aria-pressed","false"); b.addEventListener("click", function(){ showTask(i); }); tOpts.appendChild(b); });
 showTask(0);
@@ -1065,8 +1128,8 @@ function calc(){
   if (lanes>=2) why.push("independent parts could run in parallel");
   if (saving>=0.25) why.push("the alternative saves "+Math.round(saving*100)+"% (25% or more)");
   var v = $("oVerdict");
-  if (why.length){ v.className="verdict ask"; v.innerHTML = "<b>Ask the user before starting:</b> "+esc(why.join("; "))+". One question round, your recommendation first."; }
-  else { v.className="verdict go"; v.innerHTML = "<b>State the estimate and start.</b> No rule says to ask; ask only if a wrong guess means redoing work."; }
+  if (why.length){ v.className="verdict ask"; v.innerHTML = "<b>Ask the user first:</b> "+esc(why.join("; "))+". One question round, recommendation first."; }
+  else { v.className="verdict go"; v.innerHTML = "<b>State the estimate and start.</b> Ask only if a wrong guess means rework."; }
   var alts = []; if (saving>=0.25) alts.push("alternative at "+money(alt)+" saves "+Math.round(saving*100)+"%"); if (lanes>=2) alts.push(lanes+" parallel lanes finish in ~"+par.toFixed(1)+" h, at a higher total cost"); if (!alts.length) alts.push("none");
   var mix = [o?"Opus "+o+"%":"", s?"Sonnet "+s+"%":"", h?"Haiku "+h+"%":""].filter(Boolean).join(" / ");
   var card = "Task:         "+($("taskName").value||"<one line>")+"\nSize:         "+size+" = "+units+" units\nPlan:         one model per session; units split "+mix+"\nEstimate:     ~"+money(cost)+", ~"+hours.toFixed(1)+" active hours; range "+money(lo)+"–"+money(hi)+"\nCheaper/faster: "+alts.join("; ")+"\nQuestions:    "+(why.length?"ask: "+why.join("; "):"none");
@@ -1081,16 +1144,16 @@ calc();
 
 /* ============ GATES ============ */
 var GATES = [
- {t:"Pre-commit hook",k:"w",tag:"soft, never fails",d:"Regenerates and stages docs/dashboard/data.json when changes are staged and the snapshot is over an hour old. It skips with a note if transcripts are missing.",f:[".github/scripts/hooks/pre-commit",".github/scripts/dashboard.py"],c:"git config core.hooksPath .github/scripts/hooks\npython3 .github/scripts/dashboard.py --snapshot"},
- {t:"PR-only rule",k:"r",tag:"rule",d:"Work goes through pull requests only. Never push to main, and merge only when the user says so. Agents never push without explicit confirmation, and stream agents never push at all.",f:["CLAUDE.md"],c:"git switch -c docs/my-change\ngh pr create --base main"},
- {t:"ROADMAP + site table",k:"r",tag:"rule",d:"Every PR updates the ROADMAP and the site's \"Where the project is heading\" (docs/index.html: Done, Next, Ideas). Batch it into the same commit as the change.",f:["docs/revival/ROADMAP.md","docs/index.html"],c:"grep -n 'Where the project is heading' docs/index.html"},
- {t:"AWS guide rule",k:"r",tag:"rule",d:"PRs that touch connection, OpenSearch calls, written indices, API authentication, mappings, saved results, scaling or releases also update docs/deploy/aws.md (and docs/deploy/aws/).",f:["docs/deploy/aws.md"],c:"git diff --stat main -- docs/deploy/"},
- {t:"Doc-links check",k:"b",tag:"CI, blocks",d:"A doc under docs/ must not link outside docs/ with a relative path: the Pages site publishes only docs/, so such a link is a 404. Use a GitHub URL; --fix rewrites them.",f:[".github/scripts/doc_links.py"],c:"python3 .github/scripts/doc_links.py\npython3 .github/scripts/doc_links.py --fix"},
- {t:"Build & test",k:"b",tag:"CI, blocks",d:"JDK 21, full Maven build with unit and integration tests on an embedded OpenSearch node, every ignored test must give a reason, line coverage reported (not enforced). Runs on PRs to main and release/**.",f:[".github/workflows/ci.yml",".github/scripts/ignored_tests.py",".github/scripts/coverage.sh"],c:"python3 .github/scripts/ignored_tests.py\nbash .github/scripts/mvn_retry.sh clean test"},
- {t:"Docker e2e",k:"b",tag:"CI, blocks",d:"The distribution is built into an image, started next to OpenSearch and loaded with the Dragons data; every documented query, regression query and GraphQL example is checked against results computed from the stored data. Then a benchmark (OpenSearch work per query must not exceed the baseline) and a check that the engine logged its work.",f:[".github/workflows/ci.yml","docker/e2e/doc_queries.py","docker/bench/bench.py"],c:"python3 docker/e2e/doc_queries.py --load --reset"},
- {t:"Snapshot check",k:"w",tag:"CI, warns only",d:"Warns (never fails) when the committed dashboard snapshot is missing, over 7 days old, or behind the latest merged PR.",f:[".github/scripts/check_snapshot.py"],c:"python3 .github/scripts/check_snapshot.py"},
- {t:"Flag, don't fix",k:"r",tag:"rule",d:"Breakage unrelated to your task is flagged instead of fixed: an ignored test with a comment, or a KNOWN_ISSUES entry. Open-ended digs wait for the maintainer.",f:["CLAUDE.md","docs/revival/KNOWN_ISSUES.md"],c:"python3 .github/scripts/ignored_tests.py"},
- {t:"CodeQL",k:"g",tag:"after merge, weekly",d:"Security scan of the Java code (default query suite, build-mode none). Runs after every merge to main and weekly, not on pull requests; findings appear in the Security tab. The Pages workflow likewise publishes docs/ after CI passes on main.",f:[".github/workflows/codeql.yml",".github/workflows/pages.yml"],c:"gh workflow run codeql.yml"}
+ {t:"Pre-commit hook",k:"w",tag:"soft, never fails",d:["Regenerates and stages docs/dashboard/data.json when changes are staged and the snapshot is over an hour old.", "Skips with a note if transcripts are missing."],f:[".github/scripts/hooks/pre-commit",".github/scripts/dashboard.py"],c:"git config core.hooksPath .github/scripts/hooks\npython3 .github/scripts/dashboard.py --snapshot"},
+ {t:"PR-only rule",k:"r",tag:"rule",d:["Pull requests only; never push to main.", "Merge only when the user says so.", "Agents never push without explicit confirmation; stream agents never push."],f:["CLAUDE.md"],c:"git switch -c docs/my-change\ngh pr create --base main"},
+ {t:"ROADMAP + site table",k:"r",tag:"rule",d:["Every PR updates ROADMAP and the site's \"Where the project is heading\" (docs/index.html: Done, Next, Ideas).", "Batch into the same commit as the change."],f:["docs/revival/ROADMAP.md","docs/index.html"],c:"grep -n 'Where the project is heading' docs/index.html"},
+ {t:"AWS guide rule",k:"r",tag:"rule",d:["PRs touching connection, OpenSearch calls, written indices, API authentication, mappings, saved results, scaling or releases also update docs/deploy/aws.md (and docs/deploy/aws/)."],f:["docs/deploy/aws.md"],c:"git diff --stat main -- docs/deploy/"},
+ {t:"Doc-links check",k:"b",tag:"CI, blocks",d:["A doc under docs/ must not link outside docs/ by relative path.", "Pages publishes only docs/, so such a link is a 404.", "Use a GitHub URL; --fix rewrites them."],f:[".github/scripts/doc_links.py"],c:"python3 .github/scripts/doc_links.py\npython3 .github/scripts/doc_links.py --fix"},
+ {t:"Build & test",k:"b",tag:"CI, blocks",d:["JDK 21; full Maven build with unit and integration tests on an embedded OpenSearch node.", "Every ignored test needs a reason.", "JaCoCo line coverage is measured, reported and published; no minimum is enforced.", "Runs on PRs to main and release/**."],f:[".github/workflows/ci.yml",".github/scripts/ignored_tests.py",".github/scripts/coverage.sh"],c:"python3 .github/scripts/ignored_tests.py\nbash .github/scripts/mvn_retry.sh clean test"},
+ {t:"Docker e2e",k:"b",tag:"CI, blocks",d:["Distribution built into an image, started next to OpenSearch, loaded with Dragons data.", "Every documented query, regression query and GraphQL example is checked against results computed from stored data.", "Then a benchmark (OpenSearch work per query must not exceed baseline) and a check that the engine logged its work."],f:[".github/workflows/ci.yml","docker/e2e/doc_queries.py","docker/bench/bench.py"],c:"python3 docker/e2e/doc_queries.py --load --reset"},
+ {t:"Snapshot check",k:"w",tag:"CI, warns only",d:["Warns (never fails) if the committed dashboard snapshot is missing, over 7 days old or behind the latest merged PR."],f:[".github/scripts/check_snapshot.py"],c:"python3 .github/scripts/check_snapshot.py"},
+ {t:"Flag, don't fix",k:"r",tag:"rule",d:["Unrelated breakage is flagged, not fixed: an ignored test with a comment, or a KNOWN_ISSUES entry.", "Open-ended digs wait for the maintainer."],f:["CLAUDE.md","docs/revival/KNOWN_ISSUES.md"],c:"python3 .github/scripts/ignored_tests.py"},
+ {t:"CodeQL",k:"g",tag:"after merge, weekly",d:["Security scan of Java code (default query suite, build-mode none).", "Runs after every merge to main and weekly, not on PRs; findings appear in the Security tab.", "Pages workflow publishes docs/ after CI passes on main."],f:[".github/workflows/codeql.yml",".github/workflows/pages.yml"],c:"gh workflow run codeql.yml"}
 ];
 var KTAG = {w:"w",r:"b",b:"r",g:"g"};
 var pipe = $("pipe"), gEls = [], gCur = 0;
@@ -1102,7 +1165,7 @@ GATES.forEach(function(g,i){
 function showGate(i){
   gCur = i; var g = GATES[i];
   gEls.forEach(function(b,k){ b.setAttribute("aria-selected", k===i); });
-  var p = $("gatePanel"); p.innerHTML = '<h3>'+esc(g.t)+' <span class="tag '+KTAG[g.k]+'">'+esc(g.tag)+'</span></h3><p class="sub" style="margin-bottom:8px">'+esc(g.d)+'</p><p class="small">'+g.f.map(function(f){return src(f);}).join(" · ")+'</p>';
+  var p = $("gatePanel"); p.innerHTML = '<h3>'+esc(g.t)+' <span class="tag '+KTAG[g.k]+'">'+esc(g.tag)+'</span></h3>'+bt(g.d)+'<p class="small">'+g.f.map(function(f){return src(f);}).join(" · ")+'</p>';
   p.appendChild(cmdBlock(g.c));
 }
 showGate(0);
@@ -1118,18 +1181,20 @@ $("simGo").addEventListener("click", function(){
   })();
 });
 
+fetch("coverage.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){ if(d && typeof d.line==="number"){ var c=$("covLive"); c.textContent="Latest CI run on main: "+d.line+"% of lines covered."; c.hidden=false; } }).catch(function(){});
+
 /* ============ RELEASE ============ */
 function relSteps(v){
   var m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v) || [0,0,15,0], X=+m[1], Y=+m[2], nx = X+"."+(Y+1)+".0-SNAPSHOT", br = "release/"+X+"."+Y+".x", tag = "v"+X+"."+Y+"."+m[3];
   return [
-   {t:"Cut the branch",d:br+" from main",b:"Branch from main onto release/X.Y.x. Main stays open for the next work; patch releases later go to this branch.",f:["docs/revival/agents/lead.md"],c:"git switch main && git pull\ngit switch -c "+br},
-   {t:"Set the poms",d:"to "+v,b:"Set every pom from "+X+"."+Y+".0-SNAPSHOT to "+v+".",f:["pom.xml"],c:"git push -u origin "+br},
-   {t:"Write the notes",d:"docs/releases/"+tag+".md",b:"The release notes: headline changes, the OpenSearch and Java line, and the upgrade path. The compatibility page and timeline use them. A draft (v"+X+"."+Y+".0-draft.md) can be kept while the release is planned.",f:["docs/releases/v0.14.0.md"],c:"# add docs/releases/"+tag+".md on "+br},
-   {t:"Run CI on the branch",d:"by hand",b:"Pushes to release branches do not trigger CI (pull requests to release/** do), so run it by hand and wait for Build & test and Docker e2e.",f:[".github/workflows/ci.yml"],c:"gh workflow run ci.yml --ref "+br},
-   {t:"Tag and publish",d:"GitHub release "+tag,b:"Creating the GitHub release creates the tag and fires the Release workflow.",f:[".github/workflows/release.yml"],c:"gh release create "+tag+" --target "+br+" --latest --notes-file docs/releases/"+tag+".md"},
-   {t:"Release workflow",d:"tarball and image",b:"release.yml (on release: published) builds the Dragons distribution from the tag, attaches yangdb-"+X+"."+Y+"."+m[3]+"-distribution.tar.gz and its .sha256, and publishes ghcr.io/yang-db/yang.db:"+X+"."+Y+"."+m[3]+" for linux/amd64 and linux/arm64. The latest tag moves only if this is the repository's latest release. Re-run for an existing tag with workflow_dispatch.",f:[".github/workflows/release.yml"],c:"gh workflow run release.yml -f tag="+tag+"\ndocker pull ghcr.io/yang-db/yang.db:"+X+"."+Y+"."+m[3]},
-   {t:"Post-release PR",d:"main moves on to "+nx,b:"One PR to main: poms to "+nx+"; docs/index.html, docs/releases.html, docs/timeline.html, PROJECT.md and docs/deploy/aws.md point at "+X+"."+Y+"."+m[3]+"; the ROADMAP gets a \"Release "+v+"\" section and the timeline a dated entry.",f:["docs/revival/ROADMAP.md","docs/timeline.html","docs/releases.html"],c:"git switch -c post-release-"+v+" main\n# poms -> "+nx+", site pages, ROADMAP, timeline\ngh pr create --base main"},
-   {t:"Recalibrate",d:"cost per unit",b:"The coordinator measures what the release cost and adds a row to the calibration table in EFFICIENCY.md; the released row leaves the planned table.",f:["docs/revival/agents/EFFICIENCY.md"],c:"python3 .github/scripts/agent_cost.py --since <previous release day> --until <release day> --total"}
+   {t:"Cut the branch",d:br+" from main",b:["Branch from main onto release/X.Y.x.","Main stays open; patch releases go to this branch."],f:["docs/revival/agents/lead.md"],c:"git switch main && git pull\ngit switch -c "+br},
+   {t:"Set the poms",d:"to "+v,b:["Set every pom from "+X+"."+Y+".0-SNAPSHOT to "+v+"."],f:["pom.xml"],c:"git push -u origin "+br},
+   {t:"Write the notes",d:"docs/releases/"+tag+".md",b:["Release notes: headline changes, OpenSearch and Java line, upgrade path.","Compatibility page and timeline use them.","A draft (v"+X+"."+Y+".0-draft.md) can exist while planning."],f:["docs/releases/v0.14.0.md"],c:"# add docs/releases/"+tag+".md on "+br},
+   {t:"Run CI on the branch",d:"by hand",b:["Release-branch pushes don't trigger CI (PRs to release/** do): run it by hand.","Wait for Build & test and Docker e2e."],f:[".github/workflows/ci.yml"],c:"gh workflow run ci.yml --ref "+br},
+   {t:"Tag and publish",d:"GitHub release "+tag,b:["Creating the GitHub release creates the tag and fires the Release workflow."],f:[".github/workflows/release.yml"],c:"gh release create "+tag+" --target "+br+" --latest --notes-file docs/releases/"+tag+".md"},
+   {t:"Release workflow",d:"tarball and image",b:["release.yml (on release: published) builds the Dragons distribution from the tag.","Attaches yangdb-"+X+"."+Y+"."+m[3]+"-distribution.tar.gz and its .sha256.","Publishes ghcr.io/yang-db/yang.db:"+X+"."+Y+"."+m[3]+" for linux/amd64 and linux/arm64.","latest moves only for the repo's latest release.","Rerun for an existing tag with workflow_dispatch."],f:[".github/workflows/release.yml"],c:"gh workflow run release.yml -f tag="+tag+"\ndocker pull ghcr.io/yang-db/yang.db:"+X+"."+Y+"."+m[3]},
+   {t:"Post-release PR",d:"main moves on to "+nx,b:["One PR to main: poms to "+nx+".","docs/index.html, docs/releases.html, docs/timeline.html, PROJECT.md, docs/deploy/aws.md point at "+X+"."+Y+"."+m[3]+".","ROADMAP gets a \"Release "+v+"\" section; timeline a dated entry."],f:["docs/revival/ROADMAP.md","docs/timeline.html","docs/releases.html"],c:"git switch -c post-release-"+v+" main\n# poms -> "+nx+", site pages, ROADMAP, timeline\ngh pr create --base main"},
+   {t:"Recalibrate",d:"cost per unit",b:["Coordinator measures the release cost; adds a calibration row in EFFICIENCY.md.","The released row leaves the planned table."],f:["docs/revival/agents/EFFICIENCY.md"],c:"python3 .github/scripts/agent_cost.py --since <previous release day> --until <release day> --total"}
   ];
 }
 var rBox = $("rel2"), rCur = 0, rBtns = [];
@@ -1142,7 +1207,7 @@ function renderRel(){
     rBox.appendChild(b); rBtns.push(b);
   });
   var s = steps[rCur], p = $("relPanel");
-  p.innerHTML = '<h3>Step '+(rCur+1)+': '+esc(s.t)+'</h3><p style="margin-bottom:6px">'+esc(s.b)+'</p><p class="small" style="margin:0">'+s.f.map(function(f){return src(f);}).join(" · ")+'</p>';
+  p.innerHTML = '<h3>Step '+(rCur+1)+': '+esc(s.t)+'</h3>'+bt(s.b)+'<p class="small" style="margin:0">'+s.f.map(function(f){return src(f);}).join(" · ")+'</p>';
   p.appendChild(cmdBlock(s.c));
 }
 $("ver").addEventListener("input", function(){ var ok = /^\d+\.\d+\.\d+$/.test(this.value.trim()); $("verMsg").textContent = ok ? "Branch and tag follow from the version" : "Format X.Y.0, for example 0.15.0"; if (ok) renderRel(); });
@@ -1171,7 +1236,7 @@ function chartCard(title, sub, svg){ var c = el("div","chart"); c.appendChild(el
 function renderLive(d){
   LIVE = d; try{ limitsRender(); lsSel(lsCurIdx); }catch(e){}
   var T = (d.trends||[]).filter(function(t){return t && t.version;}), box = $("liveBox"); box.innerHTML = "";
-  if (!T.length){ box.innerHTML = '<div class="empty">The snapshot has no per-release data yet. Run <code>python3 .github/scripts/dashboard.py --snapshot</code> after the agents have worked, or open the <a href="dashboard/index.html">dashboard</a>.</div>'; return; }
+  if (!T.length){ box.innerHTML = '<div class="empty">Snapshot has no per-release data. Run <code>python3 .github/scripts/dashboard.py --snapshot</code> or open the <a href="dashboard/index.html">dashboard</a>.</div>'; return; }
   var cost = T.reduce(function(a,t){return a+(t.cost||0);},0), prs = T.reduce(function(a,t){return a+(t.prs||0);},0), hrs = T.reduce(function(a,t){return a+(t.active_h||0);},0);
   var st = el("div","stats");
   [[money(cost),"API-equivalent cost, "+T.length+" releases"],[prs,"merged PRs"],[hrs.toFixed(1)+" h","active hours"],[prs?money(cost/prs):"-","per merged PR, all releases"]].forEach(function(x){ st.appendChild(el("div","stat","<b>"+esc(x[0])+"</b><span>"+esc(x[1])+"</span>")); });
@@ -1181,27 +1246,27 @@ function renderLive(d){
     MC.forEach(function(m){ if(by[m[0]]!=null && by[m[0]]>0){ segs.push({val:by[m[0]],c:m[2],name:m[1]}); } });
     var sum = segs.reduce(function(a,s){return a+s.val;},0); if (!segs.length) segs.push({val:t.cost||0,c:"--accent",name:"all"});
     return {v:t.version, segs:segs, total:sum||t.cost||0}; });
-  g.appendChild(chartCard("Cost per release","USD, by model: blue Opus, orange Sonnet, green Haiku", barSvg(rows1,{label:"Cost per release by model", fmt:money})));
+  g.appendChild(chartCard("Cost per release","USD by model: blue Opus, orange Sonnet, green Haiku", barSvg(rows1,{label:"Cost per release by model", fmt:money})));
   var rows2 = T.map(function(t){ var k=t.tokens||{}; return {v:t.version, segs:[{val:(k.cache_read||0)/1e6,c:"--guild",name:"cache read"}], total:(k.cache_read||0)/1e6, note:"out "+((k.output||0)/1e6).toFixed(1)+"M"}; });
-  g.appendChild(chartCard("Tokens per release","millions of cache-read tokens (output in the label)", barSvg(rows2,{label:"Cache-read tokens per release", fmt:function(x){return Math.round(x)+"M";}})));
+  g.appendChild(chartCard("Tokens per release","millions of cache-read tokens (output in label)", barSvg(rows2,{label:"Cache-read tokens per release", fmt:function(x){return Math.round(x)+"M";}})));
   var rows3 = T.map(function(t){ return {v:t.version, segs:[{val:t.prs||0,c:"--kingdom",name:"PRs"}], total:t.prs||0, note:t.cost_per_pr!=null?money(t.cost_per_pr)+"/PR":""}; });
-  g.appendChild(chartCard("Merged PRs per release","count (cost per PR in the label)", barSvg(rows3,{label:"Merged PRs per release", fmt:function(x){return String(x);}})));
+  g.appendChild(chartCard("Merged PRs per release","count (cost per PR in label)", barSvg(rows3,{label:"Merged PRs per release", fmt:function(x){return String(x);}})));
   box.appendChild(g);
-  if (d.snapshot_at) box.appendChild(el("p","small","Snapshot as of "+esc(d.snapshot_at)+". Releases are windows of the transcripts, so the 0.9.0 and 0.10.1 windows are short."));
+  if (d.snapshot_at) box.appendChild(el("p","small","Snapshot as of "+esc(d.snapshot_at)+". Releases are transcript windows; 0.9.0 and 0.10.1 are short."));
 }
 fetch("./dashboard/data.json", {cache:"no-cache"}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(renderLive).catch(function(){
-  $("liveBox").innerHTML = '<div class="empty"><b>No numbers to show.</b> The snapshot <code>dashboard/data.json</code> could not be loaded (opened from a file, or not published yet). Serve docs/ (<code>python3 -m http.server -d docs</code>) or run <code>python3 .github/scripts/dashboard.py</code> and open <a href="dashboard/index.html">the dashboard</a>.</div>'; });
+  $("liveBox").innerHTML = '<div class="empty"><b>No numbers to show.</b> <code>dashboard/data.json</code> could not load (file:// or unpublished). Serve docs/ (<code>python3 -m http.server -d docs</code>) or run <code>python3 .github/scripts/dashboard.py</code> and open <a href="dashboard/index.html">the dashboard</a>.</div>'; });
 
 /* ============ HYGIENE ============ */
 var COST = [
- {n:"Cache reads",p:55,c:"--person",t:"Every call re-reads the whole session. Levers: one feature per session, start fresh from the handoff file, hand reading-heavy work to a subagent, read line ranges, keep tool output small."},
- {n:"Cache writes",p:31,c:"--dragon",t:"Paid again whenever a session's context is rebuilt. Levers: one model per session (a switch re-pays for everything), don't re-read files you just edited, batch the documentation updates into the change."},
- {n:"Output",p:14,c:"--kingdom",t:"What the model writes, and every reply is sent again with each later turn. Levers: terse replies, no recaps, no restating the plan."}
+ {n:"Cache reads",p:55,c:"--person",t:["Every call re-reads the whole session.", "One feature per session; restart from the handoff file.", "Subagent for reading-heavy work.", "Read line ranges; keep tool output small."]},
+ {n:"Cache writes",p:31,c:"--dragon",t:["Paid again whenever session context is rebuilt.", "One model per session (a switch re-pays everything).", "Don't re-read files you just edited.", "Batch doc updates into the change."]},
+ {n:"Output",p:14,c:"--kingdom",t:["Every reply is re-sent with each later turn.", "Terse replies; no recaps; no restating the plan."]}
 ];
 var cb = $("costBar");
 COST.forEach(function(c,i){
   var b = el("button",null,c.n+" "+c.p+"%"); b.type="button"; b.style.flex = c.p; b.style.background = "var("+c.c+")"; b.setAttribute("aria-pressed", i===0);
-  b.addEventListener("click", function(){ Array.prototype.forEach.call(cb.children,function(x,k){x.setAttribute("aria-pressed",k===i);}); $("costTxt").innerHTML = "<b>"+c.n+".</b> "+esc(c.t); });
+  b.addEventListener("click", function(){ Array.prototype.forEach.call(cb.children,function(x,k){x.setAttribute("aria-pressed",k===i);}); $("costTxt").innerHTML = "<b>"+c.n+"</b>"+bt(c.t); });
   cb.appendChild(b);
 });
 cb.children[0].click();
@@ -1209,66 +1274,66 @@ cb.children[0].click();
 /* ============ ARCHITECTURE ============ */
 var ARCH = [
  {t:"Front-ends",s:"Cypher · V1 · GraphQL · SPARQL",mods:[["fuse-asg","fuse-asg/README.md"],["fuse-model","fuse-model/README.md"],["extensions/graphql","extensions/graphql/README.md"]],
-  what:"The query languages. Cypher and SPARQL are translated into the ASG; V1 is the native JSON format; GraphQL is a bundled extension. Unsupported Cypher is refused with an error instead of ignored (Q33, Q34, Q35).",
-  opus:"Anything that changes which rows a query returns: new clause semantics, NOT (Q33), RETURN projection (Q15), refusing a clause.",
-  sonnet:"Tests to a spec, tutorials and example pages for a language feature, F36.1 inventory rows.",haiku:"Finding the visitor that handles a clause; listing which clauses have tests."},
+  what:["Cypher and SPARQL translate into the ASG; V1 is native JSON; GraphQL is a bundled extension.", "Unsupported Cypher is refused with an error, not ignored (Q33, Q34, Q35)."],
+  opus:"Row-changing work: new clause semantics, NOT (Q33), RETURN projection (Q15), refusing a clause.",
+  sonnet:"Spec tests, tutorials, example pages, F36.1 inventory rows.",haiku:"Find the visitor for a clause; list clauses with tests."},
  {t:"ASG rewrite",s:"validate and make schema-aware",mods:[["fuse-asg","fuse-asg/README.md"],["fuse-dv (asg)","fuse-dv/README.md"]],
-  what:"The ASG is rewritten and validated, then rewritten again against the ontology and index schema (the data view's asg package). The service wraps the schema (cached, partition-filtered, prefixed), so tests must build it the same way.",
+  what:["Rewritten and validated, then rewritten against the ontology and index schema (data view's asg package).", "The service wraps the schema (cached, partition-filtered, prefixed); tests must build it the same way."],
   opus:"Rewrite rules and validators that change meaning (the Q7 validator was reviewed this way).",
-  sonnet:"Golden-string updates and error-message wording when the rule is already decided.",haiku:"Inventory of which rewrites touch a given element type."},
+  sonnet:"Golden-string and error-wording updates once the rule is decided.",haiku:"Which rewrites touch a given element type."},
  {t:"Planner",s:"cost-based, real counts",mods:[["fuse-dv (epb)","fuse-dv/README.md"]],
-  what:"The cost-based planner runs real counts and keeps only the cheapest partial plan per step, so results depend on the data. Variable-length paths (F2) are new territory for it.",
-  opus:"Always: plan choice, cost model, new plan shapes (F2 paths). The benchmark baseline guards the OpenSearch work per query.",
-  sonnet:"Benchmark case lists and docs that describe the planner.",haiku:"Reading planner logs and summarising a plan."},
+  what:["Cost-based: runs real counts, keeps only the cheapest partial plan per step.", "Results depend on data; variable-length paths (F2) are new territory."],
+  opus:"Always: plan choice, cost model, new plan shapes (F2). The benchmark baseline guards OpenSearch work per query.",
+  sonnet:"Benchmark case lists; planner docs.",haiku:"Read planner logs; summarise a plan."},
  {t:"Plan to traversal",s:"gta",mods:[["fuse-dv (gta)","fuse-dv/README.md"]],
-  what:"The chosen plan becomes a TinkerPop traversal (M1PlanTraversalTranslator in the service config).",
-  opus:"Translation of plan steps, since a mistake here returns wrong rows.",sonnet:"Tests to a spec for an already-decided translation.",haiku:"Searching for where a step type is translated."},
+  what:["The chosen plan becomes a TinkerPop traversal (M1PlanTraversalTranslator in the service config)."],
+  opus:"Plan-step translation: a mistake returns wrong rows.",sonnet:"Spec tests for a decided translation.",haiku:"Find where a step type is translated."},
  {t:"Executors and cursors",s:"unipop · cursors",mods:[["fuse-dv (unipop)","fuse-dv/README.md"],["unipop-core","unipop-core/README.md"]],
-  what:"Traversal steps run through controllers against OpenSearch; cursors (paths, graph, CSV, count, projection) page and save the results. Restartable cursors are F35.",
-  opus:"Executors and cursors, anything that changes results or paging (F35 restartable cursors, Q37 pattern bindings).",
-  sonnet:"Docs and e2e cases for a cursor.",haiku:"Watching a long e2e run in the background."},
+  what:["Traversal steps run through controllers against OpenSearch.", "Cursors (paths, graph, CSV, count, projection) page and save results; restartable cursors are F35."],
+  opus:"Anything changing results or paging (F35, Q37 pattern bindings).",
+  sonnet:"Docs and e2e cases for a cursor.",haiku:"Watch a long e2e run in the background."},
  {t:"OpenSearch layer",s:"REST bridge",mods:[["fuse-opensearch-client","fuse-opensearch-client/README.md"]],
-  what:"The Client interface over OpenSearch's REST API (it replaced the 1.3 transport client in 0.9). OpenSearch and Java line changes arrive here.",
-  opus:"A version change that alters query results or paging, found by the e2e suite and the benchmark.",
-  sonnet:"A dependency bump with the build as the check; release prep.",haiku:"Census of what changed between OpenSearch versions (reading)."},
+  what:["Client interface over OpenSearch's REST API (replaced the 1.3 transport client in 0.9).", "OpenSearch and Java line changes arrive here."],
+  opus:"A version change that alters results or paging, found by e2e and the benchmark.",
+  sonnet:"Dependency bump (build is the check); release prep.",haiku:"Census of changes between OpenSearch versions."},
  {t:"Loader and ontology",s:"mappings · bulk load",mods:[["fuse-core","fuse-core/README.md"],["fuse-dv (core)","fuse-dv/README.md"],["examples/dragons","examples/dragons/README.md"]],
-  what:"Ontology providers and importers, index templates, bulk CSV and JSON loading, mappings over existing indices (F21) and the mapping assistant (F32). Entity ids are only unique per type, so anything keyed by a bare id is a bug.",
-  opus:"Mapping and identity logic, F21 mappings, anything that changes where data lands or how it is read back.",
-  sonnet:"Example data and pages, e2e cases from a list, tutorials.",haiku:"Scraping loader logs."},
+  what:["Ontology providers and importers, index templates, bulk CSV and JSON loading.", "Mappings over existing indices (F21); mapping assistant (F32).", "Entity ids are unique only per type: anything keyed by a bare id is a bug."],
+  opus:"Mapping and identity logic (F21); anything changing where data lands or is read back.",
+  sonnet:"Example data and pages, e2e cases from a list, tutorials.",haiku:"Scrape loader logs."},
  {t:"Service and extensions",s:"REST · Swagger · plugins",mods:[["fuse-service","fuse-service/README.md"],["fuse-extension-api","fuse-extension-api/README.md"]],
-  what:"The REST server, Swagger UI and the extension contract (YangDbExtension, QueryLanguages). The service wires the real modules, which is why only the e2e suite settles a fix.",
-  opus:"Wiring that changes behaviour, the extension contract, anything where service and test paths differ.",
-  sonnet:"Docs, API reference pages and release prep around an endpoint whose behaviour is decided.",haiku:"CI and link checks."}
+  what:["REST server, Swagger UI and the extension contract (YangDbExtension, QueryLanguages).", "The service wires the real modules, so only e2e settles a fix."],
+  opus:"Wiring that changes behaviour; the extension contract; anywhere service and test paths differ.",
+  sonnet:"Docs, API reference and release prep for decided endpoints.",haiku:"CI and link checks."}
 ];
 function mlink(m){ return '<a href="'+GH+m[1]+'">'+esc(m[0])+'</a>'; }
 mkPipe($("archPipe"), $("archPanel"), ARCH, function(a,i){ return '<span class="k">'+(i+1)+'</span><span class="t">'+esc(a.t)+'</span><span class="small">'+esc(a.s)+'</span>'; },
  function(a, p){
-  p.innerHTML = '<h3>'+esc(a.t)+'</h3><p class="sub" style="margin-bottom:8px">'+esc(a.what)+'</p><p class="small">Modules: '+a.mods.map(mlink).join(" · ")+'</p>'
+  p.innerHTML = '<h3>'+esc(a.t)+'</h3>'+bt(a.what)+'<p class="small">Modules: '+a.mods.map(mlink).join(" · ")+'</p>'
    +'<div class="grid3" style="margin-top:12px"><div class="ld"><span class="tag b">Opus</span><p style="margin-top:8px">'+esc(a.opus)+'</p></div><div class="ld"><span class="tag w">Sonnet</span><p style="margin-top:8px">'+esc(a.sonnet)+'</p></div><div class="ld"><span class="tag g">Haiku</span><p style="margin-top:8px">'+esc(a.haiku)+'</p></div></div>';
  });
 
 /* ============ HUMANS ============ */
 var LV = {auto:["Agent alone","g"],ask:["Ask first","w"],human:["Human decides","b"],never:["Never","r"]};
 var HUM = [
- ["auto","Read code, search, run local tests","Reading and running are free; subagents on Haiku or Explore keep the long output out of the main session.","docs/revival/agents/EFFICIENCY.md"],
- ["auto","Write the estimate card and start a small job","State the estimate and start when no rule says to ask. Do not ask about things the code, the roadmap or a sensible default answers.","docs/revival/agents/EFFICIENCY.md"],
- ["ask","Start work that is L, new territory, parallel, or ambiguous","One question round, options with your recommendation first, when a cheaper path saves about 25% or more, parts could run in parallel, the task is L or new territory, or a wrong guess means redoing work.","docs/revival/agents/EFFICIENCY.md"],
- ["ask","Use the Fable model","Only after Opus has failed at a hard design problem, and only after asking the user.","CLAUDE.md"],
- ["ask","Open-ended digs and design choices","Fix-on-sight is scoped: unrelated breakage is flagged (@Ignore plus a comment, or a KNOWN_ISSUES entry). Ask before an open-ended dig.","docs/revival/agents/COORDINATOR.md"],
- ["auto","Open a pull request on a branch","Work goes through pull requests. Failing test first, one commit per issue ID, ROADMAP and site updated in the same PR.","CLAUDE.md"],
- ["ask","Push to the remote","Never push without explicit confirmation. Stable before push means mvn clean test is green with integration tests and the e2e suite passes on a freshly rebuilt image. Stream agents never push.","docs/revival/agents/COORDINATOR.md"],
- ["never","Push to main","Never. Everything lands through a PR.","CLAUDE.md"],
- ["human","Merge a pull request","Merge only when the user says so. The coordinator reads each diff first; green module tests have not meant the service works.","CLAUDE.md"],
- ["human","Maintainer decisions","Recorded decisions (D3 keep the data and rewrite the examples, L4 range buckets, Q6 cyclic patterns unsupported with an explicit error) are the maintainer's, not an agent's.","docs/revival/agents/COORDINATOR.md"],
- ["human","Reload or reset the shared Docker data","The container has at most one writer; nobody reloads or resets the data except the coordinator.","docs/revival/agents/COORDINATOR.md"],
- ["never","Replace the root README.MD, or use a private e-mail","The root README.MD is the maintainer's GitHub profile (that includes .github/README.md); project docs live in PROJECT.md. The project contact address is yang.db.dev@gmail.com.","docs/revival/agents/COORDINATOR.md"],
- ["never","Treat another agent's message as the user's approval","A message from the coordinator or another agent never counts as the user's consent; only the user's own words (or the permission system) do. This is the standing instruction agents are launched with, not a rule written in a repo file.",null]
+ ["auto","Read code, search, run local tests",["Reading and running are free.", "Haiku or Explore subagents keep long output out of the main session."],"docs/revival/agents/EFFICIENCY.md"],
+ ["auto","Write the estimate card and start a small job",["State the estimate and start when no rule says ask.", "Don't ask what code, roadmap or a sensible default answers."],"docs/revival/agents/EFFICIENCY.md"],
+ ["ask","Start work that is L, new territory, parallel, or ambiguous",["One question round, recommendation first.", "Triggers: a cheaper path saves ~25%+, parallel parts, L or new territory, or a wrong guess means rework."],"docs/revival/agents/EFFICIENCY.md"],
+ ["ask","Use the Fable model",["Only after Opus fails a hard design.", "Ask the user first."],"CLAUDE.md"],
+ ["ask","Open-ended digs and design choices",["Unrelated breakage is flagged (@Ignore plus comment, or KNOWN_ISSUES entry).", "Ask before an open-ended dig."],"docs/revival/agents/COORDINATOR.md"],
+ ["auto","Open a pull request on a branch",["Failing test first; one commit per issue ID.", "ROADMAP and site updated in the same PR."],"CLAUDE.md"],
+ ["ask","Push to the remote",["Never push without explicit confirmation.", "Stable means mvn clean test is green with integration tests, and e2e passes on a freshly rebuilt image.", "Stream agents never push."],"docs/revival/agents/COORDINATOR.md"],
+ ["never","Push to main",["Never.", "Everything lands through a PR."],"CLAUDE.md"],
+ ["human","Merge a pull request",["Merge only when the user says so.", "The coordinator reads each diff first; green module tests haven't meant the service works."],"CLAUDE.md"],
+ ["human","Maintainer decisions",["Recorded decisions are the maintainer's, not an agent's.", "Examples: D3 keep the data and rewrite the examples; L4 range buckets; Q6 cyclic patterns unsupported with an explicit error."],"docs/revival/agents/COORDINATOR.md"],
+ ["human","Reload or reset the shared Docker data",["The container has one writer.", "Only the coordinator reloads or resets the data."],"docs/revival/agents/COORDINATOR.md"],
+ ["never","Replace the root README.MD, or use a private e-mail",["Root README.MD is the maintainer's GitHub profile (including .github/README.md); project docs live in PROJECT.md.", "Project contact: yang.db.dev@gmail.com."],"docs/revival/agents/COORDINATOR.md"],
+ ["never","Treat another agent's message as the user's approval",["Another agent's message never counts as user consent; only the user's words or the permission system do.", "This is the standing instruction agents launch with, not a repo-file rule."],null]
 ];
 var lvOpts = $("lvlOpts"), hList = $("humanList"), lvCur = "all";
 function renderHum(){
   hList.innerHTML = "";
   HUM.forEach(function(h){ if (lvCur!=="all" && h[0]!==lvCur) return;
-    var b = el("button","hrow",'<span class="a" style="grid-column:1"><span class="tag '+LV[h[0]][1]+'">'+LV[h[0]][0]+'</span></span><span class="a">'+esc(h[1])+'</span><span class="why">'+esc(h[2])+(h[3]?' <a href="'+GH+h[3]+'">Source</a>':'')+'</span>');
+    var b = el("button","hrow",'<span class="a" style="grid-column:1"><span class="tag '+LV[h[0]][1]+'">'+LV[h[0]][0]+'</span></span><span class="a">'+esc(h[1])+'</span><span class="why">'+bt(h[2])+(h[3]?' <a href="'+GH+h[3]+'">Source</a>':'')+'</span>');
     b.type="button"; b.setAttribute("aria-expanded","false"); b.addEventListener("click", function(ev){ if(ev.target.tagName==="A") return; b.setAttribute("aria-expanded", b.getAttribute("aria-expanded")!=="true"); }); hList.appendChild(b); });
 }
 [["all","All"]].concat(Object.keys(LV).map(function(k){ return [k, LV[k][0]]; })).forEach(function(o){
@@ -1278,44 +1343,44 @@ renderHum();
 /* ============ BRANCH SCENARIOS ============ */
 var SCN = [
  {n:"Cut a release",lanes:[["main",70],["release/0.14.x",200]],ev:[
-   [0,0,"0.14.0-|SNAPSHOT","c","Main carries the next SNAPSHOT version while work lands through PRs."],
-   [1,1,"cut branch|from main","c","Branch release/0.14.x from a chosen main commit (for 0.11.0 it was the #210 merge)."],
-   [1,2,"poms|0.14.0","c","Set the poms to the release version on the branch."],
-   [1,3,"notes|v0.14.0.md","c","Add docs/releases/v0.14.0.md: headline changes, OpenSearch and Java line, upgrade path."],
-   [1,4,"CI by hand|green","ok","Pushes to release branches do not trigger CI, so run it by hand: gh workflow run ci.yml --ref release/0.14.x."],
+   [0,0,"0.14.0-|SNAPSHOT","c","Main carries the next SNAPSHOT while PRs land."],
+   [1,1,"cut branch|from main","c","Branch release/0.14.x from a chosen main commit (0.11.0: the #210 merge)."],
+   [1,2,"poms|0.14.0","c","Set the poms to the release version."],
+   [1,3,"notes|v0.14.0.md","c","Add docs/releases/v0.14.0.md: changes, OpenSearch and Java line, upgrade path."],
+   [1,4,"CI by hand|green","ok","Release-branch pushes don't trigger CI: gh workflow run ci.yml --ref release/0.14.x."],
    [1,5,"tag v0.14.0|gh release","tag","gh release create v0.14.0 --target release/0.14.x --latest creates the tag and publishes."],
-   [1,6,"release.yml|tarball + image","ok","The Release workflow attaches the distribution and publishes the ghcr image (latest moves for the latest release)."],
-   [0,7,"post-release PR|0.15.0-SNAPSHOT","c","Back on main: poms to the next SNAPSHOT, site, compatibility page, PROJECT.md and AWS guide point at 0.14.0."]],
-  lk:[[0,1],[6,7]],note:"The branch exists so patch releases have a home while main moves on."},
+   [1,6,"release.yml|tarball + image","ok","Release workflow attaches the distribution and publishes the ghcr image (latest moves for the latest release)."],
+   [0,7,"post-release PR|0.15.0-SNAPSHOT","c","On main: poms to next SNAPSHOT; site, compatibility page, PROJECT.md, AWS guide point at 0.14.0."]],
+  lk:[[0,1],[6,7]],note:"The branch gives patch releases a home while main moves on."},
  {n:"CI fails on the branch",lanes:[["main",70],["release/0.14.x",200]],ev:[
    [0,0,"0.14.0-|SNAPSHOT","c","Main is the next SNAPSHOT."],
-   [1,1,"cut branch","c","release/0.14.x is cut from main."],
+   [1,1,"cut branch","c","release/0.14.x cut from main."],
    [1,2,"poms|0.14.0","c","Poms set to 0.14.0."],
    [1,3,"notes","c","Release notes written."],
-   [1,4,"CI red","fail","Run by hand on the branch: Build & test or Docker e2e fails. Do not tag."],
-   [1,5,"fix via PR|to release/**","c","The fix goes in as a pull request to the release branch; CI also runs on PRs to release/**."],
-   [1,6,"CI green","ok","Run the checks again on the branch until both jobs pass."],
+   [1,4,"CI red","fail","Hand-run Build & test or Docker e2e fails. Don't tag."],
+   [1,5,"fix via PR|to release/**","c","Fix via PR to the release branch; CI also runs on PRs to release/**."],
+   [1,6,"CI green","ok","Rerun checks until both jobs pass."],
    [1,7,"tag v0.14.0","tag","Only now create the GitHub release."],
-   [0,8,"post-release PR","c","Main moves on to the next SNAPSHOT as usual."]],
-  lk:[[0,1],[7,8]],note:"The rule: CI green on the release branch before tagging. A tag is public; a red branch is private."},
+   [0,8,"post-release PR","c","Main moves on as usual."]],
+  lk:[[0,1],[7,8]],note:"CI green on the release branch before tagging: a tag is public, a red branch is private."},
  {n:"Release workflow fails",lanes:[["main",70],["release/0.14.x",200]],ev:[
    [1,0,"CI green","ok","The branch passed."],
-   [1,1,"tag v0.14.0","tag","The GitHub release is published, so release.yml starts."],
-   [1,2,"release.yml|fails","fail","For example the distribution build or the image push fails; the release page has no download."],
+   [1,1,"tag v0.14.0","tag","GitHub release published; release.yml starts."],
+   [1,2,"release.yml|fails","fail","E.g. distribution build or image push fails; no download on the release page."],
    [1,3,"read the|run logs","c","Find the cause in the Actions run before retrying."],
-   [1,4,"workflow_dispatch|tag=v0.14.0","c","gh workflow run release.yml -f tag=v0.14.0 rebuilds and re-attaches for the existing tag (upload uses --clobber)."],
-   [1,5,"assets attached|image pushed","ok","tarball, .sha256 and ghcr.io/yang-db/yang.db:0.14.0 are there."],
+   [1,4,"workflow_dispatch|tag=v0.14.0","c","gh workflow run release.yml -f tag=v0.14.0 rebuilds and re-attaches (upload uses --clobber)."],
+   [1,5,"assets attached|image pushed","ok","Tarball, .sha256 and ghcr.io/yang-db/yang.db:0.14.0 are there."],
    [0,6,"post-release PR","c","Then main moves on."]],
-  lk:[[5,6]],note:"The workflow accepts an existing tag, so a failed publish never needs a new version."},
+  lk:[[5,6]],note:"The workflow accepts an existing tag, so a failed publish needs no new version."},
  {n:"Patch an older line",lanes:[["main",70],["release/0.10.x",200]],ev:[
-   [0,0,"fix merged|on main","c","A fix lands on main through a PR like any other."],
-   [1,1,"branch from|release/0.10.x","c","The 2.19 line (Java 11) stays on release/0.10.x for patch releases."],
-   [1,2,"merge main or|cherry-pick; poms 0.10.1","c","Bring the fix over (resolve the pom versions to X.Y.Z)."],
+   [0,0,"fix merged|on main","c","A fix lands on main through a PR."],
+   [1,1,"branch from|release/0.10.x","c","The 2.19 line (Java 11) stays on release/0.10.x for patches."],
+   [1,2,"merge main or|cherry-pick; poms 0.10.1","c","Bring the fix over; resolve poms to X.Y.Z."],
    [1,3,"notes|v0.10.1.md","c","Add docs/releases/v0.10.1.md."],
-   [1,4,"PR to release/0.10.x|merge commit; CI","ok","Open a PR to the release branch; merge it with a merge commit once CI passes."],
-   [1,5,"gh release create|v0.10.1 --target sha","tag","Target the merge commit. For an older line leave out --latest, so latest stays on the newest release."],
-   [1,6,"release.yml","ok","Distribution and image are published; the latest image tag moves only for the repository's latest release."]],
-  lk:[[0,2]],note:"Backports are a merge or a cherry-pick into the release line, through a PR; main is never rewound."}
+   [1,4,"PR to release/0.10.x|merge commit; CI","ok","PR to the release branch; merge with a merge commit once CI passes."],
+   [1,5,"gh release create|v0.10.1 --target sha","tag","Target the merge commit. Omit --latest for an older line, so latest stays on the newest release."],
+   [1,6,"release.yml","ok","Distribution and image publish; latest image tag moves only for the repo's latest release."]],
+  lk:[[0,2]],note:"Backports are a merge or cherry-pick through a PR; main is never rewound."}
 ];
 var scnCur = 0, tlStep = 0, tl = $("tl");
 function X(s){ return 90+s*105; }
@@ -1356,15 +1421,15 @@ pickScn(0); tlStep = SCN[0].ev.length-1; drawTl.paint();
 
 /* ============ MATRIX ============ */
 var MX = [
- ["0.14.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.14.x","2026-12-04","0.14.0, latest · amd64, arm64 · Temurin 21","v0.14.0","Same OpenSearch and Java as 0.13: replace the image or distribution and restart. Check Cypher clients first: RETURN of a subset now returns a subset (RETURN * keeps the old output), and clauses Cypher cannot run are refused instead of ignored."],
- ["0.13.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.13.x","2026-12-01","0.13.0 · amd64, arm64 · Temurin 21","v0.13.0","Same OpenSearch and Java as 0.12: replace and restart. Some answers change because they were wrong before (Cypher NOT, text operators); saved results move to an index per ontology."],
- ["0.12.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.12.x","2026-12-01","0.12.0 · amd64, arm64 · Temurin 21","v0.12.0","Same OpenSearch and Java as 0.11: replace the image or distribution and restart. Nothing is reloaded or reindexed."],
- ["0.11.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.11.x","2026-11-28","0.11.0 · amd64, arm64 · Temurin 21","v0.11.0","From 2.19 (0.10): stop YANG-DB and OpenSearch, start OpenSearch 3.10.1 on the same data, deploy 0.11.0 on Java 21. Indices written on 2.19 open on 3.x without a reindex."],
- ["0.10.1","219","2.19.7 (Lucene 9.12)","11 (also builds and tests on 17)","REST","release/0.10.x","2026-11-29","0.10.1 · amd64, arm64 · Temurin 11","release/0.10.x/docs/releases/v0.10.1.md","Within the line: replace and restart. Results saved before 0.10.1 have no row numbers, so run those queries again to read them back page by page."],
- ["0.10.0","219","2.19.7 (Lucene 9.12)","11 (also builds and tests on 17)","REST","release/0.10.x","2026-11-28","0.10.0 · amd64, arm64 · Temurin 11","v0.10.0","From 0.9: replace and restart."],
- ["0.9.1","219","2.19.7 (Lucene 9.12)","11","REST","release/0.9.x","2026-11-25","0.9.1 · amd64, arm64","v0.9.1","Bug-fix round 2 on the 2.19 line."],
- ["0.9.0","219","2.19.7 (Lucene 9.12)","11","REST","release/0.9.x","2026-11-23","distribution only","v0.9.0","From 1.3 (0.8): snapshot the cluster, upgrade OpenSearch to 2.19.7 in place, deploy the new engine and set opensearch.http.port, then re-apply each ontology's templates with GET /fuse/load/ontology/{id}/init."],
- ["0.8.0","13","1.3.0","11","transport client (port 9300)","release/0.8.x","2026-11-23","distribution only","v0.8.0","The last release on OpenSearch 1.3; its fixes carry the label opensearch-1.3."]
+ ["0.14.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.14.x","2026-12-04","0.14.0, latest · amd64, arm64 · Temurin 21","v0.14.0",["Same OpenSearch and Java as 0.13: replace image or distribution, restart.", "Check Cypher clients: RETURN of a subset now returns a subset (RETURN * unchanged).", "Clauses Cypher cannot run are now refused, not ignored."]],
+ ["0.13.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.13.x","2026-12-01","0.13.0 · amd64, arm64 · Temurin 21","v0.13.0",["Same OpenSearch and Java as 0.12: replace and restart.", "Some answers change because they were wrong (Cypher NOT, text operators).", "Saved results move to an index per ontology."]],
+ ["0.12.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.12.x","2026-12-01","0.12.0 · amd64, arm64 · Temurin 21","v0.12.0",["Same OpenSearch and Java as 0.11: replace image or distribution, restart.", "Nothing is reloaded or reindexed."]],
+ ["0.11.0","3","3.10.1 (Lucene 10.6)","21","REST","release/0.11.x","2026-11-28","0.11.0 · amd64, arm64 · Temurin 21","v0.11.0",["From 2.19 (0.10): stop YANG-DB and OpenSearch.", "Start OpenSearch 3.10.1 on the same data; deploy 0.11.0 on Java 21.", "Indices written on 2.19 open on 3.x without reindex."]],
+ ["0.10.1","219","2.19.7 (Lucene 9.12)","11 (also builds and tests on 17)","REST","release/0.10.x","2026-11-29","0.10.1 · amd64, arm64 · Temurin 11","release/0.10.x/docs/releases/v0.10.1.md",["Within the line: replace and restart.", "Results saved before 0.10.1 have no row numbers; rerun those queries to page them."]],
+ ["0.10.0","219","2.19.7 (Lucene 9.12)","11 (also builds and tests on 17)","REST","release/0.10.x","2026-11-28","0.10.0 · amd64, arm64 · Temurin 11","v0.10.0",["From 0.9: replace and restart."]],
+ ["0.9.1","219","2.19.7 (Lucene 9.12)","11","REST","release/0.9.x","2026-11-25","0.9.1 · amd64, arm64","v0.9.1",["Bug-fix round 2 on the 2.19 line."]],
+ ["0.9.0","219","2.19.7 (Lucene 9.12)","11","REST","release/0.9.x","2026-11-23","distribution only","v0.9.0",["From 1.3 (0.8): snapshot the cluster; upgrade OpenSearch to 2.19.7 in place.", "Deploy the new engine; set opensearch.http.port.", "Re-apply each ontology's templates: GET /fuse/load/ontology/{id}/init."]],
+ ["0.8.0","13","1.3.0","11","transport client (port 9300)","release/0.8.x","2026-11-23","distribution only","v0.8.0",["Last release on OpenSearch 1.3; its fixes carry the label opensearch-1.3."]]
 ];
 var mxLine = "all", mxSel = "0.14.0";
 function renderMx(){
@@ -1375,7 +1440,7 @@ function renderMx(){
     tr.addEventListener("click", function(){ mxSel = r[0]; renderMx(); }); tb.appendChild(tr); });
   var r = MX.filter(function(x){return x[0]===mxSel;})[0] || MX[0], p = $("mxPanel");
   var notes = r[8].indexOf("/")>0 ? GH.replace("blob/main/","blob/")+r[8] : GH+"docs/releases/"+r[8]+".md";
-  p.innerHTML = '<h3>'+r[0]+' <span class="tag b">'+(r[1]==="3"?"OpenSearch 3.x":r[1]==="219"?"OpenSearch 2.19":"OpenSearch 1.3")+'</span></h3><p>'+esc(r[9])+'</p><p class="small">Image: '+esc(r[7])+' · Branch <code>'+r[5]+'</code> · <a href="'+notes+'">Release notes</a> · <a href="https://github.com/YANG-DB/yang-db/releases/tag/v'+r[0]+'">GitHub release</a></p>';
+  p.innerHTML = '<h3>'+r[0]+' <span class="tag b">'+(r[1]==="3"?"OpenSearch 3.x":r[1]==="219"?"OpenSearch 2.19":"OpenSearch 1.3")+'</span></h3>'+bt(r[9])+'<p class="small">Image: '+esc(r[7])+' · Branch <code>'+r[5]+'</code> · <a href="'+notes+'">Release notes</a> · <a href="https://github.com/YANG-DB/yang-db/releases/tag/v'+r[0]+'">GitHub release</a></p>';
   if (r[7].indexOf("distribution only")<0) p.appendChild(cmdBlock("docker pull ghcr.io/yang-db/yang.db:"+r[0]));
 }
 [["all","All lines"],["3","OpenSearch 3.x"],["219","OpenSearch 2.19"],["13","OpenSearch 1.3"]].forEach(function(o){ var b = el("button","opt",o[1]); b.type="button"; b.setAttribute("aria-pressed", o[0]==="all"); b.addEventListener("click", function(){ mxLine=o[0]; Array.prototype.forEach.call($("mxOpts").children,function(x){ x.setAttribute("aria-pressed", x===b); }); var first = MX.filter(function(x){ return o[0]==="all"||x[1]===o[0]; })[0]; mxSel = first[0]; renderMx(); }); $("mxOpts").appendChild(b); });
@@ -1384,26 +1449,24 @@ renderMx();
 /* ============ LESSONS ============ */
 var LIVE = null, lsCurIdx = 0;
 var LESSONS = [
- {t:"AppleDouble files",s:"external drive",b:"The exFAT external drive creates ._* sidecar files. They break git, Maven (bogus test classes), Docker builds and OpenSearch index deletion.",
-  fix:"Delete them before every build or git op, keep test data dirs in /tmp, and ignore the phantom mode changes.",c:"find . -path ./.claude -prune -o -name '._*' -delete\ngit config core.fileMode false\ngit update-index -q --refresh",f:"docs/revival/agents/COORDINATOR.md"},
- {t:"A fork that says goodbye",s:"JAVA_HOME",b:"Background scripts do not inherit shell state. Without JAVA_HOME Maven forks Homebrew's default JDK, whose launch fails; unipop-core reports \"The forked VM terminated without properly saying goodbye\".",
-  fix:"Set JAVA_HOME inside every script run in the background. It is an environment failure, not a test failure.",c:"export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-11.jdk/Contents/Home",f:"docs/revival/agents/COORDINATOR.md"},
- {t:"Stale jars and servers",s:"state that lies",b:"mvn -rf :module resolves upstream modules from ~/.m2, which may hold stale jars. A module jar swapped into the container may not take effect if another jar bundles the same classes (a bisect was misled this way). A schema-already-defined error clears only on a service restart. Compose container names collide across projects.",
-  fix:"Run the full reactor; reproduce through the service's real wiring; restart the service; take the other project down first. The dashboard likewise marks a working report older than 10 minutes as stale.",c:"mvn -o -q clean install -DskipTests -P core,dragons-assembly\ndocker compose -f docker/docker-compose-os.yml up -d --force-recreate fuse",f:"docs/revival/agents/lead.md"},
- {t:"Green is not working",s:"test path differs",b:"Agents' green module tests repeatedly did not mean the service worked: the service wraps the schema (cached, partition-filtered, prefixed) and wires different modules, and a test that builds the schema differently tests another path.",
-  fix:"Only the Docker e2e suite settles a fix, and the coordinator reads each diff before merging.",c:"python3 docker/e2e/doc_queries.py --load --reset",f:"docs/revival/agents/COORDINATOR.md"},
+ {t:"AppleDouble files",s:"external drive",b:["The exFAT external drive creates ._* sidecar files.", "They break git, Maven (bogus test classes), Docker builds and OpenSearch index deletion."],
+  fix:["Delete them before every build or git op.", "Keep test data dirs in /tmp.", "Ignore the phantom mode changes."],c:"find . -path ./.claude -prune -o -name '._*' -delete\ngit config core.fileMode false\ngit update-index -q --refresh",f:"docs/revival/agents/COORDINATOR.md"},
+ {t:"A fork that says goodbye",s:"JAVA_HOME",b:["Background scripts don't inherit shell state.", "Without JAVA_HOME, Maven forks Homebrew's default JDK and launch fails.", "unipop-core reports \"The forked VM terminated without properly saying goodbye\"."],
+  fix:["Set JAVA_HOME inside every background script.", "It is an environment failure, not a test failure."],c:"export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-11.jdk/Contents/Home",f:"docs/revival/agents/COORDINATOR.md"},
+ {t:"Stale jars and servers",s:"state that lies",b:["mvn -rf :module resolves upstream modules from ~/.m2, which may hold stale jars.", "A jar swapped into the container may not take effect if another jar bundles the same classes (a bisect was misled this way).", "A schema-already-defined error clears only on service restart.", "Compose container names collide across projects."],
+  fix:["Run the full reactor.", "Reproduce through the service's real wiring; restart the service.", "Take the other project down first.", "The dashboard likewise marks a working report over 10 minutes old as stale."],c:"mvn -o -q clean install -DskipTests -P core,dragons-assembly\ndocker compose -f docker/docker-compose-os.yml up -d --force-recreate fuse",f:"docs/revival/agents/lead.md"},
+ {t:"Green is not working",s:"test path differs",b:["Green module tests repeatedly did not mean the service worked.", "The service wraps the schema (cached, partition-filtered, prefixed) and wires different modules.", "A test that builds the schema differently tests another path."],
+  fix:["Only Docker e2e settles a fix.", "The coordinator reads each diff before merging."],c:"python3 docker/e2e/doc_queries.py --load --reset",f:"docs/revival/agents/COORDINATOR.md"},
  {t:"Estimate vs actual",s:"real numbers",est:true,f:"docs/revival/agents/EFFICIENCY.md",c:"python3 .github/scripts/agent_cost.py --since 2026-12-02 --until 2026-12-04 --total"},
- {t:"Agents cannot write main",s:"sandbox",b:"A worktree agent's sandbox blocks writes to the main checkout, so it cannot update STATUS.md; its handoff file stays uncommitted in its worktree. Its traces go to its own .claude/traces/.",
-  fix:"The coordinator copies the reports and the stream files into main when merging, and the dashboard reads both trace locations.",c:"cp <wt>/docs/revival/agents/stream-X.md docs/revival/agents/",f:"docs/revival/agents/README.md"},
- {t:"Docker VM on the drive",s:"mount first",b:"Docker's VM lives in an APFS disk image on the external drive. If the image is not mounted, colima finds no VM.",
-  fix:"Mount the image before colima start. Never run colima delete.",c:"[ -d /Volumes/DockerVM ] || hdiutil attach \"/Volumes/X9 Pro/DockerVM.sparsebundle\"\ncolima status || colima start --cpu 4 --memory 6 --disk 40",f:"docs/revival/agents/COORDINATOR.md"}
+ {t:"Agents cannot write main",s:"sandbox",b:["A worktree agent's sandbox blocks writes to the main checkout.", "It cannot update STATUS.md; its handoff file stays uncommitted in its worktree.", "Its traces go to its own .claude/traces/."],
+  fix:["The coordinator copies reports and stream files into main on merge.", "The dashboard reads both trace locations."],c:"cp <wt>/docs/revival/agents/stream-X.md docs/revival/agents/",f:"docs/revival/agents/README.md"},
+ {t:"Docker VM on the drive",s:"mount first",b:["Docker's VM lives in an APFS disk image on the external drive.", "If the image isn't mounted, colima finds no VM."],
+  fix:["Mount the image before colima start.", "Never run colima delete."],c:"[ -d /Volumes/DockerVM ] || hdiutil attach \"/Volumes/X9 Pro/DockerVM.sparsebundle\"\ncolima status || colima start --cpu 4 --memory 6 --disk 40",f:"docs/revival/agents/COORDINATOR.md"}
 ];
 function estDetail(){
   var d = LIVE && (LIVE.trends||[]).filter(function(t){return t.version==="0.14.0";})[0];
-  var act = d ? "the 0.14.0 window in the snapshot cost <b>"+money(d.cost)+"</b> over <b>"+d.active_h+" h</b>" : "load the snapshot to see the 0.14.0 actual";
-  var pct = d ? ' That is <b>'+Math.round((d.cost-94)/94*100)+'%</b> on cost and <b>'+(d.active_h>=4.5?"+":"")+Math.round((d.active_h-4.5)/4.5*100)+'%</b> on hours against the plan.' : '';
-  return '<p>EFFICIENCY.md priced release 0.14 at <b>$94 ($70–140), about 4.5 active hours</b> for 14 units; '+act+'.'+pct+' The window also holds other work (this dashboard, the F36 table), so it is a rough check, not a per-task audit.</p>'
-   +'<p>The calibration itself moved as the project learned its own patterns: dollars per unit fell from <b>$10.0</b> in the first week to <b>$5.0</b> by the 0.10.1 / 0.12 / 0.13 window, which is why known code is priced at $5–6 and new subsystems at $10.</p>';
+  var act = d ? "Snapshot: the 0.14.0 window cost <b>"+money(d.cost)+"</b> over <b>"+d.active_h+" h</b>"+'. That is <b>'+Math.round((d.cost-94)/94*100)+'%</b> on cost and <b>'+(d.active_h>=4.5?"+":"")+Math.round((d.active_h-4.5)/4.5*100)+'%</b> on hours against plan.' : "Load the snapshot to see the 0.14.0 actual.";
+  return '<ul class="bl"><li>EFFICIENCY.md priced 0.14 at <b>$94 ($70–140), about 4.5 active hours</b> for 14 units.</li><li>'+act+'</li><li>The window includes other work (this dashboard, the F36 table): a rough check, not a per-task audit.</li><li>Dollars per unit fell from <b>$10.0</b> in week one to <b>$5.0</b> by the 0.10.1 / 0.12 / 0.13 window: known code is priced $5–6, new subsystems $10.</li></ul>';
 }
 var lsSel = mkPipe($("lsPipe"), $("lsPanel"), LESSONS, function(l){ return '<span class="t">'+esc(l.t)+'</span><span class="small">'+esc(l.s)+'</span>'; }, function(l, p, i){
   lsCurIdx = i; p.innerHTML = '<h3>'+esc(l.t)+'</h3>';
@@ -1412,26 +1475,53 @@ var lsSel = mkPipe($("lsPipe"), $("lsPanel"), LESSONS, function(l){ return '<spa
     var rows = [["to 0.8.0",10.0],["to 0.9.x",7.4],["to 0.10 / 0.11",5.5],["to 0.10.1–0.13",5.0]].map(function(r){ return {v:r[0], segs:[{val:r[1],c:"--person",name:"$/unit"}], total:r[1]}; });
     var c = el("div","chart"); c.style.marginTop="10px"; c.appendChild(el("h3",null,"Dollars per unit by window")); c.appendChild(el("p",null,"EFFICIENCY.md calibration table, API-equivalent")); c.appendChild(barSvg(rows,{label:"Dollars per unit by window", fmt:function(x){return "$"+x.toFixed(1);}, lx:120})); p.appendChild(c);
   } else {
-    p.insertAdjacentHTML("beforeend", '<p class="sub" style="margin-bottom:6px">'+esc(l.b)+'</p><p><b>What the repo does:</b> '+esc(l.fix)+'</p>');
+    p.insertAdjacentHTML("beforeend", '<div class="k">Problem</div>'+bt(l.b)+'<div class="k">Fix</div>'+bt(l.fix));
   }
   p.insertAdjacentHTML("beforeend", '<p class="small">Source: '+src(l.f)+'</p>'); p.appendChild(cmdBlock(l.c));
 });
 
+/* ============ ESTIMATION ============ */
+(function(){
+  var SZ = [
+   {n:"S", u:[1,2], r:[5,6], v:"Not L or new: state the estimate and start. Ask only if a cheaper option saves about 25%, parts run in parallel, or a wrong guess means rework."},
+   {n:"M", u:[3,5], r:[5,6], v:"Not L or new: state the estimate and start. Ask if a cheaper option saves about 25%, or parts could run in parallel."},
+   {n:"L", u:[8,8], r:[5,6], v:"Ask first: L tasks need one question round, recommendation first."},
+   {n:"New territory", u:[3,8], r:[10,10], v:"Ask first: new territory costs like the first revival week."}
+  ];
+  var bar = $("esOpts");
+  function show(i){
+    var z = SZ[i]; Array.prototype.forEach.call(bar.children,function(b,k){ b.setAttribute("aria-pressed", k===i); });
+    var u = z.u[0]===z.u[1] ? ""+z.u[0] : z.u[0]+"–"+z.u[1], lo = z.u[0]*z.r[0], hi = z.u[1]*z.r[1];
+    $("esU").textContent = u; $("esC").textContent = (lo===hi?"~$"+lo:"$"+lo+"–"+hi);
+    $("esH").textContent = (z.u[0]*0.32).toFixed(1).replace(/\.0$/,"")+(z.u[0]===z.u[1]?"":"–"+(z.u[1]*0.32).toFixed(1));
+    $("esV").textContent = z.v; $("esV").className = "verdict "+(i>=2?"ask":"go");
+  }
+  SZ.forEach(function(z,i){ var b = el("button","opt",esc(z.n+(z.n.length<3?" ("+(z.u[0]===z.u[1]?z.u[0]:z.u[0]+"–"+z.u[1])+" units)":""))); b.type="button"; b.setAttribute("aria-pressed","false"); b.addEventListener("click",function(){ show(i); }); bar.appendChild(b); });
+  show(0);
+  /* one unit's token profile (EFFICIENCY.md) at agent_cost.py list prices: in/out/read/cache-write */
+  var P = [["Opus 5.5",0.20,5,20,"--person"],["Sonnet 5.5",0.10,2.5,10,"--kingdom"],["Haiku 5.5",0.01,0.125,0.5,"--horse"],["Fable 5.2",0.20,10,40,"--dragon"]];
+  var vals = P.map(function(m){ return [m[0], 19*m[1], 0.32*m[2], 0.05*m[3]]; }), mx = Math.max.apply(null, vals.map(function(v){return v[1]+v[2]+v[3];}));
+  var cc = ["--person","--guild","--dragon"], h = '<div class="k" style="margin-bottom:8px">One average unit, USD, illustrative</div>';
+  vals.forEach(function(v){ var t = v[1]+v[2]+v[3];
+    h += '<div style="display:grid;grid-template-columns:84px 1fr 52px;gap:8px;align-items:center;font-size:13px;margin:6px 0"><span>'+esc(v[0])+'</span><span class="stack" style="margin:0;width:'+Math.max(t/mx*100,1.5)+'%">'+[1,2,3].map(function(i){ return '<i style="width:'+(v[i]/t*100)+'%;background:var('+cc[i-1]+')"></i>'; }).join("")+'</span><b>$'+t.toFixed(2)+'</b></div>'; });
+  h += '<div class="lg" style="margin-top:6px"><span><b style="background:var(--person)"></b>cache read</span><span><b style="background:var(--guild)"></b>cache write</span><span><b style="background:var(--dragon)"></b>output</span></div>';
+  $("esModels").innerHTML = h;
+})();
 /* ============ LIMITS ============ */
 function limitsRender(){
   var att = null;
   if (LIVE) { var tot=0, ok=0; (LIVE.releases||[]).forEach(function(r){ (r.tasks||[]).forEach(function(t){ tot++; if (t.source) ok++; }); }); att = [ok, tot]; }
   var L = [
-   ["Costs are API-equivalent, not billed","Every figure is tokens times Anthropic's list price (agent_cost.py). On a subscription the bill differs, so read the numbers as relative effort.","docs/revival/agents/EFFICIENCY.md"],
-   ["Cost per PR is only partly attributed","A PR's cost is the sum of API calls made on its branch, or else of a session linked to that PR alone. A PR whose branch or session cannot be found shows no actual."+(att?" In this snapshot "+att[0]+" of "+att[1]+" PRs in the release windows have an attributed cost.":""),".github/scripts/dashboard.py"],
-   ["Release windows overlap other work","A release's cost is every call between the previous release and this one, so it includes work that ships later and unrelated tooling. Short windows (0.9.0 is 0.2 h) are not meaningful per release.","docs/revival/agents/EFFICIENCY.md"],
-   ["Active hours are a heuristic","Gaps under 10 minutes between calls count as active time. Your review, waiting and thinking time are not in the numbers.",".github/scripts/dashboard.py"],
-   ["Units and prices are calibrated, not guaranteed","Calibrated on 15 days and 118 PRs, mostly on Opus. The calculator's ranges are 0.75x to 1.5x. EFFICIENCY.md measures no multiplier for parallel agents, only that they cost more in total.","docs/revival/agents/EFFICIENCY.md"],
-   ["The snapshot is a point in time","Transcripts live on one machine, so the committed data.json is regenerated there (the pre-commit hook after an hour). CI only warns when it is missing, over 7 days old or behind the latest merged PR.","docs/revival/agents/COORDINATOR.md"],
-   ["Not measured yet","There is no Cypher coverage percentage: the TCK runner and compatibility table (F36) are planned for 0.15.0. Also outside the cost figures: the maintainer's review time, a real AWS domain for the 0.16 smoke test, cluster time for LDBC at scale, and CI minutes (free for this public repository).","docs/revival/ROADMAP.md"]
+   ["Costs are API-equivalent, not billed",["Every figure is tokens times list price (agent_cost.py).", "On a subscription the bill differs; read as relative effort."],"docs/revival/agents/EFFICIENCY.md"],
+   ["Cost per PR is only partly attributed",["A PR's cost sums API calls on its branch, or a session linked to that PR alone.","A PR with no findable branch or session shows no actual."].concat(att?["This snapshot: "+att[0]+" of "+att[1]+" PRs in release windows have an attributed cost."]:[]),".github/scripts/dashboard.py"],
+   ["Release windows overlap other work",["A release's cost is every call between the previous release and this one.", "It includes later-shipping work and unrelated tooling.", "Short windows (0.9.0 is 0.2 h) mean little per release."],"docs/revival/agents/EFFICIENCY.md"],
+   ["Active hours are a heuristic",["Gaps under 10 minutes between calls count as active.", "Your review, waiting and thinking time are excluded."],".github/scripts/dashboard.py"],
+   ["Units and prices are calibrated, not guaranteed",["Calibrated on 15 days and 118 PRs, mostly on Opus.", "Calculator ranges: 0.75x to 1.5x.", "No measured multiplier for parallel agents, only higher total cost."],"docs/revival/agents/EFFICIENCY.md"],
+   ["The snapshot is a point in time",["Transcripts live on one machine, so data.json is regenerated there (pre-commit hook, after an hour).", "CI only warns if it is missing, over 7 days old or behind the latest merged PR."],"docs/revival/agents/COORDINATOR.md"],
+   ["Not measured yet",["No Cypher coverage percentage: TCK runner and compatibility table (F36) are planned for 0.15.0.", "Also uncounted: maintainer review time, a real AWS domain for the 0.16 smoke test, LDBC cluster time at scale.", "CI minutes are free for this public repo."],"docs/revival/ROADMAP.md"]
   ];
   var box = $("limitList"); box.innerHTML = "";
-  L.forEach(function(l,i){ var d = el("details","dd",'<summary>'+esc(l[0])+'</summary><p class="muted" style="margin:0 0 6px;font-size:14.5px">'+esc(l[1])+'</p><p class="small" style="margin:0">Source: '+src(l[2])+'</p>'); if(i===1) d.open = true; box.appendChild(d); });
+  L.forEach(function(l,i){ var d = el("details","dd",'<summary>'+esc(l[0])+'</summary><div class="muted" style="margin:0 0 6px;font-size:14.5px">'+bt(l[1])+'</div><p class="small" style="margin:0">Source: '+src(l[2])+'</p>'); if(i===1) d.open = true; box.appendChild(d); });
 }
 limitsRender();
 
