@@ -283,7 +283,9 @@ Items, in the recommended order:
 - [ ] 7.9 **Route edge lookups to one shard** by source vertex id (`SearchBuilder` already supports routing): a hop
       touches one shard instead of all. Needs a reindex, so it comes last, and only if 7.1 shows hops dominate. *(large)*
 - [ ] 7.10 **Try concurrent segment search** (an OpenSearch cluster setting) on the benchmark; helps large single
-      searches at no code cost.
+      searches at no code cost. *Correction (2026-12-07 review):* on 3.x it is already on in `auto` mode, which
+      only goes concurrent for requests with aggregations; the traversal hot path stays sequential. The test is
+      `mode: all` with `max_slice_count` 2 and 4 against `auto`, at scale 1 and 10, with node CPU. *(small)*
 - [x] 7.11 **Cypher `RETURN` selects elements and properties** (Q15): return only the listed elements, and for
       `RETURN d.name` only those properties, fetching only them. A behaviour change of the API (fewer properties or
       elements per row), with its own tests and release note. *(medium)*
@@ -355,6 +357,27 @@ Items, in the recommended order:
       wrong ones go (QG 412 → 278, its real number of matches; Q2a 1,900 → 950; Q2 709 → 469; Q5 2,854 → 2,576); the
       elements each query returns are unchanged. The "far fewer rows" was a miscount (owners that are not stored
       Persons). Unit `DiscreteTraversalTest`, `TraversalIdentityIT`.
+
+From the OpenSearch 3.9 / Lucene 10.5 feature review
+([OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md](OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md), 2026-12-07). These
+cut resources more than latency, since OpenSearch is 2–15% of a query's time (7.12). Order: 7.15, 7.16, 7.17,
+7.10, 7.20, 7.18, 7.19. Each PR that changes index settings also updates `docs/deploy/aws.md`.
+- [ ] 7.15 **ZSTD stored-field codec**: `index.codec: zstd_no_dict` on entity and relation indices, `zstd` on
+      saved-results indices, as config (k-NN indices opt out); add a store-size report to `bench.py`. Upstream
+      measured −30% disk and +14% write throughput. New indices only. *(small)*
+- [ ] 7.16 **Bulk-load profile**: refresh off (and replicas 0) during a graph load, restore in `finally`, refresh only
+      the loaded indices instead of `_all`, optional force merge after an initial load. Together with the L5
+      batching fix. *(small–medium)*
+- [ ] 7.17 **`_id` bloom filter** (`index.optimize_doc_id_lookup.fuzzy_set.enabled`): every write has a custom id,
+      and in a fresh load most ids are new, which is the case the filter speeds up. Dynamic; watch heap on
+      the 512 MB quickstart. *(small)*
+- [ ] 7.18 **Derived source experiment** (`index.derived_source.enabled`) on entity and relation indices. Up to ~2×
+      less storage upstream, but slower fetch and possible response differences. It ships only if the responses
+      are byte-for-byte identical. *(medium)*
+- [ ] 7.19 **Sort relation indices by source-vertex id** (`entityA.id`, the traversal key) instead of their own
+      id, so the stored fields of a vertex's edges sit together. Same reindex as 7.9; only on evidence. *(medium)*
+- [ ] 7.20 **Shards and replicas from configuration** (`getSettings()` has a todo): the single-node quickstart
+      creates 3 shards and 1 unassignable replica per index. *(small)*
 
 Sequencing: 7.1 first. 7.2 and 7.3 are small and low-risk and can land before Phase 6; 7.4–7.6 are the big wins;
 7.9 only on evidence.

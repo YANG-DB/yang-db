@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T02:44:36Z",
+ "generated_at": "2026-12-07T16:53:44Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -119,12 +119,14 @@
  "next_release": {
   "version": "0.15.0",
   "theme": "Paths",
-  "items_text": "F2 (variable-length paths, shortestPath()), F3 (per-query profiling, ?profile=true), F36.1\u2013F36.2 (Cypher compatibility table, first published numbers)",
+  "items_text": "F2 (variable-length paths, shortestPath()), F3 (per-query profiling, ?profile=true), F36.1\u2013F36.2 (Cypher compatibility table, first published numbers), F37.1\u2013F37.2 (test and coverage gate)",
   "ids": [
    "F2",
    "F3",
    "F36.1",
-   "F36.2"
+   "F36.2",
+   "F37.1",
+   "F37.2"
   ],
   "items": [
    {
@@ -190,10 +192,42 @@
      "rate": 5.5,
      "size": "medium"
     }
+   },
+   {
+    "id": "F37.1",
+    "found": true,
+    "title": "Rule: every PR adds or updates tests for each use case it touches, including existing code it changes; when that code has no coverage, writ\u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 1,
+     "usd": 5.5,
+     "rate": 5.5,
+     "size": "small"
+    }
+   },
+   {
+    "id": "F37.2",
+    "found": true,
+    "title": "Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the threshold is a first guess; tune it on the fi\u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
    }
   ],
   "done": 0,
-  "total": 4
+  "total": 6
  },
  "releases": [
   {
@@ -2332,24 +2366,64 @@
  "agents": {
   "traces": [
    {
+    "agent": "planfix",
+    "task": "Rework WEEK_PLAN with AQ decisions",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "pushed to PR 297",
+    "next": "",
+    "branch": "docs/week-plan",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/297",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 8.69,
+    "started_at": "2026-12-07T16:45:08Z",
+    "reported_at": "2026-12-07T16:51:13Z",
+    "view": "done",
+    "note": "",
+    "age_min": 2.6,
+    "collapsed": false,
+    "as_of": "2026-12-07T16:51:13Z"
+   },
+   {
+    "agent": "weekplan",
+    "task": "Write WEEK_PLAN.md for 2026-12-07..13 (0.15.0 + start 0.16.0)",
+    "model": "opus",
+    "status": "done",
+    "blocker": "",
+    "step": "PR opened",
+    "next": "",
+    "branch": "docs/week-plan",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/297",
+    "est_cost_usd": 6.0,
+    "cost_so_far_usd": 5.83,
+    "started_at": "2026-12-07T16:19:46Z",
+    "reported_at": "2026-12-07T16:28:34Z",
+    "view": "done",
+    "note": "",
+    "age_min": 25.2,
+    "collapsed": false,
+    "as_of": "2026-12-07T16:28:34Z"
+   },
+   {
     "agent": "estimation",
     "task": "How estimation works section",
     "model": "sonnet",
-    "status": "working",
+    "status": "done",
     "blocker": "",
-    "step": "section written, verifying",
+    "step": "pushed",
     "next": "",
     "branch": "docs/how-we-build-concise",
     "pr": "",
     "est_cost_usd": "",
-    "cost_so_far_usd": 2.25,
+    "cost_so_far_usd": 2.37,
     "started_at": "2026-12-07T02:42:56Z",
-    "reported_at": "2026-12-07T02:43:54Z",
-    "view": "working",
+    "reported_at": "2026-12-07T02:44:40Z",
+    "view": "done",
     "note": "",
-    "age_min": 0.7,
-    "collapsed": false,
-    "as_of": "2026-12-07T02:43:54Z"
+    "age_min": 849.1,
+    "collapsed": true,
+    "as_of": "2026-12-07T02:44:40Z"
    },
    {
     "agent": "concise",
@@ -2367,8 +2441,8 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 11.3,
-    "collapsed": false,
+    "age_min": 860.5,
+    "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
    {
@@ -2387,7 +2461,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 306.6,
+    "age_min": 1155.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2407,7 +2481,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 322.0,
+    "age_min": 1171.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2427,12 +2501,52 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 328.3,
+    "age_min": 1177.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
-  "no_trace": []
+  "no_trace": [
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aae901ae3f54b8350",
+    "kind": "subagent",
+    "task": "Research OS 3.9/Lucene 10.5 report",
+    "model": "claude-opus-5-5",
+    "cost": 2.11,
+    "active_min": 11,
+    "first": "2026-12-07T16:42:56Z",
+    "last": "2026-12-07T16:53:44Z",
+    "last_write_min": 0.0,
+    "branch": "docs/opensearch-39-lucene-105-review",
+    "writing": true
+   },
+   {
+    "session": "4d7af739-7188-47b0-b1fa-be8a5503a149",
+    "kind": "main",
+    "task": "Cypher compatibility coverage table",
+    "model": "claude-sonnet-5-5",
+    "cost": 4.42,
+    "active_min": 117,
+    "first": "2026-12-04T15:28:25Z",
+    "last": "2026-12-07T16:51:40Z",
+    "last_write_min": 2.1,
+    "branch": "docs/opensearch-39-lucene-105-review",
+    "writing": true
+   },
+   {
+    "session": "4d7af739-7188-47b0-b1fa-be8a5503a149/agent-a32d221c499a0d184",
+    "kind": "subagent",
+    "task": "Apply decisions to week plan",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.04,
+    "active_min": 6,
+    "first": "2026-12-07T16:45:01Z",
+    "last": "2026-12-07T16:51:30Z",
+    "last_write_min": 2.2,
+    "branch": "docs/opensearch-39-lucene-105-review",
+    "writing": true
+   }
+  ]
  },
  "next": {
   "agents": [],
@@ -2500,11 +2614,43 @@
      "rate": 5.5,
      "size": "medium"
     }
+   },
+   {
+    "id": "F37.1",
+    "found": true,
+    "title": "Rule: every PR adds or updates tests for each use case it touches, including existing code it changes; when that code has no coverage, writ\u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 1,
+     "usd": 5.5,
+     "rate": 5.5,
+     "size": "small"
+    }
+   },
+   {
+    "id": "F37.2",
+    "found": true,
+    "title": "Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the threshold is a first guess; tune it on the fi\u2026",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
    }
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T02:44:36Z",
+ "snapshot_at": "2026-12-07T16:53:44Z",
  "merged_prs": [
   1,
   89,
@@ -2638,6 +2784,8 @@
   291,
   292,
   293,
-  294
+  294,
+  295,
+  296
  ]
 }
