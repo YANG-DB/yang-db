@@ -24,12 +24,20 @@ package com.yangdb.fuse.asg.translator.cypher.strategies;
 import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.ExpressionStrategies;
 import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.ReturnClauseNodeCypherTranslator;
 import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.WhereClauseNodeCypherTranslator;
+import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
+import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
+import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.query.Rel;
 import org.opencypher.v9_0.ast.*;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
+import org.opencypher.v9_0.expressions.LogicalVariable;
 import org.opencypher.v9_0.expressions.NamedPatternPart;
 import org.opencypher.v9_0.expressions.PatternElement;
 import org.opencypher.v9_0.expressions.PatternPart;
+import org.opencypher.v9_0.expressions.ShortestPaths;
+import org.opencypher.v9_0.expressions.Variable;
 import scala.collection.Seq;
 
 import java.util.Collection;
@@ -37,6 +45,8 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static scala.collection.JavaConverters.asJavaCollectionConverter;
 
@@ -46,6 +56,20 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         this.strategies = strategies;
         this.whereClause = whereClause;
         this.returnClause = returnClause;
+        this.maxHops = AsgShortestPath.DEFAULT_MAX_HOPS;
+        this.ontologies = null;
+    }
+
+    /**
+     * @param maxHops    F2.1: the engine maximum n of {@code shortestPath((a)-[:T*..n]-(b))}
+     * @param ontologies the ontology of a query by name, for the shortestPath type rule
+     */
+    public MatchCypherTranslatorStrategy(Iterable<CypherElementTranslatorStrategy> strategies, WhereClauseNodeCypherTranslator whereClause,
+                                         ReturnClauseNodeCypherTranslator returnClause, int maxHops,
+                                         Function<String, Optional<Ontology.Accessor>> ontologies) {
+        this(strategies, whereClause, returnClause);
+        this.maxHops = maxHops;
+        this.ontologies = ontologies;
     }
 
     @Override
@@ -113,6 +137,7 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         if (!clause.isPresent()) return;
 
         Return aReturn = (Return) clause.get();
+        if (query.getShortestPath() != null && shortestPathReturn(aReturn, pathVariables(part))) return;
         // handle return aliases and functions (distinct / groupBy )
         returnClause.apply(aReturn, query, context, pathVariables(part));
     }
@@ -132,14 +157,76 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         }
 
         final Collection<PatternPart> patternParts = asJavaCollectionConverter(match.pattern().patternParts()).asJavaCollection();
-        //for multi patterns match clause
-        patternParts.forEach(p -> applyPattern(p.element(), context, query));
+        final List<ShortestPaths> shortestPaths = patternParts.stream().map(MatchCypherTranslatorStrategy::shortestPaths)
+                .filter(java.util.Objects::nonNull).collect(Collectors.toList());
+        if (!shortestPaths.isEmpty()) {
+            applyShortestPath(shortestPaths, patternParts.size(), match, context, query);
+        } else {
+            //for multi patterns match clause
+            patternParts.forEach(p -> applyPattern(p.element(), context, query));
+        }
 
         //manage where clause
         if (!match.where().isEmpty()) {
             Where where = match.where().get();
             whereClause.apply(where, query, context);
         }
+    }
+
+    /**
+     * F2.1: {@code shortestPath((a:L)-[:T*..n]-(b:L))} is translated as the one hop {@code (a)-[:T]-(b)} and the query
+     * is marked with n; the query driver runs it as a ladder of fixed-length rungs (docs/revival/F2_PATHS.md).
+     */
+    private void applyShortestPath(List<ShortestPaths> shortestPaths, int parts, Match match,
+                                   CypherStrategyContext context, AsgQuery query) {
+        for (ShortestPaths sp : shortestPaths) {
+            if (!sp.single()) ShortestPathCypherRules.check(sp, Optional.empty(), maxHops, null); // allShortestPaths
+        }
+        if (parts > 1) {
+            throw ShortestPathCypherRules.notSupported("another pattern beside shortestPath() in the same MATCH");
+        }
+        final ShortestPaths sp = shortestPaths.get(0);
+        final Ontology.Accessor ontology = ontologies == null || query.getOnt() == null ? null
+                : ontologies.apply(query.getOnt()).orElse(null);
+        final ShortestPathCypherRules.Form form = ShortestPathCypherRules.check(sp,
+                match.where().isEmpty() ? Optional.empty() : Optional.of(match.where().get().expression()), maxHops, ontology);
+        context.shortestPath(true);
+        try {
+            applyPattern(sp.element(), context, query);
+        } finally {
+            context.shortestPath(false);
+        }
+        final List<AsgEBase<Rel>> rels = AsgQueryUtil.elements(query, Rel.class);
+        query.setShortestPath(new AsgShortestPath(rels.get(0).geteNum(), form.hops));
+    }
+
+    private static ShortestPaths shortestPaths(PatternPart part) {
+        final Object inner = part instanceof NamedPatternPart ? ((NamedPatternPart) part).patternPart() : part;
+        return inner instanceof ShortestPaths ? (ShortestPaths) inner : null;
+    }
+
+    /**
+     * F2.1: {@code RETURN p}, p bound to the shortestPath, means the whole path, like {@code RETURN *}. Any other use
+     * of p ({@code length(p)}, {@code nodes(p)}, p beside other items) is refused.
+     *
+     * @return true when the RETURN is {@code RETURN p} and needs no further translation
+     */
+    private static boolean shortestPathReturn(Return aReturn, Set<String> pathVariables) {
+        final List<ReturnItem> items = new java.util.ArrayList<>(asJavaCollectionConverter(aReturn.returnItems().items()).asJavaCollection());
+        if (items.size() == 1 && items.get(0).expression() instanceof Variable
+                && pathVariables.contains(((Variable) items.get(0).expression()).name())
+                && !aReturn.distinct() && aReturn.orderBy().isEmpty() && aReturn.skip().isEmpty() && aReturn.limit().isEmpty()) {
+            return true;
+        }
+        for (ReturnItem item : items) {
+            for (LogicalVariable v : asJavaCollectionConverter(item.expression().dependencies()).asJavaCollection()) {
+                if (pathVariables.contains(v.name())) {
+                    throw ShortestPathCypherRules.notSupported("the path variable '" + v.name() + "' in '" + item.name()
+                            + "' (only RETURN " + v.name() + " is)");
+                }
+            }
+        }
+        return false;
     }
 
     protected void applyPattern(PatternElement patternPart, CypherStrategyContext context, AsgQuery query) {
@@ -149,4 +236,6 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
     private Iterable<CypherElementTranslatorStrategy> strategies;
     private WhereClauseNodeCypherTranslator whereClause;
     private ReturnClauseNodeCypherTranslator returnClause;
+    private int maxHops;
+    private Function<String, Optional<Ontology.Accessor>> ontologies;
 }

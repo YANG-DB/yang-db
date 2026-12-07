@@ -80,7 +80,12 @@ public abstract class PageDriverBase implements PageDriver {
         String pageId = cursorResource.get().getNextPageId();
         //create inner page resources
         createInnerPage(queryResource.get(), cursorId, pageSize);
-        PageResource<QueryResultBase> pageResource = this.createResource(queryResource.get(), cursorResource.get(), pageId, pageSize);
+        // F2.1: a capped query (shortestPath: one row) returns no more than its cap over all the cursor's pages
+        final int maxRows = queryResource.get().getMaxRows();
+        final int size = maxRows < 0 ? pageSize
+                : Math.max(0, Math.min(pageSize, maxRows - queryResource.get().getRowsPaged(cursorId)));
+        PageResource<QueryResultBase> pageResource = this.createResource(queryResource.get(), cursorResource.get(), pageId, size);
+        if (maxRows >= 0) queryResource.get().addRowsPaged(cursorId, pageResource.getActualSize());
         this.resourceStore.addPageResource(queryId, cursorId, pageResource);
         // a page shorter than asked for means the cursor is exhausted: its Point in Time, if any, isn't needed anymore
         if (pageResource.getActualSize() < pageSize) {

@@ -123,6 +123,10 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
 
 
     public void apply(RelationshipPattern element, AsgQuery query, CypherStrategyContext context) {
+        if (element.length().nonEmpty() && !context.isShortestPath()) {
+            // Q38: the length used to be dropped, so [*1..3] ran as one hop
+            throw ShortestPathCypherRules.variableLengthOutsideShortestPath();
+        }
         final Option<LogicalVariable> variable = element.variable();
 
         int current = maxEntityNum(query)+1;

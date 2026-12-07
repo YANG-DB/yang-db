@@ -64,6 +64,29 @@ public class QueryResource {
         return this;
     }
 
+    /**
+     * F2.1: caps the rows all pages of one cursor return together (a shortestPath query returns one row). Unset (-1,
+     * the default) means no cap.
+     */
+    public QueryResource withMaxRows(int maxRows) {
+        this.maxRows = maxRows;
+        return this;
+    }
+
+    public int getMaxRows() {
+        return maxRows;
+    }
+
+    /** the rows the pages of {@code cursorId} have returned so far; counted only when {@link #getMaxRows()} is set */
+    public int getRowsPaged(String cursorId) {
+        final AtomicInteger rows = rowsPaged.get(cursorId);
+        return rows == null ? 0 : rows.get();
+    }
+
+    public void addRowsPaged(String cursorId, int rows) {
+        rowsPaged.computeIfAbsent(cursorId, id -> new AtomicInteger()).addAndGet(rows);
+    }
+
     public void addInnerQueryResource(QueryResource resource) {
         this.innerQueryResources.put(resource.getQueryMetadata().getId(), resource);
     }
@@ -134,5 +157,7 @@ public class QueryResource {
     private Map<String, CursorResource> cursorResources;
     private Map<String, QueryResource> innerQueryResources;
     private AtomicInteger cursorSequence = new AtomicInteger();
+    private int maxRows = -1;
+    private final Map<String, AtomicInteger> rowsPaged = new java.util.concurrent.ConcurrentHashMap<>();
     //endregion
 }
