@@ -531,14 +531,17 @@ ideas below should give it up.
 - [ ] F1 **Authentication, and OpenSearch credentials**: basic auth, API keys or JWT on the REST API; basic auth and
       AWS SigV4 towards OpenSearch. Today's lack of both rules out most real deployments. *(medium)*
 - [ ] F2 **Shortest path, then variable-length paths**, split on 2026-12-07 (decision AQ1 of the week plan):
-      - [ ] F2.1 **`shortestPath()`** *(0.15.0, medium, this week)*: Cypher `shortestPath((a)-[:T*..n]-(b))` returns
-            one shortest path up to an engine maximum; `allShortestPaths` and every other `*` form are refused with
-            an explicit message. Needs no general variable-length support: planned as a ladder of fixed-length
-            queries of 1..n hops stopped at the first row, with a BFS executor as the fallback. Design note:
-            [F2_PATHS.md](F2_PATHS.md) (A1 of the [week plan](agents/WEEK_PLAN.md); **agreed** 2026-12-07, all four
-            recommended decisions taken). It uses the ladder on the existing V1 `RelPattern` rewrite, a maximum of 4
-            hops (`query.shortestPath.maxHops`) and one row in total. The spike found that every `*` form runs silently
-            as one hop today (Q38); A3 refuses those first. Builds on the cycle handling (Q6, Q20).
+      - [x] F2.1 **`shortestPath()`** *(0.15.0, medium)*: Cypher `MATCH [p =] shortestPath((a:L)-[:T*..n]-(b:L))
+            WHERE <a filter> AND <b filter> RETURN p | * | ...` returns one shortest path (one row in total, or none).
+            `allShortestPaths`, every `*` outside `shortestPath`, unbounded or over-max lengths, unanchored ends,
+            untyped or mixed-type chains and `length(p)` are refused with the messages of [F2_PATHS.md](F2_PATHS.md)
+            section 6 (Q38). The query driver runs a ladder of fixed-length rungs (k = 1..n hops, a page of one row
+            each) and answers with the first rung that has a row, capped at one row (`QueryResource.maxRows`).
+            Maximum `query.shortestPath.maxHops`, default 4, allowed 1..6. The rungs are built as the same fixed chain
+            the translator emits for `(a)-[:T]-(:L)-...-(b)` (`AsgShortestPath.rung`), not through the V1 `RelPattern`
+            rewrite, which would give every intermediate node the end node's tag. Count and projection cursors are
+            refused with `shortestPath`. Checked by translator and driver unit tests and by e2e cases against a BFS
+            oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
       - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
