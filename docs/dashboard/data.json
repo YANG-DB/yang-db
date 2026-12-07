@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T16:50:55Z",
+ "generated_at": "2026-12-07T17:40:28Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -2376,21 +2376,21 @@
     "agent": "planfix",
     "task": "Rework WEEK_PLAN with AQ decisions",
     "model": "sonnet",
-    "status": "working",
+    "status": "done",
     "blocker": "",
-    "step": "reading plan",
+    "step": "pushed to PR 297",
     "next": "",
     "branch": "docs/week-plan",
-    "pr": "",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/297",
     "est_cost_usd": "",
-    "cost_so_far_usd": 6.29,
+    "cost_so_far_usd": 8.69,
     "started_at": "2026-12-07T16:45:08Z",
-    "reported_at": "2026-12-07T16:45:08Z",
-    "view": "working",
+    "reported_at": "2026-12-07T16:51:13Z",
+    "view": "done",
     "note": "",
-    "age_min": 5.8,
+    "age_min": 49.3,
     "collapsed": false,
-    "as_of": "2026-12-07T16:45:08Z"
+    "as_of": "2026-12-07T16:51:13Z"
    },
    {
     "agent": "weekplan",
@@ -2408,8 +2408,8 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 22.4,
-    "collapsed": false,
+    "age_min": 72.0,
+    "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
    {
@@ -2428,7 +2428,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 846.3,
+    "age_min": 895.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2448,7 +2448,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 857.7,
+    "age_min": 907.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2468,7 +2468,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1153.0,
+    "age_min": 1202.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2488,7 +2488,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1168.3,
+    "age_min": 1217.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2508,12 +2508,52 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1174.6,
+    "age_min": 1224.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
-  "no_trace": []
+  "no_trace": [
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aae901ae3f54b8350",
+    "kind": "subagent",
+    "task": "Research OS 3.9/Lucene 10.5 report",
+    "model": "claude-opus-5-5",
+    "cost": 2.28,
+    "active_min": 11,
+    "first": "2026-12-07T16:42:56Z",
+    "last": "2026-12-07T16:54:18Z",
+    "last_write_min": 46.2,
+    "branch": "docs/opensearch-39-lucene-105-review",
+    "writing": false
+   },
+   {
+    "session": "4d7af739-7188-47b0-b1fa-be8a5503a149",
+    "kind": "main",
+    "task": "Cypher compatibility coverage table",
+    "model": "claude-sonnet-5-5",
+    "cost": 4.42,
+    "active_min": 117,
+    "first": "2026-12-04T15:28:25Z",
+    "last": "2026-12-07T16:51:40Z",
+    "last_write_min": 48.8,
+    "branch": "docs/opensearch-39-lucene-105-review",
+    "writing": false
+   },
+   {
+    "session": "4d7af739-7188-47b0-b1fa-be8a5503a149/agent-a32d221c499a0d184",
+    "kind": "subagent",
+    "task": "Apply decisions to week plan",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.04,
+    "active_min": 6,
+    "first": "2026-12-07T16:45:01Z",
+    "last": "2026-12-07T16:51:30Z",
+    "last_write_min": 49.0,
+    "branch": "docs/opensearch-39-lucene-105-review",
+    "writing": false
+   }
+  ]
  },
  "next": {
   "agents": [],
@@ -2612,7 +2652,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T16:50:55Z",
+ "snapshot_at": "2026-12-07T17:40:28Z",
  "merged_prs": [
   1,
   89,
@@ -2748,6 +2788,7 @@
   293,
   294,
   295,
-  296
+  296,
+  298
  ]
 }

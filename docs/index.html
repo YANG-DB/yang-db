@@ -566,6 +566,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>0.18.0</b> GraphRAG on OpenSearch: vector similarity as the start of a graph pattern (F16), traversal budgets, subgraph results as LLM context, an MCP server for agents, shown on OpenAlex papers and authors</li>
       </ul></div>
       <div class="idea reveal"><h3>Ideas</h3><ul>
+        <li><b>Leaner storage on OpenSearch 3.x</b>: ZSTD compression, a bulk-load profile, an <code>_id</code> bloom filter, concurrent search, and a derived-source experiment (7.15–7.20, <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md">feature review</a>)</li>
         <li><b>F4</b> Gremlin: a parser spike is done; REST first, then the Gremlin Server protocol</li>
         <li><b>Open decisions</b> One list of the choices still to make (none open right now) (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/OPEN_QUESTIONS.md">OPEN_QUESTIONS.md</a>)</li>
         <li><b>R10</b> <code>OR</code> branches in parallel on virtual threads (measured gain at most about 1%, moved out of 0.16)</li>
