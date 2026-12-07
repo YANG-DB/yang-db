@@ -54,6 +54,14 @@ class CypherCoverageTest(unittest.TestCase):
         self.assertTrue(self.errs(status="maybe"))
         self.assertTrue(cc.check([row(), row()], self.root, self.files))
 
+    def test_tckCountsSumTheRowsGroups(self):
+        res = {"groups": {"a": {"accepted": 1, "refused": 2, "error": 3, "measured": 6},
+                          "b": {"accepted": 4, "refused": 0, "error": 0, "measured": 4}}}
+        self.assertEqual(cc.tck_counts(row(tck="a, b"), res), (5, 2, 3, 10))
+        self.assertIsNone(cc.tck_counts(row(tck="a, missing"), res))
+        self.assertIsNone(cc.tck_counts(row(), res))
+        self.assertEqual(len(cc.tck_report([row(tck="a"), row()], res)), 1)
+
     def test_theRealInventoryPasses(self):
         rows = cc.parse(pathlib.Path(cc.YML).read_text())
         self.assertGreater(len(rows), 40)

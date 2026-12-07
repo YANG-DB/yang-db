@@ -396,8 +396,8 @@ Publish V1 as a spec other tools can build on ([docs/spec/v1](../spec/v1/README.
 Follow-ups (open):
 - [x] Q16: `some` (OR) between property filters behaves as `all`; the biggest of the five, it gives wrong answers
       silently. Fixed in 0.10 (KNOWN_ISSUES Q16)
-- [ ] Q17–Q20: where-by without `joinType`, `/validate` checking less than `/run`, `RelUntyped` without `vTypes`,
-      cycles crashing. When one is fixed, update its example's marker in rules.md (`V1RulesTest` will fail until then)
+- [ ] Q17–Q20: where-by without `joinType`, `/validate` checking less than `/run`, `RelUntyped` without `vTypes`
+      (fixed in 0.15: means any relation, schema relaxed), cycles crashing. When one is fixed, update its example's marker in rules.md (`V1RulesTest` will fail until then)
       and relax the schema where it guards against it (Q17, Q19)
 - [ ] Specify more extension types as they get used (`CountComp`, `InnerQueryConstraint`, ...)
 - [ ] ANTLR grammar for the text form, only if writing V1 by hand becomes a need (the printer's notation is the
@@ -1012,6 +1012,27 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             scenarios measured (654 that expect an error reported apart), `POST /fuse/query/cypher` without a cursor
             against a generated schema-only TCK ontology, `docker/tck/results.json`; spike 2 accepted / 8 refused / 0
             error of 10. All four recommended decisions taken; runner B3b about 2.5 u, Sonnet, $6.
+            **Runner landed (PR #308, 2026-12-07; the run itself stays open until that PR merges):**
+            `docker/tck/run_tck.py` (+ `test_run_tck.py`), a report-only step in the Docker e2e job (the whole run
+            takes about 20 s), `docker/tck/results.json` committed, `tck:` groups on 32 rows of
+            `docs/spec/cypher-coverage.yml` (`cypher_coverage.py --tck` prints them). **First numbers, first CI run
+            (engine at commit 2159473a9):** of the 2,925 read-only scenarios of the openCypher TCK 2024.3, YANG-DB's
+            Cypher front end accepts 46, refuses 2,841 with an explicit "unsupported" message and fails unexpectedly
+            on 38 (26 validation messages, 10 parser messages, 2 crashes). "Accepted" means the query translates and
+            passes validation; it does not mean the query returns the rows the TCK expects. Of the 654 scenarios that
+            expect an error, 652 are rejected and 2 accepted (`Return7` [2], `Comparison1` [17]: findings). By group,
+            accepted / measured: string 20/32, match 6/139, graph 6/38, match-where 5/32, return 5/51, comparison
+            4/71; every other group 0 accepted. Most refusals are the RETURN-item and WITH/UNWIND restrictions (Q35),
+            and `temporal` (986) and `quantifier` (592) are 54% of the scenarios and all refused, so read the per-group
+            table, not the total. Review flag, not an edit: `match-single`, `match-comma` and `match-where` are
+            `supported` while 6/139 and 5/32 of their TCK scenarios are accepted (the TCK queries mostly `RETURN`
+            expressions). The 38 errors are F36.4 candidates.
+            **Buckets** (`docker/tck/buckets.json`, editable; `run_tck.py --rebucket docker/tck/results.json`
+            recomputes them): *out of scope by design* (refusals in `expressions/temporal` and
+            `expressions/quantifier`: 1,578), *planned gap* (other refusals, 1,263, mapped to a roadmap item by the
+            reason: F2.2 21, Q6 14, Q35 656, F36.4 572), *bug* (every `error`, plus the 2 error-expecting scenarios
+            that were accepted: 40). These numbers are internal: the public site and release notes say only that
+            the TCK is measured in CI, translate-only, report-only.
       - [ ] F36.3 Generate the page `docs/cypher-compatibility.html` from the yml and the TCK result, with the overall
             percentage and a per-clause table; CI fails if a row's linked test disappears or the TCK numbers drop.
             Link it from the site, PROJECT.md and the Cypher tutorials. *(small, Sonnet)*

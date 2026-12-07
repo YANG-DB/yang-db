@@ -1,0 +1,15 @@
+{
+  "_comment": "F36.2 buckets of the TCK report (docker/tck/run_tck.py). out_of_scope: groups we deliberately do not support, so refusals there are not a gap. planned_gap: the first rule whose regex matches the refusal reason gives the ROADMAP / KNOWN_ISSUES id, default_roadmap otherwise. bug is computed (errors, and error-expecting scenarios that were accepted). After editing: python3 docker/tck/run_tck.py --rebucket docker/tck/results.json",
+  "out_of_scope": {
+    "expressions/temporal": "temporal types and functions (date, time, duration) are not planned",
+    "expressions/quantifier": "list quantifiers (all, any, none, single over lists) have no translation target in OpenSearch"
+  },
+  "planned_gap": [
+    {"match": "Variable-length relationships", "roadmap": "F2.2"},
+    {"match": "Cyclic patterns", "roadmap": "Q6"},
+    {"match": "alias.*\\b(count|sum|avg|min|max|collect)\\s*\\(", "roadmap": "F18"},
+    {"match": "\\b(WITH|UNWIND|OPTIONAL MATCH|MATCH|UNION) clause", "roadmap": "Q35"},
+    {"match": "\\bCALL clause", "roadmap": "F36.4"}
+  ],
+  "default_roadmap": "F36.4"
+}

@@ -1,5 +1,8 @@
 # openCypher 9 coverage inventory (F36.1), checked by .github/scripts/cypher_coverage.py --check.
 # status: supported | partial | refused | wrong. Evidence: test:<Class>[#method] | e2e:<id> | issue:<Qn> | none.
+# Optional tck: comma-separated openCypher TCK feature groups (F36.2, docker/tck/results.json);
+# cypher_coverage.py --tck prints their accepted / measured (translate-only, not a result-correctness
+# claim) next to the row.
 # 'supported' needs real evidence; 'none' is allowed only for the other statuses, and the note says what is unverified.
 rows:
   - id: match-single
@@ -7,78 +10,91 @@ rows:
     group: clause
     status: supported
     evidence: test:CypherMatchSimpleTranslatorTest
+    tck: "clauses/match"
     note: "first MATCH only"
   - id: match-comma
     feature: "MATCH comma-separated patterns"
     group: clause
     status: supported
     evidence: test:CypherMatchMultiStatementTest
+    tck: "clauses/match"
     note: ""
   - id: match-multi
     feature: "second MATCH clause"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    tck: "clauses/match"
     note: "Q35: later clauses refused with an error"
   - id: match-optional
     feature: "OPTIONAL MATCH"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    tck: "clauses/match"
     note: "MatchCypherTranslatorStrategy.checkClauses"
   - id: match-where
     feature: "WHERE"
     group: clause
     status: supported
     evidence: test:CypherMatchMultiHopsWithWhereTest
+    tck: "clauses/match-where"
     note: ""
   - id: return-vars
     feature: "RETURN whole variables, properties, *"
     group: clause
     status: supported
     evidence: test:CypherReturnTranslatorTest#wholeVariables
+    tck: "clauses/return"
     note: "Q15 fixed"
   - id: return-distinct
     feature: "RETURN DISTINCT"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "clauses/return"
     note: ""
   - id: return-alias
     feature: "RETURN ... AS alias"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "clauses/return"
     note: ""
   - id: return-expr
     feature: "RETURN expressions (functions, arithmetic)"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "clauses/return"
     note: ""
   - id: with
     feature: "WITH"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    tck: "clauses/with, clauses/with-where, clauses/with-skip-limit"
     note: "Q35"
   - id: unwind
     feature: "UNWIND"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    tck: "clauses/unwind"
     note: "Q35"
   - id: union
     feature: "UNION / UNION ALL"
     group: clause
     status: refused
     evidence: none
+    tck: "clauses/union"
     note: "unverified by a test: MatchCypherTranslatorStrategy.java:59 refuses"
   - id: order-by
     feature: "ORDER BY"
     group: clause
     status: refused
     evidence: test:CypherScoreOrderTest#otherOrderingsAreRefused
+    tck: "clauses/return-orderby, clauses/with-orderBy"
     note: "Q34; only ORDER BY search.score(n) DESC is accepted"
   - id: order-score
     feature: "ORDER BY search.score(n) DESC"
@@ -91,12 +107,14 @@ rows:
     group: clause
     status: refused
     evidence: test:CypherScoreOrderTest#skipAndPlainLimitAreRefused
+    tck: "clauses/return-skip-limit"
     note: "Q34"
   - id: limit
     feature: "LIMIT"
     group: clause
     status: partial
     evidence: test:CypherScoreOrderTest#acceptedFormWithAndWithoutLimit
+    tck: "clauses/return-skip-limit"
     note: "only together with the score ORDER BY (Q34)"
   - id: create
     feature: "CREATE"
@@ -121,6 +139,7 @@ rows:
     group: clause
     status: refused
     evidence: none
+    tck: "clauses/call"
     note: "unverified by a test: falls to the unsupported-clause refusal"
   - id: pat-node-label
     feature: "node with one label"
@@ -193,42 +212,49 @@ rows:
     group: pattern
     status: supported
     evidence: test:CypherShortestPathTranslatorTest
+    tck: "expressions/path"
     note: "F2.1: one shortest path, (a:L)-[:T*..n]-(b:L) with both ends filtered, n <= query.shortestPath.maxHops (default 4); allShortestPaths, length(p) and other forms refused. The count cursor is refused: it would count every path of the shortest length, not the one path returned; use the paths or csv cursor (count of 1 or 0 may come later)"
   - id: pat-pathvar
     feature: "path variable (MATCH p = ...)"
     group: pattern
     status: refused
     evidence: test:CypherReturnTranslatorTest#pathVariableRefused
+    tck: "expressions/path"
     note: ""
   - id: op-and
     feature: "AND"
     group: operator
     status: supported
     evidence: test:CypherMatchHasLabelWithWhereAndOpLabelTranslatorTest
+    tck: "expressions/boolean"
     note: ""
   - id: op-or
     feature: "OR"
     group: operator
     status: supported
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
+    tck: "expressions/boolean"
     note: ""
   - id: op-not
     feature: "NOT"
     group: operator
     status: supported
     evidence: test:CypherNotTranslatorTest#notOfEachOperatorIsItsNegation
+    tck: "expressions/boolean"
     note: "NOT of a regex or label is refused"
   - id: op-xor
     feature: "XOR"
     group: operator
     status: refused
     evidence: none
+    tck: "expressions/boolean"
     note: "unverified by a test: no strategy registered, CypherUtils.applyStrategies refuses"
   - id: op-cmp
     feature: "= <> < <= > >="
     group: operator
     status: supported
     evidence: test:CypherMatchGreaterThanEqualWithWhereOrOpLabelTranslatorTest
+    tck: "expressions/comparison"
     note: ""
   - id: op-in
     feature: "IN"
@@ -265,6 +291,7 @@ rows:
     group: operator
     status: refused
     evidence: none
+    tck: "expressions/null"
     note: "unverified by a test: no strategy registered"
   - id: op-arith
     feature: "arithmetic + - * / % ^"
@@ -277,12 +304,14 @@ rows:
     group: function
     status: partial
     evidence: test:CypherCountFilterTranslatorTest
+    tck: "expressions/aggregation"
     note: "count filter only, not a general aggregate"
   - id: fn-agg
     feature: "count/sum/min/max/avg/collect in RETURN"
     group: function
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "expressions/aggregation"
     note: ""
   - id: fn-search
     feature: "search.* full-text functions"
@@ -301,24 +330,28 @@ rows:
     group: function
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "expressions/string"
     note: ""
   - id: fn-math
     feature: "math functions (abs, round, ...)"
     group: function
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "expressions/mathematical"
     note: ""
   - id: fn-list
     feature: "list functions (size, head, range, ...)"
     group: function
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "expressions/list"
     note: ""
   - id: expr-case
     feature: "CASE expression"
     group: expression
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    tck: "expressions/conditional"
     note: ""
   - id: expr-param
     feature: "parameters ($x)"
@@ -331,4 +364,5 @@ rows:
     group: expression
     status: refused
     evidence: none
+    tck: "expressions/list, expressions/map"
     note: "unverified by a test: no strategy"

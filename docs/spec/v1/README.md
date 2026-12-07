@@ -68,7 +68,8 @@ schema accepts them with any fields, and does not specify them. `HQuant` is one 
 
 Known gaps, with workarounds in [rules.md](rules.md) and details in
 [KNOWN_ISSUES](../../revival/KNOWN_ISSUES.md):
-- `RelUntyped` needs at least one type in `vTypes` (Q19); the schema requires it.
+- Fixed in 0.15: a `RelUntyped` with an empty `vTypes` dropped the relation (Q19); it now means any relation type, like
+  `["_all"]`, and the schema accepts it.
 - Fixed in 0.10: `some` between filters on the same property behaved as `all` (Q16), and a `WhereByConstraint`
   without `joinType` returned an empty response (Q17; the engine now follows the operator, the schema still requires
   `joinType`).

@@ -436,10 +436,14 @@ A query whose `next` points back to an element on its path (`A -Know-> B -Know->
 java.lang.StackOverflowError`, `/validate` answers HTTP 500. The ASG builder follows `next` recursively before
 anything checks for cycles. Example in [docs/spec/v1/rules.md](../spec/v1/rules.md) (rule 3).
 
-### Q19 — V1: `RelUntyped` with no `vTypes` drops the relation · open
-`Person -[RelUntyped, no vTypes]-> EUntyped` (meaning "any relation") returns the 100 persons and no relationships or
-far-side entities. With `vTypes` listed it works (`["Own"]` matches `Rel Own`; `["Own","MemberOf"]` returns both). The
-V1 schema requires a non-empty `vTypes`.
+### Q19 — V1: `RelUntyped` with no `vTypes` drops the relation · **fixed** (0.15)
+`Person -[RelUntyped, no vTypes]-> EUntyped` (meaning "any relation") returned the 100 persons and no relationships or
+far-side entities. With `vTypes` listed it worked (`["Own"]` matches `Rel Own`; `["Own","MemberOf"]` returns both).
+Cause: `UntypedRelationInferTypeAsgStrategy` expanded only `["_all"]`; an empty set added no typed branch and then
+removed the relation. Fixed: an empty (or missing) `vTypes` expands like `["_all"]`, to every relation type side A
+allows. Pinned by `UntypedRelationInferTypeStrategyTest.testUntypedEmptyVTypesExpandsLikeAllInsteadOfDroppingRelation`
+(and `...FromUntypedSideExpandsToAllRelations`); the V1 schema accepts an empty or missing `vTypes`
+(`V1QuerySchemaTest.validMinimalQueries`). `nvTypes` is still not applied on expansion (unchanged, not part of Q19).
 
 ## Found by the legacy-test triage (Phase 3, stream I; see [IGNORED_TESTS.md](IGNORED_TESTS.md))
 

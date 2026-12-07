@@ -108,6 +108,57 @@ public class UntypedRelationInferTypeStrategyTest {
 
     }
 
+    /**
+     * KNOWN_ISSUES Q19: a RelUntyped with an empty vTypes means "any relation" and must expand like "_all",
+     * not be removed from the query.
+     */
+    @Test
+    public void testUntypedEmptyVTypesExpandsLikeAllInsteadOfDroppingRelation() {
+        Ontology.Accessor ont = new Ontology.Accessor(ontology);
+        AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
+                .next(typed(1, OntologyTestUtils.PERSON.type))
+                .next(relUntyped(2, R))
+                .next(unTyped(3, "end"))
+                .build();
+        Assert.assertTrue(AsgQueryUtil.element(query, RelUntyped.class).get().geteBase().getvTypes().isEmpty());
+
+        UntypedRelationInferTypeAsgStrategy strategy = new UntypedRelationInferTypeAsgStrategy();
+        strategy.apply(query, new AsgStrategyContext(ont));
+
+        Optional<AsgEBase<Quant1>> quant = AsgQueryUtil.elements(query, Quant1.class).stream().filter(q -> q.geteBase().getqType().equals(QuantType.some)).findAny();
+        Assert.assertFalse(AsgQueryUtil.element(query, RelUntyped.class).isPresent());
+        Assert.assertTrue(quant.isPresent());
+        Assert.assertEquals(4, quant.get().getNext().size());
+        Assert.assertEquals(4, AsgQueryUtil.elements(query, Rel.class).size());
+        Assert.assertTrue(queryValidator.validate(query).toString(), queryValidator.validate(query).valid());
+        Assert.assertEquals("[└── Start, \n" +
+                        "    ──Typ[:Person null#1]──Q[4:some]:{7|10|13|16}, \n" +
+                        "                                             └-> Rel(:subject null.subject#7)──Typ[:Kingdom end.Kingdom#6], \n" +
+                        "                                             └-> Rel(:own null.own#10)──UnTyp[:[Horse, Dragon] end.own#9], \n" +
+                        "                                             └-> Rel(:know null.know#13)──Typ[:Person end.Person#12], \n" +
+                        "                                             └-> Rel(:memberOf null.memberOf#16)──Typ[:Guild end.Guild#15]]",
+                AsgQueryDescriptor.print(query));
+    }
+
+    /** KNOWN_ISSUES Q19: empty vTypes from an untyped side A expands to every relation type, like "_all". */
+    @Test
+    public void testUntypedEmptyVTypesFromUntypedSideExpandsToAllRelations() {
+        Ontology.Accessor ont = new Ontology.Accessor(ontology);
+        AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
+                .next(unTyped(1))
+                .next(relUntyped(2, R))
+                .next(unTyped(3, "end"))
+                .build();
+
+        new UntypedRelationInferTypeAsgStrategy().apply(query, new AsgStrategyContext(ont));
+
+        Optional<AsgEBase<Quant1>> quant = AsgQueryUtil.elements(query, Quant1.class).stream().filter(q -> q.geteBase().getqType().equals(QuantType.some)).findAny();
+        Assert.assertFalse(AsgQueryUtil.element(query, RelUntyped.class).isPresent());
+        Assert.assertTrue(quant.isPresent());
+        Assert.assertEquals(8, quant.get().getNext().size());
+        Assert.assertTrue(queryValidator.validate(query).toString(), queryValidator.validate(query).valid());
+    }
+
     @Test
     public void testUntypedAllToAllUnTypedStrategyWithoutQuantsInPath() {
         Ontology.Accessor ont = new Ontology.Accessor(ontology);
