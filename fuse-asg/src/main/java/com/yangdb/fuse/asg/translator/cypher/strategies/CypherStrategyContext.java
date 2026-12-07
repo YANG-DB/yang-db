@@ -57,7 +57,18 @@ public class CypherStrategyContext {
         return where;
     }
 
+    /** F2.1: true while the pattern inside a checked {@code shortestPath(...)} is translated */
+    public boolean isShortestPath() {
+        return shortestPath;
+    }
+
+    public CypherStrategyContext shortestPath(boolean shortestPath) {
+        this.shortestPath = shortestPath;
+        return this;
+    }
+
     //region Fields
+    private boolean shortestPath;
     private Statement statement;
     private Optional<com.bpodgursky.jbool_expressions.Expression> where ;
 

@@ -161,6 +161,18 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
         this.scoreOrder = scoreOrder;
     }
 
+    /**
+     * F2.1: set when the query is a Cypher {@code shortestPath(...)}; null otherwise. The query driver then runs it
+     * as a ladder of fixed-length rungs, see {@link AsgShortestPath}.
+     */
+    public AsgShortestPath getShortestPath() {
+        return shortestPath;
+    }
+
+    public void setShortestPath(AsgShortestPath shortestPath) {
+        this.shortestPath = shortestPath;
+    }
+
     public static final long SCORE_ORDER_NO_LIMIT = -1L;
 //endregion
 
@@ -216,6 +228,7 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     private Map<String, List<AsgEBase<EBase>>> projectedFields = new HashMap<>();
     private Map<String, List<String>> returnSpec = new java.util.LinkedHashMap<>();
     private Long scoreOrder;
+    private AsgShortestPath shortestPath;
 
     private Collection<NamedParameter> parameters = new ArrayList<>();
     private Collection<AsgEBase<? extends EBase>> elements = new ArrayList<>();
