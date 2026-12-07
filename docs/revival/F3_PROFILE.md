@@ -1,6 +1,6 @@
 # F3: per-query profiling with `?profile=true` (design note)
 
-Status: **proposed**, 2026-12-07, waiting for the user's decisions below. Target release **0.15.0**. See
+Status: **agreed**, 2026-12-07: the user chose all four recommended options below. Target release **0.15.0**. See
 [ROADMAP F3](ROADMAP.md), [Phase 7 / 7.12](ROADMAP.md), [the benchmark](../benchmark.md) and
 [week plan A2/A5](agents/WEEK_PLAN.md).
 
@@ -208,7 +208,7 @@ A5 commits this as `docs/spec/profile.schema.json` and validates the e2e respons
   - the `/_stats` search-op delta is consistent with `totals.requests`: at least one shard op per search request.
 - Diff coverage ≥ 80%.
 
-## Decisions for the user
+## Decisions (agreed 2026-12-07: all recommended)
 
 1. **The unit is requests sent, with OpenSearch's `took` beside the client time (recommended).** The alternative is
    shard-level ops as in the benchmark, which needs `/_stats` deltas per call: racy under concurrent queries.
