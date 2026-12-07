@@ -185,15 +185,15 @@ rows:
   - id: pat-varlength
     feature: "variable-length path [*m..n]"
     group: pattern
-    status: wrong
-    evidence: none
-    note: "unverified: the translator never reads the length, so it reads as one plain hop (F2.2)"
+    status: refused
+    evidence: test:CypherShortestPathTranslatorTest#testVariableLengthOutsideShortestPathIsRefused
+    note: "Q38: every * outside shortestPath() is refused (it ran as one hop before); general variable-length paths are F2.2"
   - id: pat-shortest
     feature: "shortestPath()"
     group: pattern
-    status: wrong
-    evidence: none
-    note: "unverified: non-chain pattern elements are skipped silently (F2.1)"
+    status: supported
+    evidence: test:CypherShortestPathTranslatorTest
+    note: "F2.1: one shortest path, (a:L)-[:T*..n]-(b:L) with both ends filtered, n <= query.shortestPath.maxHops (default 4); allShortestPaths, length(p) and other forms refused. The count cursor is refused: it would count every path of the shortest length, not the one path returned; use the paths or csv cursor (count of 1 or 0 may come later)"
   - id: pat-pathvar
     feature: "path variable (MATCH p = ...)"
     group: pattern

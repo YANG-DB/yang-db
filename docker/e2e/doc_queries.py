@@ -879,8 +879,12 @@ def cypher_return_page_check(fuse):
         "MATCH (d:Dragon) WITH d RETURN d": "WITH clause",
         guild + "RETURN g ORDER BY search.score(g) ASC LIMIT 3": "DESC",
         guild + "RETURN g.name, search.score(g)": "search.score",
+        "MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person)) WHERE a.name = 'Braden Heaney' AND b.name = "
+        "'Evert Weber' RETURN *": "allShortestPaths",
     }
     top = guild + "RETURN g ORDER BY search.score(g) DESC LIMIT 5"
+    shortest = ("MATCH p = shortestPath((a:Person)-[:Know*..4]-(b:Person)) WHERE a.name = 'Braden Heaney' AND "
+                "b.name = 'Evert Weber' RETURN p")  # F2.1: one row (its length is checked in shortest_path_check)
     failed = 0
 
     def report(ok, q, detail=""):
@@ -888,7 +892,7 @@ def cypher_return_page_check(fuse):
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL':5} {q}" + ("" if ok else f"\n        {detail}"))
 
-    known = set(rows) | set(refused) | {top}
+    known = set(rows) | set(refused) | {top, shortest}
     report(set(on_page) == known, "the page's queries are the check's queries",
            f"only on the page: {sorted(set(on_page) - known)}; only in the check: {sorted(known - set(on_page))}")
     for q, want in rows.items():
@@ -911,6 +915,9 @@ def cypher_return_page_check(fuse):
     all_g = run(fuse, guild + "RETURN g")["ents"].get("Guild", 0)   # this data has only a few guilds that mention the word
     report(not got.get("error") and 1 <= len(ids) == min(5, all_g), top,
            f"{len(ids)} rows, expected min(5, {all_g} matching guilds); the order is checked against OpenSearch in the F34.4 cases")
+    got = run(fuse, shortest)
+    report(not got.get("error") and not got["errors"] and got["rows"] == 1, shortest,
+           got.get("error") or got["errors"][:1] or f"rows={got['rows']}, expected 1")
     return failed
 
 
@@ -1837,6 +1844,12 @@ def shortest_path_check(fuse, os_url):
         r = run(fuse, q)
         msg = r.get("error") or " ".join(r.get("errors") or [])
         check(f"refused: {label}", want in msg, f"{q}\n        got: {msg[:200] or 'no error'}")
+    # the count cursor would count every path of the shortest length; the error says so and what to use instead
+    q = "MATCH p = shortestPath((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN p"
+    r = run(fuse, q, "count")
+    msg = r.get("error") or " ".join(r.get("errors") or [])
+    check("refused: count cursor", "every path of the shortest length" in msg and "paths or csv" in msg,
+          f"{q} (cursorType=count)\n        got: {msg[:300] or 'no error'}")
     return failed
 
 

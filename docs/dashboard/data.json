@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T19:20:39Z",
+ "generated_at": "2026-12-07T19:28:30Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -24,13 +24,13 @@
     "model_why": "design / planner / executors",
     "estimate": null,
     "actual": {
-     "cost": 4.91,
+     "cost": 7.37,
      "by_model": {
-      "claude-opus-5-5": 4.47,
-      "claude-sonnet-5-5": 0.42,
+      "claude-opus-5-5": 6.61,
+      "claude-sonnet-5-5": 0.74,
       "claude-haiku-5-5": 0.02
      },
-     "active_min": 10
+     "active_min": 18
     }
    },
    {
@@ -2453,19 +2453,19 @@
     "model": "opus",
     "status": "working",
     "blocker": "",
-    "step": "e2e cases + ROADMAP/site committed; module test suites running",
-    "next": "PR with dashboard snapshot",
+    "step": "PR #307 open; watching CI (red run 47900140424 + PR run)",
+    "next": "check e2e, benchmark, diff coverage",
     "branch": "feat/f2-shortest-path",
-    "pr": "",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/307",
     "est_cost_usd": 18.0,
-    "cost_so_far_usd": 23.61,
+    "cost_so_far_usd": 24.76,
     "started_at": "2026-12-07T19:04:21Z",
-    "reported_at": "2026-12-07T19:19:09Z",
+    "reported_at": "2026-12-07T19:21:53Z",
     "view": "working",
     "note": "",
-    "age_min": 1.5,
+    "age_min": 6.7,
     "collapsed": false,
-    "as_of": "2026-12-07T19:19:09Z"
+    "as_of": "2026-12-07T19:21:53Z"
    },
    {
     "agent": "weekplan-b3a-tck-note",
@@ -2483,7 +2483,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 9.9,
+    "age_min": 17.7,
     "collapsed": false,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -2503,7 +2503,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 11.3,
+    "age_min": 19.2,
     "collapsed": false,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -2523,7 +2523,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 70.3,
+    "age_min": 78.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2543,7 +2543,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 75.6,
+    "age_min": 83.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -2563,7 +2563,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 76.1,
+    "age_min": 84.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -2583,7 +2583,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 149.5,
+    "age_min": 157.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2603,7 +2603,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 172.1,
+    "age_min": 180.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2623,7 +2623,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 996.0,
+    "age_min": 1003.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2643,7 +2643,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 1007.4,
+    "age_min": 1015.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2663,7 +2663,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1302.7,
+    "age_min": 1310.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2683,7 +2683,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1318.0,
+    "age_min": 1325.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2703,7 +2703,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1324.3,
+    "age_min": 1332.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -2718,7 +2718,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 146.4,
+    "last_write_min": 154.2,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2731,7 +2731,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 149.0,
+    "last_write_min": 156.8,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2744,7 +2744,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 149.1,
+    "last_write_min": 157.0,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2754,7 +2754,7 @@
   "agents": [
    {
     "agent": "weekplan-a3-f2",
-    "next": "PR with dashboard snapshot",
+    "next": "check e2e, benchmark, diff coverage",
     "model": "opus",
     "est_cost_usd": 18.0,
     "view": "working"
@@ -2763,7 +2763,7 @@
   "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T19:20:39Z",
+ "snapshot_at": "2026-12-07T19:28:30Z",
  "merged_prs": [
   1,
   89,

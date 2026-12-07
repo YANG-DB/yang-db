@@ -167,8 +167,22 @@ public class QueryDriverBaseShortestPathTest {
         pathLength = 1;
         QueryResourceInfo info = run(new CountCursorRequest()).get();
         assertNotNull(info.getError());
+        String description = info.getError().getErrorDescription();
+        assertEquals(QueryDriverBase.COUNT_WITH_SHORTEST_PATH, description);
+        // the user's condition: why (it counts every path of that length), what instead (paths / csv), and later
+        assertTrue(description, description.contains("every path of the shortest length"));
+        assertTrue(description, description.contains("Use the paths or csv cursor instead"));
+        assertTrue(description, description.contains("may come in a later release"));
+        assertTrue(probed.isEmpty());
+    }
+
+    @Test
+    public void testProjectionCursorIsRefused() {
+        pathLength = 1;
+        QueryResourceInfo info = run(new com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest()).get();
+        assertNotNull(info.getError());
         assertTrue(info.getError().getErrorDescription(),
-                info.getError().getErrorDescription().contains("is not supported with shortestPath()"));
+                info.getError().getErrorDescription().endsWith("cursor is not supported with shortestPath()"));
         assertTrue(probed.isEmpty());
     }
 }

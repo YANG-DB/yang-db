@@ -502,6 +502,12 @@ public abstract class QueryDriverBase implements QueryDriver {
         }
     }
 
+    /** F2.1: why the count cursor is refused with shortestPath() in 0.15.0, and what to use instead */
+    public static final String COUNT_WITH_SHORTEST_PATH = "the count cursor is not supported with shortestPath(): "
+            + "it would count every path of the shortest length between the matching ends, not the one shortest path "
+            + "the query returns. Use the paths or csv cursor instead: they return the single shortest path (one row, "
+            + "or none when there is no path within n). A count of 1 or 0 for shortestPath() may come in a later release.";
+
     /**
      * F2.1, the ladder (docs/revival/F2_PATHS.md section 2): runs the rungs k = 1..n-1 of a shortestPath query, each
      * the fixed chain of k hops, with a page of one row, and returns the first k that has a row. When none has, rung n
@@ -510,7 +516,11 @@ public abstract class QueryDriverBase implements QueryDriver {
     protected int shortestPathLength(CreateJsonQueryRequest request, QueryMetadata metadata, QueryInfo<String> queryInfo,
                                      AsgQuery marked) {
         final CreateCursorRequest cursorRequest = request.getCreateCursorRequest();
-        if (cursorRequest instanceof ProjectionCursorRequest || cursorRequest instanceof CountCursorRequest) {
+        if (cursorRequest instanceof CountCursorRequest) {
+            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError("Unsupported Cypher pattern",
+                    COUNT_WITH_SHORTEST_PATH));
+        }
+        if (cursorRequest instanceof ProjectionCursorRequest) {
             throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError("Unsupported Cypher pattern",
                     "the " + cursorRequest.getCursorType() + " cursor is not supported with shortestPath()"));
         }

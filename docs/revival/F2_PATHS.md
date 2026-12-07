@@ -71,7 +71,7 @@ emits for `(a)-[:T]-(:L)-...-(b)`, so the rungs are the queries the oracle runs.
 used, because it would tag every intermediate node `b` and wrap the chain in an `OR` quant. The driver probes rungs
 1..n-1. Rung n is the answer when none of them has a row, and it is not probed. When rung k has a row, it runs twice:
 once as the probe and once for the user's cursor. Count and projection cursors are refused with `shortestPath()`
-(pending the user's answer on "count gives 1 or 0").
+(the count refusal was accepted by the user for 0.15.0, see section 5).
 
 If no rung returns a row, the answer is 0 rows (not an error).
 
@@ -119,7 +119,9 @@ Limits of the ladder, accepted for F2.1:
 ### 5. Output
 
 - **One row in total, or none.** Rows are paths, one per row, on the paths cursor and in CSV; the graph cursor shows
-  the same elements. `count` gives 1 or 0. When the end filters match several nodes, the engine returns one shortest
+  the same elements. **`count` is refused in 0.15.0** (the user's decision, 2026-12-07): it would count every path of
+  the shortest length between the matching ends, not the one path returned. The error says so, and points to the
+  paths or csv cursor instead. A count of 1 or 0 may come later. When the end filters match several nodes, the engine returns one shortest
   path over all (a, b) pairs, not one per pair as Cypher does (decision 2).
 - The anonymous intermediate nodes and the relationships appear in `RETURN p` and `RETURN *`. With a Q15 projection
   (`RETURN a.name, b.name`), only the listed items appear.
