@@ -85,12 +85,15 @@ public class EpbDfsCountBasedRedundantModule  extends BaseEpbModule {
                 this.bind(new TypeLiteral<CostEstimator<Plan, PlanDetailedCost, IncrementalEstimationContext<Plan, PlanDetailedCost, AsgQuery>>>() {})
                         .annotatedWith(named(CachedCostEstimator.costEstimatorParameter))
                         .to(CountCostEstimator.class);
-                this.bind(new TypeLiteral<Cache<String, PlanDetailedCost>>() {})
-                        .annotatedWith(named(CachedCostEstimator.cacheParameter))
-                        .toInstance(Caffeine.newBuilder()
+                Cache<String, PlanDetailedCost> planCostCache = Caffeine.newBuilder()
                                 .expireAfterAccess(Duration.ofMinutes(10))
                                 .maximumSize(10000)
-                                .build());
+                                .recordStats()
+                                .build();
+                com.yangdb.fuse.dispatcher.metrics.FuseMetrics.bindPlannerCache(planCostCache);
+                this.bind(new TypeLiteral<Cache<String, PlanDetailedCost>>() {})
+                        .annotatedWith(named(CachedCostEstimator.cacheParameter))
+                        .toInstance(planCostCache);
 
                 this.bind(new TypeLiteral<Predicate<Plan>>() {})
                         .annotatedWith(named(PredicateCostEstimator.planPredicateParameter))

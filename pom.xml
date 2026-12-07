@@ -173,6 +173,8 @@
 
         <!--jooby plugin -->
         <jooby.version>1.6.9</jooby.version>
+        <!-- F15: Micrometer (Apache License 2.0) -->
+        <micrometer.version>1.13.6</micrometer.version>
 
         <!-- fastutil -->
         <fastutil.version>8.1.1</fastutil.version>
@@ -640,6 +642,16 @@
                 <artifactId>jooby-netty</artifactId>
                 <version>${jooby.version}</version>
                 <!-- its netty dependencies (4.1.43) resolve to ${netty.version} through netty-bom -->
+            </dependency>
+            <dependency>
+                <groupId>io.micrometer</groupId>
+                <artifactId>micrometer-core</artifactId>
+                <version>${micrometer.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.micrometer</groupId>
+                <artifactId>micrometer-registry-prometheus</artifactId>
+                <version>${micrometer.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jooby</groupId>
