@@ -46,6 +46,8 @@ Keep one model per session, and hand other work to subagents.
     `docs/dashboard/data.json`; the pre-commit hook does it, see COORDINATOR.md "Dashboard").
   - PRs that touch connection, permissions, indices, auth, mappings, scaling or releases also update
     `docs/deploy/aws.md`.
+- **Tests:** every PR adds or updates tests for each use case it touches, including existing code it changes. If
+  that code has no coverage, write characterization tests first, then change it. Report the coverage delta.
 - **Code style** (measured on the 1,677 Java files, 2026-12-06):
   - Match the nearest neighbouring code in the same module. Java uses 4-space indent (no tabs), braces on the same
     line, LF endings, and almost always a final newline; `.editorconfig` records these.
