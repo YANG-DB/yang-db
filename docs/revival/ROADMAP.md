@@ -543,6 +543,10 @@ ideas below should give it up.
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
+      Design note: [F3_PROFILE.md](F3_PROFILE.md) (A2 of the [week plan](agents/WEEK_PLAN.md); **agreed**
+      2026-12-07, all four recommended decisions taken). It hooks a `ProfilingClient` into the OpenSearch client chain, which
+      costs one null check when profiling is off. It attributes requests to plan steps through unipop's
+      `StepDescriptor` and returns a `profile` field on `/run` and `nextPageData`.
 - [ ] F4 **Gremlin front-end**, read-only first: the most-used graph language, and the way into JanusGraph's tools
       (Gremlin console, G.V(), graph-notebook, AWS Graph Explorer). *(medium–large)* **Plan:
       [F4_GREMLIN.md](F4_GREMLIN.md)** (design note, 2026-11-28). Gremlin text is translated into the ASG, as

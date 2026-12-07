@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T18:43:47Z",
+ "generated_at": "2026-12-07T18:56:29Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -165,17 +165,7 @@
      "title": "V1: RelUntyped with no vTypes drops the relation"
     }
    ],
-   "failing_prs": [
-    {
-     "number": 302,
-     "title": "Design: F2.1 shortestPath() (proposed)",
-     "branch": "docs/f2-design",
-     "url": "https://github.com/YANG-DB/yang-db/pull/302",
-     "failing": [
-      "Build & test"
-     ]
-    }
-   ],
+   "failing_prs": [],
    "agents": []
   }
  },
@@ -2451,7 +2441,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 33.4,
+    "age_min": 46.1,
     "collapsed": false,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2471,7 +2461,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 38.8,
+    "age_min": 51.5,
     "collapsed": false,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -2491,7 +2481,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 39.3,
+    "age_min": 52.0,
     "collapsed": false,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -2511,7 +2501,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 112.6,
+    "age_min": 125.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2531,7 +2521,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 135.3,
+    "age_min": 148.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2551,7 +2541,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 959.2,
+    "age_min": 971.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2571,7 +2561,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 970.5,
+    "age_min": 983.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2591,7 +2581,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1265.8,
+    "age_min": 1278.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2611,7 +2601,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1281.2,
+    "age_min": 1293.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2631,7 +2621,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1287.5,
+    "age_min": 1300.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -2642,10 +2632,10 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 1.85,
-    "active_min": 45,
+    "cost": 1.97,
+    "active_min": 58,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-07T18:43:46Z",
+    "last": "2026-12-07T18:56:29Z",
     "last_write_min": 0.0,
     "branch": "docs/materialized-view-proposals",
     "writing": true
@@ -2659,7 +2649,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 109.5,
+    "last_write_min": 122.2,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2672,7 +2662,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 112.1,
+    "last_write_min": 124.8,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2685,7 +2675,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 112.3,
+    "last_write_min": 125.0,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2713,7 +2703,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T18:43:47Z",
+ "snapshot_at": "2026-12-07T18:56:29Z",
  "merged_prs": [
   1,
   89,
@@ -2854,6 +2844,7 @@
   298,
   299,
   300,
-  301
+  301,
+  303
  ]
 }
