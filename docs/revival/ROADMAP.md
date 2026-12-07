@@ -1001,10 +1001,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             not claim** that an accepted query returns the TCK's rows. Result correctness stays with the rows'
             linked tests and the e2e oracles, and needs a loader from `CREATE` (F6) or a test adapter, not planned.
             *(small–medium, Opus for the note, Sonnet for the runner)*
-            Design note [F36_TCK.md](F36_TCK.md) (proposed 2026-12-07): TCK 2024.3 fetched in CI, 2,925 read-only
+            Design note [F36_TCK.md](F36_TCK.md) (agreed 2026-12-07): TCK 2024.3 fetched in CI, 2,925 read-only
             scenarios measured (654 that expect an error reported apart), `POST /fuse/query/cypher` without a cursor
             against a generated schema-only TCK ontology, `docker/tck/results.json`; spike 2 accepted / 8 refused / 0
-            error of 10. Four decisions for the user; runner B3b about 2.5 u, Sonnet, $6.
+            error of 10. All four recommended decisions taken; runner B3b about 2.5 u, Sonnet, $6.
       - [ ] F36.3 Generate the page `docs/cypher-compatibility.html` from the yml and the TCK result, with the overall
             percentage and a per-clause table; CI fails if a row's linked test disappears or the TCK numbers drop.
             Link it from the site, PROJECT.md and the Cypher tutorials. *(small, Sonnet)*

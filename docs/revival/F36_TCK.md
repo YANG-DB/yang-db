@@ -1,6 +1,6 @@
-# F36.2 design note: translate-only openCypher TCK run (proposed)
+# F36.2 design note: translate-only openCypher TCK run (agreed)
 
-Status: **proposed**, waiting for the user's agreement. Week plan task B3a, decision AQ2 (translate-only).
+Status: **agreed**, 2026-12-07: the user chose all four recommended options in section 7. Week plan task B3a, decision AQ2 (translate-only).
 Implementation is B3b (`docker/tck/run_tck.py`), which starts only after this note is agreed.
 
 ## 1. What we measure, and what we don't
@@ -176,7 +176,7 @@ error. \*Scenario 2 is accepted only because the translator doesn't check names;
 the ontology validator would reject `:A` and `:ADMIN`, which is why D2 recommends the TCK ontology. B3b repeats
 these 10 on the running stack as its first acceptance check.
 
-## 7. Decisions for the user
+## 7. Decisions (agreed 2026-12-07: all recommended)
 
 - **D1. Where the feature files come from.** (a) **Fetch the pinned 2024.3 commit in the CI job** (recommended: no
   third-party files in the repo, the SHA pins the content); (b) vendor the read-only files under
