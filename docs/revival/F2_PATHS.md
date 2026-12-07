@@ -65,6 +65,14 @@ The translator turns the pattern into a V1-style `RelPattern(T, dir, Range(1, n)
 4. stop at the first k that returns a row. That rung's query resource becomes the request's query, capped at one row;
    the user's cursor and pages read it as usual.
 
+**As built (A3, PR #307; the lead approved the change):** the translator emits the one hop `(a)-[:T]-(b)` and an
+`AsgShortestPath(rel eNum, n)` mark. `AsgShortestPath.rung(q, k)` builds rung k as the same fixed chain the translator
+emits for `(a)-[:T]-(:L)-...-(b)`, so the rungs are the queries the oracle runs. The V1 `RelPattern` rewrite is not
+used, because it would tag every intermediate node `b` and wrap the chain in an `OR` quant. The driver probes rungs
+1..n-1. Rung n is the answer when none of them has a row, and it is not probed. When rung k has a row, it runs twice:
+once as the probe and once for the user's cursor. Count and projection cursors are refused with `shortestPath()`
+(pending the user's answer on "count gives 1 or 0").
+
 If no rung returns a row, the answer is 0 rows (not an error).
 
 Why the ladder:
