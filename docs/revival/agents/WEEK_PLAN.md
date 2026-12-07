@@ -37,7 +37,7 @@ subagent (task R).
 
 ## 1. Budget
 
-**Totals:** committed $135.5 + stretch $119.5 = **$255 planned (85%)**; **reserve $45 (15%)** for CI reruns, review
+**Totals:** committed $138 + stretch $117 = **$255 planned (85%)**; **reserve $45 (15%)** for CI reruns, review
 fixes, a shortestPath() overrun and the release. The reserve is not spent on new scope. The money freed by the
 smaller F2 (about $34) and the translate-only F36.2 (about $15) and the Sonnet lead ($15) went to stretch items by
 value per dollar (§6).
@@ -55,7 +55,7 @@ value per dollar (§6).
 | B2 | F37.2 diff-coverage gate | B | 3 | Sonnet | 7.5 | 1.0 | D1–D2 |
 | B3a | F36.2 translate-only design note + spike | B | 0.5 (new) | Opus | 4 | 0.25 | D2 |
 | B3b | F36.2 translate-only TCK runner | B | 2 | Sonnet | 5 | 0.7 | D3 |
-| B4 | F10a loads in chunks (L5) | B | 2 | Sonnet | 5 | 0.7 | D5 |
+| B4 | F10a loads in chunks (L5) + 7.16 bulk-load profile | B | 3 | Sonnet | 7.5 | 1.0 | D5 |
 | C1 | F36.1 Cypher coverage inventory | C | 2 | Sonnet | 5 | 0.7 | D1 |
 | C2 | F15 metrics endpoint | C | 1 | Sonnet | 2.5 | 0.35 | D2 |
 | C3 | F35.1 save queries, plans, cursors | C | 1 | Sonnet | 2.5 | 0.35 | D3 |
@@ -65,7 +65,7 @@ value per dollar (§6).
 | R | Unanchored Opus review of ★ PRs and code conflicts (A3, A5, A6, Q-fixes) | lead | — | Opus | 12 | — | D3–D6 |
 | W | CI watch (background) + Haiku log summaries | lead | — | Haiku | 2 | — | daily |
 | L | Lead: dispatch, merges on the user's word, rebases, reports | lead | — | Sonnet (AQ3) | 15 | ~0.5/day | daily |
-| **Committed** | | | **25.5 u** | | **135.5** | **~9** | |
+| **Committed** | | | **26.5 u** | | **138** | **~9.3** | |
 | S1 | F36.3 compatibility page | B | 1 | Sonnet | 2.5 | 0.35 | D4 |
 | S15 | Q19 V1 `RelUntyped` with no `vTypes` keeps the relation | A | 1 | Opus | 4.5 | 0.35 | D3 |
 | S13 | Q18 V1 `/validate` rewrites like `/run` | A | 1 | Opus | 4.5 | 0.35 | D4 |
@@ -77,26 +77,26 @@ value per dollar (§6).
 | S3 | Q20 V1 cycle reported, not a crash | A | 1 | Opus | 4.5 | 0.35 | D6 |
 | S9 | F36.4 backlog from the translation numbers | C | 2 | Sonnet | 5 | 0.7 | D6 |
 | S4 | F35.3 cursor continues after a restart | A | 3 | Opus | 13.5 | 1.0 | D7 |
-| S11 | F37.4 backfill: characterization tests where coverage is lowest | B | 3 | Sonnet | 7.5 | 1.0 | D6–D7 |
+| S16 | 7.15 ZSTD codec + 7.20 shards and replicas from config (OpenSearch review, PR #298) | B | 2 | Sonnet | 5 | 0.7 | D6–D7 |
 | S5 | F35.4 AWS blueprint without sticky sessions | C | 1 | Sonnet | 2.5 | 0.35 | D7 |
 | S6 | F1a API auth: basic + API keys (needs A7 agreed) | C | 3 (new) | Opus | 24 | 1.0 | D7 |
 | S8 | F1b SigV4 / basic auth to OpenSearch (after S6) | C | 2 (new) | Opus | 16 | 0.7 | D7 |
-| **Stretch** | | | **28 u** | | **119.5** | | |
+| **Stretch** | | | **27 u** | | **117** | | |
 
 | Lane | Committed | Stretch | Model mix |
 |---|---|---|---|
 | A Engine | $52.5 | $49.5 | Opus |
-| B Gates, CI, TCK | $24 | $22.5 | Sonnet + Opus (B3a) |
+| B Gates, CI, TCK | $26.5 | $20 | Sonnet + Opus (B3a) |
 | C Docs, service edges, release | $20 | $47.5 | Sonnet + Opus (S6, S8) |
 | Lead, reviews, CI, planning | $39 | — | Sonnet lead, Opus reviews, Haiku |
-| **All** | **$135.5** | **$119.5** | **Opus $168 (66%), Sonnet $85 (33%), Haiku $2 (1%)** |
+| **All** | **$138** | **$117** | **Opus $168 (66%), Sonnet $85 (33%), Haiku $2 (1%)** |
 
 **Daily burn and checkpoint.** Cumulative plan, from `agent_cost.py --since 2026-12-07 --total`:
 
 | Day | D1 Mon 7 | D2 Tue 8 | D3 Wed 9 | D4 Thu 10 | D5 Fri 11 | D6 Sat 12 | D7 Sun 13 |
 |---|---|---|---|---|---|---|---|
-| Day $ | 34 | 21 | 27 | 28 | 40 | 44 | 61 |
-| Cumulative $ | 34 | 55 | 82 | 110 | 150 | 194 | 255 |
+| Day $ | 34 | 21 | 27 | 28 | 42.5 | 44 | 58.5 |
+| Cumulative $ | 34 | 55 | 82 | 110 | 152.5 | 196.5 | 255 |
 
 - The lead runs `python3 .github/scripts/agent_cost.py --since 2026-12-07 --total` every morning and after each merge
   batch.
@@ -131,7 +131,7 @@ C1 F36.1 ─▶ B3a TCK note ─agreed─▶ B3b translate-only runner ─▶ S1
 {B1,B2,C1,B3b,A5} merged + (A3 by Fri 12:00) + CI/e2e green ─▶ C6 release 0.15.0 ─▶ post-release PR
 F35 note (agreed 12-02) ─▶ C3 F35.1 ─▶ A6 F35.2 ─▶ S4 F35.3 ─▶ S5 F35.4
 A7 F1 note ─agreed Sat─▶ S6 F1a (Sun) ─▶ S8 F1b
-C2 F15, B4 F10a, S10, S11, S12–S15: independent
+C2 F15, B4 F10a + 7.16, S10, S12–S16: independent
 ```
 - **Gate before the feature PRs (decided):** F37.2 merges in batch 2, before shortestPath and F3. They are the
   largest answer-changing changes of the release, and a gate that lands after them would miss exactly the code it
@@ -149,13 +149,15 @@ C2 F15, B4 F10a, S10, S11, S12–S15: independent
 | D3 Wed 9 | A3 → PR; S15 Q19; review R | B3b TCK runner → PR | C3 F35.1 | batch 2 (F37.2 first) |
 | D4 Thu 10 | A5 F3 → PR; S13 Q18 | S1 F36.3 page | C5 F3 docs; C4 F2.1 docs (after A3 merges) | batch 3; check the shortestPath gate |
 | D5 Fri 11 | S14 Q21, S12 Q36 | B4 F10a, S10 F37.5 | C6 release prep | batch 4; **shortestPath gate Fri 12:00**; **target: cut 0.15.0** |
-| D6 Sat 12 | A7 F1 note, A6 F35.2, S3 Q20 | S2 F37.3, S7 F37.6, S11 F37.4 | C6 post-release PR, S9 F36.4 | last day to cut 0.15.0; ask the user to agree the F1 note |
-| D7 Sun 13 | S4 F35.3 | S11 (rest) | S5 F35.4; S6 F1a (if A7 agreed Sat); S8 F1b (if S6 is on plan) | week report; EFFICIENCY calibration row; next week's draft |
+| D6 Sat 12 | A7 F1 note, A6 F35.2, S3 Q20 | S2 F37.3, S7 F37.6, S16 7.15 + 7.20 | C6 post-release PR, S9 F36.4 | last day to cut 0.15.0; ask the user to agree the F1 note |
+| D7 Sun 13 | S4 F35.3 | S16 (rest) | S5 F35.4; S6 F1a (if A7 agreed Sat); S8 F1b (if S6 is on plan) | week report; EFFICIENCY calibration row; next week's draft |
 
 - **Within lane A:** the next task starts from `origin/main` when its files don't overlap the open PR. Otherwise it
   starts from that PR's branch and rebases after the merge.
   - F3 starts from `main`.
-- **S11** adds new test classes only, in modules lane A owns; it never edits main code there.
+- **B4 (7.16) and S16 (7.15 + 7.20)** edit code lane A owns (`DefaultGraphInitiator`, `ElasticIndexProviderMappingFactory`,
+  both in `fuse-dv-core`). Lane B reports it to the lead, who sequences them after A3 and A5 have merged, and the
+  edits stay inside the loader and the index-settings method. Both PRs update their own section of `docs/deploy/aws.md`.
 
 **Shared-file rules:**
 - `docs/revival/ROADMAP.md`: each PR edits only its own item's lines. The lead alone edits the release-plan table,
@@ -412,16 +414,21 @@ Lane fields:
 
 
 **B4 `weekplan-b4-f10a`.** F10a: loads in chunks with backpressure; fixes L5 (Sonnet).
-- **Branch:** `feat/f10a-chunked-loads`. **Estimate:** 2 u, $5.
+- **Branch:** `feat/f10a-chunked-loads`. **Estimate:** 3 u, $7.5 (2 u F10a + 1 u for the 7.16 load profile).
 - **Goal:** `LoadUtils.load` sends bulks of at most N rows / M MB (config keys, defaults from the 7.4 growing-bulk
   numbers), retries 429 / `rejected_execution_exception` with backoff, and reports per-chunk failures without
-  failing the rows already loaded.
+  failing the rows already loaded. Also **7.16** (OpenSearch review, PR #298): around a graph load set
+  `index.refresh_interval: -1` (and replicas 0 when the configured count is above 0), restore both in a `finally`
+  and at service start, then refresh only the loaded indices instead of `_all`. The force merge stays optional
+  and off by default.
 - **Acceptance:**
   - Unit tests on the chunking and the retry (a fake client).
   - An IT loading the 10× tutorial copies (`docker/bench/scale_data.py`) with no rejection.
   - Characterization test of today's single-bulk behaviour first.
   - aws.md: bulk sizes per instance type.
   - KNOWN_ISSUES L5 closed (the lead edits the entry).
+  - 7.16: a failed load leaves the settings restored (test); the scale-10 IT records load time, segment count
+    (`_cat/segments`) and heap with and without the profile, and the PR body gives the numbers.
 - **Brief:** "Implement F10a per WEEK_PLAN B4; the Kafka / Data Prepper ingest endpoint is NOT in scope."
 
 **S1 `weekplan-s1-f36-3`.** F36.3 compatibility page (Sonnet).
@@ -447,11 +454,20 @@ Lane fields:
 - **Acceptance:** Spotless (or similar) with `ratchetFrom origin/main` in CI, so only changed lines are checked; no
   mass reformat; a dry run on the last 5 merged PRs in the PR body; documented in CLAUDE.md and `how-we-build.html`.
 
-**S11 `weekplan-s11-f37-4`.** F37.4 backfill (Sonnet).
-- **Branch:** `test/f37-4-backfill`. **Estimate:** 3 u, $7.5.
-- **Acceptance:** the per-module coverage list ranks the least-covered, most-changed code (translator, planner,
-  executors); characterization tests are added for the top of it (new test classes only, no main-code edits); the rest
-  become Q-numbers (Q42–Q45). The PR body gives the coverage delta.
+**S16 `weekplan-s16-index-settings`.** 7.15 ZSTD codec + 7.20 shards and replicas from config (Sonnet).
+- **Branch:** `feat/index-settings-zstd`. **Estimate:** 2 u, $5. Source: the
+  [OpenSearch 3.9 / Lucene 10.5 review](../OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md) (PR #298, which merges first).
+- **Goal:** one change to the index-settings method in `ElasticIndexProviderMappingFactory` (`getSettings()`):
+  `index.codec` from config (default `zstd_no_dict` on entity and relation indices, `zstd` on saved-results indices,
+  k-NN indices opt out), and shard and replica counts from config (quickstart: 1 shard, 0 replicas). New indices only.
+- **Acceptance:**
+  - Unit tests on the settings JSON for each index kind; a docker e2e case creates the indices on the pinned
+    OpenSearch image and loads the tutorial data (this also proves the codec is available in the image).
+  - `bench.py` reports store size per index; the PR body gives the size with the default and with `default` codec.
+  - `docs/deploy/aws.md` says what is known about the codec on Amazon OpenSearch Service (unchecked in the review:
+    say so if it is still unchecked) and the shard and replica defaults by size.
+  - The single-node quickstart cluster is green, not yellow.
+- **Cross-lane:** the file is lane A's; see the shared-file rules.
 
 
 ### Lane C: Docs, service edges, release (Sonnet unless noted)
@@ -581,6 +597,14 @@ The user answered the four ask-first questions. They are decided; nothing is ope
 - **Risk, stated plainly:** if neither fits $24 by Fri 12:00, `shortestPath()` goes to 0.15.1 (AQ4) and 0.15.0 ships
   with F3, the compatibility numbers and the gates. The release does not wait for it.
 
+- **AQ5. OpenSearch review picks (2026-12-07, user: "add them").** From the
+  [3.9 / Lucene 10.5 review](../OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md) (PR #298): **7.16** bulk-load profile joins
+  **B4** (+1 u, +$2.5), and **7.15 ZSTD + 7.20 shards/replicas from config** become stretch **S16** ($5). The $7.5 comes
+  from **S11 F37.4 backfill**, which leaves this week (the plan total stays $255; the reserve is untouched). The review
+  mostly saves disk, load time and heap, so none of it blocks 0.15.0. PR #298 merges early (batch 1 or 2) so the
+  other PRs rebase over its ROADMAP and site lines. Check in S14 (Q21) whether the planner's count queries hit the
+  request cache (`_nodes/stats/indices/request_cache`): the review's open question 1.
+
 **Defaults, applied unless the user objects in the same reply:**
 - three lanes at once (decided);
 - F37.2 is a hard gate from the day it merges;
@@ -603,7 +627,7 @@ rules) and waits for its CI.
 | 4 | D4–D5 | C4 F2.1 docs, C5 F3 docs, S1 F36.3, S13 Q18, B4 F10a, S10, S12 Q36, S14 Q21 | merge |
 | 5 | D5–D6 | C6 release prep (to `release/0.15.x`) | merge, then "release" |
 | 6 | D6 | post-release PR, A7 F1 note, A6 F35.2, S2, S3, S7, S9 | merge + "agreed" |
-| 7 | D7 | S4, S5, S6, S8, S11 | merge (may slip to next week) |
+| 7 | D7 | S4, S5, S6, S8, S16 | merge (may slip to next week) |
 
 
 **CI watch:**
@@ -650,7 +674,7 @@ rules) and waits for its CI.
 
 **Cut, first to last** (when §1's checkpoint says the plan is over):
 1. S8 F1b.
-2. S11 F37.4, then S7 F37.6.
+2. S16 (7.15 + 7.20), then S7 F37.6.
 3. S6 F1a (keep the A7 note).
 4. S14 Q21, then S12 Q36.
 5. S10 F37.5, then S9 F36.4.
@@ -678,7 +702,7 @@ Never cut: F37.1, F37.2, F36.1, F36.2 (translate-only), F3, the release.
 | 5 | S9 F36.4 | 5 | turns the numbers into a backlog |
 | 6 | S10 F37.5 style guard | 5 | gate quality, no mass reformat |
 | 7 | S7 F37.6 | 5 | gate quality |
-| 8 | S11 F37.4 backfill | 7.5 | tests where the gate will bite most |
+| 8 | S16 7.15 ZSTD + 7.20 shards/replicas | 5 | about 30% less disk upstream; a green single-node quickstart |
 | 9 | S12 Q36 | 9 | result-shape bugs |
 | 10 | S4 F35.3 | 13.5 | core of 0.16 restart safety |
 | 11 | S14 Q21 | 13.5 | latency regression since 0.10 |
@@ -686,7 +710,7 @@ Never cut: F37.1, F37.2, F36.1, F36.2 (translate-only), F3, the release.
 | 13 | S8 F1b | 16 | after S6 |
 
 Not this week: R10 (§4 AQ4, now "later"), the AWS smoke test (needs the user's domain), F10b (the ingest endpoint),
-F2.2 variable-length paths (0.17.0).
+F2.2 variable-length paths (0.17.0), S11 F37.4 backfill (moved out by AQ5), and the review's 7.17 `_id` bloom filter, 7.10 concurrent search (measure both after 7.16), 7.18 derived source and 7.19 relation sort (they change response bytes or need the 7.9 reindex).
 
 
 ## 7. Risks and the daily report
