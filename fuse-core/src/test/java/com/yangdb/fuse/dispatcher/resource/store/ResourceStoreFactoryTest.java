@@ -1,0 +1,89 @@
+package com.yangdb.fuse.dispatcher.resource.store;
+
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.model.execution.plan.PlanWithCost;
+import com.yangdb.fuse.model.query.Query;
+import com.yangdb.fuse.model.query.QueryMetadata;
+import com.yangdb.fuse.model.transport.CreateQueryRequest;
+import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.StorageType;
+import org.junit.Assert;
+import org.junit.Test;
+
+/**
+ * The factory keeps every query in memory and (F35.1) saves it, and its cursors, to the persistent store too.
+ */
+public class ResourceStoreFactoryTest {
+
+    private final InMemoryResourceStore persistent = new InMemoryResourceStore(System::currentTimeMillis);
+    private final ResourceStoreFactory factory = new ResourceStoreFactory(persistent);
+
+    @Test
+    public void testVolatileQueryIsSavedToThePersistentStore() {
+        Assert.assertTrue(factory.addQueryResource(queryResource("q1", StorageType._volatile)));
+        Assert.assertTrue(persistent.getQueryResource("q1").isPresent());
+    }
+
+    @Test
+    public void testStoredQueryIsSavedToThePersistentStore() {
+        factory.addQueryResource(queryResource("q1", StorageType._stored));
+        Assert.assertTrue(persistent.getQueryResource("q1").isPresent());
+    }
+
+    @Test
+    public void testQueryIsListedOnceWhenKeptInBothStores() {
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        Assert.assertEquals(1, factory.getQueryResources().size());
+        Assert.assertEquals(1, factory.getQueryResources(name -> true).size());
+    }
+
+    @Test
+    public void testQueryIsReadBackFromThePersistentStoreWhenMemoryIsEmpty() {
+        //a restarted engine: only the persistent store has the query
+        persistent.addQueryResource(queryResource("q1", StorageType._volatile));
+        Assert.assertTrue(factory.getQueryResource("q1").isPresent());
+    }
+
+    @Test
+    public void testCursorIsSavedWithItsQuery() {
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        Assert.assertTrue(factory.addCursorResource("q1", new CursorResource("c1", null, null, null)));
+        Assert.assertTrue(factory.getCursorResource("q1", "c1").isPresent());
+        Assert.assertTrue(persistent.getCursorResource("q1", "c1").isPresent());
+    }
+
+    @Test
+    public void testDeleteRemovesQueryAndCursorFromEveryStore() {
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        factory.addCursorResource("q1", new CursorResource("c1", null, null, null));
+        Assert.assertTrue(factory.deleteCursorResource("q1", "c1"));
+        Assert.assertFalse(persistent.getCursorResource("q1", "c1").isPresent());
+        Assert.assertTrue(factory.deleteQueryResource("q1"));
+        Assert.assertFalse(persistent.getQueryResource("q1").isPresent());
+        Assert.assertFalse(factory.getQueryResource("q1").isPresent());
+    }
+
+    @Test
+    public void testNotDurableSavesOnlyStoredQueries() {
+        factory.setDurable(false);
+        factory.addQueryResource(queryResource("v1", StorageType._volatile));
+        factory.addQueryResource(queryResource("s1", StorageType._stored));
+        Assert.assertFalse(persistent.getQueryResource("v1").isPresent());
+        Assert.assertTrue(factory.getQueryResource("v1").isPresent());
+    }
+
+    @Test
+    public void testNullIdsAreIgnored() {
+        Assert.assertFalse(factory.getQueryResource(null).isPresent());
+        Assert.assertFalse(factory.getCursorResource("q1", null).isPresent());
+        Assert.assertFalse(factory.deleteQueryResource(null));
+        Assert.assertFalse(factory.addCursorResource(null, null));
+    }
+
+    private static QueryResource queryResource(String id, StorageType type) {
+        Query query = Query.Builder.instance().withName(id).withOnt("Dragons").build();
+        CreateQueryRequest request = new CreateQueryRequest(id, id, query);
+        QueryMetadata metadata = new QueryMetadata(type, id, id, false, System.currentTimeMillis(), 100000L);
+        return new QueryResource(request, query, null, metadata, PlanWithCost.EMPTY_PLAN);
+    }
+}

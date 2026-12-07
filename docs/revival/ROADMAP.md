@@ -976,7 +976,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       memory of the engine task that made them, so a restart loses every open query and several engine tasks need
       sticky sessions. Save them in the `fuse_system` index instead. Design note:
       [F35_DURABLE_CURSORS.md](F35_DURABLE_CURSORS.md) (agreed 2026-12-02).
-      - [ ] F35.1 Every query, its chosen plan, and cursor documents (today only `_stored` queries are saved) *(small)*
+      - [x] F35.1 Every query, its chosen plan, and cursor documents (today only `_stored` queries are saved) *(small)*
+            Done on `feat/f35-1-save-queries`: `kind: query` for every query (with `plan`, `storageType`) and `kind: cursor`
+            (request, state) in `fuse_system`, mapping version 2, setting `fuse.resources.durable`. Cursors are listed
+            by `PersistentResourceStore`; the iterator is not rebuilt until F35.3.
       - [ ] F35.2 Finished pages written and read back by any engine task, with F22.3's expiry *(small–medium)*
       - [ ] F35.3 A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over *(medium)*

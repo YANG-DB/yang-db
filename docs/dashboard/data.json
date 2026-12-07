@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T21:35:07Z",
+ "generated_at": "2026-12-07T22:35:41Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -48,6 +48,29 @@
     }
    },
    {
+    "id": "F35",
+    "title": "Queries, cursors and pages that survive a restart",
+    "done": 1,
+    "total": 5,
+    "pending": [
+     "F35.2 Finished pages written and read back by any engine task, with F22.3's expiry (small\u2013medium)",
+     "F35.3 A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and skip the rows already returned; an\u2026",
+     "F35.4 The AWS blueprint without sticky sessions; AWS guide and docs (small)",
+     "F35.5 Checkpoints per hop, with F31's stage indices (with F31)"
+    ],
+    "in_next_release": false,
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": null,
+    "actual": {
+     "cost": 0.34,
+     "by_model": {
+      "claude-sonnet-5-5": 0.34
+     },
+     "active_min": 1
+    }
+   },
+   {
     "id": "F36",
     "title": "Cypher coverage and compatibility table",
     "done": 1,
@@ -62,13 +85,13 @@
     "model_why": "docs / release / e2e / tests to spec",
     "estimate": null,
     "actual": {
-     "cost": 0.56,
+     "cost": 3.5,
      "by_model": {
-      "claude-opus-5-5": 0.29,
-      "claude-sonnet-5-5": 0.26,
+      "claude-opus-5-5": 2.01,
+      "claude-sonnet-5-5": 1.49,
       "claude-haiku-5-5": 0.01
      },
-     "active_min": 3
+     "active_min": 10
     }
    },
    {
@@ -166,13 +189,7 @@
     }
    ],
    "failing_prs": [],
-   "agents": [
-    {
-     "agent": "weekplan-a3-f2",
-     "blocker": "GitHub Actions startup_failure repo-wide since ~19:25Z; PR + red runs queued/failed",
-     "since": "2026-12-07T19:52:09Z"
-    }
-   ]
+   "agents": []
   }
  },
  "next_release": {
@@ -2435,21 +2452,21 @@
     "agent": "weekplan-a3-f2",
     "task": "F2.1 shortestPath() ladder + Q38 refusals",
     "model": "opus",
-    "status": "blocked",
-    "blocker": "GitHub Actions startup_failure repo-wide since ~19:25Z; PR + red runs queued/failed",
-    "step": "PR #307 open, all local tests pass; CI cannot start",
-    "next": "re-run CI when Actions recovers",
+    "status": "done",
+    "blocker": "",
+    "step": "PR #307 CI green: build, Docker e2e ALL PASS, BENCH OK",
+    "next": "",
     "branch": "feat/f2-shortest-path",
     "pr": "https://github.com/YANG-DB/yang-db/pull/307",
-    "est_cost_usd": 18.0,
-    "cost_so_far_usd": 29.09,
+    "est_cost_usd": "",
+    "cost_so_far_usd": 32.88,
     "started_at": "2026-12-07T19:04:21Z",
-    "reported_at": "2026-12-07T19:52:09Z",
-    "view": "blocked",
+    "reported_at": "2026-12-07T22:30:10Z",
+    "view": "done",
     "note": "",
-    "age_min": 103.0,
+    "age_min": 5.6,
     "collapsed": false,
-    "as_of": "2026-12-07T19:52:09Z"
+    "as_of": "2026-12-07T22:30:10Z"
    },
    {
     "agent": "weekplan-b3a-tck-note",
@@ -2467,7 +2484,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 144.4,
+    "age_min": 204.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -2487,7 +2504,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 145.8,
+    "age_min": 206.4,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -2507,7 +2524,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 204.8,
+    "age_min": 265.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2527,7 +2544,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 210.1,
+    "age_min": 270.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -2547,7 +2564,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 210.6,
+    "age_min": 271.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -2567,7 +2584,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 284.0,
+    "age_min": 344.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2587,7 +2604,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 306.6,
+    "age_min": 367.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2607,7 +2624,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1130.5,
+    "age_min": 1191.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2627,7 +2644,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 1141.9,
+    "age_min": 1202.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2647,7 +2664,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1437.2,
+    "age_min": 1497.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2667,7 +2684,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1452.5,
+    "age_min": 1513.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2687,12 +2704,64 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1458.8,
+    "age_min": 1519.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a276ad77227aa25f1",
+    "kind": "worktree",
+    "task": "C3: F35.1 save queries",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.84,
+    "active_min": 13,
+    "first": "2026-12-07T22:22:30Z",
+    "last": "2026-12-07T22:35:40Z",
+    "last_write_min": 0.0,
+    "branch": "docs/close-q38",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aac26b3bfe65988d2",
+    "kind": "worktree",
+    "task": "B3b: TCK translate-only runner",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.2,
+    "active_min": 12,
+    "first": "2026-12-07T22:22:29Z",
+    "last": "2026-12-07T22:34:13Z",
+    "last_write_min": 1.5,
+    "branch": "docs/close-q38",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "model": "claude-sonnet-5-5",
+    "cost": 3.95,
+    "active_min": 127,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-07T22:34:06Z",
+    "last_write_min": 1.6,
+    "branch": "docs/close-q38",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0a934e2772862fdb",
+    "kind": "worktree",
+    "task": "A3: F2.1 shortestPath implementation",
+    "model": "claude-opus-5-5",
+    "cost": 12.65,
+    "active_min": 32,
+    "first": "2026-12-07T19:03:57Z",
+    "last": "2026-12-07T22:30:41Z",
+    "last_write_min": 5.0,
+    "branch": "docs/close-q38",
+    "writing": true
+   },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aae901ae3f54b8350",
     "kind": "subagent",
@@ -2702,7 +2771,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 280.8,
+    "last_write_min": 341.4,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2715,7 +2784,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 283.5,
+    "last_write_min": 344.0,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2728,26 +2797,18 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 283.6,
+    "last_write_min": 344.2,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
   ]
  },
  "next": {
-  "agents": [
-   {
-    "agent": "weekplan-a3-f2",
-    "next": "re-run CI when Actions recovers",
-    "model": "opus",
-    "est_cost_usd": 18.0,
-    "view": "blocked"
-   }
-  ],
+  "agents": [],
   "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T21:35:07Z",
+ "snapshot_at": "2026-12-07T22:35:41Z",
  "merged_prs": [
   1,
   89,
@@ -2892,6 +2953,8 @@
   302,
   303,
   304,
-  305
+  305,
+  306,
+  307
  ]
 }

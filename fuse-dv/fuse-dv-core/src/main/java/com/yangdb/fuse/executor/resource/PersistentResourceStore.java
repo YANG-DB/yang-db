@@ -56,9 +56,12 @@ import java.util.stream.Collectors;
 
 import static com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.StorageType._stored;
 import static org.opensearch.common.xcontent.XContentFactory.jsonBuilder;
+import static org.opensearch.index.query.QueryBuilders.boolQuery;
 import static org.opensearch.index.query.QueryBuilders.matchAllQuery;
+import static org.opensearch.index.query.QueryBuilders.termQuery;
 
 public class PersistentResourceStore implements ResourceStore {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(PersistentResourceStore.class);
 
     public static final String SYSTEM = "fuse_system";
     public static final String PROJECTION = "projection";
@@ -70,6 +73,13 @@ public class PersistentResourceStore implements ResourceStore {
     public static final String ASG = "asg";
     public static final String REQUEST = "request";
     public static final String TYPE = "type";
+    public static final String STORAGE_TYPE = "storageType";
+    /** the chosen plan, as JSON (F35.1); kept for the replay of F35.3, not rebuilt into a plan yet */
+    public static final String PLAN = "plan";
+    public static final String QUERY_ID = "queryId";
+    public static final String CURSOR_ID = "cursorId";
+    public static final String STATE = "state";
+    public static final String CURSOR_OPEN = "open";
     /**
      * the former mapping type of the stored queries; OpenSearch 2.x has no types, the documents carry
      * {@link SystemResourceKind#FIELD} = {@link SystemResourceKind#QUERY} instead
@@ -99,7 +109,7 @@ public class PersistentResourceStore implements ResourceStore {
         while (true) {
             try {
                 final SearchRequestBuilder search = client.prepareSearch(SYSTEM);
-                final SearchResponse response = search.setQuery(SystemResourceKind.filter(SystemResourceKind.QUERY)).get();
+                final SearchResponse response = search.setQuery(SystemResourceKind.filter(SystemResourceKind.QUERY)).setSize(1000).get();
                 return Arrays.asList(response.getHits().getHits()).stream()
                         .map(hit -> {
                             try {
@@ -108,7 +118,7 @@ public class PersistentResourceStore implements ResourceStore {
                                 e.printStackTrace();
                             }
                             return null;
-                        }).filter(Objects::nonNull).collect(Collectors.toList());
+                        }).filter(Objects::nonNull).filter(q -> !isExpired(q)).collect(Collectors.toList());
             } catch (IndexNotFoundException e) {
                 createSystemIndex();
 
@@ -123,8 +133,20 @@ public class PersistentResourceStore implements ResourceStore {
         final Query query = mapper.readValue(hit.getOrDefault(QUERY, "{}").toString(), Query.class);
         final AsgQuery asgQuery = mapper.readValue(hit.getOrDefault(ASG, "{}").toString(), AsgQuery.class);
         final CreateQueryRequest request = mapper.readValue(hit.getOrDefault(REQUEST,"{}").toString(),CreateQueryRequest.class);
-        final QueryMetadata queryMetadata = new QueryMetadata(_stored, id, name, request.isSearchPlan(), Long.valueOf(creationTime), Long.valueOf(ttl));
+        //documents written before F35.1 carry no storage type: only _stored queries were saved then
+        final CreateQueryRequest.StorageType storageType = hit.get(STORAGE_TYPE) != null ?
+                CreateQueryRequest.StorageType.valueOf(hit.get(STORAGE_TYPE).toString()) : _stored;
+        final QueryMetadata queryMetadata = new QueryMetadata(storageType, id, name, request.isSearchPlan(), Long.valueOf(creationTime), Long.valueOf(ttl));
         return new QueryResource(request, query, asgQuery, queryMetadata, PlanWithCost.EMPTY_PLAN);
+    }
+
+    /**
+     * a saved query that is not {@code _stored} lives for its ttl, like the in-memory one (the document is removed by
+     * the expiry clean-up of F22.3 / F35.2; until then it is just not served)
+     */
+    private static boolean isExpired(QueryResource resource) {
+        final QueryMetadata metadata = resource.getQueryMetadata();
+        return metadata.getStorageType() != _stored && metadata.getCreationTime() + metadata.getTtl() < System.currentTimeMillis();
     }
 
     @Override
@@ -132,7 +154,7 @@ public class PersistentResourceStore implements ResourceStore {
         try {
             final GetResponse response = client.prepareGet(SYSTEM, queryId).get();
             if (isQueryResource(response))
-                return Optional.of(buildQueryResource(queryId, response.getSource()));
+                return Optional.of(buildQueryResource(queryId, response.getSource())).filter(q -> !isExpired(q));
         } catch (IndexNotFoundException e) {
             final CreateIndexResponse response = createSystemIndex();
             if(response.isAcknowledged()) {
@@ -164,6 +186,8 @@ public class PersistentResourceStore implements ResourceStore {
                             .field(REQUEST, mapper.writeValueAsString(queryResource.getRequest()))
                             .field(QUERY, mapper.writeValueAsString(queryResource.getQuery()))
                             .field(ASG, mapper.writeValueAsString(queryResource.getAsgQuery()))
+                            .field(STORAGE_TYPE, String.valueOf(queryResource.getQueryMetadata().getStorageType()))
+                            .field(PLAN, planJson(queryResource))
                             .endObject()
                     ).execute().actionGet();
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
@@ -174,6 +198,29 @@ public class PersistentResourceStore implements ResourceStore {
             throw new RuntimeException(e);
         }
         return false;
+    }
+
+    /**
+     * the chosen plan as JSON, or null when it has none or can't be serialised (the query is still saved)
+     */
+    private String planJson(QueryResource queryResource) {
+        try {
+            if (queryResource.getExecutionPlan() == null || queryResource.getExecutionPlan() == PlanWithCost.EMPTY_PLAN)
+                return null;
+            return mapper.writeValueAsString(queryResource.getExecutionPlan());
+        } catch (Exception e) {
+            LOGGER.warn("query {} plan not saved: {}", queryResource.getQueryMetadata().getId(), e.toString());
+            return null;
+        }
+    }
+
+    /**
+     * the saved plan JSON of a query (F35.1), if the query was saved with one
+     */
+    public Optional<String> getSavedPlan(String queryId) {
+        final GetResponse response = client.prepareGet(SYSTEM, queryId).get();
+        if (!isQueryResource(response) || response.getSource().get(PLAN) == null) return Optional.empty();
+        return Optional.of(response.getSource().get(PLAN).toString());
     }
 
     @Override
@@ -204,27 +251,124 @@ public class PersistentResourceStore implements ResourceStore {
                         .mapping(SystemResourceKind.mapping())).actionGet();
     }
 
+    private static String cursorDocId(String queryId, String cursorId) {
+        return queryId + "/" + cursorId;
+    }
+
     /**
-     * ----------NOT-IMPLEMENTED-----NOT-IMPLEMENTED-----NOT-IMPLEMENTED--------------------------------------------
+     * a saved cursor: its request and state. The iterator itself is not saved (layer 3 of F35 rebuilds it).
+     */
+    public static final class CursorDefinition {
+        private final String queryId;
+        private final String cursorId;
+        private final CreateCursorRequest request;
+        private final String state;
+        private final long timeCreated;
+
+        CursorDefinition(String queryId, String cursorId, CreateCursorRequest request, String state, long timeCreated) {
+            this.queryId = queryId;
+            this.cursorId = cursorId;
+            this.request = request;
+            this.state = state;
+            this.timeCreated = timeCreated;
+        }
+
+        public String getQueryId() { return queryId; }
+        public String getCursorId() { return cursorId; }
+        public CreateCursorRequest getRequest() { return request; }
+        public String getState() { return state; }
+        public long getTimeCreated() { return timeCreated; }
+    }
+
+    /**
+     * a saved cursor definition (F35.1); empty when none, or when the document is of another kind
+     */
+    public Optional<CursorDefinition> getCursorDefinition(String queryId, String cursorId) {
+        try {
+            final GetResponse response = client.prepareGet(SYSTEM, cursorDocId(queryId, cursorId)).get();
+            if (!response.isExists() || !SystemResourceKind.isExactly(response.getSource(), SystemResourceKind.CURSOR))
+                return Optional.empty();
+            return Optional.of(buildCursorDefinition(response.getSource()));
+        } catch (IndexNotFoundException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * the saved cursors of a query (F35.1)
+     */
+    public Collection<CursorDefinition> getCursorDefinitions(String queryId) {
+        try {
+            final SearchResponse response = client.prepareSearch(SYSTEM)
+                    .setQuery(boolQuery()
+                            .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.CURSOR))
+                            .filter(termQuery(QUERY_ID, queryId)))
+                    .setSize(1000).get();
+            final List<CursorDefinition> result = new ArrayList<>();
+            for (org.opensearch.search.SearchHit hit : response.getHits().getHits())
+                result.add(buildCursorDefinition(hit.getSourceAsMap()));
+            return result;
+        } catch (IndexNotFoundException e) {
+            return Collections.emptyList();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private CursorDefinition buildCursorDefinition(Map<String, Object> source) throws IOException {
+        final CreateCursorRequest request = mapper.readValue(source.getOrDefault(REQUEST, "{}").toString(), CreateCursorRequest.class);
+        return new CursorDefinition(source.get(QUERY_ID).toString(), source.get(CURSOR_ID).toString(), request,
+                String.valueOf(source.get(STATE)), Long.parseLong(String.valueOf(source.get(CREATION_TIME))));
+    }
+
+    @Override
+    public boolean addCursorResource(String queryId, CursorResource cursorResource) {
+        try {
+            IndexResponse response = client.prepareIndex(SYSTEM)
+                    .setId(cursorDocId(queryId, cursorResource.getCursorId()))
+                    .setSource(jsonBuilder()
+                            .startObject()
+                            .field(SystemResourceKind.FIELD, SystemResourceKind.CURSOR)
+                            .field(QUERY_ID, queryId)
+                            .field(CURSOR_ID, cursorResource.getCursorId())
+                            .field(STATE, CURSOR_OPEN)
+                            .field(CREATION_TIME, cursorResource.getTimeCreated().getTime())
+                            .field(REQUEST, mapper.writeValueAsString(cursorResource.getCursorRequest()))
+                            .endObject())
+                    .execute().actionGet();
+            return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
+        } catch (IndexNotFoundException e) {
+            createSystemIndex();
+            return addCursorResource(queryId, cursorResource);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Override
+    public boolean deleteCursorResource(String queryId, String cursorId) {
+        try {
+            if (!getCursorDefinition(queryId, cursorId).isPresent()) return false;
+            return client.prepareDelete(SYSTEM, cursorDocId(queryId, cursorId)).get().status() == RestStatus.OK;
+        } catch (IndexNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * ----------NOT-IMPLEMENTED (F35.2: pages)-----NOT-IMPLEMENTED------------------------------------------------
      **/
     @Override
     public Optional<CursorResource> getCursorResource(String queryId, String cursorId) {
+        //a saved cursor has no iterator to resume yet (F35.3): see getCursorDefinition
         return Optional.empty();
     }
 
     @Override
     public Optional<PageResource> getPageResource(String queryId, String cursorId, String pageId) {
         return Optional.empty();
-    }
-
-    @Override
-    public boolean addCursorResource(String queryId, CursorResource cursorResource) {
-        return false;
-    }
-
-    @Override
-    public boolean deleteCursorResource(String queryId, String cursorId) {
-        return false;
     }
 
     @Override

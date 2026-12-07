@@ -20,6 +20,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.model.transport.CreatePageRequest;
+import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.StorageType;
+import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+
 import static com.yangdb.fuse.executor.TestSuiteIndexProviderSuite.client;
 import static com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.StorageType._stored;
 
@@ -98,10 +104,74 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Assert.assertEquals(1, store.getQueryResources().size());
     }
 
+    /** a restarted service: a new store (and mapper) over the same index */
+    private PersistentResourceStore restarted() {
+        return new PersistentResourceStore(() -> client, new ObjectMapper(), Collections.singleton(
+                new CompositeCursorFactory.Binding(CreatePathsCursorRequest.CursorType, CreatePathsCursorRequest.class, null)));
+    }
+
+    @Test
+    public void testVolatileQueryAndItsCursorSurviveARestart() {
+        store.getQueryResources();
+        QueryResource volatileQuery = queryResource("v1", "volatile", StorageType._volatile);
+        Assert.assertTrue(store.addQueryResource(volatileQuery));
+        Assert.assertTrue(store.addCursorResource("v1", new CursorResource("1", null, null, new CreatePathsCursorRequest(new CreatePageRequest(7)))));
+        refresh();
+
+        PersistentResourceStore afterRestart = restarted();
+        Optional<QueryResource> found = afterRestart.getQueryResource("v1");
+        Assert.assertTrue(found.isPresent());
+        Assert.assertEquals(StorageType._volatile, found.get().getQueryMetadata().getStorageType());
+        Assert.assertEquals(1, afterRestart.getQueryResources().size());
+
+        Optional<PersistentResourceStore.CursorDefinition> cursor = afterRestart.getCursorDefinition("v1", "1");
+        Assert.assertTrue(cursor.isPresent());
+        Assert.assertEquals("open", cursor.get().getState());
+        Assert.assertTrue(cursor.get().getRequest() instanceof CreatePathsCursorRequest);
+        Assert.assertEquals(1, afterRestart.getCursorDefinitions("v1").size());
+        //cursor documents are not queries
+        Assert.assertEquals(1, afterRestart.getQueryResources().size());
+        Assert.assertFalse(afterRestart.getQueryResource("v1/1").isPresent());
+    }
+
+    @Test
+    public void testSystemIndexMappingIsVersioned() {
+        store.getQueryResources();
+        Object meta = client.admin().indices().prepareGetMappings(PersistentResourceStore.SYSTEM).get()
+                .mappings().get(PersistentResourceStore.SYSTEM).sourceAsMap().get("_meta");
+        Assert.assertEquals(SystemResourceKind.MAPPING_VERSION,
+                ((Map<?, ?>) meta).get(SystemResourceKind.MAPPING_VERSION_FIELD));
+    }
+
+    @Test
+    public void testExpiredVolatileQueryIsNotServed() {
+        store.getQueryResources();
+        Query query = Query.Builder.instance().withName("old").withOnt("Dragons").build();
+        QueryMetadata metadata = new QueryMetadata(StorageType._volatile, "old", "old", false, 1L, 10L);
+        store.addQueryResource(new QueryResource(new CreateQueryRequest("old", "old", query), query, null, metadata, PlanWithCost.EMPTY_PLAN));
+        refresh();
+        Assert.assertFalse(store.getQueryResource("old").isPresent());
+        Assert.assertTrue(store.getQueryResources().isEmpty());
+    }
+
+    @Test
+    public void testCursorDeleteAndMissingCursor() {
+        store.getQueryResources();
+        store.addQueryResource(queryResource("v1", "volatile", StorageType._volatile));
+        store.addCursorResource("v1", new CursorResource("1", null, null, new CreatePathsCursorRequest(new CreatePageRequest(7))));
+        Assert.assertTrue(restarted().deleteCursorResource("v1", "1"));
+        Assert.assertFalse(restarted().deleteCursorResource("v1", "1"));
+        Assert.assertFalse(restarted().getCursorDefinition("v1", "nope").isPresent());
+    }
+
     private static QueryResource queryResource(String id, String name) {
+        return queryResource(id, name, _stored);
+    }
+
+    private static QueryResource queryResource(String id, String name, StorageType type) {
         Query query = Query.Builder.instance().withName(name).withOnt("Dragons").build();
         CreateQueryRequest request = new CreateQueryRequest(id, name, query);
-        QueryMetadata metadata = new QueryMetadata(_stored, id, name, false, System.currentTimeMillis(), 1000L);
+        QueryMetadata metadata = new QueryMetadata(type, id, name, false, System.currentTimeMillis(), 100000L);
         return new QueryResource(request, query, null, metadata, PlanWithCost.EMPTY_PLAN);
     }
 
