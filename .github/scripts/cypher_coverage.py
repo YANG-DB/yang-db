@@ -6,6 +6,8 @@ e2e:<id> (an example key of /query/cypher/run in the playground openapi.json),
 issue:<Qn> (an entry in KNOWN_ISSUES.md), or none (not allowed for `supported`).
   --check    verify and exit 1 on problems (default)
   --summary  print counts by status and exit 0
+  --tck      also print, per row with a `tck:` list of TCK groups, accepted / measured from docker/tck/results.json
+             (F36.2, translate-only: `accepted` means the query translates, not that it returns the TCK's rows)
 Stdlib only; the yml is read with a tiny parser for this flat list format."""
 import json, os, re, subprocess, sys
 from collections import Counter
@@ -14,7 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 YML = os.path.join(ROOT, "docs/spec/cypher-coverage.yml")
 STATUSES = {"supported", "partial", "refused", "wrong"}
 REQUIRED = ("id", "feature", "group", "status", "evidence")
-OPENAPI = "examples/dragons/ext/src/main/resources/dragons/playground/openapi.json"
+TCK_RESULTS = os.path.join(ROOT, "docker/tck/results.json")
+OPENAPI ="examples/dragons/ext/src/main/resources/dragons/playground/openapi.json"
 
 
 def parse(text):
@@ -80,6 +83,24 @@ def check_evidence(rid, status, ev, root, files):
     return []
 
 
+def tck_counts(row, results):
+    """(accepted, refused, error, measured) summed over the row's `tck:` groups in a results.json dict, or None."""
+    names = [g.strip() for g in row.get("tck", "").split(",") if g.strip()]
+    groups = results.get("groups", {})
+    if not names or not all(n in groups for n in names):
+        return None
+    return tuple(sum(groups[n][k] for n in names) for k in ("accepted", "refused", "error", "measured"))
+
+
+def tck_report(rows, results):
+    out = []
+    for r in rows:
+        c = tck_counts(r, results)
+        if c:
+            out.append(f"{r['id']:18} {r['status']:10} TCK ({r['tck']}): {c[0]} accepted, {c[1]} refused, {c[2]} error of {c[3]}")
+    return out
+
+
 def main():
     rows = parse(open(YML).read())
     errs = check(rows)
@@ -87,6 +108,11 @@ def main():
     print(f"{len(rows)} rows: " + ", ".join(f"{k} {c.get(k, 0)}" for k in sorted(STATUSES)))
     for e in errs:
         print("FAIL " + e)
+    if "--tck" in sys.argv:
+        if os.path.exists(TCK_RESULTS):
+            print("\n".join(tck_report(rows, json.load(open(TCK_RESULTS)))))
+        else:
+            print("no docker/tck/results.json yet")
     if "--summary" in sys.argv:
         return 0
     return 1 if errs else 0
