@@ -1,6 +1,6 @@
 # F2.1: Cypher `shortestPath()` (design note)
 
-Status: **proposed**, 2026-12-07, waiting for the user's decisions below. Target release **0.15.0** (0.15.1 if A3 is
+Status: **agreed**, 2026-12-07: the user chose all four recommended options below. Target release **0.15.0** (0.15.1 if A3 is
 not merged by Fri 2026-12-11 12:00). See [ROADMAP F2](ROADMAP.md), [week plan A1/A3 and §4](agents/WEEK_PLAN.md),
 [KNOWN_ISSUES Q6, Q20, Q34](KNOWN_ISSUES.md). Scope is `shortestPath()` only; the rest of variable-length paths is
 F2.2 (last section).
@@ -21,7 +21,7 @@ What the code does today (spike on 2026-12-07: a throwaway translator test on th
 | `MATCH p = shortestPath(...) RETURN p` | refused: "the path variable 'p' is not supported" (Q15) |
 
 `StepPatternCypherTranslatorStrategy.apply(RelationshipPattern, …)` builds a plain `Rel` and never reads the pattern's
-`length`. Every `*` form is therefore a silent wrong answer of the Q34 class. **New issue Q38** (to be added to
+`length`. Every `*` form is therefore a silent wrong answer of the Q34 class. **New issue Q38** (in
 KNOWN_ISSUES): "Cypher ignores a relationship's `*` length and `shortestPath()` / `allShortestPaths()`; it runs one
 hop with no error". A3 fixes it by the refusals below, before it adds the one supported form.
 
@@ -166,7 +166,7 @@ last one:
     caps the result at one row;
   - `RelationPatternRangeAsgStrategy` with `Range(k, k)`: the end filter stays on the last node only.
 
-## Decisions for the user
+## Decisions (agreed 2026-12-07: all recommended)
 
 1. **Approach: the ladder (recommended, A3 about $18)** or the BFS executor ($24–36; also the start of F2.2).
 2. **Several matching ends: one path in total (recommended)**, or one shortest path per (a, b) pair as in Cypher
