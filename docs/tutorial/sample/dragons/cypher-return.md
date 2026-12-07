@@ -143,6 +143,45 @@ MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g.name, sear
 
 See [search inside graph queries](https://yang-db.github.io/yang-db/examples/search-tutorial/index.html).
 
+## The shortest path between two nodes
+
+`shortestPath()` returns one shortest path between two anchored nodes (F2.1):
+
+```cypher
+MATCH p = shortestPath((a:Person)-[:Know*..4]-(b:Person)) WHERE a.name = 'Braden Heaney' AND b.name = 'Evert Weber' RETURN p
+```
+
+The answer is one row, or no rows when there is no path within n hops. The row holds the path's nodes and
+relationships, so its length is the number of relationships in it. `RETURN p` and `RETURN *` both return the whole
+path; `RETURN a.name, b.name` returns only the listed items. When the end filters match several nodes, the query
+returns one shortest path over all the (a, b) pairs, not one per pair. The engine tries 1 hop, then 2, and so on up
+to n, and stops at the first length that has a path.
+
+The rules:
+- one `MATCH` whose only pattern is the `shortestPath(...)`, with `WHERE` and `RETURN`;
+- the length is `*..n` or `*1..n`, with n no higher than the engine maximum: `query.shortestPath.maxHops`, default
+  4, allowed 1 to 6;
+- both ends have the same label, each has at least one filter (in `WHERE` or inline, `{name: '...'}`), and they are
+  different variables;
+- exactly one relationship type, joining that label to itself (`Know` between people, `Fire` or `Freeze` between
+  dragons), with no relationship variable and no relationship properties;
+- `->`, `<-` and `-` all work, and every hop follows the direction you write.
+
+Refused, each with an explicit message:
+- `*` anywhere outside `shortestPath(...)`, such as `-[:Know*1..3]->`: general variable-length paths are planned
+  (F2.2);
+- `allShortestPaths(...)`;
+- an unbounded length (`*`, `*2..`), a lower bound other than 1, or an n over the maximum;
+- a `shortestPath` with other patterns beside it, and `length(p)`, `nodes(p)`, or `p` returned next to other items;
+- **the count cursor** (`cursorType=count`): it would count every path of the shortest length between the matching
+  ends, not the one shortest path the query returns. Use the paths or csv cursor instead: they return the single
+  shortest path (one row, or none when there is no path within n). A count of 1 or 0 for `shortestPath()` may come
+  in a later release. The projection cursor is refused too.
+
+```cypher
+MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person)) WHERE a.name = 'Braden Heaney' AND b.name = 'Evert Weber' RETURN *
+```
+
 ## What each cursor returns
 
 For `MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN p, d.name`:

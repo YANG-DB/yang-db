@@ -33,6 +33,7 @@ import com.yangdb.fuse.dispatcher.validation.QueryValidator;
 import com.yangdb.fuse.model.asgQuery.AsgCompositeQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
+import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
@@ -50,7 +51,10 @@ import com.yangdb.fuse.model.results.AssignmentUtils;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.transport.*;
 import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.*;
+import com.yangdb.fuse.model.transport.cursor.CountCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 import com.yangdb.fuse.model.validation.ValidationResult;
 import javaslang.collection.Stream;
@@ -444,6 +448,11 @@ public abstract class QueryDriverBase implements QueryDriver {
         try {
             QueryInfo<String> queryInfo = new QueryInfo<>(request.getQuery(), request.getName(), request.getType(), request.getOntology());
             AsgQuery asgQuery = transform(queryInfo);
+            // F2.1: a shortestPath query runs as its first rung (fixed length k) that returns a row, capped at one row
+            final boolean shortestPath = asgQuery.getShortestPath() != null;
+            if (shortestPath) {
+                asgQuery = AsgShortestPath.rung(transform(queryInfo), shortestPathLength(request, metadata, queryInfo, asgQuery));
+            }
             asgQuery.setName(metadata.getName());
             asgQuery.setOnt(request.getOntology());
             //rewrite query
@@ -476,6 +485,7 @@ public abstract class QueryDriverBase implements QueryDriver {
                     , build
                     , asgQuery
                     , metadata)
+                    .withMaxRows(shortestPath ? 1 : -1)
                     .withInnerQueryResources(innerQuery));
 
             return Optional.of(new QueryResourceInfo(
@@ -489,6 +499,70 @@ public abstract class QueryDriverBase implements QueryDriver {
         } catch (Exception err) {
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(),err)));
+        }
+    }
+
+    /** F2.1: why the count cursor is refused with shortestPath() in 0.15.0, and what to use instead */
+    public static final String COUNT_WITH_SHORTEST_PATH = "the count cursor is not supported with shortestPath(): "
+            + "it would count every path of the shortest length between the matching ends, not the one shortest path "
+            + "the query returns. Use the paths or csv cursor instead: they return the single shortest path (one row, "
+            + "or none when there is no path within n). A count of 1 or 0 for shortestPath() may come in a later release.";
+
+    /**
+     * F2.1, the ladder (docs/revival/F2_PATHS.md section 2): runs the rungs k = 1..n-1 of a shortestPath query, each
+     * the fixed chain of k hops, with a page of one row, and returns the first k that has a row. When none has, rung n
+     * is the answer whether or not it has rows, so it is not run here.
+     */
+    protected int shortestPathLength(CreateJsonQueryRequest request, QueryMetadata metadata, QueryInfo<String> queryInfo,
+                                     AsgQuery marked) {
+        final CreateCursorRequest cursorRequest = request.getCreateCursorRequest();
+        if (cursorRequest instanceof CountCursorRequest) {
+            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError("Unsupported Cypher pattern",
+                    COUNT_WITH_SHORTEST_PATH));
+        }
+        if (cursorRequest instanceof ProjectionCursorRequest) {
+            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError("Unsupported Cypher pattern",
+                    "the " + cursorRequest.getCursorType() + " cursor is not supported with shortestPath()"));
+        }
+        final int maxHops = marked.getShortestPath().getMaxHops();
+        for (int k = 1; k < maxHops; k++) {
+            if (shortestPathRungHasRow(request, metadata, queryInfo, k)) return k;
+        }
+        return maxHops;
+    }
+
+    private boolean shortestPathRungHasRow(CreateJsonQueryRequest request, QueryMetadata metadata, QueryInfo<String> queryInfo, int k) {
+        final String probeId = metadata.getId() + "_shortestPath_" + k;
+        try {
+            AsgQuery rung = AsgShortestPath.rung(transform(queryInfo), k);
+            rung.setName(metadata.getName());
+            rung.setOnt(request.getOntology());
+            rung = rewrite(rung);
+            final ValidationResult validationResult = validateAsgQuery(rung);
+            if (!validationResult.valid()) {
+                throw new IllegalArgumentException(validationResult.getValidator() + ":"
+                        + Arrays.toString(Stream.ofAll(validationResult.errors()).toJavaArray(String.class)));
+            }
+            final QueryMetadata probe = new QueryMetadata(metadata.getType(), metadata.getStorageType(), probeId,
+                    metadata.getName(), metadata.isSearchPlan(), System.currentTimeMillis(), metadata.getTtl());
+            final Query build = Query.Builder.instance().withOnt(rung.getOnt()).withName(queryInfo.getQueryName()).build();
+            this.resourceStore.addQueryResource(createResource(new CreateQueryRequest(probeId, request.getName(), build,
+                    request.getPlanTraceOptions(), new CreatePathsCursorRequest()), build, rung, probe));
+            final Optional<CursorResourceInfo> cursor = this.cursorDriver.create(probeId, new CreatePathsCursorRequest());
+            if (!cursor.isPresent() || cursor.get().getError() != null) {
+                throw new IllegalStateException(cursor.isPresent() ? cursor.get().getError().getErrorDescription() : "no cursor");
+            }
+            final Optional<PageResourceInfo> page = this.pageDriver.create(probeId, cursor.get().getResourceId(), 1);
+            if (!page.isPresent()) throw new IllegalStateException("no page");
+            return page.get().getActualPageSize() > 0;
+        } catch (FuseError.FuseErrorException e) {
+            throw new FuseError.FuseErrorException(e.getError().getErrorCode(), new FuseError(e.getError().getErrorCode(),
+                    "shortestPath() length " + k + ": " + e.getError().getErrorDescription()));
+        } catch (RuntimeException e) {
+            throw new FuseError.FuseErrorException("shortestPath", new FuseError("shortestPath",
+                    "shortestPath() length " + k + ": " + e.getMessage()));
+        } finally {
+            delete(probeId);
         }
     }
 
