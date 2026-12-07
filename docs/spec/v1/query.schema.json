@@ -244,13 +244,13 @@
     },
 
     "RelUntyped": {
-      "description": "One relation of any type in vTypes and of no type in nvTypes. vTypes must list at least one type: with none (meaning 'any relation') the engine drops the relation (KNOWN_ISSUES Q19).",
+      "description": "One relation of any type in vTypes and of no type in nvTypes. An empty or missing vTypes (or [\"_all\"]) means any relation type the side-A entity allows (KNOWN_ISSUES Q19, fixed in 0.15).",
       "type": "object",
       "properties": {
         "type": { "const": "RelUntyped" },
         "eNum": { "$ref": "#/$defs/eNum" },
         "eTag": { "$ref": "#/$defs/tag" },
-        "vTypes": { "$ref": "#/$defs/typeSet", "minItems": 1 },
+        "vTypes": { "$ref": "#/$defs/typeSet" },
         "nvTypes": { "$ref": "#/$defs/typeSet" },
         "dir": { "$ref": "#/$defs/direction" },
         "wrapper": { "type": "string", "description": "Optional tag for the relation in results." },
@@ -260,7 +260,7 @@
         "parentTyped": { "$ref": "#/$defs/readOnlyParentTypes" },
         "parentType": { "$ref": "#/$defs/readOnlyParentTypes" }
       },
-      "required": ["type", "eNum", "vTypes", "dir"],
+      "required": ["type", "eNum", "dir"],
       "additionalProperties": false
     },
 

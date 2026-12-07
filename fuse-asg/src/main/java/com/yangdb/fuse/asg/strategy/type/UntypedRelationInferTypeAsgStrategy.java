@@ -72,7 +72,9 @@ public class UntypedRelationInferTypeAsgStrategy implements AsgStrategy {
     }
 
     public void replaceImplicitUntypes(AsgStrategyContext context, AsgEBase<RelUntyped> relation) {
-        if (relation.geteBase().getvTypes().contains(_ALL)) {
+        //an empty vTypes means "any relation" - same as "_all" (KNOWN_ISSUES Q19); without this the relation was dropped
+        if (relation.geteBase().getvTypes() == null || relation.geteBase().getvTypes().isEmpty()
+                || relation.geteBase().getvTypes().contains(_ALL)) {
             //replace the "_all" statement with each existing type - according to allowed types as they are present in the ancestor type element
             Optional<AsgEBase<EEntityBase>> sideA = AsgQueryUtil.ancestor(relation, EEntityBase.class);
             if (sideA.get().geteBase() instanceof ETyped) {
