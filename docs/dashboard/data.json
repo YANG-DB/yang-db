@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T17:40:28Z",
+ "generated_at": "2026-12-07T18:04:16Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -45,6 +45,30 @@
       "claude-opus-5-5": 5.08
      },
      "active_min": 73
+    }
+   },
+   {
+    "id": "F36",
+    "title": "Cypher coverage and compatibility table",
+    "done": 1,
+    "total": 4,
+    "pending": [
+     "F36.2 Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK feature files (Gherkin, read-only s\u2026",
+     "F36.3 Generate the page docs/cypher-compatibility.html from the yml and the TCK result, with the overall percentage and a per-clause table;\u2026",
+     "F36.4 Use it to drive the backlog: every refused / wrong row that users are likely to hit becomes a Q-number or an F-item, ordered by TCK s\u2026"
+    ],
+    "in_next_release": false,
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": null,
+    "actual": {
+     "cost": 0.22,
+     "by_model": {
+      "claude-opus-5-5": 0.12,
+      "claude-sonnet-5-5": 0.09,
+      "claude-haiku-5-5": 0.01
+     },
+     "active_min": 1
     }
    },
    {
@@ -171,12 +195,12 @@
    {
     "id": "F36.1",
     "found": true,
-    "title": "Inventory: list every clause, expression, operator, function and pattern form of openCypher 9 (MATCH, OPTIONAL MATCH, WHERE, RETURN, WITH, \u2026",
-    "done": 0,
+    "title": "Inventory (done 2026-12-07: 55 rows in docs/spec/cypher-coverage.yml, evidence checked in CI by .github/scripts/cypher_coverage.py; rows wi\u2026",
+    "done": 1,
     "total": 1,
     "pending": [],
-    "model": "sonnet",
-    "model_why": "named in the item",
+    "model": "opus",
+    "model_why": "design / planner / executors",
     "estimate": {
      "units": 2,
      "usd": 11.0,
@@ -233,7 +257,7 @@
     }
    }
   ],
-  "done": 0,
+  "done": 1,
   "total": 6
  },
  "releases": [
@@ -2373,6 +2397,66 @@
  "agents": {
   "traces": [
    {
+    "agent": "weekplan-lane-a",
+    "task": "A1 F2.1 shortestPath() design note",
+    "model": "opus",
+    "status": "working",
+    "blocker": "",
+    "step": "spike: translator test for [*1..3]/shortestPath; reading run path",
+    "next": "",
+    "branch": "docs/f2-design",
+    "pr": "",
+    "est_cost_usd": 6.0,
+    "cost_so_far_usd": 11.54,
+    "started_at": "2026-12-07T18:01:53Z",
+    "reported_at": "2026-12-07T18:03:43Z",
+    "view": "working",
+    "note": "",
+    "age_min": 0.6,
+    "collapsed": false,
+    "as_of": "2026-12-07T18:03:43Z"
+   },
+   {
+    "agent": "weekplan-lane-b",
+    "task": "B1 F37.1 test rule, B2 diff coverage",
+    "model": "sonnet",
+    "status": "working",
+    "blocker": "",
+    "step": "B1 PR open; starting B2",
+    "next": "",
+    "branch": "docs/f37-1-test-rule",
+    "pr": "",
+    "est_cost_usd": 10.0,
+    "cost_so_far_usd": 10.78,
+    "started_at": "2026-12-07T18:02:09Z",
+    "reported_at": "2026-12-07T18:02:09Z",
+    "view": "working",
+    "note": "",
+    "age_min": 2.2,
+    "collapsed": false,
+    "as_of": "2026-12-07T18:02:09Z"
+   },
+   {
+    "agent": "weekplan-c1-f36-1",
+    "task": "C1 F36.1 Cypher coverage inventory yml + check",
+    "model": "sonnet",
+    "status": "working",
+    "blocker": "",
+    "step": "estimate: 2u, ~$5; reading plan",
+    "next": "",
+    "branch": "docs/f36-1-cypher-coverage",
+    "pr": "",
+    "est_cost_usd": 5.0,
+    "cost_so_far_usd": 10.6,
+    "started_at": "2026-12-07T18:01:48Z",
+    "reported_at": "2026-12-07T18:01:48Z",
+    "view": "working",
+    "note": "",
+    "age_min": 2.5,
+    "collapsed": false,
+    "as_of": "2026-12-07T18:01:48Z"
+   },
+   {
     "agent": "planfix",
     "task": "Rework WEEK_PLAN with AQ decisions",
     "model": "sonnet",
@@ -2388,8 +2472,8 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 49.3,
-    "collapsed": false,
+    "age_min": 73.1,
+    "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
    {
@@ -2408,7 +2492,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 72.0,
+    "age_min": 95.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2428,7 +2512,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 895.9,
+    "age_min": 919.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2448,7 +2532,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 907.2,
+    "age_min": 931.0,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2468,7 +2552,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1202.5,
+    "age_min": 1226.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2488,7 +2572,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1217.9,
+    "age_min": 1241.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2508,12 +2592,90 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1224.2,
+    "age_min": 1248.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a8de5eb1a2361d812",
+    "kind": "worktree",
+    "task": "Lane C: F36.1 Cypher coverage inventory",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.33,
+    "active_min": 3,
+    "first": "2026-12-07T18:01:31Z",
+    "last": "2026-12-07T18:04:16Z",
+    "last_write_min": 0.0,
+    "branch": "ci/f37-2-diff-coverage",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6e2f899db36a193f",
+    "kind": "worktree",
+    "task": "Lane A: F2.1 and F3 design notes",
+    "model": "claude-opus-5-5",
+    "cost": 0.96,
+    "active_min": 3,
+    "first": "2026-12-07T18:01:31Z",
+    "last": "2026-12-07T18:04:16Z",
+    "last_write_min": 0.0,
+    "branch": "ci/f37-2-diff-coverage",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a76777f514af74720",
+    "kind": "worktree",
+    "task": "Lane B: F37.1 rule, F37.2 gate",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.37,
+    "active_min": 3,
+    "first": "2026-12-07T18:01:31Z",
+    "last": "2026-12-07T18:04:09Z",
+    "last_write_min": 0.1,
+    "branch": "ci/f37-2-diff-coverage",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.87,
+    "active_min": 22,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-07T18:03:52Z",
+    "last_write_min": 0.4,
+    "branch": "main",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1bd0fd744d7702eb",
+    "kind": "subagent",
+    "task": "Inventory Cypher translator",
+    "model": "claude-haiku-5-5",
+    "cost": 0.02,
+    "active_min": 1,
+    "first": "2026-12-07T18:01:57Z",
+    "last": "2026-12-07T18:02:58Z",
+    "last_write_min": 1.3,
+    "branch": "ci/f37-2-diff-coverage",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-af02b5653332ca0e3",
+    "kind": "subagent",
+    "task": "Find Cypher rel-pattern code",
+    "model": "claude-haiku-5-5",
+    "cost": 0.01,
+    "active_min": 0,
+    "first": "2026-12-07T18:02:08Z",
+    "last": "2026-12-07T18:02:34Z",
+    "last_write_min": 1.7,
+    "branch": "ci/f37-2-diff-coverage",
+    "writing": true
+   },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aae901ae3f54b8350",
     "kind": "subagent",
@@ -2523,7 +2685,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 46.2,
+    "last_write_min": 70.0,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2536,7 +2698,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 48.8,
+    "last_write_min": 72.6,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2549,7 +2711,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 49.0,
+    "last_write_min": 72.8,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2558,49 +2720,6 @@
  "next": {
   "agents": [],
   "unassigned": [
-   {
-    "id": "F2.1",
-    "found": true,
-    "title": "shortestPath()",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "F3",
-    "found": true,
-    "title": "Query profiling",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 2,
-     "usd": 11.0,
-     "rate": 5.5,
-     "size": "small\u2013medium"
-    }
-   },
-   {
-    "id": "F36.1",
-    "found": true,
-    "title": "Inventory: list every clause, expression, operator, function and pattern form of openCypher 9 (MATCH, OPTIONAL MATCH, WHERE, RETURN, WITH, \u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 2,
-     "usd": 11.0,
-     "rate": 5.5,
-     "size": "small\u2013medium"
-    }
-   },
    {
     "id": "F36.2",
     "found": true,
@@ -2615,22 +2734,6 @@
      "usd": 11.0,
      "rate": 5.5,
      "size": "small\u2013medium"
-    }
-   },
-   {
-    "id": "F37.1",
-    "found": true,
-    "title": "Rule: every PR adds or updates tests for each use case it touches, including existing code it changes; when that code has no coverage, writ\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 1,
-     "usd": 5.5,
-     "rate": 5.5,
-     "size": "small"
     }
    },
    {
@@ -2652,7 +2755,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T17:40:28Z",
+ "snapshot_at": "2026-12-07T18:04:16Z",
  "merged_prs": [
   1,
   89,
@@ -2789,6 +2892,7 @@
   294,
   295,
   296,
+  297,
   298
  ]
 }
