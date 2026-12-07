@@ -980,7 +980,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       only implied by unit tests, e2e cases and scattered notes in PROJECT.md. Publish one page that says, per
       openCypher feature, whether YANG-DB runs it, refuses it with an error, or silently differs, with a percentage
       for the whole language, checked in CI so it can't go stale.
-      - [ ] F36.1 Inventory: list every clause, expression, operator, function and pattern form of openCypher 9
+      - [x] F36.1 Inventory (done 2026-12-07: 55 rows in `docs/spec/cypher-coverage.yml`, evidence checked in CI by `.github/scripts/cypher_coverage.py`; rows with `none` evidence are unverified): list every clause, expression, operator, function and pattern form of openCypher 9
             (`MATCH`, `OPTIONAL MATCH`, `WHERE`, `RETURN`, `WITH`, `UNWIND`, `ORDER BY` / `SKIP` / `LIMIT`, `UNION`,
             variable-length paths, aggregates, list / map / string / math functions, `CASE`, parameters, write
             clauses) as rows in `docs/spec/cypher-coverage.yml`, each with status `supported` / `partial` /
