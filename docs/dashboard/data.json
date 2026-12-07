@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T23:32:51Z",
+ "generated_at": "2026-12-07T23:39:21Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -67,6 +67,29 @@
       "claude-opus-5-5": 5.08
      },
      "active_min": 73
+    }
+   },
+   {
+    "id": "F35",
+    "title": "Queries, cursors and pages that survive a restart",
+    "done": 1,
+    "total": 5,
+    "pending": [
+     "F35.2 Finished pages written and read back by any engine task, with F22.3's expiry (small\u2013medium)",
+     "F35.3 A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and skip the rows already returned; an\u2026",
+     "F35.4 The AWS blueprint without sticky sessions; AWS guide and docs (small)",
+     "F35.5 Checkpoints per hop, with F31's stage indices (with F31)"
+    ],
+    "in_next_release": false,
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": null,
+    "actual": {
+     "cost": 0.34,
+     "by_model": {
+      "claude-sonnet-5-5": 0.34
+     },
+     "active_min": 1
     }
    },
    {
@@ -2459,7 +2482,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 62.7,
+    "age_min": 69.3,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -2479,7 +2502,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 262.1,
+    "age_min": 268.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -2499,7 +2522,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 263.5,
+    "age_min": 270.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -2519,7 +2542,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 322.5,
+    "age_min": 329.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2539,7 +2562,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 327.8,
+    "age_min": 334.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -2559,7 +2582,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 328.3,
+    "age_min": 334.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -2579,7 +2602,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 401.7,
+    "age_min": 408.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2599,7 +2622,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 424.3,
+    "age_min": 430.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2619,7 +2642,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1248.2,
+    "age_min": 1254.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2639,7 +2662,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 1259.6,
+    "age_min": 1266.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2659,7 +2682,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1554.9,
+    "age_min": 1561.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2679,7 +2702,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1570.2,
+    "age_min": 1576.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2699,7 +2722,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1576.5,
+    "age_min": 1583.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -2710,10 +2733,10 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 4.31,
-    "active_min": 172,
+    "cost": 4.4,
+    "active_min": 178,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-07T23:32:51Z",
+    "last": "2026-12-07T23:39:21Z",
     "last_write_min": 0.0,
     "branch": "fix/q19-reluntyped",
     "writing": true
@@ -2727,7 +2750,7 @@
     "active_min": 34,
     "first": "2026-12-07T22:22:29Z",
     "last": "2026-12-07T23:17:49Z",
-    "last_write_min": 15.0,
+    "last_write_min": 21.5,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2740,7 +2763,7 @@
     "active_min": 40,
     "first": "2026-12-07T22:22:30Z",
     "last": "2026-12-07T23:02:35Z",
-    "last_write_min": 30.3,
+    "last_write_min": 36.8,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2753,7 +2776,7 @@
     "active_min": 13,
     "first": "2026-12-07T22:39:09Z",
     "last": "2026-12-07T22:52:14Z",
-    "last_write_min": 40.6,
+    "last_write_min": 47.1,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2766,7 +2789,7 @@
     "active_min": 32,
     "first": "2026-12-07T19:03:57Z",
     "last": "2026-12-07T22:30:41Z",
-    "last_write_min": 62.2,
+    "last_write_min": 68.7,
     "branch": "docs/close-q38",
     "writing": false
    },
@@ -2779,7 +2802,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 398.6,
+    "last_write_min": 405.1,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2792,7 +2815,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 401.2,
+    "last_write_min": 407.7,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2805,7 +2828,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 401.3,
+    "last_write_min": 407.9,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2816,7 +2839,7 @@
   "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T23:32:51Z",
+ "snapshot_at": "2026-12-07T23:39:21Z",
  "merged_prs": [
   1,
   89,
@@ -2964,6 +2987,7 @@
   305,
   306,
   307,
+  308,
   309,
   311
  ]

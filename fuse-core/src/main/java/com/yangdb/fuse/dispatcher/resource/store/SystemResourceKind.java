@@ -24,6 +24,7 @@ import org.opensearch.index.query.QueryBuilder;
 import org.opensearch.index.query.QueryBuilders;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -51,6 +52,16 @@ public final class SystemResourceKind {
      * a node status report (index {@code fuse_node_info})
      */
     public static final String NODE = "node";
+    /**
+     * a cursor definition: its request and state (index {@code fuse_system}, F35.1)
+     */
+    public static final String CURSOR = "cursor";
+    /**
+     * version of the {@code fuse_system} mapping, kept in the index mapping's {@code _meta}:
+     * 1 = kind only (0.14), 2 = adds the query, cursor and plan fields of F35.1
+     */
+    public static final int MAPPING_VERSION = 2;
+    public static final String MAPPING_VERSION_FIELD = "fuse_system_mapping_version";
 
     private SystemResourceKind() {
     }
@@ -75,10 +86,36 @@ public final class SystemResourceKind {
     }
 
     /**
-     * untyped mapping for a newly created system index: the kind is an exact-match keyword
+     * true only when the document carries exactly this kind (legacy documents without a kind do not match); used for
+     * the kinds that never existed before 0.16 (cursors)
+     */
+    public static boolean isExactly(Map<String, Object> source, String kind) {
+        return source != null && source.get(FIELD) != null && kind.equals(source.get(FIELD).toString());
+    }
+
+    /**
+     * mapping for a newly created system index (version {@link #MAPPING_VERSION}): the kind and the ids are exact-match
+     * keywords; the large JSON strings (request, query, asg, plan) are kept in the source only, not indexed
      */
     public static Map<String, Object> mapping() {
-        return Collections.singletonMap("properties",
-                Collections.singletonMap(FIELD, Collections.singletonMap("type", "keyword")));
+        Map<String, Object> properties = new LinkedHashMap<>();
+        for (String field : new String[]{FIELD, "queryId", "cursorId", "state", "storageType"})
+            properties.put(field, keyword(true));
+        for (String field : new String[]{"request", "query", "asg", "plan"})
+            properties.put(field, keyword(false));
+        Map<String, Object> mapping = new LinkedHashMap<>();
+        mapping.put("_meta", Collections.singletonMap(MAPPING_VERSION_FIELD, MAPPING_VERSION));
+        mapping.put("properties", properties);
+        return mapping;
+    }
+
+    private static Map<String, Object> keyword(boolean indexed) {
+        Map<String, Object> field = new LinkedHashMap<>();
+        field.put("type", "keyword");
+        if (!indexed) {
+            field.put("index", false);
+            field.put("doc_values", false);
+        }
+        return field;
     }
 }

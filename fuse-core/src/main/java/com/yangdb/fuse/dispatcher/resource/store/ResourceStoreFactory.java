@@ -29,6 +29,9 @@ import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -38,7 +41,16 @@ import java.util.stream.Collectors;
 
 public class ResourceStoreFactory implements ResourceStore {
     public static final String injectionName = "ResourceStoreFactory.persistant";
+    /** setting: false keeps queries and cursors in memory only, as before F35 */
+    public static final String durableName = "fuse.resources.durable";
+    private static final Logger LOGGER = LoggerFactory.getLogger(ResourceStoreFactory.class);
     private Collection<ResourceStore> stores;
+    private boolean durable = true;
+
+    @Inject(optional = true)
+    public void setDurable(@Named(durableName) Boolean durable) {
+        this.durable = durable == null || durable;
+    }
 
     @Inject
     public ResourceStoreFactory(
@@ -51,12 +63,31 @@ public class ResourceStoreFactory implements ResourceStore {
 
     @Override
     public Collection<QueryResource> getQueryResources() {
-        return stores.stream().flatMap(store -> store.getQueryResources().stream()).collect(Collectors.toList());
+        return distinct(stores.stream().flatMap(store -> store.getQueryResources().stream()));
     }
 
     @Override
     public Collection<QueryResource> getQueryResources(Predicate<String> predicate) {
-        return stores.stream().flatMap(store -> store.getQueryResources(predicate).stream()).collect(Collectors.toList());
+        return distinct(stores.stream().flatMap(store -> store.getQueryResources(predicate).stream()));
+    }
+
+    /** a query kept both in memory and in the persistent store is listed once: the in-memory one (it has the cursors) */
+    private static Collection<QueryResource> distinct(java.util.stream.Stream<QueryResource> resources) {
+        final java.util.Map<String, QueryResource> byId = new java.util.LinkedHashMap<>();
+        resources.forEach(q -> byId.putIfAbsent(q.getQueryMetadata().getId(), q));
+        return new ArrayList<>(byId.values());
+    }
+
+    /** the persistent store, written best-effort: a failure is logged and never fails the request */
+    private void persist(String what, java.util.function.Predicate<ResourceStore> write) {
+        if (!durable) return;
+        final ResourceStore persistent = stores.stream().skip(1).findFirst().orElse(null);
+        if (persistent == null) return;
+        try {
+            write.test(persistent);
+        } catch (Exception e) {
+            LOGGER.warn("{} not saved to the system index: {}", what, e.toString());
+        }
     }
 
     @Override
@@ -85,29 +116,39 @@ public class ResourceStoreFactory implements ResourceStore {
 
     @Override
     public boolean addQueryResource(QueryResource queryResource) {
-        return stores.stream().filter(store -> store.test(queryResource.getQueryMetadata().getStorageType()))
-                .findFirst().orElse(stores.iterator().next())
-                .addQueryResource(queryResource);
+        //every query is kept in memory and saved, with its plan (F35.1); not durable: only _stored queries are saved, as before
+        if (!durable) {
+            return stores.stream().filter(store -> store.test(queryResource.getQueryMetadata().getStorageType()))
+                    .findFirst().orElse(stores.iterator().next())
+                    .addQueryResource(queryResource);
+        }
+        final boolean added = stores.iterator().next().addQueryResource(queryResource);
+        persist("query " + queryResource.getQueryMetadata().getId(), store -> store.addQueryResource(queryResource));
+        return added;
     }
 
     @Override
     public boolean deleteQueryResource(String queryId) {
         if (queryId == null) return false;
-        return stores.stream().filter(store -> store.deleteQueryResource(queryId)).findFirst().isPresent();
+        //every store, so a query saved in both is gone from both
+        return stores.stream().map(store -> store.deleteQueryResource(queryId)).reduce(false, Boolean::logicalOr);
     }
 
     @Override
     public boolean addCursorResource(String queryId, CursorResource cursorResource) {
         if (queryId == null) return false;
-        return stores.stream().filter(store -> store.getQueryResource(queryId).isPresent())
+        final boolean added = stores.stream().filter(store -> store.getQueryResource(queryId).isPresent())
                 .findFirst().orElse(stores.iterator().next())
                 .addCursorResource(queryId, cursorResource);
+        if (!stores.iterator().next().getQueryResource(queryId).isPresent()) return added;
+        persist("cursor " + queryId + "/" + cursorResource.getCursorId(), store -> store.addCursorResource(queryId, cursorResource));
+        return added;
     }
 
     @Override
     public boolean deleteCursorResource(String queryId, String cursorId) {
         if (queryId == null || cursorId == null) return false;
-        return stores.stream().filter(store -> store.deleteCursorResource(queryId, cursorId)).findFirst().isPresent();
+        return stores.stream().map(store -> store.deleteCursorResource(queryId, cursorId)).reduce(false, Boolean::logicalOr);
     }
 
     @Override

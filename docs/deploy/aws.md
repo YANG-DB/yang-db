@@ -71,6 +71,11 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
 - **read** on your indices: search, get, scroll, point in time, mappings;
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
+- since 0.16 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
+  the query's chosen plan is saved with it), for every query, not only `_stored` ones, and the index mapping is
+  versioned (`_meta.fuse_system_mapping_version`, now 2). They are written when a query or cursor is created, so the
+  role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
+  saving them; expired non-`_stored` query documents are not served but are removed only by the clean-up of F35.2;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it).

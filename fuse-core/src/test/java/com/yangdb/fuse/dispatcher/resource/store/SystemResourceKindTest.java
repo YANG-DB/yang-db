@@ -47,9 +47,35 @@ public class SystemResourceKindTest {
     @Test
     public void mappingIsUntypedKeyword() {
         Map<String, Object> mapping = SystemResourceKind.mapping();
-        Assert.assertEquals(Collections.singleton("properties"), mapping.keySet());
+        Assert.assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("properties", "_meta")), mapping.keySet());
         Map<?, ?> kind = (Map<?, ?>) ((Map<?, ?>) mapping.get("properties")).get(SystemResourceKind.FIELD);
         Assert.assertEquals("keyword", kind.get("type"));
+    }
+
+    @Test
+    public void mappingIsVersioned() {
+        Map<?, ?> meta = (Map<?, ?>) SystemResourceKind.mapping().get("_meta");
+        Assert.assertEquals(SystemResourceKind.MAPPING_VERSION, meta.get(SystemResourceKind.MAPPING_VERSION_FIELD));
+        Assert.assertEquals(2, SystemResourceKind.MAPPING_VERSION);
+    }
+
+    @Test
+    public void mappingKeepsLargeJsonOutOfTheIndex() {
+        Map<?, ?> properties = (Map<?, ?>) SystemResourceKind.mapping().get("properties");
+        for (String field : new String[]{"request", "query", "asg", "plan"}) {
+            Map<?, ?> f = (Map<?, ?>) properties.get(field);
+            Assert.assertEquals(false, f.get("index"));
+            Assert.assertEquals(false, f.get("doc_values"));
+        }
+        Assert.assertEquals("keyword", ((Map<?, ?>) properties.get("cursorId")).get("type"));
+    }
+
+    @Test
+    public void exactMatchRejectsLegacyDocumentWithoutKind() {
+        Assert.assertTrue(SystemResourceKind.isExactly(source(SystemResourceKind.CURSOR), SystemResourceKind.CURSOR));
+        Assert.assertFalse(SystemResourceKind.isExactly(source(SystemResourceKind.QUERY), SystemResourceKind.CURSOR));
+        Assert.assertFalse(SystemResourceKind.isExactly(Collections.singletonMap("name", "q1"), SystemResourceKind.CURSOR));
+        Assert.assertFalse(SystemResourceKind.isExactly(null, SystemResourceKind.CURSOR));
     }
 
     private static Map<String, Object> source(String kind) {
