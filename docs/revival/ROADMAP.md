@@ -980,7 +980,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       only implied by unit tests, e2e cases and scattered notes in PROJECT.md. Publish one page that says, per
       openCypher feature, whether YANG-DB runs it, refuses it with an error, or silently differs, with a percentage
       for the whole language, checked in CI so it can't go stale.
-      - [ ] F36.1 Inventory: list every clause, expression, operator, function and pattern form of openCypher 9
+      - [x] F36.1 Inventory (done 2026-12-07: 55 rows in `docs/spec/cypher-coverage.yml`, evidence checked in CI by `.github/scripts/cypher_coverage.py`; rows with `none` evidence are unverified): list every clause, expression, operator, function and pattern form of openCypher 9
             (`MATCH`, `OPTIONAL MATCH`, `WHERE`, `RETURN`, `WITH`, `UNWIND`, `ORDER BY` / `SKIP` / `LIMIT`, `UNION`,
             variable-length paths, aggregates, list / map / string / math functions, `CASE`, parameters, write
             clauses) as rows in `docs/spec/cypher-coverage.yml`, each with status `supported` / `partial` /
@@ -1006,7 +1006,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       not a rule. CI runs the tests and publishes JaCoCo line coverage (55.8% on 2026-12-06), but nothing fails
       when a change is untested or coverage falls. Make it a gate: every use case an agent touches, new or existing,
       leaves the PR with tests and measured coverage.
-      - [ ] F37.1 Rule: every PR adds or updates tests for each use case it touches, **including existing code it
+      - [x] F37.1 Rule: every PR adds or updates tests for each use case it touches, **including existing code it
             changes**; when that code has no coverage, write characterization tests first, then change it. Put it in
             CLAUDE.md, the agent template (`docs/revival/agents/README.md`) and the estimate card (tests are part of
             the size); each agent's report states the coverage delta. *(small, Sonnet)*

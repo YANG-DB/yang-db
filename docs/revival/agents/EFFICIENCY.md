@@ -18,6 +18,7 @@ coordinator):
 Task:         <one line>
 Size:         <S | S–M | M | M–L | L>  = <units>   (scale in section 2)
 Plan:         <steps, and which model runs each one (section 3)>
+Tests:        <use cases touched (incl. existing code changed) and the tests covering them; counted in the size>
 Estimate:     ~$<cost>, ~<active hours>; range <low>–<high>
 Cheaper/faster: <the alternatives you see, with their saving, or "none">
 Questions:    <only those whose answer changes the plan>

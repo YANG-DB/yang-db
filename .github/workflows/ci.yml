@@ -88,6 +88,11 @@ jobs:
       - name: No doc links outside docs/
         run: python3 .github/scripts/doc_links.py
 
+      - name: Cypher coverage rows link to real tests
+        run: |
+          python3 .github/scripts/cypher_coverage.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
+
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test
 
