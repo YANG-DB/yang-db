@@ -412,6 +412,8 @@ Follow-ups (open):
       numbers from the dashboard snapshot, lessons and limits), linked from the home and compatibility pages
 - [x] How-we-build page, concise copy (2026-12-06): all text cut to short bullets; tests and measured line coverage called out
       as the CI/CD gate (no minimum enforced)
+- [x] How-we-build page, estimation explainer (2026-12-06): "How estimation works" section (units, estimate card, model cost,
+      ask-first rules, actual vs estimate, limits; complexity-aware inputs marked planned) with a size picker
 - [ ] Clear the Dependabot backlog (the OpenSearch bump itself is Phases 5–6)
 - [x] Groovy and test libraries out of the runtime (2026-12-02): the `-all` jar no longer carries Groovy 2.4
       (CVE-2020-17521), rest-assured, TinkerPop's test suite, JUnit or Mockito. `unipop-core` drops `gremlin-groovy`

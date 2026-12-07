@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T02:33:05Z",
+ "generated_at": "2026-12-07T02:44:36Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -2332,24 +2332,44 @@
  "agents": {
   "traces": [
    {
-    "agent": "concise",
-    "task": "Concise copy-edit of docs/how-we-build.html",
+    "agent": "estimation",
+    "task": "How estimation works section",
     "model": "sonnet",
     "status": "working",
     "blocker": "",
-    "step": "all text edited; verifying render",
+    "step": "section written, verifying",
     "next": "",
     "branch": "docs/how-we-build-concise",
     "pr": "",
-    "est_cost_usd": 3.0,
-    "cost_so_far_usd": 1.25,
-    "started_at": "2026-12-07T02:27:21Z",
-    "reported_at": "2026-12-07T02:31:43Z",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 2.25,
+    "started_at": "2026-12-07T02:42:56Z",
+    "reported_at": "2026-12-07T02:43:54Z",
     "view": "working",
     "note": "",
-    "age_min": 1.4,
+    "age_min": 0.7,
     "collapsed": false,
-    "as_of": "2026-12-07T02:31:43Z"
+    "as_of": "2026-12-07T02:43:54Z"
+   },
+   {
+    "agent": "concise",
+    "task": "Concise copy-edit of docs/how-we-build.html",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "PR open",
+    "next": "",
+    "branch": "docs/how-we-build-concise",
+    "pr": "",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 1.64,
+    "started_at": "2026-12-07T02:27:21Z",
+    "reported_at": "2026-12-07T02:33:19Z",
+    "view": "done",
+    "note": "",
+    "age_min": 11.3,
+    "collapsed": false,
+    "as_of": "2026-12-07T02:33:19Z"
    },
    {
     "agent": "howwebuild",
@@ -2367,7 +2387,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 295.1,
+    "age_min": 306.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2387,7 +2407,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 310.5,
+    "age_min": 322.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2407,7 +2427,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 316.8,
+    "age_min": 328.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -2484,7 +2504,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T02:33:05Z",
+ "snapshot_at": "2026-12-07T02:44:36Z",
  "merged_prs": [
   1,
   89,

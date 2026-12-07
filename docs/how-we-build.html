@@ -391,7 +391,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 </header>
 <div class="snav" id="snav">
   <nav class="wrap" aria-label="On this page">
-    <a href="#top">Loop</a><a href="#lifecycle">Lifecycle</a><a href="#roles">Roles</a><a href="#arch">Architecture</a><a href="#models">Models</a><a href="#cost">Cost</a><a href="#gates">Gates</a><a href="#humans">Humans</a><a href="#branches">Branches</a><a href="#release">Release</a><a href="#matrix">Matrix</a><a href="#live">Live numbers</a><a href="#lessons">Lessons</a><a href="#hygiene">Sessions</a><a href="#limits">Limits</a>
+    <a href="#top">Loop</a><a href="#lifecycle">Lifecycle</a><a href="#roles">Roles</a><a href="#arch">Architecture</a><a href="#models">Models</a><a href="#estimate">Estimation</a><a href="#cost">Cost</a><a href="#gates">Gates</a><a href="#humans">Humans</a><a href="#branches">Branches</a><a href="#release">Release</a><a href="#matrix">Matrix</a><a href="#live">Live numbers</a><a href="#lessons">Lessons</a><a href="#hygiene">Sessions</a><a href="#limits">Limits</a>
   </nav>
   <div class="prog" id="prog"></div>
 </div>
@@ -537,6 +537,55 @@ python3 .github/scripts/dashboard.py        <span class="cm"># live page on http
         <tr><td><b>Haiku 5.5</b></td><td class="mono">$0.10 / $0.50 / $0.01</td><td>searches, inventories, log scraping, CI and link checks, summaries</td></tr>
         <tr><td><b>Fable 5.2</b></td><td class="mono">$8 / $40 / $0.20</td><td>only after Opus fails a hard design; ask the user first</td></tr>
       </tbody></table></div>
+  </div>
+</section>
+
+<!-- ESTIMATION -->
+<section id="estimate" data-spy>
+  <div class="wrap reveal">
+    <div class="eyebrow">How estimation works</div>
+    <h2>Size the task, pick the model, price it, then check.</h2>
+    <ul class="bl lead"><li>Estimates are sizes, not quotes.</li><li>Open each card; pick a size below.</li><li>For your own numbers, use the <a href="#cost">calculator</a>.</li></ul>
+    <div class="card" style="margin-top:18px">
+      <h3>Pick a task size</h3>
+      <div class="seg" role="group" aria-label="Task size" id="esOpts"></div>
+      <div class="grid3" style="margin-top:14px" aria-live="polite">
+        <div><div class="k">Units</div><div class="big" id="esU" style="font-size:30px"></div></div>
+        <div><div class="k">Cost</div><div class="big" id="esC" style="font-size:30px"></div></div>
+        <div><div class="k">Active hours</div><div class="big" id="esH" style="font-size:30px"></div></div>
+      </div>
+      <div class="verdict" id="esV" style="margin-top:12px"></div>
+      <p class="small" style="margin-top:8px">Numbers: EFFICIENCY.md sections 1 and 2. Hours at 0.32 per unit.</p>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <details class="dd" open><summary>1. What a unit is</summary>
+        <ul class="bl small"><li>A unit is one roadmap size tag, priced from transcripts.</li><li>Small 1, small–medium 2, medium 3, medium–large 5, large 8.</li><li>Each release adds 2 units.</li><li>Known code: $5–6 per unit.</li><li>New territory: $10 per unit.</li><li>Example: 0.14 is 14 units, priced $94.</li><li>Example: 0.15 has F2, new territory: 12 units, $80.</li></ul>
+        <p class="small">Source: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/agents/EFFICIENCY.md">EFFICIENCY.md</a> section 2</p></details>
+      <details class="dd"><summary>2. The estimate card</summary>
+        <ul class="bl small"><li><b>Size:</b> S to L, with units.</li><li><b>Plan:</b> steps, and the model for each.</li><li><b>Estimate:</b> cost, active hours, low–high range.</li><li><b>Cheaper/faster:</b> alternatives and their saving.</li><li><b>Questions:</b> only those that change the plan.</li></ul>
+        <pre class="cmd"><code>Task:    Add an example page to the site
+Size:    S–M = 2 units
+Plan:    Sonnet writes page; Haiku checks links
+Estimate: ~$11, ~0.6 h; range $8–17
+Cheaper/faster: none
+Questions: none</code></pre>
+        <p class="small">Worked example; range is 0.75x to 1.5x.</p></details>
+      <details class="dd"><summary>3. Why the model drives cost</summary>
+        <ul class="bl small"><li><b>Opus:</b> design, debugging, anything that changes query answers.</li><li><b>Sonnet:</b> clear spec or existing pattern: docs, tests, release prep.</li><li><b>Haiku:</b> reading, searching, watching CI.</li><li><b>Fable:</b> only after asking the user.</li><li>Prices per million tokens: input / output / cache read.</li></ul>
+        <div id="esModels" style="margin:8px 0"></div>
+        <ul class="bl small"><li>Same token profile per unit, priced per model.</li><li>Cache reads dominate: each call re-reads the whole session.</li><li>On Opus: cache reads 59%, writes 25%, output 16%.</li><li>Shorter sessions and fewer tokens beat any discount.</li></ul>
+        <p class="small">Source: EFFICIENCY.md section 3; <a href="https://github.com/YANG-DB/yang-db/blob/main/.github/scripts/agent_cost.py">agent_cost.py</a> PRICES</p></details>
+      <details class="dd"><summary>4. When to ask first</summary>
+        <ul class="bl small"><li>An alternative saves about <b>25% or more</b>.</li><li>Independent parts could run in parallel.</li><li>The task is <b>L</b> or new territory.</li><li>A wrong guess means redoing work.</li></ul>
+        <p class="small">Otherwise: state the estimate and start. One question round, recommendation first.</p></details>
+      <details class="dd"><summary>5. Closing the loop</summary>
+        <ul class="bl small"><li>After the work, run agent_cost.py for the task window.</li><li>Report actual next to estimate, in the PR.</li><li>0.14.0 planned: <b>$94</b>, about 4.5 hours.</li><li>0.14.0 measured: <b>$62.41</b>, 5.6 hours, window rough.</li><li>The window also holds the dashboard and F36 work.</li><li>Dashboard trends: cost, tokens, cost per PR, per hour, per release.</li><li>After each release, EFFICIENCY.md is recalibrated.</li></ul>
+        <pre class="cmd"><code>python3 .github/scripts/agent_cost.py --since 2026-12-06 --total</code><button class="copy" type="button">Copy</button></pre>
+        <p class="small"><a href="#live">See the live numbers</a></p></details>
+      <details class="dd"><summary>6. Known limits</summary>
+        <ul class="bl small"><li>Estimates are sizes, not quotes.</li><li>Subagent cost attribution is approximate.</li><li>Review time and cluster time are not counted.</li><li><b>Planned (F37.6):</b> estimate card lists complexity of touched methods.</li><li><b>Planned:</b> a method above about 15 raises units, moves to Opus.</li><li><b>Planned:</b> risk-weighted diff coverage for complex changed methods.</li></ul>
+        <p class="small">Planned items are not built yet. More: <a href="#limits">honest limits</a>.</p></details>
+    </div>
   </div>
 </section>
 
@@ -1431,6 +1480,33 @@ var lsSel = mkPipe($("lsPipe"), $("lsPanel"), LESSONS, function(l){ return '<spa
   p.insertAdjacentHTML("beforeend", '<p class="small">Source: '+src(l.f)+'</p>'); p.appendChild(cmdBlock(l.c));
 });
 
+/* ============ ESTIMATION ============ */
+(function(){
+  var SZ = [
+   {n:"S", u:[1,2], r:[5,6], v:"Not L or new: state the estimate and start. Ask only if a cheaper option saves about 25%, parts run in parallel, or a wrong guess means rework."},
+   {n:"M", u:[3,5], r:[5,6], v:"Not L or new: state the estimate and start. Ask if a cheaper option saves about 25%, or parts could run in parallel."},
+   {n:"L", u:[8,8], r:[5,6], v:"Ask first: L tasks need one question round, recommendation first."},
+   {n:"New territory", u:[3,8], r:[10,10], v:"Ask first: new territory costs like the first revival week."}
+  ];
+  var bar = $("esOpts");
+  function show(i){
+    var z = SZ[i]; Array.prototype.forEach.call(bar.children,function(b,k){ b.setAttribute("aria-pressed", k===i); });
+    var u = z.u[0]===z.u[1] ? ""+z.u[0] : z.u[0]+"–"+z.u[1], lo = z.u[0]*z.r[0], hi = z.u[1]*z.r[1];
+    $("esU").textContent = u; $("esC").textContent = (lo===hi?"~$"+lo:"$"+lo+"–"+hi);
+    $("esH").textContent = (z.u[0]*0.32).toFixed(1).replace(/\.0$/,"")+(z.u[0]===z.u[1]?"":"–"+(z.u[1]*0.32).toFixed(1));
+    $("esV").textContent = z.v; $("esV").className = "verdict "+(i>=2?"ask":"go");
+  }
+  SZ.forEach(function(z,i){ var b = el("button","opt",esc(z.n+(z.n.length<3?" ("+(z.u[0]===z.u[1]?z.u[0]:z.u[0]+"–"+z.u[1])+" units)":""))); b.type="button"; b.setAttribute("aria-pressed","false"); b.addEventListener("click",function(){ show(i); }); bar.appendChild(b); });
+  show(0);
+  /* one unit's token profile (EFFICIENCY.md) at agent_cost.py list prices: in/out/read/cache-write */
+  var P = [["Opus 5.5",0.20,5,20,"--person"],["Sonnet 5.5",0.10,2.5,10,"--kingdom"],["Haiku 5.5",0.01,0.125,0.5,"--horse"],["Fable 5.2",0.20,10,40,"--dragon"]];
+  var vals = P.map(function(m){ return [m[0], 19*m[1], 0.32*m[2], 0.05*m[3]]; }), mx = Math.max.apply(null, vals.map(function(v){return v[1]+v[2]+v[3];}));
+  var cc = ["--person","--guild","--dragon"], h = '<div class="k" style="margin-bottom:8px">One average unit, USD, illustrative</div>';
+  vals.forEach(function(v){ var t = v[1]+v[2]+v[3];
+    h += '<div style="display:grid;grid-template-columns:84px 1fr 52px;gap:8px;align-items:center;font-size:13px;margin:6px 0"><span>'+esc(v[0])+'</span><span class="stack" style="margin:0;width:'+Math.max(t/mx*100,1.5)+'%">'+[1,2,3].map(function(i){ return '<i style="width:'+(v[i]/t*100)+'%;background:var('+cc[i-1]+')"></i>'; }).join("")+'</span><b>$'+t.toFixed(2)+'</b></div>'; });
+  h += '<div class="lg" style="margin-top:6px"><span><b style="background:var(--person)"></b>cache read</span><span><b style="background:var(--guild)"></b>cache write</span><span><b style="background:var(--dragon)"></b>output</span></div>';
+  $("esModels").innerHTML = h;
+})();
 /* ============ LIMITS ============ */
 function limitsRender(){
   var att = null;
