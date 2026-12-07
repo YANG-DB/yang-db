@@ -34,6 +34,8 @@ session, machine or agent restart. [STATUS.md](../STATUS.md) is the one-page ove
   after each major step and at least every 5 minutes of work, on every status change, when blocked (with the
   blocker), and a final `--status done --pr <URL>`. The command is in [COORDINATOR.md](COORDINATOR.md) §4,
   "Reporting block".
+- **Tests for every use case you touch**, including existing code you change: no coverage yet means write
+  characterization tests first, then change it. Your final report states the coverage delta.
 - **Update your file at every milestone**: root cause found, test written, commit, blocker, before a long-running
   command, and before you report.
 - **Stream agents:** edit `docs/revival/agents/stream-<X>.md` **inside your own worktree**. The sandbox blocks

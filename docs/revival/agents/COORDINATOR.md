@@ -83,7 +83,8 @@ Rules:
 - Never push. Never run `mvn install`. Never use the default ports 9200/9300 while Docker is up.
 - Keep docs/revival/agents/stream-<X>.md IN YOUR WORKTREE updated at every milestone and before long-running
   commands (format in agents/README.md). Leave it uncommitted.
-- Final report under 350 words: commits, root cause per issue, tests (fail-before/pass-after), test counts per
+- Tests for every use case you touch, incl. existing code you change (characterization tests first if uncovered).
+- Final report under 350 words: commits, coverage delta, root cause per issue, tests (fail-before/pass-after), test counts per
   module (0 failures, non-zero integration tests), anything out of scope.
 ```
 
@@ -168,6 +169,16 @@ python3 docker/e2e/doc_queries.py --load --reset             # exit 0 = all pass
   freshly emptied indices.
 - Last known good full build: **1,113 tests, 0 failures**. e2e run 2: 11 checks failing (since fixed by A r3, B r4
   and E r2; e2e run 3 pending).
+
+### Diff-coverage gate (F37.2)
+- CI step "Diff coverage" in Build & test, after Coverage: `python3 .github/scripts/diff_coverage.py --base main`
+  (tests: `python3 -m unittest discover -s .github/scripts -p 'test_diff_coverage.py'`).
+- Fails when the changed executable lines in `src/main` Java files are under 80% covered, or total line coverage is
+  under the baseline in `docs/coverage-badge.json` on the base branch minus 0.1. Uncovered changed lines are listed
+  in the step summary. A PR without executable Java changes passes.
+- **Report-only for now** (`continue-on-error: true`): the lead removes that line to make it blocking. The 80% was
+  tuned on the last 5 merged PRs with Java changes (4 pass at 90-93%, 1 fails at 48%); see the F37.2 PR.
+- A failing gate means: add tests for the listed lines, not lower the threshold.
 
 ## 8. Architecture facts that keep biting
 - The service config (`/opt/engine/config/application.conf` in the container):
