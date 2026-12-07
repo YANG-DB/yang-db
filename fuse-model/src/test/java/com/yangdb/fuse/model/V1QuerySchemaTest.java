@@ -183,6 +183,9 @@ public class V1QuerySchemaTest {
         assertValid("where-by", mapper.readTree(withProp("{\"type\":\"WhereByConstraint\",\"op\":\"gt\",\"tagEntity\":\"A\",\"projectedField\":\"height\",\"joinType\":\"FOR_EACH\"}")));
         assertValid("extension constraint", mapper.readTree(withProp("{\"type\":\"InnerQueryConstraint\",\"op\":\"eq\",\"tagEntity\":\"B\"}")));
         assertValid("extension element", mapper.readTree(HEAD + "{\"eNum\":2,\"type\":\"HQuant\",\"qType\":\"all\",\"next\":[3]}]}"));
+        // KNOWN_ISSUES Q19 fixed: an empty or missing vTypes means "any relation" (was rejected while the engine dropped it)
+        assertValid("untyped relation with no types", mapper.readTree(HEAD + "{\"eNum\":2,\"type\":\"RelUntyped\",\"vTypes\":[],\"dir\":\"R\"}]}"));
+        assertValid("untyped relation without vTypes", mapper.readTree(HEAD + "{\"eNum\":2,\"type\":\"RelUntyped\",\"dir\":\"R\"}]}"));
     }
 
     @Test
@@ -206,8 +209,6 @@ public class V1QuerySchemaTest {
         assertInvalid("two Starts", "{\"ont\":\"D\",\"elements\":[{\"eNum\":0,\"type\":\"Start\"},{\"eNum\":1,\"type\":\"Start\"}]}");
         assertInvalid("where-by without joinType (the engine fails to run it, KNOWN_ISSUES Q17)",
                 withProp("{\"type\":\"WhereByConstraint\",\"op\":\"gt\",\"tagEntity\":\"A\",\"projectedField\":\"height\"}"));
-        assertInvalid("untyped relation with no types (the engine drops it, KNOWN_ISSUES Q19)",
-                HEAD + "{\"eNum\":2,\"type\":\"RelUntyped\",\"vTypes\":[],\"dir\":\"R\"}]}");
         assertInvalid("no ontology", "{\"elements\":[{\"eNum\":0,\"type\":\"Start\"}]}");
     }
 }
