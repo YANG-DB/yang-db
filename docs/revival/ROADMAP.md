@@ -1039,6 +1039,22 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             - Complexity per release next to coverage in the dashboard trends.
             - No hard complexity cap on old code; apply it to changed methods only, as a ratchet.
 
+- [ ] F38 **Materialized graph views** *(proposal, not scheduled; needs scope, a spike and a cost card per case)*:
+      derived indices built from the user's existing indices to make graph queries cheaper to run and to aggregate over.
+      Part of it is already planned (F22 saved results, F22.4, F31, and F31.4 shortcut relationships). Six cases, safest
+      first, with hypotheses, risks and what to measure in [MATERIALIZED_GRAPH_VIEWS.md](MATERIALIZED_GRAPH_VIEWS.md).
+      Append-only indices, star-tree and build-and-swap aliases are part of the question (OpenSearch review, 7.15–7.20).
+  - [ ] F38.0 Spike and cost card: build one view by hand per case (Flights, LDBC at scale, an event dataset), run the
+        target queries both ways, and record storage multiple, build time, cluster load, latency, OpenSearch operations
+        and the break-even; fix the go / no-go thresholds first *(small–medium)*
+  - [ ] F38.1 Degree and statistics summary (cannot change answers; feeds planner estimates and the F3 profile)
+        *(small–medium)*
+  - [ ] F38.2 Weighted edges from event logs: `(a, b, time bucket) → count, sum, first/last seen`; the append-only and
+        star-tree candidate *(medium)*
+  - [ ] F38.3 Edge indices from reference fields, routed with the source entity *(medium)*
+  - [ ] F38.4 Saved-result reuse for repeated heavy queries, opt-in, age shown in the response *(small–medium)*
+  - [ ] F38.5 Neighbour properties copied onto edges, opt-in per slow-changing property *(medium)*
+
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
 
