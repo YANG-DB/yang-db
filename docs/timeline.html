@@ -438,6 +438,8 @@ var RP = G+"docs/revival/ROADMAP.md#release-plan-set-2026-12-02";
 var PLANNED = [
  {v:"Later", title:"Bigger bets", line:3, closed:true,
   f:[
+   {c:"speed", id:"R10", t:"OR branches in parallel", d:"The branches of an OR query run at the same time, on virtual threads. Measured gain at most about 1%, so moved out of 0.16.",
+    l:[["Roadmap", RP]]},
    {c:"query", id:"F4", t:"Gremlin", d:"A parser spike is done; REST first, then the Gremlin Server protocol.",
     l:[["Design", G+"docs/revival/F4_GREMLIN.md"]]},
    {c:"data", id:"F22.4", t:"Graph queries over saved results", d:"Query a saved result set as a graph of its own.",
@@ -464,6 +466,8 @@ var PLANNED = [
   ]},
  {v:"0.17.0", title:"Showcase datasets", line:3, closed:true,
   f:[
+   {c:"query", id:"F2.2", t:"Variable-length paths", d:"Cypher -[*1..5]-> run as a bounded breadth-first search; first, because LDBC and fraud chains need it.",
+    l:[["Roadmap", RP]]},
    {c:"tooling", id:"S3", t:"IMDb as a graph", d:"People, titles and roles: degrees of separation between two actors, co-star networks, recurring actor–director pairs.",
     l:[["Roadmap", RP]]},
    {c:"tooling", id:"S4", t:"LDBC Social Network Benchmark", d:"The standard graph benchmark, with data generated at any scale and its published queries.",
@@ -483,14 +487,12 @@ var PLANNED = [
     l:[["Roadmap", RP]]},
    {c:"data", id:"F10", t:"Large loads in pieces", d:"Big CSV files sent in chunks with backpressure, not one bulk request.",
     l:[["Roadmap", RP]]},
-   {c:"speed", id:"R10", t:"OR branches in parallel", d:"The branches of an OR query run at the same time, on virtual threads.",
-    l:[["Roadmap", RP]]},
    {c:"platform", id:"F35", t:"Queries and cursors that survive a restart", d:"Queries, cursors and result pages saved in OpenSearch: a restart loses nothing, and any engine task can serve any page, so several tasks need no sticky sessions.",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]}
   ]},
  {v:"0.15.0", title:"Paths", line:3, closed:true,
   f:[
-   {c:"query", id:"F2", t:"Variable-length paths and shortestPath()", d:"Cypher -[*1..5]-> run as a bounded breadth-first search.",
+   {c:"query", id:"F2.1", t:"shortestPath()", d:"One shortest path between two nodes, up to an engine maximum. Moves to 0.15.1 if not merged by December 11 noon.",
     l:[["Roadmap", RP]]},
    {c:"tooling", id:"F3", t:"Per-query profiling", d:"?profile=true returns, per step, the searches, hits, time and the planner's estimate.",
     l:[["Roadmap", RP]]}

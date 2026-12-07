@@ -1,12 +1,14 @@
 # Week plan, 2026-12-07 to 2026-12-13: ship 0.15.0, start 0.16.0
 
 The lead follows this file and dispatches from it. Decided by the user: **budget $300** API-equivalent (as
-`agent_cost.py` reports it), **at most 3 agents at once**, scope **0.15.0** (F2, F3, F36.1–F36.2, F37.1–F37.2),
-then the first **0.16.0** items. Rules: [CLAUDE.md](https://github.com/YANG-DB/yang-db/blob/main/CLAUDE.md),
+`agent_cost.py` reports it), **at most 3 agents at once**, scope **0.15.0** (F2.1 `shortestPath()`, F3, F36.1–F36.2
+translate-only, F37.1–F37.2), then the first **0.16.0** items. The four ask-first questions are answered (§4,
+Decisions 2026-12-07). Rules: [CLAUDE.md](https://github.com/YANG-DB/yang-db/blob/main/CLAUDE.md),
 [EFFICIENCY.md](EFFICIENCY.md), [COORDINATOR.md](COORDINATOR.md), [ROADMAP](../ROADMAP.md).
 
-**Start of the week (lead, in order):** 1. send the questions of §4 in one AskUserQuestion; 2. spawn the D1 tasks of
-§2; 3. report the D1 checkpoint (§7) in the evening.
+**Start of the week (lead, in order):** 1. spawn the D1 tasks of §2; 2. report the D1 checkpoint (§1) in the
+evening. The lead runs on Sonnet with this plan as its spec; code judgement (reviews, conflicts) goes to an Opus
+subagent (task R).
 
 ## 0. Calibration (data, not guesses)
 
@@ -24,74 +26,83 @@ then the first **0.16.0** items. Rules: [CLAUDE.md](https://github.com/YANG-DB/y
 - **Haiku: ~$0.1** per CI-log summary or search.
 - **Time:** 0.35 active h/u.
 
-**Shift away from Opus.** Last week was 91% Opus; this plan is **80% Opus, 19% Sonnet, 1% Haiku**.
-- **20 units on Sonnet:** $50 instead of $90 on Opus, a **$40 saving**.
+**Shift away from Opus.** Last week was 91% Opus; this plan is **66% Opus, 33% Sonnet, 1% Haiku** (§4, AQ3).
+- **28 units on Sonnet** (16 committed, 12 stretch): $70 instead of $126 on Opus, a **$56 saving**.
+- **The lead on Sonnet:** $15 instead of $30, a **$15 saving**.
 - **CI watched by background `gh pr checks --watch`, failed logs summarised by Haiku:** about $8 saved (no Opus polling).
 - **Opus agents search through Explore on Haiku:** about $15 saved (an estimate, ~10% of Opus agent cost).
-- **Total ≈ $63** (21% of the week), plus **$15** if the lead runs on Sonnet (§4, AQ3).
+- **Total ≈ $94** saved against an all-Opus plan.
 - **Cache reads (54%):** one task per session, and the lead starts a fresh session each morning.
+
 
 ## 1. Budget
 
-**Totals:** committed $200.5 + stretch $54.5 = **$255 planned (85%)**; **reserve $45 (15%)** for CI reruns, review
-fixes, F2 overrun and the release. If the reserve is untouched on Sat evening, S8 F1b ($16) may draw it down to
-$29: then **$271 (90%)**.
+**Totals:** committed $135.5 + stretch $119.5 = **$255 planned (85%)**; **reserve $45 (15%)** for CI reruns, review
+fixes, a shortestPath() overrun and the release. The reserve is not spent on new scope. The money freed by the
+smaller F2 (about $34) and the translate-only F36.2 (about $15) and the Sonnet lead ($15) went to stretch items by
+value per dollar (§6).
 
 | Id | Task | Lane | Units | Model | $ | Active h | Day |
 |---|---|---|---|---|---|---|---|
 | — | This plan + D1 morning (spent) | lead | — | Opus | 10 | — | D1 |
-| A1 | F2 design note | A | 1 (new) | Opus | 8 | 0.4 | D1 |
+| A1 | F2.1 `shortestPath()` design note | A | 1 (new) | Opus | 6 | 0.4 | D1 |
 | A2 | F3 design note | A | 1 | Opus | 4.5 | 0.3 | D1 |
-| A3 | F2a variable-length paths | A | 4 (new) | Opus | 32 | 1.4 | D2–D3 |
-| A4 | F2b `shortestPath()` | A | 2 (new) | Opus | 16 | 0.7 | D4–D5 |
+| A3 | F2.1 `shortestPath()` | A | 2 (new) | Opus | 16 | 0.8 | D2–D3 |
 | A5 | F3 `?profile=true` | A | 2 | Opus | 9 | 0.7 | D4 |
 | A6 | F35.2 pages any task can read | A | 2 | Opus | 9 | 0.7 | D6 |
 | A7 | F1 design note | A | 1 (new) | Opus | 8 | 0.4 | D6 |
 | B1 | F37.1 test rule | B | 1 | Sonnet | 2.5 | 0.35 | D1 |
-| B2 | F37.2 diff-coverage gate | B | 3 | Sonnet (AQ3) | 7.5 | 1.0 | D1–D2 |
-| B3a | F36.2 design note + spike | B | 1 (new) | Opus | 6 | 0.4 | D2 |
-| B3b | F36.2 TCK runner | B | 2 (new) + | Opus | 18.5 | 0.8 | D3 |
+| B2 | F37.2 diff-coverage gate | B | 3 | Sonnet | 7.5 | 1.0 | D1–D2 |
+| B3a | F36.2 translate-only design note + spike | B | 0.5 (new) | Opus | 4 | 0.25 | D2 |
+| B3b | F36.2 translate-only TCK runner | B | 2 | Sonnet | 5 | 0.7 | D3 |
 | B4 | F10a loads in chunks (L5) | B | 2 | Sonnet | 5 | 0.7 | D5 |
 | C1 | F36.1 Cypher coverage inventory | C | 2 | Sonnet | 5 | 0.7 | D1 |
 | C2 | F15 metrics endpoint | C | 1 | Sonnet | 2.5 | 0.35 | D2 |
 | C3 | F35.1 save queries, plans, cursors | C | 1 | Sonnet | 2.5 | 0.35 | D3 |
-| C4 | F2 docs, tutorial, e2e | C | 2 | Sonnet | 5 | 0.7 | D4–D5 |
+| C4 | F2.1 docs, tutorial, e2e | C | 1 | Sonnet | 2.5 | 0.35 | D4 |
 | C5 | F3 docs, playground, e2e | C | 1 | Sonnet | 2.5 | 0.35 | D4 |
 | C6 | Release 0.15.0 + post-release PR | C | 2 | Sonnet | 5 | 0.7 | D5–D6 |
-| R | Unanchored Opus review: F2a, F3, F2b, F35.2 | lead | — | Opus | 10 | — | D3–D6 |
+| R | Unanchored Opus review of ★ PRs and code conflicts (A3, A5, A6, Q-fixes) | lead | — | Opus | 12 | — | D3–D6 |
 | W | CI watch (background) + Haiku log summaries | lead | — | Haiku | 2 | — | daily |
-| L | Lead: dispatch, merges on the user's word, rebases, reports | lead | — | Opus (AQ3) | 30 | ~0.5/day | daily |
-| **Committed** | | | **31 u** | | **200.5** | **~11** | |
+| L | Lead: dispatch, merges on the user's word, rebases, reports | lead | — | Sonnet (AQ3) | 15 | ~0.5/day | daily |
+| **Committed** | | | **25.5 u** | | **135.5** | **~9** | |
 | S1 | F36.3 compatibility page | B | 1 | Sonnet | 2.5 | 0.35 | D4 |
+| S15 | Q19 V1 `RelUntyped` with no `vTypes` keeps the relation | A | 1 | Opus | 4.5 | 0.35 | D3 |
+| S13 | Q18 V1 `/validate` rewrites like `/run` | A | 1 | Opus | 4.5 | 0.35 | D4 |
+| S14 | Q21 small queries 7–50 ms slower than on 0.10 | A | 3 | Opus | 13.5 | 1.0 | D5 |
+| S12 | Q36 smaller result-shape bugs | A | 2 | Opus | 9 | 0.7 | D5 |
+| S10 | F37.5 style guard (ratchet from `origin/main`) | B | 2 | Sonnet | 5 | 0.7 | D5 |
 | S2 | F37.3 coverage ratchet | B | 1 | Sonnet | 2.5 | 0.35 | D6 |
+| S7 | F37.6 complexity-aware gates | B | 2 | Sonnet | 5 | 0.7 | D6 |
 | S3 | Q20 V1 cycle reported, not a crash | A | 1 | Opus | 4.5 | 0.35 | D6 |
+| S9 | F36.4 backlog from the translation numbers | C | 2 | Sonnet | 5 | 0.7 | D6 |
 | S4 | F35.3 cursor continues after a restart | A | 3 | Opus | 13.5 | 1.0 | D7 |
+| S11 | F37.4 backfill: characterization tests where coverage is lowest | B | 3 | Sonnet | 7.5 | 1.0 | D6–D7 |
 | S5 | F35.4 AWS blueprint without sticky sessions | C | 1 | Sonnet | 2.5 | 0.35 | D7 |
 | S6 | F1a API auth: basic + API keys (needs A7 agreed) | C | 3 (new) | Opus | 24 | 1.0 | D7 |
-| S7 | F37.6 complexity-aware gates | B | 2 | Sonnet | 5 | 0.7 | D7 |
-| **Stretch** | | | **12 u** | | **54.5** | | |
-| S8 | F1b SigV4 / basic auth to OpenSearch (reserve only) | C | 2 (new) | Opus | 16 | 0.7 | D7 |
+| S8 | F1b SigV4 / basic auth to OpenSearch (after S6) | C | 2 (new) | Opus | 16 | 0.7 | D7 |
+| **Stretch** | | | **28 u** | | **119.5** | | |
 
 | Lane | Committed | Stretch | Model mix |
 |---|---|---|---|
-| A Engine | $86.5 | $18 | Opus |
-| B Gates, CI, TCK | $39.5 | $10 | Sonnet + Opus (B3) |
-| C Docs, service edges, release | $22.5 | $26.5 | Sonnet + Opus (S6) |
-| Lead, reviews, CI, planning | $52 | — | Opus + Haiku |
-| **All** | **$200.5** | **$54.5** | Opus $203, Sonnet $50, Haiku $2 |
+| A Engine | $52.5 | $49.5 | Opus |
+| B Gates, CI, TCK | $24 | $22.5 | Sonnet + Opus (B3a) |
+| C Docs, service edges, release | $20 | $47.5 | Sonnet + Opus (S6, S8) |
+| Lead, reviews, CI, planning | $39 | — | Sonnet lead, Opus reviews, Haiku |
+| **All** | **$135.5** | **$119.5** | **Opus $168 (66%), Sonnet $85 (33%), Haiku $2 (1%)** |
 
 **Daily burn and checkpoint.** Cumulative plan, from `agent_cost.py --since 2026-12-07 --total`:
 
 | Day | D1 Mon 7 | D2 Tue 8 | D3 Wed 9 | D4 Thu 10 | D5 Fri 11 | D6 Sat 12 | D7 Sun 13 |
 |---|---|---|---|---|---|---|---|
-| Day $ | 38 | 32 | 45 | 31 | 27 | 33 | 50 |
-| Cumulative $ | 38 | 70 | 115 | 146 | 173 | 206 | 255 |
+| Day $ | 34 | 21 | 27 | 28 | 40 | 44 | 61 |
+| Cumulative $ | 34 | 55 | 82 | 110 | 150 | 194 | 255 |
 
 - The lead runs `python3 .github/scripts/agent_cost.py --since 2026-12-07 --total` every morning and after each merge
   batch.
 - **Over by more than 20%** (actual above 1.2× cumulative): cut the next items on the cut list (§6) until the
   remaining plan fits, and tell the user in that day's report.
-- **Under by more than 20% on D4:** pull stretch items forward, in §6 order.
+- **Under by more than 20% on D4:** pull the D6–D7 items forward, in §6 order.
 - **An agent at 1.5× its estimate** reports `blocked`; the lead then decides between finishing, splitting and cutting.
 
 ## 2. Lanes, ownership, order
@@ -113,18 +124,19 @@ watches are background shell commands, not agents.
 **Dependency graph:**
 ```
 B1 F37.1 ─────────────────────────────▶ (rule for every later PR)
-B2 F37.2 gate ──merge before──▶ A3 F2a, A5 F3, A4 F2b merge (they rebase and must pass it)
-A1 F2 note ─agreed─▶ A3 F2a ─▶ A4 F2b ─▶ C4 F2 docs/e2e ─▶ (0.17 S3 IMDb degrees of separation)
+B2 F37.2 gate ──merge before──▶ A3 shortestPath, A5 F3 merge (they rebase and must pass it)
+A1 F2.1 note ─agreed─▶ A3 F2.1 ─▶ C4 F2.1 docs/e2e ─▶ (0.17: S3 IMDb degrees of separation; F2.2 variable-length)
 A2 F3 note ─agreed─▶ A5 F3 ─▶ C5 F3 docs
-C1 F36.1 ─▶ B3a TCK note ─agreed─▶ B3b runner ─▶ S1 F36.3 page
-{B1,B2,C1,B3b,A3,A5,(A4)} merged + CI/e2e green ─▶ C6 release 0.15.0 ─▶ post-release PR
+C1 F36.1 ─▶ B3a TCK note ─agreed─▶ B3b translate-only runner ─▶ S1 F36.3 page ─▶ S9 F36.4
+{B1,B2,C1,B3b,A5} merged + (A3 by Fri 12:00) + CI/e2e green ─▶ C6 release 0.15.0 ─▶ post-release PR
 F35 note (agreed 12-02) ─▶ C3 F35.1 ─▶ A6 F35.2 ─▶ S4 F35.3 ─▶ S5 F35.4
-A7 F1 note ─agreed─▶ S6 F1a ─▶ S8 F1b
-C2 F15, B4 F10a: independent
+A7 F1 note ─agreed Sat─▶ S6 F1a (Sun) ─▶ S8 F1b
+C2 F15, B4 F10a, S10, S11, S12–S15: independent
 ```
-- **Gate before the feature PRs (decided):** F37.2 merges in batch 2, before F2a, F3 and F2b. They are the largest
-  answer-changing changes of the release, and a gate that lands after them would miss exactly the code it exists for.
-  The gate is cheap, lands on D2–D3, and its threshold is tuned on the last 5 merged PRs before it goes live.
+- **Gate before the feature PRs (decided):** F37.2 merges in batch 2, before shortestPath and F3. They are the
+  largest answer-changing changes of the release, and a gate that lands after them would miss exactly the code it
+  exists for. The gate is cheap, lands on D2–D3, and its threshold is tuned on the last 5 merged PRs before it goes
+  live.
 - **Design notes:** each feature gets its note first (ROADMAP release plan). It is merged as "Design (agreed)" only on
   the user's word, as #281 was. F35 already has its note.
 
@@ -132,18 +144,18 @@ C2 F15, B4 F10a: independent
 
 | Day | A Engine | B Gates / TCK | C Docs / service / release | Lead |
 |---|---|---|---|---|
-| D1 Mon 7 | A1 F2 note, then A2 F3 note | B1 F37.1, then B2 F37.2 | C1 F36.1 inventory | §4 questions; batch 1 to the user in the evening |
-| D2 Tue 8 | A3 F2a (after the F2 note is agreed) | B2 done; B3a TCK note + spike | C2 F15 | merge batch 1 on the user's word |
-| D3 Wed 9 | A3 F2a → PR; review R | B3b TCK runner → PR | C3 F35.1 | batch 2 (F37.2 first) |
-| D4 Thu 10 | A5 F3 → PR; start A4 F2b | S1 F36.3 page | C5 F3 docs; start C4 F2 docs | batch 3; check the release condition |
-| D5 Fri 11 | A4 F2b → PR | B4 F10a | C4 done; C6 release prep | batch 4; **target: cut 0.15.0** |
-| D6 Sat 12 | A7 F1 note, A6 F35.2, S3 Q20 | S2 F37.3 | C6 post-release PR | last day to cut 0.15.0 |
-| D7 Sun 13 | S4 F35.3 | S7 F37.6 | S5 F35.4, S6 F1a (if A7 agreed), S8 if the reserve allows | week report; EFFICIENCY calibration row; next week's draft |
+| D1 Mon 7 | A1 F2.1 note, then A2 F3 note | B1 F37.1, then B2 F37.2 | C1 F36.1 inventory | batch 1 to the user in the evening |
+| D2 Tue 8 | A3 F2.1 (after the note is agreed) | B2 done; B3a TCK note + spike | C2 F15 | merge batch 1 on the user's word |
+| D3 Wed 9 | A3 → PR; S15 Q19; review R | B3b TCK runner → PR | C3 F35.1 | batch 2 (F37.2 first) |
+| D4 Thu 10 | A5 F3 → PR; S13 Q18 | S1 F36.3 page | C5 F3 docs; C4 F2.1 docs (after A3 merges) | batch 3; check the shortestPath gate |
+| D5 Fri 11 | S14 Q21, S12 Q36 | B4 F10a, S10 F37.5 | C6 release prep | batch 4; **shortestPath gate Fri 12:00**; **target: cut 0.15.0** |
+| D6 Sat 12 | A7 F1 note, A6 F35.2, S3 Q20 | S2 F37.3, S7 F37.6, S11 F37.4 | C6 post-release PR, S9 F36.4 | last day to cut 0.15.0; ask the user to agree the F1 note |
+| D7 Sun 13 | S4 F35.3 | S11 (rest) | S5 F35.4; S6 F1a (if A7 agreed Sat); S8 F1b (if S6 is on plan) | week report; EFFICIENCY calibration row; next week's draft |
 
 - **Within lane A:** the next task starts from `origin/main` when its files don't overlap the open PR. Otherwise it
   starts from that PR's branch and rebases after the merge.
-  - F2b starts from F2a's branch.
   - F3 starts from `main`.
+- **S11** adds new test classes only, in modules lane A owns; it never edits main code there.
 
 **Shared-file rules:**
 - `docs/revival/ROADMAP.md`: each PR edits only its own item's lines. The lead alone edits the release-plan table,
@@ -222,23 +234,28 @@ Lane fields:
 
 ### Lane A: Engine (Opus)
 
-**A1 `weekplan-a1-f2-note`.** F2 design note.
-- **Branch:** `docs/f2-design`. **Estimate:** 1 u new, Opus, $8, 0.4 h. **Gate:** the user agrees.
-- **Goal:** `docs/revival/F2_PATHS.md`, deciding:
-  - Cypher forms: `-[*a..b]->`, `-[:T*a..b]-`, `shortestPath(...)`, `allShortestPaths` (refused or not).
-  - Semantics, per the §4 AQ1 answer.
-  - The engine max hop count and its config key.
-  - How a variable hop becomes ASG (a new element or a repeat quantifier) and the plan (bounded BFS over hops, one
-    search per frontier batch, a visited set per path).
-  - Cursor output: paths, CSV, count, `RETURN` of a path variable.
-  - Limits and errors (Q34-style refusals), interaction with Q6/Q20 cycles, cost per hop, and the e2e oracle.
+**A1 `weekplan-a1-f2-note`.** F2.1 `shortestPath()` design note.
+- **Branch:** `docs/f2-design`. **Estimate:** 1 u new, Opus, $6, 0.4 h. **Gate:** the user agrees.
+- **Goal:** `docs/revival/F2_PATHS.md`, scoped to `shortestPath()`, with a short "F2.2 later" list of what is left
+  (general `*a..b`, mid-chain variable length, all-paths semantics, unbounded forms). It decides:
+  - Forms: `shortestPath((a)-[:T*..n]-(b))` with and without `p =`; `allShortestPaths` refused; `*` anywhere else
+    refused with an explicit message. Today `StepPatternCypherTranslatorStrategy` never reads a relationship's
+    length: the note confirms what `[*1..3]` does now (if it is silently one hop, it is a Q34-class bug, and A3 turns
+    it into a refusal).
+  - The approach, after a spike on Dragons: the ladder or the BFS executor of §4 "shortestPath() feasibility".
+  - The engine max hop count and its config key; the endpoint rule (each end has a label and at least one filter);
+    direction and relationship-type rules; the cost per length.
+  - Output: one path per row on the paths cursor, CSV, count 1 or 0; `RETURN p` / `length(p)` refused (Q34-style) unless
+    the note allows them.
+  - Errors, interaction with Q6/Q20, and the e2e oracle.
 - **Acceptance:**
-  - The note has a "decisions for the user" list of at most 5 items.
-  - A cost estimate for A3 and A4 (escalate if more than 30% over plan).
-  - ROADMAP F2 links the note.
-- **Brief:** "Write the F2 design note per WEEK_PLAN A1. Read ROADMAP F2, Q6, Q20, F36, the Q15 note
-  (docs/revival/Q15_RETURN_PROJECTION.md) as the pattern for a design note, and the Cypher translator's
-  relationship-pattern code (Explore/haiku to find it). No code changes."
+  - A "decisions for the user" list of at most 4 items.
+  - A confirmed cost for A3 (escalate if more than 30% over plan).
+  - ROADMAP F2.1 links the note.
+- **Brief:** "Write the F2.1 design note per WEEK_PLAN A1 and §4 'shortestPath() feasibility'. Read ROADMAP F2, Q6, Q20,
+  the Q15 note (docs/revival/Q15_RETURN_PROJECTION.md) as the pattern for a design note, and the Cypher translator
+  (fuse-asg/.../translator/cypher, Explore/haiku to find the relationship-pattern code). No code changes."
+
 
 **A2 `weekplan-a2-f3-note`.** F3 design note.
 - **Branch:** `docs/f3-design`. **Estimate:** 1 u, Opus, $4.5, 0.3 h. **Gate:** the user agrees.
@@ -252,34 +269,23 @@ Lane fields:
 - **Brief:** "Write the F3 design note per WEEK_PLAN A2. Read ROADMAP F3, Phase 7 (7.12 slow-log analysis) and
   docs/benchmark.md for what is already counted. No code changes."
 
-**A3 ★ `weekplan-a3-f2a`.** F2a variable-length paths.
-- **Branch:** `feat/f2a-var-length-paths`. **Estimate:** 4 u new, Opus, $32 ($22–48), 1.4 h.
-- **Gates:** the F2 note agreed; F37.2.
-- **Goal:** `-[*a..b]->` and typed or undirected variants run as the note says; unbounded or over-max forms are
+**A3 ★ `weekplan-a3-f2`.** F2.1 `shortestPath()`.
+- **Branch:** `feat/f2-shortest-path`. **Estimate:** 2 u new, Opus, $16 ($12–24; $24–36 if the note picks the BFS
+  executor), 0.8 h. **Gates:** the F2.1 note agreed; F37.2. **Merge by Fri 12-11 12:00** to make 0.15.0 (§5).
+- **Goal:** `shortestPath((a)-[:T*..n]-(b))` returns one shortest path, as the note says; every other `*` form is
   refused with an explicit error.
 - **Acceptance:**
-  - Unit tests on the translator (ASG) and the planner.
-  - An executor IT on the Dragons fixtures: for every e2e case, the rows equal the union of the fixed-length
-    patterns a..b (the oracle), with the note's uniqueness rule.
-  - Refusal tests.
-  - Characterization tests for the existing hop code it changes.
+  - Unit tests on the translator (ASG) and the planner or driver.
+  - An executor IT on the Dragons fixtures, with an oracle: the length is the smallest k for which the fixed-length
+    pattern of k hops (today's translator) returns a row; unreachable gives 0 rows.
+  - Refusal tests: `*` outside `shortestPath`, `allShortestPaths`, unbounded, over the max, endpoint rule.
+  - Characterization tests for the existing translator code it changes.
   - e2e cases in `docker/e2e/doc_queries.py` checked against the oracle.
   - Benchmark: existing queries keep their OpenSearch ops.
   - Diff coverage ≥ 80%.
-- **Brief:** "Implement F2a per docs/revival/F2_PATHS.md (agreed). Lane A modules only. Build the oracle check
-  first and make it fail, then implement. Keep `shortestPath` out (A4)."
+- **Brief:** "Implement F2.1 per docs/revival/F2_PATHS.md (agreed). Lane A modules only. Build the oracle check first
+  and make it fail, then implement. General variable-length paths are F2.2 and out of scope."
 
-**A4 ★ `weekplan-a4-f2b`.** F2b `shortestPath()`.
-- **Branch:** `feat/f2b-shortest-path`, from F2a's branch until F2a merges.
-- **Estimate:** 2 u new, Opus, $16, 0.7 h. **Gates:** F2a merged; F37.2.
-- **Goal:** `shortestPath((a)-[*..n]-(b))` as a BFS that stops at the first depth reaching `b`.
-- **Acceptance:**
-  - The IT oracle: the minimum length among the F2a rows; one path or all, per the note.
-  - Unreachable gives 0 rows.
-  - The max-hop refusal.
-  - e2e cases.
-  - Diff coverage ≥ 80%.
-- **Brief:** "Implement F2b per F2_PATHS.md on top of F2a; reuse F2a's BFS; tests first."
 
 **A5 ★ `weekplan-a5-f3`.** F3 query profiling.
 - **Branch:** `feat/f3-profile`. **Estimate:** 2 u, Opus, $9, 0.7 h. **Gates:** the F3 note agreed; F37.2.
@@ -319,8 +325,8 @@ Lane fields:
 - **Branch:** `fix/q20-v1-cycle`. **Estimate:** 1 u, Opus, $4.5.
 - **Acceptance:** a test that fails first (StackOverflowError), then `/run` and `/validate` give the cycle error;
   docs/spec/v1/rules.md rule 3 is updated.
-- **Brief:** "Fix KNOWN_ISSUES Q20: detect `next` cycles in the V1 ASG builder before recursion. Reuse F2's
-  visited-set helper if it fits."
+- **Brief:** "Fix KNOWN_ISSUES Q20: detect `next` cycles in the V1 ASG builder before recursion. Reuse a
+  visited-set helper if F2.1 adds one."
 
 **S4 ★ `weekplan-s4-f35-3`.** F35.3: a cursor continues after a restart.
 - **Branch:** `feat/f35-3-restart-cursor`. **Estimate:** 3 u, Opus, $13.5.
@@ -330,6 +336,25 @@ Lane fields:
   - A lease test: a second task takes the cursor over after the heartbeat expires.
   - aws.md updated.
 - **Brief:** "Implement F35.3 per the F35 note, on F35.1 and F35.2."
+
+**S12 ★ `weekplan-s12-q36`.** Q36: smaller result-shape bugs.
+- **Branch:** `fix/q36-result-shape`. **Estimate:** 2 u, Opus, $9.
+- **Acceptance:** each sub-bug listed in KNOWN_ISSUES Q36 has a test that fails first, then passes; the e2e rows
+  that change are listed in the PR body.
+
+**S13 ★ `weekplan-s13-q18`.** Q18: V1 `/validate` rewrites before validating, like `/run`.
+- **Branch:** `fix/q18-v1-validate`. **Estimate:** 1 u, Opus, $4.5.
+- **Acceptance:** a test that fails first (a query valid only after rewriting), then `/validate` and `/run` agree.
+
+**S14 ★ `weekplan-s14-q21`.** Q21: queries that return few rows are 7–50 ms slower than on 0.10.
+- **Branch:** `perf/q21-small-query-latency`. **Estimate:** 3 u, Opus, $13.5.
+- **Acceptance:** the cause found with the benchmark harness (bisect 0.10 → 0.11) and written in KNOWN_ISSUES; fixed
+  if the fix is local, otherwise a Q-number with the plan; benchmark ops unchanged.
+
+**S15 ★ `weekplan-s15-q19`.** Q19: V1 `RelUntyped` with no `vTypes` drops the relation.
+- **Branch:** `fix/q19-reluntyped`. **Estimate:** 1 u, Opus, $4.5.
+- **Acceptance:** a test that fails first, then the relation is kept; docs/spec/v1 updated if the rule text changes.
+
 
 ### Lane B: Gates, CI, TCK
 
@@ -341,8 +366,8 @@ Lane fields:
 - **Acceptance:** `doc_links.py` passes; the wording matches neighbours (short bullets).
 - **Brief:** "Do F37.1 exactly as ROADMAP F37.1 says; docs only."
 
-**B2 `weekplan-b2-f37-2`.** F37.2 diff-coverage gate (Sonnet per §4 AQ3, Opus otherwise).
-- **Branch:** `ci/f37-2-diff-coverage`. **Estimate:** 3 u, $7.5 ($13.5 on Opus).
+**B2 `weekplan-b2-f37-2`.** F37.2 diff-coverage gate (Sonnet, AQ3).
+- **Branch:** `ci/f37-2-diff-coverage`. **Estimate:** 3 u, Sonnet, $7.5.
 - **Goal:** `.github/scripts/diff_coverage.py` and a CI step after Coverage:
   - Inputs: `coverage/coverage.xml` (merged JaCoCo, from `coverage.sh`) and
     `git diff -U0 origin/<base>...HEAD -- '*/src/main/**/*.java'`.
@@ -358,29 +383,33 @@ Lane fields:
   - Documented in COORDINATOR (gates) and `how-we-build.html` (gates list).
 - **Brief:** "Implement F37.2 to the spec in WEEK_PLAN B2. Python stdlib only."
 
-**B3a `weekplan-b3a-tck-note`.** F36.2 design note and spike (Opus).
-- **Branch:** `docs/f36-2-tck-design`. **Estimate:** 1 u new, $6. **Gates:** C1 merged; the user agrees.
+**B3a `weekplan-b3a-tck-note`.** F36.2 translate-only design note and spike (Opus).
+- **Branch:** `docs/f36-2-tck-design`. **Estimate:** 0.5 u new, $4. **Gates:** C1 merged; the user agrees.
 - **Goal:** `docs/revival/F36_TCK.md`:
   - Which openCypher TCK release, and the license (Apache 2.0: vendor the read-only `.feature` files under
     `docker/tck/features/` with NOTICE, or fetch them in CI).
   - Count the read-only scenarios per feature group (a Haiku subagent does the counting).
-  - How "Given" graphs are loaded, per §4 AQ2.
-  - The pass / refused / wrong mapping, and the output JSON consumed by C1's yml and S1.
-  - A spike: 10 scenarios run by hand, with their results.
-- **Brief:** "Write the F36.2 note and spike per WEEK_PLAN B3a; read ROADMAP F36 and docs/spec/cypher-coverage.yml."
+  - **Translate-only (AQ2):** no `CREATE` adapter and no data is loaded. The runner sends each scenario's query to
+    the existing translation / validate route (the note names it) and records `accepted`, `refused` (an explicit
+    "unsupported" message) or `error` (a crash or an unexpected message). There is no `wrong` from the TCK.
+  - The output JSON consumed by C1's yml and S1, and the exact claim of the published numbers (see ROADMAP F36.2).
+  - A spike: 10 scenarios run by hand, with their classification.
+- **Brief:** "Write the F36.2 translate-only note and spike per WEEK_PLAN B3a; read ROADMAP F36 and
+  docs/spec/cypher-coverage.yml."
 
-**B3b ★ `weekplan-b3b-tck`.** F36.2 TCK runner (Opus).
-- **Branch:** `test/f36-2-tck-runner`. **Estimate:** 2 u new + spike carry-over, $18.5, 0.8 h. **Gate:** the note
-  agreed.
-- **Goal:** `docker/tck/run_tck.py` runs the subset against the e2e stack and writes `docker/tck/results.json`
-  (per scenario and per group: pass, refused, wrong, error).
+**B3b `weekplan-b3b-tck`.** F36.2 translate-only TCK runner (Sonnet).
+- **Branch:** `test/f36-2-tck-runner`. **Estimate:** 2 u, $5, 0.7 h. **Gate:** the note agreed.
+- **Goal:** `docker/tck/run_tck.py` runs the subset against the e2e stack's translation route and writes
+  `docker/tck/results.json` (per scenario and per group: accepted, refused, error).
   - A CI job step in the Docker e2e job, report-only.
-  - The first numbers go into ROADMAP F36 and the yml.
+  - The first numbers go into ROADMAP F36 and the yml, worded as in ROADMAP F36.2.
 - **Acceptance:**
-  - Runner unit tests (Gherkin parsing, result comparison: unordered rows, typed values).
-  - A wrong answer is "wrong", never "refused".
-  - The run takes < 5 min in CI.
-- **Brief:** "Implement the TCK runner per docs/revival/F36_TCK.md (agreed)."
+  - Runner unit tests (Gherkin parsing, classification of accepted / refused / error from sample responses).
+  - A crash is "error", never "refused".
+  - The run takes < 3 min in CI.
+- **Brief:** "Implement the translate-only TCK runner per docs/revival/F36_TCK.md (agreed). Never claim result
+  correctness."
+
 
 **B4 `weekplan-b4-f10a`.** F10a: loads in chunks with backpressure; fixes L5 (Sonnet).
 - **Branch:** `feat/f10a-chunked-loads`. **Estimate:** 2 u, $5.
@@ -412,6 +441,18 @@ Lane fields:
 - **Branch:** `ci/f37-6-complexity`. **Estimate:** 2 u, $5.
 - **Acceptance:** per ROADMAP F37.6 bullets 1–3 and 5, from JaCoCo's complexity counters; tests in
   `test_diff_coverage.py`.
+
+**S10 `weekplan-s10-f37-5`.** F37.5 style guard (Sonnet).
+- **Branch:** `ci/f37-5-style-guard`. **Estimate:** 2 u, $5.
+- **Acceptance:** Spotless (or similar) with `ratchetFrom origin/main` in CI, so only changed lines are checked; no
+  mass reformat; a dry run on the last 5 merged PRs in the PR body; documented in CLAUDE.md and `how-we-build.html`.
+
+**S11 `weekplan-s11-f37-4`.** F37.4 backfill (Sonnet).
+- **Branch:** `test/f37-4-backfill`. **Estimate:** 3 u, $7.5.
+- **Acceptance:** the per-module coverage list ranks the least-covered, most-changed code (translator, planner,
+  executors); characterization tests are added for the top of it (new test classes only, no main-code edits); the rest
+  become Q-numbers (Q42–Q45). The PR body gives the coverage delta.
+
 
 ### Lane C: Docs, service edges, release (Sonnet unless noted)
 
@@ -449,15 +490,16 @@ Lane fields:
   - The mapping is versioned.
   - aws.md (the new documents in `fuse_system`).
 
-**C4 `weekplan-c4-f2-docs`.** F2 docs, tutorial and e2e.
-- **Branch:** `docs/f2-paths`. **Estimate:** 2 u, $5. **Gate:** F2a merged (F2b part after F2b merges).
+**C4 `weekplan-c4-f2-docs`.** F2.1 `shortestPath()` docs, tutorial and e2e.
+- **Branch:** `docs/f2-shortest-path`. **Estimate:** 1 u, $2.5. **Gate:** A3 merged.
 - **Acceptance:**
-  - A Cypher paths page in `docs/tutorial/sample/dragons/`, patterned on `cypher-return.md`: forms, limits, errors,
-    cost per hop.
-  - Playground examples.
-  - The F36 yml rows flipped.
+  - A `shortestPath()` section in `docs/tutorial/sample/dragons/`, patterned on `cypher-return.md`: the form, limits,
+    errors, cost per length.
+  - A playground example.
+  - The F36 yml rows flipped (`shortestPath` supported; general variable length stays `refused`, F2.2).
   - Every documented query is in the e2e suite.
   - PROJECT.md limitations updated.
+
 
 **C5 `weekplan-c5-f3-docs`.** F3 docs.
 - **Branch:** `docs/f3-profile`. **Estimate:** 1 u, $2.5. **Gate:** F3 merged.
@@ -488,40 +530,63 @@ Lane fields:
 - **Acceptance:** config-selected; a unit test signs a request; an IT with basic auth against a secured node;
   aws.md.
 
-## 4. Ask-first items: one AskUserQuestion at the start (4 questions)
+**S9 `weekplan-s9-f36-4`.** F36.4 backlog from the translation numbers (Sonnet).
+- **Branch:** `docs/f36-4-backlog`. **Estimate:** 2 u, $5. **Gate:** S1 merged.
+- **Acceptance:** every `refused` row users are likely to hit becomes a Q-number (Q46–Q49) or an F-item, ordered by
+  refused TCK scenarios per group; ROADMAP F36.4 updated.
 
-- **AQ1. F2 paths (large, new territory, about $48 on Opus, range $35–80): which path semantics?**
-  - **Recommended: Cypher's.** No relationship repeats within a path, and `*` needs an upper bound no higher than an
-    engine max (default 6, configurable). Unbounded forms are refused.
-  - A node visited set: no node repeats. Cheaper, but it differs from Cypher on cycles, so the TCK reports it as
-    "wrong".
-  - Cypher semantics, but only `shortestPath()` this week. Cheaper, about $30, but less of the 0.15 theme.
-- **AQ2. F36.2 TCK (new territory): TCK scenarios build their graph with `CREATE`, which YANG-DB can't run (no write
-  path). How do we measure?**
-  - **Recommended: an adapter, about $24.5.** A test-only adapter turns each scenario's `CREATE` into a generated
-    ontology plus bulk documents, then runs the read query, so we get real pass / refused / wrong numbers.
-  - Translate only, about $10: it counts accepted against refused, with no "wrong" numbers.
-  - Defer F36.2 to 0.16, so 0.15 ships with F36.1 only.
-- **AQ3. Cheaper models: each saves 25% or more on its line. Pick any (multi-select).**
-  - **Recommended:** the lead runs on Sonnet with this plan as its spec, and any judgement on code (reviews, code
-    conflicts) goes to an Opus subagent. Saves about $15.
-  - **Recommended:** F37.2 on Sonnet to the B2 spec, not Opus. Saves $6.
-  - **Recommended:** F35.1 and F10a on Sonnet from the agreed F35 note and the B4 spec. Already planned; untick to
-    put them on Opus (+$6).
-- **AQ4. Scope calls this week (multi-select).**
-  - **Recommended:** ship 0.15.0 without `shortestPath()` if F2b hasn't merged by Fri 12-11 12:00; it then comes in
-    0.15.1.
-  - **Recommended:** defer the AWS blueprint smoke test: it needs a real AWS domain on your account, at your cost.
-  - **Recommended:** move R10 (`OR` branches in parallel) out of 0.16 to later: 7.5 measured a gain of at most about
-    1% latency.
-  - F1a API auth may start on Sun if you agree the F1 note on Sat. The F1 scheme is basic auth plus API keys; JWT
-    comes later.
+
+## 4. Decisions (2026-12-07)
+
+The user answered the four ask-first questions. They are decided; nothing is open.
+
+- **AQ1. F2 scope: only `shortestPath()` this week** (the third option). F2 splits into **F2.1 `shortestPath()`**
+  (0.15.0, lane A: A1, A3, C4) and **F2.2 variable-length paths** (`-[*a..b]->`, typed and undirected variants,
+  mid-chain, all paths; **0.17.0**, ahead of S4 LDBC and S5 fraud chains that need it; no design note this week).
+  Semantics for what F2.1 returns are Cypher's: one shortest path, no relationship repeats; `allShortestPaths` is
+  refused. Saved: about $34 (the old F2 notes and implementation cost $56, F2.1 costs $22).
+- **AQ2. F36.2: translate-only.** `CREATE` is out of scope because OpenSearch ingests data elsewhere, so there is no
+  `CREATE` adapter and no result-correctness numbers this week. Cost: $9 (B3a + B3b) instead of $24.5, a $15.5 saving.
+  The first published numbers claim only **accepted by translation / refused with an explicit message / unexpected
+  error**, per feature group, for the read-only TCK scenarios; they do **not** claim that an accepted query returns
+  the right rows. Correctness stays covered by the rows' linked tests (the yml evidence) and the e2e oracles.
+- **AQ3. Models** (CLAUDE.md, by cost): the lead runs on Sonnet ($15 instead of $30); F37.2 (B2), F35.1 (C3) and F10a
+  (B4) on Sonnet; so do the translate-only runner (B3b), F37.3–F37.6, F36.3–F36.4 and the docs. Opus stays on design
+  notes (A1, A2, A7, B3a), the translator, planner and executor work (A3, A5, A6, S4), answer-changing fixes
+  (S3, S12–S15), F1a/F1b and the unanchored reviews (R). Split: **Opus $168 (66%), Sonnet $85 (33%), Haiku $2 (1%)**;
+  against an all-Opus plan it saves about $71 (§0).
+- **AQ4. Scope calls (all four accepted):**
+  - 0.15.0 ships without `shortestPath()` if A3 isn't merged by **Fri 12-11 12:00**; it then comes in 0.15.1.
+  - The AWS blueprint smoke test is deferred (it needs a real AWS domain at the user's cost); it stays in 0.16.0.
+  - R10 (`OR` branches in parallel) moves out of 0.16.0 to later: 7.5 measured a gain of at most about 1% latency.
+  - F1a API auth (basic auth plus API keys; JWT later) may start on **Sun** if the user agrees the F1 note on **Sat**.
+
+**shortestPath() feasibility (A1 confirms with a spike; for the lead and the user).**
+- **Is it possible without general variable-length support? Not with nothing, but it needs far less.** The translator
+  builds a tree of fixed elements, one `Rel` per relationship pattern, and `StepPatternCypherTranslatorStrategy` does
+  not read a pattern's `*` range at all; the planner has no repeat. A shortest path has an unknown number of hops, so
+  something must iterate over the length. It does **not** need: `*a..b` enumeration of all paths, uniqueness rules over
+  all paths, ranges, unbounded forms, variable length in the middle of a chain, or a repeat quantifier in the ASG.
+- **Approach 1 (the ladder, planned): $16 ($12–24).** The translator expands `shortestPath((a)-[:T*..n]-(b))` into
+  n ordinary fixed-length queries of 1..n hops (anonymous intermediate nodes) and a small driver in the run path runs
+  them in order and stops at the first that returns a row. It reuses the planner, executors and cursors unchanged.
+  Limits: the intermediate nodes need a type, so it works when the relationship joins a type to itself
+  (`Person-Know->Person`) or the pattern's ends have the same type; otherwise refused. Cost grows as n(n+1)/2
+  searches, so the default max is 4 hops (config key set in A1). The risk is the driver: whether the run path can host
+  "try each length" is what the spike checks first.
+- **Approach 2 (a BFS executor): $24–36.** A dedicated ASG element, a plan step and a bounded BFS executor, one
+  search per frontier batch (n searches, a visited set). Used only if the spike shows approach 1 can't be hosted or
+  costs more than 10% extra OpenSearch operations on the benchmark. This is the "general variable-length machinery"
+  minimum, and it is also the first piece of F2.2.
+- **Risk, stated plainly:** if neither fits $24 by Fri 12:00, `shortestPath()` goes to 0.15.1 (AQ4) and 0.15.0 ships
+  with F3, the compatibility numbers and the gates. The release does not wait for it.
 
 **Defaults, applied unless the user objects in the same reply:**
 - three lanes at once (decided);
 - F37.2 is a hard gate from the day it merges;
 - the TCK feature files are vendored with their Apache 2.0 NOTICE;
 - design notes are merged only as "agreed".
+
 
 ## 5. Merge and release protocol
 
@@ -532,13 +597,14 @@ rules) and waits for its CI.
 | Batch | When | PRs, in merge order | Needs |
 |---|---|---|---|
 | 0 | D1 | this plan (`docs/week-plan`) | merge |
-| 1 | D1 evening | B1 F37.1, A1 F2 note, A2 F3 note, C1 F36.1 | merge + "notes agreed" (or changes) |
+| 1 | D1 evening | B1 F37.1, A1 F2.1 note, A2 F3 note, C1 F36.1 | merge + "notes agreed" (or changes) |
 | 2 | D3 | B2 F37.2, B3a TCK note, C2 F15 | merge + "agreed" |
-| 3 | D4 | A3 F2a, B3b TCK runner, C3 F35.1, A5 F3 | merge |
-| 4 | D5 | A4 F2b, C4 F2 docs, C5 F3 docs, S1 F36.3, B4 F10a | merge |
+| 3 | D3–D4 | A3 F2.1 shortestPath, B3b TCK runner, C3 F35.1, A5 F3, S15 Q19 | merge |
+| 4 | D4–D5 | C4 F2.1 docs, C5 F3 docs, S1 F36.3, S13 Q18, B4 F10a, S10, S12 Q36, S14 Q21 | merge |
 | 5 | D5–D6 | C6 release prep (to `release/0.15.x`) | merge, then "release" |
-| 6 | D6 | post-release PR, A7 F1 note, A6 F35.2, S2, S3 | merge + "agreed" |
-| 7 | D7 | S4, S5, S6, S7, (S8) | merge (may slip to next week) |
+| 6 | D6 | post-release PR, A7 F1 note, A6 F35.2, S2, S3, S7, S9 | merge + "agreed" |
+| 7 | D7 | S4, S5, S6, S8, S11 | merge (may slip to next week) |
+
 
 **CI watch:**
 - The lead runs `gh pr checks <n> --watch --fail-fast` as a background command per PR, and is notified when it ends.
@@ -549,19 +615,21 @@ rules) and waits for its CI.
 
 **Release 0.15.0.**
 - **Cut it this week when** all of these hold, by **Sat 12-12 18:00** (target Fri 12-11):
-  - B1, B2, C1, B3b (or its §4 AQ2 fallback), A3 F2a and A5 F3 are merged;
-  - A4 F2b is merged, or deferred under §4 AQ4;
+  - B1, B2, C1, B3b, A5 F3 are merged;
+  - A3 `shortestPath()` is merged by **Fri 12-11 12:00**, or deferred to 0.15.1 under §4 AQ4 (then C6 moves F2.1 to
+    0.15.1 in the notes, ROADMAP, site and timeline, and the release is titled for what it holds);
   - `main` CI is green: Build & test, Docker e2e and the benchmark gate;
   - the user says "release".
-- **Slip if** F2a isn't merged by Sat 18:00. Paths are the theme, so there is no 0.15.0 without them. Report it and
-  carry the release to next week.
+- **Slip if** F3 isn't merged by Sat 18:00: it is the headline once shortestPath() is deferred. Report it and carry
+  the release to next week.
+
 
 **Release steps:**
 1. On the user's "release" word: the lead creates `release/0.15.x` from the `origin/main` merge sha and pushes it
    (`git push origin <sha>:refs/heads/release/0.15.x`; it isn't `main`).
 2. C6 (Sonnet) works on a branch `release-prep-0.15.0` from `release/0.15.x`:
    - poms `0.15.0-SNAPSHOT` → `0.15.0`; `grep -r 0.15.0-SNAPSHOT --include=pom.xml` must be empty;
-   - `docs/releases/v0.15.0.md`, patterned on v0.14.0.md: headline paths, profiling, the compatibility numbers,
+   - `docs/releases/v0.15.0.md`, patterned on v0.14.0.md: headline `shortestPath()` (if merged), profiling, the translation numbers (what they claim, §4 AQ2),
      the coverage gate, upgrade notes, and the coverage figure;
    - `docs/releases.html` and `docs/timeline.html` entries;
    - a PR to `release/0.15.x` (CI runs on PRs to `release/**`).
@@ -582,46 +650,55 @@ rules) and waits for its CI.
 
 **Cut, first to last** (when §1's checkpoint says the plan is over):
 1. S8 F1b.
-2. S7 F37.6.
+2. S11 F37.4, then S7 F37.6.
 3. S6 F1a (keep the A7 note).
-4. S5 F35.4, then S4 F35.3.
-5. S3 Q20.
-6. S2 F37.3.
-7. S1 F36.3.
-8. A6 F35.2.
-9. A7 F1 note.
-10. B4 F10a.
-11. C3 F35.1.
-12. C2 F15.
-13. F2b → 0.15.1 (§4 AQ4).
-14. B3b → the translate-only fallback (saves about $12).
+4. S14 Q21, then S12 Q36.
+5. S10 F37.5, then S9 F36.4.
+6. S5 F35.4, then S4 F35.3.
+7. S13 Q18, S15 Q19, S3 Q20.
+8. S2 F37.3.
+9. S1 F36.3.
+10. A6 F35.2.
+11. A7 F1 note.
+12. B4 F10a.
+13. C3 F35.1.
+14. C2 F15.
+15. `shortestPath()` → 0.15.1 (§4 AQ4).
 
-Never cut: F37.1, F37.2, F36.1, F2a, F3, the release.
+Never cut: F37.1, F37.2, F36.1, F36.2 (translate-only), F3, the release.
 
-**Stretch, in order of value per dollar** (pulled forward when under plan):
+**Stretch, in order of value per dollar** (the freed money went here; items run in the §2 day order):
 
 | # | Item | $ | Why it's worth it |
 |---|---|---|---|
-| 1 | S1 F36.3 page | 2.5 | publishes the 0.15 numbers |
+| 1 | S1 F36.3 page | 2.5 | publishes the 0.15 translation numbers |
 | 2 | S2 F37.3 ratchet | 2.5 | locks coverage gains in |
-| 3 | S3 Q20 | 4.5 | crash → error; next to F2's cycle code |
-| 4 | S4 F35.3 | 13.5 | core of 0.16 restart safety |
-| 5 | S5 F35.4 | 2.5 | completes F35 for the AWS blueprint |
-| 6 | S6 F1a | 24 | the main 0.16 blocker for real deployments |
+| 3 | S15 Q19, S13 Q18, S3 Q20 | 4.5 each | wrong or crashing answers become right or explicit errors |
+| 4 | S5 F35.4 | 2.5 | completes F35 for the AWS blueprint |
+| 5 | S9 F36.4 | 5 | turns the numbers into a backlog |
+| 6 | S10 F37.5 style guard | 5 | gate quality, no mass reformat |
 | 7 | S7 F37.6 | 5 | gate quality |
-| 8 | S8 F1b | 16 | from the reserve only |
+| 8 | S11 F37.4 backfill | 7.5 | tests where the gate will bite most |
+| 9 | S12 Q36 | 9 | result-shape bugs |
+| 10 | S4 F35.3 | 13.5 | core of 0.16 restart safety |
+| 11 | S14 Q21 | 13.5 | latency regression since 0.10 |
+| 12 | S6 F1a | 24 | the main 0.16 blocker for real deployments |
+| 13 | S8 F1b | 16 | after S6 |
 
-Not this week: R10 (§4 AQ4), the AWS smoke test (needs the user's domain), F10b (the ingest endpoint).
+Not this week: R10 (§4 AQ4, now "later"), the AWS smoke test (needs the user's domain), F10b (the ingest endpoint),
+F2.2 variable-length paths (0.17.0).
+
 
 ## 7. Risks and the daily report
 
 | Risk | Sign | Response |
 |---|---|---|
-| F2 is new territory: overrun (range $35–80) | A3 is at 1.5× estimate | split, or move F2b to 0.15.1; use the reserve |
-| TCK loading harder than the spike | B3a spike under 7/10 runnable | translate-only fallback |
-| The F37.2 gate blocks F2a on old untested code | diff coverage < 80% from touched legacy lines | characterization tests (counted in A3); the user may waive once, logged in the PR |
+| F2.1 needs more than the ladder (the driver can't host it) | A1 spike fails; A3 at 1.5× estimate | approach 2 ($24–36) if it fits by Fri 12:00; else 0.15.1 |
+| TCK runner can't classify refused vs error reliably | B3a spike under 7/10 scenarios classified | the note narrows the subset; numbers are published with the subset stated |
+| The F37.2 gate blocks shortestPath on old untested code | diff coverage < 80% from touched legacy lines | characterization tests (counted in A3); the user may waive once, logged in the PR |
 | CI infra (Maven Central refusals, 429) | infra text in the failed log | rerun failed jobs at most twice (§5) |
 | The user's review latency | a batch waits more than 12 h | agents continue on non-overlapping next tasks; never stack across lanes |
+
 | Long sessions inflate cache reads | a day's $ above plan with few PRs | one task per session; the lead starts fresh daily |
 | External drive `._*` and Docker conflicts | phantom git or Maven errors | COORDINATOR §9; the lead is the only Docker writer |
 | Release workflow or image fails | red Release run | fix on `release/0.15.x` with a PR; re-tag only on the user's word |

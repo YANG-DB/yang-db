@@ -439,16 +439,16 @@ the same plan. Main is `0.15.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.15.0** | Paths | F2 (variable-length paths, `shortestPath()`), F3 (per-query profiling, `?profile=true`), F36.1–F36.2 (Cypher compatibility table, first published numbers), F37.1–F37.2 (test and coverage gate) |
-| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), R10 (`OR` branches in parallel, on virtual threads), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
-| **0.17.0** | Showcase datasets | S3 IMDb (including degrees of separation, on F2), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
+| **0.15.0** | Paths | F2.1 (`shortestPath()`; moves to 0.15.1 if not merged by Fri 2026-12-11 noon), F3 (per-query profiling, `?profile=true`), F36.1–F36.2 (Cypher compatibility table; first published numbers are translate-only: accepted / refused / error per feature group, no result-correctness claim), F37.1–F37.2 (test and coverage gate) |
+| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
+| **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
 | **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
-| **later** | Bigger bets | F4 Gremlin, F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
+| **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
-**Week of 2026-12-07:** ship 0.15.0, then start 0.16.0 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at
-most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
+**Week of 2026-12-07:** ship 0.15.0 (`shortestPath()` only from F2; translate-only TCK numbers), then start 0.16.0
+(F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
 ## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
 - [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);
@@ -507,8 +507,15 @@ ideas below should give it up.
 **Tier 1: high value, fits the design**
 - [ ] F1 **Authentication, and OpenSearch credentials**: basic auth, API keys or JWT on the REST API; basic auth and
       AWS SigV4 towards OpenSearch. Today's lack of both rules out most real deployments. *(medium)*
-- [ ] F2 **Variable-length paths and shortest path**: Cypher `-[*1..5]->` and `shortestPath()`, run as a bounded
-      breadth-first search with a visited set. Builds on the cycle handling (Q6, Q20). *(large)*
+- [ ] F2 **Shortest path, then variable-length paths**, split on 2026-12-07 (decision AQ1 of the week plan):
+      - [ ] F2.1 **`shortestPath()`** *(0.15.0, medium, this week)*: Cypher `shortestPath((a)-[:T*..n]-(b))` returns
+            one shortest path up to an engine maximum; `allShortestPaths` and every other `*` form are refused with
+            an explicit message. Needs no general variable-length support: planned as a ladder of fixed-length
+            queries of 1..n hops stopped at the first row, with a BFS executor as the fallback. Design note:
+            `docs/revival/F2_PATHS.md` (A1 of the [week plan](agents/WEEK_PLAN.md)). Builds on the cycle handling
+            (Q6, Q20).
+      - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
+            undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
 - [ ] F4 **Gremlin front-end**, read-only first: the most-used graph language, and the way into JanusGraph's tools
@@ -693,7 +700,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - every simple path within a length range;
       - a set of start nodes and a set of end nodes in one request.
       A search from both ends at once keeps these affordable on graphs where the number of reachable nodes grows fast
-      with depth. *(medium–large, after F2)*
+      with depth. *(medium–large, after F2.2)*
 - [ ] F25 **Ranked neighbourhoods**: order the nodes a traversal reaches by how strongly they connect to the start
       nodes, not only list them.
       - **Scoring options:**
@@ -956,15 +963,20 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             clauses) as rows in `docs/spec/cypher-coverage.yml`, each with status `supported` / `partial` /
             `refused` / `wrong` and a linked test or Q-number. Seed it from the translator's visitors and
             `KNOWN_ISSUES` (Q1, Q5, Q15, Q34, Q35). *(small–medium, Sonnet)*
-      - [ ] F36.2 Measure instead of assert: run the openCypher TCK feature files (Gherkin, read-only subset)
-            against the Docker e2e stack with a small runner, mapping each scenario to pass / refused / wrong
-            (a scenario that returns different rows than the TCK expects is "wrong", not "refused"; Q34/Q35 make
-            "refused" reliable). Report scenarios passing per feature group. *(medium, Opus for the runner)*
+      - [ ] F36.2 Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK
+            feature files (Gherkin, read-only subset) against the Docker e2e stack's translation route with a small
+            runner, and classify each scenario's query as `accepted` (translates), `refused` (explicit "unsupported"
+            message) or `error` (a crash or unexpected message; Q34/Q35 make "refused" reliable). `CREATE` is out of
+            scope because OpenSearch ingests data elsewhere, so no graph is loaded. **The first published numbers
+            claim only** how many scenarios per feature group YANG-DB accepts or refuses at translation; **they do
+            not claim** that an accepted query returns the TCK's rows. Result correctness stays with the rows'
+            linked tests and the e2e oracles, and needs a loader from `CREATE` (F6) or a test adapter, not planned.
+            *(small–medium, Opus for the note, Sonnet for the runner)*
       - [ ] F36.3 Generate the page `docs/cypher-compatibility.html` from the yml and the TCK result, with the overall
             percentage and a per-clause table; CI fails if a row's linked test disappears or the TCK numbers drop.
             Link it from the site, PROJECT.md and the Cypher tutorials. *(small, Sonnet)*
       - [ ] F36.4 Use it to drive the backlog: every `refused` / `wrong` row that users are likely to hit becomes a
-            Q-number or an F-item, ordered by TCK scenarios unlocked. Write queries (F6) and paths (F2) rows flip
+            Q-number or an F-item, ordered by TCK scenarios unlocked. Write queries (F6) and paths (F2.1, F2.2) rows flip
             as those land. *(ongoing)*
 
 - [ ] F37 **Test and coverage gate on every change**: tests are the gate against bugs, and so far that is a practice,
@@ -1018,7 +1030,7 @@ in any Dashboards, including Amazon OpenSearch Service.
       `(Span)-[Of]->(Service)`.
       - **Why it matters:** the index format is the one Data Prepper writes, so a demo that works on the sample works
         on users' real trace data.
-      - **Path depth:** deep call chains need variable-length paths (F2).
+      - **Path depth:** deep call chains need variable-length paths (F2.2).
 
 **More showcase datasets** (proposed 2026-12-02, planned for **0.17.0**, see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
 synthetic social graph. These add well-known public data from other domains, each chosen for a kind of graph question
@@ -1028,7 +1040,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
       ~10M titles, ~15M people). The model is `(Person)-[ActedIn {character, order}]->(Title)`,
       `(Person)-[Directed|Wrote|Produced]->(Title)`, `(Episode)-[EpisodeOf {season, number}]->(Series)` and
       `(Title)-[HasGenre]->(Genre)`.
-      - **Queries it shows off:** degrees of separation between two actors (the Kevin Bacon game, needs F2), co-star
+      - **Queries it shows off:** degrees of separation between two actors (the Kevin Bacon game, needs F2.1 `shortestPath()`), co-star
         networks, actor–director pairs that recur, actors who never worked with a given director (`NOT`), text search
         on titles and character names inside a pattern.
       - **Licence:** personal and non-commercial use, no redistribution. The loader downloads the TSVs itself; the repo
@@ -1049,7 +1061,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
       - **Why it matters:** numbers that can be compared with other graph databases, and data that grows on demand.
         It is what would make [docs/benchmark.md](../benchmark.md) credible outside the project.
       - **Scope:** start with the Interactive "short reads" (IS1–IS7) and a few complex reads that fit today's
-        language; record which queries need F2 (variable-length paths) or aggregates, and track them as gaps.
+        language; record which queries need F2.2 (variable-length paths) or aggregates, and track them as gaps.
       - **Overlap:** a social graph like Dragons; the reason to add it is the benchmark, not the domain *(medium–large)*
 - [ ] S5 **Financial transactions / fraud** (finance; [LDBC FinBench](https://ldbcouncil.org/benchmarks/finbench/), or
       [PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1) as a smaller start). The model is
