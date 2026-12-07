@@ -83,7 +83,8 @@ Rules:
 - Never push. Never run `mvn install`. Never use the default ports 9200/9300 while Docker is up.
 - Keep docs/revival/agents/stream-<X>.md IN YOUR WORKTREE updated at every milestone and before long-running
   commands (format in agents/README.md). Leave it uncommitted.
-- Final report under 350 words: commits, root cause per issue, tests (fail-before/pass-after), test counts per
+- Tests for every use case you touch, incl. existing code you change (characterization tests first if uncovered).
+- Final report under 350 words: commits, coverage delta, root cause per issue, tests (fail-before/pass-after), test counts per
   module (0 failures, non-zero integration tests), anything out of scope.
 ```
 
