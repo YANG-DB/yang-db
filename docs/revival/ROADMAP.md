@@ -1010,10 +1010,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             changes**; when that code has no coverage, write characterization tests first, then change it. Put it in
             CLAUDE.md, the agent template (`docs/revival/agents/README.md`) and the estimate card (tests are part of
             the size); each agent's report states the coverage delta. *(small, Sonnet)*
-      - [ ] F37.2 Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the
+      - [x] F37.2 Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the
             threshold is a first guess; tune it on the first runs), and total line coverage may not fall below the
             baseline on `main`. Fails the PR, with the uncovered changed lines in the step summary.
-            *(medium, Opus for the diff mapping)*
+            *(medium, Opus for the diff mapping)* Built, tuned on the last 5 merged Java PRs (threshold stays 80%); report-only until the lead makes it blocking.
       - [ ] F37.3 Ratchet: raise the baseline each release; show coverage per release in the release notes, the
             dashboard trends and `docs/how-we-build.html`. *(small, Sonnet)*
       - [ ] F37.5 Style guard in CI: Spotless (or similar) with `ratchetFrom origin/main`, so only the lines a PR

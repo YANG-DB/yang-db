@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T18:12:05Z",
+ "generated_at": "2026-12-07T18:18:10Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -74,10 +74,9 @@
    {
     "id": "F37",
     "title": "Test and coverage gate on every change",
-    "done": 1,
+    "done": 2,
     "total": 6,
     "pending": [
-     "F37.2 Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the threshold is a first guess; tune it on \u2026",
      "F37.3 Ratchet: raise the baseline each release; show coverage per release in the release notes, the dashboard trends and docs/how-we-build.\u2026",
      "F37.5 Style guard in CI: Spotless (or similar) with ratchetFrom origin/main, so only the lines a PR changes must follow the style and the o\u2026",
      "F37.4 Backfill: use the per-module coverage report to list the least-covered code that changes most often (translator, planner, executors) \u2026",
@@ -270,7 +269,7 @@
     "id": "F37.2",
     "found": true,
     "title": "Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the threshold is a first guess; tune it on the fi\u2026",
-    "done": 0,
+    "done": 1,
     "total": 1,
     "pending": [],
     "model": "opus",
@@ -283,7 +282,7 @@
     }
    }
   ],
-  "done": 2,
+  "done": 3,
   "total": 6
  },
  "releases": [
@@ -2438,7 +2437,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 1.7,
+    "age_min": 7.8,
     "collapsed": false,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2458,7 +2457,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 7.1,
+    "age_min": 13.2,
     "collapsed": false,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -2478,7 +2477,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 7.6,
+    "age_min": 13.7,
     "collapsed": false,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -2498,7 +2497,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 80.9,
+    "age_min": 87.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2518,7 +2517,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 103.6,
+    "age_min": 109.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2538,7 +2537,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 927.5,
+    "age_min": 933.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2558,7 +2557,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 938.8,
+    "age_min": 944.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2578,7 +2577,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1234.1,
+    "age_min": 1240.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2598,7 +2597,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1249.5,
+    "age_min": 1255.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2618,7 +2617,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1255.8,
+    "age_min": 1261.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -2633,7 +2632,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 77.8,
+    "last_write_min": 83.9,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2646,7 +2645,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 80.4,
+    "last_write_min": 86.5,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2659,7 +2658,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 80.6,
+    "last_write_min": 86.7,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2683,27 +2682,11 @@
      "rate": 5.5,
      "size": "small\u2013medium"
     }
-   },
-   {
-    "id": "F37.2",
-    "found": true,
-    "title": "Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the threshold is a first guess; tune it on the fi\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
    }
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T18:12:05Z",
+ "snapshot_at": "2026-12-07T18:18:10Z",
  "merged_prs": [
   1,
   89,
@@ -2842,6 +2825,7 @@
   296,
   297,
   298,
-  299
+  299,
+  300
  ]
 }
