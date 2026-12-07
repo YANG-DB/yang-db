@@ -535,12 +535,18 @@ ideas below should give it up.
             one shortest path up to an engine maximum; `allShortestPaths` and every other `*` form are refused with
             an explicit message. Needs no general variable-length support: planned as a ladder of fixed-length
             queries of 1..n hops stopped at the first row, with a BFS executor as the fallback. Design note:
-            `docs/revival/F2_PATHS.md` (A1 of the [week plan](agents/WEEK_PLAN.md)). Builds on the cycle handling
-            (Q6, Q20).
+            [F2_PATHS.md](F2_PATHS.md) (A1 of the [week plan](agents/WEEK_PLAN.md); **agreed** 2026-12-07, all four
+            recommended decisions taken). It uses the ladder on the existing V1 `RelPattern` rewrite, a maximum of 4
+            hops (`query.shortestPath.maxHops`) and one row in total. The spike found that every `*` form runs silently
+            as one hop today (Q38); A3 refuses those first. Builds on the cycle handling (Q6, Q20).
       - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
+      Design note: [F3_PROFILE.md](F3_PROFILE.md) (A2 of the [week plan](agents/WEEK_PLAN.md); **agreed**
+      2026-12-07, all four recommended decisions taken). It hooks a `ProfilingClient` into the OpenSearch client chain, which
+      costs one null check when profiling is off. It attributes requests to plan steps through unipop's
+      `StepDescriptor` and returns a `profile` field on `/run` and `nextPageData`.
 - [ ] F4 **Gremlin front-end**, read-only first: the most-used graph language, and the way into JanusGraph's tools
       (Gremlin console, G.V(), graph-notebook, AWS Graph Explorer). *(medium–large)* **Plan:
       [F4_GREMLIN.md](F4_GREMLIN.md)** (design note, 2026-11-28). Gremlin text is translated into the ASG, as
@@ -591,8 +597,9 @@ ideas below should give it up.
       `dashboards/`). *(large)*
 - [ ] F14 **Multi-tenancy**: ontologies isolated per tenant, index-name prefixes, the caller's identity passed to
       OpenSearch security roles. Needs F1. *(medium)*
-- [ ] F15 **Metrics endpoint**: Micrometer or Prometheus metrics for query latency, OpenSearch operations, open
-      cursors and the planner's cache hit rate. *(small)*
+- [x] F15 **Metrics endpoint**: `GET /fuse/metrics` (Micrometer 1.13.6, Prometheus text): query latency per
+      language, open cursors, planner cache hit rate. *(small)* Follow-up C2b, after F3 merges: the OpenSearch request
+      counter, on the client chain F3 profiles.
 
 **Tier 4: OpenSearch features JanusGraph can't offer**
 - [ ] F16 **Vector similarity in patterns**: `WHERE knn(d.embedding, $v, 10)` with OpenSearch k-NN, then expand from

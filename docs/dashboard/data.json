@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T18:25:41Z",
+ "generated_at": "2026-12-07T19:15:03Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -139,6 +139,10 @@
     {
      "id": "Q18",
      "title": "/fuse/query/v1/validate validates before rewriting, unlike /run"
+    },
+    {
+     "id": "Q38",
+     "title": "Cypher ignores a relationship's length and shortestPath() / allShortestPaths()"
     },
     {
      "id": "Q36",
@@ -2422,6 +2426,66 @@
  "agents": {
   "traces": [
    {
+    "agent": "weekplan-a3-f2",
+    "task": "F2.1 shortestPath() ladder + Q38 refusals",
+    "model": "opus",
+    "status": "working",
+    "blocker": "",
+    "step": "translator + refusals committed (24 tests pass)",
+    "next": "oracle IT (fail first), then driver ladder",
+    "branch": "feat/f2-shortest-path",
+    "pr": "",
+    "est_cost_usd": 18.0,
+    "cost_so_far_usd": 20.76,
+    "started_at": "2026-12-07T19:04:21Z",
+    "reported_at": "2026-12-07T19:13:20Z",
+    "view": "working",
+    "note": "",
+    "age_min": 1.8,
+    "collapsed": false,
+    "as_of": "2026-12-07T19:13:20Z"
+   },
+   {
+    "agent": "weekplan-b3a-tck-note",
+    "task": "F36.2 translate-only TCK design note + spike (B3a)",
+    "model": "opus",
+    "status": "done",
+    "blocker": "",
+    "step": "PR open, waiting for the user to agree the note",
+    "next": "",
+    "branch": "docs/f36-2-tck-design",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/306",
+    "est_cost_usd": 4.5,
+    "cost_so_far_usd": 19.71,
+    "started_at": "2026-12-07T19:04:19Z",
+    "reported_at": "2026-12-07T19:10:48Z",
+    "view": "done",
+    "note": "",
+    "age_min": 4.3,
+    "collapsed": false,
+    "as_of": "2026-12-07T19:10:48Z"
+   },
+   {
+    "agent": "weekplan-c2-f15",
+    "task": "F15 /fuse/metrics Micrometer endpoint",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "PR open",
+    "next": "",
+    "branch": "feat/f15-metrics",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/305",
+    "est_cost_usd": 2.5,
+    "cost_so_far_usd": 18.6,
+    "started_at": "2026-12-07T19:04:26Z",
+    "reported_at": "2026-12-07T19:09:22Z",
+    "view": "done",
+    "note": "",
+    "age_min": 5.8,
+    "collapsed": false,
+    "as_of": "2026-12-07T19:09:22Z"
+   },
+   {
     "agent": "weekplan-lane-a",
     "task": "A1+A2 design notes (F2.1, F3)",
     "model": "opus",
@@ -2437,8 +2501,8 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 15.3,
-    "collapsed": false,
+    "age_min": 64.7,
+    "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
    {
@@ -2457,8 +2521,8 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 20.7,
-    "collapsed": false,
+    "age_min": 70.1,
+    "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
    {
@@ -2477,8 +2541,8 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 21.2,
-    "collapsed": false,
+    "age_min": 70.6,
+    "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
    {
@@ -2497,7 +2561,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 94.5,
+    "age_min": 143.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2517,7 +2581,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 117.2,
+    "age_min": 166.6,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2537,7 +2601,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 941.1,
+    "age_min": 990.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2557,7 +2621,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 952.4,
+    "age_min": 1001.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2577,7 +2641,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1247.7,
+    "age_min": 1297.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2597,7 +2661,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1263.1,
+    "age_min": 1312.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2617,25 +2681,12 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1269.4,
+    "age_min": 1318.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.43,
-    "active_min": 44,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-07T18:25:40Z",
-    "last_write_min": 0.0,
-    "branch": "docs/materialized-view-proposals",
-    "writing": true
-   },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aae901ae3f54b8350",
     "kind": "subagent",
@@ -2645,7 +2696,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 91.4,
+    "last_write_min": 140.8,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2658,7 +2709,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 94.0,
+    "last_write_min": 143.4,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2671,35 +2722,26 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 94.2,
+    "last_write_min": 143.5,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
   ]
  },
  "next": {
-  "agents": [],
-  "unassigned": [
+  "agents": [
    {
-    "id": "F36.2",
-    "found": true,
-    "title": "Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK feature files (Gherkin, read-only subset)\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
+    "agent": "weekplan-a3-f2",
+    "next": "oracle IT (fail first), then driver ladder",
     "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 2,
-     "usd": 11.0,
-     "rate": 5.5,
-     "size": "small\u2013medium"
-    }
+    "est_cost_usd": 18.0,
+    "view": "working"
    }
-  ]
+  ],
+  "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T18:25:41Z",
+ "snapshot_at": "2026-12-07T19:15:03Z",
  "merged_prs": [
   1,
   89,
@@ -2840,6 +2882,9 @@
   298,
   299,
   300,
-  301
+  301,
+  302,
+  303,
+  305
  ]
 }

@@ -235,6 +235,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 **Done (7.11a):** refused with "Unsupported Cypher clause" naming the clause; `UNION` too. Unit
 `CypherReturnTranslatorTest`, e2e refusals of a second `MATCH` and `WITH`.
 
+### Q38 — Cypher ignores a relationship's `*` length and `shortestPath()` / `allShortestPaths()` · **open**
+- **Found by** the F2.1 design note (2026-12-07). `[*1..3]`, `[*]`, `[*2]`, `shortestPath(...)` and `allShortestPaths(...)`
+  all run silently as **one hop**, with no error: `StepPatternCypherTranslatorStrategy` never reads the relationship's
+  length. The answer is wrong, not refused (the Q34 class).
+- **Plan:** A3 (F2.1) first refuses every `*` form and `allShortestPaths` with an explicit message, then adds the one
+  supported form, `shortestPath((a)-[:T*..n]-(b))`. Design: [F2_PATHS.md](F2_PATHS.md).
+
 ### Q37 — An undirected relationship between two nodes of one type could bind both ends to the same node · **fixed** (for 0.14.0)
 Found by 7.13 (2026-12-04, CI diagnostics) on QG, `match (p1:Person)-[own1:Own]-(d1:Dragon),
 (d1:Dragon)-[fire:Fire]-(d2:Dragon), (d2:Dragon)<-[own2:Own]-(p2:Person) where fire.temperature > 600 return *`:

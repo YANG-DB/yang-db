@@ -125,6 +125,7 @@ public class FuseApp extends Jooby {
         new CorsAppRegistrar().register(this, localUrlSupplier);
         new HomeAppRegistrar().register(this, localUrlSupplier);
         new HealthAppRegistrar().register(this, localUrlSupplier);
+        new MetricsAppRegistrar().register(this, localUrlSupplier);
 
         //extensions on the classpath (META-INF/services/com.yangdb.fuse.extension.YangDbExtension): their Guice modules
         List<YangDbExtension> extensions = YangDbExtensions.load(FuseApp.class.getClassLoader());
