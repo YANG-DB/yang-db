@@ -184,9 +184,9 @@ def build_ontology(queries):
 
 # ---------------------------------------------------------------- classification
 
-CRASH = re.compile(r"\b[\w.]*(?:Exception|Error)\b|cannot be cast|\bat [\w.$]+\([\w.]*:\d+\)|\bjava\.|\bNPE\b", re.I)
+CRASH = re.compile(r"\b[\w.]*(?:Exception|Error)\b|cannot be cast|\bCannot invoke\b|\bat [\w.$]+\([\w.]*:\d+\)|\bjava\.|\bNPE\b", re.I)
 REFUSED = re.compile(r"\bUnsupported Cypher\b|\b(?:is|are) not supported\b|Relation with No entity Attached", re.I)
-PARSE = re.compile(r"SyntaxException|syntax error|mismatched input|extraneous input|no viable alternative|"
+PARSE = re.compile(r"SyntaxException|syntax error|Invalid input|mismatched input|extraneous input|no viable alternative|"
                    r"missing \S+ at|token recognition error|ParseCancellation", re.I)
 
 
@@ -208,7 +208,8 @@ def classify(http_status, body, exc=None):
         if code.startswith("Unsupported Cypher"):
             return "refused", "", text
         full = code + " " + desc + " " + str(err.get("message") or "")
-        if CRASH.search(full) or err.get("stackTrace"):
+        # a FuseErrorException toString is a validator message, not a crash: its class name doesn't count
+        if CRASH.search(full.replace("FuseErrorException", "").replace("FuseError", "")) or err.get("stackTrace"):
             return "error", "crash", text
         if REFUSED.search(full):
             return "refused", "", text
@@ -286,7 +287,14 @@ def build_results(scen, engine):
 
 def engine_info():
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=HERE).stdout.strip()
-    return {"version": os.environ.get("YANGDB_VERSION", "unknown"), "commit": sha}
+    version = os.environ.get("YANGDB_VERSION")
+    if not version:
+        try:
+            with open(os.path.join(HERE, "..", "..", "pom.xml")) as f:
+                version = re.search(r"<version>([^<]+)</version>", f.read()).group(1)
+        except (OSError, AttributeError):
+            version = "unknown"
+    return {"version": version, "commit": sha}
 
 
 def summary(res):

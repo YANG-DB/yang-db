@@ -161,6 +161,18 @@ class ClassifyTest(unittest.TestCase):
         s, b = resp("Syntax", "mismatched input 'x' expecting {<EOF>}")
         self.assertEqual(t.classify(s, b)[:2], ("error", "parse"))
 
+    def test_parserInvalidInputIs_error_parse(self):
+        s, b = resp("Syntax", "Invalid input '(': expected whitespace, comment (line 2, column 9)")
+        self.assertEqual(t.classify(s, b)[:2], ("error", "parse"))
+
+    def test_fuseErrorExceptionWrapperIsNotACrash(self):
+        s, b = resp("Validation", "FuseErrorException{error=FuseError{errorCode='No Ontology Relation for value '}}")
+        self.assertEqual(t.classify(s, b)[:2], ("error", "validation"))
+
+    def test_npeMessageWithoutClassNameIsACrash(self):
+        s, b = resp("Server error", 'Cannot invoke "Expression.asCanonicalStringVal()" because x is null')
+        self.assertEqual(t.classify(s, b)[:2], ("error", "crash"))
+
     def test_unlistedValidatorMessageIs_error_validation(self):
         s, b = resp("Validation", "Entity type 'Q' is not in the ontology")
         self.assertEqual(t.classify(s, b)[:2], ("error", "validation"))
