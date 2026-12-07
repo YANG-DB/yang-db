@@ -235,12 +235,19 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 **Done (7.11a):** refused with "Unsupported Cypher clause" naming the clause; `UNION` too. Unit
 `CypherReturnTranslatorTest`, e2e refusals of a second `MATCH` and `WITH`.
 
-### Q38 — Cypher ignores a relationship's `*` length and `shortestPath()` / `allShortestPaths()` · **open**
+### Q39 — A Cypher the translator refuses comes back from `/run` as HTTP 500, not 400 · **open**
+- **Found by** A3 (F2.1, PR #307, 2026-12-07). The F2.1 refusals (for example "Variable-length relationships are
+  supported only inside shortestPath()") have the right message but arrive as HTTP 500: the route maps a translator
+  `FuseError` to 500. Not specific to F2.1; every translator refusal does this. The F2.1 note asks for 400.
+- **Plan:** map translator refusals to 400 in the route (lane C), with a test per refusal class.
+
+### Q38 — Cypher ignores a relationship's `*` length and `shortestPath()` / `allShortestPaths()` · **fixed** (for 0.15.0, PR #307)
 - **Found by** the F2.1 design note (2026-12-07). `[*1..3]`, `[*]`, `[*2]`, `shortestPath(...)` and `allShortestPaths(...)`
-  all run silently as **one hop**, with no error: `StepPatternCypherTranslatorStrategy` never reads the relationship's
-  length. The answer is wrong, not refused (the Q34 class).
-- **Plan:** A3 (F2.1) first refuses every `*` form and `allShortestPaths` with an explicit message, then adds the one
-  supported form, `shortestPath((a)-[:T*..n]-(b))`. Design: [F2_PATHS.md](F2_PATHS.md).
+  all ran silently as **one hop**, with no error (the Q34 class).
+- **Fix:** every `*` form and `allShortestPaths` is now refused with an explicit message. The one supported form,
+  `shortestPath((a)-[:T*..n]-(b))`, runs a ladder of fixed-length queries (default 4 hops, `query.shortestPath.maxHops`
+  up to 6). A count cursor with `shortestPath` is refused with the reason. e2e `shortest_path_check` covers it.
+  Design: [F2_PATHS.md](F2_PATHS.md).
 
 ### Q37 — An undirected relationship between two nodes of one type could bind both ends to the same node · **fixed** (for 0.14.0)
 Found by 7.13 (2026-12-04, CI diagnostics) on QG, `match (p1:Person)-[own1:Own]-(d1:Dragon),
