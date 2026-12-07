@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T17:40:28Z",
+ "generated_at": "2026-12-07T18:04:48Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -45,6 +45,32 @@
       "claude-opus-5-5": 5.08
      },
      "active_min": 73
+    }
+   },
+   {
+    "id": "F37",
+    "title": "Test and coverage gate on every change",
+    "done": 1,
+    "total": 6,
+    "pending": [
+     "F37.1 Rule: every PR adds or updates tests for each use case it touches, including existing code it changes; when that code has no coverage\u2026",
+     "F37.3 Ratchet: raise the baseline each release; show coverage per release in the release notes, the dashboard trends and docs/how-we-build.\u2026",
+     "F37.5 Style guard in CI: Spotless (or similar) with ratchetFrom origin/main, so only the lines a PR changes must follow the style and the o\u2026",
+     "F37.4 Backfill: use the per-module coverage report to list the least-covered code that changes most often (translator, planner, executors) \u2026",
+     "F37.6 Complexity-aware gates (starts after F37.2; JaCoCo already reports cyclomatic complexity per method, so no new tool). Cognitive compl\u2026"
+    ],
+    "in_next_release": false,
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null,
+    "actual": {
+     "cost": 1.18,
+     "by_model": {
+      "claude-opus-5-5": 0.67,
+      "claude-sonnet-5-5": 0.49,
+      "claude-haiku-5-5": 0.02
+     },
+     "active_min": 3
     }
    },
    {
@@ -220,7 +246,7 @@
     "id": "F37.2",
     "found": true,
     "title": "Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the threshold is a first guess; tune it on the fi\u2026",
-    "done": 0,
+    "done": 1,
     "total": 1,
     "pending": [],
     "model": "opus",
@@ -233,7 +259,7 @@
     }
    }
   ],
-  "done": 0,
+  "done": 1,
   "total": 6
  },
  "releases": [
@@ -2373,6 +2399,66 @@
  "agents": {
   "traces": [
    {
+    "agent": "weekplan-lane-a",
+    "task": "A1 F2.1 shortestPath() design note",
+    "model": "opus",
+    "status": "working",
+    "blocker": "",
+    "step": "spike: translator test for [*1..3]/shortestPath; reading run path",
+    "next": "",
+    "branch": "docs/f2-design",
+    "pr": "",
+    "est_cost_usd": 6.0,
+    "cost_so_far_usd": 11.54,
+    "started_at": "2026-12-07T18:01:53Z",
+    "reported_at": "2026-12-07T18:03:43Z",
+    "view": "working",
+    "note": "",
+    "age_min": 1.1,
+    "collapsed": false,
+    "as_of": "2026-12-07T18:03:43Z"
+   },
+   {
+    "agent": "weekplan-lane-b",
+    "task": "B1 F37.1 test rule, B2 diff coverage",
+    "model": "sonnet",
+    "status": "working",
+    "blocker": "",
+    "step": "B1 PR open; starting B2",
+    "next": "",
+    "branch": "docs/f37-1-test-rule",
+    "pr": "",
+    "est_cost_usd": 10.0,
+    "cost_so_far_usd": 10.78,
+    "started_at": "2026-12-07T18:02:09Z",
+    "reported_at": "2026-12-07T18:02:09Z",
+    "view": "working",
+    "note": "",
+    "age_min": 2.7,
+    "collapsed": false,
+    "as_of": "2026-12-07T18:02:09Z"
+   },
+   {
+    "agent": "weekplan-c1-f36-1",
+    "task": "C1 F36.1 Cypher coverage inventory yml + check",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "PR open",
+    "next": "",
+    "branch": "docs/f36-1-cypher-coverage",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/300",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 12.0,
+    "started_at": "2026-12-07T18:01:48Z",
+    "reported_at": "2026-12-07T18:04:34Z",
+    "view": "done",
+    "note": "",
+    "age_min": 0.3,
+    "collapsed": false,
+    "as_of": "2026-12-07T18:04:34Z"
+   },
+   {
     "agent": "planfix",
     "task": "Rework WEEK_PLAN with AQ decisions",
     "model": "sonnet",
@@ -2388,8 +2474,8 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 49.3,
-    "collapsed": false,
+    "age_min": 73.6,
+    "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
    {
@@ -2408,7 +2494,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 72.0,
+    "age_min": 96.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2428,7 +2514,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 895.9,
+    "age_min": 920.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2448,7 +2534,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 907.2,
+    "age_min": 931.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2468,7 +2554,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1202.5,
+    "age_min": 1226.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2488,7 +2574,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1217.9,
+    "age_min": 1242.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2508,12 +2594,38 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1224.2,
+    "age_min": 1248.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1bd0fd744d7702eb",
+    "kind": "subagent",
+    "task": "Inventory Cypher translator",
+    "model": "claude-haiku-5-5",
+    "cost": 0.02,
+    "active_min": 1,
+    "first": "2026-12-07T18:01:57Z",
+    "last": "2026-12-07T18:02:58Z",
+    "last_write_min": 1.8,
+    "branch": "ci/f37-2-diff-coverage",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-af02b5653332ca0e3",
+    "kind": "subagent",
+    "task": "Find Cypher rel-pattern code",
+    "model": "claude-haiku-5-5",
+    "cost": 0.01,
+    "active_min": 0,
+    "first": "2026-12-07T18:02:08Z",
+    "last": "2026-12-07T18:02:34Z",
+    "last_write_min": 2.2,
+    "branch": "ci/f37-2-diff-coverage",
+    "writing": true
+   },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aae901ae3f54b8350",
     "kind": "subagent",
@@ -2523,7 +2635,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 46.2,
+    "last_write_min": 70.5,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2536,7 +2648,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 48.8,
+    "last_write_min": 73.1,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2549,7 +2661,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 49.0,
+    "last_write_min": 73.3,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2558,49 +2670,6 @@
  "next": {
   "agents": [],
   "unassigned": [
-   {
-    "id": "F2.1",
-    "found": true,
-    "title": "shortestPath()",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "F3",
-    "found": true,
-    "title": "Query profiling",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 2,
-     "usd": 11.0,
-     "rate": 5.5,
-     "size": "small\u2013medium"
-    }
-   },
-   {
-    "id": "F36.1",
-    "found": true,
-    "title": "Inventory: list every clause, expression, operator, function and pattern form of openCypher 9 (MATCH, OPTIONAL MATCH, WHERE, RETURN, WITH, \u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 2,
-     "usd": 11.0,
-     "rate": 5.5,
-     "size": "small\u2013medium"
-    }
-   },
    {
     "id": "F36.2",
     "found": true,
@@ -2616,43 +2685,11 @@
      "rate": 5.5,
      "size": "small\u2013medium"
     }
-   },
-   {
-    "id": "F37.1",
-    "found": true,
-    "title": "Rule: every PR adds or updates tests for each use case it touches, including existing code it changes; when that code has no coverage, writ\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 1,
-     "usd": 5.5,
-     "rate": 5.5,
-     "size": "small"
-    }
-   },
-   {
-    "id": "F37.2",
-    "found": true,
-    "title": "Diff-coverage gate in CI: JaCoCo coverage of the lines a PR changes must be at least 80% (the threshold is a first guess; tune it on the fi\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
    }
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T17:40:28Z",
+ "snapshot_at": "2026-12-07T18:04:48Z",
  "merged_prs": [
   1,
   89,
@@ -2789,6 +2826,7 @@
   294,
   295,
   296,
+  297,
   298
  ]
 }
