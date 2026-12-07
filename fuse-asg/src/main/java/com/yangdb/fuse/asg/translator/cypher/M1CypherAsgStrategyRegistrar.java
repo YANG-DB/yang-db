@@ -22,9 +22,11 @@ package com.yangdb.fuse.asg.translator.cypher;
 
 
 import com.google.inject.Inject;
+import com.google.inject.name.Named;
 import com.yangdb.fuse.asg.translator.cypher.strategies.*;
 import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.*;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
+import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
 import com.yangdb.fuse.dispatcher.ontology.OntologyTransformerProvider;
 
 import java.util.ArrayList;
@@ -35,12 +37,20 @@ import java.util.List;
 public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar {
     private final OntologyProvider ontologyProvider;
     private final OntologyTransformerProvider transformerProvider;
+    private final int shortestPathMaxHops;
 
     //region Constructors
-    @Inject
     public M1CypherAsgStrategyRegistrar(OntologyProvider ontologyProvider, OntologyTransformerProvider transformerProvider) {
+        this(ontologyProvider, transformerProvider, AsgShortestPath.DEFAULT_MAX_HOPS);
+    }
+
+    /** @param shortestPathMaxHops F2.1: {@value AsgShortestPath#MAX_HOPS_KEY}, checked by {@link AsgCypherModule} */
+    @Inject
+    public M1CypherAsgStrategyRegistrar(OntologyProvider ontologyProvider, OntologyTransformerProvider transformerProvider,
+                                        @Named(AsgShortestPath.MAX_HOPS_KEY) int shortestPathMaxHops) {
         this.ontologyProvider = ontologyProvider;
         this.transformerProvider = transformerProvider;
+        this.shortestPathMaxHops = shortestPathMaxHops;
     }
 
     //endregion
@@ -83,7 +93,9 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies,
                 name -> ontologyProvider == null ? java.util.Optional.empty()
                         : ontologyProvider.get(name).map(com.yangdb.fuse.model.ontology.Ontology.Accessor::new));
-        match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause);
+        match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause, shortestPathMaxHops,
+                name -> ontologyProvider == null ? java.util.Optional.empty()
+                        : ontologyProvider.get(name).map(com.yangdb.fuse.model.ontology.Ontology.Accessor::new));
 
 
         return Collections.singleton(match);

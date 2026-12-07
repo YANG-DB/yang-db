@@ -29,6 +29,7 @@ import com.typesafe.config.Config;
 import com.yangdb.fuse.dispatcher.modules.ModuleBase;
 import com.yangdb.fuse.dispatcher.query.QueryTransformer;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
 import com.yangdb.fuse.model.query.QueryInfo;
 import org.jooby.Env;
 
@@ -53,6 +54,21 @@ public class AsgCypherModule extends ModuleBase {
         // the query-language registry, looked up by query type (BasicJsonQueryTransformerFactory)
         QueryLanguages.register(binder, CreateQueryRequestMetadata.TYPE_CYPHERQL).to(AsgCypherTransformer.class);
 
+        binder.bindConstant().annotatedWith(named(AsgShortestPath.MAX_HOPS_KEY)).to(shortestPathMaxHops(conf));
+    }
+
+    /**
+     * F2.1: {@value AsgShortestPath#MAX_HOPS_KEY}, default {@value AsgShortestPath#DEFAULT_MAX_HOPS}. A value outside
+     * 1..{@value AsgShortestPath#MAX_HOPS_LIMIT} stops the engine from starting.
+     */
+    static int shortestPathMaxHops(Config conf) {
+        if (conf == null || !conf.hasPath(AsgShortestPath.MAX_HOPS_KEY)) return AsgShortestPath.DEFAULT_MAX_HOPS;
+        final int maxHops = conf.getInt(AsgShortestPath.MAX_HOPS_KEY);
+        if (maxHops < 1 || maxHops > AsgShortestPath.MAX_HOPS_LIMIT) {
+            throw new IllegalArgumentException(AsgShortestPath.MAX_HOPS_KEY + " = " + maxHops + " is outside 1.."
+                    + AsgShortestPath.MAX_HOPS_LIMIT);
+        }
+        return maxHops;
     }
 
 }
