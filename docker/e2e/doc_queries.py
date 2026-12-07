@@ -1739,6 +1739,107 @@ def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology=
     return {"ents": {k: len(v) for k, v in ents.items()}, "rels": len(rels), "rows": rows, "errors": errs, "raw": d}
 
 
+# --- F2.1 shortestPath() (docs/revival/F2_PATHS.md section 8; lane A's cases) ---------------------------------------
+
+def _bfs(adj, source, limit=6):
+    """{node: hops} for every node within limit hops of source"""
+    dist, frontier = {source: 0}, [source]
+    for hops in range(1, limit + 1):
+        nxt = []
+        for n in frontier:
+            for m in adj.get(n, ()):
+                if m not in dist:
+                    dist[m] = hops
+                    nxt.append(m)
+        frontier = nxt
+    return dist
+
+
+def shortest_path_check(fuse, os_url):
+    """shortestPath() against two oracles: a BFS over the stored Know edges, and the engine's own fixed-length chains
+    (rung k of (a)-[:Know]-(:Person)-...-(b) returns a row at the BFS length and none below it). The answer is exactly
+    one row whose relationship count is that length; no path within n gives 0 rows. Every other * form is refused."""
+    print("\nshortestPath() (F2.1; oracle: BFS on stored Know edges + the engine's fixed-length chains)")
+    failed = 0
+    persons = {d["id"]: d for d in scan(os_url, "person")}
+    names = Counter(d.get("name") for d in persons.values())
+    unique = {i for i, d in persons.items() if d.get("name") and names[d["name"]] == 1 and "'" not in d["name"]}
+    und, out = defaultdict(set), defaultdict(set)
+    for d in scan(os_url, "know"):
+        a, b = d["entityA"]["id"], d["entityB"]["id"]
+        if d.get("direction") == "out" and a in persons and b in persons:
+            und[a].add(b); und[b].add(a); out[a].add(b)
+
+    def name(i): return persons[i]["name"]
+    def where(a, b): return f" WHERE a.name = '{name(a)}' AND b.name = '{name(b)}' "
+
+    def check(label, ok, shown):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {label}\n        {shown}")
+
+    def chain(k, arrow):
+        return "MATCH (a:Person)" + "".join(f"{arrow}(:Person)" for _ in range(k - 1)) + f"{arrow}(b:Person)"
+
+    def case(label, a, b, length, n=4, arrow="-[:Know]-", sp_arrow="-[:Know*..{n}]-"):
+        """length: the BFS length (None: none within n)"""
+        q = f"MATCH p = shortestPath((a:Person){sp_arrow.format(n=n)}(b:Person))" + where(a, b) + "RETURN p"
+        r = run(fuse, q)
+        rels = None
+        if not r.get("error") and not r["errors"] and r["rows"]:
+            rels = len(r["raw"]["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]["assignments"][0]
+                       .get("relationships", []))
+        want_rows = 0 if length is None else 1
+        ok = not r.get("error") and not r["errors"] and r["rows"] == want_rows and (length is None or rels == length)
+        got = r.get("error") or r["errors"][:1] or f"rows={r['rows']} relationships={rels}"
+        check(f"{label}: {name(a)} .. {name(b)}, expected length {length}", ok, f"{q}\n        got: {got}")
+        # the engine-side oracle: the fixed chain of k hops has rows only at k = length
+        for k in range(1, min(length if length is not None else n, n) + 1):
+            c = run(fuse, chain(k, arrow) + where(a, b) + "RETURN *", page_size=1)
+            has = bool(c.get("rows"))
+            ok = not c.get("error") and not c["errors"] and has == (k == length)
+            check(f"  fixed chain k={k} {'has' if k == length else 'has no'} row", ok,
+                  c.get("error") or (c["errors"][:1] if c["errors"] else f"rows={c['rows']}"))
+
+    source = next((i for i in sorted(unique, key=lambda x: int(x) if str(x).isdigit() else 0) if und.get(i)), None)
+    if source is None:
+        print("  FAIL  no Person with Know edges and a unique name")
+        return 1
+    dist = _bfs(und, source)
+    by_len = {}
+    for t, h in sorted(dist.items(), key=lambda x: str(x[0])):
+        if t in unique and t != source: by_len.setdefault(h, t)
+    for length in (1, 2, 3):
+        if length in by_len:
+            case(f"undirected length {length}", source, by_len[length], length)
+    far = max(by_len) if by_len else None
+    if far and far >= 2:
+        case(f"no path within n={far - 1}", source, by_len[far], None, n=far - 1)
+    ddist = _bfs(out, source)
+    target = next((t for t, h in sorted(ddist.items(), key=lambda x: -x[1]) if t in unique and 1 <= h <= 4), None)
+    if target is not None:
+        case("directed ->", source, target, ddist[target], arrow="-[:Know]->", sp_arrow="-[:Know*..{n}]->")
+
+    a, b = source, by_len.get(1, source)
+    for label, q, want in [
+        ("* outside shortestPath", "MATCH (a:Person)-[:Know*1..3]-(b:Person)" + where(a, b) + "RETURN *",
+         "Variable-length relationships are supported only inside shortestPath()"),
+        ("allShortestPaths", "MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN *",
+         "allShortestPaths() is not supported"),
+        ("unbounded", "MATCH shortestPath((a:Person)-[:Know*]-(b:Person))" + where(a, b) + "RETURN *",
+         "shortestPath() needs [:T*..n]"),
+        ("over the maximum", "MATCH shortestPath((a:Person)-[:Know*..9]-(b:Person))" + where(a, b) + "RETURN *",
+         "is over the engine maximum"),
+        ("endpoint rule", f"MATCH shortestPath((a:Person)-[:Know*..3]-(b:Person)) WHERE a.name = '{name(a)}' RETURN *",
+         "needs a label and a filter on both ends"),
+        ("length(p)", "MATCH p = shortestPath((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN length(p)",
+         "is not supported with shortestPath()")]:
+        r = run(fuse, q)
+        msg = r.get("error") or " ".join(r.get("errors") or [])
+        check(f"refused: {label}", want in msg, f"{q}\n        got: {msg[:200] or 'no error'}")
+    return failed
+
+
 def verdict(got, exp):
     if "error" in got or got["errors"]: return "ERROR"
     ok = all(got["ents"].get(t, 0) == n for t, n in exp.get("ents", {}).items())
@@ -1903,6 +2004,7 @@ def main(argv=None):
     failed += return_projection_check(a.fuse)
     failed += cypher_return_page_check(a.fuse)
     failed += pattern_consistency_check(a.fuse, strict=True)
+    failed += shortest_path_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)
