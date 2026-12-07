@@ -27,7 +27,18 @@ Then push the batch (`S14`), but only after the maintainer confirms.
 **When stream B reports, migrate Docker (colima) to the external drive FIRST, before merging B or anything else.**
 Then: merge B → full `mvn clean test` (Docker stopped) → rebuild image → e2e `--load --reset`.
 
-## ▶ RESUME HERE (updated 2026-11-28, Phase 6 on OpenSearch 3.10.1)
+## ▶ RESUME HERE (updated 2026-12-07): follow [WEEK_PLAN.md](WEEK_PLAN.md)
+**Exact next step:** run the week plan for 2026-12-07..13 (ship 0.15.0, start 0.16.0; $300 budget, at most 3
+agents). In order:
+1. Send §4's four questions in one AskUserQuestion.
+2. Spawn the D1 tasks (A1, B1→B2, C1) with §3's common block.
+3. Run `agent_cost.py --since 2026-12-07 --total` each morning and after each merge batch, against §1's cumulative
+   plan.
+4. Send the §7 report each evening.
+
+Start a fresh session each morning from this file and WEEK_PLAN.md. The notes below are history.
+
+## Earlier resume note (2026-11-28, Phase 6 on OpenSearch 3.10.1)
 **Phase 6.0–6.3 and 6.5 done:**
 - **6.0 (PR #208):** JDK 21.
 - **6.1/6.2 (branch `phase6-1-census`, stacked on #208):** OpenSearch 3.10.1, Lucene 10, compiled for Java 21. See

@@ -447,6 +447,9 @@ the same plan. Main is `0.15.0-SNAPSHOT`.
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
+**Week of 2026-12-07:** ship 0.15.0, then start 0.16.0 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at
+most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
+
 ## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
 - [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);
       the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.14.0` and `latest`.
