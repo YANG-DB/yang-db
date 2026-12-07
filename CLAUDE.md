@@ -46,6 +46,14 @@ Keep one model per session, and hand other work to subagents.
     `docs/dashboard/data.json`; the pre-commit hook does it, see COORDINATOR.md "Dashboard").
   - PRs that touch connection, permissions, indices, auth, mappings, scaling or releases also update
     `docs/deploy/aws.md`.
+- **Code style** (measured on the 1,677 Java files, 2026-12-06):
+  - Match the nearest neighbouring code in the same module. Java uses 4-space indent (no tabs), braces on the same
+    line, LF endings, and almost always a final newline; `.editorconfig` records these.
+  - Trailing whitespace is everywhere (1,646 files), so don't strip it from lines you don't change.
+  - Don't reformat lines you don't change, so diffs stay reviewable.
+  - Tests are JUnit 4 and the methods are named `testSomething` (764 methods; none use `should…`): make the name say
+    the behaviour checked. Reuse the module's assertion helpers (`QueryDslAssert` in fuse-dv-unipop,
+    `JsonTreeAssert` in fuse-model) instead of adding golden JSON strings.
 - **Links:** a doc under `docs/` must not link outside `docs/` with a relative path; use a GitHub URL
   (`.github/scripts/doc_links.py`).
 - **Breakage:** flag breakage unrelated to your task instead of fixing it.
