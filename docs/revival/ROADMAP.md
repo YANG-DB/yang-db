@@ -597,8 +597,9 @@ ideas below should give it up.
       `dashboards/`). *(large)*
 - [ ] F14 **Multi-tenancy**: ontologies isolated per tenant, index-name prefixes, the caller's identity passed to
       OpenSearch security roles. Needs F1. *(medium)*
-- [ ] F15 **Metrics endpoint**: Micrometer or Prometheus metrics for query latency, OpenSearch operations, open
-      cursors and the planner's cache hit rate. *(small)*
+- [x] F15 **Metrics endpoint**: `GET /fuse/metrics` (Micrometer 1.13.6, Prometheus text): query latency per
+      language, open cursors, planner cache hit rate. *(small)* Follow-up C2b, after F3 merges: the OpenSearch request
+      counter, on the client chain F3 profiles.
 
 **Tier 4: OpenSearch features JanusGraph can't offer**
 - [ ] F16 **Vector similarity in patterns**: `WHERE knn(d.embedding, $v, 10)` with OpenSearch k-NN, then expand from

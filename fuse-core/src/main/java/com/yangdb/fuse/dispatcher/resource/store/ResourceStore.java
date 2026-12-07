@@ -49,4 +49,9 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
 
     boolean addPageResource(String queryId, String cursorId, PageResource pageResource);
     boolean deletePageResource(String queryId, String cursorId, String pageId);
+
+    /** number of open cursors across all stored queries (F15 gauge) */
+    default long cursorCount() {
+        return 0;
+    }
 }

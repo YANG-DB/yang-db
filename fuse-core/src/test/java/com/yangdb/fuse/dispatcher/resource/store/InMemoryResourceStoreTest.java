@@ -67,4 +67,18 @@ public class InMemoryResourceStoreTest {
         now += 300_001;
         Assert.assertEquals(0, store.removeExpired());
     }
+
+    @Test
+    public void testCursorCountAndGauge() {
+        QueryResource q = query("q", 300_000);
+        store.addQueryResource(q);
+        Assert.assertEquals(0, store.cursorCount());
+        store.addCursorResource("q", new com.yangdb.fuse.dispatcher.resource.CursorResource("c1", null, null, null));
+        store.addCursorResource("q", new com.yangdb.fuse.dispatcher.resource.CursorResource("c2", null, null, null));
+        Assert.assertEquals(2, store.cursorCount());
+        Assert.assertEquals(2.0, com.yangdb.fuse.dispatcher.metrics.FuseMetrics.registry()
+                .get(com.yangdb.fuse.dispatcher.metrics.FuseMetrics.OPEN_CURSORS).gauge().value(), 0);
+        store.deleteCursorResource("q", "c1");
+        Assert.assertEquals(1, store.cursorCount());
+    }
 }
