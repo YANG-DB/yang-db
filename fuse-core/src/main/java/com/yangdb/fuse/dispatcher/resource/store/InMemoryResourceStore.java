@@ -71,6 +71,12 @@ public class InMemoryResourceStore implements ResourceStore {
         this.queryResources = new ConcurrentHashMap<>();
         this.lastUsed = new ConcurrentHashMap<>();
         this.clock = clock;
+        com.yangdb.fuse.dispatcher.metrics.FuseMetrics.bindOpenCursors(this::cursorCount);
+    }
+
+    @Override
+    public long cursorCount() {
+        return this.queryResources.values().stream().mapToLong(q -> java.util.stream.StreamSupport.stream(q.getCursorResources().spliterator(), false).count()).sum();
     }
     //endregion
 

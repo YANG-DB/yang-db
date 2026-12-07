@@ -211,6 +211,13 @@ also how to confirm that the service allows every call the engine makes on your 
 - **Saved results** stay in their ontology's `projection_<ontology>` index until you delete them: `DELETE
   /fuse/query/{id}/projection` for one query, or `DELETE /fuse/projection?olderThan=7d` from a scheduled job to
   expire them. `GET /fuse/projection` lists them.
+- **Metrics.** `GET /fuse/metrics` returns Prometheus text: `fuse_query_latency_seconds` (a timer per `language`),
+  `fuse_cursors_open`, and `fuse_planner_cache_hit_rate` / `fuse_planner_cache_gets_total`. To scrape it from ECS,
+  either run the CloudWatch agent as a sidecar with a `prometheus` scrape job on `localhost:8888/fuse/metrics`
+  (metrics land in CloudWatch under the `CWAgent` namespace), or run an ADOT (OpenTelemetry) collector sidecar whose
+  Prometheus receiver scrapes the same path and remote-writes to an Amazon Managed Service for Prometheus
+  workspace (task role needs `aps:RemoteWrite`). The endpoint is not authenticated until F1; keep it off the public
+  listener (a rule on the load balancer that only forwards `/fuse/query*`).
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
 
 ## Keeping this guide current
