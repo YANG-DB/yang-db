@@ -535,8 +535,10 @@ ideas below should give it up.
             one shortest path up to an engine maximum; `allShortestPaths` and every other `*` form are refused with
             an explicit message. Needs no general variable-length support: planned as a ladder of fixed-length
             queries of 1..n hops stopped at the first row, with a BFS executor as the fallback. Design note:
-            `docs/revival/F2_PATHS.md` (A1 of the [week plan](agents/WEEK_PLAN.md)). Builds on the cycle handling
-            (Q6, Q20).
+            [F2_PATHS.md](F2_PATHS.md) (A1 of the [week plan](agents/WEEK_PLAN.md); **proposed** 2026-12-07, four
+            decisions for the user). It recommends the ladder on the existing V1 `RelPattern` rewrite, a maximum of 4
+            hops (`query.shortestPath.maxHops`) and one row in total. The spike found that every `*` form runs silently
+            as one hop today (Q38); A3 refuses those first. Builds on the cycle handling (Q6, Q20).
       - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
