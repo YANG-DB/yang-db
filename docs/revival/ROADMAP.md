@@ -979,6 +979,16 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             neighbours, don't reformat unrelated lines, `.editorconfig`) are in CLAUDE.md already. *(small–medium, Sonnet)*
       - [ ] F37.4 Backfill: use the per-module coverage report to list the least-covered code that changes most often
             (translator, planner, executors) and add tests there first, as Q-numbers or F-items. *(ongoing)*
+      - [ ] F37.6 Complexity-aware gates (starts after F37.2; JaCoCo already reports cyclomatic complexity per method,
+            so no new tool). Cognitive complexity (PMD or SonarJava) only if this proves useful. Halstead and the
+            Maintainability Index are not used. *(about 2 units, Sonnet)*
+            - Estimate card input: list the complexity of the methods a task will touch; a method above about 15
+              raises the unit count and moves the task to Opus.
+            - Risk-weighted diff coverage: a changed method above the same threshold needs more than the F37.2
+              baseline (for example 90%).
+            - Backfill ranking for F37.4: complexity × change frequency (from git history) × missing coverage.
+            - Complexity per release next to coverage in the dashboard trends.
+            - No hard complexity cap on old code; apply it to changed methods only, as a ratchet.
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
