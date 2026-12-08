@@ -255,6 +255,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError` to 500. Not specific to F2.1; every translator refusal does this. The F2.1 note asks for 400.
 - **Plan:** map translator refusals to 400 in the route (lane C), with a test per refusal class.
 
+### Q40 — The V1 `plan` route validates a query before rewriting it · **open**
+- **Found by** the Q18 fix (PR #316, 2026-12-08). `/run` and `/validate` now translate, rewrite, then validate;
+  `QueryDriverBase.plan(Query)` still validates first, so a query that only becomes valid after the rewrite (an untyped
+  relationship, Q19) can be refused by `plan` while `/run` accepts it.
+- **Plan:** give `plan` the same order as `validateAndRewriteQuery`, with a test that plans a query `/run` accepts.
+
 ### Q38 — Cypher ignores a relationship's `*` length and `shortestPath()` / `allShortestPaths()` · **fixed** (for 0.15.0, PR #307)
 - **Found by** the F2.1 design note (2026-12-07). `[*1..3]`, `[*]`, `[*2]`, `shortestPath(...)` and `allShortestPaths(...)`
   all ran silently as **one hop**, with no error (the Q34 class).
