@@ -365,7 +365,7 @@ cut resources more than latency, since OpenSearch is 2–15% of a query's time (
 - [ ] 7.15 **ZSTD stored-field codec**: `index.codec: zstd_no_dict` on entity and relation indices, `zstd` on
       saved-results indices, as config (k-NN indices opt out); add a store-size report to `bench.py`. Upstream
       measured −30% disk and +14% write throughput. New indices only. *(small)*
-- [ ] 7.16 **Bulk-load profile**: refresh off (and replicas 0) during a graph load, restore in `finally`, refresh only
+- [x] 7.16 **Bulk-load profile** (F10a PR: `load.profile.*`, original settings kept in the mapping `_meta` and restored at service start after a crash): refresh off (and replicas 0) during a graph load, restore in `finally`, refresh only
       the loaded indices instead of `_all`, optional force merge after an initial load. Together with the L5
       batching fix. *(small–medium)*
 - [ ] 7.17 **`_id` bloom filter** (`index.optimize_doc_id_lookup.fuzzy_set.enabled`): every write has a custom id,
@@ -614,6 +614,10 @@ ideas below should give it up.
 - [ ] F9 **TTL per entity or relationship type**, through ISM policies on time-partitioned indices. *(small–medium)*
 - [ ] F10 **Streaming and incremental loads**: chunked loads with backpressure instead of one bulk request per CSV,
       and an ingest endpoint for Kafka or Data Prepper. *(medium)*
+      - [x] F10a chunked loads with backpressure (fixes L5): `load.bulk.maxRows` / `maxMb` (10,000 rows / 5 MB by
+        default), retry of 429, per-chunk failures that keep the rows already loaded; CSV and graph loaders. The
+        projection cursor still sends one bulk. CI loads 10 copies of the tutorial data with the profile on and off.
+      - [ ] F10b the Kafka / Data Prepper ingest endpoint.
 
 **Tier 3: analytics and ecosystem**
 - [ ] F11 **Graph algorithms**: PageRank, connected components, degree and communities over a subgraph, in the engine

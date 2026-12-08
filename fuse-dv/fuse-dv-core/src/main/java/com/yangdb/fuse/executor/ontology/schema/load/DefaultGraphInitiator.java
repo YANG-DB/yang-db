@@ -82,8 +82,7 @@ public class DefaultGraphInitiator implements GraphInitiator {
                 .filter(index -> client.admin().indices().exists(new IndicesExistsRequest(index)).actionGet().isExists())
                 .forEach(index -> client.admin().indices().delete(new DeleteIndexRequest(index)).actionGet());
 
-        //refresh cluster
-        client.admin().indices().refresh(new RefreshRequest("_all")).actionGet();
+        //the indices are deleted: nothing to refresh (7.16: no refresh of _all)
         return Stream.ofAll(indices).count(s -> !s.isEmpty());
     }
 
@@ -98,8 +97,7 @@ public class DefaultGraphInitiator implements GraphInitiator {
                 .filter(index -> client.admin().indices().exists(new IndicesExistsRequest(index)).actionGet().isExists())
                 .forEach(index -> client.admin().indices().delete(new DeleteIndexRequest(index)).actionGet());
 
-        //refresh cluster
-        client.admin().indices().refresh(new RefreshRequest("_all")).actionGet();
+        //the indices are deleted: nothing to refresh (7.16: no refresh of _all)
         return Stream.ofAll(indices).count(s -> !s.isEmpty());
     }
 
@@ -166,8 +164,8 @@ public class DefaultGraphInitiator implements GraphInitiator {
         ElasticIndexProviderMappingFactory mappingFactory = new ElasticIndexProviderMappingFactory(client, rawSchema, ont, provider);
         //create indices
         List<Tuple2<Boolean, String>> indices = mappingFactory.createIndices();
-        //refresh cluster
-        client.admin().indices().refresh(new RefreshRequest("_all")).actionGet();
+        //refresh the indices just created, not every index of the cluster (7.16)
+        refresh(indices);
         return Stream.ofAll(indices).count(s -> !s._2.isEmpty());
     }
 
@@ -180,8 +178,8 @@ public class DefaultGraphInitiator implements GraphInitiator {
         //todo log indices names
         //create indices
         List<Tuple2<Boolean, String>> indices = mappingFactory.createIndices();
-        //refresh cluster
-        client.admin().indices().refresh(new RefreshRequest("_all")).actionGet();
+        //refresh the indices just created, not every index of the cluster (7.16)
+        refresh(indices);
         return Stream.ofAll(indices).count(s -> !s._2.isEmpty());
 
     }
@@ -206,8 +204,15 @@ public class DefaultGraphInitiator implements GraphInitiator {
         List<Tuple2<String, Boolean>> mappingResults = mappingFactory.generateMappings();
         //create indices
         List<Tuple2<Boolean, String>> indices = mappingFactory.createIndices();
-        //refresh cluster
-        client.admin().indices().refresh(new RefreshRequest("_all")).actionGet();
+        //refresh the indices just created, not every index of the cluster (7.16)
+        refresh(indices);
         return Stream.ofAll(indices).count(s -> !s._2.isEmpty());
+    }
+
+    /** refreshes the created indices only: {@code indices._2} is the index name */
+    private void refresh(List<Tuple2<Boolean, String>> indices) {
+        String[] names = Stream.ofAll(indices).map(t -> t._2).filter(n -> !n.isEmpty()).toJavaArray(String.class);
+        if (names.length > 0)
+            client.admin().indices().refresh(new RefreshRequest(names)).actionGet();
     }
 }
