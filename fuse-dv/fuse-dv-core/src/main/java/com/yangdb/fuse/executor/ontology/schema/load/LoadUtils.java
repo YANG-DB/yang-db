@@ -42,7 +42,12 @@ import org.slf4j.LoggerFactory;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.TimeZone;
 
@@ -88,6 +93,54 @@ public class LoadUtils {
             }
         }
         return new Tuple2<>(upload, bulk);
+    }
+
+    /**
+     * Loads the context in chunks (KNOWN_ISSUES L5): the rows are sent in bulks of at most
+     * {@link LoadSettings#maxRows()} rows / {@link LoadSettings#maxBytes()} bytes, a rejected bulk is retried with a
+     * backoff, and a chunk that fails is reported without failing the rows of the other chunks. The loaded indices are in
+     * the bulk-load profile (see {@link LoadProfile}) for the duration of the load.
+     */
+    public static Response loadChunked(PartitionResolver schema, Client client, DataTransformerContext<Object> context,
+                                       IndexRequest.OpType opType, LoadSettings settings) {
+        return loadChunked(schema, context, opType, settings,
+                new ChunkedBulkLoader(settings, request -> client.bulk(request).actionGet()),
+                new LoadProfile(new ClientIndexOps(client), settings));
+    }
+
+    static Response loadChunked(PartitionResolver schema, DataTransformerContext<Object> context, IndexRequest.OpType opType,
+                                LoadSettings settings, ChunkedBulkLoader loader, LoadProfile profile) {
+        Response upload = new Response("upload");
+        List<IndexRequest> requests = new ArrayList<>();
+        for (List<DocumentBuilder> documents : Arrays.asList(context.getEntities(), context.getRelations())) {
+            for (DocumentBuilder document : documents) {
+                try {
+                    if (document.isSuccess())
+                        requests.add(indexRequest(schema, document, opType));
+                } catch (FuseError.FuseErrorException e) {
+                    upload.failure(e.getError());
+                }
+            }
+        }
+        Set<String> indices = new LinkedHashSet<>();
+        requests.forEach(request -> indices.add(request.index()));
+        profile.around(indices, () -> loader.send(requests, upload));
+        return upload;
+    }
+
+    /** the same request {@link #buildIndexRequest} adds to a bulk, without a client */
+    public static IndexRequest indexRequest(PartitionResolver schema, DocumentBuilder node, IndexRequest.OpType opType) {
+        try {
+            IndexRequest request = new IndexRequest(resolveIndex(schema, node).toLowerCase())
+                    .id(node.getId())
+                    .opType(opType)
+                    .source(mapper.writeValueAsString(node.getNode()), XContentType.JSON);
+            node.getRouting().ifPresent(request::routing);
+            return request;
+        } catch (Throwable err) {
+            throw new FuseError.FuseErrorException("Error while building Index request", err,
+                    new FuseError("Error while building Index request", err.getMessage()));
+        }
     }
 
     public static IndexRequestBuilder buildIndexRequest(PartitionResolver schema, Client client, BulkRequestBuilder bulk, DocumentBuilder node, IndexRequest.OpType opType) {
