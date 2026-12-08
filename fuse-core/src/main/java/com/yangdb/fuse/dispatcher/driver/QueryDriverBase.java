@@ -595,11 +595,18 @@ public abstract class QueryDriverBase implements QueryDriver {
         return this.queryValidator.validate(query);
     }
 
+    /**
+     * Q18: checks a V1 query the way {@code /run} does (transform, rewrite, then validate), so a query that is valid
+     * only once rewritten (a {@code RelUntyped} whose type the rewrite infers) passes, and a failure while
+     * transforming or validating is reported as an invalid result with the message {@code /run} gives, not thrown.
+     */
     public ValidationResult validateAndRewriteQuery(Query query) {
-        AsgQuery asgQuery = transform(query);
-        if (!validateAsgQuery(asgQuery).valid())
-            return validateAsgQuery(asgQuery);
-        return validateAsgQuery(rewrite(asgQuery));
+        try {
+            return validateAsgQuery(rewrite(transform(query)));
+        } catch (Exception err) {
+            String message = err.getMessage() != null ? err.getMessage() : err.toString();
+            return new ValidationResult(false, err.getClass().getSimpleName(), message);
+        }
     }
 
     protected AsgQuery transform(Query query) {

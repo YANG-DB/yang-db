@@ -168,7 +168,21 @@ operator, as the constructors do (`FOR_EACH` for a single-value operator, `FULL`
 requires it. `WhereByConstraintJsonTest`; checked live. Still open: an exception during a run can come back as 200 with
 an empty body instead of an error.
 
-### Q18 — `/fuse/query/v1/validate` validates before rewriting, unlike `/run` · open
+### Q18 — `/fuse/query/v1/validate` validated before rewriting, unlike `/run` · **fixed** (S13, for 0.15.0)
+**Cause:** `QueryDriverBase.validateAndRewriteQuery` validated the translated query before the rewrite strategies ran
+and returned that result when it failed; `/run` (`QueryDriverBase.create`) rewrites first, then validates. An
+exception while translating or validating escaped to the controller, which answered 200 with an empty body.
+**Fix:** `validateAndRewriteQuery` now translates, rewrites, then validates, as `/run` does, and returns an exception
+as `valid: false` (validator = the exception's class, error = its message, the same message `/run` reports).
+`/validate` still does not plan, so an error the planner finds (`No valid plan was found`, a where-by on an unknown
+field) shows only on `/run`; a `StackOverflowError` (an `Error`, Q20) is still not caught.
+**Tests:** `QueryDriverBaseValidateTest` (fuse-core): `testValidateAcceptsAQueryValidOnlyAfterRewriting`,
+`testValidateRefusesWhatRunRefusesAfterRewriting`, `testValidateReportsATransformFailureInsteadOfThrowing`,
+`testValidateReportsAValidatorFailureInsteadOfThrowing`; each checks `/run` gives the same verdict. All four failed
+before the fix. Not checked live (Docker down locally); CI e2e covers the route.
+Not changed: `QueryDriverBase.plan(Query)` (the V1 plan route) also validates before rewriting; flagged here.
+
+Original report:
 `validateAndRewriteQuery` transforms and validates but skips the rewrite strategies that `/run` applies first. A query
 with a `RelUntyped` runs, but `/validate` answers 200 with an empty body: a validator throws
 `NullPointerException` (`CompositeValidatorStrategy.java:55`) on the not-yet-inferred relation type. The same empty
