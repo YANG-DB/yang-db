@@ -57,6 +57,8 @@ def settings_left_behind(os_url):
         if idx.get("refresh_interval") == "-1":
             left.append(f"{name}: refresh_interval=-1")
     try:
+        # a delete is not visible to a search before the next refresh: refresh first, or a restored index looks marked
+        load_tutorial.http("POST", f"{os_url}/.yangdb_load_profile/_refresh")
         marks = load_tutorial.http("GET", f"{os_url}/.yangdb_load_profile/_search?size=100")["hits"]["hits"]
     except urllib.error.HTTPError:  # no marker index: nothing was ever in the profile
         marks = []
