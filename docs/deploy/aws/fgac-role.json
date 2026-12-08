@@ -17,7 +17,7 @@
       ]
     },
     {
-      "index_patterns": [".idgenerator", "fuse_system*", "projection*"],
+      "index_patterns": [".idgenerator", ".yangdb_load_profile", "fuse_system*", "projection*"],
       "allowed_actions": ["indices_all"]
     }
   ]

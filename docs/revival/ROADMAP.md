@@ -366,7 +366,7 @@ cut resources more than latency, since OpenSearch is 2–15% of a query's time (
 - [ ] 7.15 **ZSTD stored-field codec**: `index.codec: zstd_no_dict` on entity and relation indices, `zstd` on
       saved-results indices, as config (k-NN indices opt out); add a store-size report to `bench.py`. Upstream
       measured −30% disk and +14% write throughput. New indices only. *(small)*
-- [x] 7.16 **Bulk-load profile** (F10a PR: `load.profile.*`, original settings kept in the mapping `_meta` and restored at service start after a crash): refresh off (and replicas 0) during a graph load, restore in `finally`, refresh only
+- [x] 7.16 **Bulk-load profile** (F10a PR: `load.profile.*`, original settings kept in a `.yangdb_load_profile` document and restored at service start after a crash): refresh off (and replicas 0) during a graph load, restore in `finally`, refresh only
       the loaded indices instead of `_all`, optional force merge after an initial load. Together with the L5
       batching fix. *(small–medium)*
 - [ ] 7.17 **`_id` bloom filter** (`index.optimize_doc_id_lookup.fuzzy_set.enabled`): every write has a custom id,

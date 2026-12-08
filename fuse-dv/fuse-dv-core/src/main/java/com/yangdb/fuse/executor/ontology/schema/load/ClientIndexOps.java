@@ -21,30 +21,30 @@ package com.yangdb.fuse.executor.ontology.schema.load;
  */
 
 import org.opensearch.action.admin.indices.forcemerge.ForceMergeRequest;
-import org.opensearch.action.admin.indices.mapping.get.GetMappingsRequest;
-import org.opensearch.action.admin.indices.mapping.get.GetMappingsResponse;
-import org.opensearch.action.admin.indices.mapping.put.PutMappingRequest;
 import org.opensearch.action.admin.indices.refresh.RefreshRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsResponse;
 import org.opensearch.action.admin.indices.settings.put.UpdateSettingsRequest;
-import org.opensearch.cluster.metadata.MappingMetadata;
+import org.opensearch.action.delete.DeleteRequest;
+import org.opensearch.action.get.GetRequest;
+import org.opensearch.action.get.GetResponse;
+import org.opensearch.action.index.IndexRequest;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.transport.client.Client;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * {@link LoadProfile.IndexOps} over a client. The original settings are kept in the mapping {@code _meta}, under
- * {@value #MARKER}, while the profile is on.
+ * {@link LoadProfile.IndexOps} over a client. While the profile is on, the original settings are kept in a document
+ * of the {@value #MARKER_INDEX} index (id = the loaded index), deleted when they are restored. (A first version kept
+ * them in the mapping {@code _meta}; CI showed a mapping update does not clear it.)
  */
 public class ClientIndexOps implements LoadProfile.IndexOps {
-    public static final String MARKER = "yangdb_load_profile";
+    public static final String MARKER_INDEX = ".yangdb_load_profile";
     static final String REFRESH = "index.refresh_interval";
     static final String REPLICAS = "index.number_of_replicas";
 
@@ -72,8 +72,7 @@ public class ClientIndexOps implements LoadProfile.IndexOps {
         if (original.refreshInterval != null)
             marker.put("refresh_interval", original.refreshInterval);
         marker.put("replicas", original.replicas);
-        marker.put("active", true);
-        putMeta(index, MARKER, marker);
+        client.index(new IndexRequest(MARKER_INDEX).id(index).source(marker)).actionGet();
         Settings.Builder profile = Settings.builder().put(REFRESH, "-1");
         if (original.replicas > 0)
             profile.put(REPLICAS, 0);
@@ -82,16 +81,18 @@ public class ClientIndexOps implements LoadProfile.IndexOps {
 
     @Override
     public Optional<LoadProfile.Original> marker(String index) {
-        Object marker = meta(index).get(MARKER);
-        if (!(marker instanceof Map))
+        try {
+            GetResponse response = client.get(new GetRequest(MARKER_INDEX, index)).actionGet();
+            if (!response.isExists())
+                return Optional.empty();
+            Map<String, Object> values = response.getSourceAsMap();
+            Object refresh = values.get("refresh_interval");
+            Object replicas = values.get("replicas");
+            return Optional.of(new LoadProfile.Original(refresh == null ? null : refresh.toString(),
+                    replicas == null ? 1 : Integer.parseInt(replicas.toString())));
+        } catch (IndexNotFoundException e) {
             return Optional.empty();
-        Map<?, ?> values = (Map<?, ?>) marker;
-        if (Boolean.FALSE.equals(values.get("active")))
-            return Optional.empty();
-        Object refresh = values.get("refresh_interval");
-        Object replicas = values.get("replicas");
-        return Optional.of(new LoadProfile.Original(refresh == null ? null : refresh.toString(),
-                replicas == null ? 1 : Integer.parseInt(replicas.toString())));
+        }
     }
 
     @Override
@@ -102,8 +103,11 @@ public class ClientIndexOps implements LoadProfile.IndexOps {
         else
             back.put(REFRESH, original.refreshInterval);
         updateSettings(index, back.build());
-        // not removed: OpenSearch ignores an empty _meta in a mapping update (seen in CI), so the marker is switched off
-        putMeta(index, MARKER, Collections.singletonMap("active", false));
+        try {
+            client.delete(new DeleteRequest(MARKER_INDEX, index)).actionGet();
+        } catch (IndexNotFoundException e) {
+            // no marker index, no marker
+        }
     }
 
     @Override
@@ -118,28 +122,5 @@ public class ClientIndexOps implements LoadProfile.IndexOps {
 
     private void updateSettings(String index, Settings settings) {
         client.admin().indices().updateSettings(new UpdateSettingsRequest(settings, index)).actionGet();
-    }
-
-    private Map<String, Object> meta(String index) {
-        try {
-            GetMappingsResponse response = client.admin().indices().getMappings(new GetMappingsRequest().indices(index)).actionGet();
-            MappingMetadata mapping = response.mappings().get(index);
-            Object meta = mapping == null ? null : mapping.sourceAsMap().get("_meta");
-            return meta instanceof Map ? new HashMap<>((Map<String, Object>) meta) : new HashMap<>();
-        } catch (IndexNotFoundException e) {
-            return new HashMap<>();
-        }
-    }
-
-    /** a put mapping replaces {@code _meta} as a whole, so the other keys are read and written back */
-    private void putMeta(String index, String key, Object value) {
-        Map<String, Object> meta = meta(index);
-        if (value == null)
-            meta.remove(key);
-        else
-            meta.put(key, value);
-        Map<String, Object> source = new HashMap<>();
-        source.put("_meta", meta);
-        client.admin().indices().putMapping(new PutMappingRequest(index).source(source)).actionGet();
     }
 }
