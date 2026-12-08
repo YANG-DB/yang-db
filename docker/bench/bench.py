@@ -23,7 +23,8 @@ With --baseline, exits non-zero if any query fails, or does more than 10% more O
 (a fresh load can change a few queries' plans slightly; see compare()). Less work is reported, not an error: update
 the baseline in the same pull request. Python 3 standard library only.
 """
-import http.client, argparse, datetime, json, math, os, re, subprocess, sys, tempfile, time
+import http.client as _http_client
+import argparse, datetime, json, math, os, re, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "e2e"))
@@ -33,7 +34,7 @@ from load_tutorial import http  # noqa: E402
 import scale_data  # noqa: E402
 
 OPS = ("query", "fetch", "scroll", "get")
-http.client._MAXHEADERS = 1000  # a _reindex answer can carry more than 100 deprecation Warning headers
+_http_client._MAXHEADERS = 1000  # a _reindex answer can carry more than 100 deprecation Warning headers
 PAGE_SIZE = 100000  # rows in the first (only) page each run fetches; --page-size
 
 
