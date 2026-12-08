@@ -95,6 +95,7 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
           python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
+          python3 -m unittest discover -s docker/bench -p 'test_bench.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test

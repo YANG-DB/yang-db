@@ -7,6 +7,9 @@ running quickstart stack. For each query it reports:
 - **OpenSearch work**: shard-level search operations (query, fetch, scroll) plus gets, measured as the change in
   `GET /_stats/search,get` around each run. With nothing else using the cluster this is exact and the same on every
   run and every machine, so it's the number to compare between changes. Latency depends on the machine.
+- **OpenSearch time**, p50 of the shard query + fetch time OpenSearch reports for the run (`query_time_in_millis` +
+  `fetch_time_in_millis` from the same stats; whole ms, summed over shards). When a version is slower, latency minus
+  this shows whether the time went into OpenSearch or into the engine. `--report` shows it as "(OS n)".
 - **result size**: entities and relationships returned
 
 Results and the comparison between releases are in [docs/benchmark.md](../../docs/benchmark.md).

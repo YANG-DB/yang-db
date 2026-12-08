@@ -1,0 +1,167 @@
+{
+ "meta": {
+  "label": "D-0.11-j21-os3.10",
+  "scale": 10,
+  "page_size": 100000,
+  "runs": 15,
+  "warmup": 2,
+  "stored_docs": 426797,
+  "git": "7f40916",
+  "date": "2026-12-08T16:24:09+00:00"
+ },
+ "queries": {
+  "Q1": {
+   "p50_ms": 301.7,
+   "p95_ms": 376.9,
+   "os_p50_ms": 41,
+   "ops": {
+    "query": 3,
+    "fetch": 3,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 6,
+   "rows": {
+    "entities": 10000,
+    "relationships": 0
+   }
+  },
+  "Q3": {
+   "p50_ms": 86.9,
+   "p95_ms": 115.7,
+   "os_p50_ms": 15,
+   "ops": {
+    "query": 9,
+    "fetch": 9,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 18,
+   "rows": {
+    "entities": 220,
+    "relationships": 300
+   }
+  },
+  "Q4": {
+   "p50_ms": 64.7,
+   "p95_ms": 82.1,
+   "os_p50_ms": 11,
+   "ops": {
+    "query": 9,
+    "fetch": 9,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 18,
+   "rows": {
+    "entities": 220,
+    "relationships": 300
+   }
+  },
+  "QE": {
+   "p50_ms": 396.3,
+   "p95_ms": 453.4,
+   "os_p50_ms": 244,
+   "ops": {
+    "query": 15,
+    "fetch": 12,
+    "scroll": 3,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 30,
+   "rows": {
+    "entities": 1610,
+    "relationships": 960
+   }
+  },
+  "QF": {
+   "p50_ms": 86.3,
+   "p95_ms": 97.0,
+   "os_p50_ms": 38,
+   "ops": {
+    "query": 15,
+    "fetch": 15,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 30,
+   "rows": {
+    "entities": 150,
+    "relationships": 140
+   }
+  },
+  "R7": {
+   "p50_ms": 17.1,
+   "p95_ms": 26.7,
+   "os_p50_ms": 1,
+   "ops": {
+    "query": 3,
+    "fetch": 0,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 3,
+   "rows": {
+    "entities": 0,
+    "relationships": 0
+   }
+  },
+  "R8": {
+   "p50_ms": 36.8,
+   "p95_ms": 45.7,
+   "os_p50_ms": 8,
+   "ops": {
+    "query": 9,
+    "fetch": 9,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 18,
+   "rows": {
+    "entities": 90,
+    "relationships": 80
+   }
+  },
+  "R9": {
+   "p50_ms": 105.7,
+   "p95_ms": 121.7,
+   "os_p50_ms": 24,
+   "ops": {
+    "query": 12,
+    "fetch": 9,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 21,
+   "rows": {
+    "entities": 500,
+    "relationships": 640
+   }
+  },
+  "R10": {
+   "p50_ms": 217.3,
+   "p95_ms": 235.8,
+   "os_p50_ms": 52,
+   "ops": {
+    "query": 24,
+    "fetch": 18,
+    "scroll": 0,
+    "get": 0
+   },
+   "ops_stable": true,
+   "ops_total": 42,
+   "rows": {
+    "entities": 880,
+    "relationships": 1520
+   }
+  }
+ }
+}
