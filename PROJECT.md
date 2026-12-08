@@ -150,6 +150,7 @@ architecture. How the modules work together, and the path of a query through the
   [Live status](docs/revival/STATUS.md)
 
 ### Cypher support notes
+- Which openCypher features work, and which are refused, feature by feature with a linked test: [Cypher compatibility](https://yang-db.github.io/yang-db/cypher-compatibility.html) (generated from [cypher-coverage.yml](docs/spec/cypher-coverage.yml)).
 - Node label union `(n:A|B)` is not supported (openCypher 9 grammar). Use `MATCH (n) WHERE n:A OR n:B`.
 - Cyclic patterns, which close a loop back to an already-matched node, are rejected with an explicit error.
 - `RETURN` accepts `*`, whole pattern variables (`RETURN p, o`), properties of them (`RETURN d.name`, checked against
