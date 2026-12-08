@@ -1081,6 +1081,16 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - [ ] F36.4 Use it to drive the backlog: every `refused` / `wrong` row that users are likely to hit becomes a
             Q-number or an F-item, ordered by TCK scenarios unlocked. Write queries (F6) and paths (F2.1, F2.2) rows flip
             as those land. *(ongoing)*
+            - [x] F36.4a Backlog written (2026-12-08, [F36_TCK.md](F36_TCK.md) section 9): every refused group users are
+              likely to hit has an item, ordered by refused scenarios: F39 `RETURN` aliases and expressions (457),
+              F40 `WITH` (371), F41 `OPTIONAL MATCH` and a second `MATCH` (117), F42 `WHERE` forms (43), F43 path
+              variables and relationship type union (12), F44 `UNION` and `UNWIND` (decision), plus the existing
+              F34.4b (`ORDER BY`, 24), F2.2 (21) and Q6 (14). The 38 errors are Q41 (untyped relationship, 23, verify
+              against Dragons first), Q42 (parser, 10), Q43 (crashes, 5) and Q44 (two accepted invalid queries).
+              Review flags for the user, nothing changed yet: the Q35 bucket (656) is too broad, and
+              `match-single`, `match-comma`, `match-where` in the yml.
+            - [ ] F36.4b Work the backlog (ongoing): re-run the TCK after each item and tick it here with the
+              per-group change; Q41 first (it may be the TCK ontology, not the engine).
 
 - [ ] F37 **Test and coverage gate on every change**: tests are the gate against bugs, and so far that is a practice,
       not a rule. CI runs the tests and publishes JaCoCo line coverage (55.8% on 2026-12-06), but nothing fails
@@ -1127,6 +1137,25 @@ settled than the items above: a direction to consider, with no plan yet. Where o
   - [ ] F38.3 Edge indices from reference fields, routed with the source entity *(medium)*
   - [ ] F38.4 Saved-result reuse for repeated heavy queries, opt-in, age shown in the response *(small–medium)*
   - [ ] F38.5 Neighbour properties copied onto edges, opt-in per slow-changing property *(medium)*
+
+- [ ] F39 **Cypher `RETURN` expressions** *(from F36.4; 457 refused TCK scenarios, 93 with a `MATCH`)*: aliases
+      (`RETURN d.name AS n`), functions, arithmetic, `DISTINCT`, `SKIP`, computed in the engine over the rows the
+      cursor returns; `count` / `sum` / `avg` stay with F18. Today every alias and expression is refused with a
+      message (Q15, 7.11). *(medium, Opus for the design; needs a note first)*
+- [ ] F40 **Cypher `WITH`** *(from F36.4; 371 refused, 270 with a `MATCH`)*: pass variables and computed values from
+      one `MATCH ... RETURN` stage to the next, with grouping and `LIMIT`. After F39 and F18. *(large, design note
+      first)*
+- [ ] F41 **Cypher `OPTIONAL MATCH` and several `MATCH` clauses** *(from F36.4; 80 + 37 refused, all with a `MATCH`)*:
+      a second `MATCH` that shares variables with the first (a join), and `OPTIONAL MATCH` (a left join, nulls for
+      no match). Today both are refused (Q35). *(medium–large, planner work)*
+- [ ] F42 **More `WHERE` forms in Cypher** *(from F36.4; 43 refused)*: pattern predicates (`WHERE (n)-[:R]-()`,
+      `exists { ... }`, which Q42 shows is also a parser gap), `type(r) = 'X'`, ranges and `NOT` over a group. *(medium)*
+- [ ] F43 **Path variables and relationship type union** *(from F36.4; 12 refused)*: `p = (a)-->(b) RETURN p`
+      (shares the path result of F2.1) and `[:A|B]`. *(small–medium)*
+- [ ] F44 **`UNION`, `UNWIND` and `CALL`: decide scope** *(from F36.4; 8, 160 and 36 refused, only 2, 9 and 2 with a
+      `MATCH`)*: `UNION` of two patterns is feasible; `UNWIND` of a list is mostly a literal-list case; `CALL` is
+      procedures. Proposal: build `UNION`, take `UNWIND $list` only as an `IN` filter, and call `CALL` out of scope;
+      to be confirmed by the user. *(small, a decision)*
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).

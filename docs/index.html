@@ -577,6 +577,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>0.18.0</b> GraphRAG on OpenSearch: vector similarity as the start of a graph pattern (F16), traversal budgets, subgraph results as LLM context, an MCP server for agents, shown on OpenAlex papers and authors</li>
       </ul></div>
       <div class="idea reveal"><h3>Ideas</h3><ul>
+        <li><b>F36.4</b> Cypher compatibility backlog from the openCypher TCK run: <code>RETURN</code> aliases and expressions, <code>WITH</code>, <code>OPTIONAL MATCH</code> and a second <code>MATCH</code>, more <code>WHERE</code> forms, path variables; ordered by how much of the test suite each one blocks (<a href="cypher-compatibility.html">compatibility page</a>)</li>
         <li><b>Leaner storage on OpenSearch 3.x</b>: ZSTD compression, a bulk-load profile, an <code>_id</code> bloom filter, concurrent search, and a derived-source experiment (7.15–7.20, <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md">feature review</a>)</li>
         <li><b>F38</b> Materialized graph views (proposals): derived edge, summary and rollup indices built from existing indices, each to be measured for efficiency and cost before it is scheduled (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/MATERIALIZED_GRAPH_VIEWS.md">MATERIALIZED_GRAPH_VIEWS.md</a>)</li>
         <li><b>F4</b> Gremlin: a parser spike is done; REST first, then the Gremlin Server protocol</li>
