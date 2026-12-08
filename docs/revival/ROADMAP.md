@@ -1022,7 +1022,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             clauses) as rows in `docs/spec/cypher-coverage.yml`, each with status `supported` / `partial` /
             `refused` / `wrong` and a linked test or Q-number. Seed it from the translator's visitors and
             `KNOWN_ISSUES` (Q1, Q5, Q15, Q34, Q35). *(small–medium, Sonnet)*
-      - [ ] F36.2 Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK
+      - [x] F36.2 Measure instead of assert, translate-only (decision AQ2 of the week plan): run the openCypher TCK
             feature files (Gherkin, read-only subset) against the Docker e2e stack's translation route with a small
             runner, and classify each scenario's query as `accepted` (translates), `refused` (explicit "unsupported"
             message) or `error` (a crash or unexpected message; Q34/Q35 make "refused" reliable). `CREATE` is out of
