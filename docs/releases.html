@@ -209,7 +209,8 @@ footer nav{display:flex;gap:16px}
       </table>
     </div>
     <div class="legend"><span><b class="yes">&check;</b> included</span><span><b class="no">&mdash;</b> not included</span><span><span class="plan">planned</span> on the roadmap, not in any release yet</span></div>
-    <p class="small">Details: the release notes for <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.14.0.md">0.14.0</a>,
+    <p class="small">Details: the release notes for <a href="https://github.com/YANG-DB/yang-db/blob/release/0.15.x/docs/releases/v0.15.0.md">0.15.0</a>,
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.14.0.md">0.14.0</a>,
       <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.13.0.md">0.13.0</a>,
       <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.12.0.md">0.12.0</a>,
       <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.11.0.md">0.11.0</a>,
@@ -242,6 +243,10 @@ footer nav{display:flex;gap:16px}
       <div><h3>0.13 &rarr; 0.14</h3><p>Same OpenSearch and Java: replace the image or distribution and restart. Check your Cypher
         clients first: <code>RETURN</code> of a subset now returns a subset (use <code>RETURN *</code> for the old output),
         and clauses Cypher can't run are refused instead of ignored. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.14.0.md">Notes</a></p></div>
+      <div><h3>0.14 &rarr; 0.15</h3><p>Same OpenSearch and Java: replace the image or distribution and restart. Nothing is
+        reloaded or reindexed. <code>fuse_system</code> gets mapping version 2 (saved queries and cursors), and a graph load now
+        changes <code>refresh_interval</code> and replicas while it runs, so a locked-down role needs the updated
+        <code>fgac-role.json</code>. <a href="https://github.com/YANG-DB/yang-db/blob/release/0.15.x/docs/releases/v0.15.0.md">Notes</a></p></div>
       <div><h3>Within a line (0.10.0 &rarr; 0.10.1)</h3><p>Replace the image or distribution and restart. Results saved
         before 0.10.1 have no row numbers, so run those queries again to read their results back page by page.
         <a href="https://github.com/YANG-DB/yang-db/blob/release/0.10.x/docs/releases/v0.10.1.md">Notes</a></p></div>
