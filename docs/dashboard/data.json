@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-08T16:25:39Z",
+ "generated_at": "2026-12-08T16:34:36Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -223,10 +223,6 @@
   ],
   "blockers": {
    "known_issues": [
-    {
-     "id": "L5",
-     "title": "A large CSV load fails as a whole: the loader sends the entire file as one bulk request"
-    },
     {
      "id": "Q39",
      "title": "A Cypher the translator refuses comes back from /run as HTTP 500, not 400"
@@ -2526,7 +2522,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 1075.6,
+    "age_min": 1084.5,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -2546,7 +2542,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 1274.9,
+    "age_min": 1283.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -2566,7 +2562,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1276.4,
+    "age_min": 1285.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -2586,7 +2582,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 1335.3,
+    "age_min": 1344.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2606,7 +2602,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 1340.7,
+    "age_min": 1349.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -2626,7 +2622,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 1341.2,
+    "age_min": 1350.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -2646,7 +2642,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 1414.5,
+    "age_min": 1423.4,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2666,7 +2662,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 1437.2,
+    "age_min": 1446.1,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2686,7 +2682,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 2261.1,
+    "age_min": 2270.0,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2706,7 +2702,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 2272.4,
+    "age_min": 2281.3,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2726,7 +2722,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 2567.7,
+    "age_min": 2576.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2746,7 +2742,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 2583.1,
+    "age_min": 2592.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2766,36 +2762,36 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 2589.4,
+    "age_min": 2598.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aee6b6d16dc0f4ae4",
-    "kind": "subagent",
-    "task": "B4: F10a chunked loads",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.77,
-    "active_min": 8,
-    "first": "2026-12-08T14:45:56Z",
-    "last": "2026-12-08T16:25:39Z",
-    "last_write_min": 0.0,
-    "branch": "main",
-    "writing": true
-   },
-   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 7.7,
-    "active_min": 258,
+    "cost": 7.93,
+    "active_min": 274,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-08T16:18:24Z",
-    "last_write_min": 7.3,
-    "branch": "bench/q21-bisect",
+    "last": "2026-12-08T16:34:35Z",
+    "last_write_min": 0.0,
+    "branch": "perf/q21-small-query-latency",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aee6b6d16dc0f4ae4",
+    "kind": "subagent",
+    "task": "B4: F10a chunked loads",
+    "model": "claude-sonnet-5-5",
+    "cost": 2.15,
+    "active_min": 17,
+    "first": "2026-12-08T14:45:56Z",
+    "last": "2026-12-08T16:34:30Z",
+    "last_write_min": 0.1,
+    "branch": "perf/q21-small-query-latency",
     "writing": true
    },
    {
@@ -2803,12 +2799,12 @@
     "kind": "worktree",
     "task": "S14: Q21 small-query latency",
     "model": "claude-opus-5-5",
-    "cost": 3.3,
-    "active_min": 12,
+    "cost": 4.65,
+    "active_min": 14,
     "first": "2026-12-08T14:45:56Z",
-    "last": "2026-12-08T16:17:24Z",
-    "last_write_min": 8.3,
-    "branch": "bench/q21-bisect",
+    "last": "2026-12-08T16:29:25Z",
+    "last_write_min": 5.2,
+    "branch": "perf/q21-small-query-latency",
     "writing": true
    },
    {
@@ -2820,7 +2816,7 @@
     "active_min": 3,
     "first": "2026-12-08T07:11:46Z",
     "last": "2026-12-08T07:30:43Z",
-    "last_write_min": 534.9,
+    "last_write_min": 543.9,
     "branch": "fix/q18-v1-validate",
     "writing": false
    },
@@ -2833,7 +2829,7 @@
     "active_min": 11,
     "first": "2026-12-08T07:11:46Z",
     "last": "2026-12-08T07:22:21Z",
-    "last_write_min": 543.3,
+    "last_write_min": 552.2,
     "branch": "fix/q18-v1-validate",
     "writing": false
    },
@@ -2846,7 +2842,7 @@
     "active_min": 29,
     "first": "2026-12-08T04:04:10Z",
     "last": "2026-12-08T06:03:22Z",
-    "last_write_min": 622.3,
+    "last_write_min": 631.2,
     "branch": "docs/f36-3-compat-page",
     "writing": false
    },
@@ -2859,7 +2855,7 @@
     "active_min": 20,
     "first": "2026-12-08T04:04:10Z",
     "last": "2026-12-08T04:23:45Z",
-    "last_write_min": 721.9,
+    "last_write_min": 730.8,
     "branch": "main",
     "writing": false
    },
@@ -2872,7 +2868,7 @@
     "active_min": 9,
     "first": "2026-12-08T04:04:10Z",
     "last": "2026-12-08T04:13:17Z",
-    "last_write_min": 732.4,
+    "last_write_min": 741.3,
     "branch": "main",
     "writing": false
    },
@@ -2885,7 +2881,7 @@
     "active_min": 40,
     "first": "2026-12-07T22:22:30Z",
     "last": "2026-12-08T00:00:17Z",
-    "last_write_min": 985.4,
+    "last_write_min": 994.3,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2898,7 +2894,7 @@
     "active_min": 34,
     "first": "2026-12-07T22:22:29Z",
     "last": "2026-12-07T23:17:49Z",
-    "last_write_min": 1027.8,
+    "last_write_min": 1036.8,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2911,7 +2907,7 @@
     "active_min": 13,
     "first": "2026-12-07T22:39:09Z",
     "last": "2026-12-07T22:52:14Z",
-    "last_write_min": 1053.4,
+    "last_write_min": 1062.4,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2924,7 +2920,7 @@
     "active_min": 32,
     "first": "2026-12-07T19:03:57Z",
     "last": "2026-12-07T22:30:41Z",
-    "last_write_min": 1075.0,
+    "last_write_min": 1083.9,
     "branch": "docs/close-q38",
     "writing": false
    },
@@ -2937,7 +2933,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 1411.4,
+    "last_write_min": 1420.3,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2950,7 +2946,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 1414.0,
+    "last_write_min": 1422.9,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2963,7 +2959,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 1414.1,
+    "last_write_min": 1423.1,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2974,7 +2970,7 @@
   "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-08T16:25:39Z",
+ "snapshot_at": "2026-12-08T16:34:36Z",
  "merged_prs": [
   1,
   89,
