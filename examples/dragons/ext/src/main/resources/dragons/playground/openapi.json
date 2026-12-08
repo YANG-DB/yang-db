@@ -364,11 +364,24 @@
               "type": "integer",
               "default": 1000
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Query resource with the first page of results"
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }
@@ -448,11 +461,24 @@
               "type": "integer",
               "default": 1000
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Query resource with the first page of results"
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }

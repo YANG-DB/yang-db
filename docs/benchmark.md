@@ -288,6 +288,27 @@ Phases 7.3 and 7.4 cut OpenSearch's work by a third to a half, which a busy clus
 in the engine. Planning is small: about 3–4 ms per query warm, at most about 2 ms more with a cold count cache (7.6).
 Next: profile the engine (ROADMAP 7.12).
 
+## Where a query spends its requests: `?profile=true`
+
+The numbers above come from outside the engine: `/_stats` around a run, the search slow log and Flight Recorder. Since
+0.15.0 a single query can report its own. Add `profile=true` to the run (or to a `nextPageData` call) and read
+`profile.steps[]`: each plan step's `requests` by kind, `hits`, `ms` and `opensearchMs`, and the planner's `estimate`
+against the `actual` count (see [Profiling a query](info/profile.md)). To find where a query spends its requests:
+
+- compare `totals.requests` with the number of steps: a step that sends many `scroll` requests is paging through a
+  large result, and one that sends none read its entities off the relationship's documents;
+- look at `ratio`: far from 1 means the planner's estimate was off, which can change the step order it chose;
+- compare `ms` with `opensearchMs`: a large gap is time in the client and the engine, not in OpenSearch (the same
+  split as the Phase 7 tables), and `executeMs` against `rowsMs` and the response's `renderElapsed` separates
+  traversal, reading the page and rendering;
+- the unit is requests sent, not the shard-level operations the benchmark counts from `/_stats`: one search on a
+  multi-shard index is one request in the profile and one query operation per shard there, so the two agree only up
+  to the shard count.
+
+Whatever is in `unattributed` (promise controllers, reduce and count steps, store reads, parameterized and composite
+queries) is not tied to a step in 0.15.0; F3.2 extends that. The benchmark's own numbers are not taken with the
+parameter on: it is off by default, and then the hook costs one thread-local read per OpenSearch request.
+
 ## Phase 7.12: profiling the engine
 
 Java Flight Recorder on Q9 and Q5 at scale 10 (8 runs each, `settings=profile`, full stacks via
