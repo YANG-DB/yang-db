@@ -394,7 +394,11 @@ The OpenSearch 3.x release against the previous one (2026-11-29; scale 10, fresh
 and Java 11, 0.11.0 on 3.10.1 and Java 21): OpenSearch operations **1,374 → 1,374**, the same for every query, and the
 same rows for all 31 queries. Sum of p50 latencies 9,310 → 9,840 ms (+5.7%). Most queries are within run-to-run
 variation, but queries returning few rows take 7–50 ms longer (QF 36 → 87 ms, R9 57 → 97 ms, R8 15 → 32 ms), in the
-engine or its client; the cause isn't known yet. Per query: [the 0.11.0 release notes](releases/v0.11.0.md#against-0100-at-10-times-the-tutorial-data);
+engine or its client. A later bisect (2026-12-08, GitHub runners, amd64 and arm64, Java 11 and 21, each client
+against each OpenSearch) did not reproduce it: the small queries move within run-to-run noise and OpenSearch's own time
+is the same, so the gap belonged to that session, not to 0.11 (Q21 in
+[KNOWN_ISSUES](revival/KNOWN_ISSUES.md#q21--011-queries-that-return-few-rows-take-750-ms-longer-than-on-010--closed-not-reproduced-015);
+raw results `benchmark-results/q21-*.json`). Per query: [the 0.11.0 release notes](releases/v0.11.0.md#against-0100-at-10-times-the-tutorial-data);
 raw results: `benchmark-results/0.11.0-vs-0.10.0-*.json`. (0.10.0 measured 7,316 ms in its own release run; compare
 latencies within one run only: they move between sessions on the same machine.)
 

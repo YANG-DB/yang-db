@@ -442,7 +442,7 @@ label stayed and was translated into a `type` term, which an index without a `ty
 match. Found by the F21.0 spike (`FlightsEventIndexTraversalTest`). Fix: every `T.label` condition is removed
 wherever it sits, and the schema constraints replace it.
 
-### Q21 — 0.11: queries that return few rows take 7–50 ms longer than on 0.10 · open
+### Q21 — 0.11: queries that return few rows take 7–50 ms longer than on 0.10 · **closed: not reproduced** (0.15)
 Found by the scale-10 benchmark of 0.11.0 (OpenSearch 3.10.1, Java 21) against 0.10.0 (OpenSearch 2.19.7, Java 11),
 2026-11-29: QF 36 → 87 ms, R9 57 → 97 ms, R8 15 → 32 ms, R7 6 → 13 ms (p50; p95 moves the same way), with the same
 rows and exactly the same OpenSearch operations. Large queries are within run-to-run variation. So the time is spent
@@ -450,6 +450,35 @@ in the engine or its client. Candidates: Java 21 against 11, and the REST client
 code on Java 21 measured 1,104 ms on 2.19.7 and 1,108 ms on 3.10.1, which points at Java or the image rather than
 OpenSearch. Next step: run 0.11.0's code on Java 21 against 0.10.0 on Java 21 (the 6.0 build) at scale 10.
 Results: [benchmark.md](../benchmark.md#0110-against-0100).
+
+**Bisect (2026-12-08): no engine, Java or client regression.** The benchmark now records OpenSearch's own query +
+fetch time per query (`bench.py`, column "OpenSearch ms"). One GitHub runner, scale 10, a fresh cluster per run,
+15 runs per query, the five small queries plus controls, in this order: A = 0.10.0 (Java 11, OpenSearch 2.19.7);
+B = 0.10.0's engine on Java 21; C = 0.11.0 on 2.19.7; D = 0.11.0 on 3.10.1 (the release pair's right side);
+E = 0.10.0 on 3.10.1; A2 = A again, to show run-to-run noise. Run on amd64 and on arm64 (the release run was on an
+Apple M3). p50 ms:
+
+| query | amd64 A / A2 | B | C | D | E | arm64 A / A2 | B | C | D | E |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| QF | 105 / 95 | 95 | 119 | 102 | 111 | 82 / 84 | 79 | 88 | 86 | 86 |
+| R9 | 126 / 113 | 113 | 138 | 126 | 121 | 104 / 101 | 103 | 105 | 106 | 101 |
+| R8 | 39 / 37 | 35 | 38 | 45 | 40 | 35 / 36 | 35 | 37 | 37 | 37 |
+| R7 | 16 / 15 | 13 | 15 | 17 | 15 | 14 / 14 | 14 | 14 | 17 | 15 |
+
+- QF, R9 and R8 are, in every column, within about 16% of A or A2 on amd64 and 6% on arm64 (A to A2 alone moves up to 11%), and not
+  always in the same direction: on amd64 C is the slowest column, D (the release pair) is not. None comes near the
+  2× of the release run (QF 36 → 87 ms).
+- OpenSearch's own time is the same in every column (QF 35–76 ms, R7 0–2 ms), and so are the operations.
+- Java 21 alone (B) is as fast as Java 11 or faster.
+- The release run itself argued against a per-request cost: Q3 and Q4 do the same 9 + 9 operations as R8 and got
+  *faster* (40 → 34 ms), while R8 doubled.
+- So the release numbers were a property of that session (Docker's VM on the laptop: the release notes already say
+  latencies move between sessions), not of 0.11.
+- Left over: R7 (one request, no rows) is 2–3 ms slower with 0.11 on 3.10.1 on both architectures, but not with
+  0.11 on 2.19.7 or with 0.10 on 3.10.1. That is too small to separate from noise in this harness; not tracked.
+
+Raw results: `docs/benchmark-results/q21-{amd,arm}-*.json`. The bisect ran from a throwaway branch
+(`bench/q21-bisect`, `docker/bench/q21/`); its workflow is not on `main`.
 
 ### Q20 — V1: a cycle crashes instead of being reported · open
 A query whose `next` points back to an element on its path (`A -Know-> B -Know-> A`, by eNum) never reaches

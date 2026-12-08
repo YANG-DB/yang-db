@@ -7,6 +7,9 @@ For each query it records:
   - OpenSearch work per run: shard-level search operations (query, fetch, scroll) and gets, the deltas of
     `GET /_stats/search,get` around the run. With nothing else using the cluster these are exact and repeatable,
     which makes them the number to compare between changes (Phase 7 in docs/revival/ROADMAP.md).
+  - OpenSearch time: p50 of the shard query + fetch time OpenSearch reports for the run (`query_time_in_millis` +
+    `fetch_time_in_millis`, same deltas; whole milliseconds, summed over shards). When a version is slower, this says
+    whether the time went into OpenSearch or into the engine and its client (Q21 in docs/revival/KNOWN_ISSUES.md).
   - result size: entities and relationships returned
 Each query first runs `--warmup` times unmeasured, so the planner's cached counts are in place.
 
@@ -37,7 +40,14 @@ def os_ops(os_url):
     """Cluster-wide counters: shard-level query/fetch/scroll operations and gets, since the node started."""
     t = http("GET", f"{os_url}/_stats/search,get")["_all"]["total"]
     s, g = t["search"], t["get"]
-    return {"query": s["query_total"], "fetch": s["fetch_total"], "scroll": s["scroll_total"], "get": g["total"]}
+    return {"query": s["query_total"], "fetch": s["fetch_total"], "scroll": s["scroll_total"], "get": g["total"],
+            "os_ms": os_time(s)}
+
+
+def os_time(search_stats):
+    """Shard query + fetch time (ms) from the `_stats` search counters. Scroll time is left out: it is how long scroll
+    contexts stayed open, not work done."""
+    return search_stats.get("query_time_in_millis", 0) + search_stats.get("fetch_time_in_millis", 0)
 
 
 def percentile(values, p):
@@ -87,7 +97,7 @@ def measure(fuse, os_url, language, query, runs, warmup):
         got = run_and_drop(fuse, language, query)
         if "error" in got or got["errors"]:
             return {"error": got.get("error") or got["errors"][0]}
-    times, ops = [], []
+    times, ops, os_ms = [], [], []
     for _ in range(runs):
         before = os_ops(os_url)
         t0 = time.perf_counter()
@@ -106,8 +116,10 @@ def measure(fuse, os_url, language, query, runs, warmup):
         if "error" in got or got["errors"]:
             return {"error": got.get("error") or got["errors"][0]}
         ops.append({k: after[k] - before[k] for k in OPS})
+        os_ms.append(after["os_ms"] - before["os_ms"])
     stable = all(o == ops[0] for o in ops)
     return {"p50_ms": round(percentile(times, 50), 1), "p95_ms": round(percentile(times, 95), 1),
+            "os_p50_ms": percentile(os_ms, 50),
             "ops": ops[0] if stable else min(ops, key=lambda o: sum(o.values())),
             "ops_stable": stable, "ops_total": sum(ops[0].values()) if stable else None,
             "rows": {"entities": sum(got["ents"].values()), "relationships": got["rels"]}}
@@ -167,18 +179,20 @@ def total_ops(r):
 
 
 def table(results):
-    lines = ["| Query | p50 ms | p95 ms | OpenSearch ops (query/fetch/scroll/get) | Total ops | Rows (ents/rels) |",
-             "|---|---:|---:|---|---:|---:|"]
+    lines = ["| Query | p50 ms | p95 ms | OpenSearch ms | OpenSearch ops (query/fetch/scroll/get) | Total ops "
+             "| Rows (ents/rels) |",
+             "|---|---:|---:|---:|---|---:|---:|"]
     for qid, r in results.items():
         if "error" in r:
-            lines.append(f"| {qid} | ERROR | | {str(r['error'])[:80]} | | |")
+            lines.append(f"| {qid} | ERROR | | | {str(r['error'])[:80]} | | |")
             continue
         o = r["ops"]
         flag = "" if r["ops_stable"] else " (varied)"
-        lines.append(f"| {qid} | {r['p50_ms']} | {r['p95_ms']} | {o['query']}/{o['fetch']}/{o['scroll']}/{o['get']}{flag}"
+        lines.append(f"| {qid} | {r['p50_ms']} | {r['p95_ms']} | {r.get('os_p50_ms', '–')} "
+                     f"| {o['query']}/{o['fetch']}/{o['scroll']}/{o['get']}{flag}"
                      f" | {total_ops(r)} | {r['rows']['entities']}/{r['rows']['relationships']} |")
     ok = [r for r in results.values() if "error" not in r]
-    lines.append(f"| **all {len(ok)}** | {round(sum(r['p50_ms'] for r in ok), 1)} | | | "
+    lines.append(f"| **all {len(ok)}** | {round(sum(r['p50_ms'] for r in ok), 1)} | | | | "
                  f"{sum(total_ops(r) for r in ok)} | |")
     return "\n".join(lines)
 
@@ -217,7 +231,7 @@ def compare(results, baseline):
 
 def report(paths):
     """Markdown comparison of several results files: p50 latency and OpenSearch ops per query, one column pair per
-    file. A cell is "error" when that version failed the query, and marked * when its result size differs from the
+    file. The latency cell adds "(OS n)", OpenSearch's own time, when the file has it. A cell is "error" when that version failed the query, and marked * when its result size differs from the
     first file's (that version returns different rows, so the numbers aren't like for like)."""
     runs = []
     for path in paths:
@@ -237,7 +251,8 @@ def report(paths):
                 cells += ["error", "–"]
             else:
                 mark = "" if "error" in ref[qid] or q["rows"] == ref[qid]["rows"] else "*"
-                cells += [f"{q['p50_ms']}{mark}", f"{total_ops(q)}{mark}"]
+                os_ms = f" (OS {q['os_p50_ms']})" if "os_p50_ms" in q else ""
+                cells += [f"{q['p50_ms']}{mark}{os_ms}", f"{total_ops(q)}{mark}"]
         lines.append(f"| {qid} | " + " | ".join(cells) + " |")
     common = [q for q in ref if all(q in r["queries"] and "error" not in r["queries"][q] for r in runs)]
     cells = []
@@ -297,7 +312,8 @@ def main(argv=None):
             continue
         results[qid] = r = measure(a.fuse, a.opensearch, language, query, a.runs, a.warmup)
         print(f"  {qid:12} " + (f"ERROR {str(r['error'])[:120]}" if "error" in r else
-                                f"p50 {r['p50_ms']:8.1f} ms  p95 {r['p95_ms']:8.1f} ms  ops {total_ops(r):5}"
+                                f"p50 {r['p50_ms']:8.1f} ms  p95 {r['p95_ms']:8.1f} ms  "
+                                f"OpenSearch {r['os_p50_ms']:6} ms  ops {total_ops(r):5}"
                                 + ("" if r["ops_stable"] else " (varied between runs)")))
 
     out = {"meta": {"label": a.label, "scale": a.scale, "page_size": a.page_size, "runs": a.runs, "warmup": a.warmup, "stored_docs": stored, "git": git_sha(),
