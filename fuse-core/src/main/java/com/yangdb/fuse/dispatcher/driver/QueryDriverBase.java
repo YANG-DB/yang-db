@@ -20,6 +20,7 @@ package com.yangdb.fuse.dispatcher.driver;
  * #L%
  */
 
+import com.yangdb.fuse.model.profile.ProfileScope;
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.query.JsonQueryTransformerFactory;
 import com.yangdb.fuse.dispatcher.query.QueryTransformer;
@@ -313,7 +314,13 @@ public abstract class QueryDriverBase implements QueryDriver {
 
             QueryResource queryResource = resourceStore.getQueryResource(queryId).get();
             final String cursorID = cursorId.orElse(queryResource.getCurrentCursorId());
-            final Optional<PageResourceInfo> info = pageDriver.create(queryId, cursorID, pageSize);
+            final Optional<PageResourceInfo> info;
+            ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.EXECUTE);
+            try {
+                info = pageDriver.create(queryId, cursorID, pageSize);
+            } finally {
+                ProfileScope.exitPhase(outside);
+            }
             if (!info.isPresent())
                 return Optional.of(new QueryResourceInfo().error(
                         new FuseError(Query.class.getSimpleName(), "failed fetching next page for query " + queryId)));
@@ -324,7 +331,7 @@ public abstract class QueryDriverBase implements QueryDriver {
                 final String priorPageId = resourceStore.getCursorResource(queryId, cursorID).get().getPriorPageId();
                 pageDriver.delete(queryId, cursorID, priorPageId);
             }
-            return pageDriver.getData(queryId, cursorID, pageResourceInfo.getResourceId());
+            return rows(queryId, cursorID, pageResourceInfo.getResourceId());
         } catch (Exception err) {
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(),
@@ -369,6 +376,24 @@ public abstract class QueryDriverBase implements QueryDriver {
         } catch (Exception err) {
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(),err)));
+        }
+    }
+
+    /**
+     * reads a page's rows; when the call is profiled (F3), also tells the profile which query, cursor and page it ran
+     * and the plan its steps follow
+     */
+    private Optional<Object> rows(String queryId, String cursorId, String pageId) {
+        ProfileScope scope = ProfileScope.current();
+        if (scope != null) {
+            Optional<QueryResource> resource = resourceStore.getQueryResource(queryId);
+            scope.attach(queryId, cursorId, pageId, resource.isPresent() ? resource.get().getExecutionPlan() : null);
+        }
+        ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.ROWS);
+        try {
+            return pageDriver.getData(queryId, cursorId, pageId);
+        } finally {
+            ProfileScope.exitPhase(outside);
         }
     }
 
@@ -578,11 +603,21 @@ public abstract class QueryDriverBase implements QueryDriver {
     }
 
     protected AsgQuery transform(Query query) {
-        return this.queryTransformer.transform(query);
+        ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.TRANSLATE);
+        try {
+            return this.queryTransformer.transform(query);
+        } finally {
+            ProfileScope.exitPhase(outside);
+        }
     }
 
     protected AsgQuery transform(QueryInfo<String> query) {
-        return this.transformerFactory.transform(query.getQueryType()).transform(query);
+        ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.TRANSLATE);
+        try {
+            return this.transformerFactory.transform(query.getQueryType()).transform(query);
+        } finally {
+            ProfileScope.exitPhase(outside);
+        }
     }
 
     @Override
@@ -626,6 +661,16 @@ public abstract class QueryDriverBase implements QueryDriver {
             return queryResourceInfo;
         }
 
+        ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.EXECUTE);
+        try {
+            return fetchFirstPage(request, queryResourceInfo);
+        } finally {
+            ProfileScope.exitPhase(outside);
+        }
+    }
+
+    /** creates the cursor and its first page, and reads the page's rows */
+    private Optional<QueryResourceInfo> fetchFirstPage(CreateQueryRequestMetadata request, Optional<QueryResourceInfo> queryResourceInfo) {
         Optional<CursorResourceInfo> cursorResourceInfo = this.cursorDriver.create(queryResourceInfo.get().getResourceId(), request.getCreateCursorRequest());
         if (!cursorResourceInfo.isPresent()) {
             return Optional.of(new QueryResourceInfo().error(
@@ -661,7 +706,7 @@ public abstract class QueryDriverBase implements QueryDriver {
 
         cursorResourceInfo.get().setPageResourceInfos(Collections.singletonList(pageResourceInfo.get()));
 
-        Optional<Object> pageDataResponse = pageDriver.getData(queryResourceInfo.get().getResourceId(),
+        Optional<Object> pageDataResponse = rows(queryResourceInfo.get().getResourceId(),
                 cursorResourceInfo.get().getResourceId(),
                 pageResourceInfo.get().getResourceId());
 

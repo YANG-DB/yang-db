@@ -40,6 +40,7 @@ package com.yangdb.fuse.services.appRegistrars;
  *
  */
 
+import com.yangdb.fuse.model.profile.ProfileScope;
 import com.cedarsoftware.util.io.JsonWriter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.graph.Graph;
@@ -72,6 +73,7 @@ import org.jooby.Response;
 import org.jooby.*;
 
 import java.io.File;
+import java.util.function.Supplier;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -524,6 +526,44 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
             }
         }
 
+        /** F3: the query parameter that asks for the call's profile (docs/revival/F3_PROFILE.md) */
+        public static final String PROFILE_KEY = "profile";
+        static final String BAD_PARAMETER = "Bad parameter";
+
+        /** whether the call asks for its profile: {@code profile=true}; absent or {@code false} is no; else refused */
+        static boolean profileRequested(Request req) {
+            if (!req.param(PROFILE_KEY).isSet()) {
+                return false;
+            }
+            String value = req.param(PROFILE_KEY).value();
+            if ("true".equalsIgnoreCase(value)) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(value)) {
+                return false;
+            }
+            throw new IllegalArgumentException("the profile parameter is true or false, not '" + value + "'");
+        }
+
+        /**
+         * runs a call, profiled when asked: the response, an error one included, carries the profile of the call's own
+         * work. Nothing of it is kept after the response.
+         */
+        static ContentResponse<Object> profiled(boolean profile, String call, Supplier<ContentResponse<Object>> run) {
+            if (!profile) {
+                return run.get();
+            }
+            ProfileScope scope = ProfileScope.open(call);
+            ContentResponse<Object> response;
+            try {
+                response = run.get();
+            } finally {
+                scope.close();
+            }
+            response.setProfile(scope.toProfile());
+            return response;
+        }
+
         private static Result badRequest(String title, Exception e) {
             ContentResponse<Object> response = ContentResponse.Builder.builder(BAD_REQUEST, BAD_REQUEST)
                     .error(new FuseError.FuseErrorException(new FuseError(title, e.getMessage())))
@@ -546,15 +586,22 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
          */
         public static void runV1(Jooby app, final Request req, final Response resp, QueryController controller) throws Throwable {
             Route.of("runQuery").write();
+            final boolean profile;
+            try {
+                profile = profileRequested(req);
+            } catch (IllegalArgumentException e) {
+                resp.send(badRequest(BAD_PARAMETER, e));
+                return;
+            }
 
             Query query = req.body(Query.class);
             req.set(Query.class, query);
             req.set(ExecutionScope.class, new ExecutionScope(TIMEOUT));
 
-            ContentResponse<Object> response = controller.runV1Query(query,
+            ContentResponse<Object> response = profiled(profile, ProfileScope.RUN, () -> controller.runV1Query(query,
                     req.param(PAGE_SIZE_KEY).isSet() ? req.param(PAGE_SIZE_KEY).intValue() : PAGE_SIZE,
                     req.param(CURSOR_TYPE_KEY).isSet() ? req.param(CURSOR_TYPE_KEY).value() : getDefaultCursorRequestType()
-            );
+            ));
 
             resp.send(Results.with(response, response.status().getStatus()));
         }
@@ -608,6 +655,13 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
          */
         public static void runJsonQuery(String routeName, final Request req, final Response resp, String queryParam, QueryRunner runner) throws Throwable {
             Route.of(routeName).write();
+            final boolean profile;
+            try {
+                profile = profileRequested(req);
+            } catch (IllegalArgumentException e) {
+                resp.send(badRequest(BAD_PARAMETER, e));
+                return;
+            }
 
             Optional<String> query;
             if (req.param(QUERY_KEY).isSet()) {
@@ -625,10 +679,10 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
             String ontology = req.param(GlobalConstants.ONTOLOGY).value();
             req.set(ExecutionScope.class, new ExecutionScope(TIMEOUT));
 
-            ContentResponse<Object> response = runner.run(query.get(), ontology,
+            ContentResponse<Object> response = profiled(profile, ProfileScope.RUN, () -> runner.run(query.get(), ontology,
                     req.param(PAGE_SIZE_KEY).isSet() ? req.param(PAGE_SIZE_KEY).intValue() : PAGE_SIZE,
                     req.param(CURSOR_TYPE_KEY).isSet() ? req.param(CURSOR_TYPE_KEY).value() : getDefaultCursorRequestType()
-            );
+            ));
 
             RegistrarsUtils.with(req, resp, response);
         }
@@ -667,11 +721,17 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
 
         public static Result nextPage(Jooby app, Request req, QueryControllerRegistrar registrar) {
             Route.of("nextPageData").write();
-            ContentResponse<Object> page = registrar.getController(app)
+            final boolean profile;
+            try {
+                profile = profileRequested(req);
+            } catch (IllegalArgumentException e) {
+                return badRequest(BAD_PARAMETER, e);
+            }
+            ContentResponse<Object> page = profiled(profile, ProfileScope.PAGE, () -> registrar.getController(app)
                     .fetchNextPage(req.param(QUERY_ID_KEY).value(),
                             req.param("cursorId").toOptional(String.class),
                             req.param(PAGE_SIZE_KEY).intValue(),
-                            req.param("deletePage").isSet() ? req.param("deletePage").booleanValue() : true);
+                            req.param("deletePage").isSet() ? req.param("deletePage").booleanValue() : true));
             return Results.with(page, page.status().getStatus());
 
         }

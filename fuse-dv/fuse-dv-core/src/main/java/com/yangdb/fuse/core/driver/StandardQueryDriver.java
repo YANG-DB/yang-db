@@ -20,6 +20,7 @@ package com.yangdb.fuse.core.driver;
  * #L%
  */
 
+import com.yangdb.fuse.model.profile.ProfileScope;
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.driver.CursorDriver;
 import com.yangdb.fuse.dispatcher.driver.PageDriver;
@@ -78,7 +79,13 @@ public class StandardQueryDriver extends QueryDriverBase {
 
         //calculate execution plan - only when explicitly asked and type is not parameterized - cant count of evaluate "named" parameters
         if (metadata.isSearchPlan() && metadata.getType().equals(concrete)) {
-            planWithCost = this.planSearcher.search(query);
+            // F3: the planner's count requests are the profile's planner part
+            ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.PLAN);
+            try {
+                planWithCost = this.planSearcher.search(query);
+            } finally {
+                ProfileScope.exitPhase(outside);
+            }
 
             if (planWithCost == null) {
                 throw new IllegalStateException("No valid plan was found for query " + (AsgQueryDescriptor.toString(query)));
@@ -88,7 +95,12 @@ public class StandardQueryDriver extends QueryDriverBase {
     }
 
     protected AsgQuery rewrite(AsgQuery asgQuery) {
-        return this.queryRewriter.transform(asgQuery);
+        ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.REWRITE);
+        try {
+            return this.queryRewriter.transform(asgQuery);
+        } finally {
+            ProfileScope.exitPhase(outside);
+        }
     }
     //endregion
 

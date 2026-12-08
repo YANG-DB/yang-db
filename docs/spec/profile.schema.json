@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yang-db.github.io/yang-db/spec/profile.schema.json",
+  "title": "YANG-DB query profile",
+  "description": "The profile field of a response to a /run route or nextPageData called with ?profile=true (F3, docs/revival/F3_PROFILE.md).",
+  "type": "object",
+  "required": ["version", "call", "queryId", "executeMs", "steps", "unattributed", "totals"],
+  "properties": {
+    "version": { "const": 1 },
+    "call": { "enum": ["run", "page"] },
+    "queryId": { "type": "string" }, "cursorId": { "type": "string" }, "pageId": { "type": "string" },
+    "translateMs": { "$ref": "#/$defs/ms" }, "rewriteMs": { "$ref": "#/$defs/ms" },
+    "planMs": { "$ref": "#/$defs/ms" }, "executeMs": { "$ref": "#/$defs/ms" }, "rowsMs": { "$ref": "#/$defs/ms" },
+    "planner": { "type": "object", "required": ["requests", "ms"],
+      "properties": { "requests": { "$ref": "#/$defs/requests" }, "ms": { "$ref": "#/$defs/ms" } } },
+    "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+    "unattributed": { "type": "object", "required": ["requests", "ms"],
+      "properties": { "requests": { "$ref": "#/$defs/requests" }, "ms": { "$ref": "#/$defs/ms" } } },
+    "totals": { "type": "object", "required": ["requests", "hits", "ms", "opensearchMs"],
+      "properties": { "requests": { "type": "integer", "minimum": 0 }, "hits": { "type": "integer", "minimum": 0 },
+        "ms": { "$ref": "#/$defs/ms" }, "opensearchMs": { "$ref": "#/$defs/ms" } } },
+    "inner": { "type": "array", "items": { "$ref": "#" } }
+  },
+  "$defs": {
+    "ms": { "type": "number", "minimum": 0 },
+    "requests": { "type": "object", "propertyNames": { "enum": ["search", "scroll", "clearScroll", "msearch", "count", "pit"] },
+      "additionalProperties": { "type": "integer", "minimum": 0 } },
+    "step": { "type": "object",
+      "required": ["step", "asg", "planOp", "requests", "hits", "totalHits", "ms", "opensearchMs", "estimate", "actual", "ratio"],
+      "properties": {
+        "step": { "type": "integer", "minimum": 1 },
+        "asg": { "type": "object", "required": ["eNum", "kind"],
+          "properties": { "eNum": { "type": "integer" }, "tag": { "type": "string" },
+            "kind": { "type": "string" }, "label": { "type": "string" } } },
+        "planOp": { "type": "string" },
+        "requests": { "$ref": "#/$defs/requests" },
+        "hits": { "type": "integer", "minimum": 0 }, "totalHits": { "type": "integer", "minimum": 0 },
+        "ms": { "$ref": "#/$defs/ms" }, "opensearchMs": { "$ref": "#/$defs/ms" },
+        "estimate": { "type": ["number", "null"] }, "actual": { "type": "integer", "minimum": 0 },
+        "ratio": { "type": ["number", "null"] } } }
+  }
+}

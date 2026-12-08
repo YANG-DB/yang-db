@@ -97,6 +97,11 @@ public class StepDescriptor {
         return Optional.ofNullable(metrics);
     }
 
+    /** the traversal step this describes */
+    public Step getStep(){
+        return step;
+    }
+
     @Override
     public String toString() {
         return step.toString()

@@ -19,6 +19,8 @@ package com.yangdb.fuse.unipop.controller.discrete;
  * limitations under the License.
  * #L%
  */
+import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.unipop.controller.common.ProfiledSearch;
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
 import com.yangdb.fuse.model.GlobalConstants;
@@ -89,6 +91,15 @@ public class DiscreteVertexController extends VertexControllerBase {
     //region VertexControllerBase Implementation
     @Override
     protected Iterator<Edge> search(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels) {
+        // F3: a profiled call counts this search under its plan step
+        ProfileScope scope = ProfileScope.current();
+        if (scope != null) {
+            return ProfiledSearch.search(scope, searchVertexQuery.getStepDescriptor(), () -> searchEdges(searchVertexQuery, edgeLabels));
+        }
+        return searchEdges(searchVertexQuery, edgeLabels);
+    }
+
+    private Iterator<Edge> searchEdges(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels) {
         // a relationship type stored in the documents of several types (Q25) has one schema per pair of types seen
         // from its target: search once per pair, each with the schemas of that pair only, and chain the results
         List<GraphEdgeSchema> pairs = pairsToSearch(searchVertexQuery, edgeLabels);

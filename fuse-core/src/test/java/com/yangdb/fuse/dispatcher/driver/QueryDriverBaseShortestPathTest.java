@@ -62,6 +62,7 @@ public class QueryDriverBaseShortestPathTest {
                         : null);
         PageDriver pages = (PageDriver) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PageDriver.class},
                 (proxy, method, args) -> {
+                    if (method.getName().equals("getData")) return Optional.of("rows");
                     if (!method.getName().equals("create")) return null;
                     QueryResource resource = store.getQueryResource((String) args[0]).get();
                     int hops = hops(resource.getAsgQuery());
@@ -184,5 +185,34 @@ public class QueryDriverBaseShortestPathTest {
         assertTrue(info.getError().getErrorDescription(),
                 info.getError().getErrorDescription().endsWith("cursor is not supported with shortestPath()"));
         assertTrue(probed.isEmpty());
+    }
+
+    /** F3: a profiled run times its phases and tells the profile which query, cursor and page it ran */
+    @Test
+    public void testAProfiledRunNamesItsQueryCursorAndPage() {
+        marked = false;
+        pathLength = 1;
+        com.yangdb.fuse.model.profile.ProfileScope scope = com.yangdb.fuse.model.profile.ProfileScope.open(
+                com.yangdb.fuse.model.profile.ProfileScope.RUN);
+        try {
+            QueryResourceInfo info = run(new com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest("Dragons",
+                    new com.yangdb.fuse.model.transport.CreatePageRequest(1))).get();
+            assertNull(info.getError());
+            com.yangdb.fuse.model.profile.QueryProfile profile = scope.toProfile();
+            assertEquals("sp", profile.getQueryId());
+            assertEquals("1", profile.getCursorId());
+            assertEquals("1", profile.getPageId());
+            assertNotNull(profile.getTranslateMs());
+            assertNotNull(profile.getExecuteMs());
+
+            // nextPageData: the page call names its page too
+            com.yangdb.fuse.model.profile.ProfileScope page = com.yangdb.fuse.model.profile.ProfileScope.open(
+                    com.yangdb.fuse.model.profile.ProfileScope.PAGE);
+            assertEquals(Optional.of("rows"), driver.getNextPageData("sp", Optional.of("1"), 1, false));
+            assertEquals("sp", page.toProfile().getQueryId());
+            page.close();
+        } finally {
+            scope.close();
+        }
     }
 }

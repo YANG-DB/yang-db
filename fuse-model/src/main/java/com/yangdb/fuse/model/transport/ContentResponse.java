@@ -45,6 +45,7 @@ package com.yangdb.fuse.model.transport;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.yangdb.fuse.model.profile.QueryProfile;
 import com.yangdb.fuse.model.results.TextContent;
 
 import java.util.Optional;
@@ -113,6 +114,16 @@ public class ContentResponse<T> implements Response, TextContent {
         return this.error;
     }
 
+    /** F3: the call's profile when it was asked for ({@code ?profile=true}), else null and not rendered */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public QueryProfile getProfile() {
+        return this.profile;
+    }
+
+    public void setProfile(QueryProfile profile) {
+        this.profile = profile;
+    }
+
     @Override
     public String content() {
         if(this.data != null && TextContent.class.isAssignableFrom(this.data.getClass())){
@@ -142,6 +153,7 @@ public class ContentResponse<T> implements Response, TextContent {
     private ExternalMetadata external;
     private T data;
     private Exception error;
+    private QueryProfile profile;
     //endregion
 
     //region Builder

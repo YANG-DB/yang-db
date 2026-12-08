@@ -1853,6 +1853,91 @@ def shortest_path_check(fuse, os_url):
     return failed
 
 
+# --- F3 ?profile=true (docs/revival/F3_PROFILE.md; lane A's check) --------------------------------------------------
+
+def profile_check(fuse, os_url):
+    """?profile=true: the rows equal those without it, the profile has the shape of docs/spec/profile.schema.json,
+    totals = steps + planner + unattributed, and the shard-level search ops OpenSearch counted (/_stats) are at least
+    the search and count requests the profile says it sent. Also on nextPageData."""
+    print("\nQuery profile (F3: ?profile=true)")
+    failed = 0
+    kinds = {"search", "scroll", "clearScroll", "msearch", "count", "pit"}
+    step_fields = ["step", "asg", "planOp", "requests", "hits", "totalHits", "ms", "opensearchMs", "estimate", "actual", "ratio"]
+
+    def check(label, ok, shown):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {label}\n        {shown}")
+
+    def shape(pr, call):
+        """the schema's rules, by hand (the suite is standard library only); [] when it conforms"""
+        bad = [k for k in ("version", "call", "queryId", "executeMs", "steps", "unattributed", "totals") if k not in pr]
+        bad += [] if pr.get("version") == 1 and pr.get("call") == call else ["version/call"]
+        parts = [pr.get("unattributed", {})] + ([pr["planner"]] if "planner" in pr else [])
+        for st in pr.get("steps", []):
+            bad += [f"step.{k}" for k in step_fields if k not in st]
+            parts.append(st)
+        bad += [f"kind {k}" for part in parts for k in part.get("requests", {}) if k not in kinds]
+        bad += [k for k in ("translateMs", "rewriteMs", "planMs", "planner") if (k in pr) != (call == "run")]
+        return bad
+
+    def sums(pr):
+        """totals against steps + planner + unattributed: (requests, hits, opensearchMs) both ways"""
+        parts = pr["steps"] + [pr["unattributed"]] + ([pr["planner"]] if "planner" in pr else [])
+        got = (sum(sum(p["requests"].values()) for p in parts), sum(st["hits"] for st in pr["steps"]),
+               sum(st["opensearchMs"] for st in pr["steps"]))
+        t = pr["totals"]
+        return got, (t["requests"], t["hits"], t["opensearchMs"])
+
+    def search_ops():
+        return http("GET", f"{os_url}/_stats/search")["_all"]["total"]["search"]["query_total"]
+
+    def get(path):
+        try:
+            return http("GET", f"{fuse}{path}")
+        except urllib.error.HTTPError as e:
+            return {"error": f"HTTP {e.code}"}
+
+    for q in ["MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *", "Match (d:Dragon) return *",
+              "MATCH (p:Person)-[k:Know]->(f:Person) WHERE p.name = 'Ned' RETURN *"]:
+        params = {"cypher": q, "ontology": "Dragons", "pageSize": "100000"}
+        plain = get("/query/cypher/run?" + urllib.parse.urlencode(params))
+        before = search_ops()
+        prof = get("/query/cypher/run?" + urllib.parse.urlencode({**params, "profile": "true"}))
+        ops = search_ops() - before
+        pr = prof.get("profile")
+        if not pr:
+            check(q, False, f"no profile: {str(prof)[:200]}")
+            continue
+        same = _rows({"raw": plain}) == _rows({"raw": prof}) and _rows({"raw": prof}) is not None
+        got, want = sums(pr)
+        sent = sum(p["requests"].get(k, 0) for p in pr["steps"] + [pr["unattributed"], pr.get("planner", {"requests": {}})]
+                   for k in ("search", "count", "msearch"))
+        check(q, same and not shape(pr, "run") and got == want and ops >= sent,
+              f"rows same={same} schema={shape(pr, 'run') or 'ok'} sums={got} totals={want} "
+              f"shard ops={ops} >= search requests={sent}; steps="
+              + ", ".join(f"{st['asg'].get('tag')}:{sum(st['requests'].values())}req/{st['actual']}" for st in pr["steps"])
+              + f" unattributed={pr['unattributed']['requests']}")
+
+    # nextPageData profiles only its own page
+    first = get("/query/cypher/run?" + urllib.parse.urlencode(
+        {"cypher": "Match (d:Dragon) return *", "ontology": "Dragons", "pageSize": "1"}))
+    try:
+        qid = first["data"]["resourceId"]
+        cid = first["data"]["cursorResourceInfos"][0]["resourceId"]
+    except (KeyError, IndexError, TypeError):
+        check("nextPageData?profile=true", False, f"no cursor: {str(first)[:200]}")
+        return failed
+    page = get(f"/query/{qid}/cursor/{cid}/nextPageData?pageSize=1&profile=true")
+    pr = page.get("profile") or {}
+    got, want = sums(pr) if pr else (None, None)
+    check("nextPageData?profile=true", bool(pr) and not shape(pr, "page") and got == want and pr.get("queryId") == qid,
+          f"schema={shape(pr, 'page') if pr else 'missing'} sums={got} totals={want}")
+    bad = get(f"/query/cypher/run?cypher=x&ontology=Dragons&profile=yes")
+    check("profile=yes is refused", bad.get("error") == "HTTP 400", str(bad)[:120])
+    return failed
+
+
 def verdict(got, exp):
     if "error" in got or got["errors"]: return "ERROR"
     ok = all(got["ents"].get(t, 0) == n for t, n in exp.get("ents", {}).items())
@@ -2018,6 +2103,7 @@ def main(argv=None):
     failed += cypher_return_page_check(a.fuse)
     failed += pattern_consistency_check(a.fuse, strict=True)
     failed += shortest_path_check(a.fuse, a.opensearch)
+    failed += profile_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
     failed += playground(a.fuse, a.opensearch, one_click=a.load)
