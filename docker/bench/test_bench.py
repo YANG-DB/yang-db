@@ -26,6 +26,25 @@ def result(p50, ops_total, os_ms=None):
     return r
 
 
+class StoreSizeTest(unittest.TestCase):
+
+    def testStoreSizesLeaveSystemIndicesOut(self):
+        rows = [{"index": ".kibana_1", "pri.store.size": "9"}, {"index": "dragon", "pri.store.size": "1200"},
+                {"index": "know", "pri.store.size": None}]
+        with mock.patch.object(bench, "http", return_value=rows):
+            self.assertEqual({"dragon": 1200, "know": 0}, bench.store_sizes("http://os"))
+
+    def testStoreTableAddsTheSavingAgainstTheDefaultCodec(self):
+        md = bench.store_table({"dragon": 70}, {"dragon": 100})
+        self.assertIn("| dragon | 70 | 100 | 30% |", md)
+        self.assertIn("| **total** | 70 | 100 | 30% |", md)
+
+    def testStoreTableWithoutAComparison(self):
+        md = bench.store_table({"a": 1, "b": 2})
+        self.assertIn("| **total** | 3 |", md)
+        self.assertNotIn("saved", md)
+
+
 class OsTimeTest(unittest.TestCase):
 
     def testOsTimeSumsQueryAndFetchTimeButNotScrollTime(self):
