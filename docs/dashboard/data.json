@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T23:39:21Z",
+ "generated_at": "2026-12-08T04:04:59Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -24,10 +24,10 @@
     "model_why": "design / planner / executors",
     "estimate": null,
     "actual": {
-     "cost": 10.0,
+     "cost": 10.41,
      "by_model": {
-      "claude-opus-5-5": 8.64,
-      "claude-sonnet-5-5": 1.34,
+      "claude-opus-5-5": 8.8,
+      "claude-sonnet-5-5": 1.59,
       "claude-haiku-5-5": 0.02
      },
      "active_min": 42
@@ -2482,7 +2482,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 69.3,
+    "age_min": 334.9,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -2502,7 +2502,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 268.6,
+    "age_min": 534.2,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -2522,7 +2522,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 270.1,
+    "age_min": 535.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -2542,7 +2542,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 329.0,
+    "age_min": 594.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -2562,7 +2562,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 334.4,
+    "age_min": 600.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -2582,7 +2582,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 334.9,
+    "age_min": 600.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -2602,7 +2602,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 408.2,
+    "age_min": 673.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -2622,7 +2622,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 430.9,
+    "age_min": 696.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -2642,7 +2642,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1254.8,
+    "age_min": 1520.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -2662,7 +2662,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 1266.1,
+    "age_min": 1531.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -2682,7 +2682,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 1561.4,
+    "age_min": 1827.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -2702,7 +2702,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 1576.8,
+    "age_min": 1842.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -2722,24 +2722,76 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1583.1,
+    "age_min": 1848.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a936ba1b4ac6b573a",
+    "kind": "worktree",
+    "task": "C4: F2.1 docs and e2e",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.24,
+    "active_min": 1,
+    "first": "2026-12-08T04:04:10Z",
+    "last": "2026-12-08T04:04:58Z",
+    "last_write_min": 0.0,
+    "branch": "docs/f2-shortest-path",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0c385ec744a49a16",
+    "kind": "worktree",
+    "task": "A5: F3 profile",
+    "model": "claude-opus-5-5",
+    "cost": 0.29,
+    "active_min": 1,
+    "first": "2026-12-08T04:04:10Z",
+    "last": "2026-12-08T04:04:47Z",
+    "last_write_min": 0.2,
+    "branch": "docs/f2-shortest-path",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa1575d9f119282c5",
+    "kind": "worktree",
+    "task": "S1: F36.3 compatibility page",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.17,
+    "active_min": 1,
+    "first": "2026-12-08T04:04:10Z",
+    "last": "2026-12-08T04:04:42Z",
+    "last_write_min": 0.3,
+    "branch": "docs/f2-shortest-path",
+    "writing": true
+   },
+   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 4.4,
-    "active_min": 178,
+    "cost": 4.94,
+    "active_min": 187,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-07T23:39:21Z",
-    "last_write_min": 0.0,
-    "branch": "fix/q19-reluntyped",
+    "last": "2026-12-08T04:04:25Z",
+    "last_write_min": 0.6,
+    "branch": "main",
     "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a276ad77227aa25f1",
+    "kind": "worktree",
+    "task": "C3: F35.1 save queries",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.83,
+    "active_min": 40,
+    "first": "2026-12-07T22:22:30Z",
+    "last": "2026-12-08T00:00:17Z",
+    "last_write_min": 244.7,
+    "branch": "fix/q19-reluntyped",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aac26b3bfe65988d2",
@@ -2750,20 +2802,7 @@
     "active_min": 34,
     "first": "2026-12-07T22:22:29Z",
     "last": "2026-12-07T23:17:49Z",
-    "last_write_min": 21.5,
-    "branch": "fix/q19-reluntyped",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a276ad77227aa25f1",
-    "kind": "worktree",
-    "task": "C3: F35.1 save queries",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.51,
-    "active_min": 40,
-    "first": "2026-12-07T22:22:30Z",
-    "last": "2026-12-07T23:02:35Z",
-    "last_write_min": 36.8,
+    "last_write_min": 287.2,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2776,7 +2815,7 @@
     "active_min": 13,
     "first": "2026-12-07T22:39:09Z",
     "last": "2026-12-07T22:52:14Z",
-    "last_write_min": 47.1,
+    "last_write_min": 312.8,
     "branch": "fix/q19-reluntyped",
     "writing": false
    },
@@ -2789,7 +2828,7 @@
     "active_min": 32,
     "first": "2026-12-07T19:03:57Z",
     "last": "2026-12-07T22:30:41Z",
-    "last_write_min": 68.7,
+    "last_write_min": 334.3,
     "branch": "docs/close-q38",
     "writing": false
    },
@@ -2802,7 +2841,7 @@
     "active_min": 11,
     "first": "2026-12-07T16:42:56Z",
     "last": "2026-12-07T16:54:18Z",
-    "last_write_min": 405.1,
+    "last_write_min": 670.7,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2815,7 +2854,7 @@
     "active_min": 117,
     "first": "2026-12-04T15:28:25Z",
     "last": "2026-12-07T16:51:40Z",
-    "last_write_min": 407.7,
+    "last_write_min": 673.3,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    },
@@ -2828,7 +2867,7 @@
     "active_min": 6,
     "first": "2026-12-07T16:45:01Z",
     "last": "2026-12-07T16:51:30Z",
-    "last_write_min": 407.9,
+    "last_write_min": 673.5,
     "branch": "docs/opensearch-39-lucene-105-review",
     "writing": false
    }
@@ -2839,7 +2878,7 @@
   "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-07T23:39:21Z",
+ "snapshot_at": "2026-12-08T04:04:59Z",
  "merged_prs": [
   1,
   89,
@@ -2989,6 +3028,7 @@
   307,
   308,
   309,
+  310,
   311
  ]
 }

@@ -819,6 +819,14 @@ window.EXAMPLE = {
    "about": "<code>distinct</code> returns each pair of dragons once, however many fires there were between them."
   },
   {
+   "id": "QSP",
+   "group": "Paths",
+   "title": "The shortest path between two people",
+   "cypher": "MATCH p = shortestPath((a:Person)-[:Know*..4]-(b:Person)) WHERE a.name = 'Braden Heaney' AND b.name = 'Evert Weber' RETURN p",
+   "about": "One shortest <code>Know</code> path between two named people, up to 4 hops (0.15 or later): one row holding the path's people and relationships, or no row when they are not connected within 4 hops. The engine tries 1 hop, then 2, and so on, and stops at the first length with a path. Every other <code>*</code> form is refused.",
+   "physical": "One fixed-length query per length, each a chain of <code>person</code> and <code>know</code> searches anchored on the filtered end; at most one probe per hop count."
+  },
+  {
    "id": "QS",
    "group": "Search",
    "case": "S12",
