@@ -12,8 +12,9 @@ Each one also shows its one-line text form, the output of `POST /fuse/query/v1/p
 replies are checked in CI by `V1RulesTest` (fuse-dv-asg), which runs every example through the same steps as `/run`
 up to planning. The examples also match the schema, and their text forms match the printer (`V1QuerySchemaTest`).
 
-> `POST /fuse/query/v1/validate` checks less than `/run`, and for some broken queries it answers with an empty body
-> ([KNOWN_ISSUES](../../revival/KNOWN_ISSUES.md) Q18). Run the query to get the error.
+> `POST /fuse/query/v1/validate` runs the same steps as `/run` up to validation (translate, rewrite, validate) and
+> reports a failure in them as `valid: false` ([KNOWN_ISSUES](../../revival/KNOWN_ISSUES.md) Q18, fixed). It does
+> not plan the query, so an error the planner finds shows only on `/run`.
 
 A correct query to start from:
 
@@ -108,8 +109,9 @@ A relation must end at an entity:
 ```
 Text form: `start (A:Person) -[:Own]->`
 
-Two entities in a row are reported by `/validate` (`Ontology Contains two adjacent Entities without relation
-inside`), but `/run` gets past the check and fails in planning (`No valid plan was found`).
+Two entities in a row get past the validation check after rewriting, on `/validate` as on `/run`; `/run` then fails
+in planning (`No valid plan was found`). Before the Q18 fix, `/validate` checked before rewriting and reported
+`Ontology Contains two adjacent Entities without relation inside`.
 
 ## 5. The ontology exists, and has every type the query names
 
