@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the settings of the indices a load created (ROADMAP 7.15, 7.20): the codec exists in the pinned OpenSearch
 image (the indices were created and the tutorial data loaded into them), each graph index has the configured
-codec, shards and replicas, and a single-node cluster is green. Defaults checked are the quickstart config's:
+codec, shards and replicas, and the graph indices are green on a single node. Defaults checked are the quickstart config's:
 index.codec zstd_no_dict, 1 shard, 0 replicas. Python 3 standard library only.
 
     python3 docker/e2e/check_index_settings.py [--opensearch http://localhost:9200] [--codec zstd_no_dict] [--shards 1] [--replicas 0]
@@ -40,14 +40,18 @@ def main(argv=None):
     a = p.parse_args(argv)
     found = get(f"{a.opensearch}/{','.join(GRAPH)}/_settings?expand_wildcards=open&ignore_unavailable=true")
     bad = problems(found, a.codec, a.shards, a.replicas)
-    status = get(f"{a.opensearch}/_cluster/health")["status"]
+    # health of the graph indices the engine creates from the ontology; other indices (the engine's own system indices,
+    # the example pages' data) are listed, not failed: they are created elsewhere without these settings
+    status = get(f"{a.opensearch}/_cluster/health/{','.join(found)}")["status"] if found else "unknown"
     if status != "green":
-        why = [f"{r['index']} ({r['health']})" for r in get(f"{a.opensearch}/_cat/indices?format=json&h=index,health")
-               if r["health"] != "green"]
-        bad.append(f"cluster health is {status}, expected green; not green: {', '.join(why)}")
+        bad.append(f"graph indices health is {status}, expected green")
+    others = [f"{r['index']} ({r['health']})" for r in get(f"{a.opensearch}/_cat/indices?format=json&h=index,health")
+              if r["health"] != "green" and r["index"] not in found]
+    if others:
+        print("NOTE not green, not graph indices: " + ", ".join(others))
     for line in bad:
         print("FAIL " + line)
-    print(f"{len(found)} graph indices checked: codec {a.codec}, {a.shards} shard(s), {a.replicas} replica(s), cluster {status}")
+    print(f"{len(found)} graph indices checked: codec {a.codec}, {a.shards} shard(s), {a.replicas} replica(s), graph indices {status}")
     print("INDEX SETTINGS OK" if not bad else f"INDEX SETTINGS: {len(bad)} problem(s)")
     return 1 if bad else 0
 
