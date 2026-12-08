@@ -544,7 +544,7 @@ ideas below should give it up.
             refused with `shortestPath`. Checked by translator and driver unit tests and by e2e cases against a BFS
             oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
-            page, PROJECT.md limitations; refusals reach `/run` as HTTP 500, not 400 (Q39, open).
+            page, PROJECT.md limitations; refusals reach `/run` as HTTP 500, not 400 (Q39, open); the V1 plan route validates before rewriting (Q40, open).
       - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
