@@ -34,6 +34,7 @@ import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.transport.client.Client;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -71,6 +72,7 @@ public class ClientIndexOps implements LoadProfile.IndexOps {
         if (original.refreshInterval != null)
             marker.put("refresh_interval", original.refreshInterval);
         marker.put("replicas", original.replicas);
+        marker.put("active", true);
         putMeta(index, MARKER, marker);
         Settings.Builder profile = Settings.builder().put(REFRESH, "-1");
         if (original.replicas > 0)
@@ -84,6 +86,8 @@ public class ClientIndexOps implements LoadProfile.IndexOps {
         if (!(marker instanceof Map))
             return Optional.empty();
         Map<?, ?> values = (Map<?, ?>) marker;
+        if (Boolean.FALSE.equals(values.get("active")))
+            return Optional.empty();
         Object refresh = values.get("refresh_interval");
         Object replicas = values.get("replicas");
         return Optional.of(new LoadProfile.Original(refresh == null ? null : refresh.toString(),
@@ -98,7 +102,8 @@ public class ClientIndexOps implements LoadProfile.IndexOps {
         else
             back.put(REFRESH, original.refreshInterval);
         updateSettings(index, back.build());
-        putMeta(index, MARKER, null);
+        // not removed: OpenSearch ignores an empty _meta in a mapping update (seen in CI), so the marker is switched off
+        putMeta(index, MARKER, Collections.singletonMap("active", false));
     }
 
     @Override

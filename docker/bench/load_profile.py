@@ -57,7 +57,8 @@ def settings_left_behind(os_url):
         if idx.get("refresh_interval") == "-1":
             left.append(f"{name}: refresh_interval=-1")
     for name, body in load_tutorial.http("GET", f"{os_url}/{DRAGONS_INDICES}/_mapping").items():
-        if "yangdb_load_profile" in (body["mappings"].get("_meta") or {}):
+        marker = (body["mappings"].get("_meta") or {}).get("yangdb_load_profile")
+        if marker and marker.get("active") is not False:
             left.append(f"{name}: marker still in _meta")
     return left
 

@@ -120,6 +120,12 @@ public class ClientIndexOpsTest {
     }
 
     @Test
+    public void testASwitchedOffMarkerIsNoMarker() {
+        meta(Collections.singletonMap(ClientIndexOps.MARKER, Collections.singletonMap("active", false)));
+        Assert.assertEquals(Optional.empty(), ops.marker("idx"));
+    }
+
+    @Test
     public void testNoMarkerWhenTheMappingHasNone() {
         meta(null);
         Assert.assertEquals(Optional.empty(), ops.marker("idx"));
@@ -145,7 +151,7 @@ public class ClientIndexOpsTest {
 
         ArgumentCaptor<PutMappingRequest> mapping = ArgumentCaptor.forClass(PutMappingRequest.class);
         Mockito.verify(client.admin().indices()).putMapping(mapping.capture());
-        Assert.assertFalse(mapping.getValue().source().contains(ClientIndexOps.MARKER));
+        Assert.assertTrue("the marker is switched off, not removed", mapping.getValue().source().contains("\"active\":false"));
         Assert.assertTrue(mapping.getValue().source().contains("someone"));
     }
 
