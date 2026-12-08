@@ -27,8 +27,6 @@ import com.yangdb.fuse.executor.ontology.schema.RawSchema;
 import com.yangdb.fuse.model.Range;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.results.LoadResponse;
-import javaslang.Tuple2;
-import org.opensearch.action.bulk.BulkRequestBuilder;
 import org.opensearch.transport.client.Client;
 
 import java.io.*;
@@ -51,6 +49,13 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
     private RawSchema schema;
     private OntologySchemas ontologies;
     private IdGeneratorDriver<Range> idGenerator;
+    private LoadSettings loadSettings = LoadSettings.DEFAULTS;
+
+    /** the chunk size, retries and load profile (F10a); the defaults apply when no module binds them */
+    @Inject(optional = true)
+    public void setLoadSettings(LoadSettings loadSettings) {
+        this.loadSettings = loadSettings;
+    }
 
     @Inject
     public IndexProviderBasedCSVLoader(Client client,
@@ -90,9 +95,11 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
             return this;
         }
         RawSchema ontologySchema = ontologies.rawSchema(ontology);
-        return new IndexProviderBasedCSVLoader(client,
+        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(client,
                 new CSVTransformer(ontologies.accessor(ontology), ontologies.indexProvider(ontology), ontologySchema, idGenerator, client),
                 ontologySchema);
+        loader.setLoadSettings(loadSettings);
+        return loader;
     }
 
     @Override
@@ -151,11 +158,9 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
      * @return
      */
     private LoadResponse<String, FuseError> load(DataTransformerContext context, GraphDataLoader.Directive directive) {
-        //load bulk requests
-        Tuple2<Response, BulkRequestBuilder> tuple = LoadUtils.load(schema, client, context, LoadUtils.opType(directive));
-        //submit bulk request
-        LoadUtils.submit(tuple._2(), tuple._1());
-        return new LoadResponseImpl().response(context.getTransformationResponse()).response(tuple._1());
+        //send the rows in chunks, inside the bulk-load profile
+        Response upload = LoadUtils.loadChunked(schema, client, context, LoadUtils.opType(directive), loadSettings);
+        return new LoadResponseImpl().response(context.getTransformationResponse()).response(upload);
     }
 
     private CSVTransformer.CsvElement readCsv(String type, String label, Reader reader) {

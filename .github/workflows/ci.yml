@@ -220,6 +220,32 @@ jobs:
           python3 docker/bench/bench.py --runs 5 --label "CI (${GITHUB_SHA::7})" --out bench.json \
             --baseline docker/bench/baseline.json --summary "$GITHUB_STEP_SUMMARY"
 
+      # F10a / 7.16, report only (never fails the job): load 10 copies of the tutorial data, one request per file,
+      # with the bulk-load profile on, then with it off (load.profile.enabled=false, service restarted). Prints load
+      # time, segment count and OpenSearch heap; the numbers are quoted in the F10a pull request.
+      - name: Chunked load at scale 10, profile on and off (report only)
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          python3 docker/bench/load_profile.py --label on --copies 10 --out load-on.json | tee load-on.log
+          docker exec dragons-graph sh -c 'printf "\nload.profile.enabled=false\n" >> /opt/engine/config/application.conf'
+          docker restart dragons-graph
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8888/fuse/health && break; sleep 5; done
+          python3 docker/bench/load_profile.py --label off --copies 10 --out load-off.json | tee load-off.log
+          { echo "### Load at scale 10 (F10a, 7.16)"; echo '```'; grep -h '^LOAD_PROFILE' load-on.log load-off.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -h '^LOAD_PROFILE' load-on.log load-off.log
+
+      - name: Upload load results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-profile
+          path: |
+            load-on.json
+            load-off.json
+          if-no-files-found: ignore
+          retention-days: 30
+
       # F36.2, report only (never fails the job): the read-only openCypher TCK 2024.3 scenarios go to the Cypher route
       # without a cursor, so nothing executes. Counts accepted / refused / error; says nothing about result
       # correctness. Design: docs/revival/F36_TCK.md.

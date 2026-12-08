@@ -39,6 +39,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
 | Aggregate over saved results | Yes, from **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
+| Load a large CSV through the engine | Yes, from **0.15.0**: each posted file is sent in chunks (10,000 rows / 5 MB by default), rejected chunks are retried, and the loaded indices are refreshed once at the end. Needs write on the indices it loads and the settings calls listed in step 1 |
 | Guards against a runaway query | None yet (F26) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
 | Tested against a real Amazon OpenSearch Service domain | **Not yet.** The engine's calls are standard REST APIs that the service allows, but step 5's smoke test is the proof |
@@ -78,7 +79,15 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   saving them; expired non-`_stored` query documents are not served but are removed only by the clean-up of F35.2;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
-- delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it).
+- delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
+- to load data through the engine (`/fuse/load/...`), on each index it loads (the ones named by the ontology's index
+  provider), not only the engine's own: `write`, plus `indices:admin/settings/update`, `indices:admin/mapping/put`,
+  `indices:monitor/settings/get`, `indices:admin/mappings/get`, `indices:admin/refresh*` and, only when
+  `load.profile.forceMerge = true`, `indices:admin/forcemerge`. The bulk-load profile (since 0.15) sets
+  `index.refresh_interval: -1` (and replicas 0 when above 0) on those indices for the length of the load, keeps the
+  old values in the index mapping's `_meta.yangdb_load_profile`, and puts them back when the load ends or, after a
+  crash, when the engine next starts. Set `load.profile.enabled = false` if the role may not change settings: the load
+  then runs, slower, with the domain's own refresh interval.
 
 How to grant that depends on the domain:
 
@@ -223,6 +232,22 @@ also how to confirm that the service allows every call the engine makes on your 
   Prometheus receiver scrapes the same path and remote-writes to an Amazon Managed Service for Prometheus
   workspace (task role needs `aps:RemoteWrite`). The endpoint is not authenticated until F1; keep it off the public
   listener (a rule on the load balancer that only forwards `/fuse/query*`).
+- **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
+  The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
+  starting points that fit every row of the table, **not measured limits for each instance type**. The table
+  derives the room an instance has from the rule that a domain node's JVM heap is half its memory (at most 32 GiB)
+  and OpenSearch's default indexing pressure of 10% of the heap for requests in flight (`indexing_pressure.memory.limit`);
+  a bulk is held in memory about twice (coordinating and primary), so divide accordingly.
+
+  | Instance (examples) | Memory | Heap | In-flight limit (10%) | Advice |
+  |---|---|---|---|---|
+  | `t3.small.search` | 2 GiB | 1 GiB | about 100 MB | defaults; one load at a time; lower `maxMb` to 2 if you see 429s |
+  | `m6g.large.search` | 8 GiB | 4 GiB | about 400 MB | defaults |
+  | `r6g.xlarge.search` and larger | 32 GiB and up | 16 GiB and up | about 1.6 GB and up | defaults; raise `maxMb` toward 15 only after the domain's `ThreadpoolWriteRejected` metric stays at 0 |
+
+  The engine retries a rejected chunk, so a few 429s slow a load down but don't fail it; many 429s in the domain's
+  metrics mean fewer parallel loads or a smaller `maxMb`. The 512 MB heap of the Docker quickstart (a 51 MB limit)
+  is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`docker/bench/load_profile.py`).
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
 
 ## Keeping this guide current
@@ -235,6 +260,7 @@ updates this guide, and the files in `docs/deploy/aws/`, in the same pull reques
 | How the engine connects to OpenSearch (credentials, TLS, hosts, timeouts) or its config keys | Step 3 and the Dockerfile; the sidecar's role in the template (F1 makes it optional) |
 | The OpenSearch APIs the engine calls (a new action in `RestBridgeClient`) | Step 1 and `fgac-role.json` |
 | The indices the engine creates or writes (system indices, saved results, F31's stage indices) | Step 1, `fgac-role.json`, step 6 |
+| Loading: bulk size, retries, index settings changed around a load (F10a, 7.16) | Step 1's load permissions, step 6's bulk sizes |
 | Mappings onto existing indices (F20, F21) | Step 2 |
 | The REST API: authentication (F1), multi-tenancy (F14), cursors and their state | Step 4's authentication note, step 6's "More tasks" |
 | Saved results and their lifecycle (F22) | The status table, step 6 |

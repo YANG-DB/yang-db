@@ -76,6 +76,13 @@ public class IndexProviderBasedGraphLoader implements GraphDataLoader<String, Fu
     private ObjectMapper mapper;
     private IdGeneratorDriver<Range> idGenerator;
     private OntologySchemas ontologies;
+    private LoadSettings loadSettings = LoadSettings.DEFAULTS;
+
+    /** the chunk size, retries and load profile (F10a); the defaults apply when no module binds them */
+    @Inject(optional = true)
+    public void setLoadSettings(LoadSettings loadSettings) {
+        this.loadSettings = loadSettings;
+    }
 
 
     @Inject
@@ -98,60 +105,17 @@ public class IndexProviderBasedGraphLoader implements GraphDataLoader<String, Fu
         // another ontology than the assembly: a transformer and raw schema built for it (KNOWN_ISSUES L6)
         if (ontologies != null && !ontologies.isAssembly(ontology)) {
             RawSchema ontologySchema = ontologies.rawSchema(ontology);
-            return new IndexProviderBasedGraphLoader(client,
+            IndexProviderBasedGraphLoader loader = new IndexProviderBasedGraphLoader(client,
                     new EntityTransformer(ontologies.accessor(ontology), ontologies.indexProvider(ontology), ontologySchema, idGenerator, client),
-                    ontologySchema, idGenerator).load(ontologies.assembly(), root, directive);
+                    ontologySchema, idGenerator);
+            loader.setLoadSettings(loadSettings);
+            return loader.load(ontologies.assembly(), root, directive);
         }
-        BulkRequestBuilder bulk = client.prepareBulk();
-        Response upload = new Response("Upload");
         DataTransformerContext<LogicalGraphModel> context = transformer.transform(root, directive);
-        //load bulk requests
-        load(bulk, upload, context, LoadUtils.opType(directive));
-        //submit bulk request
-        submit(bulk, upload);
+        //send the rows in chunks, inside the bulk-load profile
+        Response upload = LoadUtils.loadChunked(schema, client, (DataTransformerContext) context, LoadUtils.opType(directive), loadSettings);
 
         return new LoadResponseImpl().response(context.getTransformationResponse()).response(upload);
-    }
-
-    private void submit(BulkRequestBuilder bulk, Response upload) {
-        //bulk index data
-        try {
-            BulkResponse responses = bulk.get();
-            final BulkItemResponse[] items = responses.getItems();
-            for (BulkItemResponse item : items) {
-                if (!item.isFailed()) {
-                    upload.success(item.getId());
-                } else {
-                    //log error
-                    BulkItemResponse.Failure failure = item.getFailure();
-                    DocWriteRequest<?> request = bulk.request().requests().get(item.getItemId());
-                    //todo - get TechId from request
-                    upload.failure(new FuseError("commit failed", failure.toString()));
-                }
-
-            }
-        }catch (Exception err) {
-            upload.failure(new FuseError("commit failed", err.toString()));
-        }
-    }
-
-    private void load(BulkRequestBuilder bulk, Response upload, DataTransformerContext<LogicalGraphModel> context, IndexRequest.OpType opType) {
-        //populate bulk entities documents index requests
-        for (DocumentBuilder documentBuilder : context.getEntities()) {
-            try {
-                buildIndexRequest(bulk, documentBuilder, opType);
-            } catch (FuseError.FuseErrorException e) {
-                upload.failure(e.getError());
-            }
-        }
-        //populate bulk relations document index requests
-        for (DocumentBuilder e : context.getRelations()) {
-            try {
-                buildIndexRequest(bulk, e, opType);
-            } catch (FuseError.FuseErrorException err) {
-                upload.failure(err.getError());
-            }
-        }
     }
 
     public IndexRequestBuilder buildIndexRequest(BulkRequestBuilder bulk, DocumentBuilder node, IndexRequest.OpType opType) {
