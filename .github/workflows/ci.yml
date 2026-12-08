@@ -218,6 +218,7 @@ jobs:
       # so the codec exists in the pinned OpenSearch image, and the single-node cluster is green.
       - name: Index settings (codec, shards, replicas, cluster health)
         run: |
+          set -o pipefail
           python3 docker/e2e/check_index_settings.py | tee index-settings.log
           echo "### Index settings: $(tail -1 index-settings.log)" >> "$GITHUB_STEP_SUMMARY"
 

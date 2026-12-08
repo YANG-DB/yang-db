@@ -42,7 +42,9 @@ def main(argv=None):
     bad = problems(found, a.codec, a.shards, a.replicas)
     status = get(f"{a.opensearch}/_cluster/health")["status"]
     if status != "green":
-        bad.append(f"cluster health is {status}, expected green")
+        why = [f"{r['index']} ({r['health']})" for r in get(f"{a.opensearch}/_cat/indices?format=json&h=index,health")
+               if r["health"] != "green"]
+        bad.append(f"cluster health is {status}, expected green; not green: {', '.join(why)}")
     for line in bad:
         print("FAIL " + line)
     print(f"{len(found)} graph indices checked: codec {a.codec}, {a.shards} shard(s), {a.replicas} replica(s), cluster {status}")
