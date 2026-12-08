@@ -1,0 +1,60 @@
+# Runs the Docker e2e suite against a PUBLISHED image (ghcr.io/yang-db/yang.db:<tag>) instead of one built from source.
+# Run it after a release: Actions > "Published image e2e" > Run workflow, tag 0.15.0.
+# It also runs on a pull request that changes this file, against the default tag below.
+name: Published image e2e
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published image tag, e.g. 0.15.0"
+        required: true
+        default: "0.15.0"
+  pull_request:
+    paths:
+      - .github/workflows/published-image-e2e.yml
+
+permissions:
+  contents: read
+
+jobs:
+  published-image-e2e:
+    name: Published image e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.inputs.tag || '0.15.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start OpenSearch and the published YANG-DB image
+        working-directory: docker
+        run: |
+          sudo sysctl -w vm.max_map_count=262144
+          export YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG="$TAG"
+          docker compose -f docker-compose-os.yml pull fuse
+          docker image inspect "ghcr.io/yang-db/yang.db:$TAG" --format 'image {{.Id}} {{.Architecture}}'
+          docker compose -f docker-compose-os.yml up -d opensearch fuse
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:8888/fuse/health && echo "YANG-DB is up" && exit 0
+            sleep 5
+          done
+          echo "YANG-DB did not become healthy"; docker compose -f docker-compose-os.yml ps; exit 1
+
+      - name: End-to-end doc-query suite
+        run: |
+          set -o pipefail
+          python3 docker/e2e/doc_queries.py --load --reset | tee e2e.log
+          echo "### Published image $TAG e2e: $(grep -E 'ALL PASS|not passing' e2e.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Logs
+        if: always()
+        run: |
+          mkdir -p ci-logs; cp e2e.log ci-logs/ 2>/dev/null || true
+          docker logs dragons-graph > ci-logs/yangdb.log 2>&1 || true
+          docker logs opensearch > ci-logs/opensearch.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: published-e2e-logs
+          path: ci-logs
