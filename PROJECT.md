@@ -191,7 +191,7 @@ architecture. How the modules work together, and the path of a query through the
   through queries.
   - **Cypher** is the main language: `MATCH … WHERE … RETURN` over node and relationship patterns, with property
     filters, `AND`/`OR` and count filters. Only `MATCH` queries are translated: no write clauses
-    (`CREATE`, `MERGE`, `SET`, `DELETE`), no label unions `(n:A|B)`, no cyclic patterns (see the notes above).
+    (`CREATE`, `MERGE`, `SET`, `DELETE`), no label unions `(n:A|B)`, no cyclic patterns (see the notes above). Paths: only `shortestPath((a:L)-[:T*..n]-(b:L))` (0.15, one path, n up to `query.shortestPath.maxHops`, default 4, same-label ends both filtered, count cursor refused); every other variable-length form and `allShortestPaths` are refused (F2.2 is planned). Refusals reach `/run` as HTTP 500 with the right message (KNOWN_ISSUES Q39).
   - **GraphQL** (an extension): queries against a schema generated from the ontology; no mutations.
   - **SPARQL**: `SELECT` over triple patterns, translated against the ontology. It is the least tested front-end:
     it isn't part of the e2e suite, and 17 of its translator tests are ignored (9 use predicates the test ontology
