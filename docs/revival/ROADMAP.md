@@ -547,9 +547,24 @@ ideas below should give it up.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
       Design note: [F3_PROFILE.md](F3_PROFILE.md) (A2 of the [week plan](agents/WEEK_PLAN.md); **agreed**
-      2026-12-07, all four recommended decisions taken). It hooks a `ProfilingClient` into the OpenSearch client chain, which
-      costs one null check when profiling is off. It attributes requests to plan steps through unipop's
-      `StepDescriptor` and returns a `profile` field on `/run` and `nextPageData`.
+      2026-12-07, all four recommended decisions taken).
+  - [x] F3.1 **`?profile=true` on the `/run` routes and `nextPageData`** *(0.15.0; A5, the cheaper variant)*: a
+        `ProfilingClient` wraps the client that sends (under the logging and timeout decorators) and costs one
+        `ThreadLocal` read per request when profiling is off. Requests are counted by kind as they are sent, with
+        hits, total hits, client time and OpenSearch's `took`; the planner's count requests are its own part. Steps
+        are the plan's entity and relationship ops, with the planner's estimate against the distinct elements the
+        step produced. Attributed: the discrete M1/M2 controllers (entity search, relationship search, and the entity
+        filter after a relationship). Everything else is `unattributed` (see the note's "What is unattributed").
+        Phase times: translate, rewrite, plan, execute (cursor and page), rows (reading the page). A bad value is a 400;
+        an error response still carries the profile. Schema: `docs/spec/profile.schema.json`. Tests: unit tests on
+        the scope and the client (off path: the same request and listener objects reach the wrapped client), route
+        tests with a counting test double (Cypher, SPARQL, the generic route, V1, `nextPageData`), an IT on an
+        embedded node (per-step hits and actuals, totals equal what was sent, same rows), and an e2e check (rows
+        equal, schema, sums, `/_stats` shard ops at least the search requests).
+  - [ ] F3.2 **The deferred parts** *(small)*: attribute the promise controllers' searches
+        (`PromiseElementVertexController`, `PromiseVertexController`, `PromiseVertexFilterController`), the derived-vertex
+        searches made outside `DiscreteElementVertexController` and the reduce (count) steps, and add `inner[]` with one
+        profile per inner query for composite and parameterized queries (and per `shortestPath()` rung).
 - [ ] F4 **Gremlin front-end**, read-only first: the most-used graph language, and the way into JanusGraph's tools
       (Gremlin console, G.V(), graph-notebook, AWS Graph Explorer). *(medium–large)* **Plan:
       [F4_GREMLIN.md](F4_GREMLIN.md)** (design note, 2026-11-28). Gremlin text is translated into the ASG, as

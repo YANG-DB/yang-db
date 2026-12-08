@@ -41,6 +41,7 @@ import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStoreFactory;
 import com.yangdb.fuse.executor.opensearch.ClientProvider;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
+import com.yangdb.fuse.executor.opensearch.ProfilingClient;
 import com.yangdb.fuse.executor.opensearch.TimeoutClientAdvisor;
 import com.yangdb.fuse.executor.opensearch.logging.LoggingClient;
 import com.yangdb.fuse.executor.logging.LoggingCursorFactory;
@@ -246,7 +247,9 @@ public class ExecutorModule extends ModuleBase {
                 this.bind(OpensearchGraphConfiguration.class).toInstance(opensearchGraphConfiguration);
 
                 ClientProvider provider = new ClientProvider(createMock, opensearchGraphConfiguration);
-                Client client = provider.get();
+                // F3: the requests of a call made with ?profile=true are counted under every decorator; a call
+                // without it goes straight through (ProfilingClient). The mock client keeps its own builders.
+                Client client = createMock ? provider.get() : new ProfilingClient(provider.get());
 
                 this.bindConstant()
                         .annotatedWith(named(ClientProvider.createMockParameter))

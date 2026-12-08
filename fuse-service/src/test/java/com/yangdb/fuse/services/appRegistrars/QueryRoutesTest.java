@@ -17,7 +17,18 @@ import com.yangdb.fuse.services.controllers.QueryController;
 import com.yangdb.fuse.services.modules.LoggingJacksonModule;
 import com.yangdb.fuse.services.suppliers.RequestExternalMetadataSupplier;
 import com.yangdb.fuse.services.suppliers.RequestIdSupplier;
+import com.yangdb.fuse.executor.opensearch.ProfilingClient;
 import org.jooby.Jooby;
+import org.opensearch.action.ActionRequest;
+import org.opensearch.action.ActionType;
+import org.opensearch.action.search.SearchResponse;
+import org.opensearch.action.search.ShardSearchFailure;
+import org.opensearch.common.settings.Settings;
+import org.opensearch.core.action.ActionListener;
+import org.opensearch.core.action.ActionResponse;
+import org.opensearch.search.internal.InternalSearchResponse;
+import org.opensearch.transport.client.Client;
+import org.opensearch.transport.client.support.AbstractClient;
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.Before;
@@ -39,6 +50,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.yangdb.fuse.model.transport.Status.NOT_FOUND;
 import static com.yangdb.fuse.model.transport.Status.OK;
@@ -62,6 +75,14 @@ public class QueryRoutesTest {
                     switch (method.getName()) {
                         case "runV1Query":
                             CALLS.add("runV1Query " + ((Query) args[0]).getOnt());
+                            search(2);
+                            return ContentResponse.Builder.builder(OK, NOT_FOUND).data((Object) data).compose();
+                        case "fetchNextPage":
+                            CALLS.add("fetchNextPage " + args[0] + " " + args[1] + " " + args[2]);
+                            search(1);
+                            if ("broken".equals(args[0])) {
+                                return ContentResponse.Builder.builder(OK, NOT_FOUND).data(Optional.empty()).compose();
+                            }
                             return ContentResponse.Builder.builder(OK, NOT_FOUND).data((Object) data).compose();
                         case "create":
                             if (args[0] instanceof CreateJsonQueryRequest) {
@@ -76,11 +97,34 @@ public class QueryRoutesTest {
                         case "runSparql":
                         case "runCypher":
                             CALLS.add(method.getName() + " " + Arrays.toString(args));
+                            search(3);
                             return ContentResponse.Builder.builder(OK, NOT_FOUND).data((Object) data).compose();
                         default:
                     }
                     throw new UnsupportedOperationException(method.getName());
                 });
+    }
+
+    /** F3: what the controller sends to OpenSearch, through the engine's profiling client; the test double counts it */
+    private static final AtomicInteger SENT = new AtomicInteger();
+    private static final Client OPENSEARCH = new ProfilingClient(new AbstractClient(Settings.EMPTY, null) {
+        @Override
+        @SuppressWarnings("unchecked")
+        protected <Q extends ActionRequest, R extends ActionResponse> void doExecute(ActionType<R> action, Q request, ActionListener<R> listener) {
+            SENT.incrementAndGet();
+            listener.onResponse((R) new SearchResponse(InternalSearchResponse.empty(), null, 1, 1, 0, 1,
+                    ShardSearchFailure.EMPTY_ARRAY, SearchResponse.Clusters.EMPTY));
+        }
+
+        @Override
+        public void close() {
+        }
+    });
+
+    private static void search(int times) {
+        for (int i = 0; i < times; i++) {
+            OPENSEARCH.prepareSearch("dragon").get();
+        }
     }
 
     @BeforeClass
@@ -119,6 +163,80 @@ public class QueryRoutesTest {
     @Before
     public void clear() {
         CALLS.clear();
+        SENT.set(0);
+    }
+
+    /** characterization: nextPageData passes its parameters to the controller and answers with what it returns */
+    @Test
+    public void testNextPageDataAnswersWithTheControllersPage() throws Exception {
+        Reply reply = call("GET", "/fuse/query/q1/cursor/1/nextPageData?pageSize=10", null);
+        Assert.assertEquals(reply.body, 200, reply.status);
+        JsonNode json = new ObjectMapper().readTree(reply.body);
+        Assert.assertEquals("fetchNextPage", json.path("data").path("method").asText());
+        Assert.assertFalse(reply.body, json.has("profile"));
+        Assert.assertEquals(Collections.singletonList("fetchNextPage q1 Optional[1] 10"), CALLS);
+    }
+
+    /** characterization: a run answers with the controller's data and no profile when none is asked for */
+    @Test
+    public void testARunWithoutProfileHasNoProfile() throws Exception {
+        for (String query : Arrays.asList("", "&profile=false")) {
+            Reply reply = call("GET", "/fuse/query/cypher/run?ontology=Dragons&query=q" + query, null);
+            Assert.assertEquals(reply.body, 200, reply.status);
+            Assert.assertFalse(reply.body, new ObjectMapper().readTree(reply.body).has("profile"));
+        }
+    }
+
+    /**
+     * F3: with profile=true each run route and nextPageData answer with the same data plus the call's profile, whose
+     * request count is what was sent
+     */
+    @Test
+    public void testProfileTrueAddsTheProfileAndCountsWhatWasSent() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        Object[][] calls = {
+                {"GET", "/fuse/query/cypher/run?ontology=Dragons&query=q", null, "run"},
+                {"POST", "/fuse/query/sparql/run?ontology=Dragons&query=q", null, "run"},
+                {"GET", "/fuse/query/graphql/run?ontology=Dragons&query=q", null, "run"},
+                {"POST", "/fuse/query/v1/run", "{\"ont\":\"Dragons\",\"name\":\"q\",\"elements\":[]}", "run"},
+                {"GET", "/fuse/query/q1/cursor/1/nextPageData?pageSize=10", null, "page"}};
+        for (Object[] c : calls) {
+            String path = (String) c[1];
+            String separator = path.contains("?") ? "&" : "?";
+            Reply plain = call((String) c[0], path, (String) c[2]);
+            SENT.set(0);
+            Reply profiled = call((String) c[0], path + separator + "profile=true", (String) c[2]);
+            Assert.assertEquals(path + ": " + profiled.body, 200, profiled.status);
+            JsonNode json = mapper.readTree(profiled.body);
+            JsonNode profile = json.path("profile");
+            Assert.assertEquals(path, c[3], profile.path("call").asText());
+            Assert.assertEquals(path, SENT.get(), profile.path("totals").path("requests").asInt());
+            Assert.assertTrue(path, SENT.get() > 0);
+            // the same data with the profile on as off
+            Assert.assertEquals(path, mapper.readTree(plain.body).path("data"), json.path("data"));
+        }
+    }
+
+    /** F3: the error response carries the profile of what ran before the failure */
+    @Test
+    public void testAnErrorResponseCarriesTheProfile() throws Exception {
+        Reply reply = call("GET", "/fuse/query/broken/cursor/1/nextPageData?pageSize=10&profile=true", null);
+        Assert.assertEquals(reply.body, 404, reply.status);
+        Assert.assertEquals(1, new ObjectMapper().readTree(reply.body).path("profile").path("totals").path("requests").asInt());
+    }
+
+    /** F3: a profile value other than true or false is a 400, and nothing runs */
+    @Test
+    public void testABadProfileValueIsRefused() throws Exception {
+        for (String path : Arrays.asList("/fuse/query/cypher/run?ontology=Dragons&query=q&profile=yes",
+                "/fuse/query/q1/cursor/1/nextPageData?pageSize=10&profile=1")) {
+            Reply reply = call("GET", path, null);
+            Assert.assertEquals(path + ": " + reply.body, 400, reply.status);
+            Assert.assertTrue(reply.body, reply.body.contains("profile"));
+        }
+        Reply reply = call("POST", "/fuse/query/v1/run?profile=maybe", "{\"ont\":\"Dragons\",\"name\":\"q\",\"elements\":[]}");
+        Assert.assertEquals(reply.body, 400, reply.status);
+        Assert.assertEquals(Collections.emptyList(), CALLS);
     }
 
     /** A9: the fixed /v1/run route answers itself instead of falling through to /:lang/run */

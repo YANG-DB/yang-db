@@ -226,6 +226,48 @@ unipop controllers and the `inner[]` for composite queries. Cheaper: attribute o
 `DiscreteElementVertexController` and the edge controller (the service's M1/M2 path), and report the rest as
 `unattributed` ($9, as planned, with weaker coverage of derived vertices and promise controllers).
 
+## As built (A5, 2026-12-07: the cheaper variant)
+
+The user chose the cheaper variant of the A5 estimate: per-step attribution on the M1/M2 path only, and `inner[]`
+deferred. Both deferred parts are ROADMAP F3.2. Where the build differs from the sections above:
+
+- **Where the client hook sits.** `ProfilingClient` wraps the client that sends, under `LoggingClient` and
+  `TimeoutClientAdvisor`, not outside them. A request builder is bound to the client that made it, so a hook outside
+  the decorators would miss every `prepareSearch(...).get()`; at the bottom, every request passes once. It is not
+  installed on the mock client (`fuse.opensearch.mock`).
+- **What is counted.** search, scroll, clearScroll, msearch and PIT open or close; `count` is a search of size 0 (the
+  planner's estimates). Get, index, bulk and admin requests are not counted.
+- **Attributed controllers.** `DiscreteElementVertexController` (an entity's search, including a derived entity it
+  reads through `DerivedVertexSearch`), `DiscreteVertexController` (a relationship's search) and
+  `DiscreteVertexFilterController` (the entity filter after a relationship; its traversal step has no label, so it
+  takes the label of the vertex step after it, the entity's tag).
+- **Phases.** `executeMs` is creating the cursor and the page: the traversal, its searches and building the rows.
+  `rowsMs` is reading the page's data for the response. `translateMs` also counts the `shortestPath()` rungs'
+  translations.
+- **`ratio`** is `null` also when the step sent no request of its own (an entity read off its relationship's
+  documents), since `actual` is then 0 by construction.
+- **Errors.** The controller turns a failed query into an error response, which carries the profile. An exception that
+  escapes the controller gives the usual error and no profile.
+
+### What is unattributed
+
+`unattributed` holds every counted request that is not the planner's and not sent while an attributed controller's
+search runs, and anything counted under a label no plan op has:
+
+- the promise controllers' searches (`PromiseElementVertexController`, `PromiseVertexController`,
+  `PromiseVertexFilterController`), and the reduce (count) steps (`DiscreteElementReduceController`, including its
+  `DerivedVertexSearch` calls);
+- requests sent outside a controller search during the call: resource store reads and writes on `fuse_system` (with
+  `fuse.resources.durable`), saved-results and projection reads, PIT open and close;
+- searches whose traversal step and the step after it have no label;
+- labels that match no `EntityOp` or `RelationOp` of the plan (an op the step list does not show, such as a join or
+  go-to);
+- everything, when the query has no plan of its own: parameterized and composite queries (their per-inner-query
+  profiles are F3.2's `inner[]`).
+
+On the playground's standard Cypher queries (one pattern, typed entities) `unattributed` is expected to be 0; the e2e
+check prints it per query rather than asserting it, until F3.2.
+
 ## Steps (A5)
 
 1. `ProfileScope`, then `ProfilingClient`, with the off-path test first.

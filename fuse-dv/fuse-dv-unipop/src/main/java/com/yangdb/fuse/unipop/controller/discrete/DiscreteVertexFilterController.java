@@ -19,6 +19,8 @@ package com.yangdb.fuse.unipop.controller.discrete;
  * limitations under the License.
  * #L%
  */
+import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.unipop.controller.common.ProfiledSearch;
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
 import com.yangdb.fuse.model.GlobalConstants;
@@ -83,6 +85,15 @@ public class DiscreteVertexFilterController extends VertexControllerBase {
     //region VertexControllerBase Implementation
     @Override
     protected Iterator<Edge> search(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels) {
+        // F3: a profiled call counts this search under its plan step (the entity the filter is on)
+        ProfileScope scope = ProfileScope.current();
+        if (scope != null) {
+            return ProfiledSearch.search(scope, searchVertexQuery.getStepDescriptor(), () -> filter(searchVertexQuery));
+        }
+        return filter(searchVertexQuery);
+    }
+
+    private Iterator<Edge> filter(SearchVertexQuery searchVertexQuery) {
         if (searchVertexQuery.getVertices().size() == 0){
             throw new UnsupportedOperationException("SearchVertexQuery must receive a non-empty list of vertices getTo start with");
         }

@@ -20,6 +20,8 @@ package com.yangdb.fuse.unipop.controller.discrete;
  * #L%
  */
 
+import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.unipop.controller.common.ProfiledSearch;
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
 import com.yangdb.fuse.model.GlobalConstants;
@@ -90,6 +92,15 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
     //region SearchController Implementation
     @Override
     public <E extends Element> Iterator<E> search(SearchQuery<E> searchQuery) {
+        // F3: a profiled call counts this search under its plan step
+        ProfileScope scope = ProfileScope.current();
+        if (scope != null) {
+            return ProfiledSearch.search(scope, searchQuery.getStepDescriptor(), () -> searchElements(searchQuery));
+        }
+        return searchElements(searchQuery);
+    }
+
+    private <E extends Element> Iterator<E> searchElements(SearchQuery<E> searchQuery) {
         List<HasContainer> constraintHasContainers = Stream.ofAll(searchQuery.getPredicates().getPredicates())
                 .filter(hasContainer -> hasContainer.getKey().toLowerCase().equals(GlobalConstants.HasKeys.CONSTRAINT))
                 .toJavaList();
