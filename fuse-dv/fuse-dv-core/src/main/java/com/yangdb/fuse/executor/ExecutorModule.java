@@ -39,6 +39,8 @@ import com.yangdb.fuse.dispatcher.modules.ModuleBase;
 import com.yangdb.fuse.dispatcher.resource.store.LoggingResourceStore;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStoreFactory;
+import com.yangdb.fuse.executor.ontology.schema.load.LoadProfileRecovery;
+import com.yangdb.fuse.executor.ontology.schema.load.LoadSettings;
 import com.yangdb.fuse.executor.opensearch.ClientProvider;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
 import com.yangdb.fuse.executor.opensearch.ProfilingClient;
@@ -93,6 +95,7 @@ public class ExecutorModule extends ModuleBase {
         bindCursorFactory(env, conf, binder);
         bindElasticClient(env, conf, binder);
         bindRawSchema(env, conf, binder);
+        bindLoadSettings(conf, binder);
         bindSchemaProviderFactory(env, conf, binder);
         bindUniGraphProvider(env, conf, binder);
 
@@ -213,6 +216,12 @@ public class ExecutorModule extends ModuleBase {
                 }
             }
         });
+    }
+
+    /** F10a: bulk size, retries and the load profile (load.* keys); recovers indices an interrupted load left in the profile */
+    protected void bindLoadSettings(Config conf, Binder binder) {
+        binder.bind(LoadSettings.class).toInstance(LoadSettings.fromConfig(conf));
+        binder.bind(LoadProfileRecovery.class).asEagerSingleton();
     }
 
     protected void bindCursorFactory(Env env, Config conf, Binder binder) {

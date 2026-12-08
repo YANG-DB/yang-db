@@ -28,13 +28,14 @@ a date is routed to the index named exactly after its formatted value (1950 → 
 then falls back to the first index in text order (`_1000`). Queries use the same exact-name rule. The Dragons config
 and IndexProvider.md describe range buckets that nothing implements. The pattern `YYYY` is week-year (should be `yyyy`).
 
-### L5 — A large CSV load fails as a whole: the loader sends the entire file as one bulk request · open
+### L5 — A large CSV load fails as a whole: the loader sends the entire file as one bulk request · **fixed** (F10a, PR #317)
 `LoadUtils.load` puts every row of the posted file into one `BulkRequestBuilder`. OpenSearch rejects a bulk that big
 (`rejected_execution_exception ... coordinating operation`, indexing pressure: by default 10% of the heap), and the
 whole file fails. Found while loading 10 copies of the tutorial data for the benchmark (`docs/benchmark.md`): Fire,
 115,030 rows (230,060 documents), fails against the quickstart's 512 MB OpenSearch heap. Workaround: post the file in
 pieces (`docker/e2e/load_tutorial.py` `chunk_rows`, which `docker/bench/bench.py` uses: 20,000 rows). Fix: submit the
 bulk in batches (by count or bytes) inside the loader.
+**Fixed** by F10a: the CSV loader and the graph loader send chunks of at most `load.bulk.maxRows` rows / `load.bulk.maxMb` MB (defaults 10,000 / 5 MB, not measured), retry 429 and `rejected_execution_exception` with backoff, and report a chunk that still fails without losing the chunks already loaded. CI loaded the 10x tutorial data (221,510 rows) with 0 problems. `IndexProjectionCursor` still uses the single-bulk path (follow-up).
 
 ### L6 — Only the configured assembly's ontology can be initialised, loaded or queried · **fixed** (F21.1, for 0.12.0)
 An ontology registered at runtime (`POST /fuse/catalog/ontology`) is stored and listed, but the engine can't use it.
