@@ -85,7 +85,7 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `indices:monitor/settings/get`, `indices:admin/mappings/get`, `indices:admin/refresh*` and, only when
   `load.profile.forceMerge = true`, `indices:admin/forcemerge`. The bulk-load profile (since 0.15) sets
   `index.refresh_interval: -1` (and replicas 0 when above 0) on those indices for the length of the load, keeps the
-  old values in the index mapping's `_meta.yangdb_load_profile`, and puts them back when the load ends or, after a
+  old values in one document per index in the `.yangdb_load_profile` index (the role needs `indices_all` on it, like `.idgenerator`), and puts them back when the load ends or, after a
   crash, when the engine next starts. Set `load.profile.enabled = false` if the role may not change settings: the load
   then runs, slower, with the domain's own refresh interval.
 

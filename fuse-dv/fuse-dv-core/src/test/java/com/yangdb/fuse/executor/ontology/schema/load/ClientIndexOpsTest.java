@@ -5,22 +5,22 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
-import org.opensearch.action.admin.indices.mapping.get.GetMappingsResponse;
-import org.opensearch.action.admin.indices.mapping.put.PutMappingRequest;
 import org.opensearch.action.admin.indices.refresh.RefreshRequest;
 import org.opensearch.action.admin.indices.forcemerge.ForceMergeRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsResponse;
 import org.opensearch.action.admin.indices.settings.put.UpdateSettingsRequest;
+import org.opensearch.action.delete.DeleteRequest;
+import org.opensearch.action.get.GetResponse;
+import org.opensearch.action.index.IndexRequest;
 import org.opensearch.action.support.PlainActionFuture;
-import org.opensearch.cluster.metadata.MappingMetadata;
+import org.opensearch.core.common.bytes.BytesArray;
+import org.opensearch.index.get.GetResult;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.transport.client.Client;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 
 /** the requests {@link ClientIndexOps} makes, checked against a mocked client */
@@ -49,14 +49,11 @@ public class ClientIndexOpsTest {
                 .thenReturn(done(new GetSettingsResponse(Collections.singletonMap("idx", builder.build()), Collections.emptyMap())));
     }
 
-    private void meta(Map<String, Object> meta) {
-        Map<String, Object> source = new HashMap<>();
-        Map<String, Object> mapping = new HashMap<>();
-        if (meta != null)
-            mapping.put("_meta", meta);
-        source.put("_doc", mapping);
-        Mockito.when(client.admin().indices().getMappings(Mockito.any()))
-                .thenReturn(done(new GetMappingsResponse(Collections.singletonMap("idx", new MappingMetadata("_doc", source)))));
+    /** the marker document of "idx", or none */
+    private void markerDoc(String json) {
+        GetResult result = new GetResult(ClientIndexOps.MARKER_INDEX, "idx", json == null ? -2 : 0, json == null ? 0 : 1, json == null ? -1 : 1, json != null,
+                json == null ? null : new BytesArray(json), null, null);
+        Mockito.when(client.get(Mockito.any())).thenReturn(done(new GetResponse(result)));
     }
 
     @Test
@@ -81,9 +78,8 @@ public class ClientIndexOpsTest {
 
     @Test
     public void testApplyTurnsRefreshOffReplicasToZeroAndLeavesAMarker() {
-        meta(null);
         Mockito.when(client.admin().indices().updateSettings(Mockito.any())).thenReturn(done(null));
-        Mockito.when(client.admin().indices().putMapping(Mockito.any())).thenReturn(done(null));
+        Mockito.when(client.index(Mockito.any())).thenReturn(done(null));
         ops.apply("idx", new LoadProfile.Original("5s", 2));
 
         ArgumentCaptor<UpdateSettingsRequest> settings = ArgumentCaptor.forClass(UpdateSettingsRequest.class);
@@ -91,17 +87,17 @@ public class ClientIndexOpsTest {
         Assert.assertEquals("-1", settings.getValue().settings().get("index.refresh_interval"));
         Assert.assertEquals("0", settings.getValue().settings().get("index.number_of_replicas"));
 
-        ArgumentCaptor<PutMappingRequest> mapping = ArgumentCaptor.forClass(PutMappingRequest.class);
-        Mockito.verify(client.admin().indices()).putMapping(mapping.capture());
-        Assert.assertTrue(mapping.getValue().source(), mapping.getValue().source().contains(ClientIndexOps.MARKER));
-        Assert.assertTrue(mapping.getValue().source().contains("5s"));
+        ArgumentCaptor<IndexRequest> marker = ArgumentCaptor.forClass(IndexRequest.class);
+        Mockito.verify(client).index(marker.capture());
+        Assert.assertEquals(ClientIndexOps.MARKER_INDEX, marker.getValue().index());
+        Assert.assertEquals("idx", marker.getValue().id());
+        Assert.assertTrue(marker.getValue().source().utf8ToString().contains("5s"));
     }
 
     @Test
     public void testApplyLeavesReplicasAloneWhenThereAreNone() {
-        meta(null);
         Mockito.when(client.admin().indices().updateSettings(Mockito.any())).thenReturn(done(null));
-        Mockito.when(client.admin().indices().putMapping(Mockito.any())).thenReturn(done(null));
+        Mockito.when(client.index(Mockito.any())).thenReturn(done(null));
         ops.apply("idx", new LoadProfile.Original(null, 0));
         ArgumentCaptor<UpdateSettingsRequest> settings = ArgumentCaptor.forClass(UpdateSettingsRequest.class);
         Mockito.verify(client.admin().indices()).updateSettings(settings.capture());
@@ -109,57 +105,43 @@ public class ClientIndexOpsTest {
     }
 
     @Test
-    public void testMarkerIsReadFromTheMappingMeta() {
-        Map<String, Object> marker = new HashMap<>();
-        marker.put("refresh_interval", "9s");
-        marker.put("replicas", 3);
-        meta(Collections.singletonMap(ClientIndexOps.MARKER, marker));
+    public void testMarkerIsReadFromItsDocument() {
+        markerDoc("{\"refresh_interval\":\"9s\",\"replicas\":3}");
         LoadProfile.Original original = ops.marker("idx").get();
         Assert.assertEquals("9s", original.refreshInterval);
         Assert.assertEquals(3, original.replicas);
     }
 
     @Test
-    public void testASwitchedOffMarkerIsNoMarker() {
-        meta(Collections.singletonMap(ClientIndexOps.MARKER, Collections.singletonMap("active", false)));
+    public void testNoMarkerWhenThereIsNoDocumentOrNoMarkerIndex() {
+        markerDoc(null);
+        Assert.assertEquals(Optional.empty(), ops.marker("idx"));
+        Mockito.when(client.get(Mockito.any())).thenThrow(new IndexNotFoundException(ClientIndexOps.MARKER_INDEX));
         Assert.assertEquals(Optional.empty(), ops.marker("idx"));
     }
 
     @Test
-    public void testNoMarkerWhenTheMappingHasNone() {
-        meta(null);
-        Assert.assertEquals(Optional.empty(), ops.marker("idx"));
-        meta(Collections.singletonMap("other", "x"));
-        Assert.assertEquals(Optional.empty(), ops.marker("idx"));
-    }
-
-    @Test
-    public void testRestoreWritesTheOriginalsBackAndKeepsOtherMeta() {
-        Map<String, Object> meta = new HashMap<>();
-        meta.put(ClientIndexOps.MARKER, Collections.singletonMap("replicas", 1));
-        meta.put("owner", "someone");
-        meta(meta);
+    public void testRestoreWritesTheOriginalsBackAndDeletesTheMarker() {
         Mockito.when(client.admin().indices().updateSettings(Mockito.any())).thenReturn(done(null));
-        Mockito.when(client.admin().indices().putMapping(Mockito.any())).thenReturn(done(null));
+        Mockito.when(client.delete(Mockito.any())).thenReturn(done(null));
         ops.restore("idx", new LoadProfile.Original(null, 1));
 
         ArgumentCaptor<UpdateSettingsRequest> settings = ArgumentCaptor.forClass(UpdateSettingsRequest.class);
         Mockito.verify(client.admin().indices()).updateSettings(settings.capture());
-        Assert.assertNull("an unset refresh interval goes back to the default", settings.getValue().settings().get("index.refresh_interval"));
-        Assert.assertTrue(settings.getValue().settings().keySet().contains("index.refresh_interval"));
+        Assert.assertNull(settings.getValue().settings().get("index.refresh_interval"));
+        Assert.assertTrue("an unset interval is sent as null, which resets it", settings.getValue().settings().keySet().contains("index.refresh_interval"));
         Assert.assertEquals("1", settings.getValue().settings().get("index.number_of_replicas"));
 
-        ArgumentCaptor<PutMappingRequest> mapping = ArgumentCaptor.forClass(PutMappingRequest.class);
-        Mockito.verify(client.admin().indices()).putMapping(mapping.capture());
-        Assert.assertTrue("the marker is switched off, not removed", mapping.getValue().source().contains("\"active\":false"));
-        Assert.assertTrue(mapping.getValue().source().contains("someone"));
+        ArgumentCaptor<DeleteRequest> delete = ArgumentCaptor.forClass(DeleteRequest.class);
+        Mockito.verify(client).delete(delete.capture());
+        Assert.assertEquals(ClientIndexOps.MARKER_INDEX, delete.getValue().index());
+        Assert.assertEquals("idx", delete.getValue().id());
     }
 
     @Test
     public void testRestoreWritesAnExplicitRefreshIntervalBack() {
-        meta(null);
         Mockito.when(client.admin().indices().updateSettings(Mockito.any())).thenReturn(done(null));
-        Mockito.when(client.admin().indices().putMapping(Mockito.any())).thenReturn(done(null));
+        Mockito.when(client.delete(Mockito.any())).thenThrow(new IndexNotFoundException(ClientIndexOps.MARKER_INDEX));
         ops.restore("idx", new LoadProfile.Original("30s", 2));
         ArgumentCaptor<UpdateSettingsRequest> settings = ArgumentCaptor.forClass(UpdateSettingsRequest.class);
         Mockito.verify(client.admin().indices()).updateSettings(settings.capture());

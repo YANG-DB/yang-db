@@ -7,7 +7,7 @@ loads the scaled data, and prints one result line:
 
     LOAD_PROFILE label=<label> copies=10 rows=<n> seconds=<s> segments=<n> max_heap_mb=<n> problems=<n>
 
-problems=0 means every file loaded with no failed row (so no rejected bulk) and the stored counts match. It also checks the profile left the settings restored (refresh_interval unset, replicas as before, no marker in _meta).
+problems=0 means every file loaded with no failed row (so no rejected bulk) and the stored counts match. It also checks the profile left the settings restored (refresh_interval unset, replicas as before, no marker document).
 CI runs it twice, with the profile on and off (.github/workflows/ci.yml), and quotes both lines in the step summary.
 
     python3 docker/bench/load_profile.py --label on --copies 10 --out load-on.json
@@ -50,16 +50,18 @@ def segments(os_url):
 
 
 def settings_left_behind(os_url):
-    """Indices still in the profile after the load: refresh off, or the marker left in _meta."""
+    """Indices still in the profile after the load: refresh off, or a marker document left in .yangdb_load_profile."""
     left = []
     for name, body in load_tutorial.http("GET", f"{os_url}/{DRAGONS_INDICES}/_settings").items():
         idx = body["settings"]["index"]
         if idx.get("refresh_interval") == "-1":
             left.append(f"{name}: refresh_interval=-1")
-    for name, body in load_tutorial.http("GET", f"{os_url}/{DRAGONS_INDICES}/_mapping").items():
-        marker = (body["mappings"].get("_meta") or {}).get("yangdb_load_profile")
-        if marker and marker.get("active") is not False:
-            left.append(f"{name}: marker still in _meta")
+    try:
+        marks = load_tutorial.http("GET", f"{os_url}/.yangdb_load_profile/_search?size=100")["hits"]["hits"]
+    except urllib.error.HTTPError:  # no marker index: nothing was ever in the profile
+        marks = []
+    for hit in marks:
+        left.append(f"{hit['_id']}: marker document still in .yangdb_load_profile")
     return left
 
 
