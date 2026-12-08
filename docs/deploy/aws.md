@@ -50,7 +50,7 @@ Answer three questions before you start:
 
 1. **Which OpenSearch version?** Pick the engine release for that major version (the
    [compatibility page](https://yang-db.github.io/yang-db/releases.html) lists them):
-   - OpenSearch 3.x: 0.14.0, built against 3.10.1.
+   - OpenSearch 3.x: 0.15.0, built against 3.10.1.
    - OpenSearch 2.x: 0.10.1, built against 2.19.
    - OpenSearch 1.3: 0.8.0.
 
@@ -72,7 +72,7 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
 - **read** on your indices: search, get, scroll, point in time, mappings;
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
-- since 0.16 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
+- since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
   the query's chosen plan is saved with it), for every query, not only `_stored` ones, and the index mapping is
   versioned (`_meta.fuse_system_mapping_version`, now 2). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
@@ -149,7 +149,7 @@ aws ecr create-repository --repository-name yangdb
 aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
 
 docker build -f docs/deploy/aws/Dockerfile \
-  --build-arg BASE=ghcr.io/yang-db/yang.db:0.14.0 \
+  --build-arg BASE=ghcr.io/yang-db/yang.db:0.15.0 \
   -t <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1 yangdb-image
 docker push <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1
 ```
