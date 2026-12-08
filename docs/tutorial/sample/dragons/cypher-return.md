@@ -5,6 +5,8 @@ query returned the whole matched pattern with every property of every element, w
 
 **Moving from 0.13 or earlier:** use `RETURN *` to keep the output you have today. It is unchanged.
 
+Which Cypher features work and which are refused: [Cypher compatibility](../../../cypher-compatibility.html).
+
 Every query on this page is run against the Dragons tutorial data by the end-to-end check
 (`cypher_return_page_check` in `docker/e2e/doc_queries.py`), which also fails if a query is added to the page and not
 to the check. Run them from the playground (`http://localhost:8888/dragons/swagger`, `GET /query/cypher/run`) or with

@@ -91,6 +91,8 @@ jobs:
       - name: Cypher coverage rows link to real tests
         run: |
           python3 .github/scripts/cypher_coverage.py --check
+          python3 .github/scripts/cypher_compat_page.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
           python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
 
