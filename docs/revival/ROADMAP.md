@@ -474,6 +474,14 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 **Week of 2026-12-07:** ship 0.15.0 (`shortestPath()` only from F2; translate-only TCK numbers), then start 0.16.0
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
+## Release 0.15.0 (prep done 2026-12-08; branch `release/0.15.x`, not yet tagged)
+- [x] Branch `release/0.15.x` from main at 35b84fba5; poms at `0.15.0`; notes in
+      [docs/releases/v0.15.0.md](../releases/v0.15.0.md). Headline: F2.1 `shortestPath()`, F3.1 `?profile=true`, F35.1
+      queries, plans and cursors in `fuse_system` (mapping version 2), F10a / 7.16 chunked loads and the bulk-load
+      profile (no measurable benefit at scale 10 on one node), F36 compatibility page and translate-only TCK runner,
+      F15 metrics, Q18, Q19. Known issue: Q39 (refusals answer 500, not 400).
+- [ ] Tag, Release workflow, then the post-release PR to main (next SNAPSHOT, site and docs point at 0.15.0).
+
 ## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
 - [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);
       the Release workflow attaches the distribution and publishes `ghcr.io/yang-db/yang.db:0.14.0` and `latest`.

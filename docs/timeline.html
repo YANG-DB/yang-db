@@ -490,12 +490,18 @@ var PLANNED = [
    {c:"platform", id:"F35", t:"Queries and cursors that survive a restart", d:"Queries, cursors and result pages saved in OpenSearch: a restart loses nothing, and any engine task can serve any page, so several tasks need no sticky sessions.",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]}
   ]},
- {v:"0.15.0", title:"Paths", line:3, closed:true,
+ {v:"0.15.0", title:"Paths", line:3, os:"OpenSearch 3.10.1", java:"Java 21", img:"ghcr.io/yang-db/yang.db:0.15.0",
   f:[
-   {c:"query", id:"F2.1", t:"shortestPath()", d:"One shortest path between two nodes, up to an engine maximum. Moves to 0.15.1 if not merged by December 11 noon.",
-    l:[["Roadmap", RP]]},
+   {c:"query", id:"F2.1", t:"shortestPath()", d:"One shortest path between two anchored nodes, up to an engine maximum (query.shortestPath.maxHops, default 4).",
+    l:[["Release notes", NOTES("0.15.0","release/0.15.x")+"#new-shortestpath-in-cypher"]]},
    {c:"tooling", id:"F3", t:"Per-query profiling", d:"?profile=true returns, per step, the searches, hits, time and the planner's estimate.",
-    l:[["Roadmap", RP]]}
+    l:[["Release notes", NOTES("0.15.0","release/0.15.x")+"#new-query-profiling-with-profiletrue"],["Reference", G+"docs/info/profile.md"]]},
+   {c:"platform", id:"F35.1", t:"Queries, plans and cursors saved in fuse_system", d:"Every query with its plan and every cursor is saved; continuing a cursor after a restart follows in F35.3.",
+    l:[["Release notes", NOTES("0.15.0","release/0.15.x")+"#new-queries-plans-and-cursors-are-saved-in-fuse_system"]]},
+   {c:"data", id:"F10a", t:"Chunked loads and a bulk-load profile", d:"Large files sent in chunks with retry; refresh and replicas off during a load and restored. No measurable benefit at scale 10 on one node.",
+    l:[["Release notes", NOTES("0.15.0","release/0.15.x")+"#new-large-loads-in-chunks-and-a-bulk-load-profile"]]},
+   {c:"tooling", id:"F36", t:"Cypher compatibility page and TCK runner", d:"Every tracked openCypher feature with its status and a linked test; the openCypher TCK runs in CI, translate-only.",
+    l:[["Release notes", NOTES("0.15.0","release/0.15.x")+"#new-cypher-compatibility-page-and-tck-runner"],["Compatibility page","cypher-compatibility.html"]]}
   ]},
  {v:"0.14.0", date:"2026-12-04", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
   title:"Search everywhere, leaner results",
