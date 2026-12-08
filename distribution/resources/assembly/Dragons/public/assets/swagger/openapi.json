@@ -1008,6 +1008,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -1020,6 +1030,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       },
@@ -1066,6 +1079,16 @@
                 "LogicalGraphCursorRequest"
               ]
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "requestBody": {
@@ -1088,6 +1111,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }
@@ -1354,6 +1380,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -1366,6 +1402,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       },
@@ -1412,6 +1451,16 @@
                 "LogicalGraphCursorRequest"
               ]
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "requestBody": {
@@ -1434,6 +1483,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }
@@ -1517,6 +1569,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -1529,6 +1591,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       },
@@ -1575,6 +1640,16 @@
                 "LogicalGraphCursorRequest"
               ]
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "requestBody": {
@@ -1597,6 +1672,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }
@@ -1735,6 +1813,16 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "requestBody": {
@@ -1763,6 +1851,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }
@@ -2988,6 +3079,16 @@
                 "LogicalGraphCursorRequest"
               ]
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -3003,6 +3104,9 @@
           },
           "404": {
             "description": "Unknown language"
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       },
@@ -3067,6 +3171,16 @@
                 "LogicalGraphCursorRequest"
               ]
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -3082,6 +3196,9 @@
           },
           "404": {
             "description": "Unknown language"
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }
@@ -3129,6 +3246,16 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, the response carries a top-level `profile` field (schema `QueryProfile`): per plan step, the OpenSearch requests sent, hits, time, and the planner's estimate against the actual count (F3). Default `false`; the rows are the same either way. Any other value than `true` or `false` is a 400.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -3137,6 +3264,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "400": {
+            "description": "`profile` is not `true` or `false`"
           }
         }
       }
@@ -7396,6 +7526,222 @@
             }
           }
         ]
+      },
+      "QueryProfile": {
+        "title": "YANG-DB query profile",
+        "description": "The `profile` field of the response when `profile=true` (F3). Same schema as docs/spec/profile.schema.json.",
+        "type": "object",
+        "required": [
+          "version",
+          "call",
+          "queryId",
+          "executeMs",
+          "steps",
+          "unattributed",
+          "totals"
+        ],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "call": {
+            "enum": [
+              "run",
+              "page"
+            ]
+          },
+          "queryId": {
+            "type": "string"
+          },
+          "cursorId": {
+            "type": "string"
+          },
+          "pageId": {
+            "type": "string"
+          },
+          "translateMs": {
+            "$ref": "#/components/schemas/QueryProfile_ms"
+          },
+          "rewriteMs": {
+            "$ref": "#/components/schemas/QueryProfile_ms"
+          },
+          "planMs": {
+            "$ref": "#/components/schemas/QueryProfile_ms"
+          },
+          "executeMs": {
+            "$ref": "#/components/schemas/QueryProfile_ms"
+          },
+          "rowsMs": {
+            "$ref": "#/components/schemas/QueryProfile_ms"
+          },
+          "planner": {
+            "type": "object",
+            "required": [
+              "requests",
+              "ms"
+            ],
+            "properties": {
+              "requests": {
+                "$ref": "#/components/schemas/QueryProfile_requests"
+              },
+              "ms": {
+                "$ref": "#/components/schemas/QueryProfile_ms"
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueryProfile_step"
+            }
+          },
+          "unattributed": {
+            "type": "object",
+            "required": [
+              "requests",
+              "ms"
+            ],
+            "properties": {
+              "requests": {
+                "$ref": "#/components/schemas/QueryProfile_requests"
+              },
+              "ms": {
+                "$ref": "#/components/schemas/QueryProfile_ms"
+              }
+            }
+          },
+          "totals": {
+            "type": "object",
+            "required": [
+              "requests",
+              "hits",
+              "ms",
+              "opensearchMs"
+            ],
+            "properties": {
+              "requests": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "hits": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ms": {
+                "$ref": "#/components/schemas/QueryProfile_ms"
+              },
+              "opensearchMs": {
+                "$ref": "#/components/schemas/QueryProfile_ms"
+              }
+            }
+          },
+          "inner": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueryProfile"
+            }
+          }
+        }
+      },
+      "QueryProfile_ms": {
+        "type": "number",
+        "minimum": 0
+      },
+      "QueryProfile_requests": {
+        "type": "object",
+        "propertyNames": {
+          "enum": [
+            "search",
+            "scroll",
+            "clearScroll",
+            "msearch",
+            "count",
+            "pit"
+          ]
+        },
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "QueryProfile_step": {
+        "type": "object",
+        "required": [
+          "step",
+          "asg",
+          "planOp",
+          "requests",
+          "hits",
+          "totalHits",
+          "ms",
+          "opensearchMs",
+          "estimate",
+          "actual",
+          "ratio"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "asg": {
+            "type": "object",
+            "required": [
+              "eNum",
+              "kind"
+            ],
+            "properties": {
+              "eNum": {
+                "type": "integer"
+              },
+              "tag": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          "planOp": {
+            "type": "string"
+          },
+          "requests": {
+            "$ref": "#/components/schemas/QueryProfile_requests"
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalHits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ms": {
+            "$ref": "#/components/schemas/QueryProfile_ms"
+          },
+          "opensearchMs": {
+            "$ref": "#/components/schemas/QueryProfile_ms"
+          },
+          "estimate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "actual": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
       }
     },
     "examples": {

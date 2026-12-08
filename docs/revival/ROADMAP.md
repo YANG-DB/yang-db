@@ -563,6 +563,11 @@ ideas below should give it up.
         tests with a counting test double (Cypher, SPARQL, the generic route, V1, `nextPageData`), an IT on an
         embedded node (per-step hits and actuals, totals equal what was sent, same rows), and an e2e check (rows
         equal, schema, sums, `/_stats` shard ops at least the search requests).
+  - [x] F3.1b **Docs** *(C5)*: the reference page [docs/info/profile.md](../info/profile.md) (fields, what is
+        `unattributed` today, a real example from the CI e2e run), the OpenAPI `profile` parameter, 400 and
+        `QueryProfile` schema on every run route and `nextPageData`, a Dragons playground example (QPR), the
+        benchmark page's "where a query spends its requests". The e2e `profile_check` already covered the documented
+        query. No full profile JSON was recorded (the e2e prints a summary; Docker was down locally).
   - [ ] F3.2 **The deferred parts** *(small)*: attribute the promise controllers' searches
         (`PromiseElementVertexController`, `PromiseVertexController`, `PromiseVertexFilterController`), the derived-vertex
         searches made outside `DiscreteElementVertexController` and the reduce (count) steps, and add `inner[]` with one

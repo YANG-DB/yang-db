@@ -57,6 +57,9 @@ The API supports creating queries in the following languages:
 * GraphQL language (the extensions/graphql plugin) - `[POST] /fuse/query/graphQL`, `[GET] /fuse/query/graphQL/run`
 * SparQL language - `[POST] /fuse/query/sparql`, `[GET] /fuse/query/sparql/run`
 
+Add `profile=true` to any `/run` route or to `nextPageData` to get a per-step profile of the call (OpenSearch requests,
+hits, time, the planner's estimate against the real count) in a `profile` field: see [Profiling a query](profile.md).
+
 There is no SQL query endpoint. Every registered language also answers on `[POST] /fuse/query/{lang}` and
 `[GET|POST] /fuse/query/{lang}/run`; an unknown `{lang}` returns 404 with the list of available languages.
 
