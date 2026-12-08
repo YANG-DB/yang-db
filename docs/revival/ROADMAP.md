@@ -542,6 +542,8 @@ ideas below should give it up.
             rewrite, which would give every intermediate node the end node's tag. Count and projection cursors are
             refused with `shortestPath`. Checked by translator and driver unit tests and by e2e cases against a BFS
             oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
+            Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
+            page, PROJECT.md limitations; refusals reach `/run` as HTTP 500, not 400 (Q39, open).
       - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
@@ -1048,9 +1050,9 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             reason: F2.2 21, Q6 14, Q35 656, F36.4 572), *bug* (every `error`, plus the 2 error-expecting scenarios
             that were accepted: 40). These numbers are internal: the public site and release notes say only that
             the TCK is measured in CI, translate-only, report-only.
-      - [ ] F36.3 Generate the page `docs/cypher-compatibility.html` from the yml and the TCK result, with the overall
+      - [ ] F36.3 *(in PR, `docs/f36-3-compat-page`)* Generate the page `docs/cypher-compatibility.html` from the yml and the TCK result, with the overall
             percentage and a per-clause table; CI fails if a row's linked test disappears or the TCK numbers drop.
-            Link it from the site, PROJECT.md and the Cypher tutorials. *(small, Sonnet)*
+            Link it from the site, PROJECT.md and the Cypher tutorials. *(small, Sonnet)* In the PR: `.github/scripts/cypher_compat_page.py` generates the page from the yml only (the public page carries no TCK counts, percentages or group figures, by decision; it explains the TCK run and its three buckets in words), CI fails if the committed page is stale or a linked test disappears (`cypher_coverage.py --check`); the "TCK numbers drop" gate stays with F37.
       - [ ] F36.4 Use it to drive the backlog: every `refused` / `wrong` row that users are likely to hit becomes a
             Q-number or an F-item, ordered by TCK scenarios unlocked. Write queries (F6) and paths (F2.1, F2.2) rows flip
             as those land. *(ongoing)*

@@ -5,6 +5,8 @@ query returned the whole matched pattern with every property of every element, w
 
 **Moving from 0.13 or earlier:** use `RETURN *` to keep the output you have today. It is unchanged.
 
+Which Cypher features work and which are refused: [Cypher compatibility](../../../cypher-compatibility.html).
+
 Every query on this page is run against the Dragons tutorial data by the end-to-end check
 (`cypher_return_page_check` in `docker/e2e/doc_queries.py`), which also fails if a query is added to the page and not
 to the check. Run them from the playground (`http://localhost:8888/dragons/swagger`, `GET /query/cypher/run`) or with
@@ -177,6 +179,16 @@ Refused, each with an explicit message:
   ends, not the one shortest path the query returns. Use the paths or csv cursor instead: they return the single
   shortest path (one row, or none when there is no path within n). A count of 1 or 0 for `shortestPath()` may come
   in a later release. The projection cursor is refused too.
+
+What it costs: the engine runs one fixed-length query per length, from 1 hop up to n, one probe per hop count, and stops
+at the first length that returns a row. A path of length k costs k probes, and "no path within n" costs n. Each probe
+is an ordinary fixed-length query, so a longer rung searches more: it follows k hops from the anchored end, and the
+number of walks it can explore grows with the node degree to the power k. That is why the maximum is small (default 4).
+The repo has no measured per-length numbers yet; the benchmark harness and `?profile=true` (F3) are where they will
+come from.
+
+When a query is refused, the message is right but the HTTP status is not yet: the translator's refusals come back from
+`/run` as **500**, not 400 (KNOWN_ISSUES Q39, planned fix). Read the `message`, not the status.
 
 ```cypher
 MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person)) WHERE a.name = 'Braden Heaney' AND b.name = 'Evert Weber' RETURN *
