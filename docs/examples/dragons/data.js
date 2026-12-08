@@ -827,6 +827,14 @@ window.EXAMPLE = {
    "physical": "One fixed-length query per length, each a chain of <code>person</code> and <code>know</code> searches anchored on the filtered end; at most one probe per hop count."
   },
   {
+   "id": "QPR",
+   "group": "Paths",
+   "title": "Where a query spends its requests: ?profile=true",
+   "cypher": "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *",
+   "about": "The same query as a plain run, with <code>profile=true</code> added to the call (0.15 or later): the response gets a <code>profile</code> field with, per plan step, the OpenSearch requests sent, the hits, the time, and the planner's estimate against the real count. In the CI run on this data the three steps (<code>p</code>, <code>o</code>, <code>d</code>) each sent one search and produced 100, 195 and 65 elements; 3 requests in all. This page's Run button does not add the parameter and there is no recorded profile (Docker was not available to record one), so call the engine with <code>profile=true</code> to see it; the fields are in the <a href=\"https://github.com/YANG-DB/yang-db/blob/main/docs/info/profile.md\">profiling reference</a>.",
+   "physical": "One search per step: a <code>person</code> search, an <code>own</code> search and a <code>dragon</code> search."
+  },
+  {
    "id": "QS",
    "group": "Search",
    "case": "S12",
