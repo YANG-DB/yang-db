@@ -363,7 +363,7 @@ From the OpenSearch 3.9 / Lucene 10.5 feature review
 ([OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md](OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md), 2026-12-07). These
 cut resources more than latency, since OpenSearch is 2–15% of a query's time (7.12). Order: 7.15, 7.16, 7.17,
 7.10, 7.20, 7.18, 7.19. Each PR that changes index settings also updates `docs/deploy/aws.md`.
-- [ ] 7.15 **ZSTD stored-field codec**: `index.codec: zstd_no_dict` on entity and relation indices, `zstd` on
+- [x] 7.15 **ZSTD stored-field codec** (S16 PR: `opensearch.index.codec` / `projection_codec`, `bench.py --codec-compare`, e2e settings check): `index.codec: zstd_no_dict` on entity and relation indices, `zstd` on
       saved-results indices, as config (k-NN indices opt out); add a store-size report to `bench.py`. Upstream
       measured −30% disk and +14% write throughput. New indices only. *(small)*
 - [x] 7.16 **Bulk-load profile** (F10a PR: `load.profile.*`, original settings kept in the mapping `_meta` and restored at service start after a crash): refresh off (and replicas 0) during a graph load, restore in `finally`, refresh only
@@ -377,7 +377,7 @@ cut resources more than latency, since OpenSearch is 2–15% of a query's time (
       are byte-for-byte identical. *(medium)*
 - [ ] 7.19 **Sort relation indices by source-vertex id** (`entityA.id`, the traversal key) instead of their own
       id, so the stored fields of a vertex's edges sit together. Same reindex as 7.9; only on evidence. *(medium)*
-- [ ] 7.20 **Shards and replicas from configuration** (`getSettings()` has a todo): the single-node quickstart
+- [x] 7.20 **Shards and replicas from configuration** (S16 PR: `opensearch.index.shards` / `replicas`, quickstart 1 and 0; AWS sizes in `docs/deploy/aws.md`; was: `getSettings()` had a todo): the single-node quickstart
       creates 3 shards and 1 unassignable replica per index. *(small)*
 
 Sequencing: 7.1 first. 7.2 and 7.3 are small and low-risk and can land before Phase 6; 7.4–7.6 are the big wins;

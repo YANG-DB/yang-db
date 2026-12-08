@@ -1,5 +1,6 @@
 package com.yangdb.fuse.executor;
 
+import com.yangdb.fuse.executor.opensearch.IndexSettings;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.typesafe.config.Config;
 import com.yangdb.fuse.dispatcher.ontology.IndexProviderFactory;
@@ -94,6 +95,13 @@ public class TestSuiteIndexProviderSuite implements BaseSuiteMarker {
 
         config = Mockito.mock(Config.class);
         when(config.getString(any())).thenAnswer(invocationOnMock -> "Dragons");
+        // the embedded test node has no ZSTD codec (it is a plugin of the OpenSearch distribution): create indices with
+        // the cluster default codec. The Docker e2e covers zstd_no_dict on the real image.
+        when(config.hasPath("opensearch.index.codec")).thenReturn(true);
+        when(config.getString("opensearch.index.codec")).thenReturn("");
+        when(config.hasPath("opensearch.index.projection_codec")).thenReturn(true);
+        when(config.getString("opensearch.index.projection_codec")).thenReturn("");
+        IndexSettings.configure(config);
 
         GraphElementSchemaProvider nestedSchemaProvider = new GraphElementSchemaProviderJsonFactory(config, nestedProviderIfc, ontologyProvider).get(ontology);
         GraphElementSchemaProvider embeddedSchemaProvider = new GraphElementSchemaProviderJsonFactory(config, embeddedProviderIfc, ontologyProvider).get(ontology);
