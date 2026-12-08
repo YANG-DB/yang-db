@@ -460,11 +460,10 @@ Follow-ups (open):
 ## Release plan (set 2026-12-02)
 Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
-the same plan. Main is `0.15.0-SNAPSHOT`.
+the same plan. Main is `0.16.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.15.0** | Paths | F2.1 (`shortestPath()`; moves to 0.15.1 if not merged by Fri 2026-12-11 noon), F3 (per-query profiling, `?profile=true`), F36.1–F36.2 (Cypher compatibility table; first published numbers are translate-only: accepted / refused / error per feature group, no result-correctness claim), F37.1–F37.2 (test and coverage gate) |
 | **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
 | **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
 | **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
@@ -472,8 +471,21 @@ the same plan. Main is `0.15.0-SNAPSHOT`.
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
-**Week of 2026-12-07:** ship 0.15.0 (`shortestPath()` only from F2; translate-only TCK numbers), then start 0.16.0
+**Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers); now 0.16.0
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
+
+## Release 0.15.0 ✅ (**[v0.15.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.15.0)**, 2026-12-08)
+- [x] Branch `release/0.15.x` from main at 35b84fba5; poms at `0.15.0`; notes in
+      [docs/releases/v0.15.0.md](../releases/v0.15.0.md); the Release workflow attaches the distribution and publishes
+      `ghcr.io/yang-db/yang.db:0.15.0` and `latest`. OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.14 (the
+      `fuse_system` mapping goes to version 2; a locked-down role needs the updated `fgac-role.json`). Headline: F2.1
+      `shortestPath()`, F3.1 `?profile=true`, F35.1 queries, plans and cursors in `fuse_system`, F10a / 7.16 chunked
+      loads and the bulk-load profile (no measurable benefit at scale 10 on one node), F36 compatibility page and
+      translate-only TCK runner, F15 metrics, Q18, Q19. Known issue: Q39 (refusals answer 500, not 400).
+- [x] After the release: main is `0.16.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
+      point at 0.15.0; the release timeline lists 0.15.0 as latest; the release notes are on main.
+- [x] 0.15.0 shipped without PR #318 and #319 (they only touch `docs/benchmark` and the Q40 issue entry, and were
+      merged to main after the branch was cut). Q40 is on main and open.
 
 ## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
 - [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);

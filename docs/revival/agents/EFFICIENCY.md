@@ -46,6 +46,7 @@ medium–large = 5, large = 8, and **+2 for each release** (prep branch, notes, 
 | Nov 23–25 → 0.9.x | OpenSearch 2.19 over REST, bug round 2 | $134 | 6.7 | 18 | $7.4 | 0.37 |
 | Nov 26–28 → 0.10 / 0.11 | speed work, V1 spec, OpenSearch 3.x, site | $137 | 10.5 | 25 | $5.5 | 0.42 |
 | Nov 29–Dec 1 → 0.10.1 / 0.12 / 0.13 | F21, F32, F22, F34.1/.2, Q25, Q33, example pages | $275 | 12.9 | 55 | **$5.0** | 0.23 |
+| Dec 4–8 → 0.14.0 close-out and 0.15.0 | F2.1, F3, F35.1, F10a, F15, F36, F37, Q18, Q19 and the 0.15.0 release | $119.03 (Opus $68.34, Sonnet $50.57, Haiku $0.12; subagents $90.58) | not measured | not counted | not computed | not measured |
 | **All** (15 days, 118 PRs) | | **$913** | **45** | 131 | **$6.7** | 0.32 |
 
 - **Use $5–6 per unit** for work on code the project already knows, and **$10 per unit** for new subsystems
