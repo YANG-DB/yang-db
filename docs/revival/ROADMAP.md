@@ -475,6 +475,8 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
 ## Release 0.15.0 ✅ (**[v0.15.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.15.0)**, 2026-12-08)
+- [x] Published-image e2e: workflow `published-image-e2e.yml` runs the Docker e2e suite against `ghcr.io/yang-db/yang.db:<tag>`
+      (run it after every release; first run on 0.15.0).
 - [x] Branch `release/0.15.x` from main at 35b84fba5; poms at `0.15.0`; notes in
       [docs/releases/v0.15.0.md](../releases/v0.15.0.md); the Release workflow attaches the distribution and publishes
       `ghcr.io/yang-db/yang.db:0.15.0` and `latest`. OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.14 (the
