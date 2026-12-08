@@ -1,6 +1,7 @@
 package com.yangdb.fuse.dispatcher.resource.store;
 
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.query.Query;
@@ -70,6 +71,27 @@ public class ResourceStoreFactoryTest {
         factory.addQueryResource(queryResource("s1", StorageType._stored));
         Assert.assertFalse(persistent.getQueryResource("v1").isPresent());
         Assert.assertTrue(factory.getQueryResource("v1").isPresent());
+    }
+
+    @Test
+    public void testPageIsKeptWithItsCursorAndReadBack() {
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        factory.addCursorResource("q1", new CursorResource("c1", null, null, null));
+        Assert.assertTrue(factory.addPageResource("q1", "c1", new PageResource<>("1", 5).withActualSize(3).available()));
+        Assert.assertEquals(3, factory.getPageResource("q1", "c1", "1").get().getActualSize());
+        Assert.assertFalse(factory.getPageResource("q1", "c1", "2").isPresent());
+    }
+
+    @Test
+    public void testPageDeleteRemovesIt() {
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        factory.addCursorResource("q1", new CursorResource("c1", null, null, null));
+        factory.addPageResource("q1", "c1", new PageResource<>("1", 5).available());
+        Assert.assertTrue(factory.deletePageResource("q1", "c1", "1"));
+        Assert.assertFalse(factory.getPageResource("q1", "c1", "1").isPresent());
+        //the in-memory store answers true for any page of a query it holds, deleted or not
+        Assert.assertTrue(factory.deletePageResource("q1", "c1", "1"));
+        Assert.assertFalse(factory.deletePageResource("nope", "c1", "1"));
     }
 
     @Test
