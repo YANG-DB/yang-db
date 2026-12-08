@@ -262,6 +262,46 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   relationship, Q19) can be refused by `plan` while `/run` accepts it.
 - **Plan:** give `plan` the same order as `validateAndRewriteQuery`, with a test that plans a query `/run` accepts.
 
+### Q41 — Cypher with an untyped relationship (`-[r]->`, `()-[r]->()`) fails validation instead of running · **open**
+- **Found by** the TCK translate-only run (F36.4, 2026-12-08): 23 read-only scenarios (`clauses/match` 11,
+  `clauses/match-where` 6, `clauses/return` 3, graph, list and a use case 1 each) end in `error` with "Ontology
+  Relation for value[*]", for plain patterns such as `MATCH (a)-[r]->(b) RETURN a, r, b`.
+- **Verify first:** the run uses a generated schema-only TCK ontology; the TCK's relationships have types, so the
+  untyped form may fail only there (no relation to fan out over). Check the same pattern against Dragons on `/run`
+  (Q19 fixed the V1 route; the Cypher route is not covered by that test). If Dragons accepts it, close Q41 as a
+  runner artifact and say so in `F36_TCK.md`; if not, this is the most-hit bug of the run, since `MATCH ()-[r]->()`
+  is among the first patterns a user writes.
+- **Plan:** a Cypher translator test with an untyped relationship on Dragons; then fix or close.
+
+### Q42 — Valid Cypher the parser rejects: `exists { … }` subqueries and `CALL … YIELD *` · **open**
+- **Found by** the TCK run: 9 `expressions/existentialSubqueries` scenarios and 1 `clauses/call` scenario end in a
+  parser error ("Invalid input '('") on valid openCypher 9. The bundled parser version predates them.
+- **Plan:** decide per form: upgrade the parser, or refuse with an "unsupported" message (an `error` is the wrong
+  class for valid Cypher). `exists { … }` itself is a feature, see F42.
+
+### Q43 — Valid Cypher that crashes the translator or planner instead of running or being refused · **open**
+- **Found by** the TCK run, 5 read-only scenarios that expect no error: `WHERE r.name = $param` on a relationship
+  (`MatchWhere1` [9]; a null literal in the translator); a comparison across two unconnected patterns
+  (`MATCH (a:A), (b:B) WHERE a.id = b.id`, `MatchWhere3` [2]; "UnionPlanSearcher - No valid plan was found"); a
+  validator `Property type mismatch` on a relationship property (`Match2` [5], `MatchWhere1` [8]); and a stack of
+  labels (`Match3` [7], "Ontology doesn't Allow such Relation"). Check the last three against the TCK ontology first,
+  as in Q41.
+- **Also seen, not counted:** three scenarios that expect an error crash with a Java message instead of a refusal
+  (`$param` as a node or relationship property map, `Match1` [6] and `Match2` [8], a `ClassCastException`; an
+  aggregate in `WHERE`, `MatchWhere1` [15], a null `ConstraintOp`). They are rejected, so the run counts them as
+  right, but the message is not one a user can act on.
+- **Plan:** a translator test per case; each ends as a result or an "unsupported" refusal, never a Java message. Same
+  class as Q39 (refusals as HTTP 500).
+
+### Q44 — Queries that should be errors are accepted: an undefined variable and `MATCH () RETURN *` · **open**
+- **Found by** the TCK run, the 2 error-expecting scenarios that were accepted: `Comparison1` [17]
+  (`WHERE s.name = undefinedVariable AND s.age = 10`) and `Return7` [2] (`MATCH () RETURN *`, where `*` has no
+  variable in scope).
+- **Why it matters:** the first one is a typo that must fail; if the translator drops the unknown comparison, the
+  query returns rows for the other condition only, a silent wrong answer (same family as Q33 / Q35).
+- **Plan:** check what the translated query does with the undefined variable; refuse it with a message naming the
+  variable. Test for both.
+
 ### Q38 — Cypher ignores a relationship's `*` length and `shortestPath()` / `allShortestPaths()` · **fixed** (for 0.15.0, PR #307)
 - **Found by** the F2.1 design note (2026-12-07). `[*1..3]`, `[*]`, `[*2]`, `shortestPath(...)` and `allShortestPaths(...)`
   all ran silently as **one hop**, with no error (the Q34 class).
