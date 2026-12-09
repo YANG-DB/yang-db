@@ -1083,13 +1083,23 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             - Tests: `PersistentResourceStoreIT` (restart: new stores over the same node; lease; delete; expiry;
               a cursor saved before F35.3a), `CursorDriverBaseTest`, `PageDriverBaseSavedPagesTest`,
               `ResourceStoreFactoryTest`, `StandardPageControllerInterruptedTest`.
-            - Not done: a new cursor on a restored query (Q46); documents written before F35.3a have no `expiresAt`
-              and are never cleaned up.
+            - Not done: a new cursor on a restored query (refused with 409 in F35.4, Q46; replay is F35.3b);
+              documents written before F35.3a have no `expiresAt` (handled in F35.4).
       - [ ] F35.3b A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.
-      - [ ] F35.4 The AWS blueprint without sticky sessions; AWS guide and docs *(small)*
+      - [x] F35.4 Expired queries, cursors and pages are deleted by a background sweep *(small)*. Done on
+            `feat/f35-4-expiry-cleanup`: each engine task runs a sweep every `fuse.resources.sweepMinutes` (default
+            60, 0 = off) that deletes the `fuse_system` documents past `expiresAt` (the same search and bulk delete as
+            `?olderThan=`; delete-by-query needs a module an embedded node lacks); several tasks may sweep at once. A
+            query document written before F35.3a expires at creation time plus its ttl; `_stored` queries never; a
+            cursor written before F35.3a is left (no ttl stored). Q46 and Q47 fixed on the same branch (below).
+            Tests: `PersistentResourceStoreIT` (legacy queries, stored never deleted, three engines at once; CI only,
+            the embedded node does not start locally), `PersistentResourceStoreSweepTest`, `CursorDriverBaseTest`,
+            `StandardCursorControllerStatusTest`.
+      - [ ] F35.4b The AWS blueprint without sticky sessions; AWS guide and docs *(small; needs F35.3b first: until a
+            cursor continues on another task, a load balancer must keep a client on its task)*
       - [ ] F35.5 Checkpoints per hop, with F31's stage indices *(with F31)*
 
 - [ ] F36 **Cypher coverage and compatibility table**: no such table exists today (checked 2026-12-04); support is

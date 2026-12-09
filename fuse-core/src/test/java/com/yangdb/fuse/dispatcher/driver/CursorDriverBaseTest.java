@@ -126,6 +126,26 @@ public class CursorDriverBaseTest {
     }
 
     @Test
+    public void testCreatingACursorOnAnUnknownQueryIsANotFoundErrorNotAnException() {
+        CursorResourceInfo created = driver.create("nope", request()).get();
+        assertTrue(created.getError() instanceof com.yangdb.fuse.model.resourceInfo.FuseError.NotFound);
+        assertTrue(created.getError().getErrorDescription(), created.getError().getErrorDescription().contains("query nope not found"));
+        assertTrue(created.getPageResourceInfos().isEmpty());
+    }
+
+    @Test
+    public void testCreatingACursorOnAQueryWithoutItsPlanIsAConflictAndSavesNothing() {
+        store.addQueryResource(new QueryResource(null, null, null, new QueryMetadata(
+                CreateQueryRequestMetadata.StorageType._volatile, "r", "r", false, System.currentTimeMillis(), 60000), null).markRestored());
+        CursorResourceInfo created = driver.create("r", request()).get();
+        assertTrue(created.getError() instanceof com.yangdb.fuse.model.resourceInfo.FuseError.Conflict);
+        assertFalse(store.getCursorResource("r", "1").isPresent());
+        //a query that has its plan is served
+        query(store, "q");
+        assertTrue(driver.create("q", request()).get().getError() == null);
+    }
+
+    @Test
     public void testCursorOfAnUnknownQueryIsNotFound() {
         assertFalse(driver.getInfo("nope").isPresent());
         assertFalse(driver.getInfo("nope", "1").isPresent());

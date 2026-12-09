@@ -75,7 +75,7 @@ public class CursorResourceInfo extends ResourceInfoBase {
         super(resourceUrl,resourceId);
         this.pageStoreUrl = pageStoreUrl;
         this.cursorRequest = cursorRequest;
-        this.pageResourceInfos = Stream.ofAll(pageResourceInfos).toJavaList();
+        this.pageResourceInfos = pageResourceInfos == null ? new java.util.ArrayList<>() : Stream.ofAll(pageResourceInfos).toJavaList();
     }
 
     public CursorResourceInfo(
@@ -89,7 +89,7 @@ public class CursorResourceInfo extends ResourceInfoBase {
         this.profileInfo = profileInfo;
         this.pageStoreUrl = pageStoreUrl;
         this.cursorRequest = cursorRequest;
-        this.pageResourceInfos = Stream.ofAll(pageResourceInfos).toJavaList();
+        this.pageResourceInfos = pageResourceInfos == null ? new java.util.ArrayList<>() : Stream.ofAll(pageResourceInfos).toJavaList();
     }
     //endregion
 

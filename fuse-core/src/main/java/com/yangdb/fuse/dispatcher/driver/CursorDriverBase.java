@@ -59,8 +59,15 @@ public abstract class CursorDriverBase implements CursorDriver {
     public Optional<CursorResourceInfo> create(String queryId, CreateCursorRequest cursorRequest) {
         Optional<QueryResource> queryResource = this.resourceStore.getQueryResource(queryId);
         if (!queryResource.isPresent()) {
+                //Q47: 404 with the reason (it was a NullPointerException, so 500)
                 return Optional.of(new CursorResourceInfo().error(
-                        new FuseError(Query.class.getSimpleName(), "failed fetching next page for query " + queryId)));
+                        new FuseError.NotFound(Query.class.getSimpleName(), "query " + queryId + " not found: it never existed, was deleted or has expired; post the query again")));
+        }
+        if (queryResource.get().isRestored()) {
+            //Q46: its plan was not read back, so a cursor would be built on an empty plan (409 until F35.3b)
+            return Optional.of(new CursorResourceInfo().error(
+                    new FuseError.Conflict(Query.class.getSimpleName(), "the plan of query " + queryId
+                            + " is not available after a restart or on another engine task; post the query again to run it")));
         }
         //outer query cursor id
         String cursorId = queryResource.get().getNextCursorId();
