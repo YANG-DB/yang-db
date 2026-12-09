@@ -53,6 +53,11 @@ Keep one model per session, and hand other work to subagents.
     line, LF endings, and almost always a final newline; `.editorconfig` records these.
   - Trailing whitespace is everywhere (1,646 files), so don't strip it from lines you don't change.
   - Don't reformat lines you don't change, so diffs stay reviewable.
+  - CI enforces the measured rules on the lines a PR adds or changes only (`.github/scripts/style_guard.py`, step
+    "Style guard"): spaces not tabs, LF, no brace alone on its line, final newline. Trailing whitespace, indent width
+    and line length are not checked. Run it before pushing: `python3 .github/scripts/style_guard.py --base main`
+    (needs `origin/main`). It is not Spotless: Spotless's `ratchetFrom` works per file, so it would fail a PR that
+    touches one of the 29 files that still have tab indents, and it is not part of the Maven build.
   - Tests are JUnit 4 and the methods are named `testSomething` (764 methods; none use `should…`): make the name say
     the behaviour checked. Reuse the module's assertion helpers (`QueryDslAssert` in fuse-dv-unipop,
     `JsonTreeAssert` in fuse-model) instead of adding golden JSON strings.
