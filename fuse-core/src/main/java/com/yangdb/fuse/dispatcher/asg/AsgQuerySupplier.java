@@ -66,7 +66,7 @@ public class AsgQuerySupplier implements Supplier<AsgQuery> {
                 .withEBase(start).build();
 
         queryAsgElements.put(asgEBaseStart.geteNum(),asgEBaseStart);
-        buildSubGraphRec(asgEBaseStart, queryElements);
+        buildSubGraphRec(asgEBaseStart, queryElements, new java.util.LinkedHashSet<>());
 
         AsgQuery asgQuery = AsgQuery.AsgQueryBuilder.anAsgQuery()
                 .withName(query.getName())
@@ -80,8 +80,11 @@ public class AsgQuerySupplier implements Supplier<AsgQuery> {
     //endregion
 
     //region Private Methods
-    private void buildSubGraphRec(AsgEBase asgEBaseCurrent, Map<Integer, EBase> queryElements) {
+    /** @param path the eNums from the start to the current element; Q20: a cycle is refused, not recursed into */
+    private void buildSubGraphRec(AsgEBase asgEBaseCurrent, Map<Integer, EBase> queryElements,
+                                  java.util.LinkedHashSet<Integer> path) {
         EBase eBaseCurrent = asgEBaseCurrent.geteBase();
+        if (!path.add(eBaseCurrent.geteNum())) throw QueryToAsgTransformer.cycle(path, eBaseCurrent.geteNum());
 
         Stream.ofAll(factory.supplyNext(eBaseCurrent))
                 .filter(b -> queryElements.get(b) != null)
@@ -93,7 +96,7 @@ public class AsgQuerySupplier implements Supplier<AsgQuery> {
                     queryAsgElements.put(eNum,asgEBaseNext);
                     asgEBaseCurrent.addNextChild(asgEBaseNext);
 
-                    buildSubGraphRec(asgEBaseNext, queryElements);
+                    buildSubGraphRec(asgEBaseNext, queryElements, path);
                 });
 
 
@@ -106,9 +109,10 @@ public class AsgQuerySupplier implements Supplier<AsgQuery> {
 
                     queryAsgElements.put(eNum,asgEBaseB);
                     asgEBaseCurrent.addBChild(asgEBaseB);
-                    buildSubGraphRec(asgEBaseB, queryElements);
+                    buildSubGraphRec(asgEBaseB, queryElements, path);
                 }
         );
+        path.remove(eBaseCurrent.geteNum());
     }
 
     //endregion

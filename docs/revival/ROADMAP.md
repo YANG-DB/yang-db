@@ -399,7 +399,7 @@ Follow-ups (open):
       silently. Fixed in 0.10 (KNOWN_ISSUES Q16)
 - [ ] Q17–Q20: where-by without `joinType`, `/validate` checking less than `/run` (fixed in 0.15: rewrites before
       validating, like `/run`), `RelUntyped` without `vTypes` (fixed in 0.15: means any relation, schema relaxed),
-      cycles crashing. When one is fixed, update its example's marker in rules.md (`V1RulesTest` will fail until then)
+      cycles crashing (fixed for 0.16.0, PR #PRNUM: reported as `Ontology Contains Cycle`). When one is fixed, update its example's marker in rules.md (`V1RulesTest` will fail until then)
       and relax the schema where it guards against it (Q17, Q19)
 - [ ] Specify more extension types as they get used (`CountComp`, `InnerQueryConstraint`, ...)
 - [ ] ANTLR grammar for the text form, only if writing V1 by hand becomes a need (the printer's notation is the
