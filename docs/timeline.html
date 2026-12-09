@@ -480,7 +480,6 @@ var PLANNED = [
     l:[["Roadmap", RP]]}
   ]},
  {v:"0.16.0", date:"2026-12-09", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
-  /* TODO(lead): set the release date */
   title:"Production readiness",
   img:"ghcr.io/yang-db/yang.db:0.16.0",
   f:[
@@ -490,7 +489,7 @@ var PLANNED = [
     l:[["Release notes", NOTES("0.16.0")+"#new-credentials-towards-opensearch-f1b"],["AWS guide", G+"docs/deploy/aws.md"]]},
    {c:"platform", id:"F35", t:"Queries, plans, cursors and pages survive a restart", d:"Saved pages, cursor states after a restart, 409 for an interrupted cursor, a sweep of expired documents. A cursor does not continue mid-stream yet (F35.3b, in 0.17.0), so sticky sessions stay.",
     l:[["Release notes", NOTES("0.16.0")+"#new-queries-plans-cursors-and-pages-survive-a-restart-f351-to-f354"],["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
-   {c:"query", id:"Q44", t:"Cypher string values must be quoted", d:"A breaking change: a bare word used as a value is refused instead of read as text. A refused Cypher query also answers HTTP 400, not 500 (Q39).",
+   {c:"query", id:"Q44", t:"Cypher string values must be quoted", d:"A breaking change: a bare word used as a value is refused instead of read as text. A refused Cypher query also answers HTTP 400, not 500 (Q39). The graph cursors now return a Person 0 and a Dragon 0 as two elements, not one (Q36a), which changes answers.",
     l:[["Release notes", NOTES("0.16.0")+"#breaking-changes-and-client-visible-changes"]]},
    {c:"data", id:"7.15", t:"ZSTD codec, shards and replicas from config", d:"New indices only. Not checked on Amazon OpenSearch Service.",
     l:[["AWS guide", G+"docs/deploy/aws.md#index-settings"]]}

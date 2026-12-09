@@ -151,7 +151,7 @@ footer nav{display:flex;gap:16px}
       <table>
         <thead><tr><th>Release</th><th>OpenSearch</th><th>Java (JVM)</th><th>Connects over</th><th>Docker image</th><th>Branch</th><th>Released</th></tr></thead>
         <tbody>
-          <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.16.0">0.16.0</a> <span class="tag l">latest</span></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.16.0</code>, <code>latest</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>release/0.16.x</code></td><td>TODO(lead): release date</td></tr>
+          <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.16.0">0.16.0</a> <span class="tag l">latest</span></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.16.0</code>, <code>latest</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>release/0.16.x</code></td><td>2026-12-09</td></tr>
           <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.15.0">0.15.0</a></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.15.0</code>, <code>latest</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>release/0.15.x</code></td><td>2026-12-08</td></tr>
           <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0">0.14.0</a></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.14.0</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>release/0.14.x</code></td><td>2026-12-04</td></tr>
           <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.13.0">0.13.0</a></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.13.0</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>release/0.13.x</code></td><td>2026-12-01</td></tr>
@@ -257,7 +257,8 @@ footer nav{display:flex;gap:16px}
         changes <code>refresh_interval</code> and replicas while it runs, so a locked-down role needs the updated
         <code>fgac-role.json</code>. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.15.0.md">Notes</a></p></div>
       <div><h3>0.15 &rarr; 0.16</h3><p>Same OpenSearch and Java: replace the image or distribution and restart. Check your Cypher
-        clients first: string values must now be quoted (<code>'FEMALE'</code>), and a refused query answers HTTP 400, not 500.
+        clients first: string values must now be quoted (<code>'FEMALE'</code>), and a refused query answers HTTP 400, not 500,
+        and the graph cursors return two elements where they merged an id shared by two types.
         <code>fuse_system</code> gets mapping version 5 (an existing index needs a put-mapping), and the load profile needs access
         to <code>.yangdb_load_profile</code>. Authentication is off until you turn it on. Not tested on a real AWS domain.
         <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.16.0.md">Notes</a></p></div>
