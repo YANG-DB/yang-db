@@ -390,10 +390,21 @@ Found by 7.13 (2026-12-04, CI diagnostics) on QG, `match (p1:Person)-[own1:Own]-
   relationship uniqueness, Q24). Every cursor now applies the same rules in one place (`DistinctMatches`). The
   count numbers the check could not explain (1236 `Person` where it expected 1030) came from the check: it counted
   a person bound to both `p1` and `p2` once, while `count` counts each variable; the check is fixed.
-- **Graph cursor merges by id only:** an id used by two types (a Person 5 and a Dragon 5) becomes one merged entity
-  in the `graph` cursor (the same for relationship ids). Suspected from the 7.11b e2e check (QG); to confirm.
-- **Graph cursor:** its tag filter compares a `Set` with a `String` (`GraphTraversalCursor`), so it never applies.
-- **SPARQL:** the projection filter is inverted (`ProjectionPatternTranslatorStrategy`) and keeps every tag.
+- ~~**Graph cursor merges by id only:**~~ **fixed for 0.16.0 (changes answers).** Confirmed: an id used by two types
+  (the tutorial data has a Person 0 and a Dragon 0) became one entity in the `graph` and `graphHierarchy` cursors,
+  with the first type and both elements' properties and tags; relationships the same. Both cursors now key an
+  element by type and id (`GraphTraversalCursor.key`), so such a query returns two elements where it returned one;
+  `graphHierarchy` also counts them as two towards its page size. An entity matched by two tags is still one element
+  with both tags. Tests: `GraphTraversalCursorTest`. The 7.11b e2e graph check still skips ids shared by two types.
+- **Graph cursor tag filter:** does not change answers, left as is. It compares a `Set` with a `String`, but the set
+  it reads (`entityTags`) is never filled, so the filter passes everything whatever the types; it only limits which
+  tags get calculated fields, and every page needs them. Dead code, not a wrong answer.
+- **SPARQL projection:** the filter is inverted (`ProjectionPatternTranslatorStrategy`), but that is not what users
+  see: the strategy runs before the pattern under it is translated, so it finds no tags and every SPARQL query has
+  **no** projected fields (`testSelectHasNoProjectedFieldsBecauseTheProjectionRunsBeforeThePattern`). Not fixed:
+  the fix is to run it after the pattern, keep only the selected variables, and map a selected property variable
+  (`SELECT ?name` for `?p foaf:firstName ?name`) to the tag that owns it, which the translator does not record yet;
+  it changes SPARQL `csv` columns.
 
 ### Q33 — Cypher dropped `NOT` and unrecognised `WHERE` conditions without an error · **fixed** (F34.2a, for 0.13.0)
 Found while designing F34.2 (2026-12-01, a translator spike). A condition in `WHERE` that no expression strategy

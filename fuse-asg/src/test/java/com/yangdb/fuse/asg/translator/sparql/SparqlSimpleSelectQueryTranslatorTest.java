@@ -1350,4 +1350,25 @@ public class SparqlSimpleSelectQueryTranslatorTest {
         assertEquals(expected, print(query.withProjectedFields(Collections.EMPTY_MAP)));
 
     }
+
+    /**
+     * Characterization (KNOWN_ISSUES Q36): the projection strategy runs before the pattern under it is translated, so
+     * it finds no tags and a SPARQL query has no projected fields; its inverted filter never comes into play. When
+     * this is fixed, the expected value is the selected variable only ({homepage}).
+     */
+    @Test
+    public void testSelectHasNoProjectedFieldsBecauseTheProjectionRunsBeforeThePattern() {
+        String s = "PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\n" +
+                "PREFIX card: <http://www.w3.org/People/Berners-Lee/card#>\n" +
+                "SELECT ?homepage\n" +
+                "WHERE {\n" +
+                "    card:i foaf:knows ?known .\n" +
+                "    ?known foaf:homepage ?homepage .\n" +
+                "}";
+        final AsgQuery query = sparQLTransformer.transform(new QueryInfo<>(s, "q", TYPE_SPARQL, OntologyNameSpace.defaultNameSpace + "foaf"));
+
+        assertEquals(Collections.emptySet(), query.getProjectedFields().keySet());
+        // the pattern itself is translated: the selected variable is a tag of the query
+        assertEquals(true, AsgQueryUtil.getByTag(query.getStart(), "homepage").isPresent());
+    }
 }

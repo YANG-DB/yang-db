@@ -105,8 +105,8 @@ public class GraphHierarchyTraversalCursor extends BaseCursor {
         Map<String, Stream<Entity>> newEntityStreams =
                 Stream.ofAll(result.getAssignments())
                         .flatMap(Assignment::getEntities)
-                        .filter(entity -> !this.entityIds.contains(entity.geteID()))
-                        .groupBy(Entity::geteID).toJavaMap();
+                        .filter(entity -> !this.entityIds.contains(GraphTraversalCursor.key(entity)))
+                        .groupBy(GraphTraversalCursor::key).toJavaMap();
 
         Map<String, Entity> newEntities = Stream.ofAll(newEntityStreams.values())
                 .map(entityStream -> {
@@ -114,21 +114,21 @@ public class GraphHierarchyTraversalCursor extends BaseCursor {
                     Stream.ofAll(entityStream).forEach(entityBuilder::withEntity);
                     return entityBuilder.build();
                 })
-                .toJavaMap(entity -> new Tuple2<>(entity.geteID(), entity));
+                .toJavaMap(entity -> new Tuple2<>(GraphTraversalCursor.key(entity), entity));
 
         this.distinctIds.addAll(Stream.ofAll(newEntities.values())
                 .filter(newEntity -> Stream.ofAll(newEntity.geteTag())
                         .filter(tag -> this.countTags.contains(tag))
                         .toJavaOptional().isPresent())
-                .map(Entity::geteID)
+                .map(GraphTraversalCursor::key)
                 .toJavaSet());
 
         Map<String, Relationship> newRelationships =
                 Stream.ofAll(result.getAssignments())
                         .flatMap(Assignment::getRelationships)
-                        .filter(relationship -> !this.relationshipIds.contains(relationship.getrID()))
-                        .distinctBy(Relationship::getrID)
-                        .toJavaMap(relationship -> new Tuple2<>(relationship.getrID(), relationship));
+                        .filter(relationship -> !this.relationshipIds.contains(GraphTraversalCursor.key(relationship)))
+                        .distinctBy(GraphTraversalCursor::key)
+                        .toJavaMap(relationship -> new Tuple2<>(GraphTraversalCursor.key(relationship), relationship));
 
         this.fullGraph.getAssignments().get(0).getEntities().addAll(newEntities.values());
         this.fullGraph.getAssignments().get(0).getRelationships().addAll(newRelationships.values());
