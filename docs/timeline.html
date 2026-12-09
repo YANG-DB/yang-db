@@ -466,6 +466,8 @@ var PLANNED = [
   ]},
  {v:"0.17.0", title:"Showcase datasets", line:3, closed:true,
   f:[
+   {c:"platform", id:"F35.3b", t:"A cursor continues after a restart", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
+    l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
    {c:"query", id:"F2.2", t:"Variable-length paths", d:"Cypher -[*1..5]-> run as a bounded breadth-first search; first, because LDBC and fraud chains need it.",
     l:[["Roadmap", RP]]},
    {c:"tooling", id:"S3", t:"IMDb as a graph", d:"People, titles and roles: degrees of separation between two actors, co-star networks, recurring actor–director pairs.",
@@ -487,7 +489,7 @@ var PLANNED = [
     l:[["Roadmap", RP]]},
    {c:"data", id:"F10", t:"Large loads in pieces", d:"Big CSV files sent in chunks with backpressure, not one bulk request.",
     l:[["Roadmap", RP]]},
-   {c:"platform", id:"F35", t:"Queries and cursors that survive a restart", d:"Queries, cursors and result pages saved in OpenSearch: a restart loses nothing, and any engine task can serve any page, so several tasks need no sticky sessions.",
+   {c:"platform", id:"F35", t:"Queries and cursors that survive a restart", d:"Queries, cursors and result pages saved in OpenSearch, with a sweep that deletes expired ones: a restart loses nothing and any engine task can serve a saved page. A cursor mid-stream is not continued yet (F35.3b, in 0.17.0), so sticky sessions stay.",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]}
   ]},
  {v:"0.15.0", date:"2026-12-08", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
