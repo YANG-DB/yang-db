@@ -306,18 +306,26 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Plan:** a translator test per case; each ends as a result or an "unsupported" refusal, never a Java message. Same
   class as Q39 (refusals as HTTP 500).
 
-### Q46 — A new cursor on a query read back from `fuse_system` has no plan · **open**
+### Q46 — A new cursor on a query read back from `fuse_system` has no plan · **fixed** (guard; replay is F35.3b)
 - **Found by** F35.3a (2026-12-09). After a restart, or on another engine task, a query is read back from
   `fuse_system` with an empty plan: the saved plan JSON (F35.1) is not turned back into a plan. `POST
   /fuse/query/{id}/cursor` on such a query builds its traversal from that empty plan. What it returns has not been
   checked. F35.3a only makes sure the new cursor takes the next free id, not a saved cursor's.
 - **Plan:** with F35.3b (read the saved plan back), or refuse the cursor with "post the query again" until then.
+- **Fixed** in F35.4 (`feat/f35-4-expiry-cleanup`): a query read back is marked restored, and creating a cursor on it
+  answers **409** ("the plan of query ... is not available after a restart or on another engine task; post the query
+  again to run it"), saving nothing. What the empty-plan cursor returned was not run locally (the embedded node does
+  not start on this machine); a plan with no steps can't be right for a query that had one, so it is refused. Tests:
+  `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`, `PersistentResourceStoreIT`.
 
-### Q47 — Creating a cursor on an unknown query answers 500, not the intended error · **open**
+### Q47 — Creating a cursor on an unknown query answers 500, not the intended error · **fixed** (PR for F35.4)
 - **Found by** the F35.3a characterization tests (2026-12-09). `CursorDriverBase.create` on an unknown query returns
   `new CursorResourceInfo().error(...)`. `error()` copies a null page list through `Stream.ofAll(null)`, which throws
   a `NullPointerException`, so the client gets a 500 instead of the "failed fetching next page" error.
 - **Plan:** copy an empty list when there is none; test it in `CursorDriverBaseTest`.
+- **Fixed** in F35.4: `CursorResourceInfo` copies an empty list when there is none, and the error is a
+  `FuseError.NotFound` ("query ... not found ... post the query again") that the cursor route answers with **404**.
+  Tests: `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`.
 
 ### Q45 — The opt-in JMX in `start-fuse-service.sh` has no authentication · **open**
 - **Found by** the F1 design note (A7, 2026-12-08). When JMX is switched on in the start script, it listens without a

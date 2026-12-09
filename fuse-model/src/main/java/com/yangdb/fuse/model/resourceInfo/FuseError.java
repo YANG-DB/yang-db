@@ -108,6 +108,29 @@ public class FuseError {
         }
     }
 
+    /**
+     * Q47: what the caller asked for is not there (an unknown query); the HTTP routes answer 404 instead of 500
+     */
+    public static class NotFound extends FuseError {
+        public NotFound() {}
+
+        public NotFound(String errorCode, String errorDescription) {
+            super(errorCode, errorDescription);
+        }
+    }
+
+    /**
+     * Q46: the request can't be served in the resource's current state (a cursor on a query read back without its
+     * plan); the HTTP routes answer 409 instead of 500
+     */
+    public static class Conflict extends FuseError {
+        public Conflict() {}
+
+        public Conflict(String errorCode, String errorDescription) {
+            super(errorCode, errorDescription);
+        }
+    }
+
     public static class FuseErrorException extends RuntimeException {
         private final FuseError error;
 

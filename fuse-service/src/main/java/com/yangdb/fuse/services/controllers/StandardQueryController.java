@@ -191,7 +191,7 @@ public class StandardQueryController implements QueryController<QueryController,
 
         ContentResponse<CursorResourceInfo> cursorResourceInfoResponse =
                 this.cursorController.create(queryResourceInfoResponse.getData().getResourceId(), request.getCreateCursorRequest());
-        if (cursorResourceInfoResponse.status() == INTERNAL_SERVER_ERROR) {
+        if (cursorResourceInfoResponse.status() != CREATED) {
             return Builder.<QueryResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
                     .data(Optional.of(new QueryResourceInfo(
                             queryResourceInfoResponse.getData().getType(),

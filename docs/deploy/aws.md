@@ -80,8 +80,17 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   owners, 5 a cursor's `engine` and `heartbeat`). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
   saving them. Expired non-`_stored` query documents are not served. From F35.3a, query and cursor documents carry
-  `expiresAt` and the saved-results clean-up deletes them with their pages. Documents written before F35.3a have no
-  `expiresAt` and stay until their query is deleted;
+  `expiresAt` and the saved-results clean-up deletes them with their pages;
+- since 0.16 (F35.4) every engine task also sweeps `fuse_system` itself, every `fuse.resources.sweepMinutes` minutes
+  (default 60; 0 switches the sweep off, and then only `DELETE /fuse/projection?olderThan=` deletes). It deletes the
+  query, cursor and page documents whose `expiresAt` has passed, with the same search and bulk delete as the
+  clean-up call (no extra permission; delete-by-query is not used because an embedded test node lacks it). Each task
+  starts its first sweep after a random part of the interval, so several tasks (scaling out) don't sweep together;
+  they may overlap, which is harmless: deleting a document another task already deleted is not an error. A query
+  document written before F35.3a has no `expiresAt`, so the sweep expires it at its creation time plus its `ttl`
+  (with its cursors and pages). A `_stored` query, and a document without a storage type (written before F35.1),
+  never expire. A cursor written before F35.3a is left until its query is deleted: it carries no ttl and can't be told
+  from a stored query's cursor;
 - since 0.16 (F35.2) `fuse_system` also holds each finished result page (`kind: page`, its rows as returned, mapping
   version 3), written once per page, so any engine task can read a page another task made (`GET .../page/{id}` and
   `.../data`). A page of a non-`_stored` query expires its query's `ttl` after it was made; the saved-results

@@ -107,6 +107,13 @@ public class PersistentResourceStore implements ResourceStore {
     public static final String cursorLeaseName = "fuse.resources.cursorLeaseMillis";
     public static final long DEFAULT_CURSOR_LEASE_MILLIS = 30_000L;
     private long cursorLeaseMillis = DEFAULT_CURSOR_LEASE_MILLIS;
+    /**
+     * setting: minutes between two sweeps that delete the expired queries, cursors and pages (F35.4); 0 switches the
+     * sweep off (the clean-up call {@code DELETE /fuse/projection?olderThan=} still deletes them)
+     */
+    public static final String sweepMinutesName = "fuse.resources.sweepMinutes";
+    public static final int DEFAULT_SWEEP_MINUTES = 60;
+    private java.util.concurrent.ScheduledExecutorService sweeper;
     /** this engine task, drawn when it starts: a cursor saved by another engine (or before a restart) has another id */
     private final String engineId = UUID.randomUUID().toString();
     /**
@@ -134,6 +141,48 @@ public class PersistentResourceStore implements ResourceStore {
     @Inject(optional = true)
     public void setCursorLeaseMillis(@com.google.inject.name.Named(cursorLeaseName) Long cursorLeaseMillis) {
         this.cursorLeaseMillis = cursorLeaseMillis == null ? DEFAULT_CURSOR_LEASE_MILLIS : cursorLeaseMillis;
+    }
+
+    /**
+     * starts the periodic sweep of F35.4, one per engine task; every task runs its own, which is safe because a delete
+     * of a document another task already deleted is not an error. The first sweep comes after a random part of the
+     * interval, so tasks started together don't all sweep at once. 0 or less: no sweep.
+     */
+    @Inject(optional = true)
+    public void setSweepMinutes(@com.google.inject.name.Named(sweepMinutesName) Integer sweepMinutes) {
+        startSweep(sweepMinutes == null ? DEFAULT_SWEEP_MINUTES : sweepMinutes);
+    }
+
+    synchronized void startSweep(int minutes) {
+        stopSweep();
+        if (minutes <= 0) return;
+        final long interval = minutes * 60_000L;
+        sweeper = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            final Thread thread = new Thread(r, "fuse-resource-sweep");
+            thread.setDaemon(true);
+            return thread;
+        });
+        sweeper.scheduleWithFixedDelay(this::sweepQuietly,
+                (long) (Math.random() * interval), interval, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    synchronized void stopSweep() {
+        if (sweeper != null) sweeper.shutdownNow();
+        sweeper = null;
+    }
+
+    boolean isSweeping() {
+        return sweeper != null;
+    }
+
+    /** a failed sweep is logged and the next one tries again */
+    void sweepQuietly() {
+        try {
+            final long deleted = deleteExpiredPages(System.currentTimeMillis());
+            if (deleted > 0) LOGGER.info("expiry sweep deleted {} documents from {}", deleted, SYSTEM);
+        } catch (RuntimeException e) {
+            LOGGER.warn("expiry sweep failed: {}", e.toString());
+        }
     }
 
     /** the id of this engine task, as written on the cursors it holds */
@@ -195,7 +244,7 @@ public class PersistentResourceStore implements ResourceStore {
         final CreateQueryRequest.StorageType storageType = hit.get(STORAGE_TYPE) != null ?
                 CreateQueryRequest.StorageType.valueOf(hit.get(STORAGE_TYPE).toString()) : _stored;
         final QueryMetadata queryMetadata = new QueryMetadata(storageType, id, name, request.isSearchPlan(), Long.valueOf(creationTime), Long.valueOf(ttl));
-        return new QueryResource(request, query, asgQuery, queryMetadata, PlanWithCost.EMPTY_PLAN);
+        return new QueryResource(request, query, asgQuery, queryMetadata, PlanWithCost.EMPTY_PLAN).markRestored();
     }
 
     /**
@@ -734,7 +783,44 @@ public class PersistentResourceStore implements ResourceStore {
     @Override
     public long deleteExpiredPages(long now) {
         return deleteDocuments(rangeQuery(SystemResourceKind.EXPIRES_AT).lt(now),
-                SystemResourceKind.PAGE, SystemResourceKind.CURSOR, SystemResourceKind.QUERY);
+                SystemResourceKind.PAGE, SystemResourceKind.CURSOR, SystemResourceKind.QUERY)
+                + deleteExpiredLegacyQueries(now);
+    }
+
+    /**
+     * F35.4: a query document written before F35.3a has no {@code expiresAt}, but it has its creation time and ttl,
+     * so it expires at their sum, with its cursors and pages. A {@code _stored} query never expires, and neither does
+     * a document without a storage type (written before F35.1, when only stored queries were saved). Cursor documents
+     * written before F35.3a carry no ttl and can't be told from a stored query's cursors, so they are left until
+     * their query is deleted.
+     */
+    private long deleteExpiredLegacyQueries(long now) {
+        long deleted = 0;
+        try {
+            final java.util.List<String> expired = new java.util.ArrayList<>();
+            for (org.opensearch.search.SearchHit hit : client.prepareSearch(SYSTEM)
+                    .setQuery(boolQuery()
+                            .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.QUERY))
+                            .filter(org.opensearch.index.query.QueryBuilders.existsQuery(STORAGE_TYPE))
+                            .mustNot(org.opensearch.index.query.QueryBuilders.existsQuery(SystemResourceKind.EXPIRES_AT))
+                            .mustNot(termQuery(STORAGE_TYPE, String.valueOf(_stored))))
+                    .setFetchSource(new String[]{TTL, CREATION_TIME}, null)
+                    .setSize(DELETE_BATCH).get().getHits().getHits()) {
+                final Object ttl = hit.getSourceAsMap().get(TTL);
+                final Object created = hit.getSourceAsMap().get(CREATION_TIME);
+                if (ttl != null && created != null && Long.parseLong(ttl.toString()) > 0
+                        && Long.parseLong(created.toString()) + Long.parseLong(ttl.toString()) < now)
+                    expired.add(hit.getId());
+            }
+            for (String queryId : expired) {
+                //its cursors and pages first: a query gone but its cursors left would be listed as orphans
+                deleted += deleteDocuments(termQuery(QUERY_ID, queryId), SystemResourceKind.PAGE, SystemResourceKind.CURSOR);
+                if (client.prepareDelete(SYSTEM, queryId).get().status() == RestStatus.OK) deleted++;
+            }
+        } catch (IndexNotFoundException e) {
+            return deleted;
+        }
+        return deleted;
     }
 
     @Override

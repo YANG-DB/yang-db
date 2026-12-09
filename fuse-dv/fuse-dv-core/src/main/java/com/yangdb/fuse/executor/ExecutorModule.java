@@ -127,6 +127,10 @@ public class ExecutorModule extends ModuleBase {
                 .annotatedWith(Names.named(PersistentResourceStore.cursorLeaseName))
                 .toInstance(conf.hasPath(PersistentResourceStore.cursorLeaseName) ?
                         conf.getLong(PersistentResourceStore.cursorLeaseName) : PersistentResourceStore.DEFAULT_CURSOR_LEASE_MILLIS);
+        binder.bind(Integer.class)
+                .annotatedWith(Names.named(PersistentResourceStore.sweepMinutesName))
+                .toInstance(conf.hasPath(PersistentResourceStore.sweepMinutesName) ?
+                        conf.getInt(PersistentResourceStore.sweepMinutesName) : PersistentResourceStore.DEFAULT_SWEEP_MINUTES);
         binder.bind(ResourceStore.class)
                 .annotatedWith(Names.named(ResourceStoreFactory.injectionName))
                 .to(PersistentResourceStore.class)

@@ -20,6 +20,8 @@ import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 import com.yangdb.test.BaseITMarker;
 import org.junit.After;
+import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -402,6 +404,118 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Assert.assertFalse(pageDocExists("short", expiring));
         Assert.assertTrue(pageDocExists("kept", stored));
         Assert.assertEquals(0, other.deleteExpiredPages(System.currentTimeMillis()));
+    }
+
+    @Test
+    public void testNewCursorOnAQueryReadBackAfterARestartIsRefused() {
+        Engine a = new Engine(store);
+        a.query("n1", StorageType._volatile, 100000L);
+        refresh();
+        //characterization (Q46): the restarted engine has the query but not its plan
+        Engine b = restartedEngine();
+        QueryResource restored = b.store.getQueryResource("n1").get();
+        Assert.assertTrue(restored.isRestored());
+        Assert.assertSame(PlanWithCost.EMPTY_PLAN, restored.getExecutionPlan());
+        //so a new cursor is refused as a conflict, and none is saved
+        CursorResourceInfo refused = b.cursors.create("n1", new CreatePathsCursorRequest(new CreatePageRequest(5))).get();
+        Assert.assertTrue(refused.getError() instanceof FuseError.Conflict);
+        Assert.assertTrue(refused.getError().getErrorDescription(), refused.getError().getErrorDescription().contains("post the query again"));
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "n1/2").get().isExists());
+        //a query posted on this engine is not restored: its cursor is created
+        b.query("n2", StorageType._volatile, 100000L);
+        Assert.assertFalse(b.store.getQueryResource("n2").get().isRestored());
+        Assert.assertNull(b.cursors.create("n2", new CreatePathsCursorRequest(new CreatePageRequest(5))).get().getError());
+    }
+
+    @Test
+    public void testCursorOnAnUnknownQueryIsNotFoundNotAnException() {
+        CursorResourceInfo missing = new Engine(store).cursors
+                .create("nope", new CreatePathsCursorRequest(new CreatePageRequest(5))).get();
+        Assert.assertTrue(missing.getError() instanceof FuseError.NotFound);
+    }
+
+    private static void indexLegacyQuery(String id, String storageType, long created, long ttl) throws Exception {
+        QueryResource resource = queryResource(id, id);
+        ObjectMapper mapper = new ObjectMapper();
+        Map<String, Object> doc = new HashMap<>();
+        doc.put(SystemResourceKind.FIELD, SystemResourceKind.QUERY);
+        doc.put(PersistentResourceStore.NAME, id);
+        doc.put(PersistentResourceStore.TTL, ttl);
+        doc.put(PersistentResourceStore.CREATION_TIME, created);
+        doc.put(PersistentResourceStore.REQUEST, mapper.writeValueAsString(resource.getRequest()));
+        doc.put(PersistentResourceStore.QUERY, mapper.writeValueAsString(resource.getQuery()));
+        doc.put(PersistentResourceStore.ASG, "null");
+        if (storageType != null) doc.put(PersistentResourceStore.STORAGE_TYPE, storageType);
+        client.prepareIndex(PersistentResourceStore.SYSTEM).setId(id).setSource(doc).get();
+        Map<String, Object> cursor = new HashMap<>();
+        cursor.put(SystemResourceKind.FIELD, SystemResourceKind.CURSOR);
+        cursor.put(PersistentResourceStore.QUERY_ID, id);
+        cursor.put(PersistentResourceStore.CURSOR_ID, "1");
+        cursor.put(PersistentResourceStore.STATE, "open");
+        cursor.put(PersistentResourceStore.CREATION_TIME, created);
+        client.prepareIndex(PersistentResourceStore.SYSTEM).setId(id + "/1").setSource(cursor).get();
+    }
+
+    @Test
+    public void testSweepDeletesLegacyQueriesPastCreationPlusTtlAndKeepsTheRest() throws Exception {
+        store.getQueryResources();
+        indexLegacyQuery("lold", "_volatile", 1L, 10L);
+        indexLegacyQuery("lfresh", "_volatile", System.currentTimeMillis(), 100000L);
+        indexLegacyQuery("lstored", "_stored", 1L, 10L);
+        indexLegacyQuery("lnotype", null, 1L, 10L);
+        refresh();
+        //the expired query and its cursor; a stored one, one without a storage type and a fresh one stay
+        Assert.assertEquals(2, store.deleteExpiredPages(System.currentTimeMillis()));
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "lold").get().isExists());
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "lold/1").get().isExists());
+        for (String kept : new String[]{"lfresh", "lstored", "lnotype"}) {
+            Assert.assertTrue(kept, client.prepareGet(PersistentResourceStore.SYSTEM, kept).get().isExists());
+            Assert.assertTrue(kept, client.prepareGet(PersistentResourceStore.SYSTEM, kept + "/1").get().isExists());
+        }
+        Assert.assertEquals(0, store.deleteExpiredPages(System.currentTimeMillis()));
+    }
+
+    @Test
+    public void testSweepNeverDeletesStoredQueries() throws Exception {
+        Engine a = new Engine(store);
+        a.query("keep", StorageType._stored, 1L);
+        a.query("drop", StorageType._volatile, 1L);
+        Thread.sleep(50);
+        refresh();
+        store.sweepQuietly();
+        Assert.assertTrue(client.prepareGet(PersistentResourceStore.SYSTEM, "keep").get().isExists());
+        Assert.assertTrue(client.prepareGet(PersistentResourceStore.SYSTEM, "keep/1").get().isExists());
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "drop").get().isExists());
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "drop/1").get().isExists());
+    }
+
+    @Test
+    public void testSeveralEnginesSweepingAtOnceDeleteEachDocumentOnceWithoutError() throws Exception {
+        Engine a = new Engine(store);
+        for (int i = 0; i < 10; i++) a.query("c" + i, StorageType._volatile, 1L);
+        Thread.sleep(50);
+        refresh();
+        java.util.concurrent.atomic.AtomicInteger failures = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.List<Thread> threads = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            final PersistentResourceStore engine = restarted();
+            Thread thread = new Thread(() -> {
+                try {
+                    engine.deleteExpiredPages(System.currentTimeMillis());
+                } catch (RuntimeException e) {
+                    failures.incrementAndGet();
+                }
+            });
+            threads.add(thread);
+            thread.start();
+        }
+        for (Thread thread : threads) thread.join();
+        Assert.assertEquals(0, failures.get());
+        refresh();
+        for (int i = 0; i < 10; i++) {
+            Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "c" + i).get().isExists());
+            Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "c" + i + "/1").get().isExists());
+        }
     }
 
     @Test
