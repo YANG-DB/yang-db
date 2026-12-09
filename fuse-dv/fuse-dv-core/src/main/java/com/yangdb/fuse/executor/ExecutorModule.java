@@ -118,6 +118,10 @@ public class ExecutorModule extends ModuleBase {
         binder.bind(Boolean.class)
                 .annotatedWith(Names.named(ResourceStoreFactory.durableName))
                 .toInstance(!conf.hasPath(ResourceStoreFactory.durableName) || conf.getBoolean(ResourceStoreFactory.durableName));
+        binder.bind(Integer.class)
+                .annotatedWith(Names.named(PersistentResourceStore.pageMaxBytesName))
+                .toInstance(conf.hasPath(PersistentResourceStore.pageMaxBytesName) ?
+                        conf.getInt(PersistentResourceStore.pageMaxBytesName) : PersistentResourceStore.DEFAULT_PAGE_MAX_BYTES);
         binder.bind(ResourceStore.class)
                 .annotatedWith(Names.named(ResourceStoreFactory.injectionName))
                 .to(PersistentResourceStore.class)
