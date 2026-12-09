@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# AWS smoke test: the steps that talk to AWS, one sub-command each. The workflow .github/workflows/aws-smoke.yml
+# runs them in this order; the runbook is README.md next to this file.
+#
+#   smoke.sh create     create the domain yangdb-smoke-<version> and wait until it is active (refuses a second one)
+#   smoke.sh fgac       as the domain's master user, create the FGAC role from ../fgac-role.json and map the engine role
+#   smoke.sh assume     assume the engine role; the temporary credentials go to $GITHUB_ENV as ENGINE_AWS_* (masked)
+#   smoke.sh engine     start the engine image against the domain with opensearch.auth.type = sigv4
+#
+# Needs: aws CLI, jq, python3 with botocore (sigv4_call.py), docker (engine). Credentials of the deployer role in the
+# environment (the workflow gets them from OIDC). Every command is echoed; no credential is ever an argument.
+#
+# Settings (environment):
+#   AWS_REGION             required, e.g. us-east-2
+#   OPENSEARCH_VERSION     default 2.19 (domain engine version OpenSearch_<it>)
+#   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user
+#   ENGINE_ROLE_NAME       default yangdb-smoke-engine
+#   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REGION="${AWS_REGION:?set AWS_REGION, e.g. us-east-2}"
+VERSION="${OPENSEARCH_VERSION:-2.19}"
+PREFIX="yangdb-smoke-"
+if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    echo "OPENSEARCH_VERSION must look like 2.19, not '$VERSION'" >&2
+    exit 2
+fi
+DOMAIN="${PREFIX}${VERSION//./-}"
+ENGINE_ROLE_NAME="${ENGINE_ROLE_NAME:-yangdb-smoke-engine}"
+ENGINE_IMAGE="${ENGINE_IMAGE:-yangdb/yang.db:Dragons}"
+CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
+
+# Index patterns of the Dragons tutorial data (docker/e2e/load_tutorial.py FILES), the indices the engine loads and reads.
+DRAGONS_PATTERNS='["dragon","person","horse","kingdom","guild","idx_fire_*","idx_freeze_*","know","memberof","originatedin","own","registeredin","subjectof"]'
+
+# What loading through the engine needs on those indices, beyond fgac-role.json's read block (docs/deploy/aws.md
+# step 1, "to load data through the engine"). indices:admin/create is not in that list: the loader's init call
+# creates the indices, so it is needed; the first run confirms it, and README.md says how to fold it back.
+LOAD_ACTIONS='["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put","indices:monitor/settings/get","indices:admin/mappings/get","indices:admin/refresh*"]'
+
+run() { echo "+ $*"; "$@"; }
+log() { echo "== $*"; }
+
+account_id() { aws sts get-caller-identity --query Account --output text; }
+
+# Wait for the domain to finish processing and report its endpoint in $ENDPOINT.
+wait_active() {
+    local deadline=$((SECONDS + CREATE_TIMEOUT_SECONDS)) processing endpoint
+    while :; do
+        processing="$(aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query 'DomainStatus.Processing' --output text)"
+        endpoint="$(aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query 'DomainStatus.Endpoint' --output text)"
+        echo "  $(date -u +%H:%M:%S) processing=$processing endpoint=$endpoint"
+        if [ "$processing" = "False" ] && [ -n "$endpoint" ] && [ "$endpoint" != "None" ]; then
+            ENDPOINT="$endpoint"
+            return 0
+        fi
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            echo "The domain $DOMAIN was not active after $((CREATE_TIMEOUT_SECONDS / 60)) minutes." >&2
+            return 1
+        fi
+        sleep 30
+    done
+}
+
+endpoint_of() {
+    aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query 'DomainStatus.Endpoint' --output text
+}
+
+cmd_create() {
+    : "${DEPLOYER_ROLE_ARN:?set DEPLOYER_ROLE_ARN (the role that becomes the master user of the domain)}"
+    log "Domain $DOMAIN, OpenSearch_$VERSION, $REGION"
+
+    # one smoke domain at a time: a left-over one costs money and may be what a failed run needs to be looked at
+    local existing
+    existing="$(aws opensearch list-domain-names --region "$REGION" \
+        --query "DomainNames[?starts_with(DomainName, '${PREFIX}')].DomainName" --output text)"
+    if [ -n "$existing" ]; then
+        echo "A smoke domain already exists in $REGION: $existing" >&2
+        echo "Refusing to create another. Look at it, then run docs/deploy/aws/smoke/teardown.sh" >&2
+        exit 1
+    fi
+
+    local account engine_arn policy
+    account="$(account_id)"
+    engine_arn="arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}"
+    policy="$(mktemp)"
+    # only the deployer and the engine role may sign requests to this domain (FGAC then decides what each may do)
+    cat > "$policy" <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "AWS": ["${DEPLOYER_ROLE_ARN}", "${engine_arn}"] },
+      "Action": "es:ESHttp*",
+      "Resource": "arn:aws:es:${REGION}:${account}:domain/${DOMAIN}/*"
+    }
+  ]
+}
+EOF
+    echo "access policy:"; cat "$policy"
+
+    run aws opensearch create-domain --region "$REGION" --domain-name "$DOMAIN" \
+        --engine-version "OpenSearch_${VERSION}" \
+        --cluster-config InstanceType=t3.small.search,InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false \
+        --ebs-options EBSEnabled=true,VolumeType=gp3,VolumeSize=10 \
+        --node-to-node-encryption-options Enabled=true \
+        --encryption-at-rest-options Enabled=true \
+        --domain-endpoint-options EnforceHTTPS=true,TLSSecurityPolicy=Policy-Min-TLS-1-2-2019-07 \
+        --advanced-security-options "Enabled=true,InternalUserDatabaseEnabled=false,MasterUserOptions={MasterUserARN=${DEPLOYER_ROLE_ARN}}" \
+        --access-policies "file://${policy}" \
+        --tag-list Key=purpose,Value=yangdb-smoke \
+        --query 'DomainStatus.DomainName' --output text
+    rm -f "$policy"
+
+    log "Waiting for the domain to be active (at most $((CREATE_TIMEOUT_SECONDS / 60)) minutes)"
+    local started=$SECONDS
+    wait_active
+    log "Active after $((SECONDS - started)) seconds: https://$ENDPOINT"
+    if [ -n "${GITHUB_ENV:-}" ]; then
+        { echo "SMOKE_DOMAIN=$DOMAIN"; echo "SMOKE_ENDPOINT=$ENDPOINT"; echo "SMOKE_CREATE_SECONDS=$((SECONDS - started))"; } >> "$GITHUB_ENV"
+    fi
+}
+
+cmd_fgac() {
+    local endpoint body mapping
+    endpoint="$(endpoint_of)"
+    [ -n "$endpoint" ] && [ "$endpoint" != "None" ] || { echo "domain $DOMAIN has no endpoint" >&2; exit 1; }
+    local account engine_arn
+    account="$(account_id)"
+    engine_arn="arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}"
+    body="$(mktemp)"; mapping="$(mktemp)"
+
+    # fgac-role.json with the tutorial's index patterns in place of the placeholder, plus the load block
+    jq --argjson patterns "$DRAGONS_PATTERNS" --argjson load "$LOAD_ACTIONS" '
+        .index_permissions |= map(if .index_patterns == ["your-index-pattern-*"] then .index_patterns = $patterns else . end)
+        | .index_permissions += [{"index_patterns": $patterns, "allowed_actions": $load}]' \
+        "$HERE/../fgac-role.json" > "$body"
+    jq -n --arg arn "$engine_arn" '{backend_roles: [$arn]}' > "$mapping"
+    echo "role body:"; cat "$body"
+
+    # as the master user (the deployer role, IAM, no password anywhere)
+    run python3 "$HERE/sigv4_call.py" PUT "https://${endpoint}/_plugins/_security/api/roles/yangdb_engine" --data "$body"
+    run python3 "$HERE/sigv4_call.py" PUT "https://${endpoint}/_plugins/_security/api/rolesmapping/yangdb_engine" --data "$mapping"
+    run python3 "$HERE/sigv4_call.py" GET "https://${endpoint}/_plugins/_security/api/rolesmapping/yangdb_engine"
+    rm -f "$body" "$mapping"
+}
+
+cmd_assume() {
+    : "${GITHUB_ENV:?assume runs in the workflow: it writes the credentials to GITHUB_ENV}"
+    local account out key secret token
+    account="$(account_id)"
+    echo "+ aws sts assume-role --role-arn arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME} --role-session-name yangdb-smoke"
+    out="$(aws sts assume-role --role-arn "arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}" \
+        --role-session-name yangdb-smoke --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)"
+    key="$(echo "$out" | cut -f1)"; secret="$(echo "$out" | cut -f2)"; token="$(echo "$out" | cut -f3)"
+    echo "::add-mask::$key"; echo "::add-mask::$secret"; echo "::add-mask::$token"
+    { echo "ENGINE_AWS_ACCESS_KEY_ID=$key"; echo "ENGINE_AWS_SECRET_ACCESS_KEY=$secret"; echo "ENGINE_AWS_SESSION_TOKEN=$token"; } >> "$GITHUB_ENV"
+    echo "engine role assumed; credentials are in ENGINE_AWS_* (the deployer's AWS_* are left alone)"
+}
+
+cmd_engine() {
+    : "${ENGINE_AWS_ACCESS_KEY_ID:?run assume first}"
+    local endpoint conf
+    endpoint="$(endpoint_of)"
+    conf="$(mktemp)"
+    # The engine reads only its config file. These keys come last, so they win over the image's
+    # opensearch.hosts = ["opensearch"]. No key, secret or token here: the AWS SDK's default chain finds them in the
+    # container's environment. sweepMinutes = 1 makes the background sweep of fuse_system run during the test.
+    # The two codec lines set no index.codec (the cluster default applies): zstd on Amazon
+    # OpenSearch Service is not verified, and it is not what this test is about.
+    cat > "$conf" <<EOF
+
+opensearch.hosts = [ "https://${endpoint}:443" ]
+opensearch.auth.type = sigv4
+opensearch.auth.region = "${REGION}"
+opensearch.auth.service = es
+opensearch.index.codec = ""
+opensearch.index.projection_codec = ""
+fuse.resources.sweepMinutes = 1
+EOF
+    echo "extra engine config:"; cat "$conf"
+    chmod 644 "$conf"
+    run docker rm -f yangdb-smoke >/dev/null 2>&1 || true
+    # -e NAME without a value passes the runner's variable on without writing it into this command line
+    AWS_ACCESS_KEY_ID="$ENGINE_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$ENGINE_AWS_SECRET_ACCESS_KEY" \
+    AWS_SESSION_TOKEN="$ENGINE_AWS_SESSION_TOKEN" AWS_REGION="$REGION" \
+        run docker run -d --name yangdb-smoke -p 8888:8888 \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION \
+            -v "$conf:/tmp/smoke-extra.conf:ro" \
+            --entrypoint bash "$ENGINE_IMAGE" \
+            -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh'
+    local i
+    for i in $(seq 1 60); do
+        if curl -sf -o /dev/null http://localhost:8888/fuse/health; then
+            echo "engine is up after about $((i * 5)) seconds"
+            return 0
+        fi
+        sleep 5
+    done
+    echo "the engine did not become healthy in 5 minutes; its log:" >&2
+    docker logs yangdb-smoke 2>&1 | tail -60 >&2
+    return 1
+}
+
+case "${1:-}" in
+    create) cmd_create ;;
+    fgac) cmd_fgac ;;
+    assume) cmd_assume ;;
+    engine) cmd_engine ;;
+    *) sed -n '2,9p' "${BASH_SOURCE[0]}"; exit 2 ;;
+esac

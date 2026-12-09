@@ -1,0 +1,125 @@
+# AWS smoke test: the engine's native SigV4 (opensearch.auth.type = sigv4) and docs/deploy/aws/fgac-role.json against a
+# REAL Amazon OpenSearch Service domain. It creates a domain, so it costs money while it runs: it starts only by hand
+# (Actions > "AWS smoke test" > Run workflow), never on a pull request or a push, and its environment (aws-smoke)
+# makes a person approve each run. Runbook, cost and one-time IAM setup: docs/deploy/aws/smoke/README.md.
+# tests: .github/scripts/test_aws_smoke.py checks that this file stays manual-only and always deletes the domain.
+name: AWS smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      opensearch_version:
+        description: "OpenSearch version of the domain, e.g. 2.19 (the domain engine version is OpenSearch_<it>)"
+        required: true
+        default: "2.19"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: aws-smoke
+  cancel-in-progress: false
+
+jobs:
+  aws-smoke:
+    name: Smoke test against OpenSearch ${{ github.event.inputs.opensearch_version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: aws-smoke
+    env:
+      AWS_REGION: us-east-2
+      OPENSEARCH_VERSION: ${{ github.event.inputs.opensearch_version }}
+      DEPLOYER_ROLE_ARN: ${{ vars.AWS_SMOKE_ROLE_ARN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build the distribution (core + Dragons assembly)
+        run: bash .github/scripts/mvn_retry.sh install -DskipTests -P core,dragons-assembly
+
+      - name: Build the YANG-DB image
+        run: |
+          test -f distrib/dragon.tar
+          cp docker/Dockerfile distrib/
+          docker build -t yangdb/yang.db:Dragons distrib
+
+      - name: Install the tools (botocore for the signed calls)
+        run: pip install botocore==1.44.22
+
+      # After the build, so the credentials' hour starts when the AWS work does (v6.3.2, pinned by commit)
+      - name: Assume the deployer role (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ vars.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Create the domain and wait until it is active
+        run: bash docs/deploy/aws/smoke/smoke.sh create
+
+      - name: Create the FGAC role and map the engine role (as master user)
+        run: bash docs/deploy/aws/smoke/smoke.sh fgac
+
+      - name: Assume the engine role
+        run: bash docs/deploy/aws/smoke/smoke.sh assume
+
+      - name: Start the engine (sigv4)
+        run: bash docs/deploy/aws/smoke/smoke.sh engine
+
+      - name: Smoke queries and fuse_system calls as the engine role
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.ENGINE_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.ENGINE_AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ env.ENGINE_AWS_SESSION_TOKEN }}
+        run: |
+          set -o pipefail
+          python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
+            --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+
+      # Every 403 or security_exception the engine met is a permission the role lacks: list them with the log line
+      - name: The engine's own 403s and the sweep
+        if: always()
+        run: |
+          {
+            echo "### Engine log: 403 / security_exception / AccessDenied"
+            echo '```'
+            docker logs yangdb-smoke 2>&1 | grep -Ei '403|security_exception|AccessDenied' | head -40 || true
+            echo '```'
+            echo "### Engine log: sweep lines (last 10)"
+            echo '```'
+            docker logs yangdb-smoke 2>&1 | grep -i 'sweep' | tail -10 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect the engine log
+        if: always()
+        run: docker logs yangdb-smoke > engine.log 2>&1 || true
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-smoke-logs
+          path: |
+            smoke.log
+            engine.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # The first credentials last an hour, and creating the domain can take most of it: get fresh ones for the delete
+      - name: Assume the deployer role again (fresh credentials for the delete)
+        if: always()
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ vars.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      # Last, and always: a domain left behind costs money. Deletes every yangdb-smoke-* domain, then checks that none
+      # is left; if the deployer role's credentials expired, run docs/deploy/aws/smoke/teardown.sh by hand.
+      - name: Delete the domain and verify it is gone
+        if: always()
+        run: bash docs/deploy/aws/smoke/teardown.sh
