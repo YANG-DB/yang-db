@@ -59,9 +59,11 @@ class WorkflowCannotSpendMoneyByAccident(unittest.TestCase):
         block = [l.strip() for l in top_level_block(workflow_text(), "permissions") if l.strip()]
         self.assertEqual(["id-token: write", "contents: read"], block)
 
-    def test_role_comes_from_the_variable_and_the_action_is_pinned_to_a_commit(self):
+    def test_role_comes_from_the_secret_and_the_action_is_pinned_to_a_commit(self):
         text = workflow_text()
-        self.assertIn("role-to-assume: ${{ vars.AWS_SMOKE_ROLE_ARN }}", text)
+        self.assertIn("role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}", text)
+        self.assertNotIn("vars.AWS_SMOKE_ROLE_ARN", text)  # a variable is printed in the public log; a secret is masked
+        self.assertIn("MVN: mvn", text)  # mvn_retry.sh needs it
         for use in re.findall(r"uses: (aws-actions/\S+)", text):
             self.assertRegex(use, r"@[0-9a-f]{40}$", use)
 
@@ -78,7 +80,7 @@ class WorkflowCannotSpendMoneyByAccident(unittest.TestCase):
     def test_no_secret_value_is_written_in_the_workflow(self):
         text = workflow_text()
         self.assertNotRegex(text, r"AKIA[0-9A-Z]{16}")
-        self.assertNotIn("secrets.", text)
+        self.assertEqual(set(), set(re.findall(r"secrets\.(\w+)", text)) - {"AWS_SMOKE_ROLE_ARN"})  # only the role ARN
 
 
 class Scripts(unittest.TestCase):
