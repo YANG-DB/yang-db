@@ -88,6 +88,12 @@ jobs:
       - name: No doc links outside docs/
         run: python3 .github/scripts/doc_links.py
 
+      # F37.3 ratchet: the per-release coverage record is well formed and never goes down
+      - name: Coverage history is valid
+        run: |
+          python3 .github/scripts/release_coverage.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_release_coverage.py'
+
       - name: Cypher coverage rows link to real tests
         run: |
           python3 .github/scripts/cypher_coverage.py --check

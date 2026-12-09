@@ -1165,8 +1165,12 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             threshold is a first guess; tune it on the first runs), and total line coverage may not fall below the
             baseline on `main`. Fails the PR, with the uncovered changed lines in the step summary.
             *(medium, Opus for the diff mapping)* Built, tuned on the last 5 merged Java PRs (threshold stays 80%); report-only until the lead makes it blocking.
-      - [ ] F37.3 Ratchet: raise the baseline each release; show coverage per release in the release notes, the
-            dashboard trends and `docs/how-we-build.html`. *(small, Sonnet)*
+      - [x] F37.3 Ratchet: raise the baseline each release; show coverage per release in the release notes, the
+            dashboard trends and `docs/how-we-build.html`. *(small, Sonnet)* Built: `release_coverage.py` records
+            line coverage per release in `docs/coverage-history.json` (0.15.0: 57.7%, from the CI run of its tag
+            commit; 0.14.0 and earlier not measured), refuses a release more than 0.1 below the highest recorded,
+            prints the release-notes line; CI checks the file; the dashboard trends draw it. Rule in COORDINATOR.md
+            "Release coverage". The 0.16.0 notes take their line from `record 0.16.0` + `note 0.16.0`.
       - [ ] F37.5 Style guard in CI: Spotless (or similar) with `ratchetFrom origin/main`, so only the lines a PR
             changes must follow the style and the old code is never mass-reformatted. The first rules (match
             neighbours, don't reformat unrelated lines, `.editorconfig`) are in CLAUDE.md already. *(small–medium, Sonnet)*

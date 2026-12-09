@@ -142,6 +142,13 @@ class TrendsTest(unittest.TestCase):
         self.assertEqual((out[1]["cost_per_pr"], out[1]["cost_per_h"], out[1]["prs"]), (2.5, 5.0, 4))
         self.assertEqual(out[1]["tokens"]["cache_read"], 3)
 
+    def test_trends_coverage_from_history(self):
+        cards = [self.card("0.9.0", 6.0, 3, 1, 1.0), self.card("0.10.0", 10.0, 5, 4, 2.0)]
+        out = dashboard.trends(cards, coverage={"0.10.0": {"line": 57.7}, "0.8.0": {"line": 1.0}})
+        self.assertEqual([r["coverage"] for r in out], [None, 57.7])  # not measured stays None, never invented
+        self.assertEqual({r["coverage"] for r in dashboard.trends(cards)}, {None})
+        self.assertIsNone(dashboard.trends(cards, coverage={"0.9.0": {"line": None}})[0]["coverage"])
+
     def test_trends_empty(self):
         self.assertEqual(dashboard.trends([]), [])
 
