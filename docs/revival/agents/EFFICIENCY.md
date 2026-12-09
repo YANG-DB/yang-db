@@ -18,6 +18,8 @@ coordinator):
 Task:         <one line>
 Size:         <S | S–M | M | M–L | L>  = <units>   (scale in section 2)
 Plan:         <steps, and which model runs each one (section 3)>
+Complexity:   <methods to touch above cyclomatic 15, from `python3 .github/scripts/complexity.py touched <files> --xml <coverage.xml>`;
+               each raises the units and moves the task to Opus; the xml is the `coverage` artifact of the latest CI run on main>
 Tests:        <use cases touched (incl. existing code changed) and the tests covering them; counted in the size>
 Estimate:     ~$<cost>, ~<active hours>; range <low>–<high>
 Cheaper/faster: <the alternatives you see, with their saving, or "none">

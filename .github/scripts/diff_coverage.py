@@ -6,12 +6,15 @@
 
 Fails (exit 1) when
   - the changed executable lines in src/main Java files are covered below --threshold percent (default 80), or
-  - total line coverage is below the baseline in docs/coverage-badge.json on the base branch, minus --noise (0.1).
+  - total line coverage is below the baseline in docs/coverage-badge.json on the base branch, minus --noise (0.1), or
+  - a changed method above cyclomatic complexity --complex (15) has its changed lines covered below --complex-diff
+    (90%): risk-weighted diff coverage (F37.6, see complexity.py). Untouched methods are never gated.
 A change with no executable Java lines (docs, tests, comments, imports, deleted lines) passes the first check.
 Prints a Markdown summary (uncovered changed lines per file) for $GITHUB_STEP_SUMMARY. Python stdlib only.
 """
 import argparse, collections, json, re, subprocess, sys
 import xml.etree.ElementTree as ET
+import complexity
 
 SRC = re.compile(r'(?:^|/)src/main/(?:java|kotlin)/(.+\.java)$')
 HUNK = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
@@ -75,10 +78,13 @@ def badge_percent(text):
     return float(json.loads(text)['message'].rstrip('%'))
 
 
-def run(diff_text, xml, baseline, threshold=80.0, noise=0.1):
+def run(diff_text, xml, baseline, threshold=80.0, noise=0.1, complex_above=complexity.COMPLEX,
+        complex_diff=complexity.MIN_DIFF):
     """(ok, markdown summary)."""
     report, total = parse_report(xml)
-    cov, exe, missed = measure(parse_diff(diff_text), report)
+    changed = parse_diff(diff_text)
+    cov, exe, missed = measure(changed, report)
+    allm, bad = complexity.risky(changed, complexity.parse_methods(xml), report, complex_above, complex_diff)
     pct = 100.0 * cov / exe if exe else 100.0
     ok_diff = exe == 0 or pct >= threshold
     ok_total = baseline is None or total >= baseline - noise
@@ -89,7 +95,7 @@ def run(diff_text, xml, baseline, threshold=80.0, noise=0.1):
     if missed:
         md.append("\nUncovered changed lines:\n")
         md += [f"- `{f}`: {', '.join(map(str, n))}" for f, n in sorted(missed.items())]
-    return ok_diff and ok_total, "\n".join(md) + "\n"
+    return ok_diff and ok_total and not bad, "\n".join(md) + "\n" + complexity.risk_markdown(allm, bad, complex_above, complex_diff)
 
 
 def git(*a):
@@ -104,6 +110,8 @@ def main():
     p.add_argument('--baseline-file', help='coverage badge JSON instead of origin/<base>:docs/coverage-badge.json')
     p.add_argument('--threshold', type=float, default=80.0)
     p.add_argument('--noise', type=float, default=0.1)
+    p.add_argument('--complex', type=float, default=complexity.COMPLEX, help='complexity above which a method is risky')
+    p.add_argument('--complex-diff', type=float, default=complexity.MIN_DIFF)
     a = p.parse_args()
     diff = open(a.diff_file).read() if a.diff_file else git(
         'diff', '-U0', f'origin/{a.base}...HEAD', '--', '*/src/main/**/*.java')
@@ -113,7 +121,7 @@ def main():
     except Exception as e:                      # no baseline: the total check is skipped, and says so
         print(f"(no coverage baseline: {e.__class__.__name__}; total check skipped)", file=sys.stderr)
         base = None
-    ok, md = run(diff, a.xml, base, a.threshold, a.noise)
+    ok, md = run(diff, a.xml, base, a.threshold, a.noise, a.complex, a.complex_diff)
     print(md)
     return 0 if ok else 1
 
