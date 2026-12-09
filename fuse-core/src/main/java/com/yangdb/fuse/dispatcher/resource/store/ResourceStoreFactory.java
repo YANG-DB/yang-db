@@ -27,6 +27,7 @@ import com.google.inject.name.Named;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 
 import org.slf4j.Logger;
@@ -141,8 +142,25 @@ public class ResourceStoreFactory implements ResourceStore {
                 .findFirst().orElse(stores.iterator().next())
                 .addCursorResource(queryId, cursorResource);
         if (!stores.iterator().next().getQueryResource(queryId).isPresent()) return added;
-        persist("cursor " + queryId + "/" + cursorResource.getCursorId(), store -> store.addCursorResource(queryId, cursorResource));
+        final QueryMetadata query = stores.iterator().next().getQueryResource(queryId).get().getQueryMetadata();
+        persist("cursor " + queryId + "/" + cursorResource.getCursorId(), store -> store.addCursorResource(queryId, cursorResource, query));
         return added;
+    }
+
+    @Override
+    public boolean updateCursor(String queryId, String cursorId, String state) {
+        if (queryId == null || cursorId == null) return false;
+        final boolean[] updated = {false};
+        persist("cursor state " + queryId + "/" + cursorId, store -> updated[0] = store.updateCursor(queryId, cursorId, state));
+        return updated[0];
+    }
+
+    @Override
+    public java.util.List<PageResource> getPageResources(String queryId, String cursorId) {
+        if (queryId == null || cursorId == null) return java.util.Collections.emptyList();
+        return stores.stream().skip(1).findFirst()
+                .map(store -> store.getPageResources(queryId, cursorId))
+                .orElse(java.util.Collections.emptyList());
     }
 
     @Override

@@ -60,9 +60,34 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
     }
 
     /**
-     * delete the saved pages whose expiry time is before {@code now} (F35.2, with F22.3's clean-up)
+     * add a cursor, knowing its query (F35.3a: a saved cursor expires with the query's ttl); stores that keep cursors
+     * with their query ignore the query
+     */
+    default boolean addCursorResource(String queryId, CursorResource cursorResource, QueryMetadata query) {
+        return addCursorResource(queryId, cursorResource);
+    }
+
+    /**
+     * record that this engine task served a cursor a page, and the cursor's state after it (F35.3a: the heartbeat
+     * that tells a running cursor from an interrupted one); stores that hold the cursor itself do nothing
+     */
+    default boolean updateCursor(String queryId, String cursorId, String state) {
+        return false;
+    }
+
+    /**
+     * the saved pages of a cursor, oldest first, without their rows (F35.3a: the page list of a cursor this engine
+     * task doesn't hold)
+     */
+    default java.util.List<PageResource> getPageResources(String queryId, String cursorId) {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * delete the saved pages whose expiry time is before {@code now} (F35.2, with F22.3's clean-up), and from F35.3a
+     * the expired query and cursor documents too
      *
-     * @return the number of pages deleted
+     * @return the number of documents deleted
      */
     default long deleteExpiredPages(long now) {
         return 0;

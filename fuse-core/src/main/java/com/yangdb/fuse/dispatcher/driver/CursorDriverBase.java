@@ -25,6 +25,7 @@ package com.yangdb.fuse.dispatcher.driver;
 import com.codahale.metrics.MetricRegistry;
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
@@ -110,17 +111,22 @@ public abstract class CursorDriverBase implements CursorDriver {
             return Optional.empty();
         }
 
+        //F35.3a: a cursor read back from the system index has no profile, and its last page is its newest saved one
+        final String currentPageId = cursorResource.get().isRestored() ?
+                Stream.ofAll(resourceStore.getPageResources(queryId, cursorId)).map(PageResource::getPageId).lastOption().getOrElse("0") :
+                cursorResource.get().getCurrentPageId();
         return Optional.of(new CursorResourceInfo(
                 urlSupplier.resourceUrl(queryId, cursorId),
                 cursorId,
                 cursorResource.get().getCursorRequest(),
-                cursorResource.get().getProfileInfo().infoData(cursorResource.get().getCursorRequest()),
+                cursorResource.get().getProfileInfo() == null ? null :
+                        cursorResource.get().getProfileInfo().infoData(cursorResource.get().getCursorRequest()),
                 urlSupplier.pageStoreUrl(queryId, cursorId),
-                resourceStore.getPageResource(queryId,cursorId,cursorResource.get().getCurrentPageId()).isPresent() ?
+                resourceStore.getPageResource(queryId,cursorId,currentPageId).isPresent() ?
                         Collections.singletonList(
-                                pageDriver.getInfo(queryId,cursorId,cursorResource.get().getCurrentPageId()).get()) :
+                                pageDriver.getInfo(queryId,cursorId,currentPageId).get()) :
                         Collections.EMPTY_LIST
-                ));
+                ).withState(cursorResource.get().getState()));
     }
 
 
@@ -132,10 +138,16 @@ public abstract class CursorDriverBase implements CursorDriver {
         }
         //try delete inner cursors
         queryResource.get().getInnerQueryResources().forEach(inner->delete(inner.getQueryMetadata().getId(),cursorId));
-        //remove any existing underlying open scrolls
-        queryResource.get().getCursorResource(cursorId).get().clearScrolls();
+        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
+        if (!cursorResource.isPresent()) {
+            return Optional.empty();
+        }
+        //remove any existing underlying open scrolls (a cursor read back from the system index has none)
+        cursorResource.get().clearScrolls();
         //delete outer cursor
         queryResource.get().deleteCursorResource(cursorId);
+        //and its saved copy and pages (F35.3a), so it isn't listed again after a restart
+        resourceStore.deleteCursorResource(queryId, cursorId);
         return Optional.of(true);
     }
 

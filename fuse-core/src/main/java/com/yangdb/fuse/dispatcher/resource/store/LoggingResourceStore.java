@@ -158,6 +158,16 @@ public class LoggingResourceStore implements ResourceStore {
     }
 
     @Override
+    public boolean updateCursor(String queryId, String cursorId, String state) {
+        return this.innerResourceStore.updateCursor(queryId, cursorId, state);
+    }
+
+    @Override
+    public java.util.List<PageResource> getPageResources(String queryId, String cursorId) {
+        return this.innerResourceStore.getPageResources(queryId, cursorId);
+    }
+
+    @Override
     public boolean deletePageResource(String queryId, String cursorId, String pageId) {
         Optional<QueryResource> queryResource = this.innerResourceStore.getQueryResource(queryId);
         Optional<CursorResource> cursorResource = queryResource.flatMap(queryResource1 -> queryResource1.getCursorResource(cursorId));

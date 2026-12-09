@@ -129,6 +129,24 @@ public class CursorResourceInfo extends ResourceInfoBase {
         return error;
     }
 
+    /**
+     * open, done, interrupted (a saved cursor whose engine task restarted before its last page) or running_elsewhere
+     * (F35.3a)
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
+    }
+
+    public CursorResourceInfo withState(String state) {
+        this.state = state;
+        return this;
+    }
+
     public CursorResourceInfo error(FuseError error) {
         CursorResourceInfo clone  = new CursorResourceInfo(
                 this.getResourceUrl(),
@@ -146,6 +164,7 @@ public class CursorResourceInfo extends ResourceInfoBase {
 
     //region Fields
     private FuseError error;
+    private String state;
     private CreateCursorRequest cursorRequest;
     private String pageStoreUrl;
     private List<QueryProfileStepInfoData> profileInfo;

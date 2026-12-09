@@ -117,6 +117,14 @@ public class QueryResource {
         return String.valueOf(this.cursorSequence.incrementAndGet());
     }
 
+    /**
+     * new cursor ids continue after {@code lastCursorId}, so a query read back with its saved cursors (F35.3a) never
+     * gives a new cursor the id of a saved one
+     */
+    public void continueCursorIdsAfter(int lastCursorId) {
+        this.cursorSequence.accumulateAndGet(lastCursorId, Math::max);
+    }
+
     public String getCurrentCursorId() {
         return String.valueOf(this.cursorSequence.get());
     }

@@ -156,6 +156,66 @@ public class ResourceStoreFactoryTest {
         Assert.assertTrue(factory.getPageResource("q1", "c1", "1").isPresent());
     }
 
+    /** a persistent store that records cursor saves and heartbeats, and has one saved page per cursor (F35.3a) */
+    private static final class SavedCursors extends InMemoryResourceStore {
+        final java.util.List<String> calls = new java.util.ArrayList<>();
+
+        SavedCursors() {
+            super(System::currentTimeMillis);
+        }
+
+        @Override
+        public boolean addCursorResource(String queryId, CursorResource cursorResource, QueryMetadata query) {
+            calls.add("add " + queryId + "/" + cursorResource.getCursorId() + " ttl " + query.getTtl());
+            return true;
+        }
+
+        @Override
+        public boolean updateCursor(String queryId, String cursorId, String state) {
+            calls.add("update " + queryId + "/" + cursorId + " " + state);
+            return true;
+        }
+
+        @Override
+        public java.util.List<PageResource> getPageResources(String queryId, String cursorId) {
+            return java.util.Collections.singletonList(new PageResource<>("1", 5).available());
+        }
+    }
+
+    @Test
+    public void testCursorIsSavedWithItsQueryMetadataAndHeartbeat() {
+        SavedCursors saved = new SavedCursors();
+        ResourceStoreFactory factory = new ResourceStoreFactory(saved);
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        factory.addCursorResource("q1", new CursorResource("c1", null, null, null));
+        Assert.assertTrue(factory.updateCursor("q1", "c1", CursorResource.DONE));
+        Assert.assertEquals(java.util.Arrays.asList("add q1/c1 ttl 100000", "update q1/c1 done"), saved.calls);
+        Assert.assertEquals(1, factory.getPageResources("q1", "c1").size());
+        Assert.assertTrue(factory.getPageResources(null, "c1").isEmpty());
+        Assert.assertFalse(factory.updateCursor("q1", null, CursorResource.DONE));
+    }
+
+    @Test
+    public void testNotDurableRecordsNoHeartbeat() {
+        SavedCursors saved = new SavedCursors();
+        ResourceStoreFactory factory = new ResourceStoreFactory(saved);
+        factory.setDurable(false);
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        Assert.assertFalse(factory.updateCursor("q1", "c1", CursorResource.OPEN));
+        Assert.assertTrue(saved.calls.isEmpty());
+    }
+
+    @Test
+    public void testHeartbeatFailureIsNotAnError() {
+        ResourceStoreFactory factory = new ResourceStoreFactory(new InMemoryResourceStore(System::currentTimeMillis) {
+            @Override
+            public boolean updateCursor(String queryId, String cursorId, String state) {
+                throw new IllegalStateException("system index full");
+            }
+        });
+        Assert.assertFalse(factory.updateCursor("q1", "c1", CursorResource.OPEN));
+    }
+
     @Test
     public void testNullIdsAreIgnored() {
         Assert.assertFalse(factory.getQueryResource(null).isPresent());

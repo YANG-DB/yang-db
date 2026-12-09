@@ -1062,8 +1062,31 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             `ResourceStoreFactoryTest`, `PageDriverBaseSavedPagesTest`, `PersistentResourceStorePageCapTest`, `ExpirePagesTest`. Not done: listing a
             cursor's pages from another task, a put-mapping for an existing version-2 index, and the clean-up of
             expired query and cursor documents.
-      - [ ] F35.3 A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
-            skip the rows already returned; an owner-and-heartbeat lease so another task can take it over *(medium)*
+      - [x] F35.3a Queries and cursors are listed and described after a restart, and an interrupted cursor says so
+            *(small–medium)*. Done on `feat/f35-3-restart`:
+            - A query read back from `fuse_system` comes with its saved cursors. `GET .../cursor` lists them and
+              `GET .../cursor/{id}` shows a new `state`: `open`, `done` (it returned a page shorter than asked for),
+              `running_elsewhere` (another engine task served it a page within `fuse.resources.cursorLeaseMillis`,
+              default 30 s) or `interrupted`.
+            - `GET .../cursor/{id}/page` lists a cursor's saved pages, and the saved pages are served as in F35.2.
+            - Asking an interrupted cursor for a page answers **409** with the reason, not 404 and not an empty page.
+            - Cursor documents carry `engine` (an id the engine task draws when it starts) and `heartbeat` (renewed
+              by every page): mapping version 5.
+            - Query and cursor documents carry `expiresAt`. Expired ones are not served, and the clean-up deletes
+              them with their pages.
+            - Deleting a cursor deletes its saved document and pages, and deleting a query deletes its cursor
+              documents. Before, both stayed in `fuse_system` and would have been listed again after a restart.
+            - `DELETE` of an unknown cursor answers 404 (it threw).
+            - New cursor ids continue after the saved ones.
+            - Tests: `PersistentResourceStoreIT` (restart: new stores over the same node; lease; delete; expiry;
+              a cursor saved before F35.3a), `CursorDriverBaseTest`, `PageDriverBaseSavedPagesTest`,
+              `ResourceStoreFactoryTest`, `StandardPageControllerInterruptedTest`.
+            - Not done: a new cursor on a restored query (Q46); documents written before F35.3a have no `expiresAt`
+              and are never cleaned up.
+      - [ ] F35.3b A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
+            skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
+            *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
+            operators need deserializers first.
       - [ ] F35.4 The AWS blueprint without sticky sessions; AWS guide and docs *(small)*
       - [ ] F35.5 Checkpoints per hop, with F31's stage indices *(with F31)*
 

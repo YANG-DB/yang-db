@@ -156,4 +156,100 @@ public class CursorDriverBaseTest {
         assertFalse(driver.getInfo("q", "1").isPresent());
         assertFalse(driver.getInfo("q").get().getResourceUrls().iterator().hasNext());
     }
+
+    /** a restarted engine's store: the query and its cursor were read back from the system index, with two saved pages */
+    static final class RestoredStore extends InMemoryResourceStore {
+        final java.util.List<String> deleted = new java.util.ArrayList<>();
+        final java.util.List<String> updated = new java.util.ArrayList<>();
+        final java.util.Map<String, com.yangdb.fuse.dispatcher.resource.PageResource> saved = new java.util.LinkedHashMap<>();
+
+        RestoredStore(String queryId, String state) {
+            query(this, queryId);
+            getQueryResource(queryId).get().addCursorResource("1",
+                    CursorResource.restored("1", request(), 1000L, state));
+            getQueryResource(queryId).get().continueCursorIdsAfter(1);
+            saved.put("1", new com.yangdb.fuse.dispatcher.resource.PageResource<>("1",
+                    new com.yangdb.fuse.model.results.CsvQueryResult(new String[]{"a,b"}), 5, 3).withActualSize(5).available());
+            saved.put("2", new com.yangdb.fuse.dispatcher.resource.PageResource<>("2",
+                    new com.yangdb.fuse.model.results.CsvQueryResult(new String[]{"c,d"}), 5, 3).withActualSize(5).available());
+        }
+
+        @Override
+        public java.util.List<com.yangdb.fuse.dispatcher.resource.PageResource> getPageResources(String queryId, String cursorId) {
+            return new java.util.ArrayList<>(saved.values());
+        }
+
+        @Override
+        public Optional<com.yangdb.fuse.dispatcher.resource.PageResource> getPageResource(String queryId, String cursorId, String pageId) {
+            Optional<com.yangdb.fuse.dispatcher.resource.PageResource> held = super.getPageResource(queryId, cursorId, pageId);
+            return held.isPresent() ? held : Optional.ofNullable(saved.get(pageId));
+        }
+
+        @Override
+        public boolean deleteCursorResource(String queryId, String cursorId) {
+            deleted.add(queryId + "/" + cursorId);
+            return super.deleteCursorResource(queryId, cursorId);
+        }
+
+        @Override
+        public boolean updateCursor(String queryId, String cursorId, String state) {
+            updated.add(queryId + "/" + cursorId + " " + state);
+            return true;
+        }
+    }
+
+    @Test
+    public void testRestoredCursorIsListedAndDescribedWithItsStateAndLastSavedPage() {
+        CursorDriverBase restarted = driver(new RestoredStore("q", CursorResource.INTERRUPTED));
+        assertEquals(1, javaslang.collection.Stream.ofAll(restarted.getInfo("q").get().getResourceUrls()).size());
+        CursorResourceInfo info = restarted.getInfo("q", "1").get();
+        assertEquals(CursorResource.INTERRUPTED, info.getState());
+        assertTrue(info.getCursorRequest() instanceof CreatePathsCursorRequest);
+        assertEquals(null, info.getProfileInfo());
+        assertEquals(1, info.getPageResourceInfos().size());
+        assertEquals("2", info.getPageResourceInfos().get(0).getResourceId());
+    }
+
+    @Test
+    public void testLiveCursorIsDescribedAsOpenThenDone() {
+        query(store, "q");
+        driver.create("q", request());
+        assertEquals(CursorResource.OPEN, driver.getInfo("q", "1").get().getState());
+        //the stub page driver returns 2 rows: a page of 5 is the last one
+        driver.pageDriver.create("q", "1", 5);
+        assertEquals(CursorResource.DONE, driver.getInfo("q", "1").get().getState());
+    }
+
+    @Test
+    public void testNewCursorOfARestoredQueryGetsTheNextId() {
+        RestoredStore restored = new RestoredStore("q", CursorResource.INTERRUPTED);
+        assertEquals("2", driver(restored).create("q", request()).get().getResourceId());
+    }
+
+    @Test
+    public void testDeletingARestoredCursorDeletesItsSavedCopy() {
+        RestoredStore restored = new RestoredStore("q", CursorResource.INTERRUPTED);
+        CursorDriverBase restarted = driver(restored);
+        assertEquals(Optional.of(true), restarted.delete("q", "1"));
+        assertEquals(java.util.Collections.singletonList("q/1"), restored.deleted);
+        assertFalse(restarted.getInfo("q", "1").isPresent());
+    }
+
+    @Test
+    public void testDeletingALiveCursorClearsItsScrollsAndDeletesItsSavedCopy() {
+        RestoredStore restored = new RestoredStore("q", CursorResource.INTERRUPTED);
+        CursorDriverBase restarted = driver(restored);
+        restarted.create("q", request());
+        StubCursor cursor = (StubCursor) restored.getQueryResource("q").get().getCursorResource("2").get().getCursor();
+        assertEquals(Optional.of(true), restarted.delete("q", "2"));
+        assertEquals(1, cursor.cleared);
+        assertEquals(java.util.Collections.singletonList("q/2"), restored.deleted);
+    }
+
+    @Test
+    public void testDeletingAnUnknownCursorOfAKnownQueryIsNotFound() {
+        //was a NoSuchElementException (Optional.get on no cursor) before F35.3a
+        query(store, "q");
+        assertFalse(driver.delete("q", "7").isPresent());
+    }
 }
