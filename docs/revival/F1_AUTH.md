@@ -1,6 +1,7 @@
 # F1: API authentication, and credentials towards OpenSearch (design note)
 
-Status: **proposed**, 2026-12-08. The user agrees it before any code. Target release **0.16.0** (production
+Status: **agreed**, 2026-12-09: the user accepted all twelve recommendations in "Open questions" below as decided. S6 and S8
+(F1a, F1b) may start. Target release **0.16.0** (production
 readiness). Implemented by F1a (API authentication, week-plan task S6) and F1b (basic auth and SigV4 towards
 OpenSearch, task S8). See the [ROADMAP](ROADMAP.md) F1 entry and the [week plan](agents/WEEK_PLAN.md) §4 AQ4.
 
@@ -277,7 +278,7 @@ The totals are the week plan's; the split inside each is an estimate, not a meas
 - Whether the CloudWatch agent's Prometheus scrape can send credentials.
 - Anything against a real Amazon OpenSearch Service domain.
 
-## Open questions for the user (each with a recommendation)
+## Decisions (2026-12-09: all twelve recommendations agreed)
 
 1. **`/fuse/metrics` with auth on:** protected or open? *Recommend:* protected by default (`read`), with
    `fuse.auth.openPaths` to open it.
