@@ -297,6 +297,17 @@ function lineChart(rows,mode){
   });
   return '<div class="chart wide">'+head+'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Cost '+label+' per release">'+s+'</svg></div>';
 }
+function coverageChart(rows){
+  // F37.3: total line coverage recorded at each release (docs/coverage-history.json); a release without a figure is a gap
+  var W=1060,H=200,m={l:52,r:14,t:10,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b,n=rows.length,head='<h3>Line coverage per release <span class="muted">(%, recorded at release)</span></h3>';
+  if(!rows.some(function(r){return r.coverage!=null}))return '<div class="chart wide">'+head+'<p class="muted">No release has a recorded coverage figure yet.</p></div>';
+  var s=chartFrame(n,W,H,m,100,function(v){return Math.round(v)+'%'},rows.map(function(r){return r.version})),d='',prevOk=false,pts=[];
+  rows.forEach(function(r,k){var v=r.coverage;if(v==null){prevOk=false;return}var x=m.l+iw*(k+.5)/n,y=m.t+ih-ih*v/100;d+=(prevOk?' L ':' M ')+x.toFixed(1)+' '+y.toFixed(1);prevOk=true;pts.push([x,y,r])});
+  s+='<path d="'+d+'" fill="none" stroke="#4c9be8" stroke-width="2.5" stroke-linejoin="round"/>';
+  pts.forEach(function(p){var t='<b>'+esc(p[2].version)+'</b><br>'+p[2].coverage+'% of lines';
+    s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#4c9be8" stroke="var(--surface)" stroke-width="2"/><circle class="hit" tabindex="0" cx="'+p[0]+'" cy="'+p[1]+'" r="14" data-tip="'+esc(t)+'" aria-label="'+esc(t.replace(/<[^>]+>/g,' '))+'"/>'});
+  return '<div class="chart wide">'+head+'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Line coverage per release">'+s+'</svg></div>';
+}
 function renderTrends(d){
   var el=document.getElementById('trends'), rows=d.trends||[], sig=trendMode+JSON.stringify(rows);
   if(sig===el.dataset.sig)return;el.dataset.sig=sig;
@@ -308,7 +319,7 @@ function renderTrends(d){
     return '<b>'+r.version+'</b> · '+(r.date||'').slice(0,10)+'<br>'+ms.filter(function(x){return r.by_model[x[0]]}).map(function(x){return x[1]+' '+usd(r.by_model[x[0]])}).join('<br>')+'<br>Total '+usd(r.cost)});
   var c2=stackChart('Tokens per release by type',rows,TOKEN_TYPES,function(r,k){return r.tokens[k]||0},fmtTok,function(r){
     return '<b>'+r.version+'</b> · '+r.calls+' calls<br>'+TOKEN_TYPES.map(function(x){return x[1]+' '+fmtTok(r.tokens[x[0]]||0)}).join('<br>')});
-  el.innerHTML='<div class="charts">'+c1+c2+lineChart(rows,trendMode)+'</div>';
+  el.innerHTML='<div class="charts">'+c1+c2+lineChart(rows,trendMode)+coverageChart(rows)+'</div>';
 }
 document.addEventListener('mouseover',function(e){showTip(e.target,e)});
 document.addEventListener('mousemove',function(e){if(tipEl&&tipEl.style.display==='block')placeTip(e.clientX,e.clientY)});

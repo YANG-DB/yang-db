@@ -235,10 +235,11 @@ def window(scan, t0, t1):
             "tokens": dict(zip(("input", "output", "cache_read", "cache_write"), tok))}
 
 
-def trends(cards, since="0.8.0"):
+def trends(cards, since="0.8.0", coverage=None):
     """Per-release series for the Trends panel, oldest first: releases from `since` on whose window has API calls.
-    cost per PR counts the PRs merged in the window (None when there are none), cost per active hour likewise."""
-    out = []
+    cost per PR counts the PRs merged in the window (None when there are none), cost per active hour likewise.
+    coverage is docs/coverage-history.json's "releases" (F37.3): each entry gets that release's line coverage or None."""
+    out, coverage = [], coverage or {}
     for c in sorted(cards, key=lambda c: vkey(c["version"])):
         w = c["window"]
         if vkey(c["version"]) < vkey(since) or not w["calls"]:
@@ -247,7 +248,8 @@ def trends(cards, since="0.8.0"):
         out.append({"version": c["version"], "date": c["date"], "cost": w["cost"], "by_model": w["by_model"],
                     "tokens": w["tokens"], "calls": w["calls"], "prs": prs, "active_h": w["active_h"],
                     "cost_per_pr": round(w["cost"] / prs, 2) if prs else None,
-                    "cost_per_h": round(w["cost"] / w["active_h"], 2) if w["active_h"] else None})
+                    "cost_per_h": round(w["cost"] / w["active_h"], 2) if w["active_h"] else None,
+                    "coverage": (coverage.get(c["version"]) or {}).get("line")})
     return out
 
 
@@ -488,6 +490,10 @@ class Dashboard:
         scan = scan_transcripts(self.transcripts) if self.transcripts.exists() else \
             {"calls": [], "stamps": [], "sessions": {}}
         rel = releases(self.root)
+        try:
+            cov = json.loads(self.read("docs/coverage-history.json") or "{}").get("releases", {})
+        except ValueError:
+            cov = {}
         prs = open_prs(self.root)
         items = rm["items"]
 
@@ -588,7 +594,7 @@ class Dashboard:
                             "gh": prs is not None, "rate_known": known, "rate_new": new},
                 "no_trace_all": fallback,
                 "current": {"items": inprog, "blockers": blockers},
-                "next_release": next_release, "releases": cards, "trends": trends(cards),
+                "next_release": next_release, "releases": cards, "trends": trends(cards, coverage=cov),
                 "units": units}
 
 
