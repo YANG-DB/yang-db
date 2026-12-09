@@ -1031,8 +1031,10 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             The page driver reads a page from its cursor, else from the saved pages, so another engine task (or a
             restarted one) serves `GET .../page/{id}` and its data; deleting a page, cursor or query deletes the saved
             copies; `DELETE /fuse/projection?olderThan=` also deletes expired pages. Best-effort: a failed save is
-            logged and the page still returned. Tests: `PersistentResourceStoreIT` (two engines on one node, expiry),
-            `ResourceStoreFactoryTest`, `PageDriverBaseSavedPagesTest`, `ExpirePagesTest`. Not done: listing a
+            logged and the page still returned. Pages over `fuse.resources.pageMaxBytes` (default 512 KB of JSON)
+            are not saved: the first CI run, which saved every page, tripped the 512 MB OpenSearch node's circuit
+            breaker in the benchmark (100,000-row pages). Tests: `PersistentResourceStoreIT` (two engines on one node, expiry),
+            `ResourceStoreFactoryTest`, `PageDriverBaseSavedPagesTest`, `PersistentResourceStorePageCapTest`, `ExpirePagesTest`. Not done: listing a
             cursor's pages from another task, a put-mapping for an existing version-2 index, and the clean-up of
             expired query and cursor documents.
       - [ ] F35.3 A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and

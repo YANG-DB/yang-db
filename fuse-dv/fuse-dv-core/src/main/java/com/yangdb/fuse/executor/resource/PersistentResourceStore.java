@@ -94,6 +94,13 @@ public class PersistentResourceStore implements ResourceStore {
     public static final String DATA_TYPE = "dataType";
     static final int DELETE_BATCH = 1000;
     /**
+     * setting: the largest page, in bytes of its rows' JSON, that is saved (F35.2). A larger page is still returned,
+     * only not saved, so it can't be read back by another engine task. 0 or less saves no page.
+     */
+    public static final String pageMaxBytesName = "fuse.resources.pageMaxBytes";
+    public static final int DEFAULT_PAGE_MAX_BYTES = 512 * 1024;
+    private int pageMaxBytes = DEFAULT_PAGE_MAX_BYTES;
+    /**
      * the former mapping type of the stored queries; OpenSearch 2.x has no types, the documents carry
      * {@link SystemResourceKind#FIELD} = {@link SystemResourceKind#QUERY} instead
      */
@@ -108,6 +115,25 @@ public class PersistentResourceStore implements ResourceStore {
         SimpleModule module = new SimpleModule();
         module.addDeserializer(CreateCursorRequest.class, new CreateCursorRequestDeserializer(cursorBindings));
         mapper.registerModules(module);
+    }
+
+    @Inject(optional = true)
+    public void setPageMaxBytes(@com.google.inject.name.Named(pageMaxBytesName) Integer pageMaxBytes) {
+        this.pageMaxBytes = pageMaxBytes == null ? DEFAULT_PAGE_MAX_BYTES : pageMaxBytes;
+    }
+
+    /**
+     * a page's rows as JSON, or empty when they are over {@link #pageMaxBytes} (then the page is not saved, and a log
+     * line says so)
+     */
+    Optional<String> pageJson(String pageKey, Object data) throws IOException {
+        final String json = mapper.writeValueAsString(data);
+        final int bytes = json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        if (bytes > pageMaxBytes) {
+            LOGGER.info("page {} not saved: {} bytes of rows, over {} = {}", pageKey, bytes, pageMaxBytesName, pageMaxBytes);
+            return Optional.empty();
+        }
+        return Optional.of(json);
     }
 
     @Override
@@ -489,6 +515,9 @@ public class PersistentResourceStore implements ResourceStore {
         try {
             final long created = pageResource.getTimeCreated().getTime();
             final Object data = pageResource.getData();
+            final String pageKey = pageDocId(queryId, cursorId, pageResource.getPageId());
+            final Optional<String> json = data == null ? Optional.empty() : pageJson(pageKey, data);
+            if (data != null && !json.isPresent()) return false;
             IndexResponse response = client.prepareIndex(SYSTEM)
                     .setId(pageDocId(queryId, cursorId, pageResource.getPageId()))
                     .setSource(jsonBuilder()
@@ -503,7 +532,7 @@ public class PersistentResourceStore implements ResourceStore {
                             .field(ACTUAL_SIZE, pageResource.getActualSize())
                             .field(EXECUTION_TIME, pageResource.getExecutionTime())
                             .field(DATA_TYPE, data == null ? null : data.getClass().getName())
-                            .field(DATA, data == null ? null : mapper.writeValueAsString(data))
+                            .field(DATA, json.orElse(null))
                             .endObject())
                     .execute().actionGet();
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
