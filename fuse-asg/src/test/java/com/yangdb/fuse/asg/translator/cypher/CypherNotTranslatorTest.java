@@ -132,6 +132,7 @@ public class CypherNotTranslatorTest {
             translate("MATCH (p:Person)-[r:own]->(d:Dragon) WHERE " + where + " RETURN p");
             fail("expected an unsupported-condition error for " + where);
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             String description = e.getError().getErrorDescription();
             assertEquals("Unsupported Cypher condition", e.getError().getErrorCode());
             for (String mention : mentions) {
@@ -168,6 +169,7 @@ public class CypherNotTranslatorTest {
             translate("MATCH (p:Person)-[r:own]->(d:Dragon) WHERE q.firstName = 'abc' RETURN p");
             fail("expected a refusal");
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             assertEquals("Invalid Cypher query", e.getError().getErrorCode());
             assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().startsWith("Variable `q` not defined"));
         }

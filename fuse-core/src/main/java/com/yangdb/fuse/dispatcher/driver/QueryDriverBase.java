@@ -542,11 +542,11 @@ public abstract class QueryDriverBase implements QueryDriver {
                                      AsgQuery marked) {
         final CreateCursorRequest cursorRequest = request.getCreateCursorRequest();
         if (cursorRequest instanceof CountCursorRequest) {
-            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError("Unsupported Cypher pattern",
+            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError.Refusal("Unsupported Cypher pattern",
                     COUNT_WITH_SHORTEST_PATH));
         }
         if (cursorRequest instanceof ProjectionCursorRequest) {
-            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError("Unsupported Cypher pattern",
+            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError.Refusal("Unsupported Cypher pattern",
                     "the " + cursorRequest.getCursorType() + " cursor is not supported with shortestPath()"));
         }
         final int maxHops = marked.getShortestPath().getMaxHops();
@@ -581,8 +581,10 @@ public abstract class QueryDriverBase implements QueryDriver {
             if (!page.isPresent()) throw new IllegalStateException("no page");
             return page.get().getActualPageSize() > 0;
         } catch (FuseError.FuseErrorException e) {
-            throw new FuseError.FuseErrorException(e.getError().getErrorCode(), new FuseError(e.getError().getErrorCode(),
-                    "shortestPath() length " + k + ": " + e.getError().getErrorDescription()));
+            final String described = "shortestPath() length " + k + ": " + e.getError().getErrorDescription();
+            throw new FuseError.FuseErrorException(e.getError().getErrorCode(), e.getError() instanceof FuseError.Refusal
+                    ? new FuseError.Refusal(e.getError().getErrorCode(), described)
+                    : new FuseError(e.getError().getErrorCode(), described));
         } catch (RuntimeException e) {
             throw new FuseError.FuseErrorException("shortestPath", new FuseError("shortestPath",
                     "shortestPath() length " + k + ": " + e.getMessage()));

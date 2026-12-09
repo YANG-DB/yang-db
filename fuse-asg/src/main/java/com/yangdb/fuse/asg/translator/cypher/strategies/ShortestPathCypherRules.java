@@ -92,7 +92,7 @@ public final class ShortestPathCypherRules {
         final String a = variable(left);
         final String b = variable(right);
         if (a != null && a.equals(b)) {
-            throw new FuseError.FuseErrorException(ERROR, new FuseError(ERROR, String.format("Cyclic patterns are not " +
+            throw new FuseError.FuseErrorException(ERROR, new FuseError.Refusal(ERROR, String.format("Cyclic patterns are not " +
                     "supported: shortestPath() from (%s) back to (%s) is a cycle. Only tree-shaped patterns can be " +
                     "matched.", a, a)));
         }
@@ -173,6 +173,6 @@ public final class ShortestPathCypherRules {
     }
 
     private static FuseError.FuseErrorException error(String description) {
-        return new FuseError.FuseErrorException(ERROR, new FuseError(ERROR, description));
+        return new FuseError.FuseErrorException(ERROR, new FuseError.Refusal(ERROR, description));
     }
 }

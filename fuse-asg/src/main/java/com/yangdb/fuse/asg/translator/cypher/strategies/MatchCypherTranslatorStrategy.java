@@ -187,7 +187,7 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
     }
 
     static FuseError.FuseErrorException invalid(String description) {
-        return new FuseError.FuseErrorException(INVALID, new FuseError(INVALID, description));
+        return new FuseError.FuseErrorException(INVALID, new FuseError.Refusal(INVALID, description));
     }
 
     public static final String INVALID = "Invalid Cypher query";
@@ -198,7 +198,7 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
     }
 
     static FuseError.FuseErrorException unsupportedClause(String name, String why) {
-        return new FuseError.FuseErrorException("Unsupported Cypher clause", new FuseError("Unsupported Cypher clause",
+        return new FuseError.FuseErrorException("Unsupported Cypher clause", new FuseError.Refusal("Unsupported Cypher clause",
                 "The " + name + " clause is not supported: " + why + ". It would be ignored, so the query is refused."));
     }
 

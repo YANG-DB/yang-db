@@ -50,6 +50,7 @@ public class CypherLabelUnionTranslatorTest {
                 translate(cypher);
                 fail("expected an unsupported-syntax error for " + cypher);
             } catch (FuseError.FuseErrorException e) {
+                org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
                 String description = e.getError().getErrorDescription();
                 assertTrue(description, description.contains("label union"));
                 // points the user at the supported alternatives
@@ -74,6 +75,7 @@ public class CypherLabelUnionTranslatorTest {
             translate("match (a:Dragon)-[c:Fire|Freeze]-(b:Person) return *");
             fail("expected relationship type union to be rejected");
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             String description = e.getError().getErrorDescription();
             assertFalse(description, description.contains("label union"));
             assertTrue(description, description.contains("Relationship type union"));

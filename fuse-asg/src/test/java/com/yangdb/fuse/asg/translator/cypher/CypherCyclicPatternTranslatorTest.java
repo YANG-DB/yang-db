@@ -42,6 +42,7 @@ public class CypherCyclicPatternTranslatorTest {
         try {
             translate(cypher);
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             return e.getError().getErrorDescription();
         }
         fail("expected an unsupported-pattern error for " + cypher);

@@ -233,7 +233,7 @@ public interface CypherUtils {
                 + "(search.match, search.match_phrase, search.query_string, search.fuzzy), labels (n:Label), "
                 + "count(...) filters, and NOT of any of these but =~, labels and count(...).";
         return new com.yangdb.fuse.model.resourceInfo.FuseError.FuseErrorException("Unsupported Cypher condition",
-                new com.yangdb.fuse.model.resourceInfo.FuseError("Unsupported Cypher condition", description));
+                new com.yangdb.fuse.model.resourceInfo.FuseError.Refusal("Unsupported Cypher condition", description));
     }
 
     class Wrapper {
