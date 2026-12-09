@@ -909,7 +909,9 @@ def cypher_return_page_check(fuse):
     for q, mention in refused.items():
         got = run(fuse, q)
         err = str(got.get("error") or got["errors"] or got["ents"])
-        report(mention in err and ("is not supported" in err or "has no property" in mention or "is not a variable" in mention), q, err[:200])
+        # Q44: an undefined variable is refused with "Variable `x` not defined" (no "is not supported"); it reaches
+        # /run as HTTP 500, not 400, until Q39 is fixed, and the error text is what this check reads
+        report(mention in err and ("is not supported" in err or "has no property" in mention or "not defined" in mention), q, err[:200])
     got = run(fuse, top)
     ids = [e.get("eID") or e.get("id") for a in (_page_data(got) or {}).get("assignments") or [] for e in a.get("entities", [])]
     all_g = run(fuse, guild + "RETURN g")["ents"].get("Guild", 0)   # this data has only a few guilds that mention the word
