@@ -77,9 +77,11 @@ public class RegistrarsUtils {
     public static void with(Request req, Response res, ContentResponse<Object> response) throws Throwable {
         if (response.getData() instanceof FuseError) {
             //return error (log)
-            res.status(Status.SERVER_ERROR);
+            // Q39: a refused query is the caller's error (400), anything else is the server's (500)
+            res.status(response.getData() instanceof FuseError.Refusal ? Status.BAD_REQUEST : Status.SERVER_ERROR);
             res.type(MediaType.json);
             res.send(response);
+            return;
         }
 
         String format = requestedFormat(req);

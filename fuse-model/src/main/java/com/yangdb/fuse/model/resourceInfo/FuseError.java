@@ -96,6 +96,18 @@ public class FuseError {
     }
 
 
+    /**
+     * Q39: an error the caller caused, a query the engine refuses (unsupported or invalid Cypher). It serializes as a
+     * plain {@link FuseError}; the HTTP routes answer it with 400 instead of 500.
+     */
+    public static class Refusal extends FuseError {
+        public Refusal() {}
+
+        public Refusal(String errorCode, String errorDescription) {
+            super(errorCode, errorDescription);
+        }
+    }
+
     public static class FuseErrorException extends RuntimeException {
         private final FuseError error;
 

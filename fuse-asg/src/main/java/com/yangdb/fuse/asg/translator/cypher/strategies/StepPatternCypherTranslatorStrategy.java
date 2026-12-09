@@ -93,7 +93,7 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
                 "Only tree-shaped patterns can be matched; drop one relationship of the cycle.", rel, node)
                 : String.format("A pattern can't end on the already-matched node (%s): %s would be left without an end node. " +
                 "Write this pattern starting from (%s) instead, reversing its direction.", node, rel, node);
-        return new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError("Unsupported Cypher pattern", description));
+        return new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError.Refusal("Unsupported Cypher pattern", description));
     }
 
     /**
@@ -105,7 +105,7 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
         final String description = String.format("Relationship type union such as %s is not supported: a relationship " +
                         "pattern can have only one type. Run one query per type instead (%s) and combine the results.",
                 pattern, types.stream().map(t -> "[" + variable + ":" + t + "]").collect(Collectors.joining(", ")));
-        return new FuseError.FuseErrorException("Unsupported Cypher syntax", new FuseError("Unsupported Cypher syntax", description));
+        return new FuseError.FuseErrorException("Unsupported Cypher syntax", new FuseError.Refusal("Unsupported Cypher syntax", description));
     }
 
     private static Optional<String> name(NodePattern node) {

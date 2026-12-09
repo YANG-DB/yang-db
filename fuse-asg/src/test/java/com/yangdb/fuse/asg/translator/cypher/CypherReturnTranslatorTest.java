@@ -94,6 +94,7 @@ public class CypherReturnTranslatorTest {
             translate(cypher);
             fail("expected '" + code + "' for " + cypher);
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             assertEquals(code, e.getError().getErrorCode());
             for (String m : mentions) {
                 assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().contains(m));

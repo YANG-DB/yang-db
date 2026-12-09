@@ -247,7 +247,7 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
     }
 
     public static FuseError.FuseErrorException unsupported(String why) {
-        return new FuseError.FuseErrorException(UNSUPPORTED, new FuseError(UNSUPPORTED, why + ". " + SUPPORTED));
+        return new FuseError.FuseErrorException(UNSUPPORTED, new FuseError.Refusal(UNSUPPORTED, why + ". " + SUPPORTED));
     }
 
     private final Iterable<ExpressionStrategies> strategies;

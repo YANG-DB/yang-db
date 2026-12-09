@@ -42,6 +42,7 @@ public class CypherUndefinedVariableTranslatorTest {
             fail("expected a refusal of: " + cypher);
             return null;
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             assertEquals(MatchCypherTranslatorStrategy.INVALID, e.getError().getErrorCode());
             return e.getError().getErrorDescription();
         }
@@ -121,6 +122,7 @@ public class CypherUndefinedVariableTranslatorTest {
             translate("MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name = d RETURN p");
             fail("expected a refusal");
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             assertEquals("Unsupported Cypher condition", e.getError().getErrorCode());
             assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().contains("'d' is a pattern element, not a value"));
         }
