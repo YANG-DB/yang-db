@@ -54,7 +54,7 @@ The regular API can be called with the following query:
 
 
 ```
-Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *
+Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) return *
 ```
 
 The only difference would be the type of cursor that is selected - projection. With the tutorial data this writes 245

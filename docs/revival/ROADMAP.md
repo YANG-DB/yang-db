@@ -1097,7 +1097,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
               F40 `WITH` (371), F41 `OPTIONAL MATCH` and a second `MATCH` (117), F42 `WHERE` forms (43), F43 path
               variables and relationship type union (12), F44 `UNION` and `UNWIND` (decision), plus the existing
               F34.4b (`ORDER BY`, 24), F2.2 (21) and Q6 (14). The 38 errors are Q41 (untyped relationship, 23, verify
-              against Dragons first), Q42 (parser, 10), Q43 (crashes, 5) and Q44 (two accepted invalid queries).
+              against Dragons first), Q42 (parser, 10), Q43 (crashes, 5) and Q44 (two accepted invalid queries; fixed for 0.16.0, PR #PRNUM: **breaking**, string values must be quoted).
               Review flags for the user, nothing changed yet: the Q35 bucket (656) is too broad, and
               `match-single`, `match-comma`, `match-where` in the yml.
             - [ ] F36.4b Work the backlog (ongoing): re-run the TCK after each item and tick it here with the

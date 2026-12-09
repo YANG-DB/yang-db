@@ -143,9 +143,13 @@ Now I would like to see some People knowing other people in the graph, again I w
 
 This time I would like the other side of the relation people to female -
 
+> **Quote string values** (since 0.16.0): `{gender: 'FEMALE'}`, `d1.color = 'BLACK'`. An unquoted name is a Cypher
+> variable; one the pattern doesn't define is refused with ``Variable `FEMALE` not defined`` (before 0.16.0 it was read
+> as the string).
+
 #### Query:2
 ```
-    Match (p1:Person)-[know:Know]-(p2:Person {gender: FEMALE}) return *
+    Match (p1:Person)-[know:Know]-(p2:Person {gender: 'FEMALE'}) return *
 ```
 
 Lets visualize the results:
@@ -175,7 +179,7 @@ currently rejected by the ontology validator, even though it is undirected.
 Now lets see the exciting Dragons battles ... give us the dragons that fired on, or were fired on by, black dragons
 (`-[f:Fire]-` has no direction)
 ```
-    Match (d:Dragon)-[f:Fire]-(d1:Dragon) where d1.color = BLACK return *
+    Match (d:Dragon)-[f:Fire]-(d1:Dragon) where d1.color = 'BLACK' return *
 ```
 
 
@@ -194,9 +198,9 @@ The female person also owns a horse that is originated from a kingdom that has a
 
 
 ```
-    Match (p:Person {gender:FEMALE})-[o:Own]-(d:Dragon {color :BLACK}),
+    Match (p:Person {gender:'FEMALE'})-[o:Own]-(d:Dragon {color :'BLACK'}),
             (p:Person)-[oh:Own]-(h:Horse),
-            (d:Dragon)-[f:Fire]-(other:Dragon { gender:MALE}),
+            (d:Dragon)-[f:Fire]-(other:Dragon { gender:'MALE'}),
             (h:Horse)-[org:OriginatedIn]->(k:Kingdom )
      where k.funds > 0  return *
 ```
@@ -219,7 +223,7 @@ It is very much possible to combine the aggregative filter with row based filter
 
 #### Query:8
 ```
-Match (p1:Person)-[k:Know]->(p2:Person) WHERE count(k) > 10 AND p2.gender = FEMALE  return *
+Match (p1:Person)-[k:Know]->(p2:Person) WHERE count(k) > 10 AND p2.gender = 'FEMALE'  return *
 ```
 The count is taken over **all** of `p1`'s `Know` relationships (16 persons in the tutorial data know more than 10
 persons); the row filter then restricts which `p2` acquaintances are returned — here only the female ones.

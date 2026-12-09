@@ -163,7 +163,14 @@ public class CypherNotTranslatorTest {
 
     @Test
     public void aVariableOutsideThePatternFails() {
-        assertUnsupported("q.firstName = 'abc'", "'q' is not a variable of the MATCH pattern");
+        // Q44: refused by the scope check, before the condition is translated
+        try {
+            translate("MATCH (p:Person)-[r:own]->(d:Dragon) WHERE q.firstName = 'abc' RETURN p");
+            fail("expected a refusal");
+        } catch (FuseError.FuseErrorException e) {
+            assertEquals("Invalid Cypher query", e.getError().getErrorCode());
+            assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().startsWith("Variable `q` not defined"));
+        }
     }
 
     @Test

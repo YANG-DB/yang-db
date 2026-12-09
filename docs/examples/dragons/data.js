@@ -756,9 +756,9 @@ window.EXAMPLE = {
    "id": "Q2",
    "group": "One hop",
    "title": "People who know a woman",
-   "cypher": "Match (p1:Person)-[know:Know]-(p2:Person {gender: FEMALE}) return *",
+   "cypher": "Match (p1:Person)-[know:Know]-(p2:Person {gender: 'FEMALE'}) return *",
    "about": "A property map on the far end keeps only the Know relationships that reach a woman.",
-   "physical": "The cost-based planner picks where to start: here, from the filtered end (<code>gender: FEMALE</code>), which is cheaper."
+   "physical": "The cost-based planner picks where to start: here, from the filtered end (<code>gender: 'FEMALE'</code>), which is cheaper."
   },
   {
    "id": "Q4",
@@ -771,7 +771,7 @@ window.EXAMPLE = {
    "id": "Q5",
    "group": "One hop",
    "title": "Dragons that fought a black dragon",
-   "cypher": "Match (d:Dragon)-[f:Fire]-(d1:Dragon) where d1.color = BLACK return *",
+   "cypher": "Match (d:Dragon)-[f:Fire]-(d1:Dragon) where d1.color = 'BLACK' return *",
    "about": "Fire in either direction, with a condition on one end.",
    "physical": "Fire lives in the time-partitioned <code>idx_fire_*</code> indices. With no condition on the date, every partition is read."
   },
@@ -779,7 +779,7 @@ window.EXAMPLE = {
    "id": "QF",
    "group": "Patterns",
    "title": "Dragon owners in the Bolling guild",
-   "cypher": "match (p1:Person)-[own:Own]-(d:Dragon), (p1:Person)-[member:MemberOf]-(g:Guild {name:Bolling}) return *",
+   "cypher": "match (p1:Person)-[own:Own]-(d:Dragon), (p1:Person)-[member:MemberOf]-(g:Guild {name:'Bolling'}) return *",
    "about": "Two patterns joined on <code>p1</code>: people who own a dragon and are members of the Bolling guild."
   },
   {
@@ -794,14 +794,14 @@ window.EXAMPLE = {
    "id": "Q6",
    "group": "Patterns",
    "title": "Women with a black dragon that fought a male dragon, and a horse from a funded kingdom",
-   "cypher": "Match (p:Person {gender:FEMALE})-[o:Own]-(d:Dragon {color :BLACK}), (p:Person)-[oh:Own]-(h:Horse), (d:Dragon)-[f:Fire]-(other:Dragon { gender:MALE}), (h:Horse)-[org:OriginatedIn]->(k:Kingdom ) where k.funds > 0  return *",
+   "cypher": "Match (p:Person {gender:'FEMALE'})-[o:Own]-(d:Dragon {color :'BLACK'}), (p:Person)-[oh:Own]-(h:Horse), (d:Dragon)-[f:Fire]-(other:Dragon { gender:'MALE'}), (h:Horse)-[org:OriginatedIn]->(k:Kingdom ) where k.funds > 0  return *",
    "about": "Four patterns around one person: the tutorial's largest query."
   },
   {
    "id": "QP",
    "group": "Aggregation",
    "title": "Who knows a woman (directed)",
-   "cypher": "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *",
+   "cypher": "Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) return *",
    "about": "The query the projection walkthrough uses: each row is one person who knows one woman. Project it to count and group the rows."
   },
   {

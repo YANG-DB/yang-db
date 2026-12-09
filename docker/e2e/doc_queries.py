@@ -184,7 +184,7 @@ def projection_check(fuse, os_url):
     """The projection cursor (projection-and-count.md) writes one document per result row into the ontology's
     saved-results index (`projection_dragons`, F22.3), tagged with the query id, with the row's entities nested by type and each relationship nested under its
     source entity. Checks the count and the shape against the same query run normally. Returns 0 or 1."""
-    q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *"
+    q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) return *"
     rows = run(fuse, q)
     proj = run(fuse, q, "projection")
     if rows.get("error") or proj.get("error"):
@@ -871,7 +871,7 @@ def cypher_return_page_check(fuse):
         "MATCH (d:Dragon) RETURN DISTINCT d": "DISTINCT",
         "MATCH (d:Dragon) RETURN count(d)": "count(d)",
         "MATCH (d:Dragon) RETURN d.nonsense": "has no property 'nonsense'",
-        "MATCH (d:Dragon) RETURN zzz": "is not a variable of the MATCH pattern",
+        "MATCH (d:Dragon) RETURN zzz": "Variable `zzz` not defined",
         "MATCH (d:Dragon) RETURN d LIMIT 1": "LIMIT",
         "MATCH (d:Dragon) RETURN d ORDER BY d.name": "ORDER BY",
         "MATCH (d:Dragon) RETURN d SKIP 1": "SKIP",

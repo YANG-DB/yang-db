@@ -34,6 +34,8 @@ import org.opencypher.v9_0.ast.*;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.opencypher.v9_0.expressions.LogicalVariable;
 import org.opencypher.v9_0.expressions.NamedPatternPart;
+import org.opencypher.v9_0.expressions.NodePattern;
+import org.opencypher.v9_0.expressions.RelationshipPattern;
 import org.opencypher.v9_0.expressions.PatternElement;
 import org.opencypher.v9_0.expressions.PatternPart;
 import org.opencypher.v9_0.expressions.ShortestPaths;
@@ -84,6 +86,7 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         }
         if (part instanceof SingleQuery) {
             checkClauses((SingleQuery) part);
+            checkScope((SingleQuery) part);
             manageMatchStatement(query, context, (SingleQuery) part);
             manageReturnStatement(query, context, (SingleQuery) part);
         }
@@ -107,6 +110,87 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
                     : "only MATCH ... [WHERE ...] RETURN is translated");
         }
     }
+
+    /**
+     * Q44: every variable the WHERE, a property map or the RETURN uses must be bound by the MATCH pattern. A bare name
+     * used to be read as a string ({@code s.name = typo} filtered on the text "typo"), a silent wrong answer; a string
+     * must be quoted ({@code p.gender = 'FEMALE'}). {@code RETURN *} is refused when the pattern has no variable and no
+     * label ({@code MATCH () RETURN *}).
+     */
+    static void checkScope(SingleQuery part) {
+        final Set<String> bound = new HashSet<>();
+        final List<LogicalVariable> used = new java.util.ArrayList<>();
+        final boolean[] labelled = {false};
+        Match match = null;
+        Return aReturn = null;
+        for (Clause clause : asJavaCollectionConverter(part.clauses()).asJavaCollection()) {
+            if (clause instanceof Match && match == null) match = (Match) clause;
+            if (clause instanceof Return) aReturn = (Return) clause;
+        }
+        if (match != null) {
+            collectPattern(match.pattern(), bound, used, labelled);
+            if (match.where().isDefined()) {
+                used.addAll(asJavaCollectionConverter(match.where().get().expression().dependencies()).asJavaCollection());
+            }
+        }
+        if (aReturn != null) {
+            if (aReturn.returnItems().includeExisting() && bound.isEmpty() && !labelled[0]) {
+                throw invalid("RETURN * is not allowed when there are no variables in scope: name an element of the "
+                        + "pattern or give it a label, such as MATCH (n) RETURN *");
+            }
+            final Set<String> aliases = new HashSet<>();
+            for (ReturnItem item : asJavaCollectionConverter(aReturn.returnItems().items()).asJavaCollection()) {
+                used.addAll(asJavaCollectionConverter(item.expression().dependencies()).asJavaCollection());
+                if (item.alias().isDefined()) aliases.add(item.alias().get().name());
+            }
+            if (aReturn.orderBy().isDefined()) {
+                for (SortItem sort : asJavaCollectionConverter(aReturn.orderBy().get().sortItems()).asJavaCollection()) {
+                    for (LogicalVariable v : asJavaCollectionConverter(sort.expression().dependencies()).asJavaCollection()) {
+                        if (!aliases.contains(v.name())) used.add(v); // ORDER BY may name a RETURN alias
+                    }
+                }
+            }
+        }
+        for (LogicalVariable v : used) {
+            if (!bound.contains(v.name())) {
+                throw invalid("Variable `" + v.name() + "` not defined: it is not an element of the MATCH pattern. "
+                        + "A string value must be quoted: '" + v.name() + "'");
+            }
+        }
+    }
+
+    /** the names the pattern binds, the variables its property maps use, and whether any element has a label or type */
+    private static void collectPattern(Object node, Set<String> bound, List<LogicalVariable> used, boolean[] labelled) {
+        if (node instanceof NodePattern || node instanceof RelationshipPattern) {
+            final boolean isNode = node instanceof NodePattern;
+            final scala.Option<LogicalVariable> variable = isNode
+                    ? ((NodePattern) node).variable() : ((RelationshipPattern) node).variable();
+            final scala.Option<org.opencypher.v9_0.expressions.Expression> properties = isNode
+                    ? ((NodePattern) node).properties() : ((RelationshipPattern) node).properties();
+            if (variable.isDefined()) bound.add(variable.get().name());
+            if (properties.isDefined()) {
+                used.addAll(asJavaCollectionConverter(properties.get().dependencies()).asJavaCollection());
+            }
+            if (isNode ? ((NodePattern) node).labels().nonEmpty() : ((RelationshipPattern) node).types().nonEmpty()) {
+                labelled[0] = true;
+            }
+            return;
+        }
+        if (node instanceof NamedPatternPart) bound.add(((NamedPatternPart) node).variable().name());
+        if (node instanceof scala.collection.Iterable) {
+            asJavaCollectionConverter((scala.collection.Iterable<?>) node).asJavaCollection()
+                    .forEach(child -> collectPattern(child, bound, used, labelled));
+        } else if (node instanceof scala.Product) {
+            final scala.collection.Iterator<Object> children = ((scala.Product) node).productIterator();
+            while (children.hasNext()) collectPattern(children.next(), bound, used, labelled);
+        }
+    }
+
+    static FuseError.FuseErrorException invalid(String description) {
+        return new FuseError.FuseErrorException(INVALID, new FuseError(INVALID, description));
+    }
+
+    public static final String INVALID = "Invalid Cypher query";
 
     private static String clauseName(Clause clause) {
         if (clause instanceof Match) return ((Match) clause).optional() ? "OPTIONAL MATCH" : "MATCH";

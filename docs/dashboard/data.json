@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-09T03:46:44Z",
+ "generated_at": "2026-12-09T05:13:42Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -130,12 +130,12 @@
     "model_why": "design / planner / executors",
     "estimate": null,
     "actual": {
-     "cost": 3.12,
+     "cost": 5.9,
      "by_model": {
-      "claude-opus-5-5": 2.68,
-      "claude-sonnet-5-5": 0.44
+      "claude-opus-5-5": 4.62,
+      "claude-sonnet-5-5": 1.27
      },
-     "active_min": 12
+     "active_min": 15
     }
    },
    {
@@ -244,10 +244,6 @@
      "title": "Valid Cypher that crashes the translator or planner instead of running or being refused"
     },
     {
-     "id": "Q44",
-     "title": "Queries that should be errors are accepted: an undefined variable and MATCH () RETURN"
-    },
-    {
      "id": "Q36",
      "title": "Smaller result-shape bugs found while designing 7.11"
     },
@@ -260,17 +256,7 @@
      "title": "V1: a cycle crashes instead of being reported"
     }
    ],
-   "failing_prs": [
-    {
-     "number": 329,
-     "title": "F35.2: finished pages saved in fuse_system, read back by any engine task, with expiry",
-     "branch": "feat/f35-2-shared-pages",
-     "url": "https://github.com/YANG-DB/yang-db/pull/329",
-     "failing": [
-      "Docker e2e"
-     ]
-    }
-   ],
+   "failing_prs": [],
    "agents": []
   }
  },
@@ -3024,7 +3010,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 1756.6,
+    "age_min": 1843.6,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3044,7 +3030,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 1956.0,
+    "age_min": 2043.0,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3064,7 +3050,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 1957.4,
+    "age_min": 2044.4,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3084,7 +3070,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 2016.4,
+    "age_min": 2103.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3104,7 +3090,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 2021.7,
+    "age_min": 2108.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3124,7 +3110,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 2022.2,
+    "age_min": 2109.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3144,7 +3130,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 2095.6,
+    "age_min": 2182.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3164,7 +3150,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 2118.2,
+    "age_min": 2205.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3184,7 +3170,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 2942.1,
+    "age_min": 3029.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3204,7 +3190,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 2953.5,
+    "age_min": 3040.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3224,7 +3210,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 3248.8,
+    "age_min": 3335.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3244,7 +3230,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 3264.1,
+    "age_min": 3351.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3264,23 +3250,23 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 3270.4,
+    "age_min": 3357.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae6be94cd8356467a",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac683dcf114cb05e9",
     "kind": "subagent",
-    "task": "A6: F35.2 shared result pages",
+    "task": "A: Q44, Q40, Q20 correctness fixes",
     "model": "claude-opus-5-5",
-    "cost": 7.98,
-    "active_min": 31,
-    "first": "2026-12-08T19:43:50Z",
-    "last": "2026-12-09T03:46:44Z",
+    "cost": 5.7,
+    "active_min": 22,
+    "first": "2026-12-09T02:17:02Z",
+    "last": "2026-12-09T05:13:42Z",
     "last_write_min": 0.0,
-    "branch": "feat/f35-2-shared-pages",
+    "branch": "HEAD",
     "writing": true
    },
    {
@@ -3288,25 +3274,25 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 11.0,
-    "active_min": 452,
+    "cost": 11.96,
+    "active_min": 461,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-09T03:45:34Z",
-    "last_write_min": 1.2,
-    "branch": "feat/f35-2-shared-pages",
+    "last": "2026-12-09T05:13:37Z",
+    "last_write_min": 0.1,
+    "branch": "HEAD",
     "writing": true
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac683dcf114cb05e9",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae6be94cd8356467a",
     "kind": "subagent",
-    "task": "A: Q44, Q40, Q20 correctness fixes",
+    "task": "A6: F35.2 shared result pages",
     "model": "claude-opus-5-5",
-    "cost": 3.46,
-    "active_min": 18,
-    "first": "2026-12-09T02:17:02Z",
-    "last": "2026-12-09T02:35:01Z",
-    "last_write_min": 71.7,
-    "branch": "HEAD",
+    "cost": 9.16,
+    "active_min": 32,
+    "first": "2026-12-08T19:43:50Z",
+    "last": "2026-12-09T04:03:07Z",
+    "last_write_min": 70.6,
+    "branch": "feat/f35-2-shared-pages",
     "writing": false
    },
    {
@@ -3318,7 +3304,7 @@
     "active_min": 12,
     "first": "2026-12-09T02:17:02Z",
     "last": "2026-12-09T02:29:13Z",
-    "last_write_min": 77.5,
+    "last_write_min": 164.5,
     "branch": "HEAD",
     "writing": false
    },
@@ -3331,7 +3317,7 @@
     "active_min": 42,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-08T20:25:47Z",
-    "last_write_min": 441.0,
+    "last_write_min": 527.9,
     "branch": "HEAD",
     "writing": false
    },
@@ -3344,7 +3330,7 @@
     "active_min": 10,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-08T19:54:15Z",
-    "last_write_min": 472.5,
+    "last_write_min": 559.4,
     "branch": "HEAD",
     "writing": false
    },
@@ -3357,20 +3343,7 @@
     "active_min": 3,
     "first": "2026-12-08T19:01:10Z",
     "last": "2026-12-08T19:41:49Z",
-    "last_write_min": 484.9,
-    "branch": "main",
-    "writing": false
-   },
-   {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a93263171ac658957",
-    "kind": "subagent",
-    "task": "Research lane A: buyer segments",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.22,
-    "active_min": 1,
-    "first": "2026-12-08T19:12:04Z",
-    "last": "2026-12-08T19:13:08Z",
-    "last_write_min": 513.6,
+    "last_write_min": 571.9,
     "branch": "main",
     "writing": false
    },
@@ -3383,7 +3356,20 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:13:10Z",
-    "last_write_min": 513.6,
+    "last_write_min": 600.5,
+    "branch": "main",
+    "writing": false
+   },
+   {
+    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a93263171ac658957",
+    "kind": "subagent",
+    "task": "Research lane A: buyer segments",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.22,
+    "active_min": 1,
+    "first": "2026-12-08T19:12:04Z",
+    "last": "2026-12-08T19:13:08Z",
+    "last_write_min": 600.6,
     "branch": "main",
     "writing": false
    },
@@ -3396,7 +3382,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:12:50Z",
-    "last_write_min": 513.9,
+    "last_write_min": 600.9,
     "branch": "main",
     "writing": false
    },
@@ -3409,7 +3395,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:12:51Z",
-    "last_write_min": 513.9,
+    "last_write_min": 600.9,
     "branch": "main",
     "writing": false
    },
@@ -3422,7 +3408,7 @@
     "active_min": 44,
     "first": "2026-12-08T14:45:56Z",
     "last": "2026-12-08T17:50:34Z",
-    "last_write_min": 596.2,
+    "last_write_min": 683.1,
     "branch": "main",
     "writing": false
    },
@@ -3435,7 +3421,7 @@
     "active_min": 2,
     "first": "2026-12-08T17:45:27Z",
     "last": "2026-12-08T17:47:53Z",
-    "last_write_min": 598.9,
+    "last_write_min": 685.8,
     "branch": "main",
     "writing": false
    },
@@ -3448,7 +3434,7 @@
     "active_min": 10,
     "first": "2026-12-08T16:53:04Z",
     "last": "2026-12-08T17:03:18Z",
-    "last_write_min": 643.4,
+    "last_write_min": 730.4,
     "branch": "main",
     "writing": false
    },
@@ -3461,7 +3447,7 @@
     "active_min": 23,
     "first": "2026-12-08T14:45:56Z",
     "last": "2026-12-08T16:38:10Z",
-    "last_write_min": 668.6,
+    "last_write_min": 755.5,
     "branch": "perf/q21-small-query-latency",
     "writing": false
    },
@@ -3474,7 +3460,7 @@
     "active_min": 3,
     "first": "2026-12-08T07:11:46Z",
     "last": "2026-12-08T07:30:43Z",
-    "last_write_min": 1216.0,
+    "last_write_min": 1303.0,
     "branch": "fix/q18-v1-validate",
     "writing": false
    },
@@ -3487,7 +3473,7 @@
     "active_min": 11,
     "first": "2026-12-08T07:11:46Z",
     "last": "2026-12-08T07:22:21Z",
-    "last_write_min": 1224.4,
+    "last_write_min": 1311.4,
     "branch": "fix/q18-v1-validate",
     "writing": false
    },
@@ -3500,34 +3486,8 @@
     "active_min": 29,
     "first": "2026-12-08T04:04:10Z",
     "last": "2026-12-08T06:03:22Z",
-    "last_write_min": 1303.4,
+    "last_write_min": 1390.3,
     "branch": "docs/f36-3-compat-page",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa1575d9f119282c5",
-    "kind": "worktree",
-    "task": "S1: F36.3 compatibility page",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.86,
-    "active_min": 20,
-    "first": "2026-12-08T04:04:10Z",
-    "last": "2026-12-08T04:23:45Z",
-    "last_write_min": 1403.0,
-    "branch": "main",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a936ba1b4ac6b573a",
-    "kind": "worktree",
-    "task": "C4: F2.1 docs and e2e",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.34,
-    "active_min": 9,
-    "first": "2026-12-08T04:04:10Z",
-    "last": "2026-12-08T04:13:17Z",
-    "last_write_min": 1413.4,
-    "branch": "main",
     "writing": false
    }
   ]
@@ -3588,7 +3548,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-09T03:46:44Z",
+ "snapshot_at": "2026-12-09T05:13:42Z",
  "merged_prs": [
   1,
   89,
@@ -3752,6 +3712,7 @@
   322,
   323,
   324,
-  325
+  325,
+  329
  ]
 }
