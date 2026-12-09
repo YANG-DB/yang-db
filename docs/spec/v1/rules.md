@@ -65,7 +65,7 @@ A repeated `eNum` is not checked: the engine reads the query differently than in
 Following `next` never comes back to an element already on the path. To match "A knows B and B knows A", use one tag
 per entity, not a pointer back.
 
-<!-- engine: rejects "StackOverflowError" -->
+<!-- engine: rejects "Ontology Contains Cycle: element 1 is reached again" -->
 ```json
 {"ont": "Dragons", "elements": [
   {"eNum": 0, "type": "Start", "next": 1},
@@ -77,9 +77,9 @@ per entity, not a pointer back.
 ```
 Text form: `start (A:Person) -[:Know]-> (B:Person) -[:Know]-> <cycle 1>`
 
-The engine has a check for this, but it crashes before reaching it: `/run` answers
-`failed building the cursor request forwardPaths: java.lang.StackOverflowError`, and `/validate` answers HTTP 500
-(KNOWN_ISSUES Q20).
+The engine refuses it when it builds the query, before planning: `/run` answers with an error and `/validate` with
+`valid: false`, both saying `Ontology Contains Cycle: element 1 is reached again on the path 0 -> 1 -> 2 -> 3 -> 4 -> 1`
+(KNOWN_ISSUES Q20, fixed for 0.16.0; it used to crash with `StackOverflowError`).
 
 ## 4. Entities and relations alternate
 

@@ -67,7 +67,7 @@ public class QueryToAsgTransformer implements QueryTransformer<Query, AsgQuery> 
         //per call: the transformer is bound as a singleton, so it must not keep the elements of a query
         Map<Integer, AsgEBase<? extends EBase>> queryAsgElements = new HashMap<>();
         queryAsgElements.put(asgEBaseStart.geteNum(),asgEBaseStart);
-        buildSubGraphRec(asgEBaseStart, queryElements, queryAsgElements);
+        buildSubGraphRec(asgEBaseStart, queryElements, queryAsgElements, new java.util.LinkedHashSet<>());
 
         AsgQuery.AsgQueryBuilder builder = AsgQuery.AsgQueryBuilder.anAsgQuery()
                 .withName(query.getName())
@@ -85,9 +85,28 @@ public class QueryToAsgTransformer implements QueryTransformer<Query, AsgQuery> 
     //endregion
 
     //region Private Methods
+    /** Q20: the message of a query whose {@code next} (or {@code b}) leads back to an element on its own path */
+    public static final String CYCLE = "Ontology Contains Cycle";
+
+    /**
+     * Q20: a V1 query must not lead back to an element already on its path (docs/spec/v1/rules.md rule 3). Building
+     * such a query recursed until {@code StackOverflowError}, before any validator could report the cycle.
+     *
+     * @param path the eNums from the start to the current element
+     */
+    static IllegalArgumentException cycle(java.util.Collection<Integer> path, int eNum) {
+        StringBuilder chain = new StringBuilder();
+        path.forEach(n -> chain.append(n).append(" -> "));
+        return new IllegalArgumentException(CYCLE + ": element " + eNum + " is reached again on the path "
+                + chain + eNum + "; to match a pattern that comes back to an entity, give each entity one tag "
+                + "instead of pointing back to an earlier element");
+    }
+
     private void buildSubGraphRec(AsgEBase asgEBaseCurrent, Map<Integer, EBase> queryElements,
-                                  Map<Integer, AsgEBase<? extends EBase>> queryAsgElements) {
+                                  Map<Integer, AsgEBase<? extends EBase>> queryAsgElements,
+                                  java.util.LinkedHashSet<Integer> path) {
         EBase eBaseCurrent = asgEBaseCurrent.geteBase();
+        if (!path.add(eBaseCurrent.geteNum())) throw cycle(path, eBaseCurrent.geteNum());
 
         Stream.ofAll(nextFactory.supplyNext(eBaseCurrent))
                 .filter(b -> queryElements.get(b) != null)
@@ -99,7 +118,7 @@ public class QueryToAsgTransformer implements QueryTransformer<Query, AsgQuery> 
                     queryAsgElements.put(eNum,asgEBaseNext);
                     asgEBaseCurrent.addNextChild(asgEBaseNext);
 
-                    buildSubGraphRec(asgEBaseNext, queryElements, queryAsgElements);
+                    buildSubGraphRec(asgEBaseNext, queryElements, queryAsgElements, path);
                 });
 
 
@@ -114,9 +133,10 @@ public class QueryToAsgTransformer implements QueryTransformer<Query, AsgQuery> 
 
                     queryAsgElements.put(eNum,asgEBaseB);
                     asgEBaseCurrent.addBChild(asgEBaseB);
-                    buildSubGraphRec(asgEBaseB, queryElements, queryAsgElements);
+                    buildSubGraphRec(asgEBaseB, queryElements, queryAsgElements, path);
                 }
         );
+        path.remove(eBaseCurrent.geteNum());
     }
     //endregion
 
