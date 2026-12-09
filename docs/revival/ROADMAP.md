@@ -460,31 +460,36 @@ Follow-ups (open):
 ## Release plan (set 2026-12-02)
 Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
-the same plan. Main is `0.16.0-SNAPSHOT`.
+the same plan. Main is `0.17.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test (**not done for 0.16.0**; decide where it goes), F35.1–F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09) |
 | **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
 | **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
-**Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers); now 0.16.0
+**Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
-## Release 0.16.0 (draft notes, not released)
-- [ ] Release notes drafted in [docs/releases/v0.16.0.md](../releases/v0.16.0.md), with the releases page and the
-      timeline entry; poms still `0.16.0-SNAPSHOT`, no branch or tag yet. The lead cuts `release/0.16.x` and rebases.
-      Contents (all on main): F1a API authentication, F1b OpenSearch credentials, F35.1 to F35.4, Q39 (400), Q40,
-      Q44 (**breaking**), Q20, A14, 7.15 / 7.20 index settings, the F10a marker document, the published-image e2e, and
-      the F37.3 / F37.5 / F37.6 gates. F15 and F10a shipped in 0.15.0.
-- [ ] **The AWS blueprint smoke test was not done.** SigV4 and the blueprint are untested on a real domain; the ZSTD
-      codec is unchecked on Amazon OpenSearch Service. Say so in the release notes and keep the sidecar as the default.
-- [ ] Placeholders for the lead: the coverage line (`release_coverage.py record 0.16.0 --run <id>`, then `note 0.16.0`),
-      the release date, the put-mapping body for an existing `fuse_system`, and Q36a (graph cursor keeps a Person 0 and
-      a Dragon 0 apart, changes returned answers) only if PR #340 is merged by then.
+## Release 0.16.0 ✅ (released 2026-12-09)
+- [x] Branch `release/0.16.x` cut from main at da92d6caf (includes PR #340); PR `release-prep-0.16.0` to it sets the
+      poms to `0.16.0` and carries the notes [docs/releases/v0.16.0.md](../releases/v0.16.0.md), the releases page and
+      the timeline entry. Not merged, not tagged.
+      Contents: F1a API authentication, F1b OpenSearch credentials, F35.1 to F35.4, Q39 (400), Q40, Q44 (**breaking**),
+      Q36a (graph cursors keep a Person 0 and a Dragon 0 apart; **changes answers**), Q20, A14, 7.15 / 7.20 index
+      settings, the F10a marker document, the published-image e2e, and the F37.3 / F37.5 / F37.6 gates.
+- [x] The upgrade note for `fuse_system` is written from the code: the engine creates the version 5 mapping only for a
+      new index and never updates an existing one; the put-mapping body is in the notes. What fails without it is
+      **not verified** and the notes say so.
+- [ ] **The AWS blueprint smoke test was NOT done for 0.16.0** and is in the 0.17.0 plan. SigV4 and the blueprint are
+      untested on a real domain; the ZSTD codec is unchecked on Amazon OpenSearch Service. The notes say so and the
+      sidecar stays the default.
+- [x] The coverage line (59.7% of lines, measured from the CI run on the release commit, `record 0.16.0`), the release date
+      (2026-12-09) and the known issues are in the notes and the timeline.
+- [x] 0.16.0 is released (tag `v0.16.0` on `release/0.16.x`); after it, main is `0.17.0-SNAPSHOT`, and the site, PROJECT.md, the
+      AWS guide and the timeline point at 0.16.0. The notes and the coverage line (59.7%) are on main.
 
 ## Release 0.15.0 ✅ (**[v0.15.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.15.0)**, 2026-12-08)
 - [x] Published-image e2e: workflow `published-image-e2e.yml` runs the Docker e2e suite against `ghcr.io/yang-db/yang.db:<tag>`
