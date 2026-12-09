@@ -921,17 +921,18 @@ public abstract class QueryDriverBase implements QueryDriver {
         return Optional.of(resourceStore.deleteQueryResource(queryId));
     }
 
+    /**
+     * Q40: checks the query the way {@code /run} and {@code /validate} ({@link #validateAndRewriteQuery}) do:
+     * transform, rewrite, then validate. Validating before the rewrite refused a query that is valid only once
+     * rewritten (a {@code RelUntyped} whose type the rewrite infers) while {@code /run} accepted it.
+     */
     @Override
     public Optional<PlanWithCost<Plan, PlanDetailedCost>> plan(Query query) {
-        AsgQuery asgQuery = transform(query);
-        if (!validateAsgQuery(asgQuery).valid())
+        AsgQuery rewrite = rewrite(transform(query));
+        ValidationResult validation = validateAsgQuery(rewrite);
+        if (!validation.valid())
             return Optional.of(new PlanWithCost.ErrorPlanWithCost(
-                    new FuseError("PlanValidationError", validateAsgQuery(asgQuery).toString())));
-
-        AsgQuery rewrite = rewrite(asgQuery);
-        if (!validateAsgQuery(rewrite).valid())
-            return Optional.of(new PlanWithCost.ErrorPlanWithCost(
-                    new FuseError("PlanValidationError", validateAsgQuery(rewrite).toString())));
+                    new FuseError("PlanValidationError", validation.toString())));
 
         try {
             return Optional.of(planWithCost(QueryMetadata.random("plan", true), rewrite));
