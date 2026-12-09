@@ -216,8 +216,8 @@ public class PersistentResourceStore implements ResourceStore {
     public boolean addQueryResource(QueryResource queryResource) {
         try {
             IndexResponse response = client.prepareIndex(SYSTEM).setId(queryResource.getQueryMetadata().getId())
-                    .setSource(jsonBuilder()
-                            .startObject()
+                    .setSource(withOwner(jsonBuilder()
+                            .startObject())
                             .field(SystemResourceKind.FIELD, SystemResourceKind.QUERY)
                             .field(NAME, queryResource.getQueryMetadata().getName())
                             .field(TTL, queryResource.getQueryMetadata().getTtl())
@@ -321,11 +321,26 @@ public class PersistentResourceStore implements ResourceStore {
      * create the system index with an untyped mapping that maps the resource kind as a keyword
      */
     private CreateIndexResponse createSystemIndex() {
-        return this.client.admin().indices()
+        return createSystemIndex(this.client);
+    }
+
+    /**
+     * create {@code fuse_system} with the current mapping (also used by the API key store)
+     */
+    static CreateIndexResponse createSystemIndex(Client client) {
+        return client.admin().indices()
                 .create(new CreateIndexRequest()
                         .waitForActiveShards(ActiveShardCount.ALL)
                         .index(SYSTEM)
                         .mapping(SystemResourceKind.mapping())).actionGet();
+    }
+
+    /**
+     * the caller of the current request as the document's owner (F1a), when authentication is on
+     */
+    private static org.opensearch.core.xcontent.XContentBuilder withOwner(org.opensearch.core.xcontent.XContentBuilder builder) throws IOException {
+        final String owner = com.yangdb.fuse.dispatcher.resource.store.ResourceOwner.current();
+        return owner == null ? builder : builder.field(SystemResourceKind.OWNER, owner);
     }
 
     private static String cursorDocId(String queryId, String cursorId) {
@@ -405,8 +420,8 @@ public class PersistentResourceStore implements ResourceStore {
         try {
             IndexResponse response = client.prepareIndex(SYSTEM)
                     .setId(cursorDocId(queryId, cursorResource.getCursorId()))
-                    .setSource(jsonBuilder()
-                            .startObject()
+                    .setSource(withOwner(jsonBuilder()
+                            .startObject())
                             .field(SystemResourceKind.FIELD, SystemResourceKind.CURSOR)
                             .field(QUERY_ID, queryId)
                             .field(CURSOR_ID, cursorResource.getCursorId())

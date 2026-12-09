@@ -47,6 +47,7 @@ import com.yangdb.fuse.dispatcher.driver.InternalsDriver;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.ContentResponse.Builder;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.services.auth.ConfigRedaction;
 import com.yangdb.fuse.services.suppliers.RequestIdSupplier;
 import com.yangdb.fuse.services.suppliers.SnowflakeRequestIdSupplier;
 import javaslang.Tuple2;
@@ -108,7 +109,7 @@ public class StandardInternalsController implements InternalsController<Standard
     @Override
     public ContentResponse<Map> getConfig() {
         return Builder.<Map>builder(ACCEPTED, NOT_FOUND)
-                .data(Optional.of(driver().getConfig().get().root().unwrapped()))
+                .data(Optional.of(ConfigRedaction.redact(driver().getConfig().get().root().unwrapped())))
                 .compose();
 
     }

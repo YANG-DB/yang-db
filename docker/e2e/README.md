@@ -50,6 +50,19 @@ It writes into each ontology's `projection_<ontology>` index and deletes what it
 The same suite runs on every pull request as the **Docker e2e** job of [CI](../../.github/workflows/ci.yml). On a
 failure, the job uploads the suite output and the YANG-DB and OpenSearch container logs as the `e2e-logs` artifact.
 
+## With API authentication on (F1a)
+`auth_e2e.py` checks the engine with `fuse.auth.enabled = true`: health open, 401 without or with wrong credentials,
+401 on `/sys/*` and `/fuse/metrics`, an admin creates a `read` key, the key runs documented queries, 403 for it on
+admin routes, the config answer redacted, a revoked key refused. CI's Docker e2e job runs it last: it recreates the
+engine container with `YANGDB_ADMIN_PASSWORD_HASH` set (`tools/hash_password.py`), appends `auth_on.conf` to its config
+and restarts it. Every script here sends the `YANGDB_AUTH` environment variable, when set, as the `Authorization`
+header (`ApiKey ydb_...` or `Basic ...`), so the suite also runs against an engine with authentication on:
+
+```bash
+YANGDB_E2E_ADMIN_PASSWORD=... python3 docker/e2e/auth_e2e.py
+YANGDB_AUTH="ApiKey ydb_..." python3 docker/e2e/doc_queries.py   # needs an admin key with --load
+```
+
 ## Marking a commit as verified on Docker
 `verify_and_mark.sh` runs the suite with `--load --reset` and publishes the result as a GitHub **commit status**
 named `e2e/docker` on the current commit. It shows as ✓ or ✗ next to the commit on GitHub, like a CI check, so

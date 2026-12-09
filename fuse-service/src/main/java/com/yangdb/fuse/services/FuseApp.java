@@ -50,7 +50,11 @@ import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.epb.plan.statistics.Statistics;
 import com.yangdb.fuse.extension.YangDbExtension;
 import com.yangdb.fuse.logging.StatusReportedJob;
+import com.yangdb.fuse.executor.resource.SystemIndexApiKeyStore;
 import com.yangdb.fuse.services.appRegistrars.*;
+import com.yangdb.fuse.services.auth.AuthFilter;
+import com.yangdb.fuse.services.auth.AuthSettings;
+import com.yangdb.fuse.services.auth.Authenticator;
 import com.yangdb.fuse.services.extensions.YangDbExtensions;
 import javaslang.Tuple2;
 import org.jooby.Jooby;
@@ -59,7 +63,6 @@ import org.jooby.RequestLogger;
 import org.jooby.Results;
 import org.jooby.caffeine.CaffeineCache;
 import org.jooby.handlers.AssetHandler;
-import org.jooby.handlers.CorsHandler;
 import org.jooby.metrics.Metrics;
 import org.jooby.quartz.Quartz;
 import org.jooby.scanner.Scanner;
@@ -79,9 +82,15 @@ import static com.yangdb.fuse.services.FuseUtils.loadConfig;
 public class FuseApp extends Jooby {
     //region Consructors
     public FuseApp(AppUrlSupplier localUrlSupplier) {
-        use(new Scanner());
+        //the access log first, so refused requests are logged too (it writes no Authorization header: AuthFilterTest)
+        use("*", new RequestLogger(AuthFilter::accessLogUser).extended());
 
-        use("*", new RequestLogger().extended());
+        //API authentication (F1a): declared before every other route, so it guards all of them, the routes of modules
+        //(Metrics' /sys/*) and extensions included; off unless fuse.auth.enabled = true
+        AuthFilter auth = new AuthFilter();
+        use("*", "*", auth);
+
+        use(new Scanner());
         //metrics statistics
         MetricRegistry metricRegistry = new MetricRegistry();
         bind(metricRegistry);
@@ -111,8 +120,9 @@ public class FuseApp extends Jooby {
         //internal quarts reporting job scheduler
         use(new Quartz().with(StatusReportedJob.class));
 
-        //'Access-Control-Allow-Origin' header
-        use("*", new CorsHandler());
+        //CORS headers: CorsAppRegistrar, below, sets them on every answer, errors included (fuse.cors.origins). Jooby's own
+        //CorsHandler is not installed since F1a: it echoed any request's Origin with Allow-Credentials: true, which
+        //would let every site send a browser's credentials once authentication is on
         //expose html assets
         assets("public/**",new AssetHandler(Paths.get("public")));
         assets("/assets/**");
@@ -126,6 +136,7 @@ public class FuseApp extends Jooby {
         new HomeAppRegistrar().register(this, localUrlSupplier);
         new HealthAppRegistrar().register(this, localUrlSupplier);
         new MetricsAppRegistrar().register(this, localUrlSupplier);
+        new AuthAppRegistrar(auth).register(this, localUrlSupplier);
 
         //extensions on the classpath (META-INF/services/com.yangdb.fuse.extension.YangDbExtension): their Guice modules
         List<YangDbExtension> extensions = YangDbExtensions.load(FuseApp.class.getClassLoader());
@@ -141,6 +152,10 @@ public class FuseApp extends Jooby {
         new QueryLanguageRoutesRegistrar().register(this, localUrlSupplier);
 
         //callbacks
+        //the authentication settings are read and checked at start (a bad one stops the engine); registered here, not
+        //beside the filter, because the use(use(CaffeineCache)) above copies this app's start callbacks into themselves
+        onStart(registry -> auth.start(new Authenticator(AuthSettings.from(registry.require(Config.class)),
+                () -> registry.require(SystemIndexApiKeyStore.class))));
         onStop(() -> System.out.println("Stopping YangDb app..."));
         onStart(() -> System.out.println("Starting YangDb app..."));
         onStarted(() -> System.out.println("YangDB Started on http://localhost:8888/"));

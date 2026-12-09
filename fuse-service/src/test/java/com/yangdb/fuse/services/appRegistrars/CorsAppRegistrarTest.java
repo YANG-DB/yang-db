@@ -100,4 +100,24 @@ public class CorsAppRegistrarTest {
         Assert.assertTrue(connection.getResponseCode() < 400);
         connection.disconnect();
     }
+
+    @Test
+    public void testAllowHeadersIncludeAuthorizationAndAnyOriginWhileAuthIsOff() throws IOException {
+        HttpURLConnection connection = call("GET", "/ok");
+        Assert.assertEquals(200, connection.getResponseCode());
+        Assert.assertTrue(connection.getHeaderFields().get("Access-Control-Allow-Headers").toString().contains("authorization"));
+        Assert.assertEquals("*", connection.getHeaderField("Access-Control-Allow-Origin"));
+        connection.disconnect();
+    }
+
+    @Test
+    public void testTheOriginPolicy() {
+        java.util.List<String> any = java.util.Collections.singletonList("*");
+        java.util.List<String> listed = java.util.Arrays.asList("https://app.example", "*");
+        Assert.assertEquals("*", CorsAppRegistrar.allowedOrigin(any, false, "https://x.example"));
+        Assert.assertNull("with auth on, * is ignored", CorsAppRegistrar.allowedOrigin(any, true, "https://x.example"));
+        Assert.assertEquals("https://app.example", CorsAppRegistrar.allowedOrigin(listed, true, "https://app.example"));
+        Assert.assertNull(CorsAppRegistrar.allowedOrigin(listed, true, "https://x.example"));
+        Assert.assertNull(CorsAppRegistrar.allowedOrigin(listed, true, null));
+    }
 }

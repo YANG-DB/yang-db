@@ -546,8 +546,19 @@ ideas below should give it up.
 **Tier 1: high value, fits the design**
 - [ ] F1 **Authentication, and OpenSearch credentials**: basic auth, API keys or JWT on the REST API; basic auth and
       AWS SigV4 towards OpenSearch. Today's lack of both rules out most real deployments. *(medium)*
-      Design note, for the user to agree: [F1_AUTH.md](F1_AUTH.md) (2026-12-08; F1a = API auth, S6; F1b = OpenSearch
-      credentials, S8).
+      Design: [F1_AUTH.md](F1_AUTH.md) (agreed 2026-12-09).
+      - [x] F1a **API authentication** *(0.16.0, medium)*: one deny-by-default filter declared first in `FuseApp`
+            (it guards module routes such as `/sys/*` too); roles `read` and `admin` in one table, with a test that
+            fails for any registered route without a role; basic-auth users in the config (PBKDF2-HMAC-SHA256,
+            `tools/hash_password.py`, hashes from the environment); API keys `ydb_<id>_<secret>` in `fuse_system`
+            (`kind: api_key`, SHA-256 only, mapping version 4), `POST/GET/DELETE /fuse/auth/keys`,
+            `GET /fuse/auth/whoami`, revocation within `fuse.auth.keys.cacheSeconds`; `Authorization` header only;
+            CORS allows `authorization` and `fuse.cors.origins` (`*` only while auth is off); the caller recorded as
+            `owner` of query and cursor documents (enforcement is F14); `/fuse/internal/config` admin-only and
+            redacted; hosts with `user:pass@` refused. Off by default; the CI Docker e2e job restarts the engine with
+            auth on and runs `docker/e2e/auth_e2e.py`. Reference: [docs/info/auth.md](../info/auth.md). Follow-up:
+            the per-user delay after failed passwords (the note's cut list).
+      - [ ] F1b **Credentials towards OpenSearch**: basic auth and SigV4 in `ClientFactory`, a trust store *(small–medium)*
 - [ ] F2 **Shortest path, then variable-length paths**, split on 2026-12-07 (decision AQ1 of the week plan):
       - [x] F2.1 **`shortestPath()`** *(0.15.0, medium)*: Cypher `MATCH [p =] shortestPath((a:L)-[:T*..n]-(b:L))
             WHERE <a filter> AND <b filter> RETURN p | * | ...` returns one shortest path (one row in total, or none).
