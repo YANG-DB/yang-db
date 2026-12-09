@@ -22,6 +22,7 @@ package com.yangdb.fuse.epb.plan.statistics.configuration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
+import com.yangdb.fuse.opensearch.client.OpenSearchAuth;
 import com.yangdb.fuse.stat.model.configuration.StatContainer;
 import com.yangdb.fuse.stat.util.StatUtil;
 import com.typesafe.config.Config;
@@ -38,6 +39,8 @@ public class StatConfig {
     //region Ctrs
     public StatConfig(Config config) {
         this.statClusterName = config.getString("opensearch.stat.cluster.name");
+        // F1b: the statistics cluster uses the same opensearch.auth.* keys as the graph cluster (F1 decision 10)
+        this.statAuth = OpenSearchAuth.keys(config::hasPath, config::getString);
         this.statNodesHosts = config.getStringList("opensearch.stat.hosts");
         this.statTransportPort = config.getInt("opensearch.stat.port");
         this.statHttpPort = config.hasPath("opensearch.stat.http.port") ? config.getInt("opensearch.stat.http.port") : null;
@@ -125,6 +128,12 @@ public class StatConfig {
     //endregion
 
     //region Getters
+    /** opensearch.auth.* for the statistics client (empty: no credentials) */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public java.util.Map<String, String> getStatAuth() {
+        return statAuth;
+    }
+
     public String getStatClusterName() {
         return statClusterName;
     }
@@ -206,6 +215,7 @@ public class StatConfig {
 
     //region Fields
     private String statClusterName;
+    private java.util.Map<String, String> statAuth = java.util.Collections.emptyMap();
     private List<String> statNodesHosts;
     private int statTransportPort;
     private Integer statHttpPort;

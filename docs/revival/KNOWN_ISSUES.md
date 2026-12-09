@@ -760,6 +760,13 @@ Fixed: a whole-file failure is returned as a load response with one failure carr
 When a whole CSV fails (e.g. Fire/Freeze before L2), the response carries a top-level `error` with empty
 success/failure lists, which reads like "0 of 0 loaded".
 
+### A14 — `GET /fuse/internal/config` shows the OpenSearch password · **open** (fixed by F1a)
+Found with F1b (2026-12-09). `StandardInternalsDriver.getConfig()` returns the whole configuration, unauthenticated.
+With `opensearch.auth.type = basic`, that includes the resolved `opensearch.auth.password`. F1a makes the route
+`admin` only and redacts `password|secret|token|key` values (F1_AUTH.md). Until then, keep `/fuse/internal/*` behind
+the load balancer rule of the AWS guide. The client side is covered: the client's settings and its start-up log line
+carry no password.
+
 ## JDK
 
 ### J1 — On JDK 17+ the tests, then the engine, stopped on blocked reflective access · **fixed**

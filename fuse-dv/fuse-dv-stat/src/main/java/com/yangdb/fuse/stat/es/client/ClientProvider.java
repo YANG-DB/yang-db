@@ -21,6 +21,7 @@ package com.yangdb.fuse.stat.es.client;
  */
 
 import com.yangdb.fuse.opensearch.client.ClientFactory;
+import com.yangdb.fuse.opensearch.client.OpenSearchAuth;
 import org.apache.commons.configuration.Configuration;
 import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
@@ -45,7 +46,7 @@ public class ClientProvider {
         int httpPort = httpPort(configuration, "es.client.http.port", "es.client.transport.port");
         String[] hosts = configuration.getStringArray("es.nodes.hosts");
 
-        return getClient(clusterName, httpPort, hosts);
+        return getClient(clusterName, httpPort, hosts, auth(configuration));
     }
 
     public static Client getStatClient(Configuration configuration) throws UnknownHostException {
@@ -53,11 +54,24 @@ public class ClientProvider {
         int httpPort = httpPort(configuration, "statistics.client.http.port", "statistics.client.transport.port");
         String[] hosts = configuration.getStringArray("statistics.nodes.hosts");
 
-        return getClient(clusterName, httpPort, hosts);
+        return getClient(clusterName, httpPort, hosts, auth(configuration));
+    }
+
+    /** opensearch.auth.* from the tool's configuration (F1b); joined back, since Commons splits values on commas */
+    static java.util.Map<String, String> auth(Configuration configuration) {
+        return OpenSearchAuth.keys(configuration::containsKey,
+                key -> String.join(",", configuration.getStringArray(key)));
     }
 
     public static Client getClient(String clusterName, int httpPort, String[] hosts) {
-        Settings settings = Settings.builder().put("cluster.name", clusterName).build();
+        return getClient(clusterName, httpPort, hosts, java.util.Collections.emptyMap());
+    }
+
+    /** @param auth opensearch.auth.* (F1b); empty for no credentials */
+    public static Client getClient(String clusterName, int httpPort, String[] hosts, java.util.Map<String, String> auth) {
+        Settings settings = Settings.builder().put("cluster.name", clusterName)
+                .putProperties(auth, java.util.function.Function.identity())
+                .build();
         return ClientFactory.remote(hosts, httpPort, settings);
     }
 

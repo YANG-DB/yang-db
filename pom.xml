@@ -219,10 +219,20 @@
         <jolokia>1.6.2</jolokia>
         <!--reflection utils-->
         <reflection>0.9.11</reflection>
+        <!-- F1b: SigV4 signing of OpenSearch requests (fuse-opensearch-client); the SDK's signer and default credentials chain -->
+        <awssdk.version>2.60.2</awssdk.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!-- AWS SDK v2 modules (F1b SigV4) share one version -->
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <!-- fuse -->
             <dependency>
                 <groupId>com.yangdb</groupId>

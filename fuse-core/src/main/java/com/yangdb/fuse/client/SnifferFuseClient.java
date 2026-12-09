@@ -39,6 +39,7 @@ import com.typesafe.config.Config;
 import javaslang.collection.Stream;
 import org.opensearch.action.search.SearchResponse;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
+import com.yangdb.fuse.opensearch.client.OpenSearchAuth;
 import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.index.query.QueryBuilder;
@@ -107,7 +108,7 @@ public class SnifferFuseClient implements FuseClient{
                 .build(key -> this);
 
         this.configuration = createElasticGraphConfiguration(conf);
-        this.client = getClient(this.configuration);
+        this.client = getClient(this.configuration, OpenSearchAuth.keys(conf::hasPath, conf::getString));
         //first time init the cluster map state
         loadClusterState();
 
@@ -375,8 +376,9 @@ public class SnifferFuseClient implements FuseClient{
         return configuration;
     }
 
-    private static Client getClient(ElasticGraphConfiguration configuration) {
+    private static Client getClient(ElasticGraphConfiguration configuration, java.util.Map<String, String> auth) {
         Settings settings = Settings.builder()
+                .putProperties(auth, java.util.function.Function.identity()) // F1b: opensearch.auth.*
                 .put("cluster.name", configuration.getClusterName())
                 .put("client.transport.ignore_cluster_name", configuration.isClientTransportIgnoreClusterName())
                 .build();

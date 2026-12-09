@@ -20,6 +20,7 @@ package com.yangdb.fuse.opensearch.client;
  * #L%
  */
 
+import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.util.Timeout;
 import org.opensearch.transport.client.Client;
@@ -29,6 +30,7 @@ import org.opensearch.client.RestHighLevelClient;
 import org.opensearch.common.settings.Settings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,10 +77,24 @@ public final class ClientFactory {
         return remote(Arrays.asList(hosts), httpPort, settings);
     }
 
+    /**
+     * @param settings {@code cluster.name}, the timeouts and the credentials ({@link OpenSearchAuth},
+     *                 {@code opensearch.auth.*}; none by default)
+     */
     public static Client remote(List<HttpHost> hosts, Settings settings) {
+        RestClientBuilder builder = builder(hosts, settings);
+        // client.settings() is readable by any caller (and printable): it doesn't keep the password
+        Settings.Builder kept = Settings.builder().put(settings);
+        kept.remove(OpenSearchAuth.PASSWORD);
+        return new RestBridgeClient(new RestHighLevelClient(builder), kept.build());
+    }
+
+    /** The low-level client's builder: hosts, timeouts and credentials. Package-private for tests. */
+    static RestClientBuilder builder(List<HttpHost> hosts, Settings settings) {
         if (hosts.isEmpty()) {
             throw new IllegalArgumentException("no OpenSearch hosts configured");
         }
+        OpenSearchAuth auth = OpenSearchAuth.from(settings);
         int socketTimeout = settings.getAsInt(SOCKET_TIMEOUT_MS, DEFAULT_SOCKET_TIMEOUT_MS);
         int connectTimeout = settings.getAsInt(CONNECT_TIMEOUT_MS, DEFAULT_CONNECT_TIMEOUT_MS);
         RestClientBuilder builder = RestClient.builder(hosts.toArray(new HttpHost[0]))
@@ -86,8 +102,27 @@ public final class ClientFactory {
                 .setRequestConfigCallback(config -> config
                         .setConnectTimeout(Timeout.ofMilliseconds(connectTimeout))
                         .setResponseTimeout(Timeout.ofMilliseconds(socketTimeout)));
-        logger.info("OpenSearch REST bridge client to {} (cluster.name={})", hosts, settings.get("cluster.name", ""));
-        return new RestBridgeClient(new RestHighLevelClient(builder), settings);
+        switch (auth.type()) {
+            case BASIC:
+                // preemptive: every request carries the header, no challenge round trip on each new connection
+                builder.setDefaultHeaders(new Header[]{auth.basicHeader()});
+                if (hosts.stream().anyMatch(host -> !"https".equalsIgnoreCase(host.getSchemeName()))) {
+                    logger.warn("opensearch.auth.type = basic over plain http: the password crosses the network "
+                            + "readable; use https:// hosts");
+                }
+                break;
+            case SIGV4:
+                SigV4ExecHandler signer = new SigV4ExecHandler(DefaultCredentialsProvider.builder().build(),
+                        auth.region(), auth.service());
+                builder.setHttpClientConfigCallback(http -> http.addExecInterceptorFirst("sigv4", signer));
+                break;
+            default:
+                break;
+        }
+        // the type and non-secret values only, never the password or a signature
+        logger.info("OpenSearch REST bridge client to {} (cluster.name={}, auth={})", hosts,
+                settings.get("cluster.name", ""), auth);
+        return builder;
     }
 
     /** Parses {@code host}, {@code host:port} or {@code scheme://host:port}. */
@@ -98,6 +133,11 @@ public final class ClientFactory {
         if (schemeEnd >= 0) {
             scheme = value.substring(0, schemeEnd);
             value = value.substring(schemeEnd + 3);
+        }
+        if (value.contains("@")) {
+            // the host list is logged: credentials go in opensearch.auth.*, never in a host (the value isn't echoed)
+            throw new IllegalArgumentException("an OpenSearch host must not carry credentials (user:password@host); "
+                    + "use opensearch.auth.type = basic with opensearch.auth.username and opensearch.auth.password");
         }
         int colon = value.lastIndexOf(':');
         if (colon > 0 && value.indexOf(':') == colon) {

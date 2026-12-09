@@ -487,7 +487,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       <tr><td>2.19</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1">0.10.1</a></td><td>11</td><td><code>ghcr.io/yang-db/yang.db:0.10.1</code></td></tr>
       <tr><td>1.3</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0">0.8.0</a></td><td>11</td><td>distribution only</td></tr>
     </tbody></table></div>
-    <p class="small reveal" style="margin-top:12px">What each release supports, by OpenSearch, Java and feature: <a href="releases.html">releases and compatibility</a>; what each one added, with links to the docs: <a href="timeline.html">release timeline</a>. On Amazon OpenSearch Service: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws.md">the AWS guide</a> (runs in your VPC; a SigV4 proxy is needed until F1).</p>
+    <p class="small reveal" style="margin-top:12px">What each release supports, by OpenSearch, Java and feature: <a href="releases.html">releases and compatibility</a>; what each one added, with links to the docs: <a href="timeline.html">release timeline</a>. On Amazon OpenSearch Service: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws.md">the AWS guide</a> (runs in your VPC; SigV4 in the engine is an option since F1b, the signing proxy stays the default until it is tested on a real domain).</p>
   </div>
 </section>
 
@@ -522,6 +522,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     </div>
     <div class="road">
       <div class="done reveal"><h3>Done</h3><ul>
+        <li><b>F1b</b> Credentials towards OpenSearch: <code>opensearch.auth.type = basic</code> (user and password, the password from an environment variable) or <code>sigv4</code> (AWS SigV4 with the SDK's default credentials, OpenSearch Service or Serverless), for the graph and statistics clusters; off by default. SigV4 is checked against the AWS SDK's signer on a stub server, not yet on a real domain, so the AWS blueprint keeps its signing proxy for now (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws.md">AWS guide</a>)</li>
         <li><b>Q21</b> Small queries on 0.11 are not slower than on 0.10: a bisect over Java 11/21, both clients and OpenSearch 2.19/3.10, on amd64 and arm64, puts them within run-to-run noise; the benchmark now records OpenSearch's own time per query (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md">KNOWN_ISSUES Q21</a>)</li>
         <li><b>F3.1</b> Query profiling (reference page: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/profile.md">fields, what is not yet attributed, a real example</a>): add <code>?profile=true</code> to a run or to <code>nextPageData</code> to get, per plan step, the OpenSearch requests, hits and time, and the planner's estimate against the real count; nothing is added when it is off (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F3_PROFILE.md">design note</a>, <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/spec/profile.schema.json">schema</a>)</li>
         <li><b>F35.2</b> Finished result pages are saved in <code>fuse_system</code> too, so any engine task, or one restarted, serves a page another made; they expire with their query's ttl and go with the saved-results clean-up</li>

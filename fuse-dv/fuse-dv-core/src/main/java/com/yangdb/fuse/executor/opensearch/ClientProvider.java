@@ -59,6 +59,7 @@ public class ClientProvider implements Provider<Client> {
         Settings settings = Settings.builder()
                 .put("cluster.name", this.configuration.getClusterName())
                 .put("client.transport.ignore_cluster_name", this.configuration.getClientTransportIgnoreClusterName())
+                .putProperties(this.configuration.getClusterAuth(), java.util.function.Function.identity()) // F1b: opensearch.auth.*
                 .build();
         Integer httpPort = this.configuration.getClusterHttpPort();
         return ClientFactory.remote(this.configuration.getClusterHosts(),

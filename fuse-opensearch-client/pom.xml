@@ -35,6 +35,16 @@
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-api</artifactId>
         </dependency>
+        <!-- F1b: opensearch.auth.type = sigv4 signs requests with the SDK's AWS V4 signer; credentials come from the
+             SDK's default chain (ECS task role, environment, profile), never from the engine's config -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>auth</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>http-auth-aws</artifactId>
+        </dependency>
 
         <!-- tests -->
         <dependency>

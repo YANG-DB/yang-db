@@ -43,6 +43,7 @@ import com.yangdb.fuse.executor.ontology.schema.load.LoadProfileRecovery;
 import com.yangdb.fuse.executor.ontology.schema.load.LoadSettings;
 import com.yangdb.fuse.executor.opensearch.ClientProvider;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
+import com.yangdb.fuse.opensearch.client.OpenSearchAuth;
 import com.yangdb.fuse.executor.opensearch.ProfilingClient;
 import com.yangdb.fuse.executor.opensearch.TimeoutClientAdvisor;
 import com.yangdb.fuse.executor.opensearch.logging.LoggingClient;
@@ -370,6 +371,7 @@ public class ExecutorModule extends ModuleBase {
                 conf.hasPath("opensearch.http.port") ? conf.getInt("opensearch.http.port") : null,
                 conf.hasPath("opensearch.port") ? conf.getInt("opensearch.port") : null));
         configuration.setClusterName(getString(conf,"opensearch.cluster_name",""));
+        configuration.setClusterAuth(OpenSearchAuth.keys(conf::hasPath, conf::getString));
         configuration.setElasticGraphDefaultSearchSize(getLong(conf,"opensearch.default_search_size",10000000L));
         configuration.setElasticGraphMaxSearchSize(getLong(conf,"opensearch.max_search_size",1000000000L));
         configuration.setElasticGraphScrollSize(getInt(conf,"opensearch.scroll_size",1000));
