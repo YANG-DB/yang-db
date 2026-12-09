@@ -464,8 +464,8 @@ the same plan. Main is `0.16.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
-| **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
+| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1–F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09) |
+| **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
 | **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
@@ -1085,7 +1085,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
               `ResourceStoreFactoryTest`, `StandardPageControllerInterruptedTest`.
             - Not done: a new cursor on a restored query (refused with 409 in F35.4, Q46; replay is F35.3b);
               documents written before F35.3a have no `expiresAt` (handled in F35.4).
-      - [ ] F35.3b A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
+      - [ ] F35.3b *(moved to 0.17.0, decided 2026-12-09)* A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.

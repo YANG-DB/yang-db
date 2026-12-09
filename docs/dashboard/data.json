@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-09T18:39:17Z",
+ "generated_at": "2026-12-09T18:50:32Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -121,7 +121,7 @@
     "done": 4,
     "total": 7,
     "pending": [
-     "F35.3b A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and skip the rows already returned; a\u2026",
+     "F35.3b (moved to 0.17.0, decided 2026-12-09) A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time\u2026",
      "F35.4b The AWS blueprint without sticky sessions; AWS guide and docs (small; needs F35.3b first: until a cursor continues on another task, \u2026",
      "F35.5 Checkpoints per hop, with F31's stage indices (with F31)"
     ],
@@ -130,10 +130,10 @@
     "model_why": "design / planner / executors",
     "estimate": null,
     "actual": {
-     "cost": 9.81,
+     "cost": 9.89,
      "by_model": {
       "claude-opus-5-5": 5.58,
-      "claude-sonnet-5-5": 4.23
+      "claude-sonnet-5-5": 4.31
      },
      "active_min": 57
     }
@@ -177,13 +177,13 @@
     "model_why": "default",
     "estimate": null,
     "actual": {
-     "cost": 4.84,
+     "cost": 5.1,
      "by_model": {
-      "claude-sonnet-5-5": 3.65,
-      "claude-opus-5-5": 1.17,
+      "claude-sonnet-5-5": 3.76,
+      "claude-opus-5-5": 1.33,
       "claude-haiku-5-5": 0.02
      },
-     "active_min": 44
+     "active_min": 52
     }
    },
    {
@@ -254,7 +254,7 @@
  "next_release": {
   "version": "0.16.0",
   "theme": "Production readiness",
-  "items_text": "F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1\u2013F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions)",
+  "items_text": "F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1\u2013F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09)",
   "ids": [
    "F1",
    "F15",
@@ -262,7 +262,8 @@
    "F35.1",
    "F35.2",
    "F35.3",
-   "F35.4"
+   "F35.4",
+   "17.0"
   ],
   "items": [
    {
@@ -373,6 +374,17 @@
      "rate": 5.5,
      "size": "small"
     }
+   },
+   {
+    "id": "17.0",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
    }
   ],
   "done": 7,
@@ -3007,7 +3019,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 2649.2,
+    "age_min": 2660.4,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3027,7 +3039,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 2848.6,
+    "age_min": 2859.8,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3047,7 +3059,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 2850.0,
+    "age_min": 2861.2,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3067,7 +3079,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 2909.0,
+    "age_min": 2920.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3087,7 +3099,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 2914.3,
+    "age_min": 2925.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3107,7 +3119,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 2914.8,
+    "age_min": 2926.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3127,7 +3139,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 2988.1,
+    "age_min": 2999.4,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3147,7 +3159,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 3010.8,
+    "age_min": 3022.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3167,7 +3179,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 3834.7,
+    "age_min": 3845.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3187,7 +3199,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 3846.0,
+    "age_min": 3857.3,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3207,7 +3219,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 4141.3,
+    "age_min": 4152.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3227,7 +3239,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 4156.7,
+    "age_min": 4167.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3247,7 +3259,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 4163.0,
+    "age_min": 4174.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -3258,12 +3270,25 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 15.5,
-    "active_min": 639,
+    "cost": 15.76,
+    "active_min": 650,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-09T18:39:17Z",
+    "last": "2026-12-09T18:50:31Z",
     "last_write_min": 0.0,
-    "branch": "ci/f37-6-complexity",
+    "branch": "docs/f35-3b-to-0-17",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-af7dd36d97c09644c",
+    "kind": "worktree",
+    "task": "Q36 reproduce and fix",
+    "model": "claude-opus-5-5",
+    "cost": 0.94,
+    "active_min": 2,
+    "first": "2026-12-09T18:47:00Z",
+    "last": "2026-12-09T18:49:19Z",
+    "last_write_min": 1.2,
+    "branch": "fix/q36-result-shapes",
     "writing": true
    },
    {
@@ -3275,9 +3300,9 @@
     "active_min": 20,
     "first": "2026-12-09T17:58:13Z",
     "last": "2026-12-09T18:35:43Z",
-    "last_write_min": 3.6,
+    "last_write_min": 14.8,
     "branch": "ci/f37-6-complexity",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a03ab077d0b720941",
@@ -3288,7 +3313,7 @@
     "active_min": 43,
     "first": "2026-12-09T17:38:50Z",
     "last": "2026-12-09T18:21:42Z",
-    "last_write_min": 17.6,
+    "last_write_min": 28.8,
     "branch": "ci/f37-6-complexity",
     "writing": false
    },
@@ -3301,7 +3326,7 @@
     "active_min": 3,
     "first": "2026-12-09T18:11:06Z",
     "last": "2026-12-09T18:14:04Z",
-    "last_write_min": 25.2,
+    "last_write_min": 36.5,
     "branch": "ci/f37-6-complexity",
     "writing": false
    },
@@ -3314,7 +3339,7 @@
     "active_min": 12,
     "first": "2026-12-09T17:58:13Z",
     "last": "2026-12-09T18:10:31Z",
-    "last_write_min": 28.8,
+    "last_write_min": 40.0,
     "branch": "ci/f37-5-style-guard",
     "writing": false
    },
@@ -3327,7 +3352,7 @@
     "active_min": 39,
     "first": "2026-12-09T16:11:45Z",
     "last": "2026-12-09T16:51:02Z",
-    "last_write_min": 108.3,
+    "last_write_min": 119.5,
     "branch": "feat/f35-3-restart",
     "writing": false
    },
@@ -3340,7 +3365,7 @@
     "active_min": 14,
     "first": "2026-12-09T16:11:45Z",
     "last": "2026-12-09T16:25:51Z",
-    "last_write_min": 133.4,
+    "last_write_min": 144.7,
     "branch": "fix/q39-refusal-400",
     "writing": false
    },
@@ -3353,7 +3378,7 @@
     "active_min": 3,
     "first": "2026-12-08T19:01:10Z",
     "last": "2026-12-09T16:16:47Z",
-    "last_write_min": 142.5,
+    "last_write_min": 153.8,
     "branch": "HEAD",
     "writing": false
    },
@@ -3366,7 +3391,7 @@
     "active_min": 33,
     "first": "2026-12-09T02:17:02Z",
     "last": "2026-12-09T06:11:50Z",
-    "last_write_min": 747.4,
+    "last_write_min": 758.7,
     "branch": "docs/f1-design",
     "writing": false
    },
@@ -3379,7 +3404,7 @@
     "active_min": 42,
     "first": "2026-12-09T05:18:55Z",
     "last": "2026-12-09T06:00:48Z",
-    "last_write_min": 758.5,
+    "last_write_min": 769.7,
     "branch": "docs/f1-design",
     "writing": false
    },
@@ -3392,7 +3417,7 @@
     "active_min": 36,
     "first": "2026-12-09T05:13:48Z",
     "last": "2026-12-09T05:50:01Z",
-    "last_write_min": 769.3,
+    "last_write_min": 780.5,
     "branch": "docs/f1-design",
     "writing": false
    },
@@ -3405,7 +3430,7 @@
     "active_min": 32,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-09T04:03:07Z",
-    "last_write_min": 876.2,
+    "last_write_min": 887.4,
     "branch": "feat/f35-2-shared-pages",
     "writing": false
    },
@@ -3418,7 +3443,7 @@
     "active_min": 12,
     "first": "2026-12-09T02:17:02Z",
     "last": "2026-12-09T02:29:13Z",
-    "last_write_min": 970.1,
+    "last_write_min": 981.3,
     "branch": "HEAD",
     "writing": false
    },
@@ -3431,7 +3456,7 @@
     "active_min": 42,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-08T20:25:47Z",
-    "last_write_min": 1333.5,
+    "last_write_min": 1344.7,
     "branch": "HEAD",
     "writing": false
    },
@@ -3444,21 +3469,8 @@
     "active_min": 10,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-08T19:54:15Z",
-    "last_write_min": 1365.0,
+    "last_write_min": 1376.3,
     "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a2cc727b840944d89",
-    "kind": "subagent",
-    "task": "Research lane C: demand signals",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.18,
-    "active_min": 1,
-    "first": "2026-12-08T19:12:04Z",
-    "last": "2026-12-08T19:13:10Z",
-    "last_write_min": 1406.1,
-    "branch": "main",
     "writing": false
    },
    {
@@ -3470,7 +3482,20 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:13:08Z",
-    "last_write_min": 1406.2,
+    "last_write_min": 1417.4,
+    "branch": "main",
+    "writing": false
+   },
+   {
+    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a2cc727b840944d89",
+    "kind": "subagent",
+    "task": "Research lane C: demand signals",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.18,
+    "active_min": 1,
+    "first": "2026-12-08T19:12:04Z",
+    "last": "2026-12-08T19:13:10Z",
+    "last_write_min": 1417.4,
     "branch": "main",
     "writing": false
    },
@@ -3483,7 +3508,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:12:50Z",
-    "last_write_min": 1406.4,
+    "last_write_min": 1417.7,
     "branch": "main",
     "writing": false
    },
@@ -3496,7 +3521,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:12:51Z",
-    "last_write_min": 1406.4,
+    "last_write_min": 1417.7,
     "branch": "main",
     "writing": false
    }
@@ -3526,7 +3551,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-09T18:39:17Z",
+ "snapshot_at": "2026-12-09T18:50:32Z",
  "merged_prs": [
   1,
   89,
@@ -3700,6 +3725,7 @@
   332,
   333,
   334,
+  335,
   336,
   337,
   338

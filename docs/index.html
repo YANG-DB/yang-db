@@ -584,7 +584,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
         <li><b>F3.2</b> Query profiling for the rest of the engine: per-step counts for promise and derived-vertex searches, and one profile per inner query of composite queries and <code>shortestPath()</code> rungs</li>
-        <li><b>0.16.0</b> Production readiness: SigV4 / basic auth to OpenSearch (F1b; API authentication is done), the AWS blueprint tested on a real domain, a metrics endpoint, large loads in pieces, queries and cursors that survive a restart (F35)</li>
+        <li><b>0.16.0</b> Production readiness: SigV4 / basic auth to OpenSearch (F1b; API authentication is done), the AWS blueprint tested on a real domain, a metrics endpoint, large loads in pieces, queries and cursors saved across a restart and the sweep of expired ones (F35.1–F35.4; continuing a cursor mid-stream and dropping sticky sessions, F35.3b, moved to 0.17.0)</li>
         <li><b>0.17.0</b> Showcase datasets: variable-length paths (F2.2) first, then IMDb, financial fraud transfers, the ICIJ Offshore Leaks, and the LDBC social-network benchmark at 1.7 billion relationships on AWS, against Amazon Neptune and Neo4j</li>
         <li><b>0.18.0</b> GraphRAG on OpenSearch: vector similarity as the start of a graph pattern (F16), traversal budgets, subgraph results as LLM context, an MCP server for agents, shown on OpenAlex papers and authors</li>
       </ul></div>
