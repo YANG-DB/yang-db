@@ -26,6 +26,7 @@ import com.typesafe.config.Config;
 import com.yangdb.fuse.dispatcher.ontology.IndexProviderFactory;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.executor.opensearch.ElasticIndexProviderMappingFactory;
+import com.yangdb.fuse.executor.opensearch.IndexSettings;
 import com.yangdb.fuse.executor.ontology.schema.GraphElementSchemaProviderJsonFactory;
 import com.yangdb.fuse.executor.ontology.schema.IndexProviderRawSchema;
 import com.yangdb.fuse.executor.ontology.schema.RawSchema;
@@ -61,6 +62,7 @@ public class DefaultGraphInitiator implements GraphInitiator {
     @Inject
     public DefaultGraphInitiator(Config config, Client client, IndexProviderFactory indexProviderFactory, OntologyProvider ontologyProvider, RawSchema schema) {
         this.assembly = config.getString("assembly");
+        IndexSettings.configure(config);
         this.indexProviderFactory = indexProviderFactory;
         this.ontologyProvider = ontologyProvider;
         this.objectMapper = new ObjectMapper();

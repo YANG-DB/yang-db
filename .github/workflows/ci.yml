@@ -96,6 +96,7 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
           python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
           python3 -m unittest discover -s docker/bench -p 'test_bench.py'
+          python3 -m unittest discover -s docker/e2e -p 'test_check_index_settings.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test
@@ -213,6 +214,14 @@ jobs:
           python3 docker/e2e/doc_queries.py --load --reset | tee e2e.log
           echo "### Docker e2e: $(grep -E 'ALL PASS|not passing' e2e.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
 
+      # 7.15 / 7.20: the indices the load created have the quickstart settings (zstd_no_dict, 1 shard, 0 replicas),
+      # so the codec exists in the pinned OpenSearch image, and the single-node cluster is green.
+      - name: Index settings (codec, shards, replicas, cluster health)
+        run: |
+          set -o pipefail
+          python3 docker/e2e/check_index_settings.py | tee index-settings.log
+          echo "### Index settings: $(tail -1 index-settings.log)" >> "$GITHUB_STEP_SUMMARY"
+
       # Latency and OpenSearch work per query on the tutorial data the e2e suite just loaded (docs/benchmark.md).
       # OpenSearch work is exact: the step fails if any query does more than docker/bench/baseline.json says.
       - name: Benchmark
@@ -234,6 +243,13 @@ jobs:
           python3 docker/bench/load_profile.py --label off --copies 10 --out load-off.json | tee load-off.log
           { echo "### Load at scale 10 (F10a, 7.16)"; echo '```'; grep -h '^LOAD_PROFILE' load-on.log load-off.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           grep -h '^LOAD_PROFILE' load-on.log load-off.log
+
+      # 7.15, report only: the store size of every index as created (zstd_no_dict) against a copy with the `default`
+      # codec, both force merged to one segment, on the scale 10 data the step above left in place.
+      - name: Store size, zstd_no_dict against default codec (report only)
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python3 docker/bench/bench.py --codec-compare --summary "$GITHUB_STEP_SUMMARY" | tee codec-compare.log
 
       - name: Upload load results
         if: always()
