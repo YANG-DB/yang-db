@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""One SigV4-signed HTTP call to an Amazon OpenSearch Service domain (service `es`), for the AWS smoke test.
+
+    sigv4_call.py GET https://<endpoint>/_cluster/health
+    sigv4_call.py PUT https://<endpoint>/_plugins/_security/api/roles/x --data role.json
+
+Credentials come from the environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN), never from
+arguments. Prints the response body to stdout and `HTTP <status>` to stderr; exits 0 for a status below 400, else 1.
+Needs botocore (pip install botocore==1.44.22); imported by smoke_checks.py, which uses call().
+"""
+import argparse, json, os, sys, urllib.error, urllib.request
+
+from botocore.auth import SigV4Auth
+from botocore.awsrequest import AWSRequest
+from botocore.credentials import Credentials
+
+
+def call(method, url, body=None, region=None, service="es", timeout=120):
+    """(status, text) of one signed request; body is bytes, str or a JSON-able object. HTTP errors are returned, not
+    raised."""
+    region = region or os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    if not region:
+        raise SystemExit("set AWS_REGION")
+    if body is not None and not isinstance(body, (bytes, str)):
+        body = json.dumps(body)
+    data = body.encode() if isinstance(body, str) else body
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    creds = Credentials(os.environ["AWS_ACCESS_KEY_ID"], os.environ["AWS_SECRET_ACCESS_KEY"],
+                        os.environ.get("AWS_SESSION_TOKEN"))
+    req = AWSRequest(method=method, url=url, data=data, headers=headers)
+    SigV4Auth(creds, service, region).add_auth(req)
+    r = urllib.request.Request(url, data=data, method=method, headers=dict(req.headers.items()))
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as resp:
+            return resp.status, resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("method")
+    p.add_argument("url")
+    p.add_argument("--data", help="file holding the request body")
+    p.add_argument("--region")
+    a = p.parse_args(argv)
+    body = open(a.data, "rb").read() if a.data else None
+    status, text = call(a.method, a.url, body, a.region)
+    print(text)
+    print(f"HTTP {status}", file=sys.stderr)
+    return 0 if status < 400 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
