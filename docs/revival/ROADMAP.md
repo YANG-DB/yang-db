@@ -546,6 +546,8 @@ ideas below should give it up.
 **Tier 1: high value, fits the design**
 - [ ] F1 **Authentication, and OpenSearch credentials**: basic auth, API keys or JWT on the REST API; basic auth and
       AWS SigV4 towards OpenSearch. Today's lack of both rules out most real deployments. *(medium)*
+      Design note, for the user to agree: [F1_AUTH.md](F1_AUTH.md) (2026-12-08; F1a = API auth, S6; F1b = OpenSearch
+      credentials, S8).
 - [ ] F2 **Shortest path, then variable-length paths**, split on 2026-12-07 (decision AQ1 of the week plan):
       - [x] F2.1 **`shortestPath()`** *(0.15.0, medium)*: Cypher `MATCH [p =] shortestPath((a:L)-[:T*..n]-(b:L))
             WHERE <a filter> AND <b filter> RETURN p | * | ...` returns one shortest path (one row in total, or none).
@@ -1265,7 +1267,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
 
 **AWS readiness** (blueprint: [docs/deploy/aws.md](../deploy/aws.md), 2026-11-30). The engine can run next to an
 existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 signing sidecar. To call it supported:
-- [ ] F1: SigV4 and API authentication in the engine (the sidecar and a gateway stand in until then)
+- [ ] F1: SigV4 and API authentication in the engine (the sidecar and a gateway stand in until then; design: [F1_AUTH.md](F1_AUTH.md))
 - [x] F22.3: aggregates over saved results for any ontology (an index per ontology, for 0.13.0)
 - [ ] Smoke test of the blueprint against a real domain (3.x and 2.19), and the resulting permission list folded
       back into `docs/deploy/aws/fgac-role.json`
