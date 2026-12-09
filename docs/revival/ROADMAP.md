@@ -464,7 +464,7 @@ the same plan. Main is `0.16.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1–F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09) |
+| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test (**not done for 0.16.0**; decide where it goes), F35.1–F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09) |
 | **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
 | **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
@@ -473,6 +473,18 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers); now 0.16.0
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
+
+## Release 0.16.0 (draft notes, not released)
+- [ ] Release notes drafted in [docs/releases/v0.16.0.md](../releases/v0.16.0.md), with the releases page and the
+      timeline entry; poms still `0.16.0-SNAPSHOT`, no branch or tag yet. The lead cuts `release/0.16.x` and rebases.
+      Contents (all on main): F1a API authentication, F1b OpenSearch credentials, F35.1 to F35.4, Q39 (400), Q40,
+      Q44 (**breaking**), Q20, A14, 7.15 / 7.20 index settings, the F10a marker document, the published-image e2e, and
+      the F37.3 / F37.5 / F37.6 gates. F15 and F10a shipped in 0.15.0.
+- [ ] **The AWS blueprint smoke test was not done.** SigV4 and the blueprint are untested on a real domain; the ZSTD
+      codec is unchecked on Amazon OpenSearch Service. Say so in the release notes and keep the sidecar as the default.
+- [ ] Placeholders for the lead: the coverage line (`release_coverage.py record 0.16.0 --run <id>`, then `note 0.16.0`),
+      the release date, the put-mapping body for an existing `fuse_system`, and Q36a (graph cursor keeps a Person 0 and
+      a Dragon 0 apart, changes returned answers) only if PR #340 is merged by then.
 
 ## Release 0.15.0 ✅ (**[v0.15.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.15.0)**, 2026-12-08)
 - [x] Published-image e2e: workflow `published-image-e2e.yml` runs the Docker e2e suite against `ghcr.io/yang-db/yang.db:<tag>`

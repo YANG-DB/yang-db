@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-09T19:01:15Z",
+ "generated_at": "2026-12-09T21:17:53Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -19,7 +19,7 @@
     "pending": [
      "F10b the Kafka / Data Prepper ingest endpoint."
     ],
-    "in_next_release": true,
+    "in_next_release": false,
     "model": "opus",
     "model_why": "default",
     "estimate": {
@@ -254,11 +254,10 @@
  "next_release": {
   "version": "0.16.0",
   "theme": "Production readiness",
-  "items_text": "F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1\u2013F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09)",
+  "items_text": "F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test (not done for 0.16.0; decide where it goes), F35.1\u2013F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09)",
   "ids": [
    "F1",
-   "F15",
-   "F10",
+   "16.0",
    "F35.1",
    "F35.2",
    "F35.3",
@@ -283,38 +282,15 @@
     }
    },
    {
-    "id": "F15",
-    "found": true,
-    "title": "Metrics endpoint",
-    "done": 1,
-    "total": 1,
+    "id": "16.0",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
     "pending": [],
     "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 1,
-     "usd": 5.5,
-     "rate": 5.5,
-     "size": "small"
-    }
-   },
-   {
-    "id": "F10",
-    "found": true,
-    "title": "Streaming and incremental loads",
-    "done": 1,
-    "total": 2,
-    "pending": [
-     "F10b the Kafka / Data Prepper ingest endpoint."
-    ],
-    "model": "opus",
     "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
+    "estimate": null
    },
    {
     "id": "F35.1",
@@ -387,8 +363,8 @@
     "estimate": null
    }
   ],
-  "done": 7,
-  "total": 8
+  "done": 5,
+  "total": 5
  },
  "releases": [
   {
@@ -3019,7 +2995,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 2671.2,
+    "age_min": 2807.8,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3039,7 +3015,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 2870.5,
+    "age_min": 3007.2,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3059,7 +3035,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 2872.0,
+    "age_min": 3008.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3079,7 +3055,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 2930.9,
+    "age_min": 3067.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3099,7 +3075,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 2936.3,
+    "age_min": 3072.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3119,7 +3095,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 2936.8,
+    "age_min": 3073.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3139,7 +3115,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 3010.1,
+    "age_min": 3146.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3159,7 +3135,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 3032.8,
+    "age_min": 3169.4,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3179,7 +3155,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 3856.7,
+    "age_min": 3993.3,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3199,7 +3175,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 3868.0,
+    "age_min": 4004.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3219,7 +3195,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 4163.3,
+    "age_min": 4299.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3239,7 +3215,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 4178.7,
+    "age_min": 4315.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3259,23 +3235,36 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 4185.0,
+    "age_min": 4321.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a96b19d6b55209b37",
+    "kind": "worktree",
+    "task": "Draft 0.16.0 release notes",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.61,
+    "active_min": 6,
+    "first": "2026-12-09T21:11:25Z",
+    "last": "2026-12-09T21:17:52Z",
+    "last_write_min": 0.0,
+    "branch": "HEAD",
+    "writing": true
+   },
+   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 15.83,
-    "active_min": 651,
+    "cost": 16.63,
+    "active_min": 664,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-09T19:01:15Z",
-    "last_write_min": 0.0,
-    "branch": "fix/q36-result-shapes",
+    "last": "2026-12-09T21:16:44Z",
+    "last_write_min": 1.2,
+    "branch": "HEAD",
     "writing": true
    },
    {
@@ -3283,13 +3272,13 @@
     "kind": "worktree",
     "task": "Q36 reproduce and fix",
     "model": "claude-opus-5-5",
-    "cost": 2.14,
-    "active_min": 13,
+    "cost": 4.19,
+    "active_min": 20,
     "first": "2026-12-09T18:47:00Z",
-    "last": "2026-12-09T18:59:44Z",
-    "last_write_min": 1.5,
+    "last": "2026-12-09T20:21:43Z",
+    "last_write_min": 56.2,
     "branch": "fix/q36-result-shapes",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2f474b79add7727c",
@@ -3300,7 +3289,7 @@
     "active_min": 20,
     "first": "2026-12-09T17:58:13Z",
     "last": "2026-12-09T18:35:43Z",
-    "last_write_min": 25.5,
+    "last_write_min": 162.2,
     "branch": "ci/f37-6-complexity",
     "writing": false
    },
@@ -3313,7 +3302,7 @@
     "active_min": 43,
     "first": "2026-12-09T17:38:50Z",
     "last": "2026-12-09T18:21:42Z",
-    "last_write_min": 39.5,
+    "last_write_min": 176.2,
     "branch": "ci/f37-6-complexity",
     "writing": false
    },
@@ -3326,7 +3315,7 @@
     "active_min": 3,
     "first": "2026-12-09T18:11:06Z",
     "last": "2026-12-09T18:14:04Z",
-    "last_write_min": 47.2,
+    "last_write_min": 183.8,
     "branch": "ci/f37-6-complexity",
     "writing": false
    },
@@ -3339,7 +3328,7 @@
     "active_min": 12,
     "first": "2026-12-09T17:58:13Z",
     "last": "2026-12-09T18:10:31Z",
-    "last_write_min": 50.7,
+    "last_write_min": 187.4,
     "branch": "ci/f37-5-style-guard",
     "writing": false
    },
@@ -3352,7 +3341,7 @@
     "active_min": 39,
     "first": "2026-12-09T16:11:45Z",
     "last": "2026-12-09T16:51:02Z",
-    "last_write_min": 130.2,
+    "last_write_min": 266.9,
     "branch": "feat/f35-3-restart",
     "writing": false
    },
@@ -3365,7 +3354,7 @@
     "active_min": 14,
     "first": "2026-12-09T16:11:45Z",
     "last": "2026-12-09T16:25:51Z",
-    "last_write_min": 155.4,
+    "last_write_min": 292.0,
     "branch": "fix/q39-refusal-400",
     "writing": false
    },
@@ -3378,7 +3367,7 @@
     "active_min": 3,
     "first": "2026-12-08T19:01:10Z",
     "last": "2026-12-09T16:16:47Z",
-    "last_write_min": 164.5,
+    "last_write_min": 301.1,
     "branch": "HEAD",
     "writing": false
    },
@@ -3391,7 +3380,7 @@
     "active_min": 33,
     "first": "2026-12-09T02:17:02Z",
     "last": "2026-12-09T06:11:50Z",
-    "last_write_min": 769.4,
+    "last_write_min": 906.0,
     "branch": "docs/f1-design",
     "writing": false
    },
@@ -3404,7 +3393,7 @@
     "active_min": 42,
     "first": "2026-12-09T05:18:55Z",
     "last": "2026-12-09T06:00:48Z",
-    "last_write_min": 780.5,
+    "last_write_min": 917.1,
     "branch": "docs/f1-design",
     "writing": false
    },
@@ -3417,7 +3406,7 @@
     "active_min": 36,
     "first": "2026-12-09T05:13:48Z",
     "last": "2026-12-09T05:50:01Z",
-    "last_write_min": 791.2,
+    "last_write_min": 927.9,
     "branch": "docs/f1-design",
     "writing": false
    },
@@ -3430,7 +3419,7 @@
     "active_min": 32,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-09T04:03:07Z",
-    "last_write_min": 898.1,
+    "last_write_min": 1034.8,
     "branch": "feat/f35-2-shared-pages",
     "writing": false
    },
@@ -3443,115 +3432,18 @@
     "active_min": 12,
     "first": "2026-12-09T02:17:02Z",
     "last": "2026-12-09T02:29:13Z",
-    "last_write_min": 992.0,
+    "last_write_min": 1128.7,
     "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a55acd7bd5651dc34",
-    "kind": "subagent",
-    "task": "S16: ZSTD codec, shards/replicas",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.17,
-    "active_min": 42,
-    "first": "2026-12-08T19:43:50Z",
-    "last": "2026-12-08T20:25:47Z",
-    "last_write_min": 1355.5,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a402f4b16c7047dfb",
-    "kind": "subagent",
-    "task": "S9: F36.4 backlog from TCK",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.74,
-    "active_min": 10,
-    "first": "2026-12-08T19:43:50Z",
-    "last": "2026-12-08T19:54:15Z",
-    "last_write_min": 1387.0,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a93263171ac658957",
-    "kind": "subagent",
-    "task": "Research lane A: buyer segments",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.22,
-    "active_min": 1,
-    "first": "2026-12-08T19:12:04Z",
-    "last": "2026-12-08T19:13:08Z",
-    "last_write_min": 1428.1,
-    "branch": "main",
-    "writing": false
-   },
-   {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a2cc727b840944d89",
-    "kind": "subagent",
-    "task": "Research lane C: demand signals",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.18,
-    "active_min": 1,
-    "first": "2026-12-08T19:12:04Z",
-    "last": "2026-12-08T19:13:10Z",
-    "last_write_min": 1428.1,
-    "branch": "main",
-    "writing": false
-   },
-   {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a747084ab65145e5a",
-    "kind": "subagent",
-    "task": "Research lane B: channels and partners",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.18,
-    "active_min": 1,
-    "first": "2026-12-08T19:12:04Z",
-    "last": "2026-12-08T19:12:50Z",
-    "last_write_min": 1428.4,
-    "branch": "main",
-    "writing": false
-   },
-   {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a9606f83fba605919",
-    "kind": "subagent",
-    "task": "Inventory positioning in repo",
-    "model": "claude-haiku-5-5",
-    "cost": 0.01,
-    "active_min": 1,
-    "first": "2026-12-08T19:12:04Z",
-    "last": "2026-12-08T19:12:51Z",
-    "last_write_min": 1428.4,
-    "branch": "main",
     "writing": false
    }
   ]
  },
  "next": {
   "agents": [],
-  "unassigned": [
-   {
-    "id": "F10",
-    "found": true,
-    "title": "Streaming and incremental loads",
-    "done": 1,
-    "total": 2,
-    "pending": [
-     "F10b the Kafka / Data Prepper ingest endpoint."
-    ],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   }
-  ]
+  "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-09T19:01:15Z",
+ "snapshot_at": "2026-12-09T21:17:53Z",
  "merged_prs": [
   1,
   89,
@@ -3728,6 +3620,7 @@
   335,
   336,
   337,
-  338
+  338,
+  339
  ]
 }
