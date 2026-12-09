@@ -293,7 +293,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Plan:** a translator test per case; each ends as a result or an "unsupported" refusal, never a Java message. Same
   class as Q39 (refusals as HTTP 500).
 
-### Q44 — Queries that should be errors are accepted: an undefined variable and `MATCH () RETURN *` · **fixed** (for 0.16.0, PR #PRNUM)
+### Q44 — Queries that should be errors are accepted: an undefined variable and `MATCH () RETURN *` · **fixed** (for 0.16.0, PR #330)
 > **Breaking change (0.16.0):** a string value in Cypher must be quoted. `p.gender = FEMALE`, `{gender: FEMALE}` and
 > `(g:Guild {name:Bolling})` used to be read as the strings `'FEMALE'` and `'Bolling'`; they are now refused with
 > ``Variable `FEMALE` not defined: it is not an element of the MATCH pattern. A string value must be quoted: 'FEMALE'``.
