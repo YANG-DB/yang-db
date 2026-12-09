@@ -487,7 +487,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] After the release: main is `0.16.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
       point at 0.15.0; the release timeline lists 0.15.0 as latest; the release notes are on main.
 - [x] 0.15.0 shipped without PR #318 and #319 (they only touch `docs/benchmark` and the Q40 issue entry, and were
-      merged to main after the branch was cut). Q40 is on main and open.
+      merged to main after the branch was cut). Q40 is fixed for 0.16.0 (PR #PRNUM).
 
 ## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
 - [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);
@@ -559,7 +559,7 @@ ideas below should give it up.
             refused with `shortestPath`. Checked by translator and driver unit tests and by e2e cases against a BFS
             oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
-            page, PROJECT.md limitations; refusals reach `/run` as HTTP 500, not 400 (Q39, open); the V1 plan route validates before rewriting (Q40, open).
+            page, PROJECT.md limitations; refusals reach `/run` as HTTP 500, not 400 (Q39, open); the V1 plan route validated before rewriting (Q40, fixed for 0.16.0).
       - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
