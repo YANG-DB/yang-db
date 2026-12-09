@@ -30,8 +30,17 @@ jobs:
     env:
       AWS_REGION: us-east-2
       OPENSEARCH_VERSION: ${{ github.event.inputs.opensearch_version }}
-      DEPLOYER_ROLE_ARN: ${{ vars.AWS_SMOKE_ROLE_ARN }}
+      DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+      # same value as in ci.yml; mvn_retry.sh runs $MVN
+      MVN: mvn -B -ntp
     steps:
+      # The role ARN holds the AWS account ID. The secret is masked in the log; mask the account ID alone as well, so a
+      # string built from it is masked too.
+      - name: Mask the account ID
+        run: |
+          acct=$(printf '%s' "$DEPLOYER_ROLE_ARN" | cut -d: -f5)
+          [ -n "$acct" ] && echo "::add-mask::$acct"
+          exit 0
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -55,7 +64,7 @@ jobs:
       - name: Assume the deployer role (OIDC)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
-          role-to-assume: ${{ vars.AWS_SMOKE_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
           aws-region: us-east-2
 
       - name: Create the domain and wait until it is active
@@ -115,7 +124,7 @@ jobs:
         if: always()
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
-          role-to-assume: ${{ vars.AWS_SMOKE_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
           aws-region: us-east-2
 
       # Last, and always: a domain left behind costs money. Deletes every yangdb-smoke-* domain, then checks that none

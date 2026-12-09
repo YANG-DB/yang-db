@@ -1368,7 +1368,10 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             as the engine role, loads the Dragons data, compares counts with the domain's `_count`, exercises
             `fuse_system` and `DELETE /fuse/projection?olderThan=`, and always deletes the domain. It checks the
             engine's SigV4 and the role only; the ECS / ALB / NAT blueprint stack is **not** part of it (0.17.x).
-            It cannot run until the GitHub environment `aws-smoke` and the variable `AWS_SMOKE_ROLE_ARN` exist.
+            It cannot run until the GitHub environment `aws-smoke` and the secret `AWS_SMOKE_ROLE_ARN` exist.
+            First attempt (2026-12-09, 2.19) failed at the build step (`MVN` unset in the workflow) before any AWS call: no
+            domain, no cost. Fixed; the role ARN is now a masked secret, because a variable shows the account ID in
+            the public run log.
       - [ ] First run on 2.19, then on 3.x; fold the result into `fgac-role.json` and `docs/deploy/aws.md`
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)

@@ -48,8 +48,9 @@ One-time, in the repository's settings (the workflow cannot run before these exi
 
 - Environment **`aws-smoke`** (Settings > Environments), with yourself as a required reviewer: each run waits for
   your approval.
-- Variable **`AWS_SMOKE_ROLE_ARN`** (a variable, not a secret; it is an ARN) on that environment or the repository:
-  the deployer role's ARN.
+- Secret **`AWS_SMOKE_ROLE_ARN`** on that environment: the deployer role's ARN. It is a secret, not a variable, because
+  the ARN holds the AWS account ID and the logs of a public repository are public: a variable is printed in them, a
+  secret is masked.
 
 Then: **GitHub Actions > AWS smoke test > Run workflow**, choose the branch and the OpenSearch version (default
 `2.19`; the domain's engine version is `OpenSearch_<it>`, so `3.x` needs a version the service offers, which this page
