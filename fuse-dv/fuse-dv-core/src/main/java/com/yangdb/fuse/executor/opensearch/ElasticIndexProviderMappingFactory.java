@@ -295,10 +295,7 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
 
     /** the settings of a saved-results index */
     public static Settings projectionSettings() {
-        return Settings.builder()
-                .put("index.number_of_shards", 1)
-                .put("index.number_of_replicas", 1)
-                .build();
+        return IndexSettings.current().builder(IndexSettings.Kind.PROJECTION).build();
     }
 
     private Map<String, Object> projectionMapping(Ontology.Accessor ontology) {
@@ -702,13 +699,11 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
     }
 
     /**
-     * todo - get the shards & replication params from configuration
+     * shards, replicas and codec of a new entity or relation index, from configuration (see {@link IndexSettings})
      *
      * @return
      */
     private Settings.Builder getSettings() {
-        return Settings.builder()
-                .put("index.number_of_shards", 3)
-                .put("index.number_of_replicas", 1);
+        return IndexSettings.current().builder(IndexSettings.Kind.ENTITY);
     }
 }

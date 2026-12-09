@@ -23,6 +23,7 @@ With --baseline, exits non-zero if any query fails, or does more than 10% more O
 (a fresh load can change a few queries' plans slightly; see compare()). Less work is reported, not an error: update
 the baseline in the same pull request. Python 3 standard library only.
 """
+import http.client as _http_client
 import argparse, datetime, json, math, os, re, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,7 +34,56 @@ from load_tutorial import http  # noqa: E402
 import scale_data  # noqa: E402
 
 OPS = ("query", "fetch", "scroll", "get")
+_http_client._MAXHEADERS = 1000  # a _reindex answer can carry more than 100 deprecation Warning headers
 PAGE_SIZE = 100000  # rows in the first (only) page each run fetches; --page-size
+
+
+def store_sizes(os_url):
+    """{index: primary store bytes} of the graph indices (system indices, those starting with a dot, left out)."""
+    rows = http("GET", f"{os_url}/_cat/indices?format=json&bytes=b&h=index,pri.store.size")
+    return {r["index"]: int(r["pri.store.size"] or 0) for r in rows if not r["index"].startswith(".")}
+
+
+def store_table(sizes, other=None, label="bytes", other_label="default codec"):
+    """Markdown table of store bytes per index; with `other` (a second {index: bytes}) the ratio is added."""
+    cols = f"| index | {label} |" + (f" {other_label} | saved |" if other else "")
+    lines = [cols, "|" + "---|" * (cols.count("|") - 1)]
+    for name in sorted(sizes):
+        row = f"| {name} | {sizes[name]} |"
+        if other:
+            o = other.get(name, 0)
+            row += f" {o} | {100 * (o - sizes[name]) / o:.0f}% |" if o else " | |"
+        lines.append(row)
+    total = sum(sizes.values())
+    row = f"| **total** | {total} |"
+    if other:
+        o = sum(other.get(n, 0) for n in sizes)
+        row += f" {o} | {100 * (o - total) / o:.0f}% |" if o else " | |"
+    lines.append(row)
+    return "\n".join(lines)
+
+
+def codec_compare(os_url):
+    """Copy every graph index into `<index>__cmp` with the `default` codec (same shards, sort and mappings), force
+    merge both to one segment, and return ({index: bytes now}, {index: bytes with the default codec}). The copies
+    are deleted. Measures what the index.codec setting saves on this data; it changes nothing in the real indices."""
+    mine, other = {}, {}
+    for name in store_sizes(os_url):
+        if name.endswith("__cmp"):
+            continue
+        src = http("GET", f"{os_url}/{name}")[name]
+        st = src["settings"]["index"]
+        keep = {k: st[k] for k in ("number_of_shards", "sort") if k in st}
+        keep.update({"number_of_replicas": "0", "codec": "default"})
+        http("PUT", f"{os_url}/{name}__cmp", {"settings": {"index": keep}, "mappings": src["mappings"]})
+        http("POST", f"{os_url}/_reindex?refresh=true&wait_for_completion=true",
+             {"source": {"index": name}, "dest": {"index": f"{name}__cmp"}})
+        for idx in (name, f"{name}__cmp"):
+            http("POST", f"{os_url}/{idx}/_forcemerge?max_num_segments=1")
+        both = store_sizes(os_url)
+        mine[name], other[name] = both[name], both[f"{name}__cmp"]
+        http("DELETE", f"{os_url}/{name}__cmp")
+    return mine, other
 
 
 def os_ops(os_url):
@@ -282,6 +332,8 @@ def main(argv=None):
     p.add_argument("--only", nargs="*", help="run only these query ids")
     p.add_argument("--return-bytes", action="store_true",
                    help="only print the bytes of `RETURN *` vs a property RETURN (7.11b), then exit")
+    p.add_argument("--codec-compare", action="store_true",
+                   help="also copy each index with the default codec and report the store size of both (then exit)")
     p.add_argument("--out", help="write the results as JSON")
     p.add_argument("--baseline", help="compare OpenSearch work with this results file; exit 1 if any query does more")
     p.add_argument("--write-baseline", help="write the results to this file as the new baseline")
@@ -304,6 +356,15 @@ def main(argv=None):
     if a.return_bytes:
         return_bytes(a.fuse, a.opensearch)
         return 0
+    if a.codec_compare:
+        mine, other = codec_compare(a.opensearch)
+        md = store_table(mine, other, label="index.codec as created")
+        print(md)
+        if a.summary:
+            with open(a.summary, "a") as f:
+                f.write(f"### Store size per index, bytes, force merged (as created vs default codec)\n\n{md}\n\n")
+        return 0
+    sizes = store_sizes(a.opensearch)
     stored = http("GET", f"{a.opensearch}/_stats/docs")["_all"]["primaries"]["docs"]["count"]
 
     results = {}
@@ -316,11 +377,12 @@ def main(argv=None):
                                 f"OpenSearch {r['os_p50_ms']:6} ms  ops {total_ops(r):5}"
                                 + ("" if r["ops_stable"] else " (varied between runs)")))
 
-    out = {"meta": {"label": a.label, "scale": a.scale, "page_size": a.page_size, "runs": a.runs, "warmup": a.warmup, "stored_docs": stored, "git": git_sha(),
+    out = {"meta": {"label": a.label, "scale": a.scale, "page_size": a.page_size, "runs": a.runs, "warmup": a.warmup, "stored_docs": stored, "store_bytes": sizes, "git": git_sha(),
                     "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")},
            "queries": results}
     md = table(results)
     print("\n" + md)
+    print("\nStore size per index (primary bytes):\n" + store_table(sizes))
     for path in filter(None, [a.out, a.write_baseline]):
         with open(path, "w") as f:
             json.dump(out, f, indent=1, sort_keys=False)
@@ -338,7 +400,7 @@ def main(argv=None):
             print("\n".join(diffs) if diffs else "  same for every query")
     if a.summary:
         with open(a.summary, "a") as f:
-            f.write(f"### Benchmark (scale {a.scale}, {stored} stored docs, {a.runs} runs per query)\n\n{md}\n\n")
+            f.write(f"### Benchmark (scale {a.scale}, {stored} stored docs, {a.runs} runs per query)\n\n{md}\n\nStore size per index (primary bytes):\n\n{store_table(sizes)}\n\n")
             if a.baseline and diffs:
                 f.write("Against the baseline:\n\n```\n" + "\n".join(diffs) + "\n```\n")
     print(f"\n{'BENCH OK' if not problems else f'BENCH: {problems} problem(s)'}")

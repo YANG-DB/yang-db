@@ -201,3 +201,57 @@ numbers in ROADMAP F36 and the yml, worded as in §1. With D2b it is 2 u, $5.
 Open for B3b to check on the live stack: whether `create(...)` without a cursor needs the ontology's indices for
 planning (if so, the note gets a follow-up; `searchPlan` in the request body is the first thing to try), and the per-query time
 (about 3,000 calls must fit the e2e job; the spike's translator calls took milliseconds).
+
+## 9. F36.4 backlog from the first run (2026-12-08, internal: these counts stay in `docs/revival/`)
+
+Source: `docker/tck/results.json` (engine at 2159473a9) and `docker/tck/buckets.json`. Counts are read-only scenarios
+that expect no error, outside the two out-of-scope groups (`temporal`, `quantifier`; the user confirmed that list),
+classified by the **first** refusal message the route gives. "With MATCH" counts the scenarios whose query has a
+`MATCH`: the others are expression-only (`RETURN [1,2][0]`, `UNWIND [...] AS x RETURN x`) and say little about what
+users run against a graph. Ordered by refused scenarios.
+
+| # | What the route refuses | Refused | With MATCH | Becomes | Note |
+|--:|---|---:|---:|---|---|
+| 1 | `RETURN` aliases (`AS`), functions, arithmetic, literals, `DISTINCT`, `SKIP` | 457 | 93 | **F39** | `count`/`sum`/`avg` are F18 |
+| 2 | `WITH` | 371 | 270 | **F40** | after F39 and F18 |
+| 3 | `UNWIND` | 160 | 9 | F44 (decision) | almost all literal lists |
+| 4 | `OPTIONAL MATCH` | 80 | 80 | **F41** | |
+| 5 | a second `MATCH` | 37 | 37 | **F41** | |
+| 6 | `CALL` | 36 | 2 | out-of-scope proposal | procedures |
+| 7 | `ORDER BY`, `LIMIT` beyond the scored form | 24 | 24 | F34.4b (exists) | counts added there |
+| 8 | `WHERE` forms: `type(r)`, ranges, `NOT` of a group, pattern predicate | 43 | 43 | **F42** | pattern predicate 21, others 22 |
+| 9 | variable-length relationships | 21 | 21 | F2.2 (exists) | |
+| 10 | cyclic patterns | 14 | 14 | Q6 (exists) | |
+| 11 | `UNION` | 8 | 2 | F44 (decision) | |
+| 12 | path variable (`RETURN p`, `p = (a)-->(b)`), relationship type union `[:A|B]` | 12 | 12 | **F43** | |
+
+Errors (38 of the read-only run, all `bug` bucket): Q41 untyped relationship 23, Q42 parser 10, Q43 crashes and
+validator messages 5 (23 + 10 + 5 = 38). Q44 is the 2 error-expecting scenarios that were accepted (the bug bucket's
+other 2 of 40).
+
+**Review of the Q35 bucket (flag, `buckets.json` unchanged).** The bucket maps 656 refusals to Q35 (`WITH` 371,
+`UNWIND` 160, `OPTIONAL MATCH` 80, second `MATCH` 37, `UNION` 8), and that is too broad in two ways:
+1. **Q35 is fixed.** It is the bug "later clauses were dropped without an error" and the refusal is its fix. The
+   refusal is the intended behaviour; the gap is the feature behind it, which has no item. The rows read as
+   "known bug open" and they are not.
+2. **258 of the 656 have no `MATCH`**: literal-list `UNWIND ... WITH ... ORDER BY` scenarios (`with-orderBy` alone is
+   223). They are the same case as the temporal and quantifier groups: queries over literals that users of a graph
+   database do not write.
+Proposal for the user to decide: map `WITH` to F40, `OPTIONAL MATCH` and `MATCH` to F41, `UNWIND` and `UNION` to
+F44, `CALL` to out of scope (after the user agrees); and add a `with MATCH` counter to the report so the share of
+graph queries is visible. Not applied here: the bucket list was agreed with the user.
+
+**yml rows flagged: `match-single`, `match-comma`, `match-where` (`supported`).** TCK groups: `clauses/match` 6 of 139
+accepted, `match-where` 5 of 32. What the refusals are, in `clauses/match`: second `MATCH` 36, `OPTIONAL MATCH` 32,
+variable-length 16, `WITH` 12, path variable 10, cyclic 8, relationship type union 2, aliases 3; errors: untyped
+relationship 11 (Q41), other 2. In `match-where`: `WHERE` forms 8, `OPTIONAL MATCH` 7, untyped relationship 6, other
+errors 3, cyclic 1, pattern predicate 1, `WITH` 1. So the low acceptance is mostly **other clauses** (own rows:
+`match-multi`, `optional-match`, F2.2, Q6), which the rows do not claim. Two parts are about the rows themselves:
+Q41 (an untyped relationship in a plain `MATCH`) and the `WHERE` forms (F42). Proposal: (1) keep the three rows
+`supported` until Q41 is verified (it may be the TCK ontology); (2) if Q41 is an engine bug, set `match-single` and
+`match-comma` to `partial` with the note "typed relationships only"; (3) set `match-where` to `partial` now, with
+the note "comparisons, IN, text operators, NOT; no pattern predicates, `type(r)`, `exists {}`" (F42), because its
+own group has 8 refusals of the clause's own conditions; (4) split the TCK counts by "own clause" in the report
+so a row's `accepted / measured` is not diluted by `WITH` and `UNWIND` scenarios. No yml edit in this PR: a status
+change moves the public page, and wants the user's yes.
+

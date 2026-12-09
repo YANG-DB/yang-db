@@ -40,6 +40,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
 | Aggregate over saved results | Yes, from **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
 | Load a large CSV through the engine | Yes, from **0.15.0**: each posted file is sent in chunks (10,000 rows / 5 MB by default), rejected chunks are retried, and the loaded indices are refreshed once at the end. Needs write on the indices it loads and the settings calls listed in step 1 |
+| Smaller indices (ZSTD codec), shards and replicas from config | Yes, from the next release after 0.15.0, for **new** indices only: see "Index settings" below. Whether your domain's OpenSearch version allows the ZSTD codecs is **unchecked** |
 | Guards against a runaway query | None yet (F26) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
 | Tested against a real Amazon OpenSearch Service domain | **Not yet.** The engine's calls are standard REST APIs that the service allows, but step 5's smoke test is the proof |
@@ -93,7 +94,7 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `indices:monitor/settings/get`, `indices:admin/mappings/get`, `indices:admin/refresh*` and, only when
   `load.profile.forceMerge = true`, `indices:admin/forcemerge`. The bulk-load profile (since 0.15) sets
   `index.refresh_interval: -1` (and replicas 0 when above 0) on those indices for the length of the load, keeps the
-  old values in the index mapping's `_meta.yangdb_load_profile`, and puts them back when the load ends or, after a
+  old values in one document per index in the `.yangdb_load_profile` index (the role needs `indices_all` on it, like `.idgenerator`), and puts them back when the load ends or, after a
   crash, when the engine next starts. Set `load.profile.enabled = false` if the role may not change settings: the load
   then runs, slower, with the domain's own refresh interval.
 
@@ -257,6 +258,39 @@ also how to confirm that the service allows every call the engine makes on your 
   metrics mean fewer parallel loads or a smaller `maxMb`. The 512 MB heap of the Docker quickstart (a 51 MB limit)
   is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`docker/bench/load_profile.py`).
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
+
+## Index settings
+
+The engine creates its indices with `index.codec`, shards and replicas taken from the config file (ROADMAP 7.15, 7.20).
+They apply to **new** indices only: shards and codec cannot change on an index that exists, so an existing domain's
+indices keep what they have until you reindex.
+
+| Key | Engine default | Quickstart config | Meaning |
+|---|---|---|---|
+| `opensearch.index.codec` | `zstd_no_dict` | `zstd_no_dict` | `index.codec` of entity and relation indices; `""` sets none (the domain's default applies) |
+| `opensearch.index.projection_codec` | `zstd` | `zstd` | the same for the saved-results indices (`projection_*`, 1 shard) |
+| `opensearch.index.shards` | 3 | 1 | primary shards of an entity or relation index |
+| `opensearch.index.replicas` | 1 | 0 | replicas of every index created |
+
+**The codec on Amazon OpenSearch Service: unchecked.** `zstd` and `zstd_no_dict` exist in OpenSearch since 2.9
+(upstream docs). We have not checked, on a real domain, which engine versions of the service allow them, nor whether
+the service restricts `index.codec`. If index creation fails with an unknown or disallowed codec, set
+`opensearch.index.codec = ""` and `opensearch.index.projection_codec = ""` (or `default` / `best_compression`, which
+every version has) and report it. A snapshot restored into a cluster that lacks the codec fails, so keep the target on
+the same or a newer version. The ZSTD codecs are not allowed on k-NN indices; the engine sets none on them.
+
+**Shards and replicas by size.** These are starting points taken from general OpenSearch sizing practice (about 10 to
+30 GiB of primary data per shard for search workloads), not measured on YANG-DB data; check them against AWS's
+sizing guidance for your domain.
+
+| Primary data in the graph indices | Shards per entity / relation index | Replicas |
+|---|---|---|
+| Tutorial or demo, one data node | 1 | 0 (a replica cannot be assigned on one node, so 1 turns the cluster yellow) |
+| Up to about 30 GiB per index, two or more data nodes | 1 | 1 |
+| About 30 to 300 GiB per index | 1 shard per 10 to 30 GiB, no more than the data nodes' vCPUs together | 1 (2 for Multi-AZ with standby) |
+
+Relations are stored twice (one document per end), so count the relation indices at twice the CSV size. Measured
+store sizes with and without the codec are in the pull request that added the setting (`bench.py --codec-compare`).
 
 ## Keeping this guide current
 
