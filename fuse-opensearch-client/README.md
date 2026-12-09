@@ -86,12 +86,26 @@ No REST node sniffer is wired in. `SnifferFuseClient`'s "sniffing" reads YANG-DB
 OpenSearch-node sniffing to carry over. If wanted later, add `org.opensearch.client:opensearch-rest-client-sniffer`
 (not in the build today) and attach a `Sniffer` to `restClient().getLowLevelClient()` in `ClientFactory`.
 
+## Credentials (F1b)
+`ClientFactory.remote` reads `opensearch.auth.*` from its `Settings` (`OpenSearchAuth`): `none` (default), `basic`
+(a preemptive `Authorization: Basic` default header) or `sigv4` (`SigV4ExecHandler`, the first handler of the async
+HttpClient 5's exec chain: it reads the body from the entity producer, signs it with the AWS SDK's `AwsV4HttpSigner`
+and the default credentials chain, and passes a repeatable in-memory copy on). Callers copy the keys from their config
+with `OpenSearchAuth.keys(...)`. Configuration and the security notes: [the AWS guide](../docs/deploy/aws.md),
+design: [F1_AUTH.md](../docs/revival/F1_AUTH.md).
+
 ## Tests
 - `RestBridgeClientTest`: one test per covered action (RHLC mocked with the inline mock maker, since its methods are
   final): the request reaches the right RHLC method and the response comes back unchanged; request conversions
   (exists, get templates), the 404 → empty templates rule, cluster-state parsing, error translation, and loud failure
   of unsupported actions.
-- `ClientFactoryTest`: port mapping and host parsing.
+- `ClientFactoryTest`: port mapping and host parsing; `opensearch.auth.*` parsing and refusals, no password in the
+  client's settings or the logged description, hosts with credentials refused.
+- `SigV4ExecHandlerTest`: requests through the real async client to a stub HTTP server (search with a query string,
+  bodyless GET, gzip, bulk and search through `ClientFactory.remote`, Serverless with a session token); each received
+  request is signed again with the SDK's signer and the `Authorization` headers compared. Also `none` and `basic`.
+- `org.opensearch.client.RequestTracerSecretsTest`: the REST `tracer`'s curl line carries no credential, and the
+  shipped `logback.xml` files pin `tracer` and HttpClient 5's header and wire logs at INFO.
 - `RestBridgeClientRemoteIT`: starts an OpenSearch node on `-Dfuse.test.http.port`/`-Dfuse.test.transport.port`
   and talks to it **only** through `ClientFactory.remote(...)` over HTTP: create index, index/get/update/delete,
   bulk, refresh, get settings, search, scroll, clear-scroll, multi-get, multi-search, explain, field caps, put/get mappings,

@@ -53,4 +53,19 @@ public class ConfigRedactionTest {
         Assert.assertEquals(8888, ((Map<String, Object>) out.get("application")).get("port"));
         Assert.assertTrue(text.contains("opensearch"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testOpenSearchAuthPasswordIsHiddenButTypeAndUserKept() {
+        // F1b's opensearch.auth.* keys, as GET /fuse/internal/config would show them
+        Map<String, Object> redacted = ConfigRedaction.redact(ConfigFactory.parseString(
+                "opensearch.auth { type = basic, username = yangdb, password = \"s3cr3t\", region = eu-west-1, service = es }")
+                .root().unwrapped());
+        Map<String, Object> auth = (Map<String, Object>) ((Map<String, Object>) redacted.get("opensearch")).get("auth");
+        Assert.assertEquals(ConfigRedaction.REDACTED, auth.get("password"));
+        Assert.assertEquals("basic", auth.get("type"));
+        Assert.assertEquals("yangdb", auth.get("username"));
+        Assert.assertEquals("eu-west-1", auth.get("region"));
+        Assert.assertFalse(redacted.toString().contains("s3cr3t"));
+    }
 }

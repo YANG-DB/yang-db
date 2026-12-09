@@ -558,7 +558,19 @@ ideas below should give it up.
             redacted; hosts with `user:pass@` refused. Off by default; the CI Docker e2e job restarts the engine with
             auth on and runs `docker/e2e/auth_e2e.py`. Reference: [docs/info/auth.md](../info/auth.md). Follow-up:
             the per-user delay after failed passwords (the note's cut list).
-      - [ ] F1b **Credentials towards OpenSearch**: basic auth and SigV4 in `ClientFactory`, a trust store *(small–medium)*
+      - [x] F1b **Credentials towards OpenSearch** (S8, 2026-12-09): `opensearch.auth.type = none | basic | sigv4` in
+            `ClientFactory.remote`, so the graph cluster, the statistics cluster and the sniffer all get it. `none` is
+            the default (today's behaviour). `basic`: a preemptive `Authorization: Basic` default header from
+            `opensearch.auth.username` / `password` (password from `${?OPENSEARCH_PASSWORD}`). `sigv4`: AWS SDK v2's
+            `AwsV4HttpSigner` with the default credentials chain, `opensearch.auth.region`, `opensearch.auth.service`
+            (`es` or `aoss`); signed in the async HttpClient 5's exec chain (first handler), which reads the request
+            body from the entity producer and sends a repeatable copy, so search, bulk NDJSON and gzip bodies are signed
+            as sent (spike: tests against a stub server re-sign the received request with the SDK and compare). Hosts
+            with `user:pass@` are refused; the client's settings and the start-up log line never hold the password;
+            the shipped `logback.xml` pins the REST `tracer` and HttpClient 5's header/wire logs at INFO. The SDK adds
+            21 jars, 3.95 MB. **Not tested against a real Amazon OpenSearch domain** (the blueprint smoke test needs an
+            account), so the AWS blueprint keeps the SigV4 sidecar as its default. Not done: the optional trust store
+            (`opensearch.ssl.truststore.*`), a CI node with the security plugin.
 - [ ] F2 **Shortest path, then variable-length paths**, split on 2026-12-07 (decision AQ1 of the week plan):
       - [x] F2.1 **`shortestPath()`** *(0.15.0, medium)*: Cypher `MATCH [p =] shortestPath((a:L)-[:T*..n]-(b:L))
             WHERE <a filter> AND <b filter> RETURN p | * | ...` returns one shortest path (one row in total, or none).

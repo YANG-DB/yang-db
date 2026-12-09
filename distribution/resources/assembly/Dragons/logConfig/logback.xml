@@ -51,6 +51,11 @@
   <logger name="com.yangdb.fuse.executor.opensearch.logging.LoggingClient.Verbose" additivity="true"/>
   <logger name="com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider.Verbose" additivity="false"/>
   <!-- Ignore loggers -->
+  <!-- F1b: never below INFO, whatever the root level: the REST client's request tracer (curl lines) and HttpClient 5's
+       header and wire logs would print the OpenSearch credentials (basic auth, SigV4 signature, session token) -->
+  <logger name="tracer" level="INFO"/>
+  <logger name="org.apache.hc.client5.http.headers" level="INFO"/>
+  <logger name="org.apache.hc.client5.http.wire" level="INFO"/>
 
 
   <!-- root -->

@@ -31,6 +31,8 @@ import java.util.Set;
 public class OpensearchGraphConfiguration extends BaseConfiguration {
     //E/S cluster props
     private Map<String, String> clusterProps = new HashMap<>();
+    // F1b: opensearch.auth.* for ClientFactory.remote; kept out of the Commons properties so a dump of them has no password
+    private Map<String, String> clusterAuth = new HashMap<>();
 
     //region Constructor
     public OpensearchGraphConfiguration() {}
@@ -41,6 +43,15 @@ public class OpensearchGraphConfiguration extends BaseConfiguration {
     //endregion
 
     //region Properties
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public Map<String, String> getClusterAuth() {
+        return clusterAuth;
+    }
+
+    public void setClusterAuth(Map<String, String> value) {
+        this.clusterAuth = new HashMap<>(value);
+    }
+
     public String getClusterName() {
         return super.getString(CLUSTER_NAME, null);
     }
