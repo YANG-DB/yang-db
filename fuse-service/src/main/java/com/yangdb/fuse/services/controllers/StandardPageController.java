@@ -48,14 +48,25 @@ public class StandardPageController implements PageController<PageController,Pag
     //region PageController Implementation
     @Override
     public ContentResponse<PageResourceInfo> create(String queryId, String cursorId, CreatePageRequest createPageRequest) {
-        return Builder.<PageResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
-                .data(driver().create(queryId, cursorId, createPageRequest.getPageSize()))
-                .compose();
+        try {
+            return Builder.<PageResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
+                    .data(driver().create(queryId, cursorId, createPageRequest.getPageSize()))
+                    .compose();
+        } catch (com.yangdb.fuse.dispatcher.resource.CursorInterruptedException e) {
+            //F35.3a: a cursor read back after a restart has no iterator: 409 with the reason, not an empty page
+            return Builder.<PageResourceInfo>builder(CONFLICT, CONFLICT)
+                    .data(Optional.empty())
+                    .error(e)
+                    .compose();
+        }
     }
 
     @Override
     public ContentResponse<PageResourceInfo> createAndFetch(String queryId, String cursorId, CreatePageRequest createPageRequest) {
         ContentResponse<PageResourceInfo> pageResourceInfoResponse = this.create(queryId, cursorId, createPageRequest);
+        if (pageResourceInfoResponse.status() == CONFLICT) {
+            return pageResourceInfoResponse;
+        }
         if (pageResourceInfoResponse.status() == INTERNAL_SERVER_ERROR) {
             return Builder.<PageResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
                     .data(Optional.of(pageResourceInfoResponse.getData()))

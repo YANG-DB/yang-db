@@ -56,7 +56,7 @@ public class SystemResourceKindTest {
     public void mappingIsVersioned() {
         Map<?, ?> meta = (Map<?, ?>) SystemResourceKind.mapping().get("_meta");
         Assert.assertEquals(SystemResourceKind.MAPPING_VERSION, meta.get(SystemResourceKind.MAPPING_VERSION_FIELD));
-        Assert.assertEquals(4, SystemResourceKind.MAPPING_VERSION);
+        Assert.assertEquals(5, SystemResourceKind.MAPPING_VERSION);
     }
 
     @Test
@@ -76,6 +76,13 @@ public class SystemResourceKindTest {
         Assert.assertEquals("keyword", ((Map<?, ?>) properties.get("pageId")).get("type"));
         Assert.assertNull(((Map<?, ?>) properties.get("pageId")).get("index"));
         Assert.assertEquals("long", ((Map<?, ?>) properties.get(SystemResourceKind.EXPIRES_AT)).get("type"));
+    }
+
+    @Test
+    public void testCursorEngineAndHeartbeatAreMapped() {
+        Map<?, ?> properties = (Map<?, ?>) SystemResourceKind.mapping().get("properties");
+        Assert.assertEquals("keyword", ((Map<?, ?>) properties.get(SystemResourceKind.ENGINE)).get("type"));
+        Assert.assertEquals("long", ((Map<?, ?>) properties.get(SystemResourceKind.HEARTBEAT)).get("type"));
     }
 
     @Test

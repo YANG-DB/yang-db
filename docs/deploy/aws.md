@@ -76,10 +76,12 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
   the query's chosen plan is saved with it), for every query, not only `_stored` ones, and the index mapping is
-  versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 4 since 0.16: 3 adds the pages, 4 the API keys and
-  owners). They are written when a query or cursor is created, so the
+  versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 5 since 0.16: 3 adds the pages, 4 the API keys and
+  owners, 5 a cursor's `engine` and `heartbeat`). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
-  saving them; expired non-`_stored` query documents are not served but are not removed yet;
+  saving them. Expired non-`_stored` query documents are not served. From F35.3a, query and cursor documents carry
+  `expiresAt` and the saved-results clean-up deletes them with their pages. Documents written before F35.3a have no
+  `expiresAt` and stay until their query is deleted;
 - since 0.16 (F35.2) `fuse_system` also holds each finished result page (`kind: page`, its rows as returned, mapping
   version 3), written once per page, so any engine task can read a page another task made (`GET .../page/{id}` and
   `.../data`). A page of a non-`_stored` query expires its query's `ttl` after it was made; the saved-results
@@ -88,9 +90,20 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse.resources.pageMaxBytes` (default 524288, 512 KB of JSON) are saved: a larger page is still returned, only not
   saved, so each write stays small next to the domain's heap (a 100,000-row page is many MB; 0 saves no page). Saved
   pages grow the index with the rows clients fetch: size `fuse_system` for that, or set
-  `fuse.resources.durable = false`. Sticky sessions stay
-  until F35.3/F35.4: a cursor's *next* page still needs the task that holds it. An existing `fuse_system` index keeps
-  its older mapping (version 2): the new fields are mapped dynamically, which works, and the mapping isn't updated;
+  `fuse.resources.durable = false`. An existing `fuse_system` index keeps its older mapping (version 2, 3 or 4): the
+  new fields are mapped dynamically, which works, and the mapping isn't updated;
+- since 0.16 (F35.3a) a cursor's document records the engine task that holds its iterator (`engine`, an id each task
+  draws when it starts) and when that task last served it a page (`heartbeat`). That is one more small update to
+  `fuse_system` per page; the `index` permission covers it. After a restart, or on another task, the cursor is still
+  listed and described with a `state`:
+  - `done`: it returned its last page;
+  - `running_elsewhere`: another task served it a page within `fuse.resources.cursorLeaseMillis` (default 30000);
+  - `interrupted`: anything else.
+
+  Its saved pages are listed and served. Asking it for a *next* page answers **409** with the reason: the iterator
+  lives only in the task that made it until F35.3b, so **keep sticky sessions** (and F35.4 removes them). A task
+  replaced by ECS loses its open cursors; their clients get the 409 and re-post the query. Within the lease time after
+  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone;
 - since 0.16 (F1a) `fuse_system` also holds the API keys (`kind: api_key`, document id `api_key:<id>`): name, role,
   creator, times, and only the SHA-256 of the key's secret, never the secret. They are kept there even with
   `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor

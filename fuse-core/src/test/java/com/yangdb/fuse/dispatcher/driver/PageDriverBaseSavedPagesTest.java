@@ -115,4 +115,50 @@ public class PageDriverBaseSavedPagesTest {
         assertFalse(other.getData("q", "1", pageId).isPresent());
         assertFalse(other.delete("q", "1", pageId).isPresent());
     }
+
+    @Test
+    public void testPageOfAnInterruptedCursorIsRefusedWithTheReason() {
+        PageDriverBase restarted = driver(new CursorDriverBaseTest.RestoredStore("q", CursorResource.INTERRUPTED));
+        try {
+            restarted.create("q", "1", 5);
+            org.junit.Assert.fail("an interrupted cursor has no rows to return");
+        } catch (com.yangdb.fuse.dispatcher.resource.CursorInterruptedException e) {
+            assertEquals(CursorResource.INTERRUPTED, e.getState());
+            assertTrue(e.getMessage(), e.getMessage().contains("restarted or stopped"));
+        }
+    }
+
+    @Test
+    public void testPageOfACursorRunningElsewhereIsRefusedWithTheReason() {
+        PageDriverBase other = driver(new CursorDriverBaseTest.RestoredStore("q", CursorResource.RUNNING_ELSEWHERE));
+        try {
+            other.create("q", "1", 5);
+            org.junit.Assert.fail("another engine task holds the iterator");
+        } catch (com.yangdb.fuse.dispatcher.resource.CursorInterruptedException e) {
+            assertEquals(CursorResource.RUNNING_ELSEWHERE, e.getState());
+            assertTrue(e.getMessage(), e.getMessage().contains("another engine task"));
+        }
+    }
+
+    @Test
+    public void testRestoredCursorListsAndServesItsSavedPages() {
+        PageDriverBase restarted = driver(new CursorDriverBaseTest.RestoredStore("q", CursorResource.INTERRUPTED));
+        java.util.List<String> urls = javaslang.collection.Stream.ofAll(restarted.getInfo("q", "1").get().getResourceUrls()).toJavaList();
+        assertEquals(2, urls.size());
+        assertTrue(urls.get(0), urls.get(0).endsWith("/page/1"));
+        assertTrue(urls.get(1), urls.get(1).endsWith("/page/2"));
+        assertTrue(restarted.getData("q", "1", "2").get() instanceof CsvQueryResult);
+    }
+
+    @Test
+    public void testEachPageRenewsTheCursorHeartbeatAndTheLastOneMarksItDone() {
+        CursorDriverBaseTest.RestoredStore store = new CursorDriverBaseTest.RestoredStore("q", CursorResource.INTERRUPTED);
+        store.addCursorResource("q", new CursorResource("2", null, null, null));
+        PageDriverBase engine = driver(store);
+        //the stub returns 2 rows: a page of 2 may have more, a page of 5 is the last
+        engine.create("q", "2", 2);
+        engine.create("q", "2", 5);
+        assertEquals(java.util.Arrays.asList("q/2 open", "q/2 done"), store.updated);
+        assertEquals(CursorResource.DONE, store.getQueryResource("q").get().getCursorResource("2").get().getState());
+    }
 }

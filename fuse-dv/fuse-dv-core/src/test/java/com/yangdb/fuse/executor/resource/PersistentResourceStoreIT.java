@@ -1,7 +1,10 @@
 package com.yangdb.fuse.executor.resource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yangdb.fuse.dispatcher.driver.CursorDriverBase;
 import com.yangdb.fuse.dispatcher.driver.PageDriverBase;
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
+import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStoreFactory;
@@ -176,6 +179,7 @@ public class PersistentResourceStoreIT implements BaseITMarker {
     private static final class Engine {
         final ResourceStoreFactory store;
         final PageDriverBase pages;
+        final CursorDriverBase cursors;
 
         Engine(PersistentResourceStore persistent) {
             store = new ResourceStoreFactory(persistent);
@@ -190,6 +194,22 @@ public class PersistentResourceStoreIT implements BaseITMarker {
                     return new PageResource<QueryResultBase>(pageId, rows, pageSize, 12).withActualSize(1).available();
                 }
             };
+            final PageDriverBase enginePages = pages;
+            cursors = new CursorDriverBase(new com.codahale.metrics.MetricRegistry(), store, new DefaultAppUrlSupplier("/fuse")) {
+                {
+                    this.pageDriver = enginePages;
+                }
+
+                @Override
+                protected CursorResource createResource(QueryResource queryResource, String cursorId, CreateCursorRequest cursorRequest) {
+                    return new CursorResource(cursorId, null, null, cursorRequest);
+                }
+
+                @Override
+                public Optional<org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal> traversal(PlanWithCost plan, String ontology) {
+                    return Optional.empty();
+                }
+            };
         }
 
         /** a query with one open cursor, created on this engine */
@@ -197,8 +217,119 @@ public class PersistentResourceStoreIT implements BaseITMarker {
             Query query = Query.Builder.instance().withName(id).withOnt("Dragons").build();
             store.addQueryResource(new QueryResource(new CreateQueryRequest(id, id, query), query, null,
                     new QueryMetadata(type, id, id, false, System.currentTimeMillis(), ttl), PlanWithCost.EMPTY_PLAN));
+            //the id "1" is taken, as the cursor driver would take it
+            store.getQueryResource(id).get().getNextCursorId();
             store.addCursorResource(id, new CursorResource("1", null, null, new CreatePathsCursorRequest(new CreatePageRequest(5))));
         }
+    }
+
+    /** a restarted engine task: new stores over the same index; the lease has passed since the old task's last page */
+    private static Engine restartedEngine() {
+        PersistentResourceStore persistent = new PersistentResourceStore(() -> client, new ObjectMapper(), Collections.singleton(
+                new CompositeCursorFactory.Binding(CreatePathsCursorRequest.CursorType, CreatePathsCursorRequest.class, null)));
+        persistent.setCursorLeaseMillis(0L);
+        return new Engine(persistent);
+    }
+
+    @Test
+    public void testQueryCursorsAndPagesSurviveARestartWithTheirState() throws Exception {
+        Engine a = new Engine(store);
+        a.query("r1", StorageType._volatile, 100000L);
+        //cursor 2 is read to its end: its page of 5 has 1 row
+        Assert.assertEquals("2", a.cursors.create("r1", new CreatePathsCursorRequest(new CreatePageRequest(5))).get().getResourceId());
+        String first = a.pages.create("r1", "1", 1).get().getResourceId();
+        String last = a.pages.create("r1", "2", 5).get().getResourceId();
+        Object firstRows = a.pages.getData("r1", "1", first).get();
+        refresh();
+
+        Engine b = restartedEngine();
+        //the query and both cursors are listed and described
+        Assert.assertTrue(b.store.getQueryResources().stream().anyMatch(q -> q.getQueryMetadata().getId().equals("r1")));
+        Assert.assertEquals(2, javaslang.collection.Stream.ofAll(b.cursors.getInfo("r1").get().getResourceUrls()).size());
+        Assert.assertEquals(CursorResource.INTERRUPTED, b.cursors.getInfo("r1", "1").get().getState());
+        Assert.assertEquals(CursorResource.DONE, b.cursors.getInfo("r1", "2").get().getState());
+        Assert.assertTrue(b.cursors.getInfo("r1", "1").get().getCursorRequest() instanceof CreatePathsCursorRequest);
+        Assert.assertEquals(first, b.cursors.getInfo("r1", "1").get().getPageResourceInfos().get(0).getResourceId());
+        //their saved pages are listed and served, with the same rows
+        Assert.assertEquals(1, javaslang.collection.Stream.ofAll(b.pages.getInfo("r1", "1").get().getResourceUrls()).size());
+        Assert.assertEquals(new ObjectMapper().writeValueAsString(firstRows),
+                new ObjectMapper().writeValueAsString(b.pages.getData("r1", "1", first).get()));
+        Assert.assertTrue(b.pages.getData("r1", "2", last).isPresent());
+        //the interrupted cursor says so instead of returning an empty page
+        try {
+            b.pages.create("r1", "1", 5);
+            Assert.fail("the iterator of cursor 1 was lost with engine a");
+        } catch (CursorInterruptedException e) {
+            Assert.assertEquals(CursorResource.INTERRUPTED, e.getState());
+        }
+        //a new cursor of the restored query doesn't take a saved cursor's id
+        Assert.assertEquals("3", b.store.getQueryResource("r1").get().getNextCursorId());
+    }
+
+    @Test
+    public void testCursorHeldByALiveEngineIsReportedRunningThereUntilTheLeasePasses() {
+        Engine a = new Engine(store);
+        a.query("r2", StorageType._volatile, 100000L);
+        a.pages.create("r2", "1", 1);
+        refresh();
+        //another task, within the default 30 s lease of a's last page
+        Assert.assertEquals(CursorResource.RUNNING_ELSEWHERE, new Engine(restarted()).cursors.getInfo("r2", "1").get().getState());
+        //the lease has passed
+        Assert.assertEquals(CursorResource.INTERRUPTED, restartedEngine().cursors.getInfo("r2", "1").get().getState());
+        //the engine that holds it still serves it
+        Assert.assertEquals(CursorResource.OPEN, a.cursors.getInfo("r2", "1").get().getState());
+        Assert.assertTrue(a.pages.create("r2", "1", 1).isPresent());
+    }
+
+    @Test
+    public void testDeletedCursorIsNotListedAfterARestart() {
+        Engine a = new Engine(store);
+        a.query("r3", StorageType._volatile, 100000L);
+        String pageId = a.pages.create("r3", "1", 1).get().getResourceId();
+        Assert.assertEquals(Optional.of(true), a.cursors.delete("r3", "1"));
+        refresh();
+        Engine b = restartedEngine();
+        Assert.assertFalse(b.cursors.getInfo("r3", "1").isPresent());
+        Assert.assertFalse(b.cursors.getInfo("r3").get().getResourceUrls().iterator().hasNext());
+        Assert.assertFalse(pageDocExists("r3", pageId));
+        //and a restored cursor deleted on the restarted engine is gone from the index too
+        a.query("r4", StorageType._volatile, 100000L);
+        refresh();
+        Assert.assertEquals(Optional.of(true), b.cursors.delete("r4", "1"));
+        refresh();
+        Assert.assertFalse(restartedEngine().cursors.getInfo("r4", "1").isPresent());
+    }
+
+    @Test
+    public void testExpiredQueryAndItsCursorAreNotServedAfterARestart() throws Exception {
+        Engine a = new Engine(store);
+        a.query("e1", StorageType._volatile, 30L);
+        String pageId = a.pages.create("e1", "1", 1).get().getResourceId();
+        Thread.sleep(60);
+        refresh();
+        Engine b = restartedEngine();
+        Assert.assertFalse(b.store.getQueryResource("e1").isPresent());
+        Assert.assertFalse(b.store.getCursorResource("e1", "1").isPresent());
+        Assert.assertFalse(b.cursors.getInfo("e1", "1").isPresent());
+        Assert.assertFalse(b.pages.getData("e1", "1", pageId).isPresent());
+        Assert.assertEquals(3, b.store.deleteExpiredPages(System.currentTimeMillis()));
+    }
+
+    @Test
+    public void testCursorSavedBeforeF35_3IsReadBackAsInterrupted() {
+        store.getQueryResources();
+        store.addQueryResource(queryResource("old", "old", StorageType._volatile));
+        Map<String, Object> legacy = new HashMap<>();
+        legacy.put(SystemResourceKind.FIELD, SystemResourceKind.CURSOR);
+        legacy.put(PersistentResourceStore.QUERY_ID, "old");
+        legacy.put(PersistentResourceStore.CURSOR_ID, "1");
+        legacy.put(PersistentResourceStore.STATE, "open");
+        legacy.put(PersistentResourceStore.CREATION_TIME, 1L);
+        legacy.put(PersistentResourceStore.REQUEST, "{\"cursorType\":\"paths\"}");
+        client.prepareIndex(PersistentResourceStore.SYSTEM).setId("old/1").setSource(legacy).get();
+        refresh();
+        Assert.assertEquals(CursorResource.INTERRUPTED, restarted().getCursorResource("old", "1").get().getState());
+        Assert.assertFalse(restarted().updateCursor("old", "9", CursorResource.OPEN));
     }
 
     private static boolean pageDocExists(String queryId, String pageId) {
@@ -219,8 +350,12 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Map<String, Object> source = client.prepareGet(PersistentResourceStore.SYSTEM, "q1/1/" + first).get().getSource();
         Assert.assertEquals(SystemResourceKind.PAGE, source.get(SystemResourceKind.FIELD));
 
-        //engine b holds no cursor: it reads both pages back from the system index, with the same JSON
-        Assert.assertFalse(b.store.getQueryResource("q1").get().getCursorResource("1").isPresent());
+        //cursors are listed by a search: once the index refreshes (every second)
+        refresh();
+        //engine b holds no iterator: it reads the cursor (F35.3a) and both pages back from the system index, with the same JSON
+        Assert.assertTrue(b.store.getQueryResource("q1").get().getCursorResource("1").get().isRestored());
+        //its pages of 5 had 1 row: it was read to its end
+        Assert.assertEquals(CursorResource.DONE, b.cursors.getInfo("q1", "1").get().getState());
         ObjectMapper json = new ObjectMapper();
         for (String pageId : new String[]{first, second}) {
             Assert.assertEquals(json.writeValueAsString(a.pages.getData("q1", "1", pageId).get()),
@@ -259,7 +394,11 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Assert.assertTrue(other.getPageResource("kept", "1", stored).isPresent());
 
         refresh();
-        Assert.assertEquals(1, a.store.deleteExpiredPages(System.currentTimeMillis()));
+        //the expired page, and from F35.3a its query and cursor documents
+        Assert.assertEquals(3, a.store.deleteExpiredPages(System.currentTimeMillis()));
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "short").get().isExists());
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "short/1").get().isExists());
+        Assert.assertTrue(client.prepareGet(PersistentResourceStore.SYSTEM, "kept/1").get().isExists());
         Assert.assertFalse(pageDocExists("short", expiring));
         Assert.assertTrue(pageDocExists("kept", stored));
         Assert.assertEquals(0, other.deleteExpiredPages(System.currentTimeMillis()));

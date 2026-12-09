@@ -1,0 +1,57 @@
+package com.yangdb.fuse.services.controllers;
+
+import com.yangdb.fuse.dispatcher.driver.PageDriver;
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
+import com.yangdb.fuse.model.transport.ContentResponse;
+import com.yangdb.fuse.model.transport.CreatePageRequest;
+import com.yangdb.fuse.model.transport.Status;
+import org.junit.Assert;
+import org.junit.Test;
+
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * A page asked of a cursor read back after a restart (F35.3a) is refused with 409 and the reason, not an empty page
+ * or a 500.
+ */
+public class StandardPageControllerInterruptedTest {
+
+    private static StandardPageController controller(PageDriver driver) {
+        return new StandardPageController(driver);
+    }
+
+    @Test
+    public void testPageOfAnInterruptedCursorIsAConflictWithTheReason() {
+        PageDriver driver = mock(PageDriver.class);
+        when(driver.create(eq("q"), eq("1"), anyInt()))
+                .thenThrow(new CursorInterruptedException("q", "1", CursorResource.INTERRUPTED));
+        ContentResponse<PageResourceInfo> response = controller(driver).create("q", "1", new CreatePageRequest(5));
+        Assert.assertEquals(Status.CONFLICT, response.status());
+        Assert.assertNull(response.getData());
+        Assert.assertTrue(response.getError().getMessage(), response.getError().getMessage().contains("interrupted"));
+        ContentResponse<PageResourceInfo> fetched = controller(driver).createAndFetch("q", "1", new CreatePageRequest(5));
+        Assert.assertEquals(Status.CONFLICT, fetched.status());
+    }
+
+    @Test
+    public void testPageOfALiveCursorIsCreated() {
+        PageDriver driver = mock(PageDriver.class);
+        when(driver.create(eq("q"), eq("1"), anyInt()))
+                .thenReturn(Optional.of(new PageResourceInfo("/fuse/query/q/cursor/1/page/1", "1", 5, 2, 0, true)));
+        Assert.assertEquals(Status.CREATED, controller(driver).create("q", "1", new CreatePageRequest(5)).status());
+    }
+
+    @Test
+    public void testPageOfAnUnknownCursorIsStillAnError() {
+        PageDriver driver = mock(PageDriver.class);
+        when(driver.create(eq("q"), eq("9"), anyInt())).thenReturn(Optional.empty());
+        Assert.assertEquals(Status.INTERNAL_SERVER_ERROR, controller(driver).create("q", "9", new CreatePageRequest(5)).status());
+    }
+}

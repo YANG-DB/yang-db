@@ -306,6 +306,19 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Plan:** a translator test per case; each ends as a result or an "unsupported" refusal, never a Java message. Same
   class as Q39 (refusals as HTTP 500).
 
+### Q46 — A new cursor on a query read back from `fuse_system` has no plan · **open**
+- **Found by** F35.3a (2026-12-09). After a restart, or on another engine task, a query is read back from
+  `fuse_system` with an empty plan: the saved plan JSON (F35.1) is not turned back into a plan. `POST
+  /fuse/query/{id}/cursor` on such a query builds its traversal from that empty plan. What it returns has not been
+  checked. F35.3a only makes sure the new cursor takes the next free id, not a saved cursor's.
+- **Plan:** with F35.3b (read the saved plan back), or refuse the cursor with "post the query again" until then.
+
+### Q47 — Creating a cursor on an unknown query answers 500, not the intended error · **open**
+- **Found by** the F35.3a characterization tests (2026-12-09). `CursorDriverBase.create` on an unknown query returns
+  `new CursorResourceInfo().error(...)`. `error()` copies a null page list through `Stream.ofAll(null)`, which throws
+  a `NullPointerException`, so the client gets a 500 instead of the "failed fetching next page" error.
+- **Plan:** copy an empty list when there is none; test it in `CursorDriverBaseTest`.
+
 ### Q45 — The opt-in JMX in `start-fuse-service.sh` has no authentication · **open**
 - **Found by** the F1 design note (A7, 2026-12-08). When JMX is switched on in the start script, it listens without a
   password or TLS, so anyone who can reach the port can read and change the JVM. Off by default; the F1 note flags it

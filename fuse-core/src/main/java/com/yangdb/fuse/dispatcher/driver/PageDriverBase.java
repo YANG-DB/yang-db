@@ -23,6 +23,7 @@ package com.yangdb.fuse.dispatcher.driver;
 
 import com.google.inject.Inject;
 import com.yangdb.fuse.client.export.GraphWriterStrategy;
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
@@ -75,6 +76,10 @@ public abstract class PageDriverBase implements PageDriver {
         if (!cursorResource.isPresent()) {
             return Optional.empty();
         }
+        //F35.3a: a saved cursor with no iterator here can't return more rows; say why instead of an empty page
+        if (cursorResource.get().isRestored()) {
+            throw new CursorInterruptedException(queryId, cursorId, cursorResource.get().getState());
+        }
 
         //outer page id resource
         String pageId = cursorResource.get().getNextPageId();
@@ -91,7 +96,10 @@ public abstract class PageDriverBase implements PageDriver {
         if (pageResource.getActualSize() < pageSize) {
             com.yangdb.fuse.dispatcher.provision.PointInTimes.release(
                     com.yangdb.fuse.dispatcher.provision.PointInTimes.cursorContext(queryId, cursorId));
+            cursorResource.get().setState(CursorResource.DONE);
         }
+        //F35.3a: the saved cursor's heartbeat and state, so another engine task can tell it running, done or interrupted
+        this.resourceStore.updateCursor(queryId, cursorId, cursorResource.get().getState());
 
         return Optional.of(new PageResourceInfo(
                 urlSupplier.resourceUrl(queryId, cursorId, pageId),
@@ -120,7 +128,10 @@ public abstract class PageDriverBase implements PageDriver {
             return Optional.empty();
         }
 
-        Iterable<String> resourceUrls = Stream.ofAll(cursorResource.get().getPageResources())
+        //F35.3a: a cursor read back from the system index lists its saved pages
+        Iterable<PageResource> pages = cursorResource.get().isRestored() ?
+                this.resourceStore.getPageResources(queryId, cursorId) : cursorResource.get().getPageResources();
+        Iterable<String> resourceUrls = Stream.ofAll(pages)
                 .sortBy(pageResource -> pageResource.getTimeCreated())
                 .map(pageResource -> pageResource.getPageId())
                 .map(pageId -> this.urlSupplier.resourceUrl(queryId, cursorId, pageId))

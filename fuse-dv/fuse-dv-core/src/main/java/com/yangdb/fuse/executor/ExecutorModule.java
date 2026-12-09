@@ -123,6 +123,10 @@ public class ExecutorModule extends ModuleBase {
                 .annotatedWith(Names.named(PersistentResourceStore.pageMaxBytesName))
                 .toInstance(conf.hasPath(PersistentResourceStore.pageMaxBytesName) ?
                         conf.getInt(PersistentResourceStore.pageMaxBytesName) : PersistentResourceStore.DEFAULT_PAGE_MAX_BYTES);
+        binder.bind(Long.class)
+                .annotatedWith(Names.named(PersistentResourceStore.cursorLeaseName))
+                .toInstance(conf.hasPath(PersistentResourceStore.cursorLeaseName) ?
+                        conf.getLong(PersistentResourceStore.cursorLeaseName) : PersistentResourceStore.DEFAULT_CURSOR_LEASE_MILLIS);
         binder.bind(ResourceStore.class)
                 .annotatedWith(Names.named(ResourceStoreFactory.injectionName))
                 .to(PersistentResourceStore.class)

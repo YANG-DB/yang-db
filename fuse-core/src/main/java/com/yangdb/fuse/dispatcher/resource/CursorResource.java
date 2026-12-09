@@ -37,6 +37,26 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Created by lior.perry on 06/03/2017.
  */
 public class CursorResource implements CursorRuntimeProvision {
+    /** a cursor that can return more pages */
+    public static final String OPEN = "open";
+    /** a cursor that returned its last page (a page shorter than asked for) */
+    public static final String DONE = "done";
+    /** a saved cursor whose iterator was lost (its engine task restarted or stopped) before its last page (F35.3a) */
+    public static final String INTERRUPTED = "interrupted";
+    /** a saved cursor whose iterator another engine task holds, and served within the lease time (F35.3a) */
+    public static final String RUNNING_ELSEWHERE = "running_elsewhere";
+
+    /**
+     * a cursor read back from the system index (F35.3a): it has no iterator, so it serves only its saved pages
+     */
+    public static CursorResource restored(String cursorId, CreateCursorRequest cursorRequest, long timeCreated, String state) {
+        CursorResource resource = new CursorResource(cursorId, null, null, cursorRequest);
+        resource.timeCreated = new Date(timeCreated);
+        resource.state = state;
+        resource.restored = true;
+        return resource;
+    }
+
     //region Constructors
     public CursorResource(String cursorId, Cursor cursor, QueryProfileInfo profileInfo, CreateCursorRequest cursorRequest) {
         this.cursorId = cursorId;
@@ -105,15 +125,30 @@ public class CursorResource implements CursorRuntimeProvision {
         return this.cursorRequest;
     }
 
+    /** one of {@link #OPEN}, {@link #DONE}, {@link #INTERRUPTED}, {@link #RUNNING_ELSEWHERE} */
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
+    }
+
+    /** true for a cursor read back from the system index, which has no iterator in this engine task (F35.3a) */
+    public boolean isRestored() {
+        return restored;
+    }
+
 
     @Override
     public int getActiveScrolls() {
-        return getCursor().getActiveScrolls();
+        return getCursor() == null ? 0 : getCursor().getActiveScrolls();
     }
 
     @Override
     public boolean clearScrolls() {
-        return getCursor().clearScrolls();
+        //a restored cursor has no iterator, so no scrolls
+        return getCursor() != null && getCursor().clearScrolls();
     }
     //endregion
 
@@ -123,6 +158,8 @@ public class CursorResource implements CursorRuntimeProvision {
     private CreateCursorRequest cursorRequest;
     private Cursor cursor;
     private Date timeCreated;
+    private volatile String state = OPEN;
+    private boolean restored;
 
     private Map<String, PageResource> pageResources;
     private Map<String, PageState> pageStatus;

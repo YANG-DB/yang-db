@@ -101,6 +101,15 @@ public class PersistentResourceStore implements ResourceStore {
     public static final int DEFAULT_PAGE_MAX_BYTES = 512 * 1024;
     private int pageMaxBytes = DEFAULT_PAGE_MAX_BYTES;
     /**
+     * setting: how long after its last page a cursor held by another engine task is still reported as running there,
+     * rather than interrupted (F35.3a)
+     */
+    public static final String cursorLeaseName = "fuse.resources.cursorLeaseMillis";
+    public static final long DEFAULT_CURSOR_LEASE_MILLIS = 30_000L;
+    private long cursorLeaseMillis = DEFAULT_CURSOR_LEASE_MILLIS;
+    /** this engine task, drawn when it starts: a cursor saved by another engine (or before a restart) has another id */
+    private final String engineId = UUID.randomUUID().toString();
+    /**
      * the former mapping type of the stored queries; OpenSearch 2.x has no types, the documents carry
      * {@link SystemResourceKind#FIELD} = {@link SystemResourceKind#QUERY} instead
      */
@@ -120,6 +129,16 @@ public class PersistentResourceStore implements ResourceStore {
     @Inject(optional = true)
     public void setPageMaxBytes(@com.google.inject.name.Named(pageMaxBytesName) Integer pageMaxBytes) {
         this.pageMaxBytes = pageMaxBytes == null ? DEFAULT_PAGE_MAX_BYTES : pageMaxBytes;
+    }
+
+    @Inject(optional = true)
+    public void setCursorLeaseMillis(@com.google.inject.name.Named(cursorLeaseName) Long cursorLeaseMillis) {
+        this.cursorLeaseMillis = cursorLeaseMillis == null ? DEFAULT_CURSOR_LEASE_MILLIS : cursorLeaseMillis;
+    }
+
+    /** the id of this engine task, as written on the cursors it holds */
+    public String getEngineId() {
+        return engineId;
     }
 
     /**
@@ -193,7 +212,8 @@ public class PersistentResourceStore implements ResourceStore {
         try {
             final GetResponse response = client.prepareGet(SYSTEM, queryId).get();
             if (isQueryResource(response))
-                return Optional.of(buildQueryResource(queryId, response.getSource())).filter(q -> !isExpired(q));
+                return Optional.of(buildQueryResource(queryId, response.getSource())).filter(q -> !isExpired(q))
+                        .map(this::withSavedCursors);
         } catch (IndexNotFoundException e) {
             final CreateIndexResponse response = createSystemIndex();
             if(response.isAcknowledged()) {
@@ -212,6 +232,41 @@ public class PersistentResourceStore implements ResourceStore {
         return Optional.empty();
     }
 
+    /**
+     * the query's saved cursors, each without an iterator and with its state as seen from this engine task (F35.3a);
+     * new cursor ids continue after theirs
+     */
+    private QueryResource withSavedCursors(QueryResource query) {
+        final String queryId = query.getQueryMetadata().getId();
+        final long now = System.currentTimeMillis();
+        for (Map<String, Object> source : cursorSources(queryId)) {
+            try {
+                final CursorDefinition definition = buildCursorDefinition(source);
+                query.addCursorResource(definition.getCursorId(), CursorResource.restored(definition.getCursorId(),
+                        definition.getRequest(), definition.getTimeCreated(), restoredState(source, now)));
+                query.continueCursorIdsAfter(Integer.parseInt(definition.getCursorId()));
+            } catch (IOException | NumberFormatException e) {
+                LOGGER.warn("cursor of query {} not read back: {}", queryId, e.toString());
+            }
+        }
+        return query;
+    }
+
+    /**
+     * the state of a saved cursor this engine task has no iterator for: done when it returned its last page; running
+     * elsewhere when another engine task served it a page within the lease time; else interrupted (its engine task
+     * restarted or stopped, or the document predates F35.3a)
+     */
+    String restoredState(Map<String, Object> source, long now) {
+        if (CursorResource.DONE.equals(String.valueOf(source.get(STATE)))) return CursorResource.DONE;
+        final Object engine = source.get(SystemResourceKind.ENGINE);
+        final Object heartbeat = source.get(SystemResourceKind.HEARTBEAT);
+        if (engine != null && !engineId.equals(engine.toString()) && heartbeat != null
+                && now - Long.parseLong(heartbeat.toString()) < cursorLeaseMillis)
+            return CursorResource.RUNNING_ELSEWHERE;
+        return CursorResource.INTERRUPTED;
+    }
+
     @Override
     public boolean addQueryResource(QueryResource queryResource) {
         try {
@@ -227,6 +282,8 @@ public class PersistentResourceStore implements ResourceStore {
                             .field(ASG, mapper.writeValueAsString(queryResource.getAsgQuery()))
                             .field(STORAGE_TYPE, String.valueOf(queryResource.getQueryMetadata().getStorageType()))
                             .field(PLAN, planJson(queryResource))
+                            .field(SystemResourceKind.EXPIRES_AT, pageExpiresAt(queryResource.getQueryMetadata(),
+                                    queryResource.getQueryMetadata().getCreationTime()))
                             .endObject()
                     ).execute().actionGet();
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
@@ -268,7 +325,8 @@ public class PersistentResourceStore implements ResourceStore {
         if (!isQueryResource(client.prepareGet(SYSTEM, queryId).get()))
             return false;
         final DeleteResponse response = client.prepareDelete(SYSTEM, queryId).get();
-        deletePages(termQuery(QUERY_ID, queryId));
+        //its cursors and pages too (F35.3a: cursors, so none is listed again)
+        deleteDocuments(termQuery(QUERY_ID, queryId), SystemResourceKind.PAGE, SystemResourceKind.CURSOR);
         return response.status() == RestStatus.OK;
     }
 
@@ -279,6 +337,13 @@ public class PersistentResourceStore implements ResourceStore {
      * @return the number of pages deleted
      */
     private long deletePages(org.opensearch.index.query.QueryBuilder which) {
+        return deleteDocuments(which, SystemResourceKind.PAGE);
+    }
+
+    /**
+     * delete the documents of these kinds that match, as {@link #deletePages} does
+     */
+    private long deleteDocuments(org.opensearch.index.query.QueryBuilder which, String... kinds) {
         long deleted = 0;
         try {
             //pages written in the last second are found too
@@ -286,7 +351,7 @@ public class PersistentResourceStore implements ResourceStore {
             while (true) {
                 final SearchResponse response = client.prepareSearch(SYSTEM)
                         .setQuery(boolQuery()
-                                .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.PAGE))
+                                .filter(org.opensearch.index.query.QueryBuilders.termsQuery(SystemResourceKind.FIELD, kinds))
                                 .filter(which))
                         .setFetchSource(false)
                         .setSize(DELETE_BATCH).get();
@@ -393,19 +458,31 @@ public class PersistentResourceStore implements ResourceStore {
      */
     public Collection<CursorDefinition> getCursorDefinitions(String queryId) {
         try {
+            final List<CursorDefinition> result = new ArrayList<>();
+            for (Map<String, Object> source : cursorSources(queryId))
+                result.add(buildCursorDefinition(source));
+            return result;
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * the saved cursor documents of a query
+     */
+    private List<Map<String, Object>> cursorSources(String queryId) {
+        try {
             final SearchResponse response = client.prepareSearch(SYSTEM)
                     .setQuery(boolQuery()
                             .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.CURSOR))
                             .filter(termQuery(QUERY_ID, queryId)))
                     .setSize(1000).get();
-            final List<CursorDefinition> result = new ArrayList<>();
+            final List<Map<String, Object>> result = new ArrayList<>();
             for (org.opensearch.search.SearchHit hit : response.getHits().getHits())
-                result.add(buildCursorDefinition(hit.getSourceAsMap()));
+                result.add(hit.getSourceAsMap());
             return result;
         } catch (IndexNotFoundException e) {
             return Collections.emptyList();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         }
     }
 
@@ -417,7 +494,16 @@ public class PersistentResourceStore implements ResourceStore {
 
     @Override
     public boolean addCursorResource(String queryId, CursorResource cursorResource) {
+        return addCursorResource(queryId, cursorResource, null);
+    }
+
+    /**
+     * save a cursor (F35.1) with the engine task that holds it, a first heartbeat, and its query's expiry (F35.3a)
+     */
+    @Override
+    public boolean addCursorResource(String queryId, CursorResource cursorResource, QueryMetadata query) {
         try {
+            final long created = cursorResource.getTimeCreated().getTime();
             IndexResponse response = client.prepareIndex(SYSTEM)
                     .setId(cursorDocId(queryId, cursorResource.getCursorId()))
                     .setSource(withOwner(jsonBuilder()
@@ -426,14 +512,17 @@ public class PersistentResourceStore implements ResourceStore {
                             .field(QUERY_ID, queryId)
                             .field(CURSOR_ID, cursorResource.getCursorId())
                             .field(STATE, CURSOR_OPEN)
-                            .field(CREATION_TIME, cursorResource.getTimeCreated().getTime())
+                            .field(CREATION_TIME, created)
                             .field(REQUEST, mapper.writeValueAsString(cursorResource.getCursorRequest()))
+                            .field(SystemResourceKind.ENGINE, engineId)
+                            .field(SystemResourceKind.HEARTBEAT, System.currentTimeMillis())
+                            .field(SystemResourceKind.EXPIRES_AT, query == null ? null : pageExpiresAt(query, query.getCreationTime()))
                             .endObject())
                     .execute().actionGet();
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
         } catch (IndexNotFoundException e) {
             createSystemIndex();
-            return addCursorResource(queryId, cursorResource);
+            return addCursorResource(queryId, cursorResource, query);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -442,7 +531,10 @@ public class PersistentResourceStore implements ResourceStore {
     @Override
     public boolean deleteCursorResource(String queryId, String cursorId) {
         try {
-            if (!getCursorDefinition(queryId, cursorId).isPresent()) return false;
+            //by kind only: a cursor is deleted even if its request can't be read back
+            final GetResponse cursor = client.prepareGet(SYSTEM, cursorDocId(queryId, cursorId)).get();
+            if (!cursor.isExists() || !SystemResourceKind.isExactly(cursor.getSource(), SystemResourceKind.CURSOR))
+                return false;
             final boolean deleted = client.prepareDelete(SYSTEM, cursorDocId(queryId, cursorId)).get().status() == RestStatus.OK;
             deletePages(boolQuery().filter(termQuery(QUERY_ID, queryId)).filter(termQuery(CURSOR_ID, cursorId)));
             return deleted;
@@ -451,10 +543,72 @@ public class PersistentResourceStore implements ResourceStore {
         }
     }
 
+    /**
+     * a saved cursor, without an iterator (continuing it mid-stream is F35.3b), with its state as seen from this
+     * engine task; empty when it or its query is gone or expired (F35.3a)
+     */
     @Override
     public Optional<CursorResource> getCursorResource(String queryId, String cursorId) {
-        //a saved cursor has no iterator to resume yet (F35.3): see getCursorDefinition
-        return Optional.empty();
+        return getQueryResource(queryId).flatMap(query -> query.getCursorResource(cursorId));
+    }
+
+    /**
+     * this engine task served the cursor a page: renew its heartbeat and record its state (F35.3a); false when the
+     * cursor isn't saved
+     */
+    @Override
+    public boolean updateCursor(String queryId, String cursorId, String state) {
+        try {
+            final Map<String, Object> doc = new HashMap<>();
+            doc.put(STATE, state);
+            doc.put(SystemResourceKind.ENGINE, engineId);
+            doc.put(SystemResourceKind.HEARTBEAT, System.currentTimeMillis());
+            return client.prepareUpdate(SYSTEM, cursorDocId(queryId, cursorId)).setDoc(doc).get().status() == RestStatus.OK;
+        } catch (IndexNotFoundException | org.opensearch.index.engine.DocumentMissingException e) {
+            return false;
+        }
+    }
+
+    /**
+     * the saved pages of a cursor, oldest first, without their rows (F35.3a); expired pages are left out
+     */
+    @Override
+    public List<PageResource> getPageResources(String queryId, String cursorId) {
+        try {
+            final SearchResponse response = client.prepareSearch(SYSTEM)
+                    .setQuery(boolQuery()
+                            .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.PAGE))
+                            .filter(termQuery(QUERY_ID, queryId))
+                            .filter(termQuery(CURSOR_ID, cursorId)))
+                    .setFetchSource(null, new String[]{DATA})
+                    .setSize(1000).get();
+            final long now = System.currentTimeMillis();
+            final List<Map<String, Object>> sources = new ArrayList<>();
+            for (org.opensearch.search.SearchHit hit : response.getHits().getHits()) {
+                final Object expiresAt = hit.getSourceAsMap().get(SystemResourceKind.EXPIRES_AT);
+                if (expiresAt == null || Long.parseLong(expiresAt.toString()) >= now)
+                    sources.add(hit.getSourceAsMap());
+            }
+            sources.sort(Comparator.comparingLong((Map<String, Object> source) -> Long.parseLong(String.valueOf(source.get(CREATION_TIME))))
+                    .thenComparingLong(source -> pageNumber(String.valueOf(source.get(PAGE_ID)))));
+            final List<PageResource> pages = new ArrayList<>();
+            for (Map<String, Object> source : sources)
+                pages.add(buildPageResource(source));
+            return pages;
+        } catch (IndexNotFoundException e) {
+            return Collections.emptyList();
+        } catch (IOException | ClassNotFoundException e) {
+            LOGGER.warn("pages of cursor {}/{} not read back: {}", queryId, cursorId, e.toString());
+            return Collections.emptyList();
+        }
+    }
+
+    private static long pageNumber(String pageId) {
+        try {
+            return Long.parseLong(pageId);
+        } catch (NumberFormatException e) {
+            return Long.MAX_VALUE;
+        }
     }
 
     private static String pageDocId(String queryId, String cursorId, String pageId) {
@@ -573,12 +727,14 @@ public class PersistentResourceStore implements ResourceStore {
     }
 
     /**
-     * delete every saved page whose expiry time has passed (F35.2); called by F22.3's clean-up
-     * ({@code DELETE /fuse/projection?olderThan=}). Pages of stored queries have no expiry time and stay.
+     * delete every saved page, query and cursor whose expiry time has passed (F35.2, F35.3a); called by F22.3's
+     * clean-up ({@code DELETE /fuse/projection?olderThan=}). Stored queries and their cursors and pages have no expiry
+     * time and stay, and so do query and cursor documents written before F35.3a.
      */
     @Override
     public long deleteExpiredPages(long now) {
-        return deletePages(rangeQuery(SystemResourceKind.EXPIRES_AT).lt(now));
+        return deleteDocuments(rangeQuery(SystemResourceKind.EXPIRES_AT).lt(now),
+                SystemResourceKind.PAGE, SystemResourceKind.CURSOR, SystemResourceKind.QUERY);
     }
 
     @Override
