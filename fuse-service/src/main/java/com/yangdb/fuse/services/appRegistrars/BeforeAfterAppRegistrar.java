@@ -23,6 +23,8 @@ package com.yangdb.fuse.services.appRegistrars;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.model.results.TextContent;
 import com.yangdb.fuse.model.transport.ExternalMetadata;
+import com.yangdb.fuse.dispatcher.resource.store.ResourceOwner;
+import com.yangdb.fuse.services.auth.AuthPrincipal;
 import com.yangdb.fuse.services.suppliers.RequestExternalMetadataSupplier;
 import org.jooby.*;
 import org.slf4j.MDC;
@@ -41,7 +43,11 @@ public class BeforeAfterAppRegistrar implements AppRegistrar {
     //region Private Methods
     private void registerBeforeHandlers(Jooby app) {
         app.before((req, resp) -> bindExternalMetadataSupplier(req));
-        app.before((req, resp) -> MDC.clear());
+        app.before((req, resp) -> {
+            MDC.clear();
+            //the caller the authentication filter found (F1a): kept for logs and as the owner of query documents
+            req.<AuthPrincipal>ifGet(AuthPrincipal.REQUEST_KEY).ifPresent(principal -> MDC.put(ResourceOwner.MDC_KEY, principal.getName()));
+        });
     }
 
     private void registerAfterHandlers(Jooby app) {

@@ -283,6 +283,60 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Assert.assertFalse(restarted().deletePageResource("q", "1", "1"));
     }
 
+    @Test
+    public void testOwnerIsRecordedOnQueryAndCursorDocumentsWhenAuthenticated() {
+        store.getQueryResources();
+        org.slf4j.MDC.put(com.yangdb.fuse.dispatcher.resource.store.ResourceOwner.MDC_KEY, "alice");
+        try {
+            Assert.assertTrue(store.addQueryResource(queryResource("o1", "owned")));
+            Assert.assertTrue(store.addCursorResource("o1", new CursorResource("1", null, null, new CreatePathsCursorRequest(new CreatePageRequest(7)))));
+        } finally {
+            org.slf4j.MDC.remove(com.yangdb.fuse.dispatcher.resource.store.ResourceOwner.MDC_KEY);
+        }
+        Assert.assertTrue(store.addQueryResource(queryResource("o2", "anonymous")));
+        refresh();
+
+        Assert.assertEquals("alice", client.prepareGet(PersistentResourceStore.SYSTEM, "o1").get().getSource().get(SystemResourceKind.OWNER));
+        Assert.assertEquals("alice", client.prepareGet(PersistentResourceStore.SYSTEM, "o1/1").get().getSource().get(SystemResourceKind.OWNER));
+        Assert.assertFalse("no owner when authentication is off",
+                client.prepareGet(PersistentResourceStore.SYSTEM, "o2").get().getSource().containsKey(SystemResourceKind.OWNER));
+    }
+
+    @Test
+    public void testApiKeyRoundTripRevokeAndTheQueryListingNeverShowsKeys() {
+        SystemIndexApiKeyStore keys = new SystemIndexApiKeyStore(() -> client);
+        Assert.assertTrue("no index yet: an empty list", keys.list().isEmpty());
+        Assert.assertFalse(keys.get("k1").isPresent());
+
+        ApiKeyRecord key = new ApiKeyRecord("k1", "etl", "read", "abc123", 1000L, "admin", 5000L, null, null);
+        Assert.assertTrue("the first key creates fuse_system", keys.create(key));
+        Assert.assertFalse("an id is used once", keys.create(key));
+        Assert.assertTrue(store.addQueryResource(queryResource("q1", "first")));
+        refresh();
+
+        ApiKeyRecord read = keys.get("k1").get();
+        Assert.assertEquals("etl", read.getName());
+        Assert.assertEquals("read", read.getRole());
+        Assert.assertEquals("abc123", read.getSecretHash());
+        Assert.assertEquals(Long.valueOf(5000L), read.getExpires());
+        Assert.assertNull(read.getRevoked());
+        Assert.assertEquals(1, keys.list().size());
+        Assert.assertEquals(SystemResourceKind.API_KEY,
+                client.prepareGet(PersistentResourceStore.SYSTEM, "api_key:k1").get().getSource().get(SystemResourceKind.FIELD));
+
+        Assert.assertEquals("GET /fuse/query lists no api_key document", 1, store.getQueryResources().size());
+        Assert.assertFalse(store.getQueryResource("api_key:k1").isPresent());
+        Assert.assertFalse("a query delete never removes a key", store.deleteQueryResource("api_key:k1"));
+
+        keys.touch("k1", 2000L);
+        Assert.assertTrue(keys.revoke("k1", 3000L));
+        Assert.assertFalse(keys.revoke("nope", 3000L));
+        ApiKeyRecord revoked = keys.get("k1").get();
+        Assert.assertEquals(Long.valueOf(3000L), revoked.getRevoked());
+        Assert.assertEquals(Long.valueOf(2000L), revoked.getLastUsed());
+        Assert.assertFalse(revoked.isActive(2500L));
+    }
+
     private static QueryResource queryResource(String id, String name) {
         return queryResource(id, name, _stored);
     }

@@ -52,4 +52,16 @@ public class ClientFactoryTest {
     public void noHostsIsAnError() {
         ClientFactory.remote(new String[0], 9200, Settings.EMPTY);
     }
+
+    @Test
+    public void testAHostWithCredentialsIsRefusedWithoutEchoingThem() {
+        for (String host : new String[]{"https://yangdb:hunter2@os.example:443", "yangdb:hunter2@os.example"}) {
+            try {
+                ClientFactory.toHttpHost(host, 9200);
+                org.junit.Assert.fail("accepted " + host);
+            } catch (IllegalArgumentException e) {
+                org.junit.Assert.assertFalse(e.getMessage(), e.getMessage().contains("hunter2"));
+            }
+        }
+    }
 }

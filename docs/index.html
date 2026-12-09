@@ -522,6 +522,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     </div>
     <div class="road">
       <div class="done reveal"><h3>Done</h3><ul>
+        <li><b>F1a</b> API authentication, off by default (reference page: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/auth.md">users, API keys, roles</a>): basic auth for operators and <code>Authorization: ApiKey ydb_...</code> keys for programs, roles <code>read</code> and <code>admin</code>, deny by default; keys stored hashed in <code>fuse_system</code>, revocable; the config answer redacted (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F1_AUTH.md">design note</a>)</li>
         <li><b>Q21</b> Small queries on 0.11 are not slower than on 0.10: a bisect over Java 11/21, both clients and OpenSearch 2.19/3.10, on amd64 and arm64, puts them within run-to-run noise; the benchmark now records OpenSearch's own time per query (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md">KNOWN_ISSUES Q21</a>)</li>
         <li><b>F3.1</b> Query profiling (reference page: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/profile.md">fields, what is not yet attributed, a real example</a>): add <code>?profile=true</code> to a run or to <code>nextPageData</code> to get, per plan step, the OpenSearch requests, hits and time, and the planner's estimate against the real count; nothing is added when it is off (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/F3_PROFILE.md">design note</a>, <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/spec/profile.schema.json">schema</a>)</li>
         <li><b>F35.2</b> Finished result pages are saved in <code>fuse_system</code> too, so any engine task, or one restarted, serves a page another made; they expire with their query's ttl and go with the saved-results clean-up</li>
@@ -566,6 +567,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Q44</b> <b>Breaking:</b> Cypher string values must be quoted (<code>p.gender = 'FEMALE'</code>); a bare name the pattern doesn't define is refused with "Variable <code>FEMALE</code> not defined" instead of being read as text, so a typo no longer silently filters on the wrong value; <code>MATCH () RETURN *</code> is refused (0.16)</li>
         <li><b>Q19</b> V1 <code>RelUntyped</code> with no <code>vTypes</code> means any relation, like <code>["_all"]</code>, instead of dropping the relation; the V1 schema accepts it (0.15)</li>
         <li><b>Q18</b> V1 <code>/validate</code> checks a query the way <code>/run</code> does (translate, rewrite, then validate): a query valid only once rewritten passes, and a failure is reported as <code>valid: false</code> instead of an empty answer (0.15)</li>
+        <li><b>Q20</b> A V1 query whose <code>next</code> leads back to an earlier element is refused with "Ontology Contains Cycle" and the path, on <code>/run</code> and <code>/validate</code>, instead of crashing with <code>StackOverflowError</code> (0.16)</li>
         <li><b>CI retries Maven downloads</b> and keeps its cache after a failed run, so Maven Central refusing the runner no longer costs a manual re-run</li>
         <li><b>Release timeline</b>: <a href="timeline.html">every release and what it added</a>, each feature linked to its docs and examples</li>
         <li><b>Agent playbook</b>: measured cost per unit of work, which model does what, and a cost estimate before every task; short replies to keep each session cheap</li>
@@ -575,7 +577,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
         <li><b>F3.2</b> Query profiling for the rest of the engine: per-step counts for promise and derived-vertex searches, and one profile per inner query of composite queries and <code>shortestPath()</code> rungs</li>
-        <li><b>0.16.0</b> Production readiness: authentication and SigV4 / basic auth to OpenSearch (F1), the AWS blueprint tested on a real domain, a metrics endpoint, large loads in pieces, queries and cursors that survive a restart (F35)</li>
+        <li><b>0.16.0</b> Production readiness: SigV4 / basic auth to OpenSearch (F1b; API authentication is done), the AWS blueprint tested on a real domain, a metrics endpoint, large loads in pieces, queries and cursors that survive a restart (F35)</li>
         <li><b>0.17.0</b> Showcase datasets: variable-length paths (F2.2) first, then IMDb, financial fraud transfers, the ICIJ Offshore Leaks, and the LDBC social-network benchmark at 1.7 billion relationships on AWS, against Amazon Neptune and Neo4j</li>
         <li><b>0.18.0</b> GraphRAG on OpenSearch: vector similarity as the start of a graph pattern (F16), traversal budgets, subgraph results as LLM context, an MCP server for agents, shown on OpenAlex papers and authors</li>
       </ul></div>

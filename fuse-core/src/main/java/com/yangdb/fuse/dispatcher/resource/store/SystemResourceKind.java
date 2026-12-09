@@ -61,14 +61,23 @@ public final class SystemResourceKind {
      */
     public static final String PAGE = "page";
     /**
+     * an API key: its name, role and the SHA-256 of its secret, never the secret (index {@code fuse_system}, F1a)
+     */
+    public static final String API_KEY = "api_key";
+    /**
+     * the principal that created a query or cursor document (F1a records it; F14 will enforce it)
+     */
+    public static final String OWNER = "owner";
+    /**
      * when a saved page may be deleted (epoch millis); pages of stored queries carry none and don't expire (F35.2)
      */
     public static final String EXPIRES_AT = "expiresAt";
     /**
      * version of the {@code fuse_system} mapping, kept in the index mapping's {@code _meta}:
-     * 1 = kind only (0.14), 2 = adds the query, cursor and plan fields of F35.1, 3 = adds the page fields of F35.2
+     * 1 = kind only (0.14), 2 = adds the query, cursor and plan fields of F35.1, 3 = adds the page fields of F35.2,
+     * 4 = adds the API key fields and the owner of F1a
      */
-    public static final int MAPPING_VERSION = 3;
+    public static final int MAPPING_VERSION = 4;
     public static final String MAPPING_VERSION_FIELD = "fuse_system_mapping_version";
 
     private SystemResourceKind() {
@@ -107,11 +116,13 @@ public final class SystemResourceKind {
      */
     public static Map<String, Object> mapping() {
         Map<String, Object> properties = new LinkedHashMap<>();
-        for (String field : new String[]{FIELD, "queryId", "cursorId", "pageId", "state", "storageType"})
+        for (String field : new String[]{FIELD, "queryId", "cursorId", "pageId", "state", "storageType",
+                OWNER, "role", "createdBy"})
             properties.put(field, keyword(true));
-        for (String field : new String[]{"request", "query", "asg", "plan", "data", "dataType"})
+        for (String field : new String[]{"request", "query", "asg", "plan", "data", "dataType", "secretHash"})
             properties.put(field, keyword(false));
-        properties.put(EXPIRES_AT, Collections.singletonMap("type", "long"));
+        for (String field : new String[]{EXPIRES_AT, "created", "expires", "revoked", "lastUsed"})
+            properties.put(field, Collections.singletonMap("type", "long"));
         Map<String, Object> mapping = new LinkedHashMap<>();
         mapping.put("_meta", Collections.singletonMap(MAPPING_VERSION_FIELD, MAPPING_VERSION));
         mapping.put("properties", properties);

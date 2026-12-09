@@ -23,6 +23,7 @@ package com.yangdb.fuse.services;
 import com.yangdb.fuse.services.embedded.ElasticEmbeddedNode;
 import com.typesafe.config.Config;
 import com.typesafe.config.ConfigFactory;
+import com.typesafe.config.ConfigResolveOptions;
 import com.typesafe.config.ConfigValue;
 import com.typesafe.config.ConfigValueFactory;
 import javaslang.Tuple2;
@@ -46,7 +47,9 @@ public abstract class FuseUtils {
         for (Tuple2<String, ConfigValue> value : values) {
             config = config.withValue(value._1, value._2);
         }
-        return config;
+        //${VAR} and ${?VAR} from the environment (secrets such as fuse.auth.users' passwordHash come this way, never
+        //as -D properties, which the start script echoes); anything left unresolved is resolved later by Jooby
+        return config.resolve(ConfigResolveOptions.defaults().setAllowUnresolved(true));
     }
 
     public static boolean loadEmbedded(Config config) throws Exception {

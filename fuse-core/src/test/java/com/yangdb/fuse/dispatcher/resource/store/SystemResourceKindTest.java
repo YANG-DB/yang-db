@@ -56,7 +56,7 @@ public class SystemResourceKindTest {
     public void mappingIsVersioned() {
         Map<?, ?> meta = (Map<?, ?>) SystemResourceKind.mapping().get("_meta");
         Assert.assertEquals(SystemResourceKind.MAPPING_VERSION, meta.get(SystemResourceKind.MAPPING_VERSION_FIELD));
-        Assert.assertEquals(3, SystemResourceKind.MAPPING_VERSION);
+        Assert.assertEquals(4, SystemResourceKind.MAPPING_VERSION);
     }
 
     @Test
@@ -76,6 +76,27 @@ public class SystemResourceKindTest {
         Assert.assertEquals("keyword", ((Map<?, ?>) properties.get("pageId")).get("type"));
         Assert.assertNull(((Map<?, ?>) properties.get("pageId")).get("index"));
         Assert.assertEquals("long", ((Map<?, ?>) properties.get(SystemResourceKind.EXPIRES_AT)).get("type"));
+    }
+
+    @Test
+    public void testApiKeyAndOwnerFieldsAreMappedAndTheSecretHashIsNotIndexed() {
+        Map<?, ?> properties = (Map<?, ?>) SystemResourceKind.mapping().get("properties");
+        for (String field : new String[]{SystemResourceKind.OWNER, "role", "createdBy"}) {
+            Assert.assertEquals(field, "keyword", ((Map<?, ?>) properties.get(field)).get("type"));
+            Assert.assertNull(field, ((Map<?, ?>) properties.get(field)).get("index"));
+        }
+        Assert.assertEquals(false, ((Map<?, ?>) properties.get("secretHash")).get("index"));
+        for (String field : new String[]{"created", "expires", "revoked", "lastUsed"})
+            Assert.assertEquals(field, "long", ((Map<?, ?>) properties.get(field)).get("type"));
+    }
+
+    @Test
+    public void testAQueryFilterNeverMatchesAnApiKeyDocument() {
+        Map<String, Object> key = new HashMap<>();
+        key.put(SystemResourceKind.FIELD, SystemResourceKind.API_KEY);
+        Assert.assertFalse(SystemResourceKind.matches(key, SystemResourceKind.QUERY));
+        Assert.assertFalse(SystemResourceKind.matches(key, SystemResourceKind.CURSOR));
+        Assert.assertTrue(SystemResourceKind.isExactly(key, SystemResourceKind.API_KEY));
     }
 
     @Test

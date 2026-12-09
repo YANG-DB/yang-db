@@ -90,9 +90,16 @@ public final class ClientFactory {
         return new RestBridgeClient(new RestHighLevelClient(builder), settings);
     }
 
-    /** Parses {@code host}, {@code host:port} or {@code scheme://host:port}. */
+    /**
+     * Parses {@code host}, {@code host:port} or {@code scheme://host:port}. A host with credentials in it
+     * ({@code https://user:pass@host}) is refused: the host list is logged, and secrets come from the environment.
+     */
     public static HttpHost toHttpHost(String host, int defaultPort) {
         String value = host.trim();
+        if (value.contains("@")) {
+            throw new IllegalArgumentException("opensearch.hosts: a host must not carry credentials (user:password@); "
+                    + "the host list is logged. Use the environment for secrets");
+        }
         String scheme = "http";
         int schemeEnd = value.indexOf("://");
         if (schemeEnd >= 0) {

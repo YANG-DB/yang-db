@@ -176,7 +176,7 @@ exception while translating or validating escaped to the controller, which answe
 **Fix:** `validateAndRewriteQuery` now translates, rewrites, then validates, as `/run` does, and returns an exception
 as `valid: false` (validator = the exception's class, error = its message, the same message `/run` reports).
 `/validate` still does not plan, so an error the planner finds (`No valid plan was found`, a where-by on an unknown
-field) shows only on `/run`; a `StackOverflowError` (an `Error`, Q20) is still not caught.
+field) shows only on `/run`. A cycle no longer reaches it as a `StackOverflowError` (Q20, fixed for 0.16.0).
 **Tests:** `QueryDriverBaseValidateTest` (fuse-core): `testValidateAcceptsAQueryValidOnlyAfterRewriting`,
 `testValidateRefusesWhatRunRefusesAfterRewriting`, `testValidateReportsATransformFailureInsteadOfThrowing`,
 `testValidateReportsAValidatorFailureInsteadOfThrowing`; each checks `/run` gives the same verdict. All four failed
@@ -294,6 +294,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   right, but the message is not one a user can act on.
 - **Plan:** a translator test per case; each ends as a result or an "unsupported" refusal, never a Java message. Same
   class as Q39 (refusals as HTTP 500).
+
+### Q45 — The opt-in JMX in `start-fuse-service.sh` has no authentication · **open**
+- **Found by** the F1 design note (A7, 2026-12-08). When JMX is switched on in the start script, it listens without a
+  password or TLS, so anyone who can reach the port can read and change the JVM. Off by default; the F1 note flags it
+  and keeps it out of F1.
+- **Plan:** require a password file and TLS, or bind it to localhost only; say so in `docs/deploy/aws.md`.
 
 ### Q44 — Queries that should be errors are accepted: an undefined variable and `MATCH () RETURN *` · **fixed** (for 0.16.0, PR #330)
 > **Breaking change (0.16.0):** a string value in Cypher must be quoted. `p.gender = FEMALE`, `{gender: FEMALE}` and
@@ -533,11 +539,18 @@ Apple M3). p50 ms:
 Raw results: `docs/benchmark-results/q21-{amd,arm}-*.json`. The bisect ran from a throwaway branch
 (`bench/q21-bisect`, `docker/bench/q21/`); its workflow is not on `main`.
 
-### Q20 — V1: a cycle crashes instead of being reported · open
+### Q20 — V1: a cycle crashes instead of being reported · **fixed** (for 0.16.0, PR #328)
 A query whose `next` points back to an element on its path (`A -Know-> B -Know-> A`, by eNum) never reaches
 `AsgCycleValidatorStrategy`: `/run` answers `failed building the cursor request forwardPaths:
 java.lang.StackOverflowError`, `/validate` answers HTTP 500. The ASG builder follows `next` recursively before
 anything checks for cycles. Example in [docs/spec/v1/rules.md](../spec/v1/rules.md) (rule 3).
+**Fix:** the ASG builders (`QueryToAsgTransformer`, also `AsgQuerySupplier`) keep the eNums on the current path
+(`next` and `b`) and refuse an element reached again with `Ontology Contains Cycle: element 1 is reached again on the
+path 0 -> 1 -> 2 -> 3 -> 4 -> 1; ...`. `/run` reports it as the query's error and `/validate` as `valid: false`. An
+element reached from two branches (not on one path) is unchanged. Tests: `QueryToAsgTransformerTest` (next, self
+loop, through a quant branch, the supplier, the transformer reused after a cycle; all failed first with
+`StackOverflowError`), `QueryDriverBaseValidateTest.testValidateAndRunReportACycle`, and `V1RulesTest` on the
+updated rule 3 marker.
 
 ### Q19 — V1: `RelUntyped` with no `vTypes` drops the relation · **fixed** (0.15)
 `Person -[RelUntyped, no vTypes]-> EUntyped` (meaning "any relation") returned the 100 persons and no relationships or

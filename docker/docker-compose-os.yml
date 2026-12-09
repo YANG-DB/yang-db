@@ -76,7 +76,12 @@ services:
     # Connection settings come from the config bundled in the image (opensearch.hosts = ["opensearch"],
     # opensearch.port = 9300 (read as HTTP port 9200), opensearch.cluster_name = Dragons), which match the opensearch
     # service above.
-    # start-fuse-service.sh does not read environment variables, so they are not set here.
+    # start-fuse-service.sh does not read environment variables, so they are not set here; the engine's config
+    # can (HOCON ${?VAR}). Authentication is off by default (fuse.auth.enabled = false). To turn it on, put the admin's
+    # password hash in the shell (tools/hash_password.py) and add docker/e2e/auth_on.conf's lines to the config; the
+    # hash is passed through only when set.
+    environment:
+      - YANGDB_ADMIN_PASSWORD_HASH
     depends_on:
       opensearch:
         condition: service_healthy
