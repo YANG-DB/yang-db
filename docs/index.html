@@ -580,6 +580,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>F37.3</b> Coverage ratchet: line coverage is recorded at each release (0.15.0: 57.7%, measured on its release commit), the baseline is the highest one recorded and is never lowered, the release notes carry the figure, and the dashboard trends draw it per release</li>
         <li><b>Smaller runtime</b>: Groovy 2.4, rest-assured and test libraries no longer ship in the engine jar</li>
         <li><b>F37.5</b> Style guard in CI: the Java lines a pull request adds or changes must use spaces not tabs, LF endings, braces on the same line and a final newline; old code and trailing whitespace are never flagged (<a href="how-we-build.html">How we build</a>)</li>
+        <li><b>F37.6</b> Complexity-aware gates: a changed method above cyclomatic complexity 15 needs 90% of its changed lines covered (report-only, like the diff-coverage step); estimate cards list the complexity of the methods a task touches; a ranking of what to backfill with tests (<a href="how-we-build.html">How we build</a>)</li>
       </ul></div>
       <div class="next reveal"><h3>Next</h3><ul>
         <li><b>F3.2</b> Query profiling for the rest of the engine: per-step counts for promise and derived-vertex searches, and one profile per inner query of composite queries and <code>shortestPath()</code> rungs</li>

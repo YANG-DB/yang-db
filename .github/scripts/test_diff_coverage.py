@@ -87,6 +87,56 @@ class DiffCoverageTest(unittest.TestCase):
     def test_badge_percent(self):
         self.assertEqual(dc.badge_percent('{"message": "52.3%"}'), 52.3)
 
+RISK_XML = """<?xml version="1.0"?><report name="x">
+<package name="com/y"><class name="com/y/Foo" sourcefilename="Foo.java">
+<method name="simple" desc="()V" line="10"><counter type="LINE" missed="1" covered="1"/><counter type="COMPLEXITY" missed="0" covered="2"/></method>
+<method name="big" desc="()V" line="30"><counter type="LINE" missed="2" covered="8"/><counter type="COMPLEXITY" missed="5" covered="15"/></method>
+</class><sourcefile name="Foo.java">
+<line nr="10" mi="0" ci="1"/><line nr="11" mi="1" ci="0"/>
+<line nr="31" mi="0" ci="1"/><line nr="32" mi="0" ci="1"/><line nr="33" mi="0" ci="1"/><line nr="34" mi="0" ci="1"/>
+<line nr="35" mi="0" ci="1"/><line nr="36" mi="0" ci="1"/><line nr="37" mi="0" ci="1"/><line nr="38" mi="0" ci="1"/>
+<line nr="39" mi="1" ci="0"/><line nr="40" mi="1" ci="0"/></sourcefile></package>
+<counter type="LINE" missed="3" covered="9"/></report>"""
+
+
+class RiskWeightedTest(unittest.TestCase):
+    """F37.6: a changed method above complexity 15 needs 90%, not the 80% of the whole diff."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.xml = os.path.join(self.tmp.name, "c.xml")
+        open(self.xml, "w").write(RISK_XML)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_(self, d, **kw):
+        return dc.run(d, self.xml, None, **kw)
+
+    def test_complex_method_at_80_percent_fails_though_diff_gate_passes(self):
+        ok, md = self.run_(diff(P, "@@ -1,0 +31,10 @@"))     # 8 of 10 covered: passes 80%, fails 90%
+        self.assertFalse(ok)
+        self.assertIn("| 20 |", md)
+        self.assertIn("FAIL, uncovered: 39, 40", md)
+
+    def test_complex_method_just_under_90_percent_fails_and_fully_covered_passes(self):
+        self.assertFalse(self.run_(diff(P, "@@ -1,0 +31,9 @@"))[0])      # lines 31-39: 8 of 9 = 89%
+        ok, _ = self.run_(diff(P, "@@ -1,0 +31,8 @@"))       # 31-38 all covered
+        self.assertTrue(ok)
+
+    def test_untouched_complex_method_is_not_gated(self):
+        ok, md = self.run_(diff(P, "@@ -1,0 +10,1 @@"))      # only the simple method changes
+        self.assertTrue(ok)
+        self.assertIn("No changed method above complexity 15", md)
+
+    def test_simple_method_keeps_the_80_percent_rule(self):
+        self.assertFalse(self.run_(diff(P, "@@ -1,0 +11,1 @@"))[0])
+
+    def test_thresholds_are_options(self):
+        d = diff(P, "@@ -1,0 +31,10 @@")
+        self.assertTrue(self.run_(d, complex_diff=80)[0])
+        self.assertTrue(self.run_(d, complex_above=20)[0])      # 20 is not above 20
+
 
 if __name__ == "__main__":
     unittest.main()

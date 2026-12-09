@@ -114,6 +114,8 @@ jobs:
           python3 .github/scripts/cypher_compat_page.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_diff_coverage.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_complexity.py'
           python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
           python3 -m unittest discover -s docker/bench -p 'test_bench.py'
           python3 -m unittest discover -s docker/e2e -p 'test_check_index_settings.py'
@@ -153,6 +155,7 @@ jobs:
 
       # F37.2 diff-coverage gate (.github/scripts/diff_coverage.py): the Java lines this PR changes must be covered at
       # least 80%, and total coverage may not fall below docs/coverage-badge.json on the base branch (minus 0.1).
+      # F37.6: a changed method above cyclomatic complexity 15 needs 90% (complexity.py).
       # Uncovered changed lines go to the step summary. continue-on-error: report only until the lead makes it
       # blocking (delete that line; it is also what keeps it out of the required "Build & test" result).
       - name: Diff coverage
