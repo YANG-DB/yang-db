@@ -101,8 +101,8 @@ public class GraphTraversalCursor extends BaseCursor {
         Map<String, Stream<Entity>> newEntityStreams =
                 Stream.ofAll(result.getAssignments())
                         .flatMap(Assignment::getEntities)
-                        .filter(entity -> !this.entityIds.contains(entity.geteID()))
-                        .groupBy(Entity::geteID).toJavaMap();
+                        .filter(entity -> !this.entityIds.contains(key(entity)))
+                        .groupBy(GraphTraversalCursor::key).toJavaMap();
 
 
         Map<String, Entity> newEntities = Stream.ofAll(newEntityStreams.values())
@@ -111,14 +111,14 @@ public class GraphTraversalCursor extends BaseCursor {
                     Stream.ofAll(entityStream).forEach(entityBuilder::withEntity);
                     return entityBuilder.build();
                 })
-                .toJavaMap(entity -> new Tuple2<>(entity.geteID(), entity));
+                .toJavaMap(entity -> new Tuple2<>(key(entity), entity));
 
         Map<String, Relationship> newRelationships =
                 Stream.ofAll(result.getAssignments())
                         .flatMap(Assignment::getRelationships)
-                        .filter(relationship -> !this.relationshipIds.contains(relationship.getrID()))
-                        .distinctBy(Relationship::getrID)
-                        .toJavaMap(relationship -> new Tuple2<>(relationship.getrID(), relationship));
+                        .filter(relationship -> !this.relationshipIds.contains(key(relationship)))
+                        .distinctBy(GraphTraversalCursor::key)
+                        .toJavaMap(relationship -> new Tuple2<>(key(relationship), relationship));
 
         //count relations for specific pair of tags
         addCalculatedFields(calculatedFieldsMap, newEntities, newRelationships);
@@ -141,11 +141,12 @@ public class GraphTraversalCursor extends BaseCursor {
             //extract for each entityId a calculated number related to the specific calculated field
             calculatedFieldsMap.get(entry).forEach(field -> {
                 Map<String, Integer> calculatedFieldsById = calculateFieldAgg(entry, field, newRelationships);
-                calculatedFieldsById.entrySet().stream()
-                        .filter(val -> newEntities.containsKey(val.getKey()))
+                calculatedFieldsById.entrySet().forEach(val -> newEntities.values().stream()
+                        //the entity with that id under the eTag (newEntities is keyed by type and id)
+                        .filter(entity -> entity.geteID().equals(val.getKey()) && entity.geteTag().contains(entry))
                         //for each uniqueId in the relations -> add the calculated field with the calculated value
-                        .forEach(val -> newEntities.get(val.getKey())
-                                .setProperty(new Property(field.getProj().getExpression() +"["+ field.getpType()+"]", val.getValue())));
+                        .forEach(entity -> entity
+                                .setProperty(new Property(field.getProj().getExpression() +"["+ field.getpType()+"]", val.getValue()))));
             });
         }
     }
@@ -180,6 +181,17 @@ public class GraphTraversalCursor extends BaseCursor {
             default:
                 return relationships.size();
         }
+    }
+
+    /**
+     * An element is identified by its type and id: two types can use the same id (a Person 0 and a Dragon 0) (Q36).
+     */
+    static String key(Entity entity) {
+        return entity.geteType() + ":" + entity.geteID();
+    }
+
+    static String key(Relationship relationship) {
+        return relationship.getrType() + ":" + relationship.getrID();
     }
 
 //endregion

@@ -502,6 +502,9 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
       merged to main after the branch was cut). Q40 is fixed for 0.16.0 (PR #327).
 - [x] Q39 (for 0.16.0): a Cypher the translator refuses answers HTTP 400 with the same message, not 500 (a
       `FuseError.Refusal`; other errors stay 500). Client-visible status change; see KNOWN_ISSUES Q39.
+- [x] Q36 (for 0.16.0): the `graph` and `graphHierarchy` cursors keep a Person 0 and a Dragon 0 apart (they merged
+      elements by id only). **Changes answers** for ids shared by two types. The tag-filter bullet is dead code
+      (no effect); the SPARQL projection bullet is open (no projected fields at all). See KNOWN_ISSUES Q36.
 
 ## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
 - [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);
