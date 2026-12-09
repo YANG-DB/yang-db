@@ -131,17 +131,7 @@ public abstract class PageDriverBase implements PageDriver {
 
     @Override
     public Optional<PageResourceInfo> getInfo(String queryId, String cursorId, String pageId) {
-        Optional<QueryResource> queryResource = this.resourceStore.getQueryResource(queryId);
-        if (!queryResource.isPresent()) {
-            return Optional.empty();
-        }
-
-        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
-        if (!cursorResource.isPresent()) {
-            return Optional.empty();
-        }
-
-        Optional<PageResource> pageResource = cursorResource.get().getPageResource(pageId);
+        Optional<PageResource> pageResource = findPage(queryId, cursorId, pageId);
         if (!pageResource.isPresent()) {
             return Optional.empty();
         }
@@ -157,22 +147,26 @@ public abstract class PageDriverBase implements PageDriver {
 
     @Override
     public Optional<Object> getData(String queryId, String cursorId, String pageId) {
-        Optional<QueryResource> queryResource = this.resourceStore.getQueryResource(queryId);
-        if (!queryResource.isPresent()) {
-            return Optional.empty();
-        }
-
-        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
-        if (!cursorResource.isPresent()) {
-            return Optional.empty();
-        }
-
-        Optional<PageResource> pageResource = cursorResource.get().getPageResource(pageId);
+        Optional<PageResource> pageResource = findPage(queryId, cursorId, pageId);
         if (!pageResource.isPresent()) {
             return Optional.empty();
         }
 
         return Optional.ofNullable(pageResource.get().getData());
+    }
+
+    /**
+     * a page of a cursor this engine holds, else a finished page saved by any engine (F35.2: after a restart, or when
+     * another engine task made it)
+     */
+    private Optional<PageResource> findPage(String queryId, String cursorId, String pageId) {
+        Optional<PageResource> held = this.resourceStore.getQueryResource(queryId)
+                .flatMap(queryResource -> queryResource.getCursorResource(cursorId))
+                .flatMap(cursorResource -> cursorResource.getPageResource(pageId));
+        if (held.isPresent()) {
+            return held;
+        }
+        return this.resourceStore.getPageResource(queryId, cursorId, pageId);
     }
 
     @Override
@@ -218,10 +212,14 @@ public abstract class PageDriverBase implements PageDriver {
         //delete outer resources
         Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
         if (!cursorResource.isPresent()) {
-            return Optional.empty();
+            //F35.2: a saved page of a cursor this engine doesn't hold
+            return this.resourceStore.getPageResource(queryId, cursorId, pageId).isPresent() ?
+                    Optional.of(this.resourceStore.deletePageResource(queryId, cursorId, pageId)) : Optional.empty();
         }
 
         cursorResource.get().deletePageResource(pageId);
+        //the saved copy too (F35.2)
+        this.resourceStore.deletePageResource(queryId, cursorId, pageId);
         return Optional.of(true);
     }
     //endregion

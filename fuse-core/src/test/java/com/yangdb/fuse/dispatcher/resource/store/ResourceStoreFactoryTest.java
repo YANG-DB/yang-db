@@ -94,6 +94,68 @@ public class ResourceStoreFactoryTest {
         Assert.assertFalse(factory.deletePageResource("nope", "c1", "1"));
     }
 
+    /** a persistent store that records the pages saved to it, with the query they were saved under */
+    private static final class SavedPages extends InMemoryResourceStore {
+        final java.util.List<String> saved = new java.util.ArrayList<>();
+        long expiredDeletedAsOf = -1;
+
+        SavedPages() {
+            super(System::currentTimeMillis);
+        }
+
+        @Override
+        public boolean addPageResource(String queryId, String cursorId, PageResource pageResource, QueryMetadata query) {
+            saved.add(queryId + "/" + cursorId + "/" + pageResource.getPageId() + " ttl " + query.getTtl());
+            return true;
+        }
+
+        @Override
+        public long deleteExpiredPages(long now) {
+            expiredDeletedAsOf = now;
+            return 2;
+        }
+    }
+
+    @Test
+    public void testFinishedPageIsSavedWithItsQuery() {
+        SavedPages saved = new SavedPages();
+        ResourceStoreFactory factory = new ResourceStoreFactory(saved);
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        factory.addCursorResource("q1", new CursorResource("c1", null, null, null));
+        factory.addPageResource("q1", "c1", new PageResource<>("1", 5));
+        factory.addPageResource("q1", "c1", new PageResource<>("2", 5).available());
+        //only the finished page; a page still being prepared is not saved
+        Assert.assertEquals(java.util.Collections.singletonList("q1/c1/2 ttl 100000"), saved.saved);
+        Assert.assertEquals(2, factory.deleteExpiredPages(42L));
+        Assert.assertEquals(42L, saved.expiredDeletedAsOf);
+    }
+
+    @Test
+    public void testNotDurableSavesNoPage() {
+        SavedPages saved = new SavedPages();
+        ResourceStoreFactory factory = new ResourceStoreFactory(saved);
+        factory.setDurable(false);
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        factory.addCursorResource("q1", new CursorResource("c1", null, null, null));
+        Assert.assertTrue(factory.addPageResource("q1", "c1", new PageResource<>("1", 5).available()));
+        Assert.assertTrue(saved.saved.isEmpty());
+        Assert.assertTrue(factory.getPageResource("q1", "c1", "1").isPresent());
+    }
+
+    @Test
+    public void testPageSaveFailureIsNotAnError() {
+        ResourceStoreFactory factory = new ResourceStoreFactory(new InMemoryResourceStore(System::currentTimeMillis) {
+            @Override
+            public boolean addPageResource(String queryId, String cursorId, PageResource pageResource, QueryMetadata query) {
+                throw new IllegalStateException("system index full");
+            }
+        });
+        factory.addQueryResource(queryResource("q1", StorageType._volatile));
+        factory.addCursorResource("q1", new CursorResource("c1", null, null, null));
+        Assert.assertTrue(factory.addPageResource("q1", "c1", new PageResource<>("1", 5).available()));
+        Assert.assertTrue(factory.getPageResource("q1", "c1", "1").isPresent());
+    }
+
     @Test
     public void testNullIdsAreIgnored() {
         Assert.assertFalse(factory.getQueryResource(null).isPresent());

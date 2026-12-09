@@ -1025,7 +1025,16 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             Done on `feat/f35-1-save-queries`: `kind: query` for every query (with `plan`, `storageType`) and `kind: cursor`
             (request, state) in `fuse_system`, mapping version 2, setting `fuse.resources.durable`. Cursors are listed
             by `PersistentResourceStore`; the iterator is not rebuilt until F35.3.
-      - [ ] F35.2 Finished pages written and read back by any engine task, with F22.3's expiry *(small–medium)*
+      - [x] F35.2 Finished pages written and read back by any engine task, with F22.3's expiry *(small–medium)*
+            Done on `feat/f35-2-shared-pages`: each finished page is saved as `kind: page` (rows as JSON, sizes,
+            `expiresAt` = page time + the query's ttl; none for `_stored` queries) in `fuse_system`, mapping version 3.
+            The page driver reads a page from its cursor, else from the saved pages, so another engine task (or a
+            restarted one) serves `GET .../page/{id}` and its data; deleting a page, cursor or query deletes the saved
+            copies; `DELETE /fuse/projection?olderThan=` also deletes expired pages. Best-effort: a failed save is
+            logged and the page still returned. Tests: `PersistentResourceStoreIT` (two engines on one node, expiry),
+            `ResourceStoreFactoryTest`, `PageDriverBaseSavedPagesTest`, `ExpirePagesTest`. Not done: listing a
+            cursor's pages from another task, a put-mapping for an existing version-2 index, and the clean-up of
+            expired query and cursor documents.
       - [ ] F35.3 A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over *(medium)*
       - [ ] F35.4 The AWS blueprint without sticky sessions; AWS guide and docs *(small)*

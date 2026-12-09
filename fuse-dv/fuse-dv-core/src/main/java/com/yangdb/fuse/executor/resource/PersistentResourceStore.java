@@ -35,6 +35,10 @@ import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.QueryMetadata;
+import com.yangdb.fuse.model.results.AssignmentsQueryResult;
+import com.yangdb.fuse.model.results.Entity;
+import com.yangdb.fuse.model.results.QueryResultBase;
+import com.yangdb.fuse.model.results.Relationship;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import org.opensearch.action.admin.indices.create.CreateIndexRequest;
@@ -58,6 +62,7 @@ import static com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.Storage
 import static org.opensearch.common.xcontent.XContentFactory.jsonBuilder;
 import static org.opensearch.index.query.QueryBuilders.boolQuery;
 import static org.opensearch.index.query.QueryBuilders.matchAllQuery;
+import static org.opensearch.index.query.QueryBuilders.rangeQuery;
 import static org.opensearch.index.query.QueryBuilders.termQuery;
 
 public class PersistentResourceStore implements ResourceStore {
@@ -80,6 +85,14 @@ public class PersistentResourceStore implements ResourceStore {
     public static final String CURSOR_ID = "cursorId";
     public static final String STATE = "state";
     public static final String CURSOR_OPEN = "open";
+    public static final String PAGE_ID = "pageId";
+    public static final String REQUESTED_SIZE = "requestedSize";
+    public static final String ACTUAL_SIZE = "actualSize";
+    public static final String EXECUTION_TIME = "executionTime";
+    /** a saved page's rows, as JSON (F35.2), and their class */
+    public static final String DATA = "data";
+    public static final String DATA_TYPE = "dataType";
+    static final int DELETE_BATCH = 1000;
     /**
      * the former mapping type of the stored queries; OpenSearch 2.x has no types, the documents carry
      * {@link SystemResourceKind#FIELD} = {@link SystemResourceKind#QUERY} instead
@@ -229,7 +242,45 @@ public class PersistentResourceStore implements ResourceStore {
         if (!isQueryResource(client.prepareGet(SYSTEM, queryId).get()))
             return false;
         final DeleteResponse response = client.prepareDelete(SYSTEM, queryId).get();
+        deletePages(termQuery(QUERY_ID, queryId));
         return response.status() == RestStatus.OK;
+    }
+
+    /**
+     * delete the saved pages that match (F35.2): a search for their ids, then a bulk delete, in rounds of
+     * {@link #DELETE_BATCH}. Not delete-by-query: that needs OpenSearch's reindex module, which an embedded node lacks.
+     *
+     * @return the number of pages deleted
+     */
+    private long deletePages(org.opensearch.index.query.QueryBuilder which) {
+        long deleted = 0;
+        try {
+            //pages written in the last second are found too
+            client.admin().indices().prepareRefresh(SYSTEM).get();
+            while (true) {
+                final SearchResponse response = client.prepareSearch(SYSTEM)
+                        .setQuery(boolQuery()
+                                .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.PAGE))
+                                .filter(which))
+                        .setFetchSource(false)
+                        .setSize(DELETE_BATCH).get();
+                final org.opensearch.search.SearchHit[] hits = response.getHits().getHits();
+                if (hits.length == 0) return deleted;
+                final org.opensearch.action.bulk.BulkRequestBuilder bulk = client.prepareBulk()
+                        .setRefreshPolicy(org.opensearch.action.support.WriteRequest.RefreshPolicy.IMMEDIATE);
+                for (org.opensearch.search.SearchHit hit : hits)
+                    bulk.add(client.prepareDelete(SYSTEM, hit.getId()));
+                final org.opensearch.action.bulk.BulkResponse result = bulk.get();
+                long round = 0;
+                for (org.opensearch.action.bulk.BulkItemResponse item : result.getItems())
+                    if (!item.isFailed()) round++;
+                deleted += round;
+                //nothing deleted this round: stop rather than loop on the same documents
+                if (round == 0 || hits.length < DELETE_BATCH) return deleted;
+            }
+        } catch (IndexNotFoundException e) {
+            return deleted;
+        }
     }
 
     /**
@@ -351,34 +402,139 @@ public class PersistentResourceStore implements ResourceStore {
     public boolean deleteCursorResource(String queryId, String cursorId) {
         try {
             if (!getCursorDefinition(queryId, cursorId).isPresent()) return false;
-            return client.prepareDelete(SYSTEM, cursorDocId(queryId, cursorId)).get().status() == RestStatus.OK;
+            final boolean deleted = client.prepareDelete(SYSTEM, cursorDocId(queryId, cursorId)).get().status() == RestStatus.OK;
+            deletePages(boolQuery().filter(termQuery(QUERY_ID, queryId)).filter(termQuery(CURSOR_ID, cursorId)));
+            return deleted;
         } catch (IndexNotFoundException e) {
             return false;
         }
     }
 
-    /**
-     * ----------NOT-IMPLEMENTED (F35.2: pages)-----NOT-IMPLEMENTED------------------------------------------------
-     **/
     @Override
     public Optional<CursorResource> getCursorResource(String queryId, String cursorId) {
         //a saved cursor has no iterator to resume yet (F35.3): see getCursorDefinition
         return Optional.empty();
     }
 
-    @Override
-    public Optional<PageResource> getPageResource(String queryId, String cursorId, String pageId) {
-        return Optional.empty();
+    private static String pageDocId(String queryId, String cursorId, String pageId) {
+        return queryId + "/" + cursorId + "/" + pageId;
     }
 
+    /**
+     * when a page of this query may be deleted: its creation time plus the query's ttl; never for a stored query or
+     * a ttl of 0 or less (the in-memory store keeps those until they're deleted too)
+     */
+    static Long pageExpiresAt(QueryMetadata query, long pageCreated) {
+        if (query == null || query.getStorageType() == _stored || query.getTtl() <= 0) return null;
+        return pageCreated + query.getTtl();
+    }
+
+    /**
+     * a finished page saved by any engine (F35.2); empty when none, when it has expired, or when the document is of
+     * another kind
+     */
+    @Override
+    public Optional<PageResource> getPageResource(String queryId, String cursorId, String pageId) {
+        try {
+            final GetResponse response = client.prepareGet(SYSTEM, pageDocId(queryId, cursorId, pageId)).get();
+            if (!response.isExists() || !SystemResourceKind.isExactly(response.getSource(), SystemResourceKind.PAGE))
+                return Optional.empty();
+            final Map<String, Object> source = response.getSource();
+            final Object expiresAt = source.get(SystemResourceKind.EXPIRES_AT);
+            if (expiresAt != null && Long.parseLong(expiresAt.toString()) < System.currentTimeMillis())
+                return Optional.empty();
+            return Optional.of(buildPageResource(source));
+        } catch (IndexNotFoundException e) {
+            return Optional.empty();
+        } catch (IOException | ClassNotFoundException e) {
+            LOGGER.warn("page {}/{}/{} not read back: {}", queryId, cursorId, pageId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    private PageResource<Object> buildPageResource(Map<String, Object> source) throws IOException, ClassNotFoundException {
+        Object data = null;
+        if (source.get(DATA) != null && source.get(DATA_TYPE) != null) {
+            final Class<?> type = Class.forName(source.get(DATA_TYPE).toString());
+            //only result types are read back: the class name comes from the index
+            if (!QueryResultBase.class.isAssignableFrom(type))
+                throw new IOException("not a result type: " + type.getName());
+            //the rows' entities and relationships are generic parameters: read them as the engine's own types
+            data = type.getTypeParameters().length == 2 && AssignmentsQueryResult.class.isAssignableFrom(type) ?
+                    mapper.readValue(source.get(DATA).toString(),
+                            mapper.getTypeFactory().constructParametricType(type, Entity.class, Relationship.class)) :
+                    mapper.readValue(source.get(DATA).toString(), type);
+        }
+        return new PageResource<>(source.get(PAGE_ID).toString(), data,
+                ((Number) source.get(REQUESTED_SIZE)).intValue(), ((Number) source.get(EXECUTION_TIME)).longValue())
+                .withActualSize(((Number) source.get(ACTUAL_SIZE)).intValue())
+                .available();
+    }
+
+    /**
+     * a page is saved with its query's ttl; without the query it can't be given one, so it is saved only if the query
+     * document is found here
+     */
     @Override
     public boolean addPageResource(String queryId, String cursorId, PageResource pageResource) {
-        return false;
+        final Optional<QueryResource> query = getQueryResource(queryId);
+        return query.isPresent() && addPageResource(queryId, cursorId, pageResource, query.get().getQueryMetadata());
+    }
+
+    /**
+     * save a finished page (F35.2): its rows in the REST response's JSON, keyed by query, cursor and page id
+     */
+    @Override
+    public boolean addPageResource(String queryId, String cursorId, PageResource pageResource, QueryMetadata query) {
+        try {
+            final long created = pageResource.getTimeCreated().getTime();
+            final Object data = pageResource.getData();
+            IndexResponse response = client.prepareIndex(SYSTEM)
+                    .setId(pageDocId(queryId, cursorId, pageResource.getPageId()))
+                    .setSource(jsonBuilder()
+                            .startObject()
+                            .field(SystemResourceKind.FIELD, SystemResourceKind.PAGE)
+                            .field(QUERY_ID, queryId)
+                            .field(CURSOR_ID, cursorId)
+                            .field(PAGE_ID, pageResource.getPageId())
+                            .field(CREATION_TIME, created)
+                            .field(SystemResourceKind.EXPIRES_AT, pageExpiresAt(query, created))
+                            .field(REQUESTED_SIZE, pageResource.getRequestedSize())
+                            .field(ACTUAL_SIZE, pageResource.getActualSize())
+                            .field(EXECUTION_TIME, pageResource.getExecutionTime())
+                            .field(DATA_TYPE, data == null ? null : data.getClass().getName())
+                            .field(DATA, data == null ? null : mapper.writeValueAsString(data))
+                            .endObject())
+                    .execute().actionGet();
+            return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
+        } catch (IndexNotFoundException e) {
+            createSystemIndex();
+            return addPageResource(queryId, cursorId, pageResource, query);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @Override
     public boolean deletePageResource(String queryId, String cursorId, String pageId) {
-        return false;
+        try {
+            final String id = pageDocId(queryId, cursorId, pageId);
+            final GetResponse response = client.prepareGet(SYSTEM, id).get();
+            if (!response.isExists() || !SystemResourceKind.isExactly(response.getSource(), SystemResourceKind.PAGE))
+                return false;
+            return client.prepareDelete(SYSTEM, id).get().status() == RestStatus.OK;
+        } catch (IndexNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * delete every saved page whose expiry time has passed (F35.2); called by F22.3's clean-up
+     * ({@code DELETE /fuse/projection?olderThan=}). Pages of stored queries have no expiry time and stay.
+     */
+    @Override
+    public long deleteExpiredPages(long now) {
+        return deletePages(rangeQuery(SystemResourceKind.EXPIRES_AT).lt(now));
     }
 
     @Override

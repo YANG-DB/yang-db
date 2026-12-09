@@ -25,6 +25,7 @@ package com.yangdb.fuse.dispatcher.resource.store;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 
 import java.util.Collection;
@@ -49,6 +50,23 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
 
     boolean addPageResource(String queryId, String cursorId, PageResource pageResource);
     boolean deletePageResource(String queryId, String cursorId, String pageId);
+
+    /**
+     * add a finished page, knowing its query (F35.2: a saved page expires with the query's ttl); stores that keep
+     * pages with their cursor ignore the query
+     */
+    default boolean addPageResource(String queryId, String cursorId, PageResource pageResource, QueryMetadata query) {
+        return addPageResource(queryId, cursorId, pageResource);
+    }
+
+    /**
+     * delete the saved pages whose expiry time is before {@code now} (F35.2, with F22.3's clean-up)
+     *
+     * @return the number of pages deleted
+     */
+    default long deleteExpiredPages(long now) {
+        return 0;
+    }
 
     /** number of open cursors across all stored queries (F15 gauge) */
     default long cursorCount() {
