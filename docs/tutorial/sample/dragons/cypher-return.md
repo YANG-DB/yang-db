@@ -187,8 +187,8 @@ number of walks it can explore grows with the node degree to the power k. That i
 The repo has no measured per-length numbers yet; the benchmark harness and `?profile=true` (F3) are where they will
 come from.
 
-When a query is refused, the message is right but the HTTP status is not yet: the translator's refusals come back from
-`/run` as **500**, not 400 (KNOWN_ISSUES Q39, planned fix). Read the `message`, not the status.
+When a query is refused, `/run` answers **HTTP 400** with the message (from 0.16.0; 0.15.0 answered 500, KNOWN_ISSUES
+Q39). Other errors stay 500.
 
 ```cypher
 MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person)) WHERE a.name = 'Braden Heaney' AND b.name = 'Evert Weber' RETURN *

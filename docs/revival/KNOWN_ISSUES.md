@@ -250,11 +250,22 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 **Done (7.11a):** refused with "Unsupported Cypher clause" naming the clause; `UNION` too. Unit
 `CypherReturnTranslatorTest`, e2e refusals of a second `MATCH` and `WITH`.
 
-### Q39 — A Cypher the translator refuses comes back from `/run` as HTTP 500, not 400 · **open**
+### Q39 — A Cypher the translator refuses comes back from `/run` as HTTP 500, not 400 · **fixed** (for 0.16.0)
 - **Found by** A3 (F2.1, PR #307, 2026-12-07). The F2.1 refusals (for example "Variable-length relationships are
   supported only inside shortestPath()") have the right message but arrive as HTTP 500: the route maps a translator
   `FuseError` to 500. Not specific to F2.1; every translator refusal does this. The F2.1 note asks for 400.
 - **Plan:** map translator refusals to 400 in the route (lane C), with a test per refusal class.
+- **Fix:** the translator's refusals (`Unsupported Cypher clause / pattern / syntax / condition / RETURN`, `Invalid Cypher
+  query`, the F2.1 `shortestPath()` refusals) carry a `FuseError.Refusal`, a `FuseError` subclass that serializes the same.
+  `RegistrarsUtils.with` (`/run`, all languages) answers a `Refusal` with 400 and any other `FuseError` with 500, and
+  `StandardQueryController.create` (POST `/cypher`, `/:lang`) answers 400 for a refusal, 500 otherwise. The message is
+  unchanged. **Client-visible:** the status of a refused query changes from 500 to 400; a client that tested for 500 to
+  detect a refusal must now accept 400. `with` also returns after sending an error (it used to go on and send twice).
+  Pinned by `RegistrarsUtilsContentNegotiationTest`, `StandardQueryControllerRefusalStatusTest`, the translator tests
+  (every refusal is a `Refusal`), `QueryDriverBaseShortestPathTest` (count and projection refusals are `Refusal`, a rung
+  that fails validation stays a plain error) and e2e `doc_queries.py` (every refused case is HTTP 4xx).
+  **Not changed:** the V1 `/run` route (`runV1`) never sent an error status (a `FuseError` there answers 201); a
+  parser error on invalid Cypher (`SyntaxException`) and other planner or validator failures stay 500.
 
 ### Q40 — The V1 `plan` route validates a query before rewriting it · **fixed** (for 0.16.0, PR #327)
 - **Found by** the Q18 fix (PR #316, 2026-12-08). `/run` and `/validate` now translate, rewrite, then validate;
@@ -403,7 +414,7 @@ condition" and a message that names the condition. `ContainsExpression` was regi
 answer, on one node and on the target of a hop, and three refused conditions.
 
 **Still open:** the refusal answers HTTP 500, like the other Cypher translation errors (Q5, Q9); a client error
-would be 400.
+would be 400. (Fixed by Q39 for the translator's refusals, for 0.16.0.)
 
 ### Q32 — A filter on a hop's target, moved onto the relationship, matched nothing · **fixed** (for 0.13.0)
 Found while fixing Q27–Q30 (2026-12-01). The Dragons index provider declares redundant fields on `Own` (the person's

@@ -22,6 +22,7 @@ import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 import com.yangdb.fuse.model.transport.cursor.CountCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.validation.ValidationResult;
 import org.junit.Before;
 import org.junit.Test;
@@ -160,6 +161,8 @@ public class QueryDriverBaseShortestPathTest {
         assertNotNull(info.getError());
         assertTrue(info.getError().getErrorDescription(),
                 info.getError().getErrorDescription().startsWith("shortestPath() length 2: stub"));
+        // a rung that fails validation is not the user's refusal to read as 400: it stays a plain error (500)
+        assertFalse(info.getError() instanceof FuseError.Refusal);
         assertEquals(0, store.getQueryResources().size());
     }
 
@@ -170,6 +173,8 @@ public class QueryDriverBaseShortestPathTest {
         assertNotNull(info.getError());
         String description = info.getError().getErrorDescription();
         assertEquals(QueryDriverBase.COUNT_WITH_SHORTEST_PATH, description);
+        // Q39: a refusal reaches the routes as a Refusal, which they answer with 400
+        assertTrue(info.getError() instanceof FuseError.Refusal);
         // the user's condition: why (it counts every path of that length), what instead (paths / csv), and later
         assertTrue(description, description.contains("every path of the shortest length"));
         assertTrue(description, description.contains("Use the paths or csv cursor instead"));
@@ -184,6 +189,7 @@ public class QueryDriverBaseShortestPathTest {
         assertNotNull(info.getError());
         assertTrue(info.getError().getErrorDescription(),
                 info.getError().getErrorDescription().endsWith("cursor is not supported with shortestPath()"));
+        assertTrue(info.getError() instanceof FuseError.Refusal);
         assertTrue(probed.isEmpty());
     }
 

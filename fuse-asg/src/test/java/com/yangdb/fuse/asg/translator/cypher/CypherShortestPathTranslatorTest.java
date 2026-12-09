@@ -55,6 +55,7 @@ public class CypherShortestPathTranslatorTest {
             translate(cypher);
             fail("expected a refusal of: " + cypher);
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             String description = e.getError().getErrorDescription();
             assertTrue(description, description.startsWith(expectedStart));
         }

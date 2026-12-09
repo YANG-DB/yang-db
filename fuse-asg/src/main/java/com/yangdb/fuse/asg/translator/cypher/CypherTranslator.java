@@ -71,7 +71,7 @@ public class CypherTranslator implements AsgTranslator<QueryInfo<String>, AsgQue
         } catch (SyntaxException e) {
             if (isNodeLabelUnion(e)) {
                 throw new FuseError.FuseErrorException("Unsupported Cypher syntax", e,
-                        new FuseError("Unsupported Cypher syntax",
+                        new FuseError.Refusal("Unsupported Cypher syntax",
                                 "Node label union such as (n:A|B) is not supported. Use WHERE n:A OR n:B, " +
                                         "or (n:A:B), which matches nodes of any of the listed labels. Parser said: " + e.getMessage()));
             }

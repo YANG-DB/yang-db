@@ -30,6 +30,7 @@ import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.execution.plan.planTree.PlanNode;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
@@ -65,10 +66,16 @@ public class StandardQueryController implements QueryController<QueryController,
     //region QueryController Implementation
     @Override
     public ContentResponse<QueryResourceInfo> create(CreateQueryRequest request) {
-        return Builder.<QueryResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR )
-                .data(driver().create(request))
+        final Optional<QueryResourceInfo> created = driver().create(request);
+        return Builder.<QueryResourceInfo>builder(CREATED, failureStatus(created))
+                .data(created)
                 .successPredicate(response -> response.getData() != null && response.getData().getError() == null)
                 .compose();
+    }
+
+    /** Q39: a query the engine refuses (a {@link FuseError.Refusal}) is the caller's error, 400; anything else is 500 */
+    static Status failureStatus(Optional<QueryResourceInfo> created) {
+        return created.isPresent() && created.get().getError() instanceof FuseError.Refusal ? BAD_REQUEST : INTERNAL_SERVER_ERROR;
     }
 
     protected QueryDriver driver() {
@@ -77,8 +84,9 @@ public class StandardQueryController implements QueryController<QueryController,
 
     @Override
     public ContentResponse<QueryResourceInfo> create(CreateJsonQueryRequest request) {
-        return Builder.<QueryResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR )
-                .data(driver().create(request))
+        final Optional<QueryResourceInfo> created = driver().create(request);
+        return Builder.<QueryResourceInfo>builder(CREATED, failureStatus(created))
+                .data(created)
                 .successPredicate(response -> response.getData() != null && response.getData().getError() == null)
                 .compose();
     }
@@ -168,8 +176,8 @@ public class StandardQueryController implements QueryController<QueryController,
     }
 
     private ContentResponse<QueryResourceInfo> createAndFetch(ContentResponse<QueryResourceInfo> queryResourceInfoResponse, CreateQueryRequestMetadata request) {
-        if (queryResourceInfoResponse.status() == INTERNAL_SERVER_ERROR) {
-            return Builder.<QueryResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
+        if (queryResourceInfoResponse.status() == INTERNAL_SERVER_ERROR || queryResourceInfoResponse.status() == BAD_REQUEST) {
+            return Builder.<QueryResourceInfo>builder(CREATED, queryResourceInfoResponse.status())
                     .data(Optional.of(queryResourceInfoResponse.getData()))
                     .successPredicate(response -> false)
                     .compose();

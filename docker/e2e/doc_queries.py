@@ -909,9 +909,10 @@ def cypher_return_page_check(fuse):
     for q, mention in refused.items():
         got = run(fuse, q)
         err = str(got.get("error") or got["errors"] or got["ents"])
-        # Q44: an undefined variable is refused with "Variable `x` not defined" (no "is not supported"); it reaches
-        # /run as HTTP 500, not 400, until Q39 is fixed, and the error text is what this check reads
-        report(mention in err and ("is not supported" in err or "has no property" in mention or "not defined" in mention), q, err[:200])
+        # Q44: an undefined variable is refused with "Variable `x` not defined" (no "is not supported"). Q39: a refusal
+        # reaches /run as HTTP 400 (a client error), never 500, with the same message
+        report(err.startswith("HTTP 4") and mention in err
+               and ("is not supported" in err or "has no property" in mention or "not defined" in mention), q, err[:200])
     got = run(fuse, top)
     ids = [e.get("eID") or e.get("id") for a in (_page_data(got) or {}).get("assignments") or [] for e in a.get("entities", [])]
     all_g = run(fuse, guild + "RETURN g")["ents"].get("Guild", 0)   # this data has only a few guilds that mention the word
@@ -1845,12 +1846,13 @@ def shortest_path_check(fuse, os_url):
          "is not supported with shortestPath()")]:
         r = run(fuse, q)
         msg = r.get("error") or " ".join(r.get("errors") or [])
-        check(f"refused: {label}", want in msg, f"{q}\n        got: {msg[:200] or 'no error'}")
+        # Q39: a refusal is HTTP 400, not 500
+        check(f"refused: {label}", want in msg and msg.startswith("HTTP 4"), f"{q}\n        got: {msg[:200] or 'no error'}")
     # the count cursor would count every path of the shortest length; the error says so and what to use instead
     q = "MATCH p = shortestPath((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN p"
     r = run(fuse, q, "count")
     msg = r.get("error") or " ".join(r.get("errors") or [])
-    check("refused: count cursor", "every path of the shortest length" in msg and "paths or csv" in msg,
+    check("refused: count cursor", msg.startswith("HTTP 4") and "every path of the shortest length" in msg and "paths or csv" in msg,
           f"{q} (cursorType=count)\n        got: {msg[:300] or 'no error'}")
     return failed
 

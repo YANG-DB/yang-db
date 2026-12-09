@@ -48,6 +48,7 @@ public class CypherRelationshipTypeUnionTranslatorTest {
             translate("MATCH (a:Dragon)-[c:fire|freezes]-(b:Dragon) RETURN *");
             fail("expected an unsupported-syntax error");
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             assertEquals("Unsupported Cypher syntax", e.getError().getErrorCode());
             String description = e.getError().getErrorDescription();
             assertTrue(description, description.contains("[c:fire|freezes]"));
@@ -61,6 +62,7 @@ public class CypherRelationshipTypeUnionTranslatorTest {
             translate("MATCH (a:Dragon)-[:fire|freezes]-(b:Dragon) RETURN *");
             fail("expected an unsupported-syntax error");
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             assertEquals("Unsupported Cypher syntax", e.getError().getErrorCode());
             assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().contains("[:fire|freezes]"));
         }

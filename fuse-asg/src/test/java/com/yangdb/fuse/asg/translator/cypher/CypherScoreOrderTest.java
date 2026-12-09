@@ -55,6 +55,7 @@ public class CypherScoreOrderTest {
             translate(cypher);
             fail("expected a refusal for " + cypher);
         } catch (FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue("Q39: a refusal is a Refusal (HTTP 400)", e.getError() instanceof FuseError.Refusal);
             String description = e.getError().getErrorDescription();
             for (String m : mentions) {
                 assertTrue(description, description.contains(m));
