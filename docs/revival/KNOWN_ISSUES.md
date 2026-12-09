@@ -256,7 +256,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError` to 500. Not specific to F2.1; every translator refusal does this. The F2.1 note asks for 400.
 - **Plan:** map translator refusals to 400 in the route (lane C), with a test per refusal class.
 
-### Q40 — The V1 `plan` route validates a query before rewriting it · **fixed** (for 0.16.0, PR #PRNUM)
+### Q40 — The V1 `plan` route validates a query before rewriting it · **fixed** (for 0.16.0, PR #327)
 - **Found by** the Q18 fix (PR #316, 2026-12-08). `/run` and `/validate` now translate, rewrite, then validate;
   `QueryDriverBase.plan(Query)` still validates first, so a query that only becomes valid after the rewrite (an untyped
   relationship, Q19) can be refused by `plan` while `/run` accepts it.

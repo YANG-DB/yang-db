@@ -487,7 +487,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] After the release: main is `0.16.0-SNAPSHOT`; the site, the compatibility page, PROJECT.md and the AWS guide
       point at 0.15.0; the release timeline lists 0.15.0 as latest; the release notes are on main.
 - [x] 0.15.0 shipped without PR #318 and #319 (they only touch `docs/benchmark` and the Q40 issue entry, and were
-      merged to main after the branch was cut). Q40 is fixed for 0.16.0 (PR #PRNUM).
+      merged to main after the branch was cut). Q40 is fixed for 0.16.0 (PR #327).
 
 ## Release 0.14.0 ✅ (**[v0.14.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.14.0)**, 2026-12-04)
 - [x] Branch `release/0.14.x` from main; poms at `0.14.0`; notes in [docs/releases/v0.14.0.md](../releases/v0.14.0.md);
