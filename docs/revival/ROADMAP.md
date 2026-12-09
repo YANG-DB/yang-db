@@ -1184,13 +1184,17 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - [ ] F37.6 Complexity-aware gates (starts after F37.2; JaCoCo already reports cyclomatic complexity per method,
             so no new tool). Cognitive complexity (PMD or SonarJava) only if this proves useful. Halstead and the
             Maintainability Index are not used. *(about 2 units, Sonnet)*
-            - Estimate card input: list the complexity of the methods a task will touch; a method above about 15
-              raises the unit count and moves the task to Opus.
-            - Risk-weighted diff coverage: a changed method above the same threshold needs more than the F37.2
-              baseline (for example 90%).
-            - Backfill ranking for F37.4: complexity × change frequency (from git history) × missing coverage.
-            - Complexity per release next to coverage in the dashboard trends.
-            - No hard complexity cap on old code; apply it to changed methods only, as a ratchet.
+            - [x] Estimate card input: `complexity.py touched` lists the complexity of the methods a task will touch; a
+              method above 15 raises the unit count and moves the task to Opus.
+            - [x] Risk-weighted diff coverage: in `diff_coverage.py`, a changed method above 15 needs 90% of its
+              changed lines covered (the F37.2 gate stays 80% for the rest); same report-only status as F37.2.
+            - [x] Backfill ranking for F37.4: `complexity.py rank` = complexity × commits touching the file (git
+              history) × share of the method's lines not covered.
+            - [ ] Complexity per release next to coverage in the dashboard trends (not built; belongs with F37.3).
+            - [x] No hard complexity cap on old code; the gate looks at changed methods only. Not built: a limit on
+              complexity *growth* of a changed method, which needs the base branch's report (CI only builds the PR's).
+            - Limits: JaCoCo gives a method's first line only, so a changed line is credited to the nearest method
+              above it in the file; lambdas and inner classes blur this. Cognitive complexity still not added.
 
 - [ ] F38 **Materialized graph views** *(proposal, not scheduled; needs scope, a spike and a cost card per case)*:
       derived indices built from the user's existing indices to make graph queries cheaper to run and to aggregate over.
