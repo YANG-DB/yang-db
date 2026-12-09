@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-09T05:07:37Z",
+ "generated_at": "2026-12-09T05:16:17Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -130,12 +130,12 @@
     "model_why": "design / planner / executors",
     "estimate": null,
     "actual": {
-     "cost": 5.04,
+     "cost": 5.9,
      "by_model": {
-      "claude-opus-5-5": 3.86,
-      "claude-sonnet-5-5": 1.17
+      "claude-opus-5-5": 4.62,
+      "claude-sonnet-5-5": 1.27
      },
-     "active_min": 13
+     "active_min": 15
     }
    },
    {
@@ -226,10 +226,6 @@
     {
      "id": "Q39",
      "title": "A Cypher the translator refuses comes back from /run as HTTP 500, not 400"
-    },
-    {
-     "id": "Q40",
-     "title": "The V1 plan route validates a query before rewriting it"
     },
     {
      "id": "Q41",
@@ -401,7 +397,7 @@
     "Published-image e2e: workflow published-image-e2e.yml runs the Docker e2e suite against ghcr.io/yang-db/yang.db:<tag> (run it after every release; first run on 0.15.0).",
     "Branch release/0.15.x from main at 35b84fba5; poms at 0.15.0; notes in docs/releases/v0.15.0.md; the Release workflow attaches the distribution and publishes ghcr.io/yang-db/yang.db:0.15.0 and latest. OpenSearch 3.10.1, Java 21, a drop-in upgrade from 0.14 (the fuse_system mapping goes to version 2; a locked-down role needs the updated fgac-role.json). Headline: F2.1 shortestPath(), F3.1 ?profile\u2026",
     "After the release: main is 0.16.0-SNAPSHOT; the site, the compatibility page, PROJECT.md and the AWS guide point at 0.15.0; the release timeline lists 0.15.0 as latest; the release notes are on main.",
-    "0.15.0 shipped without PR #318 and #319 (they only touch docs/benchmark and the Q40 issue entry, and were merged to main after the branch was cut). Q40 is on main and open."
+    "0.15.0 shipped without PR #318 and #319 (they only touch docs/benchmark and the Q40 issue entry, and were merged to main after the branch was cut). Q40 is fixed for 0.16.0 (PR #327)."
    ],
    "window": {
     "cost": 74.26,
@@ -3010,7 +3006,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 1837.5,
+    "age_min": 1846.2,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3030,7 +3026,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 2036.9,
+    "age_min": 2045.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3050,7 +3046,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 2038.3,
+    "age_min": 2047.0,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3070,7 +3066,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 2097.3,
+    "age_min": 2106.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3090,7 +3086,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 2102.6,
+    "age_min": 2111.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3110,7 +3106,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 2103.1,
+    "age_min": 2111.8,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3130,7 +3126,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 2176.5,
+    "age_min": 2185.1,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3150,7 +3146,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 2199.1,
+    "age_min": 2207.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3170,7 +3166,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 3023.0,
+    "age_min": 3031.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3190,7 +3186,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 3034.4,
+    "age_min": 3043.0,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3210,7 +3206,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 3329.7,
+    "age_min": 3338.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3230,7 +3226,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 3345.0,
+    "age_min": 3353.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3250,7 +3246,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 3351.3,
+    "age_min": 3360.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -3261,12 +3257,38 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 11.73,
-    "active_min": 455,
+    "cost": 12.12,
+    "active_min": 463,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-09T05:07:31Z",
+    "last": "2026-12-09T05:16:16Z",
+    "last_write_min": 0.0,
+    "branch": "HEAD",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1f51d69972a238d9",
+    "kind": "subagent",
+    "task": "S6: F1a API authentication",
+    "model": "claude-opus-5-5",
+    "cost": 0.95,
+    "active_min": 2,
+    "first": "2026-12-09T05:13:48Z",
+    "last": "2026-12-09T05:16:12Z",
     "last_write_min": 0.1,
-    "branch": "feat/f35-2-shared-pages",
+    "branch": "HEAD",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac683dcf114cb05e9",
+    "kind": "subagent",
+    "task": "A: Q44, Q40, Q20 correctness fixes",
+    "model": "claude-opus-5-5",
+    "cost": 5.91,
+    "active_min": 23,
+    "first": "2026-12-09T02:17:02Z",
+    "last": "2026-12-09T05:14:13Z",
+    "last_write_min": 2.1,
+    "branch": "HEAD",
     "writing": true
    },
    {
@@ -3278,21 +3300,8 @@
     "active_min": 32,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-09T04:03:07Z",
-    "last_write_min": 64.5,
+    "last_write_min": 73.2,
     "branch": "feat/f35-2-shared-pages",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac683dcf114cb05e9",
-    "kind": "subagent",
-    "task": "A: Q44, Q40, Q20 correctness fixes",
-    "model": "claude-opus-5-5",
-    "cost": 3.46,
-    "active_min": 18,
-    "first": "2026-12-09T02:17:02Z",
-    "last": "2026-12-09T02:35:01Z",
-    "last_write_min": 152.6,
-    "branch": "HEAD",
     "writing": false
    },
    {
@@ -3304,7 +3313,7 @@
     "active_min": 12,
     "first": "2026-12-09T02:17:02Z",
     "last": "2026-12-09T02:29:13Z",
-    "last_write_min": 158.4,
+    "last_write_min": 167.1,
     "branch": "HEAD",
     "writing": false
    },
@@ -3317,7 +3326,7 @@
     "active_min": 42,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-08T20:25:47Z",
-    "last_write_min": 521.8,
+    "last_write_min": 530.5,
     "branch": "HEAD",
     "writing": false
    },
@@ -3330,7 +3339,7 @@
     "active_min": 10,
     "first": "2026-12-08T19:43:50Z",
     "last": "2026-12-08T19:54:15Z",
-    "last_write_min": 553.4,
+    "last_write_min": 562.0,
     "branch": "HEAD",
     "writing": false
    },
@@ -3343,7 +3352,7 @@
     "active_min": 3,
     "first": "2026-12-08T19:01:10Z",
     "last": "2026-12-08T19:41:49Z",
-    "last_write_min": 565.8,
+    "last_write_min": 574.5,
     "branch": "main",
     "writing": false
    },
@@ -3356,7 +3365,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:13:08Z",
-    "last_write_min": 594.5,
+    "last_write_min": 603.1,
     "branch": "main",
     "writing": false
    },
@@ -3369,7 +3378,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:13:10Z",
-    "last_write_min": 594.5,
+    "last_write_min": 603.1,
     "branch": "main",
     "writing": false
    },
@@ -3382,7 +3391,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:12:50Z",
-    "last_write_min": 594.8,
+    "last_write_min": 603.4,
     "branch": "main",
     "writing": false
    },
@@ -3395,7 +3404,7 @@
     "active_min": 1,
     "first": "2026-12-08T19:12:04Z",
     "last": "2026-12-08T19:12:51Z",
-    "last_write_min": 594.8,
+    "last_write_min": 603.4,
     "branch": "main",
     "writing": false
    },
@@ -3408,7 +3417,7 @@
     "active_min": 44,
     "first": "2026-12-08T14:45:56Z",
     "last": "2026-12-08T17:50:34Z",
-    "last_write_min": 677.1,
+    "last_write_min": 685.7,
     "branch": "main",
     "writing": false
    },
@@ -3421,7 +3430,7 @@
     "active_min": 2,
     "first": "2026-12-08T17:45:27Z",
     "last": "2026-12-08T17:47:53Z",
-    "last_write_min": 679.7,
+    "last_write_min": 688.4,
     "branch": "main",
     "writing": false
    },
@@ -3434,7 +3443,7 @@
     "active_min": 10,
     "first": "2026-12-08T16:53:04Z",
     "last": "2026-12-08T17:03:18Z",
-    "last_write_min": 724.3,
+    "last_write_min": 733.0,
     "branch": "main",
     "writing": false
    },
@@ -3447,7 +3456,7 @@
     "active_min": 23,
     "first": "2026-12-08T14:45:56Z",
     "last": "2026-12-08T16:38:10Z",
-    "last_write_min": 749.5,
+    "last_write_min": 758.1,
     "branch": "perf/q21-small-query-latency",
     "writing": false
    },
@@ -3460,7 +3469,7 @@
     "active_min": 3,
     "first": "2026-12-08T07:11:46Z",
     "last": "2026-12-08T07:30:43Z",
-    "last_write_min": 1296.9,
+    "last_write_min": 1305.6,
     "branch": "fix/q18-v1-validate",
     "writing": false
    },
@@ -3473,7 +3482,7 @@
     "active_min": 11,
     "first": "2026-12-08T07:11:46Z",
     "last": "2026-12-08T07:22:21Z",
-    "last_write_min": 1305.3,
+    "last_write_min": 1313.9,
     "branch": "fix/q18-v1-validate",
     "writing": false
    },
@@ -3486,7 +3495,7 @@
     "active_min": 29,
     "first": "2026-12-08T04:04:10Z",
     "last": "2026-12-08T06:03:22Z",
-    "last_write_min": 1384.3,
+    "last_write_min": 1392.9,
     "branch": "docs/f36-3-compat-page",
     "writing": false
    }
@@ -3548,7 +3557,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-09T05:07:37Z",
+ "snapshot_at": "2026-12-09T05:16:17Z",
  "merged_prs": [
   1,
   89,
@@ -3713,6 +3722,7 @@
   323,
   324,
   325,
+  327,
   329
  ]
 }
