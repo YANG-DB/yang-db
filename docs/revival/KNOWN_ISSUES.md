@@ -520,7 +520,7 @@ Apple M3). p50 ms:
 Raw results: `docs/benchmark-results/q21-{amd,arm}-*.json`. The bisect ran from a throwaway branch
 (`bench/q21-bisect`, `docker/bench/q21/`); its workflow is not on `main`.
 
-### Q20 — V1: a cycle crashes instead of being reported · **fixed** (for 0.16.0, PR #PRNUM)
+### Q20 — V1: a cycle crashes instead of being reported · **fixed** (for 0.16.0, PR #328)
 A query whose `next` points back to an element on its path (`A -Know-> B -Know-> A`, by eNum) never reaches
 `AsgCycleValidatorStrategy`: `/run` answers `failed building the cursor request forwardPaths:
 java.lang.StackOverflowError`, `/validate` answers HTTP 500. The ASG builder follows `next` recursively before
