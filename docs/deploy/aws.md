@@ -33,7 +33,8 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 
 | Need | Status |
 |---|---|
-| Reach a domain that uses IAM | Through the SigV4 signing sidecar. The engine itself sends no credentials yet (no SigV4, no basic auth): roadmap F1 |
+| Reach a domain that uses IAM | Through the SigV4 signing sidecar (the blueprint's default). From **F1b** (0.16.0) the engine can sign itself: `opensearch.auth.type = sigv4`, see [Credentials towards OpenSearch](#credentials-towards-opensearch-f1b). Not yet tested against a real domain, so the sidecar stays the default |
+| Reach a domain with FGAC's internal users (basic auth) | From **F1b**: `opensearch.auth.type = basic`, the password from an environment variable |
 | Protect the engine's API | Yes, from **0.16.0** (F1a), off by default: basic auth for operators and API keys (`Authorization: ApiKey ydb_...`) for programs, roles `read` and `admin`; see step 4. TLS stays on the load balancer |
 | Map your existing indices without copying them | Yes, from **0.12.0**: the `Event`, `Field` and `Derived` mappings. With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
 | Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
@@ -123,8 +124,43 @@ How to grant that depends on the domain:
 - **FGAC off, IAM access policy.** Add the task role to the domain's access policy. IAM can't tell a read from a write
   (searches are POSTs too), so the read-only rule for your indices then rests on the role's resource paths only.
   Prefer FGAC.
-- **FGAC with the internal user database only (basic auth).** The engine can't send a user name and password yet
-  (F1). Use IAM for the engine's role, or wait for F1.
+- **FGAC with the internal user database only (basic auth).** From F1b: create an internal user for the engine, map
+  it to the role above, and set `opensearch.auth.type = basic` (see
+  [Credentials towards OpenSearch](#credentials-towards-opensearch-f1b)). Before F1b, use IAM for the engine's role.
+
+### Credentials towards OpenSearch (F1b)
+
+The engine reaches OpenSearch with one identity, its own. Set it in the engine's config (`application.conf`); the
+graph cluster, the statistics cluster and the sniffer all use the same keys:
+
+```hocon
+opensearch.auth.type = none          # none (default: no credentials) | basic | sigv4
+# basic: FGAC's internal user database, or a self-managed cluster with the security plugin
+opensearch.auth.username = "yangdb"
+opensearch.auth.password = ${?OPENSEARCH_PASSWORD}
+# sigv4: IAM. Credentials come from the AWS SDK's default chain (the ECS task role, environment, profile), never config
+opensearch.auth.region = ${?AWS_REGION}
+opensearch.auth.service = es         # es (OpenSearch Service) or aoss (OpenSearch Serverless)
+```
+
+- **Secrets:** the password comes from an environment variable. On ECS, put it in AWS Secrets Manager and pass it with
+  the task definition's `Secrets` (`OPENSEARCH_PASSWORD`), never in the image or as a `-D` property (the start script
+  echoes its command line). A host written as `https://user:password@host` is refused at start-up.
+- **Hosts:** use `https://` hosts with `basic`; over plain `http` the engine logs a warning, since the password would
+  cross the network readable. With `sigv4`, point `opensearch.hosts` at the domain's endpoint
+  (`https://vpc-...es.amazonaws.com:443`) instead of the sidecar's `http://localhost:8080`, and drop the sidecar.
+- **What's signed:** every request, body included (searches, bulk loads, gzip when compression is on), with
+  `x-amz-content-sha256` set, which OpenSearch Serverless requires.
+- **Logs:** the start-up line names the type, the user or the region, never the password; the client's settings drop
+  the password; the shipped `logback.xml` keeps the REST client's `tracer` and HttpClient 5's header and wire logs at
+  INFO, since at DEBUG or TRACE they would print the credentials. `GET /fuse/internal/config` is `admin` only and
+  hides `opensearch.auth.password` (F1a's redaction).
+- **Not tested:** in-engine SigV4 has been checked against the AWS SDK's own signer on a local stub server only, not
+  against a real domain. The blueprint keeps the sidecar until the smoke test passes.
+- **Private CA:** the engine uses the JVM's trust store (fine for Amazon OpenSearch Service). For a self-managed
+  cluster with its own CA, pass `-Djavax.net.ssl.trustStore=...` in `JAVA_OPTS`; an `opensearch.ssl.truststore.*` key
+  is planned, not built.
+- **IAM role:** with `sigv4` the task role signs, so the role grants of step 1 apply unchanged.
 
 ## Step 2. Describe your data
 

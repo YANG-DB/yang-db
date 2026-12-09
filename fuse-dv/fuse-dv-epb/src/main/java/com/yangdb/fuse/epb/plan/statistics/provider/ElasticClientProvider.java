@@ -40,7 +40,9 @@ public class ElasticClientProvider {
 
     //region Public Methods
     public Client getStatClient() {
-        Settings settings = Settings.builder().put("cluster.name", config.getStatClusterName()).build();
+        Settings settings = Settings.builder().put("cluster.name", config.getStatClusterName())
+                .putProperties(config.getStatAuth(), java.util.function.Function.identity()) // F1b: opensearch.auth.*
+                .build();
         return ClientFactory.remote(config.getStatNodesHosts(), config.getStatHttpPort(), settings);
     }
     //endregion

@@ -68,4 +68,19 @@ public class ClientProviderTest {
             assertTrue(data.admin().indices().prepareDelete(index).get().isAcknowledged());
         }
     }
+
+    @Test
+    public void testAuthKeysReachTheClientAndThePasswordKeepsItsCommas() {
+        Configuration configuration = config(9201, null);
+        configuration.setProperty("opensearch.auth.type", "basic");
+        configuration.setProperty("opensearch.auth.username", "yangdb");
+        configuration.setProperty("opensearch.auth.password", "a,b,c");
+        java.util.Map<String, String> auth = ClientProvider.auth(configuration);
+        assertEquals("a,b,c", auth.get("opensearch.auth.password"));
+        try (Client client = ClientProvider.getClient("c", 9201, new String[]{"localhost"}, auth)) {
+            assertEquals("basic", client.settings().get("opensearch.auth.type"));
+            assertEquals(null, client.settings().get("opensearch.auth.password"));
+        }
+        assertTrue(ClientProvider.auth(config(9201, null)).isEmpty());
+    }
 }
