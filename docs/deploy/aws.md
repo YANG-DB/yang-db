@@ -75,7 +75,7 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
   the query's chosen plan is saved with it), for every query, not only `_stored` ones, and the index mapping is
-  versioned (`_meta.fuse_system_mapping_version`, now 2). They are written when a query or cursor is created, so the
+  versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 3 since 0.16). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
   saving them; expired non-`_stored` query documents are not served but are not removed yet;
 - since 0.16 (F35.2) `fuse_system` also holds each finished result page (`kind: page`, its rows as returned, mapping
