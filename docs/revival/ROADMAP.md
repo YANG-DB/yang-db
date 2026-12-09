@@ -464,8 +464,8 @@ the same plan. Main is `0.16.0-SNAPSHOT`.
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1–F35.4 (queries, cursors and pages that survive a restart; engine tasks without sticky sessions) |
-| **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
+| **0.16.0** | Production readiness | F1 (API authentication; SigV4 and basic auth to OpenSearch), the AWS blueprint smoke test, F15 (metrics endpoint), F10 (large loads in pieces), F35.1–F35.4 (queries, cursors and pages that survive a restart; the sweep of expired ones; sticky sessions stay until F35.3b, moved to 0.17.0 on 2026-12-09) |
+| **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
 | **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
@@ -1086,13 +1086,23 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             - Tests: `PersistentResourceStoreIT` (restart: new stores over the same node; lease; delete; expiry;
               a cursor saved before F35.3a), `CursorDriverBaseTest`, `PageDriverBaseSavedPagesTest`,
               `ResourceStoreFactoryTest`, `StandardPageControllerInterruptedTest`.
-            - Not done: a new cursor on a restored query (Q46); documents written before F35.3a have no `expiresAt`
-              and are never cleaned up.
-      - [ ] F35.3b A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
+            - Not done: a new cursor on a restored query (refused with 409 in F35.4, Q46; replay is F35.3b);
+              documents written before F35.3a have no `expiresAt` (handled in F35.4).
+      - [ ] F35.3b *(moved to 0.17.0, decided 2026-12-09)* A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.
-      - [ ] F35.4 The AWS blueprint without sticky sessions; AWS guide and docs *(small)*
+      - [x] F35.4 Expired queries, cursors and pages are deleted by a background sweep *(small)*. Done on
+            `feat/f35-4-expiry-cleanup`: each engine task runs a sweep every `fuse.resources.sweepMinutes` (default
+            60, 0 = off) that deletes the `fuse_system` documents past `expiresAt` (the same search and bulk delete as
+            `?olderThan=`; delete-by-query needs a module an embedded node lacks); several tasks may sweep at once. A
+            query document written before F35.3a expires at creation time plus its ttl; `_stored` queries never; a
+            cursor written before F35.3a is left (no ttl stored). Q46 and Q47 fixed on the same branch (below).
+            Tests: `PersistentResourceStoreIT` (legacy queries, stored never deleted, three engines at once; CI only,
+            the embedded node does not start locally), `PersistentResourceStoreSweepTest`, `CursorDriverBaseTest`,
+            `StandardCursorControllerStatusTest`.
+      - [ ] F35.4b The AWS blueprint without sticky sessions; AWS guide and docs *(small; needs F35.3b first: until a
+            cursor continues on another task, a load balancer must keep a client on its task)*
       - [ ] F35.5 Checkpoints per hop, with F31's stage indices *(with F31)*
 
 - [ ] F36 **Cypher coverage and compatibility table**: no such table exists today (checked 2026-12-04); support is

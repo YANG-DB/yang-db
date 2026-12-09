@@ -23,10 +23,14 @@ package com.yangdb.fuse.services.controllers;
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.driver.CursorDriver;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.ContentResponse.Builder;
+import com.yangdb.fuse.model.transport.Status;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+
+import java.util.Optional;
 
 import static com.yangdb.fuse.model.transport.Status.*;
 
@@ -44,9 +48,18 @@ public class StandardCursorController implements CursorController<CursorControll
     //region CursorController Implementation
     @Override
     public ContentResponse<CursorResourceInfo> create(String queryId, CreateCursorRequest createCursorRequest) {
-        return Builder.<CursorResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
-                .data(driver().create(queryId, createCursorRequest))
+        final Optional<CursorResourceInfo> created = driver().create(queryId, createCursorRequest);
+        return Builder.<CursorResourceInfo>builder(CREATED, failureStatus(created))
+                .data(created)
+                .successPredicate(response -> response.getData() != null && response.getData().getError() == null)
                 .compose();
+    }
+
+    /** Q47: an unknown query is 404 and Q46: a query without its plan is 409; any other failure stays 500 */
+    static Status failureStatus(Optional<CursorResourceInfo> created) {
+        final FuseError error = created.isPresent() ? created.get().getError() : null;
+        return error instanceof FuseError.NotFound ? NOT_FOUND :
+                error instanceof FuseError.Conflict ? CONFLICT : INTERNAL_SERVER_ERROR;
     }
 
     @Override

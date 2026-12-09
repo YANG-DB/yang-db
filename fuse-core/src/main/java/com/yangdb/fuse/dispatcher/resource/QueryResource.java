@@ -125,6 +125,19 @@ public class QueryResource {
         this.cursorSequence.accumulateAndGet(lastCursorId, Math::max);
     }
 
+    /**
+     * Q46: a query read back from the system index has no plan (the saved plan JSON is not turned back into a plan
+     * until F35.3b), so a new cursor can't be built on it
+     */
+    public QueryResource markRestored() {
+        this.restored = true;
+        return this;
+    }
+
+    public boolean isRestored() {
+        return restored;
+    }
+
     public String getCurrentCursorId() {
         return String.valueOf(this.cursorSequence.get());
     }
@@ -156,6 +169,7 @@ public class QueryResource {
     //endregion
 
     //region Fields
+    private boolean restored;
     private Query query;
     private CreateQueryRequest request;
     private QueryMetadata queryMetadata;
