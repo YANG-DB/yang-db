@@ -295,6 +295,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Plan:** a translator test per case; each ends as a result or an "unsupported" refusal, never a Java message. Same
   class as Q39 (refusals as HTTP 500).
 
+### Q45 — The opt-in JMX in `start-fuse-service.sh` has no authentication · **open**
+- **Found by** the F1 design note (A7, 2026-12-08). When JMX is switched on in the start script, it listens without a
+  password or TLS, so anyone who can reach the port can read and change the JVM. Off by default; the F1 note flags it
+  and keeps it out of F1.
+- **Plan:** require a password file and TLS, or bind it to localhost only; say so in `docs/deploy/aws.md`.
+
 ### Q44 — Queries that should be errors are accepted: an undefined variable and `MATCH () RETURN *` · **open**
 - **Found by** the TCK run, the 2 error-expecting scenarios that were accepted: `Comparison1` [17]
   (`WHERE s.name = undefinedVariable AND s.age = 10`) and `Return7` [2] (`MATCH () RETURN *`, where `*` has no
