@@ -487,8 +487,8 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [ ] **The AWS blueprint smoke test was NOT done for 0.16.0** and is in the 0.17.0 plan. SigV4 and the blueprint are
       untested on a real domain; the ZSTD codec is unchecked on Amazon OpenSearch Service. The notes say so and the
       sidecar stays the default.
-- [ ] `TODO(lead)`: the coverage line (`release_coverage.py record 0.16.0 --run <id>`, then `note 0.16.0`), the release
-      date, and any issue opened since 2026-12-09, in the notes and the timeline.
+- [x] The coverage line (59.7% of lines, measured from the CI run on the release commit, `record 0.16.0`), the release date
+      (2026-12-09) and the known issues are in the notes and the timeline.
 
 ## Release 0.15.0 ✅ (**[v0.15.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.15.0)**, 2026-12-08)
 - [x] Published-image e2e: workflow `published-image-e2e.yml` runs the Docker e2e suite against `ghcr.io/yang-db/yang.db:<tag>`
