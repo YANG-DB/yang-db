@@ -479,20 +479,23 @@ var PLANNED = [
    {c:"tooling", id:"S6", t:"ICIJ Offshore Leaks", d:"An investigation graph: how two companies connect, officers across jurisdictions, fuzzy name search as a starting point.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.16.0", title:"Production readiness", line:3, closed:true,
+ {v:"0.16.0", date:"2026-12-09", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+  /* TODO(lead): set the release date */
+  title:"Production readiness",
+  img:"ghcr.io/yang-db/yang.db:0.16.0",
   f:[
-   {c:"platform", id:"F1", t:"Authentication, SigV4 and basic auth to OpenSearch", d:"Until then, use a signing proxy on Amazon OpenSearch Service.",
-    l:[["AWS guide", G+"docs/deploy/aws.md"]]},
-   {c:"platform", id:"AWS", t:"The AWS blueprint tested on a real domain", d:"On OpenSearch 3.x and 2.19, with the resulting permission list in the guide.",
-    l:[["AWS guide", G+"docs/deploy/aws.md"]]},
-   {c:"platform", id:"F15", t:"A metrics endpoint", d:"Query latency, OpenSearch calls and open cursors, for Prometheus.",
-    l:[["Roadmap", RP]]},
-   {c:"data", id:"F10", t:"Large loads in pieces", d:"Big CSV files sent in chunks with backpressure, not one bulk request.",
-    l:[["Roadmap", RP]]},
-   {c:"platform", id:"F35", t:"Queries and cursors that survive a restart", d:"Queries, cursors and result pages saved in OpenSearch, with a sweep that deletes expired ones: a restart loses nothing and any engine task can serve a saved page. A cursor mid-stream is not continued yet (F35.3b, in 0.17.0), so sticky sessions stay.",
-    l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]}
+   {c:"platform", id:"F1a", t:"API authentication", d:"Basic auth and API keys, roles read and admin, deny by default, off by default. The configuration answer hides secrets.",
+    l:[["Release notes", NOTES("0.16.0")+"#new-api-authentication-f1a"],["Reference", G+"docs/info/auth.md"]]},
+   {c:"platform", id:"F1b", t:"Credentials towards OpenSearch", d:"opensearch.auth.type = none, basic or sigv4. Not tested on a real AWS domain or the security plugin; the AWS smoke test was not done for this release.",
+    l:[["Release notes", NOTES("0.16.0")+"#new-credentials-towards-opensearch-f1b"],["AWS guide", G+"docs/deploy/aws.md"]]},
+   {c:"platform", id:"F35", t:"Queries, plans, cursors and pages survive a restart", d:"Saved pages, cursor states after a restart, 409 for an interrupted cursor, a sweep of expired documents. A cursor does not continue mid-stream yet (F35.3b, in 0.17.0), so sticky sessions stay.",
+    l:[["Release notes", NOTES("0.16.0")+"#new-queries-plans-cursors-and-pages-survive-a-restart-f351-to-f354"],["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
+   {c:"query", id:"Q44", t:"Cypher string values must be quoted", d:"A breaking change: a bare word used as a value is refused instead of read as text. A refused Cypher query also answers HTTP 400, not 500 (Q39). The graph cursors now return a Person 0 and a Dragon 0 as two elements, not one (Q36a), which changes answers.",
+    l:[["Release notes", NOTES("0.16.0")+"#breaking-changes-and-client-visible-changes"]]},
+   {c:"data", id:"7.15", t:"ZSTD codec, shards and replicas from config", d:"New indices only. Not checked on Amazon OpenSearch Service.",
+    l:[["AWS guide", G+"docs/deploy/aws.md#index-settings"]]}
   ]},
- {v:"0.15.0", date:"2026-12-08", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+ {v:"0.15.0", date:"2026-12-08", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
   title:"Paths",
   img:"ghcr.io/yang-db/yang.db:0.15.0",
   f:[
