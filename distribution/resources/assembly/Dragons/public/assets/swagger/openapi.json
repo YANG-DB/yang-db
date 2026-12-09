@@ -28,7 +28,8 @@
           "200": {
             "description": "API resources urls"
           }
-        }
+        },
+        "security": []
       }
     },
     "/catalog/ontology": {
@@ -305,7 +306,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/idgen": {
@@ -3582,6 +3584,286 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/auth/whoami": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "The caller's name and role (F1a)",
+        "operationId": "whoami",
+        "responses": {
+          "200": {
+            "description": "`{name, role, type, keyId}`, or `{name: anonymous, authenticated: false}` with authentication off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: no or wrong credentials (authentication on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errorCode": {
+                      "type": "string"
+                    },
+                    "errorDescription": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/keys": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "List API keys, without hashes (admin)",
+        "operationId": "listApiKeys",
+        "responses": {
+          "200": {
+            "description": "every key, revoked and expired ones included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "read",
+                          "admin"
+                        ]
+                      },
+                      "created": {
+                        "type": "integer",
+                        "description": "epoch millis"
+                      },
+                      "createdBy": {
+                        "type": "string"
+                      },
+                      "expires": {
+                        "type": "integer"
+                      },
+                      "revoked": {
+                        "type": "integer"
+                      },
+                      "lastUsed": {
+                        "type": "integer"
+                      },
+                      "active": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: no or wrong credentials (authentication on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errorCode": {
+                      "type": "string"
+                    },
+                    "errorDescription": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "needs the admin role"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Create an API key (admin); the key is shown once",
+        "operationId": "createApiKey",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "read",
+                      "admin"
+                    ],
+                    "default": "read"
+                  },
+                  "expires": {
+                    "type": "string",
+                    "description": "a date (the key works through that day, UTC) or an instant",
+                    "examples": [
+                      "2027-06-30"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "the new key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "read",
+                        "admin"
+                      ]
+                    },
+                    "created": {
+                      "type": "integer",
+                      "description": "epoch millis"
+                    },
+                    "createdBy": {
+                      "type": "string"
+                    },
+                    "expires": {
+                      "type": "integer"
+                    },
+                    "revoked": {
+                      "type": "integer"
+                    },
+                    "lastUsed": {
+                      "type": "integer"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "key": {
+                      "type": "string",
+                      "description": "ydb_<id>_<secret>, shown once"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "no name, an unknown role or an unreadable expiry"
+          },
+          "401": {
+            "description": "Unauthorized: no or wrong credentials (authentication on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errorCode": {
+                      "type": "string"
+                    },
+                    "errorDescription": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "needs the admin role"
+          }
+        }
+      }
+    },
+    "/auth/keys/{id}": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Revoke an API key (admin); the document stays, for audit",
+        "operationId": "revokeApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{id, revoked: true}`"
+          },
+          "404": {
+            "description": "no such key"
+          },
+          "401": {
+            "description": "Unauthorized: no or wrong credentials (authentication on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errorCode": {
+                      "type": "string"
+                    },
+                    "errorDescription": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "needs the admin role"
           }
         }
       }
@@ -7786,6 +8068,27 @@
           ]
         }
       }
+    },
+    "securitySchemes": {
+      "basicAuth": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "A user from fuse.auth.users (F1a). Only checked when fuse.auth.enabled = true."
+      },
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "The value `ApiKey ydb_<id>_<secret>`, from POST /fuse/auth/keys (F1a). Only checked when fuse.auth.enabled = true."
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "basicAuth": []
+    },
+    {
+      "apiKey": []
+    }
+  ]
 }

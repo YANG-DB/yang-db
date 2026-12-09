@@ -11,6 +11,14 @@ Exits non-zero if any step, row or count fails. Python 3 standard library only.
 """
 import argparse, csv, io, json, os, sys, urllib.error, urllib.parse, urllib.request
 
+# F1a: with the engine's authentication on, YANGDB_AUTH is the Authorization header every request sends
+# ("ApiKey ydb_..." or "Basic ..."). Installed as the default opener, so every script importing this module (doc_queries.py
+# too, whose direct urlopen calls use it) sends it. OpenSearch in the quickstart has its security plugin off and ignores it.
+if os.environ.get("YANGDB_AUTH"):
+    _opener = urllib.request.build_opener()
+    _opener.addheaders = [("Authorization", os.environ["YANGDB_AUTH"])]
+    urllib.request.install_opener(_opener)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 CSV_DIR = os.path.join(REPO, "docs", "tutorial", "sample", "dragons", "csv")

@@ -202,8 +202,10 @@ architecture. How the modules work together, and the path of a query through the
   steps and later pages can see writes made in between. For one snapshot per query, set `opensearch.paging.mode = pit`
   in `application.conf`, or send `"consistent": true` in a cursor request: the query then reads an OpenSearch Point in
   Time (it holds a server-side context per shard while the cursor has pages left; OpenSearch allows 300 per node).
-- **Security.** YANG-DB's REST API has **no authentication or authorization** and no multi-tenancy: run it on a
-  trusted network, or behind a gateway that adds them. It connects to OpenSearch over HTTP or HTTPS
+- **Security.** Since 0.16 the REST API can ask for credentials (`fuse.auth.enabled = true`, off by default): basic
+  auth for operators, API keys (`Authorization: ApiKey ydb_...`) for programs, roles `read` and `admin`; see
+  [API authentication](docs/info/auth.md). It serves plain HTTP, so terminate TLS in front of it; there is no
+  multi-tenancy and no per-owner access yet (F14). It connects to OpenSearch over HTTP or HTTPS
   (`https://host:port` in `opensearch.hosts`) but can't send credentials, so the cluster must accept unauthenticated
   requests from it. The quickstart disables the OpenSearch security plugin: for local use only.
 - **Scale.** Each query keeps its results in the engine's memory until it's deleted or unused for its TTL (5 minutes by default),
