@@ -1177,9 +1177,14 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             *(medium, Opus for the diff mapping)* Built, tuned on the last 5 merged Java PRs (threshold stays 80%); report-only until the lead makes it blocking.
       - [ ] F37.3 Ratchet: raise the baseline each release; show coverage per release in the release notes, the
             dashboard trends and `docs/how-we-build.html`. *(small, Sonnet)*
-      - [ ] F37.5 Style guard in CI: Spotless (or similar) with `ratchetFrom origin/main`, so only the lines a PR
+      - [x] F37.5 Style guard in CI: Spotless (or similar) with `ratchetFrom origin/main`, so only the lines a PR
             changes must follow the style and the old code is never mass-reformatted. The first rules (match
             neighbours, don't reformat unrelated lines, `.editorconfig`) are in CLAUDE.md already. *(small–medium, Sonnet)*
+            Built as `.github/scripts/style_guard.py` (blocking CI step "Style guard", stdlib Python, nothing added to the
+            Maven build) instead of Spotless: Spotless's `ratchetFrom` checks whole changed files, not changed lines,
+            and 29 Java files still have tab indents, so it would fail PRs for lines they did not touch. Rules: no tab
+            indent, LF, no brace alone on its line, final newline; trailing whitespace, indent width and line length
+            are not checked. Dry run on the last 5 merged PRs in the PR body.
       - [ ] F37.4 Backfill: use the per-module coverage report to list the least-covered code that changes most often
             (translator, planner, executors) and add tests there first, as Q-numbers or F-items. *(ongoing)*
       - [ ] F37.6 Complexity-aware gates (starts after F37.2; JaCoCo already reports cyclomatic complexity per method,
