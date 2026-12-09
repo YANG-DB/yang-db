@@ -300,11 +300,29 @@ jobs:
           echo "engine log: $lines lines"; tail -3 yangdb.log
           [ "$lines" -gt 50 ] || { echo "::error::the engine logged only $lines lines"; exit 1; }
 
+      # F1a: the same engine restarted with authentication on (docker/e2e/auth_on.conf appended to its config, the
+      # admin's password hash from the environment as in production), then the auth suite: 401/403, keys, revocation,
+      # documented queries through a key. Last, since every earlier step runs with authentication off.
+      - name: API authentication on (F1a)
+        working-directory: docker
+        env:
+          YANGDB_E2E_ADMIN_PASSWORD: e2e-admin-password
+        run: |
+          set -o pipefail
+          export YANGDB_ADMIN_PASSWORD_HASH=$(printf %s "$YANGDB_E2E_ADMIN_PASSWORD" | python3 ../tools/hash_password.py --iterations 1000)
+          docker compose -f docker-compose-os.yml up -d --no-deps --force-recreate fuse
+          docker exec -i dragons-graph sh -c 'cat >> /opt/engine/config/application.conf' < e2e/auth_on.conf
+          docker restart dragons-graph
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8888/fuse/health && break; sleep 5; done
+          python3 e2e/auth_e2e.py | tee ../auth-e2e.log
+          echo "### API authentication (F1a): $(grep -E 'ALL PASS|not passing' ../auth-e2e.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Collect logs on failure
         if: failure()
         run: |
           mkdir -p ci-logs
           cp e2e.log ci-logs/ 2>/dev/null || true
+          cp auth-e2e.log ci-logs/ 2>/dev/null || true
           docker logs dragons-graph > ci-logs/yangdb.log 2>&1 || true
           docker logs opensearch > ci-logs/opensearch.log 2>&1 || true
 

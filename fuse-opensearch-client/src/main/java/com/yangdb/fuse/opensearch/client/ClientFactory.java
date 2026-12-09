@@ -125,19 +125,22 @@ public final class ClientFactory {
         return builder;
     }
 
-    /** Parses {@code host}, {@code host:port} or {@code scheme://host:port}. */
+    /**
+     * Parses {@code host}, {@code host:port} or {@code scheme://host:port}. A host with credentials in it
+     * ({@code https://user:pass@host}) is refused: the host list is logged, and secrets come from the environment.
+     */
     public static HttpHost toHttpHost(String host, int defaultPort) {
         String value = host.trim();
+        if (value.contains("@")) {
+            throw new IllegalArgumentException("opensearch.hosts: a host must not carry credentials (user:password@); "
+                    + "the host list is logged. Use the environment for secrets: opensearch.auth.type = basic with "
+                    + "opensearch.auth.username and opensearch.auth.password");
+        }
         String scheme = "http";
         int schemeEnd = value.indexOf("://");
         if (schemeEnd >= 0) {
             scheme = value.substring(0, schemeEnd);
             value = value.substring(schemeEnd + 3);
-        }
-        if (value.contains("@")) {
-            // the host list is logged: credentials go in opensearch.auth.*, never in a host (the value isn't echoed)
-            throw new IllegalArgumentException("an OpenSearch host must not carry credentials (user:password@host); "
-                    + "use opensearch.auth.type = basic with opensearch.auth.username and opensearch.auth.password");
         }
         int colon = value.lastIndexOf(':');
         if (colon > 0 && value.indexOf(':') == colon) {

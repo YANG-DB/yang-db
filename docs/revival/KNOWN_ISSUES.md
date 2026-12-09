@@ -773,12 +773,13 @@ Fixed: a whole-file failure is returned as a load response with one failure carr
 When a whole CSV fails (e.g. Fire/Freeze before L2), the response carries a top-level `error` with empty
 success/failure lists, which reads like "0 of 0 loaded".
 
-### A14 — `GET /fuse/internal/config` shows the OpenSearch password · **open** (fixed by F1a)
-Found with F1b (2026-12-09). `StandardInternalsDriver.getConfig()` returns the whole configuration, unauthenticated.
-With `opensearch.auth.type = basic`, that includes the resolved `opensearch.auth.password`. F1a makes the route
-`admin` only and redacts `password|secret|token|key` values (F1_AUTH.md). Until then, keep `/fuse/internal/*` behind
-the load balancer rule of the AWS guide. The client side is covered: the client's settings and its start-up log line
-carry no password.
+### A14 — `GET /fuse/internal/config` showed the OpenSearch password · **fixed** (F1a, for 0.16.0)
+Found with F1b (2026-12-09). `StandardInternalsDriver.getConfig()` returns the whole configuration; with
+`opensearch.auth.type = basic` that includes the resolved `opensearch.auth.password`. Fixed by F1a: the route is
+`admin` only and its answer goes through `ConfigRedaction`, which hides every key matching
+`password|secret|passwordHash|token|key` at any depth. `ConfigRedactionTest#testOpenSearchAuthPasswordIsHiddenButTypeAndUserKept`
+checks `opensearch.auth.password` is hidden and `type`, `username`, `region` kept. The client side is covered by F1b:
+the client's settings and its start-up log line carry no password.
 
 ## JDK
 

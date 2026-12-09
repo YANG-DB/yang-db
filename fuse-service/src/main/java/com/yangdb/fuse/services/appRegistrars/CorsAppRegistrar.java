@@ -21,8 +21,14 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.typesafe.config.Config;
+import com.yangdb.fuse.services.auth.AuthSettings;
 import org.jooby.Jooby;
+import org.jooby.Request;
 import org.jooby.Response;
+
+import java.util.Collections;
+import java.util.List;
 
 public class CorsAppRegistrar implements AppRegistrar{
     //region AppRegistrar Implementation
@@ -30,7 +36,7 @@ public class CorsAppRegistrar implements AppRegistrar{
     public void register(Jooby app, AppUrlSupplier appUrlSupplier) {
         /** CORS: */
         app.use("*", (req, rsp) -> {
-            headers(rsp);
+            headers(req, rsp);
             if (req.method().equalsIgnoreCase("options")) {
                 rsp.end();
             }
@@ -39,14 +45,37 @@ public class CorsAppRegistrar implements AppRegistrar{
            route or the 500 of an uncaught exception lost the headers above, and a browser page on another origin saw a
            failed request instead of the error. This handler only sets the headers and sends nothing, so the next
            handler (Jooby's default) still renders the error. */
-        app.err((req, rsp, err) -> headers(rsp));
+        app.err((req, rsp, err) -> headers(req, rsp));
     }
     //endregion
 
-    static void headers(Response rsp) {
-        rsp.header("Access-Control-Allow-Origin", "*");
+    static void headers(Request req, Response rsp) {
+        String origin = allowedOrigin(req);
+        if (origin != null) {
+            rsp.header("Access-Control-Allow-Origin", origin);
+            if (!"*".equals(origin)) rsp.header("Vary", "Origin");
+        }
         rsp.header("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE, PATCH");
         rsp.header("Access-Control-Max-Age", "3600");
-        rsp.header("Access-Control-Allow-Headers", "x-requested-with", "origin", "content-type", "accept");
+        rsp.header("Access-Control-Allow-Headers", "x-requested-with", "origin", "content-type", "accept", "authorization");
     }
+
+    /**
+     * {@code fuse.cors.origins} (F1a): the origins a browser page may call from, default {@code ["*"]}. {@code *} is
+     * honoured only while {@code fuse.auth.enabled} is false; with authentication on, only listed origins get the
+     * header (the request's own origin is echoed), and an engine with the default list answers no other origin.
+     */
+    static String allowedOrigin(Request req) {
+        Config config = req.require(Config.class);
+        List<String> origins = config.hasPath(ORIGINS) ? config.getStringList(ORIGINS) : Collections.singletonList("*");
+        boolean authOn = config.hasPath(AuthSettings.ENABLED) && config.getBoolean(AuthSettings.ENABLED);
+        return allowedOrigin(origins, authOn, req.header("Origin").value(null));
+    }
+
+    static String allowedOrigin(List<String> origins, boolean authOn, String origin) {
+        if (origins.contains("*") && !authOn) return "*";
+        return origin != null && origins.contains(origin) ? origin : null;
+    }
+
+    public static final String ORIGINS = "fuse.cors.origins";
 }

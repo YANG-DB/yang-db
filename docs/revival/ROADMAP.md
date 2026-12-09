@@ -545,9 +545,19 @@ ideas below should give it up.
 
 **Tier 1: high value, fits the design**
 - [ ] F1 **Authentication, and OpenSearch credentials**: basic auth, API keys or JWT on the REST API; basic auth and
-      AWS SigV4 towards OpenSearch. Today's lack of both rules out most real deployments. *(medium)* Design:
-      [F1_AUTH.md](F1_AUTH.md).
-      - [ ] F1a API authentication (basic users, API keys, roles; S6).
+      AWS SigV4 towards OpenSearch. Today's lack of both rules out most real deployments. *(medium)*
+      Design: [F1_AUTH.md](F1_AUTH.md) (agreed 2026-12-09).
+      - [x] F1a **API authentication** *(0.16.0, medium)*: one deny-by-default filter declared first in `FuseApp`
+            (it guards module routes such as `/sys/*` too); roles `read` and `admin` in one table, with a test that
+            fails for any registered route without a role; basic-auth users in the config (PBKDF2-HMAC-SHA256,
+            `tools/hash_password.py`, hashes from the environment); API keys `ydb_<id>_<secret>` in `fuse_system`
+            (`kind: api_key`, SHA-256 only, mapping version 4), `POST/GET/DELETE /fuse/auth/keys`,
+            `GET /fuse/auth/whoami`, revocation within `fuse.auth.keys.cacheSeconds`; `Authorization` header only;
+            CORS allows `authorization` and `fuse.cors.origins` (`*` only while auth is off); the caller recorded as
+            `owner` of query and cursor documents (enforcement is F14); `/fuse/internal/config` admin-only and
+            redacted; hosts with `user:pass@` refused. Off by default; the CI Docker e2e job restarts the engine with
+            auth on and runs `docker/e2e/auth_e2e.py`. Reference: [docs/info/auth.md](../info/auth.md). Follow-up:
+            the per-user delay after failed passwords (the note's cut list).
       - [x] F1b **Credentials towards OpenSearch** (S8, 2026-12-09): `opensearch.auth.type = none | basic | sigv4` in
             `ClientFactory.remote`, so the graph cluster, the statistics cluster and the sniffer all get it. `none` is
             the default (today's behaviour). `basic`: a preemptive `Authorization: Basic` default header from

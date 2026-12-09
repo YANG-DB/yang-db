@@ -35,7 +35,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 |---|---|
 | Reach a domain that uses IAM | Through the SigV4 signing sidecar (the blueprint's default). From **F1b** (0.16.0) the engine can sign itself: `opensearch.auth.type = sigv4`, see [Credentials towards OpenSearch](#credentials-towards-opensearch-f1b). Not yet tested against a real domain, so the sidecar stays the default |
 | Reach a domain with FGAC's internal users (basic auth) | From **F1b**: `opensearch.auth.type = basic`, the password from an environment variable |
-| Protect the engine's API | Through the load balancer or an API gateway in front. The API has no authentication of its own: F1 |
+| Protect the engine's API | Yes, from **0.16.0** (F1a), off by default: basic auth for operators and API keys (`Authorization: ApiKey ydb_...`) for programs, roles `read` and `admin`; see step 4. TLS stays on the load balancer |
 | Map your existing indices without copying them | Yes, from **0.12.0**: the `Event`, `Field` and `Derived` mappings. With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
 | Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
@@ -76,7 +76,8 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
   the query's chosen plan is saved with it), for every query, not only `_stored` ones, and the index mapping is
-  versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 3 since 0.16). They are written when a query or cursor is created, so the
+  versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 4 since 0.16: 3 adds the pages, 4 the API keys and
+  owners). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
   saving them; expired non-`_stored` query documents are not served but are not removed yet;
 - since 0.16 (F35.2) `fuse_system` also holds each finished result page (`kind: page`, its rows as returned, mapping
@@ -90,6 +91,11 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse.resources.durable = false`. Sticky sessions stay
   until F35.3/F35.4: a cursor's *next* page still needs the task that holds it. An existing `fuse_system` index keeps
   its older mapping (version 2): the new fields are mapped dynamically, which works, and the mapping isn't updated;
+- since 0.16 (F1a) `fuse_system` also holds the API keys (`kind: api_key`, document id `api_key:<id>`): name, role,
+  creator, times, and only the SHA-256 of the key's secret, never the secret. They are kept there even with
+  `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor
+  documents carry the caller's name in `owner` (recorded only: any `read` principal still sees every query until F14).
+  The same `index` permission on `fuse_system` covers them;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
@@ -147,8 +153,8 @@ opensearch.auth.service = es         # es (OpenSearch Service) or aoss (OpenSear
   `x-amz-content-sha256` set, which OpenSearch Serverless requires.
 - **Logs:** the start-up line names the type, the user or the region, never the password; the client's settings drop
   the password; the shipped `logback.xml` keeps the REST client's `tracer` and HttpClient 5's header and wire logs at
-  INFO, since at DEBUG or TRACE they would print the credentials. Until F1a, `GET /fuse/internal/config` returns the
-  whole configuration, a resolved `opensearch.auth.password` included: keep that route behind the load balancer rule.
+  INFO, since at DEBUG or TRACE they would print the credentials. `GET /fuse/internal/config` is `admin` only and
+  hides `opensearch.auth.password` (F1a's redaction).
 - **Not tested:** in-engine SigV4 has been checked against the AWS SDK's own signer on a local stub server only, not
   against a real domain. The blueprint keeps the sidecar until the smoke test passes.
 - **Private CA:** the engine uses the JVM's trust store (fine for Amazon OpenSearch Service). For a self-managed
@@ -233,9 +239,32 @@ Then grant the printed `TaskRoleArn` access as in step 1. The stack creates:
 
 Private subnets need a route to ECR and CloudWatch Logs: a NAT gateway, or VPC endpoints.
 
-**Put authentication in front before anyone else uses it.** For example, an HTTPS listener with Cognito or OIDC
-authentication on the load balancer, or an API Gateway private integration. Until F1, anyone who reaches the load
-balancer can query everything the engine's role can read.
+**Turn on the engine's authentication before anyone else uses it** (0.16.0, F1a; off by default, so the engine
+answers anyone who reaches it until you do). Reference: [API authentication](../info/auth.md).
+
+1. Make the admin's password hash without starting the engine: `tools/hash_password.py` (PBKDF2-HMAC-SHA256).
+2. Store the hash in AWS Secrets Manager and hand it to the task through the task definition's `Secrets`
+   (`YANGDB_ADMIN_PASSWORD_HASH`), never in the image and never as a `-D` property (the start script echoes its
+   command line, and `ps` shows it). The task's execution role needs `secretsmanager:GetSecretValue` on that secret.
+3. In the engine's config:
+
+   ```hocon
+   fuse.auth.enabled = true
+   fuse.auth.users = [ { name = "admin", role = "admin", passwordHash = ${?YANGDB_ADMIN_PASSWORD_HASH} } ]
+   fuse.cors.origins = [ "https://your-app.example" ]   # with auth on, "*" is ignored
+   ```
+
+   A user whose hash is missing (the secret not passed, say) stops the engine at start-up instead of leaving it open.
+4. Create API keys for programs with the admin user: `POST /fuse/auth/keys {"name": "etl", "role": "read"}` answers
+   the key (`ydb_<id>_<secret>`) once. Send it as `Authorization: ApiKey ydb_...`. `GET /fuse/auth/keys` lists them,
+   `DELETE /fuse/auth/keys/{id}` revokes one; a revocation reaches every task within `fuse.auth.keys.cacheSeconds`
+   (60 by default). Rotate by creating a new key, moving the client, then revoking the old one.
+
+`GET /fuse/health` stays open, so the load balancer's health check needs no change. `/sys/*` (thread dump, Jooby
+metrics), loading, registration, key management and `GET /fuse/internal/config` need `admin`; the config answer hides
+every value whose key looks like a password, secret, token or key. Credentials travel in clear over HTTP: keep the
+HTTPS listener on the load balancer and the engine's port private. Cognito or OIDC on the load balancer, or an API
+Gateway, still work in front of it if you want single sign-on (JWT in the engine is later).
 
 ## Step 5. Smoke test
 
@@ -278,8 +307,11 @@ also how to confirm that the service allows every call the engine makes on your 
   either run the CloudWatch agent as a sidecar with a `prometheus` scrape job on `localhost:8888/fuse/metrics`
   (metrics land in CloudWatch under the `CWAgent` namespace), or run an ADOT (OpenTelemetry) collector sidecar whose
   Prometheus receiver scrapes the same path and remote-writes to an Amazon Managed Service for Prometheus
-  workspace (task role needs `aps:RemoteWrite`). The endpoint is not authenticated until F1; keep it off the public
-  listener (a rule on the load balancer that only forwards `/fuse/query*`).
+  workspace (task role needs `aps:RemoteWrite`). With authentication on (0.16), the endpoint needs a `read`
+  principal: give the scraper an API key (`Authorization: ApiKey ...`) or basic auth, or open it with
+  `fuse.auth.openPaths = [ "/fuse/health", "/fuse/metrics" ]` if the scraper can send no credentials (whether the
+  CloudWatch agent's Prometheus scrape can is not verified). With authentication off, keep it off the public listener
+  (a rule on the load balancer that only forwards `/fuse/query*`).
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
   starting points that fit every row of the table, **not measured limits for each instance type**. The table
