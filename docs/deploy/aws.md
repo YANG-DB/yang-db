@@ -123,7 +123,8 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
 - to load data through the engine (`/fuse/load/...`), on each index it loads (the ones named by the ontology's index
   provider), not only the engine's own: `write`, plus `indices:admin/settings/update`, `indices:admin/mapping/put`,
-  `indices:monitor/settings/get`, `indices:admin/mappings/get`, `indices:admin/refresh*` and, only when
+  `indices:monitor/settings/get`, `indices:admin/mappings/get`, `indices:admin/refresh*`, `indices:admin/create` (the
+  load's init call creates the indices; found by reading the loader, to be confirmed by the first smoke run) and, only when
   `load.profile.forceMerge = true`, `indices:admin/forcemerge`. The bulk-load profile (since 0.15) sets
   `index.refresh_interval: -1` (and replicas 0 when above 0) on those indices for the length of the load, keeps the
   old values in one document per index in the `.yangdb_load_profile` index (the role needs `indices_all` on it, like `.idgenerator`), and puts them back when the load ends or, after a
@@ -311,6 +312,12 @@ Then save one query's results and read them back (`cursorType=projection`, then 
 
 Check the engine's log for `403` or `security_exception`: each one names a permission the role is missing. That is
 also how to confirm that the service allows every call the engine makes on your domain version.
+
+A ready-made version of this test, against a real domain it creates and deletes for you, is in
+[aws/smoke/README.md](aws/smoke/README.md): a manual GitHub workflow that runs the engine with
+`opensearch.auth.type = sigv4`, loads the Dragons data, compares the engine's counts with the domain's `_count`, and
+lists every `403`. It does not deploy the ECS / ALB / NAT stack (planned for 0.17.x). It was built on 2026-12-09 and
+has **not been run** yet.
 
 ## Step 6. Run it
 

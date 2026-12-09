@@ -1362,6 +1362,14 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
 - [x] F22.3: aggregates over saved results for any ontology (an index per ontology, for 0.13.0)
 - [ ] Smoke test of the blueprint against a real domain (3.x and 2.19), and the resulting permission list folded
       back into `docs/deploy/aws/fgac-role.json`
+      - [x] Built, **not yet run** (2026-12-09): the manual workflow `aws-smoke.yml` (environment `aws-smoke`, OIDC
+            role, runbook [docs/deploy/aws/smoke/README.md](../deploy/aws/smoke/README.md)) creates a one-node
+            domain, creates the FGAC role from `fgac-role.json`, runs the engine with `opensearch.auth.type = sigv4`
+            as the engine role, loads the Dragons data, compares counts with the domain's `_count`, exercises
+            `fuse_system` and `DELETE /fuse/projection?olderThan=`, and always deletes the domain. It checks the
+            engine's SigV4 and the role only; the ECS / ALB / NAT blueprint stack is **not** part of it (0.17.x).
+            It cannot run until the GitHub environment `aws-smoke` and the variable `AWS_SMOKE_ROLE_ARN` exist.
+      - [ ] First run on 2.19, then on 3.x; fold the result into `fgac-role.json` and `docs/deploy/aws.md`
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)
 - **Standing rule:** AWS is a long-term target. A feature that changes how the engine connects, what it calls or

@@ -110,6 +110,8 @@ jobs:
 
       - name: Cypher coverage rows link to real tests
         run: |
+          pip install botocore==1.44.22
+          python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'

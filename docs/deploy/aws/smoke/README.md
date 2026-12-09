@@ -1,0 +1,137 @@
+# AWS smoke test
+
+Status: **built on 2026-12-09, not run yet.** Nothing here has been seen working on AWS.
+
+It answers two questions against a real Amazon OpenSearch Service domain:
+
+1. Does the engine's own SigV4 (`opensearch.auth.type = sigv4`, F1b) work? Until this passes, it has been checked
+   only against the AWS SDK's signer on a local stub server, and the [AWS guide](../../aws.md) keeps the signing
+   sidecar.
+2. Is [fgac-role.json](../fgac-role.json) enough for the calls the engine really makes?
+
+It does **not** deploy the ECS / ALB / NAT blueprint stack ([yangdb-ecs.yaml](../yangdb-ecs.yaml)); that is deferred to
+0.17.x. The engine runs in the GitHub runner, next to Docker, and talks to the domain's public endpoint.
+
+## What it does
+
+The workflow [aws-smoke.yml](https://github.com/YANG-DB/yang-db/blob/main/.github/workflows/aws-smoke.yml) runs, in
+this order (the AWS steps are sub-commands of [smoke.sh](smoke.sh); every command is echoed):
+
+1. Builds the engine image from the checked-out source (the same build as the CI Docker e2e job).
+2. Assumes the deployer role through GitHub's OIDC (no key is stored anywhere).
+3. `smoke.sh create`: creates the domain `yangdb-smoke-<version>` (for 2.19: `yangdb-smoke-2-19`): one `t3.small.search`
+   node, 10 GB gp3, no dedicated master, no zone awareness, public endpoint, node-to-node encryption, encryption at
+   rest, HTTPS enforced, fine-grained access control with the deployer role as master user (no internal user, no
+   password), an access policy that allows only the deployer role and the engine role, tag `purpose=yangdb-smoke`. It
+   refuses to run while another `yangdb-smoke-*` domain exists, and waits up to 45 minutes for it to be active.
+4. `smoke.sh fgac`: as the master user (SigV4-signed requests, [sigv4_call.py](sigv4_call.py)), creates the FGAC role
+   `yangdb_engine` from `fgac-role.json` (the placeholder index pattern replaced by the Dragons indices, plus the load
+   permissions of the guide's step 1) and maps the engine role's ARN to it as a backend role.
+5. `smoke.sh assume`: assumes the engine role and keeps its temporary credentials in `ENGINE_AWS_*` (masked in the
+   log); the deployer's credentials stay as they are for the delete.
+6. `smoke.sh engine`: starts the engine container with `opensearch.auth.type = sigv4`, the domain's endpoint and the
+   region appended to its config. The credentials reach it only as environment variables, where the AWS SDK's default
+   chain finds them; no key is in a file or a command line. `fuse.resources.sweepMinutes = 1` makes the background
+   sweep of `fuse_system` run during the test. The index codecs are set to none (the cluster default): ZSTD is not
+   verified on the service and is not what this test is about.
+7. [smoke_checks.py](smoke_checks.py), as the engine role: loads the Dragons data through the engine; a count per type
+   and one hop per relationship (`MemberOf`, `Own`) from the engine, compared with `_count` on the domain; creates a
+   query, a cursor and a page (`fuse_system`) and fetches a cursor page; saves a projection; runs
+   `DELETE /fuse/projection?olderThan=1m`. Then the engine's log is searched for `403`, `security_exception` and
+   `AccessDenied`. The result table goes to the job's summary, with only values measured in the run.
+8. Always, last: fresh deployer credentials, then [teardown.sh](teardown.sh) deletes every `yangdb-smoke-*` domain and
+   waits until `list-domain-names` no longer shows it. The job's timeout is 120 minutes.
+
+## How to run it
+
+One-time, in the repository's settings (the workflow cannot run before these exist):
+
+- Environment **`aws-smoke`** (Settings > Environments), with yourself as a required reviewer: each run waits for
+  your approval.
+- Variable **`AWS_SMOKE_ROLE_ARN`** (a variable, not a secret; it is an ARN) on that environment or the repository:
+  the deployer role's ARN.
+
+Then: **GitHub Actions > AWS smoke test > Run workflow**, choose the branch and the OpenSearch version (default
+`2.19`; the domain's engine version is `OpenSearch_<it>`, so `3.x` needs a version the service offers, which this page
+does not claim), and approve the environment. Read the job summary.
+
+If a run is cancelled or its delete step failed, delete by hand (credentials of the deployer role, or any identity
+allowed `es:DeleteDomain`):
+
+```bash
+AWS_REGION=us-east-2 docs/deploy/aws/smoke/teardown.sh
+```
+
+## What it costs
+
+Nothing was measured. The cost is the domain's hours (one `t3.small.search` node and 10 GB of gp3 storage while it
+exists, from creation until the delete finishes, in practice an hour or two per run) plus GitHub-hosted runner minutes.
+List prices change by region and over time and are **not verified here**: check the
+[AWS pricing calculator](https://calculator.aws/) for Amazon OpenSearch Service in us-east-2 before the first run. A
+domain left behind keeps costing: the delete step runs even when the test fails, and `teardown.sh` is the manual
+fallback; check the console after each run.
+
+## One-time IAM setup (already done by the owner; nothing secret belongs here)
+
+The AWS account ID is not recorded in this repository. Region `us-east-2`.
+
+- **OIDC provider** `token.actions.githubusercontent.com` in IAM, audience `sts.amazonaws.com`.
+- **`yangdb-smoke-deployer`**, trusted through that provider with web identity federation, limited to repository
+  `YANG-DB/yang-db` and environment `aws-smoke` (condition on `sub` =
+  `repo:YANG-DB/yang-db:environment:aws-smoke`). Permissions: `es:CreateDomain`, `es:DeleteDomain`, `es:Describe*`,
+  `es:ESHttp*` on `arn:aws:es:us-east-2:<account-id>:domain/yangdb-smoke-*`, and `sts:AssumeRole` on
+  `arn:aws:iam::<account-id>:role/yangdb-smoke-engine`. The scripts also call `es:ListDomainNames` (it cannot be limited
+  to a resource, so `*`), `es:AddTags` on the same domains (the `purpose` tag), and `sts:GetCallerIdentity` (always
+  allowed). If the first run says `AccessDenied` on one of these, add it here.
+- **`yangdb-smoke-engine`**, with no permissions policy of its own (access to the domain comes from the domain's access
+  policy and the FGAC role), and a trust policy that lets `yangdb-smoke-deployer` assume it.
+
+Two assumptions about AWS that the first run must confirm: that a request signed by an assumed-role session of these
+roles is matched by the domain's access policy and by FGAC under the role's ARN (the documented behaviour for IAM
+backend roles), and that `t3.small.search` accepts gp3 volumes and fine-grained access control for the chosen version.
+
+## What a pass and a fail mean
+
+- **Pass** (the summary says `SMOKE PASS`: every row `pass` and no 403): the engine's SigV4 signed every request it
+  made in this run (loading, searches, `fuse_system` writes, deletes) and the domain accepted them, and the role in
+  `fgac-role.json` plus the load block was enough for them, on that OpenSearch version. It says nothing about the ECS
+  stack, a VPC domain, OpenSearch Serverless, or other versions.
+- **Fail**: read the first red row.
+  - An engine step fails with `403`, `security_exception` or `no permissions for [...]` (the job summary lists the
+    call and the log line): the role lacks that action. Add it as below.
+  - `401`, `Invalid signature`, or `The request signature we calculated does not match`: the engine's SigV4 is wrong.
+    That is a bug in F1b: do not fold anything into the role; report it with the log line.
+  - A count differs: the engine answered differently from the domain. That is an engine or loader problem, not AWS.
+  - The domain did not become active in 45 minutes, or `CreateDomain` was refused (instance, volume or version not
+    offered): the setup, not the engine.
+  Whatever the outcome, the last step deletes the domain: check that it says `Verified: no yangdb-smoke-* domain is
+  left`.
+
+## Folding the result back into fgac-role.json
+
+For each 403 the run lists (the call, and the action in the error text, e.g. `indices:admin/create`):
+
+1. Add the action to the matching block of [fgac-role.json](../fgac-role.json): on the engine's own indices
+   (`.idgenerator`, `fuse_system*`, `projection*`) that block already has `indices_all`; for the user's indices, to the
+   read block, or, for loading, to the load block that `smoke.sh` appends (`LOAD_ACTIONS`). If the engine needs an
+   action on user indices for loading, move the load actions out of the script and into
+   [aws.md](../../aws.md) step 1's list.
+2. Update [aws.md](../../aws.md) step 1 and the "Not tested" bullet of "Credentials towards OpenSearch" with the date,
+   OpenSearch version and result.
+3. Run again; the run is done when it passes with no 403.
+
+`indices:admin/create` is already in the load block: it was found by reading the loader, not by a run.
+
+## Files
+
+| File | What |
+|---|---|
+| [smoke.sh](smoke.sh) | `create`, `fgac`, `assume`, `engine` |
+| [smoke_checks.py](smoke_checks.py) | the engine and `_count` checks, the result table |
+| [sigv4_call.py](sigv4_call.py) | one SigV4-signed call to the domain (needs `botocore==1.44.22`) |
+| [teardown.sh](teardown.sh) | delete and verify |
+
+Tests that need no AWS (`.github/scripts/test_aws_smoke.py`, run by CI): the workflow has only the manual trigger, the
+approved environment and a delete step that always runs; the scripts pass `bash -n` and `shellcheck`; the
+second-domain refusal and the teardown run against a fake `aws`; the signed request carries the right service, region
+and session token against a local stub.
