@@ -94,6 +94,20 @@ jobs:
           python3 .github/scripts/release_coverage.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_release_coverage.py'
 
+      # F37.5 style guard (.github/scripts/style_guard.py): only the Java lines this PR adds or changes are checked
+      # (spaces not tabs, LF, braces on the same line, final newline); old code and trailing whitespace are never
+      # flagged. Blocking. Not Spotless: its ratchet works per file, so touching one of the 29 files that still have
+      # tab indents would fail the PR for lines it did not change.
+      - name: Style guard (changed Java lines)
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_style_guard.py'
+          rc=0
+          python3 .github/scripts/style_guard.py --base "${{ github.base_ref }}" > style.md || rc=$?
+          cat style.md | tee -a "$GITHUB_STEP_SUMMARY"
+          rm style.md
+          exit $rc
+
       - name: Cypher coverage rows link to real tests
         run: |
           python3 .github/scripts/cypher_coverage.py --check
