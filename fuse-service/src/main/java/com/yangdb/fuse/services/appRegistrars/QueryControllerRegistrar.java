@@ -517,12 +517,24 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                 // progress records of every ontology older than the cutoff go too: the registry doesn't know ontologies
                 app.require(ProjectionProgressRegistry.class)
                         .removeFinishedBefore(System.currentTimeMillis() - SavedResultsStore.duration(olderThan).toMillis());
+                // F35.2: saved result pages whose query ttl has passed go too (by their own expiry, not olderThan)
+                expirePages(app.require(com.yangdb.fuse.dispatcher.resource.store.ResourceStore.class));
                 ContentResponse<SavedResults.Deleted> response = ContentResponse.Builder.<SavedResults.Deleted>builder(OK, NOT_FOUND)
                         .data(Optional.of(data))
                         .compose();
                 return Results.with(response, OK.getStatus());
             } catch (IllegalArgumentException e) {
                 return badRequest("Saved results error", e);
+            }
+        }
+
+        /** F35.2: deletes the expired saved pages; a failure is logged, the clean-up of saved results still answers */
+        static long expirePages(com.yangdb.fuse.dispatcher.resource.store.ResourceStore store) {
+            try {
+                return store.deleteExpiredPages(System.currentTimeMillis());
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(QueryControllerRegistrar.class).warn("expired pages not deleted: {}", e.toString());
+                return 0;
             }
         }
 
