@@ -33,8 +33,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The bulk-load profile (OpenSearch review 7.16): while a graph is loaded, {@code index.refresh_interval} is -1 and
  * {@code index.number_of_replicas} is 0 (only when it is above 0). Both are restored in a {@code finally}, then only the
- * loaded indices are refreshed (optionally force merged). The original values are kept in the index's mapping
- * {@code _meta} while the profile is on, so {@link #recover} can restore an index after a crash in the middle of a load.
+ * loaded indices are refreshed (optionally force merged). The original values are kept in a document of the
+ * {@code .yangdb_load_profile} index while the profile is on, so {@link #recover} can restore an index after a crash in the middle of a load.
  * Concurrent loads of the same index share one profile: the first applies it, the last restores it.
  */
 public class LoadProfile {
