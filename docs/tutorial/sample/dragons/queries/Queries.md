@@ -29,7 +29,7 @@ Once loading the csv different graph nodes and edges is complete we can start as
  - Get people who own a dragon and are members of the Bolling Guild:
 ```
 match (p1:Person)-[own:Own]-(d:Dragon),
-      (p1:Person)-[member:MemberOf]-(g:Guild {name:Bolling}) return *
+      (p1:Person)-[member:MemberOf]-(g:Guild {name:'Bolling'}) return *
 ```   
 
 - Get people who own a dragon that has fired upon other dragons with very hot fire (above 600 degrees), together with the owners of the dragons that were fired upon:

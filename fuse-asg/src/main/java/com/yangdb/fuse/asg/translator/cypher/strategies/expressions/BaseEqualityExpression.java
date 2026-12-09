@@ -59,6 +59,11 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
             throw CypherUtils.unsupportedCondition(expression, "its left side must be a property of a pattern variable, such as p.name");
         }
 
+        if (rhs instanceof Variable) {
+            // Q44: a bare name is a variable, not a string; an undefined one is refused earlier (checkScope)
+            throw CypherUtils.unsupportedCondition(expression, "its right side '" + ((Variable) rhs).name()
+                    + "' is a pattern element, not a value; a string value must be quoted: '" + ((Variable) rhs).name() + "'");
+        }
         String keyName = keyNameOp.get();
         String tag = getTagName(lhs);
         addFilter(parent, expression, query, context, tag, keyName,

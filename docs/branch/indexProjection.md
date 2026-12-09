@@ -40,9 +40,9 @@ using the page based query results consumption capability
 ### Example
 
     /**
-     *     Match (p:Person {gender:FEMALE})-[o:Own]-(d:Dragon {color :BLACK}),
+     *     Match (p:Person {gender:'FEMALE'})-[o:Own]-(d:Dragon {color :'BLACK'}),
      *             (p:Person)-[oh:Own]-(h:Horse),
-     *             (d:Dragon)-[f:Fire]-(other:Dragon { gender:MALE}),
+     *             (d:Dragon)-[f:Fire]-(other:Dragon { gender:'MALE'}),
      *             (h:Horse)-[org:OriginatedIn]->(k:Kingdom )
      *
      *     will be translated to the following document

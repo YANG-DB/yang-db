@@ -36,7 +36,7 @@ curl -s -XPOST localhost:8888/fuse/query/cypher \
     "id": "know-female-2026-11-29",
     "name": "who knows women",
     "ontology": "Dragons",
-    "query": "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *",
+    "query": "Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) return *",
     "createCursorRequest": {
       "cursorType": "projection",
       "maxExecutionTime": 3600000,

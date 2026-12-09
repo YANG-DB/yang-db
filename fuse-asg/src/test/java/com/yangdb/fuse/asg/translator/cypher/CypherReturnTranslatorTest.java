@@ -113,7 +113,7 @@ public class CypherReturnTranslatorTest {
         assertReturnRefused("RETURN count(d)", "count(d)");
         assertReturnRefused("RETURN d.age + 1", "expression");
         assertReturnRefused("RETURN labels(d)", "labels(d)");
-        assertReturnRefused("RETURN zzz", "'zzz'");
+        assertRefused(PATTERN + "RETURN zzz", "Invalid Cypher query", "Variable `zzz` not defined"); // Q44 scope check
         assertReturnRefused("RETURN d.nonsense", "nonsense");
         assertReturnRefused("RETURN p.name", "no property 'name'");
     }

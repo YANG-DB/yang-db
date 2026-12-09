@@ -107,7 +107,7 @@ public class CypherScoreOrderTest {
         refused(MATCH + "RETURN g ORDER BY g.name", "ORDER BY");
         refused(MATCH + "RETURN g ORDER BY g.name DESC", "ORDER BY");
         refused(MATCH + "RETURN g ORDER BY search.score(g) DESC, g.name", "ORDER BY");
-        refused(MATCH + "RETURN g ORDER BY search.score(p) DESC", "ORDER BY");
+        refused(MATCH + "RETURN g ORDER BY search.score(p) DESC", "Variable `p` not defined"); // Q44 scope check
     }
 
     @Test

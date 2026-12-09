@@ -301,14 +301,25 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   and keeps it out of F1.
 - **Plan:** require a password file and TLS, or bind it to localhost only; say so in `docs/deploy/aws.md`.
 
-### Q44 — Queries that should be errors are accepted: an undefined variable and `MATCH () RETURN *` · **open**
+### Q44 — Queries that should be errors are accepted: an undefined variable and `MATCH () RETURN *` · **fixed** (for 0.16.0, PR #330)
+> **Breaking change (0.16.0):** a string value in Cypher must be quoted. `p.gender = FEMALE`, `{gender: FEMALE}` and
+> `(g:Guild {name:Bolling})` used to be read as the strings `'FEMALE'` and `'Bolling'`; they are now refused with
+> ``Variable `FEMALE` not defined: it is not an element of the MATCH pattern. A string value must be quoted: 'FEMALE'``.
+> Write `p.gender = 'FEMALE'`. Every documented query, the Dragons playground and the e2e queries were updated.
 - **Found by** the TCK run, the 2 error-expecting scenarios that were accepted: `Comparison1` [17]
   (`WHERE s.name = undefinedVariable AND s.age = 10`) and `Return7` [2] (`MATCH () RETURN *`, where `*` has no
   variable in scope).
-- **Why it matters:** the first one is a typo that must fail; if the translator drops the unknown comparison, the
-  query returns rows for the other condition only, a silent wrong answer (same family as Q33 / Q35).
-- **Plan:** check what the translated query does with the undefined variable; refuse it with a message naming the
-  variable. Test for both.
+- **Cause:** the comparison strategies read the right side with `asCanonicalStringVal`, so a bare name (a Cypher
+  variable) became its own text: `s.name = undefinedVariable` filtered on the string "undefinedVariable", returning
+  rows for the other condition only. Nothing checked `RETURN *` against the pattern's variables.
+- **Fix:** `MatchCypherTranslatorStrategy.checkScope` refuses (`Invalid Cypher query`) any variable used in the WHERE,
+  a property map, the RETURN or the ORDER BY (except a RETURN alias) that the MATCH pattern does not bind, naming it
+  and saying to quote a string; and `RETURN *` when the pattern has no variable **and** no label or type
+  (`MATCH (:Person {...}) RETURN *` still runs). A bound element used as a comparison value (`p.name = d`) is an
+  `Unsupported Cypher condition`. Undefined property owners (`q.name`), RETURN and ORDER BY variables were already
+  refused; they now get the same `Variable ... not defined` message.
+- **Tests:** `CypherUndefinedVariableTranslatorTest` (16; 12 failed before the fix), the four existing tests whose
+  refusal message changed, and the e2e expectation for `RETURN zzz` in `docker/e2e/doc_queries.py`.
 
 ### Q38 — Cypher ignores a relationship's `*` length and `shortestPath()` / `allShortestPaths()` · **fixed** (for 0.15.0, PR #307)
 - **Found by** the F2.1 design note (2026-12-07). `[*1..3]`, `[*]`, `[*2]`, `shortestPath(...)` and `allShortestPaths(...)`

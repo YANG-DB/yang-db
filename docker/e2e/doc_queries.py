@@ -184,7 +184,7 @@ def projection_check(fuse, os_url):
     """The projection cursor (projection-and-count.md) writes one document per result row into the ontology's
     saved-results index (`projection_dragons`, F22.3), tagged with the query id, with the row's entities nested by type and each relationship nested under its
     source entity. Checks the count and the shape against the same query run normally. Returns 0 or 1."""
-    q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: FEMALE}) return *"
+    q = "Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) return *"
     rows = run(fuse, q)
     proj = run(fuse, q, "projection")
     if rows.get("error") or proj.get("error"):
@@ -871,7 +871,7 @@ def cypher_return_page_check(fuse):
         "MATCH (d:Dragon) RETURN DISTINCT d": "DISTINCT",
         "MATCH (d:Dragon) RETURN count(d)": "count(d)",
         "MATCH (d:Dragon) RETURN d.nonsense": "has no property 'nonsense'",
-        "MATCH (d:Dragon) RETURN zzz": "is not a variable of the MATCH pattern",
+        "MATCH (d:Dragon) RETURN zzz": "Variable `zzz` not defined",
         "MATCH (d:Dragon) RETURN d LIMIT 1": "LIMIT",
         "MATCH (d:Dragon) RETURN d ORDER BY d.name": "ORDER BY",
         "MATCH (d:Dragon) RETURN d SKIP 1": "SKIP",
@@ -909,7 +909,9 @@ def cypher_return_page_check(fuse):
     for q, mention in refused.items():
         got = run(fuse, q)
         err = str(got.get("error") or got["errors"] or got["ents"])
-        report(mention in err and ("is not supported" in err or "has no property" in mention or "is not a variable" in mention), q, err[:200])
+        # Q44: an undefined variable is refused with "Variable `x` not defined" (no "is not supported"); it reaches
+        # /run as HTTP 500, not 400, until Q39 is fixed, and the error text is what this check reads
+        report(mention in err and ("is not supported" in err or "has no property" in mention or "not defined" in mention), q, err[:200])
     got = run(fuse, top)
     ids = [e.get("eID") or e.get("id") for a in (_page_data(got) or {}).get("assignments") or [] for e in a.get("entities", [])]
     all_g = run(fuse, guild + "RETURN g")["ents"].get("Guild", 0)   # this data has only a few guilds that mention the word

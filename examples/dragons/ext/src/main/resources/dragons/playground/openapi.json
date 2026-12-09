@@ -80,7 +80,7 @@
               },
               "Q2": {
                 "summary": "Q2 - People who know a woman",
-                "value": "Match (p1:Person)-[know:Know]-(p2:Person {gender: FEMALE}) return *",
+                "value": "Match (p1:Person)-[know:Know]-(p2:Person {gender: 'FEMALE'}) return *",
                 "x-doc": "query-the-data.md",
                 "x-known": [
                   "Q1",
@@ -104,7 +104,7 @@
               },
               "Q5": {
                 "summary": "Q5 - Dragons that fired on (or were fired on by) a black dragon",
-                "value": "Match (d:Dragon)-[f:Fire]-(d1:Dragon) where d1.color = BLACK return *",
+                "value": "Match (d:Dragon)-[f:Fire]-(d1:Dragon) where d1.color = 'BLACK' return *",
                 "x-doc": "query-the-data.md",
                 "x-known": [
                   "Q1",
@@ -114,7 +114,7 @@
               },
               "Q6": {
                 "summary": "Q6 - Women with a black dragon that fought a male dragon, and a horse from a funded kingdom",
-                "value": "Match (p:Person {gender:FEMALE})-[o:Own]-(d:Dragon {color :BLACK}), (p:Person)-[oh:Own]-(h:Horse), (d:Dragon)-[f:Fire]-(other:Dragon { gender:MALE}), (h:Horse)-[org:OriginatedIn]->(k:Kingdom ) where k.funds > 0  return *",
+                "value": "Match (p:Person {gender:'FEMALE'})-[o:Own]-(d:Dragon {color :'BLACK'}), (p:Person)-[oh:Own]-(h:Horse), (d:Dragon)-[f:Fire]-(other:Dragon { gender:'MALE'}), (h:Horse)-[org:OriginatedIn]->(k:Kingdom ) where k.funds > 0  return *",
                 "x-doc": "query-the-data.md",
                 "x-known": [
                   "Q1",
@@ -130,7 +130,7 @@
               },
               "Q8": {
                 "summary": "Q8 - People who know more than 10 others, showing only the women they know",
-                "value": "Match (p1:Person)-[k:Know]->(p2:Person) WHERE count(k) > 10 AND p2.gender = FEMALE  return *",
+                "value": "Match (p1:Person)-[k:Know]->(p2:Person) WHERE count(k) > 10 AND p2.gender = 'FEMALE'  return *",
                 "x-doc": "query-the-data.md",
                 "x-known": []
               },
@@ -184,7 +184,7 @@
               },
               "QF": {
                 "summary": "QF - Dragon owners in the Bolling guild",
-                "value": "match (p1:Person)-[own:Own]-(d:Dragon), (p1:Person)-[member:MemberOf]-(g:Guild {name:Bolling}) return *",
+                "value": "match (p1:Person)-[own:Own]-(d:Dragon), (p1:Person)-[member:MemberOf]-(g:Guild {name:'Bolling'}) return *",
                 "x-doc": "Queries.md",
                 "x-known": [
                   "Q1",
@@ -252,7 +252,7 @@
               },
               "R7": {
                 "summary": "R7 - Two properties on a node: both must apply (Braden Heaney is not FEMALE)",
-                "value": "Match (p:Person {gender: FEMALE, name: 'Braden Heaney'}) return *",
+                "value": "Match (p:Person {gender: 'FEMALE', name: 'Braden Heaney'}) return *",
                 "x-doc": "regression (Q12)",
                 "x-known": [
                   "Q12"
