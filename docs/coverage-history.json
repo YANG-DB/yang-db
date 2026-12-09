@@ -1,0 +1,8 @@
+{
+  "releases": {
+    "0.15.0": {
+      "line": 57.7,
+      "source": "CI run 48119719402 (release/0.15.x, tag commit 94e127c), `coverage` artifact"
+    }
+  }
+}

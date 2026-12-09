@@ -208,6 +208,20 @@ python3 docker/e2e/doc_queries.py --load --reset             # exit 0 = all pass
 - Internal disk: 14 GB free after the colima move (2026-11-20). Docker data is in `/Volumes/DockerVM` (150 GB
   image).
 
+## Release coverage (the ratchet, F37.3)
+Rule: **raise the coverage baseline at each release, never lower it.** The baseline is the highest line coverage in
+[coverage-history.json](https://github.com/YANG-DB/yang-db/blob/main/docs/coverage-history.json) (one entry per
+release, `line` null when not measured, with a `source`). At release prep, on the release commit's CI run:
+```bash
+python3 .github/scripts/release_coverage.py record X.Y.Z --run <CI run id>   # or --coverage coverage/coverage.json
+python3 .github/scripts/release_coverage.py note X.Y.Z                       # the line for the release notes
+```
+`record` refuses a figure more than 0.1 below the baseline (the noise the PR gate allows): raise coverage first, or do
+not release. If no JaCoCo artifact can be read, `record X.Y.Z --not-measured`: never write a guessed figure. Paste the
+`note` line into `docs/releases/vX.Y.Z.md` (template: `- Coverage: NN.N% of lines, measured by JaCoCo in CI on the
+release commit (+N.N points against X.Y.Z's NN.N%).`). CI runs `release_coverage.py --check` on every PR. The dashboard
+trends draw the figure per release. The per-PR gate (`diff_coverage.py`) is separate and unchanged.
+
 ## Dashboard
 A local live page of the agents' work: who is working, done or blocked (from their reports), their next steps, the
 partly done ROADMAP items and their blockers, the next release's progress, and per completed release the cost, active
@@ -223,8 +237,8 @@ python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
 - **Status:** as reported; a `working` report older than 10 min shows as stale. Sessions with no trace file appear
   from their transcripts, marked "no trace".
 - **Trends:** `/api/data` has `trends`, one entry per release from 0.8.0 whose window has calls (cost, cost by model,
-  input/output/cache-read/cache-write tokens, PRs, active hours, cost per PR and per hour); panel F draws it as three
-  inline SVG charts (no CDN) with hover tooltips.
+  input/output/cache-read/cache-write tokens, PRs, active hours, cost per PR and per hour, and `coverage` from
+  `docs/coverage-history.json`); panel F draws it as four inline SVG charts (no CDN, the last one is line coverage per release) with hover tooltips.
 - **Snapshot (GitHub Pages):** `python3 .github/scripts/dashboard.py --snapshot [--out docs/dashboard/data.json]` writes
   the `/api/data` payload with `snapshot: true` and `snapshot_at`, each agent marked `as_of`, and no absolute paths,
   user names or e-mail addresses. The page tries `/api/data` first and falls back to `./data.json` with a banner

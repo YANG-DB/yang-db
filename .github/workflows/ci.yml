@@ -88,6 +88,12 @@ jobs:
       - name: No doc links outside docs/
         run: python3 .github/scripts/doc_links.py
 
+      # F37.3 ratchet: the per-release coverage record is well formed and never goes down
+      - name: Coverage history is valid
+        run: |
+          python3 .github/scripts/release_coverage.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_release_coverage.py'
+
       # F37.5 style guard (.github/scripts/style_guard.py): only the Java lines this PR adds or changes are checked
       # (spaces not tabs, LF, braces on the same line, final newline); old code and trailing whitespace are never
       # flagged. Blocking. Not Spotless: its ratchet works per file, so touching one of the 29 files that still have
