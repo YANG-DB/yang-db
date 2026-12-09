@@ -75,9 +75,20 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
   the query's chosen plan is saved with it), for every query, not only `_stored` ones, and the index mapping is
-  versioned (`_meta.fuse_system_mapping_version`, now 2). They are written when a query or cursor is created, so the
+  versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 3 since 0.16). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
-  saving them; expired non-`_stored` query documents are not served but are removed only by the clean-up of F35.2;
+  saving them; expired non-`_stored` query documents are not served but are not removed yet;
+- since 0.16 (F35.2) `fuse_system` also holds each finished result page (`kind: page`, its rows as returned, mapping
+  version 3), written once per page, so any engine task can read a page another task made (`GET .../page/{id}` and
+  `.../data`). A page of a non-`_stored` query expires its query's `ttl` after it was made; the saved-results
+  clean-up (`DELETE /fuse/projection?olderThan=`, run on a schedule) deletes expired pages too, by search and bulk
+  delete (no extra permission). Deleting a query or a cursor deletes its pages. Only pages whose rows fit
+  `fuse.resources.pageMaxBytes` (default 524288, 512 KB of JSON) are saved: a larger page is still returned, only not
+  saved, so each write stays small next to the domain's heap (a 100,000-row page is many MB; 0 saves no page). Saved
+  pages grow the index with the rows clients fetch: size `fuse_system` for that, or set
+  `fuse.resources.durable = false`. Sticky sessions stay
+  until F35.3/F35.4: a cursor's *next* page still needs the task that holds it. An existing `fuse_system` index keeps
+  its older mapping (version 2): the new fields are mapped dynamically, which works, and the mapping isn't updated;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);

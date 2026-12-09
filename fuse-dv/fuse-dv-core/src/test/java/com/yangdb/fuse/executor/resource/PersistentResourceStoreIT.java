@@ -1,7 +1,15 @@
 package com.yangdb.fuse.executor.resource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yangdb.fuse.dispatcher.driver.PageDriverBase;
+import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.dispatcher.resource.store.ResourceStoreFactory;
+import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
+import com.yangdb.fuse.model.results.Assignment;
+import com.yangdb.fuse.model.results.AssignmentsQueryResult;
+import com.yangdb.fuse.model.results.Entity;
+import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.dispatcher.resource.store.SystemResourceKind;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.query.Query;
@@ -162,6 +170,117 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Assert.assertTrue(restarted().deleteCursorResource("v1", "1"));
         Assert.assertFalse(restarted().deleteCursorResource("v1", "1"));
         Assert.assertFalse(restarted().getCursorDefinition("v1", "nope").isPresent());
+    }
+
+    /** an engine task: its own stores (memory first, then the system index) and page driver, on the shared node */
+    private static final class Engine {
+        final ResourceStoreFactory store;
+        final PageDriverBase pages;
+
+        Engine(PersistentResourceStore persistent) {
+            store = new ResourceStoreFactory(persistent);
+            pages = new PageDriverBase(store, new DefaultAppUrlSupplier("/fuse"), null) {
+                @Override
+                protected PageResource<QueryResultBase> createResource(QueryResource queryResource, CursorResource cursorResource, String pageId, int pageSize) {
+                    AssignmentsQueryResult rows = AssignmentsQueryResult.Builder.instance()
+                            .withAssignment(Assignment.Builder.instance().withEntity(Entity.Builder.instance()
+                                    .withEType("Dragon").withEID("Dragon_" + pageId)
+                                    .withETag(new java.util.HashSet<>(Collections.singleton("A"))).build()).build())
+                            .build();
+                    return new PageResource<QueryResultBase>(pageId, rows, pageSize, 12).withActualSize(1).available();
+                }
+            };
+        }
+
+        /** a query with one open cursor, created on this engine */
+        void query(String id, StorageType type, long ttl) {
+            Query query = Query.Builder.instance().withName(id).withOnt("Dragons").build();
+            store.addQueryResource(new QueryResource(new CreateQueryRequest(id, id, query), query, null,
+                    new QueryMetadata(type, id, id, false, System.currentTimeMillis(), ttl), PlanWithCost.EMPTY_PLAN));
+            store.addCursorResource(id, new CursorResource("1", null, null, new CreatePathsCursorRequest(new CreatePageRequest(5))));
+        }
+    }
+
+    private static boolean pageDocExists(String queryId, String pageId) {
+        try {
+            return client.prepareGet(PersistentResourceStore.SYSTEM, queryId + "/1/" + pageId).get().isExists();
+        } catch (org.opensearch.index.IndexNotFoundException e) {
+            return false;
+        }
+    }
+
+    @Test
+    public void testTwoEnginesShareFinishedPages() throws Exception {
+        Engine a = new Engine(store);
+        Engine b = new Engine(restarted());
+        a.query("q1", StorageType._volatile, 100000L);
+        String first = a.pages.create("q1", "1", 5).get().getResourceId();
+        String second = a.pages.create("q1", "1", 5).get().getResourceId();
+        Map<String, Object> source = client.prepareGet(PersistentResourceStore.SYSTEM, "q1/1/" + first).get().getSource();
+        Assert.assertEquals(SystemResourceKind.PAGE, source.get(SystemResourceKind.FIELD));
+
+        //engine b holds no cursor: it reads both pages back from the system index, with the same JSON
+        Assert.assertFalse(b.store.getQueryResource("q1").get().getCursorResource("1").isPresent());
+        ObjectMapper json = new ObjectMapper();
+        for (String pageId : new String[]{first, second}) {
+            Assert.assertEquals(json.writeValueAsString(a.pages.getData("q1", "1", pageId).get()),
+                    json.writeValueAsString(b.pages.getData("q1", "1", pageId).get()));
+            Assert.assertEquals(1, b.pages.getInfo("q1", "1", pageId).get().getActualPageSize());
+            Assert.assertEquals(5, b.pages.getInfo("q1", "1", pageId).get().getRequestedPageSize());
+            Assert.assertEquals(12, b.pages.getInfo("q1", "1", pageId).get().getExecutionTime());
+        }
+        Assert.assertTrue(b.pages.getData("q1", "1", second).get() instanceof AssignmentsQueryResult);
+        Assert.assertFalse(b.pages.getData("q1", "1", "9").isPresent());
+        //the saved page is not a query, a cursor or another query's page
+        Assert.assertFalse(b.store.getQueryResource("q1/1/" + first).isPresent());
+        Assert.assertFalse(b.store.getPageResource("other", "1", first).isPresent());
+
+        //deleting a page on b deletes the saved copy; deleting the query deletes the rest
+        Assert.assertTrue(b.pages.delete("q1", "1", first).get());
+        Assert.assertFalse(pageDocExists("q1", first));
+        Assert.assertTrue(a.store.deleteQueryResource("q1"));
+        Assert.assertFalse(pageDocExists("q1", second));
+    }
+
+    @Test
+    public void testSavedPageExpiresWithItsQueryTtl() throws Exception {
+        Engine a = new Engine(store);
+        PersistentResourceStore other = restarted();
+        a.query("short", StorageType._volatile, 1L);
+        a.query("kept", StorageType._stored, 1L);
+        String expiring = a.pages.create("short", "1", 5).get().getResourceId();
+        String stored = a.pages.create("kept", "1", 5).get().getResourceId();
+        Thread.sleep(50);
+
+        //an expired page is not served, though its document is still there until the clean-up
+        Assert.assertFalse(other.getPageResource("short", "1", expiring).isPresent());
+        Assert.assertTrue(pageDocExists("short", expiring));
+        //a stored query's page has no expiry
+        Assert.assertTrue(other.getPageResource("kept", "1", stored).isPresent());
+
+        refresh();
+        Assert.assertEquals(1, a.store.deleteExpiredPages(System.currentTimeMillis()));
+        Assert.assertFalse(pageDocExists("short", expiring));
+        Assert.assertTrue(pageDocExists("kept", stored));
+        Assert.assertEquals(0, other.deleteExpiredPages(System.currentTimeMillis()));
+    }
+
+    @Test
+    public void testNotDurableSavesNoPage() {
+        Engine a = new Engine(store);
+        a.store.setDurable(false);
+        a.query("s1", StorageType._volatile, 100000L);
+        String pageId = a.pages.create("s1", "1", 5).get().getResourceId();
+        Assert.assertTrue(a.pages.getData("s1", "1", pageId).isPresent());
+        Assert.assertFalse(pageDocExists("s1", pageId));
+    }
+
+    @Test
+    public void testExpiredPagesCleanUpWithoutSystemIndex() {
+        dropSystemIndex();
+        Assert.assertEquals(0, restarted().deleteExpiredPages(System.currentTimeMillis()));
+        Assert.assertFalse(restarted().getPageResource("q", "1", "1").isPresent());
+        Assert.assertFalse(restarted().deletePageResource("q", "1", "1"));
     }
 
     private static QueryResource queryResource(String id, String name) {

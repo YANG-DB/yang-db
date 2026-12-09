@@ -153,6 +153,11 @@ public class LoggingResourceStore implements ResourceStore {
     }
 
     @Override
+    public long deleteExpiredPages(long now) {
+        return this.innerResourceStore.deleteExpiredPages(now);
+    }
+
+    @Override
     public boolean deletePageResource(String queryId, String cursorId, String pageId) {
         Optional<QueryResource> queryResource = this.innerResourceStore.getQueryResource(queryId);
         Optional<CursorResource> cursorResource = queryResource.flatMap(queryResource1 -> queryResource1.getCursorResource(cursorId));

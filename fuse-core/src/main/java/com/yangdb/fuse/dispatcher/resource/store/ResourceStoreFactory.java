@@ -154,15 +154,27 @@ public class ResourceStoreFactory implements ResourceStore {
     @Override
     public boolean addPageResource(String queryId, String cursorId, PageResource pageResource) {
         if (queryId == null || cursorId == null) return false;
-        return stores.stream().filter(store -> store.getQueryResource(queryId).isPresent())
+        final boolean added = stores.stream().filter(store -> store.getQueryResource(queryId).isPresent())
                 .findFirst().orElse(stores.iterator().next())
                 .addPageResource(queryId, cursorId, pageResource);
+        //F35.2: a finished page of a query this engine holds is saved too, so any engine can read it back
+        final Optional<QueryResource> inMemory = stores.iterator().next().getQueryResource(queryId);
+        if (pageResource != null && pageResource.isAvailable() && inMemory.isPresent())
+            persist("page " + queryId + "/" + cursorId + "/" + pageResource.getPageId(),
+                    store -> store.addPageResource(queryId, cursorId, pageResource, inMemory.get().getQueryMetadata()));
+        return added;
     }
 
     @Override
     public boolean deletePageResource(String queryId, String cursorId, String pageId) {
         if (queryId == null || cursorId == null || pageId == null) return false;
-        return stores.stream().filter(store -> store.deletePageResource(queryId, cursorId, pageId)).findFirst().isPresent();
+        //every store, so a saved page is gone too
+        return stores.stream().map(store -> store.deletePageResource(queryId, cursorId, pageId)).reduce(false, Boolean::logicalOr);
+    }
+
+    @Override
+    public long deleteExpiredPages(long now) {
+        return stores.stream().mapToLong(store -> store.deleteExpiredPages(now)).sum();
     }
 
     @Override
