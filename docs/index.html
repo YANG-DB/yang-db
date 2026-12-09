@@ -566,6 +566,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>Q40</b> V1 <code>/plan</code> checks a query the way <code>/run</code> and <code>/validate</code> do (translate, rewrite, then validate), so it plans every query <code>/run</code> accepts (0.16)</li>
         <li><b>Q19</b> V1 <code>RelUntyped</code> with no <code>vTypes</code> means any relation, like <code>["_all"]</code>, instead of dropping the relation; the V1 schema accepts it (0.15)</li>
         <li><b>Q18</b> V1 <code>/validate</code> checks a query the way <code>/run</code> does (translate, rewrite, then validate): a query valid only once rewritten passes, and a failure is reported as <code>valid: false</code> instead of an empty answer (0.15)</li>
+        <li><b>Q20</b> A V1 query whose <code>next</code> leads back to an earlier element is refused with "Ontology Contains Cycle" and the path, on <code>/run</code> and <code>/validate</code>, instead of crashing with <code>StackOverflowError</code> (0.16)</li>
         <li><b>CI retries Maven downloads</b> and keeps its cache after a failed run, so Maven Central refusing the runner no longer costs a manual re-run</li>
         <li><b>Release timeline</b>: <a href="timeline.html">every release and what it added</a>, each feature linked to its docs and examples</li>
         <li><b>Agent playbook</b>: measured cost per unit of work, which model does what, and a cost estimate before every task; short replies to keep each session cheap</li>

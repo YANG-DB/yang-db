@@ -115,4 +115,38 @@ public class QueryDriverBaseValidateTest {
         assertTrue(result.errors().iterator().hasNext());
         assertNotNull(run().get().getError());
     }
+    /** Q20: with the real V1 transformer, a cycle is a refusal on /validate and an error on /run, not a crash */
+    @Test
+    public void testValidateAndRunReportACycle() {
+        com.yangdb.fuse.dispatcher.asg.QueryToAsgTransformer transformer = new com.yangdb.fuse.dispatcher.asg.QueryToAsgTransformer();
+        QueryDriverBase real = new QueryDriverBase(null, null, transformer::transform, null, asg -> ValidationResult.OK,
+                store, new DefaultAppUrlSupplier("/fuse")) {
+            @Override
+            protected QueryResource createResource(CreateQueryRequest request, Query query, AsgQuery asgQuery, QueryMetadata metadata) {
+                return new QueryResource(request, query, asgQuery, metadata, null);
+            }
+
+            @Override
+            protected PlanWithCost<Plan, PlanDetailedCost> planWithCost(QueryMetadata metadata, AsgQuery query) {
+                return null;
+            }
+
+            @Override
+            protected AsgQuery rewrite(AsgQuery asgQuery) {
+                return asgQuery;
+            }
+        };
+        Query cycle = Query.Builder.instance().withName("cycle").withOnt("Dragons").withElements(java.util.Arrays.asList(
+                new com.yangdb.fuse.model.query.Start(0, 1),
+                new com.yangdb.fuse.model.query.entity.ETyped(1, "A", "Person", 2, 0),
+                new com.yangdb.fuse.model.query.Rel(2, "Know", com.yangdb.fuse.model.query.Rel.Direction.R, null, 3, 0),
+                new com.yangdb.fuse.model.query.entity.ETyped(3, "B", "Person", 4, 0),
+                new com.yangdb.fuse.model.query.Rel(4, "Know", com.yangdb.fuse.model.query.Rel.Direction.R, null, 1, 0))).build();
+
+        ValidationResult result = real.validateAndRewriteQuery(cycle);
+        assertFalse(result.valid());
+        assertTrue(result.toString(), result.toString().contains("Ontology Contains Cycle"));
+        String runError = real.create(new CreateQueryRequest("q1", "q", cycle)).get().getError().getErrorDescription();
+        assertTrue(runError, runError.contains("Ontology Contains Cycle"));
+    }
 }
