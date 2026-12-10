@@ -1374,6 +1374,8 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             the public run log.
             Second attempt (2026-12-10): the OIDC login worked; `create-domain` was refused because the access policy file
             had line breaks (AWS checks it against `.*`); the script now writes it on one line. No domain was created.
+            Third attempt (2026-12-10): same refusal, because the file still ended with a line break; the script now
+            writes none, and the test checks the exact output. No domain was created.
       - [ ] First run on 2.19, then on 3.x; fold the result into `fgac-role.json` and `docs/deploy/aws.md`
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)

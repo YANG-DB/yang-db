@@ -98,8 +98,8 @@ class Scripts(unittest.TestCase):
         finally:
             os.unlink(f.name)
         self.assertEqual(0, r.returncode, r.stderr)
-        self.assertEqual('{"Version":"2012-10-17","Statement":[{"Effect":"Allow"}]}', r.stdout.rstrip("\n"))
-        self.assertNotIn("\n", r.stdout.rstrip("\n"))
+        # exactly this text: no line break anywhere, the last one included (the second real run failed on it)
+        self.assertEqual('{"Version":"2012-10-17","Statement":[{"Effect":"Allow"}]}', r.stdout)
 
     def test_bash_syntax(self):
         for s in SCRIPTS:
