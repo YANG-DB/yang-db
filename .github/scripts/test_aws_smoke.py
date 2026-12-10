@@ -120,6 +120,41 @@ class Scripts(unittest.TestCase):
             self.assertTrue(os.stat(s).st_mode & stat.S_IXUSR, s)
 
 
+class HopExpectations(unittest.TestCase):
+    """The first full run (2026-12-10) failed both one-hop checks: the domain stores every CSV edge, the engine answers only
+    edges whose two vertices exist (83 and 96), and the check compared the engine with the stored count."""
+    def load(self):
+        import types
+        had = "sigv4_call" in sys.modules
+        if not had:   # smoke_checks imports sigv4_call, which needs botocore; use a stand-in only when botocore is absent
+            try:
+                sys.path.insert(0, SMOKE)
+                import sigv4_call  # noqa: F401
+            except ImportError:
+                sys.modules["sigv4_call"] = types.ModuleType("sigv4_call")
+            finally:
+                sys.path.remove(SMOKE)
+        sys.path[:0] = [SMOKE, os.path.join(ROOT, "docker", "e2e")]
+        try:
+            import smoke_checks
+        finally:
+            del sys.path[:2]
+            if not had and getattr(sys.modules.get("sigv4_call"), "call", None) is None:
+                del sys.modules["sigv4_call"]   # never leave the stand-in for the SignedCall tests
+        return smoke_checks
+
+    def test_expected_counts_are_the_edges_with_both_vertices(self):
+        sc = self.load()
+        got = {h[0]: sc.edges_with_both_ends(*h[5:]) for h in sc.HOPS}
+        self.assertEqual({"MemberOf, Person to Guild": 83, "Own, Person to Dragon": 96}, got)
+
+    def test_the_tutorial_csv_does_hold_dangling_edges(self):
+        sc = self.load()
+        edge_rows = {"MembersOfGuilds.csv": 551, "OwnsDragon.csv": 963}
+        for h in sc.HOPS:
+            self.assertLess(sc.edges_with_both_ends(*h[5:]), edge_rows[h[5]], h[0])
+
+
 class FakeAws(unittest.TestCase):
     """smoke.sh and teardown.sh against a fake `aws` that records its calls."""
 

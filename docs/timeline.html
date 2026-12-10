@@ -466,7 +466,7 @@ var PLANNED = [
   ]},
  {v:"0.17.0", title:"Showcase datasets", line:3, closed:true,
   f:[
-   {c:"platform", id:"AWS", t:"AWS blueprint smoke test", d:"The engine's SigV4 and the least-privilege role on a real Amazon OpenSearch Service domain. A manual workflow is built and has been tried twice; each time a script bug stopped it before the engine started, so it has not passed yet.",
+   {c:"platform", id:"AWS", t:"AWS blueprint smoke test", d:"The engine's SigV4 and the least-privilege role on a real Amazon OpenSearch Service domain. A manual workflow is built. Its first full run on OpenSearch 2.19 showed SigV4, the role (no 403), the load and the saved-query calls working; two count checks failed on a flaw in the check (fixed). A clean run is still to do.",
     l:[["Runbook", G+"docs/deploy/aws/smoke/README.md"],["AWS guide", G+"docs/deploy/aws.md"]]},
    {c:"platform", id:"F35.3b", t:"A cursor continues after a restart", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
