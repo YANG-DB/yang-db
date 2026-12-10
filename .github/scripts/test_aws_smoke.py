@@ -277,9 +277,13 @@ class ProductionChecks(unittest.TestCase):
                 return 200, "{}"
             if m == "GET" and p.endswith("/_settings"):
                 return 200, '{"i": {"settings": {"index": {"codec": "x", "number_of_shards": "2", "number_of_replicas": "0"}}}}'
+            if m == "GET" and "_nodes/stats" in p:
+                return 200, '{"nodes": {"n1": {"thread_pool": {"write": {"rejected": 3}, "search": {"rejected": 0}}}, "n2": {"thread_pool": {"write": {"rejected": 4}, "search": {"rejected": 1}}}}}'
             return 200, ""
         d = self.FakeDomain(handler)
         sc.probe_service(d)
+        self.assertEqual(7, [r for r in sc.rows if r[0].startswith("write thread pool")][0][2])
+        self.assertEqual(1, [r for r in sc.rows if r[0].startswith("search thread pool")][0][2])
         self.assertFalse([r for r in sc.rows if r[3] == "FAIL"])
         self.assertTrue(any("refused, HTTP 400: unknown codec zstd" in r[2] for r in sc.rows))
         deleted = {p for m, p in d.calls if m == "DELETE"}
@@ -325,6 +329,124 @@ class ProductionChecks(unittest.TestCase):
         pattern = re.search(r'\[\[ "\$VERSION" =~ (\^.*\$) \]\]', script).group(1)
         for ok in ("2.19", "3.10"):
             self.assertRegex(ok, pattern)
+
+
+class BulkAndMinimalRole(unittest.TestCase):
+    def sc(self):
+        sc = HopExpectations().load()
+        sc.rows.clear(); sc.forbidden.clear()
+        return sc
+
+    def test_bulk_csv_has_the_tutorial_layout_unique_ids_and_the_asked_rows(self):
+        import csv as _csv, io as _io
+        sc = self.sc()
+        rows = list(_csv.reader(_io.StringIO(sc.bulk_csv(50).decode())))
+        self.assertEqual(51, len(rows))
+        real = open(os.path.join(ROOT, "docs", "tutorial", "sample", "dragons", "csv", "horses.csv")).readline().strip()
+        self.assertEqual(real, ",".join(f'"{c}"' for c in rows[0]))
+        ids = [r[0] for r in rows[1:]]
+        self.assertEqual(50, len(set(ids)))
+        real_ids = sc.csv_ids("horses.csv")
+        self.assertFalse(real_ids & set(ids), "bulk ids must not collide with the tutorial's horses")
+
+    def test_bulk_load_passes_when_every_row_is_stored_and_fails_when_some_are_not(self):
+        sc = self.sc()
+        stored = {"horse": 500}
+
+        class D(ProductionChecks.FakeDomain):
+            def count(self, index, query=None):
+                return stored["horse"]
+        sc.engine_http = lambda m, u, b=None, t=0: {"responses": [{"successes": [1] * 20, "failures": []}]}
+        stored["horse"] = 500
+        d = D()
+        d.call = lambda m, p, b=None: (stored.__setitem__("horse", 520) or (200, "{}"))
+        sc.check_bulk_load("f", d, 20)
+        self.assertEqual(["pass", "info"], [r[3] for r in sc.rows])
+        sc.rows.clear()
+        stored["horse"] = 500
+        d.call = lambda m, p, b=None: (stored.__setitem__("horse", 515) or (200, "{}"))
+        sc.check_bulk_load("f", d, 20)
+        self.assertEqual("FAIL", sc.rows[0][3])
+        sc.rows.clear()
+        sc.engine_http = lambda m, u, b=None, t=0: {"responses": [{"successes": [1] * 15, "failures": [{"id": "x", "reason": "429"}] * 5}]}
+        d.call = lambda m, p, b=None: (stored.__setitem__("horse", 520) or (200, "{}"))
+        sc.check_bulk_load("f", d, 20)
+        self.assertEqual("FAIL", sc.rows[0][3])
+        self.assertIn("5 failed", sc.rows[0][2])
+
+    def test_the_role_body_is_what_smoke_sh_builds(self):
+        sc = self.sc()
+        role = sc.role_body(os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json"), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
+        self.assertEqual(sc.PATTERNS, role["index_permissions"][0]["index_patterns"])
+        self.assertEqual(sc.PATTERNS, role["index_permissions"][-1]["index_patterns"])
+        sh = open(SCRIPTS[0]).read()
+        shell_actions = re.search(r"LOAD_ACTIONS='(\[.*?\])'", sh).group(1)
+        self.assertEqual(__import__("json").loads(shell_actions), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
+
+    def test_without_action_removes_it_everywhere_and_drops_empty_blocks(self):
+        sc = self.sc()
+        role = sc.role_body(os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json"), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
+        r = sc.without_action(role, "indices:admin/mappings/get")
+        self.assertNotIn("indices:admin/mappings/get", [a for b in r["index_permissions"] for a in b["allowed_actions"]])
+        self.assertIn("indices:admin/mappings/get", [a for b in role["index_permissions"] for a in b["allowed_actions"]], "original untouched")
+        self.assertNotIn("cluster:monitor/state", sc.without_action(role, "cluster:monitor/state")["cluster_permissions"])
+        only = {"cluster_permissions": [], "index_permissions": [{"index_patterns": ["a"], "allowed_actions": ["x"]}]}
+        self.assertEqual([], sc.without_action(only, "x")["index_permissions"])
+        names = sc.permission_names(role)
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_minimal_role_reports_needed_and_not_shown_and_always_restores_the_role(self):
+        sc = self.sc()
+        role = {"cluster_permissions": ["c1"], "index_permissions": [{"index_patterns": ["a"], "allowed_actions": ["read", "write"]}]}
+        puts = []
+
+        class D(ProductionChecks.FakeDomain):
+            pass
+        d = D(lambda m, p, b: (puts.append(b) or (200, "{}")))
+        state = {"role": role}
+
+        def suite(fuse):
+            acts = [a for b in puts[-1]["index_permissions"] for a in b["allowed_actions"]] if puts else ["read", "write"]
+            return None if "read" in acts else "a query"
+        sc.small_suite = suite
+        sc.check_minimal_role("f", d, role, settle=0)
+        verdict = {r[0]: r[2] for r in sc.rows}
+        self.assertEqual("the suite breaks at a query", verdict["role without read"])
+        self.assertEqual("the suite still passes", verdict["role without write"])
+        self.assertIn("read", [r[2] for r in sc.rows if r[0] == "needed by the suite"][0])
+        self.assertEqual(role, puts[-1], "the original role is put back last")
+        self.assertFalse([r for r in sc.rows if r[3] == "FAIL"])
+
+    def test_minimal_role_restores_the_role_even_when_the_suite_raises(self):
+        sc = self.sc()
+        role = {"cluster_permissions": ["c1"], "index_permissions": []}
+        puts = []
+        d = ProductionChecks.FakeDomain(lambda m, p, b: (puts.append(b) or (200, "{}")))
+        calls = {"n": 0}
+
+        def suite(fuse):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise RuntimeError("boom")
+        sc.small_suite = suite
+        with self.assertRaises(RuntimeError):
+            sc.check_minimal_role("f", d, role, settle=0)
+        self.assertEqual(role, puts[-1])
+
+    def test_minimize_phase_refuses_a_local_opensearch(self):
+        sc = self.sc()
+        with self.assertRaises(SystemExit) as c:
+            sc.main(["--local-opensearch", "http://localhost:9200", "--phase", "minimize"])
+        self.assertEqual(2, c.exception.code)
+
+    def test_workflow_bulk_and_minimize_are_wired_and_minimize_is_off_by_default(self):
+        w = workflow_text()
+        self.assertIn("--bulk-rows 100000", w)
+        self.assertRegex(w, r"minimize_permissions:\n\s+description:.*\n\s+required: false\n\s+type: boolean\n\s+default: false")
+        self.assertLess(w.index("--phase probe"), w.index("--phase minimize"))
+        self.assertLess(w.index("--phase minimize"), w.index("--phase refresh"))
+        ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
+        self.assertIn("--bulk-rows 20000 --restore-after-bulk", ci)
 
 
 class RenewalCredentials(unittest.TestCase):

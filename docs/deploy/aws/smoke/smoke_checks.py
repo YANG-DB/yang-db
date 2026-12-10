@@ -21,6 +21,11 @@ Production questions (every figure is measured in the run, no threshold is assum
   settings     the shards, replicas and codec the engine gave its indices (read as the engine role)
   --phase probe   as the master user (the deployer role): which index.codec values, shard and replica settings and a
                force-merge the service accepts, on throw-away indices that are deleted at the end
+  bulk         with --bulk-rows N: N generated Horse rows through the engine in one request (the engine sends them in
+               chunks): seconds, rows per second, failures, stored count; the 429s are read from the domain's write
+               thread pool (`rejected`) in the probe phase and from the engine log
+  --phase minimize  as the master user: take each permission of the engine role away, one at a time, rerun a small
+               suite as the engine role, put the role back. Reports which removals broke the suite
   --phase refresh with --renew-cmd: the engine runs on renewable credentials (credential_process, see smoke.sh refresh);
                the first credentials expire during the loop, a renewal is written part-way through, queries must go on
                answering after the first credentials' expiry
@@ -197,6 +202,40 @@ def check_projection_and_delete(fuse, domain, wait_seconds):
     add("saved rows left after the delete", domain.count("projection_dragons"), "-", None)
 
 
+BULK_HEADER = ["id", "name", "weight", "maxSpeed", "distance"]
+
+
+def bulk_csv(n, first_id=10_000_000):
+    """n generated Horse rows in the tutorial's horses.csv layout, ids far from the tutorial's."""
+    out = io.StringIO()
+    w = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\n")
+    w.writerow(BULK_HEADER)
+    for i in range(n):
+        w.writerow([first_id + i, f"Bulk Horse {i}", 100 + i % 400, 10 + i % 30, i % 1000])
+    return out.getvalue().encode()
+
+
+def check_bulk_load(fuse, domain, n, restore=False):
+    before = domain.count("horse")
+    body = bulk_csv(n)
+    t = time.time()
+    resp = engine_http("POST", f"{fuse}/load/ontology/Dragons/csv/load?" + urllib.parse.urlencode(
+        {"directive": "INSERT", "type": "vertex", "label": "Horse"}), body)
+    secs = time.time() - t
+    ok, bad, first = load_tutorial.count_outcomes(resp)
+    if isinstance(resp, dict) and resp.get("error"):
+        bad, first = max(bad, 1), first or load_tutorial.error_text(resp["error"])
+    domain.call("POST", "/horse/_refresh")
+    after = domain.count("horse")
+    want = before + n if isinstance(before, int) else "?"
+    add(f"bulk load of {n} Horse rows in one request ({len(body) / 1e6:.1f} MB): stored after", want,
+        f"{ok} loaded, {bad} failed" + (f" (first: {str(first)[:80]})" if first else "") + f"; domain {after}", bad == 0 and after == want)
+    add("bulk load speed", "-", f"{secs:.0f} s, {n / max(secs, 0.001):.0f} rows/s", None)
+    if restore:   # the CI rehearsal shares its OpenSearch with the steps after it: put the tutorial data back
+        problems = load_tutorial.load(fuse, domain.base, reset=True)
+        add("tutorial data reloaded after the bulk test (rehearsal only)", "-", f"{problems} problem(s)", problems == 0)
+
+
 def percentile(values, q):
     """Nearest-rank percentile of a non-empty list."""
     v = sorted(values)
@@ -297,6 +336,8 @@ def check_restart(fuse, domain, restart_cmd, timeout=300):
     add("the cursor made before the restart, next page (F35.3b: not built, so not judged)", "-", outcome, None)
 
 
+DEFAULT_LOAD_ACTIONS = ('["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put",'
+                        '"indices:monitor/settings/get","indices:admin/mappings/get","indices:admin/refresh*"]')  # as smoke.sh
 CODECS = ["zstd", "zstd_no_dict", "best_compression", "default"]
 
 
@@ -319,8 +360,108 @@ def probe_service(domain):
         add(f"force-merge an index with index.codec = {codec}", "-", "accepted" if status == 200 else f"refused, HTTP {status}: {text[:100]}", None)
     for codec in CODECS:
         domain.call("DELETE", f"/smoke_probe_{codec}")
+    status, text = domain.call("GET", "/_nodes/stats/thread_pool?filter_path=nodes.*.thread_pool.write.rejected,nodes.*.thread_pool.search.rejected")
+    if status == 200:
+        nodes = json.loads(text).get("nodes", {})
+        for pool in ("write", "search"):
+            add(f"{pool} thread pool: requests rejected since the domain started", "-",
+                sum((n.get("thread_pool", {}).get(pool, {}) or {}).get("rejected", 0) for n in nodes.values()), None)
+    else:
+        add("thread pool rejections", "-", f"HTTP {status}", None)
     status, text = domain.call("GET", "/_cat/indices/smoke_probe_*?h=index")
     add("throw-away probe indices left", "-", len(text.split()) if status == 200 else f"HTTP {status}", None)
+
+
+def role_body(fgac_role_path, load_actions):
+    """The role smoke.sh creates: fgac-role.json with the tutorial's index patterns plus the load block."""
+    with open(fgac_role_path) as f:
+        role = json.load(f)
+    for block in role["index_permissions"]:
+        if block["index_patterns"] == ["your-index-pattern-*"]:
+            block["index_patterns"] = list(PATTERNS)
+    role["index_permissions"].append({"index_patterns": list(PATTERNS), "allowed_actions": list(load_actions)})
+    return role
+
+
+def without_action(role, action):
+    """A copy of the role with one permission taken away everywhere it appears (blocks left empty are dropped)."""
+    r = json.loads(json.dumps(role))
+    r["cluster_permissions"] = [a for a in r.get("cluster_permissions", []) if a != action]
+    blocks = []
+    for b in r.get("index_permissions", []):
+        b["allowed_actions"] = [a for a in b["allowed_actions"] if a != action]
+        if b["allowed_actions"]:
+            blocks.append(b)
+    r["index_permissions"] = blocks
+    return r
+
+
+def permission_names(role):
+    seen = []
+    for a in role.get("cluster_permissions", []) + [a for b in role.get("index_permissions", []) for a in b["allowed_actions"]]:
+        if a not in seen:
+            seen.append(a)
+    return seen
+
+
+def small_suite(fuse):
+    """What the engine does day to day, as the engine role. Returns the name of the first step that broke, or None."""
+    def query():
+        ents, _, _ = engine_run(fuse, "MATCH (a:Kingdom) RETURN *")
+        return ents.get("Kingdom") == 8
+
+    def saved_query():
+        res = engine_http("POST", f"{fuse}/query", {"id": "smoke-min", "name": "min", "ontology": "Dragons",
+                          "query": {"ont": "Dragons", "name": "kingdoms", "elements": [
+                              {"type": "Start", "eNum": 0, "next": 1}, {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Kingdom"}]},
+                          "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": 5}}})
+        return bool((res.get("data") or {}).get("cursorResourceInfos"))
+
+    def projection():
+        _, _, run = engine_run(fuse, "MATCH (a:Kingdom) RETURN *", cursor="projection", page_size=100)
+        return not (isinstance(run, dict) and run.get("error"))
+
+    def delete_saved():
+        res = engine_http("DELETE", f"{fuse}/projection?olderThan=1m")
+        return not (isinstance(res, dict) and res.get("error"))
+    for name, fn in (("a query", query), ("a saved query with a cursor", saved_query), ("a saved projection", projection),
+                     ("the delete of saved results", delete_saved)):
+        try:
+            if not fn():
+                return name
+        except Exception as e:  # noqa: BLE001
+            return f"{name} ({type(e).__name__}: {str(e)[:60]})"
+    return None
+
+
+def check_minimal_role(fuse, domain, role, settle=4):
+    """As the master user: take each permission of the engine role away, one at a time, rerun the suite as the engine
+    role, restore the role. A removal that breaks the suite names a needed permission. A removal that does not is NOT
+    shown to be unneeded: the suite does not load data, create indices or force-merge, so those stay."""
+    path = "/_plugins/_security/api/roles/yangdb_engine"
+
+    def put(body):
+        status, text = domain.call("PUT", path, body)
+        if status not in (200, 201):
+            raise RuntimeError(f"PUT role: HTTP {status} {text[:100]}")
+        time.sleep(settle)
+    needed, not_shown = [], []
+    try:
+        base = small_suite(fuse)
+        add("suite with the full role", "-", "passes" if base is None else f"breaks at {base}", base is None)
+        if base is not None:
+            return
+        for name in permission_names(role):
+            put(without_action(role, name))
+            broke = small_suite(fuse)
+            (needed if broke else not_shown).append(name)
+            add(f"role without {name}", "-", f"the suite breaks at {broke}" if broke else "the suite still passes", None)
+    finally:
+        put(role)
+    last = small_suite(fuse)
+    add("role restored, suite passes", "-", "passes" if last is None else f"breaks at {last}", last is None)
+    add("needed by the suite", "-", ", ".join(needed) or "none", None)
+    add("not shown needed by the suite (kept: load, index creation and force-merge are not in it)", "-", ", ".join(not_shown) or "none", None)
 
 
 def check_credential_renewal(fuse, domain, minutes, renew_at, renew_cmd, step_seconds=60):
@@ -374,9 +515,12 @@ def main(argv=None):
     p.add_argument("--region", default=os.environ.get("AWS_REGION"))
     p.add_argument("--version", default=os.environ.get("OPENSEARCH_VERSION", "2.19"))
     p.add_argument("--summary", help="file to append the result table to ($GITHUB_STEP_SUMMARY)")
-    p.add_argument("--phase", choices=["checks", "probe", "refresh"], default="checks",
+    p.add_argument("--phase", choices=["checks", "probe", "refresh", "minimize"], default="checks",
                    help="checks: the main checks (default); probe: index settings the service accepts (as the master user); "
-                        "refresh: queries across the expiry of renewable credentials")
+                        "refresh: queries across the expiry of renewable credentials; "
+                        "minimize: take each permission of the engine role away, one at a time (as the master user)")
+    p.add_argument("--bulk-rows", type=int, default=0, help="checks phase: also load this many generated Horse rows in one request")
+    p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
     p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
     p.add_argument("--renew-cmd", help="refresh phase: the command that writes renewed credentials")
     p.add_argument("--refresh-minutes", type=int, default=17)
@@ -391,13 +535,19 @@ def main(argv=None):
     if a.phase != "checks":
         if a.phase == "probe":
             probe_service(domain)
+        elif a.phase == "minimize":
+            if a.local_opensearch:
+                p.error("--phase minimize needs a domain with fine-grained access control (--endpoint)")
+            load_actions = json.loads(os.environ.get("LOAD_ACTIONS") or DEFAULT_LOAD_ACTIONS)
+            check_minimal_role(a.fuse, domain, role_body(os.path.join(HERE, "..", "fgac-role.json"), load_actions))
         else:
             if not a.renew_cmd:
                 p.error("--phase refresh needs --renew-cmd")
             check_credential_renewal(a.fuse, domain, a.refresh_minutes, a.renew_at, a.renew_cmd)
-        note = ("Master user (the deployer role). Throw-away indices, deleted at the end. Every value was measured in this run."
-                if a.phase == "probe" else "The engine reads renewable credentials (credential_process). Every value was measured in this run.")
-        write_summary(a.summary, a.version, note, title="Service probe" if a.phase == "probe" else "Credential renewal")
+        note, title = {"probe": ("Master user (the deployer role). Throw-away indices, deleted at the end. Every value was measured in this run.", "Service probe"),
+                       "minimize": ("Master user changes the role, the engine role runs the suite; the role is restored at the end. Every value was measured in this run.", "Engine role, one permission at a time"),
+                       "refresh": ("The engine reads renewable credentials (credential_process). Every value was measured in this run.", "Credential renewal")}[a.phase]
+        write_summary(a.summary, a.version, note, title=title)
         failed = [r for r in rows if r[3] == "FAIL"]
         print("SMOKE PASS" if not failed and not forbidden else f"SMOKE FAIL: {len(failed)} check(s), {len(forbidden)} 403(s)")
         return 1 if failed or forbidden else 0
@@ -412,6 +562,11 @@ def main(argv=None):
         check_projection_and_delete(a.fuse, domain, a.delete_wait)
     except Exception as e:  # noqa: BLE001
         add("check_projection_and_delete", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+    if a.bulk_rows:
+        try:
+            check_bulk_load(a.fuse, domain, a.bulk_rows, a.restore_after_bulk)
+        except Exception as e:  # noqa: BLE001
+            add("check_bulk_load", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.restart_cmd:
         try:
             check_restart(a.fuse, domain, a.restart_cmd)
