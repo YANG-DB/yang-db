@@ -256,7 +256,7 @@ jobs:
         run: |
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --reset \
-            --restart-cmd "docker restart dragons-graph" --summary "$GITHUB_STEP_SUMMARY" | tee smoke-rehearsal.log
+            --bulk-rows 20000 --restore-after-bulk --restart-cmd "docker restart dragons-graph" --summary "$GITHUB_STEP_SUMMARY" | tee smoke-rehearsal.log
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --phase probe \
             --summary "$GITHUB_STEP_SUMMARY" | tee -a smoke-rehearsal.log
 

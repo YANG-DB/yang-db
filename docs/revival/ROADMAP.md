@@ -1430,13 +1430,18 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             workers, an engine restart (what survives; whether an old cursor continues is reported, F35.3b), the engine's index
             settings, a service probe as the master user (`index.codec` zstd / zstd_no_dict / best_compression / default,
             shards, force-merge) and credential renewal (a second engine on `credential_process`, expiry at minute 15,
-            renewal at minute 5, about 18 more minutes, workflow input `credential_renewal`). The workflow takes 3.10 as
+            renewal at minute 5, about 18 more minutes, workflow input `credential_renewal`). The workflow takes 3.9 (the latest the service offers) as
             `opensearch_version`.
       - [x] Q48 (2026-12-10): the concurrency row's first CI runs had 9 and 11 of 50 answers with no rows. Engine bug, not
             the check: `/run` scanned the classpath for its cursor type on every call, and concurrent scans closed each
             other's jar; the failure went out as a 2xx answer with the error inside. Fixed (one scan; such a failure is now
             HTTP 500) and the row now counts an answer holding an error as an error. See KNOWN_ISSUES Q48.
-      - [ ] Run those on 2.19 and on 3.10 (on the owner's word); a larger bulk load and a minimal permission list for `fgac-role.json` stay open
+      - [x] Bulk load and minimal role (2026-12-10, built, not yet run on AWS): `--bulk-rows` loads generated Horse rows in one request
+            (100,000 on AWS, 20,000 in the CI rehearsal, which reloads the tutorial data afterwards) and reads the write and
+            search thread-pool `rejected` counters; `--phase minimize` (input `minimize_permissions`, off by default) takes each
+            permission of the engine role away in turn and reports which break a small suite. Not shown needed is not shown unneeded.
+      - [ ] Run those on 2.19 and on 3.9 (on the owner's word); then fold the measured result into `fgac-role.json`; the ECS / ALB /
+            sidecar stack, IAM-only and basic-auth domains and multi-node stay open
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)
 - **Standing rule:** AWS is a long-term target. A feature that changes how the engine connects, what it calls or

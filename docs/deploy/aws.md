@@ -320,7 +320,8 @@ A ready-made version of this test, against a real domain it creates and deletes 
 lists every `403`. It does not deploy the ECS / ALB / NAT stack (planned for 0.17.x). It was built on 2026-12-09 and
 passed its first clean run on 2026-12-10 (OpenSearch 2.19). It now also measures latency, concurrency, an engine
 restart, the index settings, which `index.codec` values the service accepts and credential renewal (built, not yet run on
-AWS); the workflow takes `3.10` as the version.
+AWS); the workflow takes `3.9` (the latest OpenSearch the service offers, per the owner) as the version. A large load (100,000 generated rows, thread-pool
+rejections read) and a leave-one-out run over the engine role's permissions (off by default) are built too, not yet run.
 
 ## Step 6. Run it
 

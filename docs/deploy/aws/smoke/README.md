@@ -86,11 +86,15 @@ no threshold is assumed, so most rows are `info` (a row is `FAIL` only when the 
 | What does the service accept? | `--phase probe`, as the master user | `index.codec` zstd, zstd_no_dict, best_compression, default; 2 shards; force-merge; on throw-away indices, deleted at the end |
 | Does the engine renew its credentials? | `--phase refresh` (workflow input `credential_renewal`, default on, about 18 minutes) | a second engine reads credentials through `credential_process`; the first set expires after 15 minutes, a new one is written at minute 5, and a query every minute must keep answering past minute 15 |
 
+| Does a large load hold? | `--bulk-rows` (100,000 in the workflow, 20,000 in the CI rehearsal) | N generated Horse rows (the tutorial's layout) in one request, which the engine sends in chunks: seconds, rows per second, failures, the stored count; the domain's write and search thread-pool `rejected` counters (probe phase) and the engine log's 429 lines show the pressure |
+| What is the smallest role? | `--phase minimize` (workflow input `minimize_permissions`, default off, about 5 minutes) | as the master user, each permission of the engine role is taken away in turn and a small suite runs as the engine role (a query, a saved query with a cursor, a saved projection, the delete of saved results); the role is put back at the end, even after an error. Lists the permissions whose removal broke the suite. A permission whose removal broke nothing is **not** shown to be unneeded: the suite does not load data, create indices or force-merge, so those stay in `fgac-role.json` |
+
 Not covered, because the runner is not an ECS task: renewal through the ECS task role (the SDK's container provider; the
 `credential_process` path exercises the same refresh code, not the same provider), the sidecar, multi-node domains.
 
-OpenSearch 3.10: start the workflow with `opensearch_version` = `3.10`. The service must offer that version; if it does
-not, `create-domain` is refused at once (no domain, no cost) and the message names the versions it does offer.
+OpenSearch 3.x: the latest version the service offers is 3.9 (the owner's information, 2026-12-10), so start the workflow with
+`opensearch_version` = `3.9`. The engine is built against 3.10.1, so a 3.9 run also checks a client one minor version ahead of
+the server. If the service does not offer a version, `create-domain` is refused at once (no domain, no cost) and the message names the versions it does offer.
 
 ## Rehearsal (free)
 
