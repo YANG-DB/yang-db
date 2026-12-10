@@ -72,6 +72,12 @@ List prices change by region and over time and are **not verified here**: check 
 domain left behind keeps costing: the delete step runs even when the test fails, and `teardown.sh` is the manual
 fallback; check the console after each run.
 
+## Rehearsal (free)
+
+`smoke_checks.py --local-opensearch http://localhost:9200 [--reset]` runs the same loads, counts, hops and `fuse_system` calls
+against a plain OpenSearch, without signing, a role or botocore. The Docker e2e job in CI does this on every pull request,
+so a flaw in a check shows there and not in a paid run. It checks the checks, not SigV4 or the role.
+
 ## One-time IAM setup (already done by the owner; nothing secret belongs here)
 
 The AWS account ID is not recorded in this repository. Region `us-east-2`.

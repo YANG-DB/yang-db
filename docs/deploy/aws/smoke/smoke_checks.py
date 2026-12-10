@@ -13,14 +13,13 @@ fetches a cursor page, saves a projection and runs `DELETE /fuse/projection?olde
 table is a measured value; a 403 from the domain or from an engine call is listed with the call that caused it.
 Exits 1 if any check fails.
 """
-import argparse, csv, io, json, os, sys, time, urllib.error, urllib.parse
+import argparse, csv, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "docker", "e2e")))
 
 import load_tutorial  # noqa: E402  (docker/e2e)
-import sigv4_call  # noqa: E402
 
 PATTERNS = ["dragon", "person", "horse", "kingdom", "guild", "idx_fire_*", "idx_freeze_*", "know", "memberof",
             "originatedin", "own", "registeredin", "subjectof"]
@@ -39,14 +38,29 @@ engine_http = load_tutorial.http
 
 class Domain:
     """Signed calls to the domain as the engine role; every 403 is recorded with the call that caused it."""
-    def __init__(self, endpoint, region):
-        self.base, self.region = f"https://{endpoint}", region
+    def __init__(self, endpoint, region, local_url=None):
+        # local_url: a plain OpenSearch (the CI Docker one) for the rehearsal: no signing, no role, no botocore
+        self.local = bool(local_url)
+        self.base, self.region = (local_url.rstrip("/") if local_url else f"https://{endpoint}"), region
 
     def call(self, method, path, body=None):
+        if self.local:
+            return self._plain(method, path, body)
+        import sigv4_call  # needs botocore, which the rehearsal does not
         status, text = sigv4_call.call(method, self.base + path, body, self.region)
         if status == 403:
             forbidden.append((f"{method} {path}", text[:300]))
         return status, text
+
+    def _plain(self, method, path, body):
+        data = None if body is None else (body if isinstance(body, (bytes, str)) else json.dumps(body))
+        req = urllib.request.Request(self.base + path, method=method, headers={"Content-Type": "application/json"},
+                                     data=data.encode() if isinstance(data, str) else data)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode()
 
     def count(self, index, query=None):
         status, text = self.call("POST", f"/{index}/_count", query or {"query": {"match_all": {}}})
@@ -99,7 +113,7 @@ def protect(domain_http):
 
 def check_load(fuse, domain):
     t = time.time()
-    problems = load_tutorial.load(fuse, domain.base, reset=False)
+    problems = load_tutorial.load(fuse, domain.base, reset=getattr(check_load, "reset", False))
     add(f"load the tutorial data through the engine ({round(time.time() - t)} s)", "-", f"{problems} problem(s)", problems == 0)
 
 
@@ -171,8 +185,8 @@ def check_projection_and_delete(fuse, domain, wait_seconds):
     add("saved rows left after the delete", domain.count("projection_dragons"), "-", None)
 
 
-def write_summary(path, version, endpoint_note):
-    lines = [f"### AWS smoke test, OpenSearch {version}", "", endpoint_note, "",
+def write_summary(path, version, endpoint_note, title="AWS smoke test"):
+    lines = [f"### {title}, OpenSearch {version}", "", endpoint_note, "",
              "| Check | From the domain (`_count`) | From the engine | Result |", "|---|---|---|---|"]
     lines += [f"| {c} | {d} | {e} | {v} |" for c, d, e, v in rows]
     lines += ["", f"403 responses seen by this script: {len(forbidden)}"]
@@ -188,13 +202,21 @@ def write_summary(path, version, endpoint_note):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
-    p.add_argument("--endpoint", required=True, help="the domain's endpoint host name")
+    p.add_argument("--endpoint", help="the domain's endpoint host name (not with --local-opensearch)")
+    p.add_argument("--local-opensearch", metavar="URL",
+                   help="rehearsal: run the same checks against a plain OpenSearch, e.g. http://localhost:9200 (no signing)")
+    p.add_argument("--reset", action="store_true", help="drop the Dragons indices before the load (a rehearsal on loaded data)")
     p.add_argument("--region", default=os.environ.get("AWS_REGION"))
     p.add_argument("--version", default=os.environ.get("OPENSEARCH_VERSION", "2.19"))
     p.add_argument("--summary", help="file to append the result table to ($GITHUB_STEP_SUMMARY)")
     p.add_argument("--delete-wait", type=int, default=70, help="seconds to wait before the olderThan=1m delete")
     a = p.parse_args(argv)
-    domain = Domain(a.endpoint, a.region)
+    if bool(a.endpoint) == bool(a.local_opensearch):
+        p.error("give exactly one of --endpoint and --local-opensearch")
+    if not a.local_opensearch and not a.region:
+        p.error("--region or AWS_REGION is needed with --endpoint")
+    domain = Domain(a.endpoint, a.region, a.local_opensearch)
+    check_load.reset = a.reset
     load_tutorial.http = protect(domain)
     for step in (check_load, check_counts, check_hops, check_fuse_system):
         try:
@@ -205,7 +227,12 @@ def main(argv=None):
         check_projection_and_delete(a.fuse, domain, a.delete_wait)
     except Exception as e:  # noqa: BLE001
         add("check_projection_and_delete", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
-    write_summary(a.summary, a.version, f"Engine role, `opensearch.auth.type = sigv4`, region {a.region}. Every value was measured in this run.")
+    if a.local_opensearch:
+        write_summary(a.summary, a.version, "Rehearsal against the CI Docker OpenSearch: no signing, no role, no AWS. It checks the checks "
+                      "(counts, hops, fuse_system, projection delete), not SigV4 or the role. Every value was measured in this run.",
+                      title="Smoke checks, rehearsal")
+    else:
+        write_summary(a.summary, a.version, f"Engine role, `opensearch.auth.type = sigv4`, region {a.region}. Every value was measured in this run.")
     failed = [r for r in rows if r[3] == "FAIL"]
     print("SMOKE PASS" if not failed and not forbidden else f"SMOKE FAIL: {len(failed)} check(s), {len(forbidden)} 403(s)")
     return 1 if failed or forbidden else 0
