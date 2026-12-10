@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       opensearch_version:
-        description: "OpenSearch version of the domain, e.g. 2.19 or 3.10 (the domain engine version is OpenSearch_<it>; the service must offer it)"
+        description: "OpenSearch version of the domain, e.g. 2.19 or 3.9, the latest the service offers (the domain engine version is OpenSearch_<it>; the service must offer it)"
         required: true
         default: "2.19"
       minimize_permissions:

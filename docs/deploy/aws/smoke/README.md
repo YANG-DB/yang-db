@@ -92,8 +92,9 @@ no threshold is assumed, so most rows are `info` (a row is `FAIL` only when the 
 Not covered, because the runner is not an ECS task: renewal through the ECS task role (the SDK's container provider; the
 `credential_process` path exercises the same refresh code, not the same provider), the sidecar, multi-node domains.
 
-OpenSearch 3.10: start the workflow with `opensearch_version` = `3.10`. The service must offer that version; if it does
-not, `create-domain` is refused at once (no domain, no cost) and the message names the versions it does offer.
+OpenSearch 3.x: the latest version the service offers is 3.9 (the owner's information, 2026-12-10), so start the workflow with
+`opensearch_version` = `3.9`. The engine is built against 3.10.1, so a 3.9 run also checks a client one minor version ahead of
+the server. If the service does not offer a version, `create-domain` is refused at once (no domain, no cost) and the message names the versions it does offer.
 
 ## Rehearsal (free)
 

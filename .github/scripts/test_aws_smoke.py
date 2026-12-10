@@ -324,10 +324,10 @@ class ProductionChecks(unittest.TestCase):
         self.assertIn('--restart-cmd "docker restart dragons-graph"', ci)
         self.assertIn("--phase probe", ci)
 
-    def test_version_3_10_is_a_valid_version(self):
+    def test_versions_2_19_3_9_and_3_10_are_valid_versions(self):
         script = open(SCRIPTS[0]).read()
         pattern = re.search(r'\[\[ "\$VERSION" =~ (\^.*\$) \]\]', script).group(1)
-        for ok in ("2.19", "3.10"):
+        for ok in ("2.19", "3.9", "3.10"):
             self.assertRegex(ok, pattern)
 
 
