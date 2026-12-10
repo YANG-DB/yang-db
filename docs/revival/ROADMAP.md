@@ -474,6 +474,8 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
 ## Release 0.16.0 ✅ (released 2026-12-09)
+- [x] The release timeline page matches the released state (2026-12-10): F15 listed under 0.15.0, the V1 fixes under 0.16.0,
+      the AWS smoke test under 0.17.0.
 - [x] Branch `release/0.16.x` cut from main at da92d6caf (includes PR #340); PR `release-prep-0.16.0` to it sets the
       poms to `0.16.0` and carries the notes [docs/releases/v0.16.0.md](../releases/v0.16.0.md), the releases page and
       the timeline entry. Not merged, not tagged.
