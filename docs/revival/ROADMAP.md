@@ -1385,6 +1385,9 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             the engine, Own 963 / 96): the tutorial CSVs hold edges to vertices that are not in them, the engine answers
             only complete relationships (83 and 96 are exactly the CSV edges with both vertices), so the check was
             wrong, not the engine; it now compares with that number. A clean run is still to do.
+      - [x] Rehearsal (2026-12-10): `smoke_checks.py --local-opensearch` runs the same checks on the CI Docker OpenSearch in
+            the Docker e2e job, no AWS and no signing, so a flaw in a check shows in CI first (the hop flaw would have). It
+            checks the checks, not SigV4 or the role. Not yet seen green in CI (first run is on this PR).
       - [ ] First run on 2.19, then on 3.x; fold the result into `fgac-role.json` and `docs/deploy/aws.md`
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)

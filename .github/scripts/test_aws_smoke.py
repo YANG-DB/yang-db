@@ -124,8 +124,7 @@ class HopExpectations(unittest.TestCase):
     """The first full run (2026-12-10) failed both one-hop checks: the domain stores every CSV edge, the engine answers only
     edges whose two vertices exist (83 and 96), and the check compared the engine with the stored count."""
     def load(self):
-        import types
-        sys.modules.setdefault("sigv4_call", types.ModuleType("sigv4_call"))  # needs botocore, not used here
+        # smoke_checks must import without botocore: the CI rehearsal runs it on a plain OpenSearch
         sys.path[:0] = [SMOKE, os.path.join(ROOT, "docker", "e2e")]
         try:
             import smoke_checks
@@ -143,6 +142,53 @@ class HopExpectations(unittest.TestCase):
         edge_rows = {"MembersOfGuilds.csv": 551, "OwnsDragon.csv": 963}
         for h in sc.HOPS:
             self.assertLess(sc.edges_with_both_ends(*h[5:]), edge_rows[h[5]], h[0])
+
+
+class Rehearsal(unittest.TestCase):
+    """smoke_checks.py --local-opensearch: the same checks on a plain OpenSearch (the Docker e2e job), no signing."""
+    def start(self):
+        class H(http.server.BaseHTTPRequestHandler):
+            def _send(self, code, body):
+                self.send_response(code); self.end_headers(); self.wfile.write(body.encode())
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                self.rfile.read(n)
+                self._send(200 if self.path == "/person/_count" else 404, '{"count": 7}' if self.path == "/person/_count" else "no")
+
+            def do_GET(self):
+                self._send(404, "missing")
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def sc(self):
+        return HopExpectations().load()
+
+    def test_local_domain_counts_without_signing_and_reports_an_error_status(self):
+        sc = self.sc()
+        d = sc.Domain(None, None, self.start())
+        self.assertTrue(d.local)
+        self.assertEqual(7, d.count("person"))
+        self.assertEqual("HTTP 404", d.count("dragon"))
+        self.assertEqual((404, "missing"), d.call("GET", "/x"))
+
+    def test_exactly_one_of_endpoint_and_local_opensearch(self):
+        sc = self.sc()
+        for argv in ([], ["--endpoint", "e.example", "--local-opensearch", "http://localhost:9200"]):
+            with self.assertRaises(SystemExit) as c:
+                sc.main(argv)
+            self.assertEqual(2, c.exception.code, argv)
+
+    def test_ci_runs_the_rehearsal_in_the_docker_job(self):
+        ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
+        self.assertIn("smoke_checks.py --local-opensearch http://localhost:9200", ci)
+        self.assertLess(ci.index("doc_queries.py --load --reset"), ci.index("smoke_checks.py --local-opensearch"))
+        self.assertLess(ci.index("smoke_checks.py --local-opensearch"), ci.index("auth_e2e.py"))  # before the auth-on restart
 
 
 class FakeAws(unittest.TestCase):
