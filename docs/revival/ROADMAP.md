@@ -1384,11 +1384,18 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             passed; the domain was deleted and verified gone. Two checks failed (one hop MemberOf 551 stored / 83 from
             the engine, Own 963 / 96): the tutorial CSVs hold edges to vertices that are not in them, the engine answers
             only complete relationships (83 and 96 are exactly the CSV edges with both vertices), so the check was
-            wrong, not the engine; it now compares with that number. A clean run is still to do.
+            wrong, not the engine; it now compares with that number.
+            Fifth attempt (2026-12-10, 2.19, after the hop fix and the rehearsal were merged): **passed**, all 15 checks and
+            the teardown (no domain left); about 36 minutes, 17 of them waiting for the domain. Proved: SigV4 against a
+            real domain, the `fgac-role.json` role (no 403 in the engine log), the load, counts, the two hops, `fuse_system`
+            documents, the next page, saved results and their delete. Not proved: 3.x, the ZSTD codec, large bulk loads
+            (429 advice stays derived), the ECS / ALB / NAT stack, IAM-only and basic-auth domains, a minimal permission
+            list. AWS spend not measured.
       - [x] Rehearsal (2026-12-10): `smoke_checks.py --local-opensearch` runs the same checks on the CI Docker OpenSearch in
             the Docker e2e job, no AWS and no signing, so a flaw in a check shows in CI first (the hop flaw would have). It
-            checks the checks, not SigV4 or the role. Not yet seen green in CI (first run is on this PR).
-      - [ ] First run on 2.19, then on 3.x; fold the result into `fgac-role.json` and `docs/deploy/aws.md`
+            checks the checks, not SigV4 or the role. Green in CI on its PR (#351).
+      - [x] First clean run on 2.19 (2026-12-10); the result is in `docs/deploy/aws.md`
+      - [ ] A run on 3.x, a ZSTD index and a larger bulk load; then a minimal permission list for `fgac-role.json`
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)
 - **Standing rule:** AWS is a long-term target. A feature that changes how the engine connects, what it calls or

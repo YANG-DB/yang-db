@@ -44,7 +44,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Smaller indices (ZSTD codec), shards and replicas from config | Yes, from **0.16.0**, for **new** indices only: see "Index settings" below. Whether your domain's OpenSearch version allows the ZSTD codecs is **unchecked** |
 | Guards against a runaway query | None yet (F26) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
-| Tested against a real Amazon OpenSearch Service domain | **Not yet.** The engine's calls are standard REST APIs that the service allows, but step 5's smoke test is the proof |
+| Tested against a real Amazon OpenSearch Service domain | **Partly (2026-12-10).** One run of the smoke test on OpenSearch 2.19, a single-node domain with fine-grained access control, passed: the engine signed its own calls (SigV4) as an IAM role mapped to the `fgac-role.json` role, loaded the Dragons data, answered counts and one-hop queries, saved and deleted results, and its log showed no `403`. **Not yet checked:** OpenSearch 3.x on the service, the ZSTD codec, large bulk loads (the 429 advice is derived), the ECS / ALB / NAT stack and the sidecar, IAM-only and basic-auth domains, and a minimal permission list (the existing role is enough; nothing was removed to find the minimum) |
 
 ## Step 0. Look at the domain
 
@@ -124,7 +124,7 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
 - to load data through the engine (`/fuse/load/...`), on each index it loads (the ones named by the ontology's index
   provider), not only the engine's own: `write`, plus `indices:admin/settings/update`, `indices:admin/mapping/put`,
   `indices:monitor/settings/get`, `indices:admin/mappings/get`, `indices:admin/refresh*`, `indices:admin/create` (the
-  load's init call creates the indices; found by reading the loader, to be confirmed by the first smoke run) and, only when
+  load's init call creates the indices; the 2.19 smoke run loaded the data with this role and saw no `403`) and, only when
   `load.profile.forceMerge = true`, `indices:admin/forcemerge`. The bulk-load profile (since 0.15) sets
   `index.refresh_interval: -1` (and replicas 0 when above 0) on those indices for the length of the load, keeps the
   old values in one document per index in the `.yangdb_load_profile` index (the role needs `indices_all` on it, like `.idgenerator`), and puts them back when the load ends or, after a
@@ -178,8 +178,9 @@ opensearch.auth.service = es         # es (OpenSearch Service) or aoss (OpenSear
   the password; the shipped `logback.xml` keeps the REST client's `tracer` and HttpClient 5's header and wire logs at
   INFO, since at DEBUG or TRACE they would print the credentials. `GET /fuse/internal/config` is `admin` only and
   hides `opensearch.auth.password` (F1a's redaction).
-- **Not tested:** in-engine SigV4 has been checked against the AWS SDK's own signer on a local stub server only, not
-  against a real domain. The blueprint keeps the sidecar until the smoke test passes.
+- **Tested once:** in-engine SigV4 worked against a real OpenSearch 2.19 domain (2026-12-10, the smoke test, single
+  node, fine-grained access control). Not yet on 3.x, IAM-only domains or inside the ECS task; the blueprint keeps the
+  sidecar until those are checked.
 - **Private CA:** the engine uses the JVM's trust store (fine for Amazon OpenSearch Service). For a self-managed
   cluster with its own CA, pass `-Djavax.net.ssl.trustStore=...` in `JAVA_OPTS`; an `opensearch.ssl.truststore.*` key
   is planned, not built.
@@ -317,7 +318,7 @@ A ready-made version of this test, against a real domain it creates and deletes 
 [aws/smoke/README.md](aws/smoke/README.md): a manual GitHub workflow that runs the engine with
 `opensearch.auth.type = sigv4`, loads the Dragons data, compares the engine's counts with the domain's `_count`, and
 lists every `403`. It does not deploy the ECS / ALB / NAT stack (planned for 0.17.x). It was built on 2026-12-09 and
-has **not been run** yet.
+passed its first clean run on 2026-12-10 (OpenSearch 2.19); 3.x is still to run.
 
 ## Step 6. Run it
 
