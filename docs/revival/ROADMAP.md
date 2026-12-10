@@ -1263,6 +1263,37 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       procedures. Proposal: build `UNION`, take `UNWIND $list` only as an `IN` filter, and call `CALL` out of scope;
       to be confirmed by the user. *(small, a decision)*
 
+**Semantic-web and semantic-layer ideas** (from a comparison with [Ontop](https://github.com/ontop/ontop) and
+[Apache Ossie Converters](https://github.com/apache/ossie-converters), 2026-12-10). Ontop is the closest analogue
+to YANG-DB: a virtual knowledge graph over data that stays in its source (relational databases there, OpenSearch
+here), queried with SPARQL through R2RML mappings, with RDFS / OWL 2 QL reasoning done by rewriting the query.
+Ossie is not a query engine: it is a hub-and-spoke interchange format for BI semantic layers (datasets,
+relationships, metrics, `ai_context`) with converters to dbt, Cube, Tableau, Snowflake, Power BI and others.
+Listed in the order recommended.
+- [ ] F45 **SPARQL that standard tools can use**: fix the open SPARQL projection bullet of Q36 first, then publish a
+      coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
+      that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
+      editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
+- [ ] F46 **AI context on the ontology**: optional descriptions, synonyms, instructions and example questions on
+      entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
+      MCP server (F28) and text-to-query prompts. *(small)*
+- [ ] F47 **Class and property hierarchies at query time**: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
+      OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
+      union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.
+      *(medium; Opus, changes query answers)*
+- [ ] F48 **Standard mappings in and out, and an RDF export**: import R2RML, or RML for JSON sources (a closer fit
+      for documents), into YANG-DB's mappings (F21); export the mapped graph as N-Triples or Turtle, like
+      `ontop materialize` (today only CSV, JSON and XML convert into RDF, `CsvToRdfConverter` and its siblings).
+      *(medium)*
+- [ ] F49 **Constraints in mappings that the planner uses**: declare unique keys, foreign keys, not-null and
+      cardinality on mapped indices (Ontop's lens constraints), so the planner can drop redundant joins and choose
+      better plans. Design note first. *(medium–large; Opus, changes query answers)*
+- [ ] F50 **Ossie interchange and metrics**: export the ontology as an Ossie model (indices as datasets, relationship
+      types as relationships) and import dbt or Cube semantic models into an ontology; named metrics on the ontology
+      give F18 a declarative home. Keep unknown extensions so a round trip loses nothing, with a round-trip test
+      matrix in the style of Ossie's `interop/` (also for OWL and the GraphQL schema). Export as SHACL shapes is a
+      follow-up for F7. *(medium)*
+
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
 
@@ -1401,6 +1432,10 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             shards, force-merge) and credential renewal (a second engine on `credential_process`, expiry at minute 15,
             renewal at minute 5, about 18 more minutes, workflow input `credential_renewal`). The workflow takes 3.9 (the latest the service offers) as
             `opensearch_version`.
+      - [x] Q48 (2026-12-10): the concurrency row's first CI runs had 9 and 11 of 50 answers with no rows. Engine bug, not
+            the check: `/run` scanned the classpath for its cursor type on every call, and concurrent scans closed each
+            other's jar; the failure went out as a 2xx answer with the error inside. Fixed (one scan; such a failure is now
+            HTTP 500) and the row now counts an answer holding an error as an error. See KNOWN_ISSUES Q48.
       - [x] Bulk load and minimal role (2026-12-10, built, not yet run on AWS): `--bulk-rows` loads generated Horse rows in one request
             (100,000 on AWS, 20,000 in the CI rehearsal, which reloads the tutorial data afterwards) and reads the write and
             search thread-pool `rejected` counters; `--phase minimize` (input `minimize_permissions`, off by default) takes each

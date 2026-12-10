@@ -243,6 +243,23 @@ class ProductionChecks(unittest.TestCase):
         self.assertEqual("FAIL", sc.rows[0][3])
         self.assertIn("5 of 6 right", sc.rows[0][2])
 
+    def test_an_answer_holding_an_error_is_an_error_not_zero_rows(self):
+        # Q48: the engine sent a failed run as 2xx with the error inside and no rows; the row counted it as 0
+        sc = self.sc()
+        failed = {"data": {"error": {"errorCode": "Query",
+                                     "errorDescription": "failed building the cursor request forwardPaths: zip file closed"}}}
+        sc.engine_http = lambda m, u, b=None, t=0: failed
+        with self.assertRaises(sc.EngineError) as raised:
+            sc.engine_run("f", "MATCH (a:Person) RETURN *")
+        self.assertIn("zip file closed", str(raised.exception))
+        sc.engine_http = lambda m, u, b=None, t=0: {"data": {"error": None, "rType": "MemberOf", "rID": "r1"}}
+        self.assertEqual(1, sc.engine_run("f", "MATCH (a:Person) RETURN *")[1])
+        sc.engine_http = lambda m, u, b=None, t=0: failed
+        sc.check_concurrency("f", None, workers=2, per_worker=1)
+        self.assertEqual("FAIL", sc.rows[0][3])
+        self.assertIn("EngineError", sc.rows[0][2])
+        self.assertNotIn("{0:", sc.rows[0][2])
+
     def test_restart_waits_for_health_checks_what_survived_and_does_not_judge_the_old_cursor(self):
         sc = self.sc()
         sc.engine_healthy = lambda fuse, timeout=300: 12

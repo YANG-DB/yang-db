@@ -90,8 +90,13 @@ def add(check, domain, engine, ok):
     print(f"  {verdict.upper():4} {check}: domain={domain} engine={engine}")
 
 
+class EngineError(Exception):
+    """An answer that carries an engine error: it is an error, never an empty result (KNOWN_ISSUES Q48)."""
+
+
 def engine_run(fuse, cypher, cursor=None, page_size=100000):
-    """Distinct entity ids per type and distinct relationship ids of one run, like docker/e2e/doc_queries.run."""
+    """Distinct entity ids per type and distinct relationship ids of one run, like docker/e2e/doc_queries.run.
+    Raises EngineError when the answer holds an error, even with a 2xx status (Q48 sent some that way)."""
     params = {"cypher": cypher, "ontology": "Dragons", "pageSize": str(page_size)}
     if cursor:
         params["cursorType"] = cursor
@@ -100,6 +105,9 @@ def engine_run(fuse, cypher, cursor=None, page_size=100000):
 
     def walk(o):
         if isinstance(o, dict):
+            err = o.get("error")
+            if isinstance(err, dict) and ("errorCode" in err or "errorDescription" in err):
+                raise EngineError(f"{err.get('errorCode')}: {err.get('errorDescription')}")
             if "eType" in o:
                 ents.setdefault(o["eType"], set()).add(o.get("id") or o.get("eID"))
             if "rType" in o:
@@ -265,11 +273,21 @@ def check_latency(fuse, domain, runs=20):
 def check_concurrency(fuse, domain, workers=10, per_worker=5):
     want = edges_with_both_ends(*HOPS[0][5:])
     t = time.perf_counter()
+    def one(_):
+        try:
+            return engine_run(fuse, HOPS[0][1])[1]
+        except Exception as e:  # noqa: BLE001 - an error is an answer too: counted and named
+            return f"{type(e).__name__}: {str(e)[:60]}"
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-        answers = list(pool.map(lambda _: engine_run(fuse, HOPS[0][1])[1], range(workers * per_worker)))
+        answers = list(pool.map(one, range(workers * per_worker)))
     secs = time.perf_counter() - t
+    wrong = {}
+    for a in answers:
+        if a != want:
+            wrong[a] = wrong.get(a, 0) + 1
     add(f"{workers} workers, {workers * per_worker} one-hop queries, each answers {want}", f"CSV {want}",
-        f"{sum(a == want for a in answers)} of {len(answers)} right, {len(answers) / secs:.1f} queries/s", all(a == want for a in answers))
+        f"{len(answers) - sum(wrong.values())} of {len(answers)} right, {len(answers) / secs:.1f} queries/s"
+        + (f"; the others answered {wrong}" if wrong else ""), not wrong)
 
     def create(i):
         body = {"id": f"smoke-conc-{i}", "name": f"smoke concurrent {i}", "ontology": "Dragons",
