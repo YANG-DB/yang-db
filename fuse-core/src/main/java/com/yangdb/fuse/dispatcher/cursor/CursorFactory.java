@@ -27,12 +27,9 @@ import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
-import org.reflections.Reflections;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Created by Roman on 02/04/2017.
@@ -93,24 +90,15 @@ public interface CursorFactory {
     Cursor createCursor(Context context);
 
     /**
-     * resolve cursor request class name by CursorType value
+     * resolve cursor request class name by CursorType value (an unknown name: {@link LogicalGraphCursorRequest}).
+     * Q48: the cursor request classes are scanned once, not on every request: concurrent scans closed each other's
+     * jar and failed the request.
      * @param cursorTypeName
      * @return
      */
     static Class<? extends CreateCursorRequest> resolve(String cursorTypeName) {
-        Reflections reflections = new Reflections(CreateCursorRequest.class.getPackage().getName());
-        Set<Class<? extends CreateCursorRequest>> allClasses = reflections.getSubTypesOf(CreateCursorRequest.class);
-        Optional<Class<? extends CreateCursorRequest>> cursorType = allClasses.stream().filter(clazz -> {
-            try {
-                //get value of static field member
-                return clazz.getField(CURSOR_TYPE).get(null).equals(cursorTypeName);
-            } catch (IllegalAccessException | NoSuchFieldException e) {
-                e.printStackTrace();
-            }
-            return false;
-        }).findFirst();
-
-        return cursorType.isPresent() ? cursorType.get() : LogicalGraphCursorRequest.class;
+        Class<? extends CreateCursorRequest> cursorType = CursorRequestTypes.byName().get(cursorTypeName);
+        return cursorType != null ? cursorType : LogicalGraphCursorRequest.class;
     }
 
     /**

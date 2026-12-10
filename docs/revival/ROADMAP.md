@@ -1401,6 +1401,10 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             shards, force-merge) and credential renewal (a second engine on `credential_process`, expiry at minute 15,
             renewal at minute 5, about 18 more minutes, workflow input `credential_renewal`). The workflow takes 3.10 as
             `opensearch_version`.
+      - [x] Q48 (2026-12-10): the concurrency row's first CI runs had 9 and 11 of 50 answers with no rows. Engine bug, not
+            the check: `/run` scanned the classpath for its cursor type on every call, and concurrent scans closed each
+            other's jar; the failure went out as a 2xx answer with the error inside. Fixed (one scan; such a failure is now
+            HTTP 500) and the row now counts an answer holding an error as an error. See KNOWN_ISSUES Q48.
       - [ ] Run those on 2.19 and on 3.10 (on the owner's word); a larger bulk load and a minimal permission list for `fgac-role.json` stay open
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)

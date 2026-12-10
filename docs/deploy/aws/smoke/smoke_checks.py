@@ -85,8 +85,13 @@ def add(check, domain, engine, ok):
     print(f"  {verdict.upper():4} {check}: domain={domain} engine={engine}")
 
 
+class EngineError(Exception):
+    """An answer that carries an engine error: it is an error, never an empty result (KNOWN_ISSUES Q48)."""
+
+
 def engine_run(fuse, cypher, cursor=None, page_size=100000):
-    """Distinct entity ids per type and distinct relationship ids of one run, like docker/e2e/doc_queries.run."""
+    """Distinct entity ids per type and distinct relationship ids of one run, like docker/e2e/doc_queries.run.
+    Raises EngineError when the answer holds an error, even with a 2xx status (Q48 sent some that way)."""
     params = {"cypher": cypher, "ontology": "Dragons", "pageSize": str(page_size)}
     if cursor:
         params["cursorType"] = cursor
@@ -95,6 +100,9 @@ def engine_run(fuse, cypher, cursor=None, page_size=100000):
 
     def walk(o):
         if isinstance(o, dict):
+            err = o.get("error")
+            if isinstance(err, dict) and ("errorCode" in err or "errorDescription" in err):
+                raise EngineError(f"{err.get('errorCode')}: {err.get('errorDescription')}")
             if "eType" in o:
                 ents.setdefault(o["eType"], set()).add(o.get("id") or o.get("eID"))
             if "rType" in o:
