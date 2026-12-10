@@ -9,9 +9,14 @@ on:
   workflow_dispatch:
     inputs:
       opensearch_version:
-        description: "OpenSearch version of the domain, e.g. 2.19 (the domain engine version is OpenSearch_<it>)"
+        description: "OpenSearch version of the domain, e.g. 2.19 or 3.10 (the domain engine version is OpenSearch_<it>; the service must offer it)"
         required: true
         default: "2.19"
+      credential_renewal:
+        description: "Also run the credential-renewal check (a second engine, about 18 more minutes)"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   id-token: write
@@ -87,7 +92,31 @@ jobs:
         run: |
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+
+      # As the master user (the deployer role, whose credentials are the runner's AWS_*): which index settings the service accepts
+      - name: Service probe (codecs, shards, replicas, force-merge) as the deployer role
+        run: |
+          set -o pipefail
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase probe --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
+            --summary "$GITHUB_STEP_SUMMARY" | tee probe.log
+
+      # A second engine on renewable credentials: the first ones last 15 minutes, a renewal is written at minute 5
+      - name: Assume the deployer role again (the first credentials are about to age out)
+        if: github.event.inputs.credential_renewal == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Credential renewal (a second engine on credential_process, about 18 minutes)
+        if: github.event.inputs.credential_renewal == 'true'
+        run: |
+          set -o pipefail
+          bash docs/deploy/aws/smoke/smoke.sh refresh
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase refresh --endpoint "$SMOKE_ENDPOINT" \
+            --fuse http://localhost:8889/fuse --version "$OPENSEARCH_VERSION" --refresh-minutes 17 --renew-at 5 \
+            --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh renew" --summary "$GITHUB_STEP_SUMMARY" | tee refresh.log
 
       # Every 403 or security_exception the engine met is a permission the role lacks: list them with the log line
       - name: The engine's own 403s and the sweep
@@ -97,6 +126,10 @@ jobs:
             echo "### Engine log: 403 / security_exception / AccessDenied"
             echo '```'
             docker logs yangdb-smoke 2>&1 | grep -Ei '403|security_exception|AccessDenied' | head -40 || true
+            echo '```'
+            echo "### Engine log: 429 / rejected (bulk or search pressure)"
+            echo '```'
+            docker logs yangdb-smoke 2>&1 | grep -Ei '429|too_many_requests|rejected' | tail -20 || true
             echo '```'
             echo "### Engine log: sweep lines (last 10)"
             echo '```'
@@ -115,6 +148,8 @@ jobs:
           name: aws-smoke-logs
           path: |
             smoke.log
+            probe.log
+            refresh.log
             engine.log
           retention-days: 7
           if-no-files-found: ignore

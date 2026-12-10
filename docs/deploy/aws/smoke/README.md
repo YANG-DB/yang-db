@@ -72,6 +72,26 @@ List prices change by region and over time and are **not verified here**: check 
 domain left behind keeps costing: the delete step runs even when the test fails, and `teardown.sh` is the manual
 fallback; check the console after each run.
 
+## Production questions (added 2026-12-10)
+
+After the first clean run the test also measures what a production owner asks. Every figure is measured in the run and
+no threshold is assumed, so most rows are `info` (a row is `FAIL` only when the engine answers wrongly or fails):
+
+| Question | Where | What is reported |
+|---|---|---|
+| How fast? | `check_latency` | p50, p95 and max of 20 runs each: a count, a one-hop query, a first page |
+| Does it hold under concurrent use? | `check_concurrency` | 10 workers, 50 one-hop queries (each must equal the single-run answer), queries per second, 10 query creations at once |
+| What survives a restart? | `--restart-cmd` | time to healthy; `fuse_system` documents; a count and a new query afterwards; whether the old cursor continues (F35.3b is not built: reported, not judged) |
+| What did the engine give its indices? | `check_index_settings` | shards, replicas, codec of two indices, read back as the engine role |
+| What does the service accept? | `--phase probe`, as the master user | `index.codec` zstd, zstd_no_dict, best_compression, default; 2 shards; force-merge; on throw-away indices, deleted at the end |
+| Does the engine renew its credentials? | `--phase refresh` (workflow input `credential_renewal`, default on, about 18 minutes) | a second engine reads credentials through `credential_process`; the first set expires after 15 minutes, a new one is written at minute 5, and a query every minute must keep answering past minute 15 |
+
+Not covered, because the runner is not an ECS task: renewal through the ECS task role (the SDK's container provider; the
+`credential_process` path exercises the same refresh code, not the same provider), the sidecar, multi-node domains.
+
+OpenSearch 3.10: start the workflow with `opensearch_version` = `3.10`. The service must offer that version; if it does
+not, `create-domain` is refused at once (no domain, no cost) and the message names the versions it does offer.
+
 ## Rehearsal (free)
 
 `smoke_checks.py --local-opensearch http://localhost:9200 [--reset]` runs the same loads, counts, hops and `fuse_system` calls

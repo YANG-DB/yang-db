@@ -12,8 +12,20 @@ type, one hop per relationship) with `_count` on the domain; creates a query, a 
 fetches a cursor page, saves a projection and runs `DELETE /fuse/projection?olderThan=`. Every row of the result
 table is a measured value; a 403 from the domain or from an engine call is listed with the call that caused it.
 Exits 1 if any check fails.
+
+Production questions (every figure is measured in the run, no threshold is assumed, so these rows are `info`):
+  latency      p50 / p95 / max of a count, a one-hop query and a first page, 20 runs each
+  concurrency  10 workers at once: one-hop queries (answers must equal the single-run answer) and query creations
+  restart      with --restart-cmd: restart the engine, time its way back, check what survived (fuse_system documents,
+               a fresh query, the counts), and say whether the old cursor continues (F35.3b is not built: info)
+  settings     the shards, replicas and codec the engine gave its indices (read as the engine role)
+  --phase probe   as the master user (the deployer role): which index.codec values, shard and replica settings and a
+               force-merge the service accepts, on throw-away indices that are deleted at the end
+  --phase refresh with --renew-cmd: the engine runs on renewable credentials (credential_process, see smoke.sh refresh);
+               the first credentials expire during the loop, a renewal is written part-way through, queries must go on
+               answering after the first credentials' expiry
 """
-import argparse, csv, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures, math, csv, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -185,6 +197,159 @@ def check_projection_and_delete(fuse, domain, wait_seconds):
     add("saved rows left after the delete", domain.count("projection_dragons"), "-", None)
 
 
+def percentile(values, q):
+    """Nearest-rank percentile of a non-empty list."""
+    v = sorted(values)
+    return v[max(0, min(len(v) - 1, math.ceil(q / 100 * len(v)) - 1))]
+
+
+def timed(fn, n):
+    out = []
+    for _ in range(n):
+        t = time.perf_counter()
+        fn()
+        out.append((time.perf_counter() - t) * 1000)
+    return out
+
+
+def latency_row(label, ms):
+    add(f"latency, {label} ({len(ms)} runs)", "-",
+        f"p50 {percentile(ms, 50):.0f} ms, p95 {percentile(ms, 95):.0f} ms, max {max(ms):.0f} ms", None)
+
+
+def check_latency(fuse, domain, runs=20):
+    latency_row("count of Dragon", timed(lambda: engine_run(fuse, "MATCH (a:Dragon) RETURN *"), runs))
+    latency_row("one hop MemberOf", timed(lambda: engine_run(fuse, HOPS[0][1]), runs))
+    latency_row("first page of 10 Persons", timed(lambda: engine_run(fuse, "MATCH (a:Person) RETURN *", page_size=10), runs))
+
+
+def check_concurrency(fuse, domain, workers=10, per_worker=5):
+    want = edges_with_both_ends(*HOPS[0][5:])
+    t = time.perf_counter()
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        answers = list(pool.map(lambda _: engine_run(fuse, HOPS[0][1])[1], range(workers * per_worker)))
+    secs = time.perf_counter() - t
+    add(f"{workers} workers, {workers * per_worker} one-hop queries, each answers {want}", f"CSV {want}",
+        f"{sum(a == want for a in answers)} of {len(answers)} right, {len(answers) / secs:.1f} queries/s", all(a == want for a in answers))
+
+    def create(i):
+        body = {"id": f"smoke-conc-{i}", "name": f"smoke concurrent {i}", "ontology": "Dragons",
+                "query": {"ont": "Dragons", "name": "all kingdoms", "elements": [
+                    {"type": "Start", "eNum": 0, "next": 1}, {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Kingdom"}]},
+                "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": 5}}}
+        res = engine_http("POST", f"{fuse}/query", body)
+        return bool((res.get("data") or {}).get("cursorResourceInfos"))
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        made = list(pool.map(create, range(workers)))
+    add(f"{workers} queries with a cursor created at once", "-", f"{sum(made)} of {workers} created", all(made))
+
+
+def check_index_settings(fuse, domain):
+    """What the engine gave its indices (engine config of the smoke test: no codec, default shards and replicas)."""
+    for index in ("dragon", "memberof"):
+        status, text = domain.call("GET", f"/{index}/_settings")
+        if status != 200:
+            add(f"settings of the index {index}", "-", f"HTTP {status}", False)
+            continue
+        s = next(iter(json.loads(text).values()))["settings"]["index"]
+        add(f"settings of the index {index}", f"shards {s.get('number_of_shards')}, replicas {s.get('number_of_replicas')}, "
+            f"codec {s.get('codec', 'none set')}", "-", None)
+
+
+def engine_healthy(fuse, timeout=300):
+    t = time.time()
+    while time.time() - t < timeout:
+        try:
+            with urllib.request.urlopen(fuse + "/health", timeout=5) as r:
+                if r.status == 200:
+                    return round(time.time() - t)
+        except Exception:  # noqa: BLE001 - not up yet
+            pass
+        time.sleep(3)
+    return None
+
+
+def check_restart(fuse, domain, restart_cmd, timeout=300):
+    before = {k: domain.count("fuse_system", {"query": {"match": {"kind": k}}}) for k in ("query", "cursor", "page")}
+    subprocess.run(restart_cmd, shell=True, check=True)
+    back = engine_healthy(fuse, timeout)
+    add("restart the engine: it is healthy again after", "-", f"{back} s" if back is not None else "not in %d s" % timeout, back is not None)
+    if back is None:
+        return
+    for k, n in before.items():
+        now = domain.count("fuse_system", {"query": {"match": {"kind": k}}})
+        add(f"fuse_system documents of kind {k}, before and after the restart", n, now, isinstance(now, int) and now > 0)
+    ents, _, _ = engine_run(fuse, "MATCH (a:Dragon) RETURN *")
+    want = domain.count("dragon")
+    add("count of Dragon after the restart", want, ents.get("Dragon"), want == ents.get("Dragon"))
+    created = engine_http("POST", f"{fuse}/query", {"id": "smoke-after-restart", "name": "after restart", "ontology": "Dragons",
+                          "query": {"ont": "Dragons", "name": "kingdoms", "elements": [
+                              {"type": "Start", "eNum": 0, "next": 1}, {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Kingdom"}]},
+                          "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": 5}}})
+    add("a new query with a cursor after the restart", "-", "created" if (created.get("data") or {}).get("cursorResourceInfos") else created,
+        bool((created.get("data") or {}).get("cursorResourceInfos")))
+    # the cursor made before the restart: continuing it is the planned F35.3b, so what happens is reported, not judged
+    try:
+        page = engine_http("GET", f"{fuse}/query/smoke-persons/cursor/1/nextPageData?pageSize=5")
+        outcome = "answered" if page and not page.get("error") else f"error {str(page)[:80]}"
+    except urllib.error.HTTPError as e:
+        outcome = f"HTTP {e.code}"
+    add("the cursor made before the restart, next page (F35.3b: not built, so not judged)", "-", outcome, None)
+
+
+CODECS = ["zstd", "zstd_no_dict", "best_compression", "default"]
+
+
+def probe_service(domain):
+    """As the master user: which index settings the service accepts. Throw-away indices, deleted at the end."""
+    for codec in CODECS:
+        index = f"smoke_probe_{codec}"
+        domain.call("DELETE", f"/{index}")
+        status, text = domain.call("PUT", f"/{index}", {"settings": {"index": {"codec": codec, "number_of_shards": 2, "number_of_replicas": 0}}})
+        if status != 200:
+            reason = (json.loads(text).get("error", {}) or {}).get("reason", text) if text.startswith("{") else text
+            add(f"create an index with index.codec = {codec}, 2 shards, 0 replicas", "-", f"refused, HTTP {status}: {str(reason)[:140]}", None)
+            continue
+        status, text = domain.call("GET", f"/{index}/_settings")
+        got = next(iter(json.loads(text).values()))["settings"]["index"] if status == 200 else {}
+        add(f"create an index with index.codec = {codec}, 2 shards, 0 replicas", "-",
+            f"accepted, read back codec {got.get('codec', 'none')}, shards {got.get('number_of_shards')}, replicas {got.get('number_of_replicas')}", None)
+        domain.call("POST", f"/{index}/_doc?refresh=true", {"x": 1})
+        status, text = domain.call("POST", f"/{index}/_forcemerge?max_num_segments=1")
+        add(f"force-merge an index with index.codec = {codec}", "-", "accepted" if status == 200 else f"refused, HTTP {status}: {text[:100]}", None)
+    for codec in CODECS:
+        domain.call("DELETE", f"/smoke_probe_{codec}")
+    status, text = domain.call("GET", "/_cat/indices/smoke_probe_*?h=index")
+    add("throw-away probe indices left", "-", len(text.split()) if status == 200 else f"HTTP {status}", None)
+
+
+def check_credential_renewal(fuse, domain, minutes, renew_at, renew_cmd, step_seconds=60):
+    """The engine reads its credentials through credential_process; the first ones expire after 15 minutes. A renewal is
+    written at `renew_at`; every query after the first expiry proves the engine picked it up without a restart."""
+    start = time.time()
+    renewed = False
+    results = []
+    while time.time() - start < minutes * 60:
+        minute = (time.time() - start) / 60
+        if not renewed and minute >= renew_at:
+            subprocess.run(renew_cmd, shell=True, check=True)
+            renewed = True
+            print(f"  renewal written at minute {minute:.1f}")
+        try:
+            ents, _, _ = engine_run(fuse, "MATCH (a:Kingdom) RETURN *")
+            ok = ents.get("Kingdom") == 8
+            detail = "answered 8 kingdoms" if ok else f"answered {ents}"
+        except Exception as e:  # noqa: BLE001
+            ok, detail = False, f"{type(e).__name__}: {str(e)[:100]}"
+        results.append((minute, ok, detail))
+        print(f"  minute {minute:4.1f}: {detail}")
+        time.sleep(step_seconds)
+    failed = [r for r in results if not r[1]]
+    add(f"queries for {minutes} minutes on credentials that expire at minute 15, renewed at minute {renew_at}", "-",
+        f"{len(results) - len(failed)} of {len(results)} answered" + (f", first failure at minute {failed[0][0]:.1f}" if failed else ""),
+        not failed and len(results) > 0)
+
+
 def write_summary(path, version, endpoint_note, title="AWS smoke test"):
     lines = [f"### {title}, OpenSearch {version}", "", endpoint_note, "",
              "| Check | From the domain (`_count`) | From the engine | Result |", "|---|---|---|---|"]
@@ -209,6 +374,13 @@ def main(argv=None):
     p.add_argument("--region", default=os.environ.get("AWS_REGION"))
     p.add_argument("--version", default=os.environ.get("OPENSEARCH_VERSION", "2.19"))
     p.add_argument("--summary", help="file to append the result table to ($GITHUB_STEP_SUMMARY)")
+    p.add_argument("--phase", choices=["checks", "probe", "refresh"], default="checks",
+                   help="checks: the main checks (default); probe: index settings the service accepts (as the master user); "
+                        "refresh: queries across the expiry of renewable credentials")
+    p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
+    p.add_argument("--renew-cmd", help="refresh phase: the command that writes renewed credentials")
+    p.add_argument("--refresh-minutes", type=int, default=17)
+    p.add_argument("--renew-at", type=int, default=5)
     p.add_argument("--delete-wait", type=int, default=70, help="seconds to wait before the olderThan=1m delete")
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
@@ -216,9 +388,22 @@ def main(argv=None):
     if not a.local_opensearch and not a.region:
         p.error("--region or AWS_REGION is needed with --endpoint")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
+    if a.phase != "checks":
+        if a.phase == "probe":
+            probe_service(domain)
+        else:
+            if not a.renew_cmd:
+                p.error("--phase refresh needs --renew-cmd")
+            check_credential_renewal(a.fuse, domain, a.refresh_minutes, a.renew_at, a.renew_cmd)
+        note = ("Master user (the deployer role). Throw-away indices, deleted at the end. Every value was measured in this run."
+                if a.phase == "probe" else "The engine reads renewable credentials (credential_process). Every value was measured in this run.")
+        write_summary(a.summary, a.version, note, title="Service probe" if a.phase == "probe" else "Credential renewal")
+        failed = [r for r in rows if r[3] == "FAIL"]
+        print("SMOKE PASS" if not failed and not forbidden else f"SMOKE FAIL: {len(failed)} check(s), {len(forbidden)} 403(s)")
+        return 1 if failed or forbidden else 0
     check_load.reset = a.reset
     load_tutorial.http = protect(domain)
-    for step in (check_load, check_counts, check_hops, check_fuse_system):
+    for step in (check_load, check_counts, check_hops, check_fuse_system, check_index_settings, check_latency, check_concurrency):
         try:
             step(a.fuse, domain)
         except Exception as e:  # noqa: BLE001 - record and go on, one failed check must not hide the others
@@ -227,6 +412,11 @@ def main(argv=None):
         check_projection_and_delete(a.fuse, domain, a.delete_wait)
     except Exception as e:  # noqa: BLE001
         add("check_projection_and_delete", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+    if a.restart_cmd:
+        try:
+            check_restart(a.fuse, domain, a.restart_cmd)
+        except Exception as e:  # noqa: BLE001
+            add("check_restart", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.local_opensearch:
         write_summary(a.summary, a.version, "Rehearsal against the CI Docker OpenSearch: no signing, no role, no AWS. It checks the checks "
                       "(counts, hops, fuse_system, projection delete), not SigV4 or the role. Every value was measured in this run.",
