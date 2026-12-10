@@ -1378,6 +1378,13 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             had line breaks (AWS checks it against `.*`); the script now writes it on one line. No domain was created.
             Third attempt (2026-12-10): same refusal, because the file still ended with a line break; the script now
             writes none, and the test checks the exact output. No domain was created.
+            Fourth attempt (2026-12-10, 2.19), the first to reach the engine: SigV4 against a real domain, the FGAC role
+            from `fgac-role.json` (0 responses of 403), the tutorial load (0 problems), the count of every type, the
+            `fuse_system` query / cursor / page documents, the next page and `DELETE /fuse/projection?olderThan=` all
+            passed; the domain was deleted and verified gone. Two checks failed (one hop MemberOf 551 stored / 83 from
+            the engine, Own 963 / 96): the tutorial CSVs hold edges to vertices that are not in them, the engine answers
+            only complete relationships (83 and 96 are exactly the CSV edges with both vertices), so the check was
+            wrong, not the engine; it now compares with that number. A clean run is still to do.
       - [ ] First run on 2.19, then on 3.x; fold the result into `fgac-role.json` and `docs/deploy/aws.md`
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)
