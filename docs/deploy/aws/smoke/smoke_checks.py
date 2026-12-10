@@ -378,7 +378,7 @@ def probe_service(domain):
         add(f"force-merge an index with index.codec = {codec}", "-", "accepted" if status == 200 else f"refused, HTTP {status}: {text[:100]}", None)
     for codec in CODECS:
         domain.call("DELETE", f"/smoke_probe_{codec}")
-    status, text = domain.call("GET", "/_nodes/stats/thread_pool?filter_path=nodes.*.thread_pool.write.rejected,nodes.*.thread_pool.search.rejected")
+    status, text = domain.call("GET", "/_nodes/stats/thread_pool")  # no filter_path: its commas and asterisks failed the signature on a real domain (run 7)
     if status == 200:
         nodes = json.loads(text).get("nodes", {})
         for pool in ("write", "search"):
@@ -386,8 +386,14 @@ def probe_service(domain):
                 sum((n.get("thread_pool", {}).get(pool, {}) or {}).get("rejected", 0) for n in nodes.values()), None)
     else:
         add("thread pool rejections", "-", f"HTTP {status}", None)
-    status, text = domain.call("GET", "/_cat/indices/smoke_probe_*?h=index")
-    add("throw-away probe indices left", "-", len(text.split()) if status == 200 else f"HTTP {status}", None)
+    # The answer is JSON (the call asks for it), so counting words counted the empty list "[]" as 1 index (runs 6 and 7)
+    status, text = domain.call("GET", "/_cat/indices?format=json&h=index")
+    if status == 200:
+        left = [r.get("index", "") for r in json.loads(text or "[]")]
+        left = [i for i in left if i.startswith("smoke_probe_")]
+        add("throw-away probe indices left", "-", ", ".join(left) if left else "none", None)
+    else:
+        add("throw-away probe indices left", "-", f"HTTP {status}", None)
 
 
 def role_body(fgac_role_path, load_actions):

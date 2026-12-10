@@ -306,6 +306,27 @@ class ProductionChecks(unittest.TestCase):
         deleted = {p for m, p in d.calls if m == "DELETE"}
         self.assertEqual({f"/smoke_probe_{c}" for c in sc.CODECS}, deleted)
 
+    def test_probe_calls_carry_no_filter_path_and_count_leftover_indices_by_name(self):
+        sc = self.sc()
+
+        def run(cat_answer):
+            def handler(m, p, b):
+                if m == "GET" and "_cat/indices" in p:
+                    return 200, cat_answer
+                if m == "GET" and p.endswith("/_settings"):
+                    return 200, '{"i": {"settings": {"index": {"codec": "x", "number_of_shards": "2", "number_of_replicas": "0"}}}}'
+                if m == "GET" and "_nodes/stats" in p:
+                    return 200, '{"nodes": {}}'
+                return 200, "{}"
+            d = self.FakeDomain(handler)
+            sc.rows.clear()
+            sc.probe_service(d)
+            return d, [r for r in sc.rows if r[0].startswith("throw-away")][0][2]
+        d, left = run("[]")  # the JSON an empty answer comes as; counting words used to read it as one index
+        self.assertEqual("none", left)
+        self.assertFalse([p for m, p in d.calls if "filter_path" in p or "*" in p])
+        self.assertEqual("smoke_probe_zstd", run('[{"index": "smoke_probe_zstd"}, {"index": "dragon"}]')[1])
+
     def test_credential_renewal_renews_once_and_fails_when_a_query_stops_answering(self):
         sc = self.sc()
         marks = []

@@ -1446,7 +1446,15 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             (100,000 on AWS, 20,000 in the CI rehearsal, which reloads the tutorial data afterwards) and reads the write and
             search thread-pool `rejected` counters; `--phase minimize` (input `minimize_permissions`, off by default) takes each
             permission of the engine role away in turn and reports which break a small suite. Not shown needed is not shown unneeded.
-      - [ ] Run those on 2.19 and on 3.9 (on the owner's word); then fold the measured result into `fgac-role.json`; the ECS / ALB /
+      - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
+            request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
+            Dragon), 584 / 807 ms (one hop), 347 / 382 ms (first page of 10), a restart healthy after 6 s with the `fuse_system` documents
+            unchanged, and all four codecs accepted. The probe step failed on a flaw in the check: the thread-pool call's `filter_path`
+            failed the SigV4 signature (HTTP 403), so rejections under the load were not read; and "probe indices left: 1" counted the empty
+            JSON list `[]` as one index. Fixed in the smoke-probe PR; domain deleted and verified. Spend not measured.
+      - [ ] Planned, not built: a projection test at larger scale on the managed domain (write time and size of the `projection` index, read-back
+            paging, aggregate over saved results against re-running the query; see the smoke README). Needs the owner's word and an estimate card.
+      - [ ] Run those on 2.19 and on 3.9 (minimize_permissions still to run, on the owner's word); then fold the measured result into `fgac-role.json`; the ECS / ALB /
             sidecar stack, IAM-only and basic-auth domains and multi-node stay open
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with
       aggregates over saved results for any ontology)
