@@ -13,7 +13,7 @@ fetches a cursor page, saves a projection and runs `DELETE /fuse/projection?olde
 table is a measured value; a 403 from the domain or from an engine call is listed with the call that caused it.
 Exits 1 if any check fails.
 """
-import argparse, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, csv, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -24,9 +24,12 @@ import load_tutorial  # noqa: E402  (docker/e2e)
 PATTERNS = ["dragon", "person", "horse", "kingdom", "guild", "idx_fire_*", "idx_freeze_*", "know", "memberof",
             "originatedin", "own", "registeredin", "subjectof"]
 TYPES = ["Dragon", "Person", "Horse", "Kingdom", "Guild"]
-# (label, cypher, relationship type, index holding the stored edges, entityB.type filter or None)
-HOPS = [("MemberOf, Person to Guild", "MATCH (a:Person)-[m:MemberOf]->(g:Guild) RETURN *", "MemberOf", "memberof", "Guild"),
-        ("Own, Person to Dragon", "MATCH (a:Person)-[o:Own]->(d:Dragon) RETURN *", "Own", "own", "Dragon")]
+# (label, cypher, relationship type, index holding the stored edges, entityB.type filter or None,
+#  edge CSV, CSV of the A vertices, CSV of the B vertices)
+HOPS = [("MemberOf, Person to Guild", "MATCH (a:Person)-[m:MemberOf]->(g:Guild) RETURN *", "MemberOf", "memberof", "Guild",
+         "MembersOfGuilds.csv", "Person.csv", "Guilds.csv"),
+        ("Own, Person to Dragon", "MATCH (a:Person)-[o:Own]->(d:Dragon) RETURN *", "Own", "own", "Dragon",
+         "OwnsDragon.csv", "Person.csv", "Dragons.csv")]
 
 rows = []        # (check, from the domain, from the engine, verdict)
 forbidden = []   # (call, detail): every 403 seen
@@ -121,12 +124,28 @@ def check_counts(fuse, domain):
         add(f"count of {t}", want, ents.get(t), want == ents.get(t))
 
 
+def csv_ids(name):
+    with open(os.path.join(load_tutorial.CSV_DIR, name), newline="") as f:
+        return {r["id"] for r in csv.DictReader(f)}
+
+
+def edges_with_both_ends(edge_csv, a_csv, b_csv):
+    """The edges of a CSV whose two vertices exist. The tutorial data holds edges to vertices that are not in it (most of
+    the Own rows name a Person that does not exist, for instance), the engine answers only complete relationships, and
+    the stored-document count of the domain includes the dangling ones (found by the 2026-12-10 run)."""
+    a, b = csv_ids(a_csv), csv_ids(b_csv)
+    with open(os.path.join(load_tutorial.CSV_DIR, edge_csv), newline="") as f:
+        return sum(1 for r in csv.DictReader(f) if r["entityA.id"] in a and r["entityB.id"] in b)
+
+
 def check_hops(fuse, domain):
-    for label, cypher, rel, index, b_type in HOPS:
+    for label, cypher, rel, index, b_type, edge_csv, a_csv, b_csv in HOPS:
         _, rels, _ = engine_run(fuse, cypher)
         q = {"query": {"bool": {"filter": [{"match": {"direction": "out"}}, {"match": {"entityB.type": b_type}}]}}}
-        want = domain.count(index, q)
-        add(f"one hop {label}", want, rels, want == rels)
+        stored = domain.count(index, q)
+        add(f"stored {rel} edges in the domain (some point at a vertex that is not in the data)", stored, "-", None)
+        want = edges_with_both_ends(edge_csv, a_csv, b_csv)
+        add(f"one hop {label} (the CSV edges whose two vertices exist)", f"CSV {want}", rels, want == rels)
 
 
 def check_fuse_system(fuse, domain):
