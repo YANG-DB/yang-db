@@ -99,6 +99,9 @@ cmd_create() {
   ]
 }
 EOF
+    # CreateDomain validates accessPolicies against the pattern ".*", which does not match a line break: one line
+    python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$policy" > "$policy.1"
+    mv "$policy.1" "$policy"
     echo "access policy:"; cat "$policy"
 
     run aws opensearch create-domain --region "$REGION" --domain-name "$DOMAIN" \
