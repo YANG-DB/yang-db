@@ -81,7 +81,7 @@ cmd_create() {
         exit 1
     fi
 
-    local account engine_arn policy
+    local account engine_arn policy policy_json
     account="$(account_id)"
     engine_arn="arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}"
     policy="$(mktemp)"
@@ -101,9 +101,9 @@ cmd_create() {
 EOF
     # CreateDomain validates accessPolicies against the pattern ".*", which does not match a line break, a final one
     # included: one line and no newline at the end
-    python3 -c 'import json,sys; sys.stdout.write(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$policy" > "$policy.1"
-    mv "$policy.1" "$policy"
-    echo "access policy:"; cat "$policy"; echo
+    # (the $(...) below also strips any trailing newline)
+    policy_json="$(python3 -c 'import json,sys; sys.stdout.write(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$policy")"
+    echo "access policy: $policy_json"
 
     run aws opensearch create-domain --region "$REGION" --domain-name "$DOMAIN" \
         --engine-version "OpenSearch_${VERSION}" \
@@ -113,7 +113,7 @@ EOF
         --encryption-at-rest-options Enabled=true \
         --domain-endpoint-options EnforceHTTPS=true,TLSSecurityPolicy=Policy-Min-TLS-1-2-2019-07 \
         --advanced-security-options "Enabled=true,InternalUserDatabaseEnabled=false,MasterUserOptions={MasterUserARN=${DEPLOYER_ROLE_ARN}}" \
-        --access-policies "file://${policy}" \
+        --access-policies "$policy_json" \
         --tag-list Key=purpose,Value=yangdb-smoke \
         --query 'DomainStatus.DomainName' --output text
     rm -f "$policy"

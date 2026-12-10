@@ -89,7 +89,8 @@ class Scripts(unittest.TestCase):
         # CreateDomain checks accessPolicies against the pattern ".*", which does not match a line break (the first
         # real run failed on a multi-line policy): the script must compact the file it passes with file://
         text = open(SMOKE_SH).read()
-        m = re.search(r"python3 -c '([^']+)' \"\$policy\"", text)
+        m = re.search(r"python3 -c '([^']+)' \"\$policy\"\)", text)
+        self.assertIn('--access-policies "$policy_json"', text)  # a string, so $(...) strips a trailing newline
         self.assertIsNotNone(m, "smoke.sh no longer compacts the access policy")
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             f.write('{\n  "Version": "2012-10-17",\n  "Statement": [\n    {"Effect": "Allow"}\n  ]\n}\n')
