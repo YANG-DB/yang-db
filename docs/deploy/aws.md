@@ -318,7 +318,9 @@ A ready-made version of this test, against a real domain it creates and deletes 
 [aws/smoke/README.md](aws/smoke/README.md): a manual GitHub workflow that runs the engine with
 `opensearch.auth.type = sigv4`, loads the Dragons data, compares the engine's counts with the domain's `_count`, and
 lists every `403`. It does not deploy the ECS / ALB / NAT stack (planned for 0.17.x). It was built on 2026-12-09 and
-passed its first clean run on 2026-12-10 (OpenSearch 2.19); 3.x is still to run.
+passed its first clean run on 2026-12-10 (OpenSearch 2.19). It now also measures latency, concurrency, an engine
+restart, the index settings, which `index.codec` values the service accepts and credential renewal (built, not yet run on
+AWS); the workflow takes `3.10` as the version.
 
 ## Step 6. Run it
 

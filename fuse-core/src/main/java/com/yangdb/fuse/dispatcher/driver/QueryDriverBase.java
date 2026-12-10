@@ -119,9 +119,9 @@ public abstract class QueryDriverBase implements QueryDriver {
 
             return Optional.of(resourceInfo.get());
         } catch (Throwable e) {
-            return Optional.of(new QueryResourceInfo().error(
-                    new FuseError(Query.class.getSimpleName(), "failed building the cursor request " + cursorType
-                            + ": " + e)));
+            // Q48: the error itself, so the answer is an HTTP error; inside a QueryResourceInfo it went out as 2xx
+            return Optional.of(new FuseError(Query.class.getSimpleName(), "failed building the cursor request "
+                    + cursorType + ": " + e));
         } finally {
             //remove stateless query
 //            delete(id);
@@ -149,9 +149,9 @@ public abstract class QueryDriverBase implements QueryDriver {
 
             return Optional.of(resourceInfo.get());
         } catch (Throwable e) {
-            return Optional.of(new QueryResourceInfo().error(
-                    new FuseError(Query.class.getSimpleName(), "failed building the cursor request " + cursorType
-                            + ": " + e)));
+            // Q48: the error itself, so the answer is an HTTP error; inside a QueryResourceInfo it went out as 2xx
+            return Optional.of(new FuseError(Query.class.getSimpleName(), "failed building the cursor request "
+                    + cursorType + ": " + e));
 
         } finally {
             //remove stateless query

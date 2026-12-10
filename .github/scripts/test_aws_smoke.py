@@ -191,6 +191,180 @@ class Rehearsal(unittest.TestCase):
         self.assertLess(ci.index("smoke_checks.py --local-opensearch"), ci.index("auth_e2e.py"))  # before the auth-on restart
 
 
+class ProductionChecks(unittest.TestCase):
+    """The production rows: latency, concurrency, restart, settings, the service probe, credential renewal."""
+    def sc(self):
+        sc = HopExpectations().load()
+        sc.rows.clear(); sc.forbidden.clear()
+        return sc
+
+    class FakeDomain:
+        def __init__(self, handler=None, counts=None):
+            self.handler, self.counts = handler or (lambda m, p, b: (200, "{}")), counts or {}
+            self.calls = []
+
+        def call(self, method, path, body=None):
+            self.calls.append((method, path))
+            return self.handler(method, path, body)
+
+        def count(self, index, query=None):
+            return self.counts.get(index, 3)
+
+    def verdicts(self, sc):
+        return {r[0]: r[3] for r in sc.rows}
+
+    def test_percentile_is_nearest_rank(self):
+        sc = self.sc()
+        self.assertEqual(50, sc.percentile(list(range(1, 101)), 50))
+        self.assertEqual(95, sc.percentile(list(range(1, 101)), 95))
+        self.assertEqual(7, sc.percentile([7], 95))
+        self.assertEqual(3, sc.percentile([3, 1, 2], 95))
+
+    def test_latency_adds_three_info_rows_and_runs_each_query_n_times(self):
+        sc = self.sc()
+        seen = []
+        sc.engine_run = lambda fuse, cypher, **k: seen.append(cypher) or ({}, 0, {})
+        sc.check_latency("f", None, runs=4)
+        self.assertEqual(12, len(seen))
+        self.assertEqual(["info"] * 3, [r[3] for r in sc.rows])
+        self.assertTrue(all("p50" in r[2] and "p95" in r[2] for r in sc.rows))
+
+    def test_concurrency_passes_when_every_answer_is_right_and_fails_when_one_is_not(self):
+        sc = self.sc()
+        want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
+        sc.engine_run = lambda *a, **k: ({}, want, {})
+        sc.engine_http = lambda m, u, b=None, t=0: {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.check_concurrency("f", None, workers=3, per_worker=2)
+        self.assertEqual(["pass", "pass"], [r[3] for r in sc.rows])
+        sc.rows.clear()
+        answers = iter([want] * 5 + [want - 1])
+        sc.engine_run = lambda *a, **k: ({}, next(answers), {})
+        sc.check_concurrency("f", None, workers=3, per_worker=2)
+        self.assertEqual("FAIL", sc.rows[0][3])
+        self.assertIn("5 of 6 right", sc.rows[0][2])
+
+    def test_an_answer_holding_an_error_is_an_error_not_zero_rows(self):
+        # Q48: the engine sent a failed run as 2xx with the error inside and no rows; the row counted it as 0
+        sc = self.sc()
+        failed = {"data": {"error": {"errorCode": "Query",
+                                     "errorDescription": "failed building the cursor request forwardPaths: zip file closed"}}}
+        sc.engine_http = lambda m, u, b=None, t=0: failed
+        with self.assertRaises(sc.EngineError) as raised:
+            sc.engine_run("f", "MATCH (a:Person) RETURN *")
+        self.assertIn("zip file closed", str(raised.exception))
+        sc.engine_http = lambda m, u, b=None, t=0: {"data": {"error": None, "rType": "MemberOf", "rID": "r1"}}
+        self.assertEqual(1, sc.engine_run("f", "MATCH (a:Person) RETURN *")[1])
+        sc.engine_http = lambda m, u, b=None, t=0: failed
+        sc.check_concurrency("f", None, workers=2, per_worker=1)
+        self.assertEqual("FAIL", sc.rows[0][3])
+        self.assertIn("EngineError", sc.rows[0][2])
+        self.assertNotIn("{0:", sc.rows[0][2])
+
+    def test_restart_waits_for_health_checks_what_survived_and_does_not_judge_the_old_cursor(self):
+        sc = self.sc()
+        sc.engine_healthy = lambda fuse, timeout=300: 12
+        sc.engine_run = lambda *a, **k: ({"Dragon": 3}, 0, {})
+
+        def http(m, u, b=None, t=0):
+            if "nextPageData" in u:
+                raise sc.urllib.error.HTTPError(u, 404, "no cursor", {}, None)
+            return {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.engine_http = http
+        sc.check_restart("f", self.FakeDomain(), "true")
+        v = self.verdicts(sc)
+        self.assertEqual("pass", v["restart the engine: it is healthy again after"])
+        self.assertEqual("pass", v["count of Dragon after the restart"])
+        self.assertEqual("pass", v["a new query with a cursor after the restart"])
+        old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")][0]
+        self.assertEqual(("info", "HTTP 404"), (old[3], old[2]))
+
+    def test_restart_that_never_comes_back_fails_and_stops(self):
+        sc = self.sc()
+        sc.engine_healthy = lambda fuse, timeout=300: None
+        sc.check_restart("f", self.FakeDomain(), "true", timeout=1)
+        self.assertEqual(["FAIL"], [r[3] for r in sc.rows])
+
+    def test_service_probe_reports_a_refused_codec_without_failing_and_deletes_every_probe_index(self):
+        sc = self.sc()
+
+        def handler(m, p, b):
+            if m == "PUT" and "zstd_no_dict" not in p and "zstd" in p:
+                return 400, '{"error": {"reason": "unknown codec zstd"}}'
+            if m == "PUT":
+                return 200, "{}"
+            if m == "GET" and p.endswith("/_settings"):
+                return 200, '{"i": {"settings": {"index": {"codec": "x", "number_of_shards": "2", "number_of_replicas": "0"}}}}'
+            return 200, ""
+        d = self.FakeDomain(handler)
+        sc.probe_service(d)
+        self.assertFalse([r for r in sc.rows if r[3] == "FAIL"])
+        self.assertTrue(any("refused, HTTP 400: unknown codec zstd" in r[2] for r in sc.rows))
+        deleted = {p for m, p in d.calls if m == "DELETE"}
+        self.assertEqual({f"/smoke_probe_{c}" for c in sc.CODECS}, deleted)
+
+    def test_credential_renewal_renews_once_and_fails_when_a_query_stops_answering(self):
+        sc = self.sc()
+        marks = []
+        sc.engine_run = lambda *a, **k: ({"Kingdom": 8}, 0, {})
+        sc.check_credential_renewal("f", None, 0.0005, 0, "echo renewed", step_seconds=0.01)
+        self.assertEqual("pass", sc.rows[-1][3])
+        sc.rows.clear()
+        def broken(*a, **k):
+            raise RuntimeError("HTTP 403 expired token")
+        sc.engine_run = broken
+        sc.check_credential_renewal("f", None, 0.0005, 0, "true", step_seconds=0.01)
+        self.assertEqual("FAIL", sc.rows[-1][3])
+        self.assertIn("first failure", sc.rows[-1][2])
+
+    def test_phase_refresh_needs_a_renew_command(self):
+        sc = self.sc()
+        with self.assertRaises(SystemExit) as c:
+            sc.main(["--endpoint", "e.example", "--region", "us-east-2", "--phase", "refresh"])
+        self.assertEqual(2, c.exception.code)
+
+    def test_workflow_runs_the_production_checks_in_the_right_order(self):
+        w = workflow_text()
+        self.assertIn('--restart-cmd "docker restart yangdb-smoke"', w)
+        order = [w.index(x) for x in ("smoke_checks.py --endpoint", "--phase probe", "--phase refresh", "teardown.sh")]
+        self.assertEqual(sorted(order), order)
+        self.assertIn("credential_renewal:", w)
+        self.assertRegex(w, r"credential_renewal:\n\s+description:.*\n\s+required: false\n\s+type: boolean\n\s+default: true")
+        # the refresh step logs in again first: the first credentials are about to age out
+        self.assertLess(w.index("about to age out"), w.index("--phase refresh"))
+
+    def test_ci_rehearsal_includes_the_restart_and_the_probe(self):
+        ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
+        self.assertIn('--restart-cmd "docker restart dragons-graph"', ci)
+        self.assertIn("--phase probe", ci)
+
+    def test_version_3_10_is_a_valid_version(self):
+        script = open(SCRIPTS[0]).read()
+        pattern = re.search(r'\[\[ "\$VERSION" =~ (\^.*\$) \]\]', script).group(1)
+        for ok in ("2.19", "3.10"):
+            self.assertRegex(ok, pattern)
+
+
+class RenewalCredentials(unittest.TestCase):
+    """smoke.sh renew writes the JSON the SDK's credential_process expects, atomically, and masks the values."""
+    def test_renew_writes_credential_process_json_and_masks(self):
+        fa = FakeAws("test_create_refuses_a_second_domain")
+        fa.setUp()
+        self.addCleanup(fa.tearDown)
+        creds = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, creds)
+        r = subprocess.run(["bash", SCRIPTS[0], "renew"], env=dict(fa.env, SMOKE_CREDS_DIR=creds), capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+        import json
+        c = json.load(open(os.path.join(creds, "current.json")))
+        self.assertEqual({"Version": 1, "AccessKeyId": "AK", "SecretAccessKey": "SK", "SessionToken": "TK",
+                          "Expiration": "2026-12-10T17:00:00Z"}, c)
+        for v in ("AK", "SK", "TK"):
+            self.assertIn(f"::add-mask::{v}", r.stdout)
+        self.assertIn("--duration-seconds 900", fa.calls())
+        self.assertNotIn("SK", r.stdout.replace("::add-mask::SK", ""))
+        self.assertFalse(os.path.exists(os.path.join(creds, "current.json.tmp")))
+
+
 class FakeAws(unittest.TestCase):
     """smoke.sh and teardown.sh against a fake `aws` that records its calls."""
 
@@ -206,6 +380,7 @@ case "$1 $2" in
   "opensearch list-domain-names") cat "{self.state}" ;;
   "opensearch delete-domain") : > "{self.state}" ;;
   "sts get-caller-identity") echo 123456789012 ;;
+  "sts assume-role") echo '{{"AccessKeyId":"AK","SecretAccessKey":"SK","SessionToken":"TK","Expiration":"2026-12-10T17:00:00+00:00"}}' ;;
 esac
 """)
         os.chmod(fake, 0o755)

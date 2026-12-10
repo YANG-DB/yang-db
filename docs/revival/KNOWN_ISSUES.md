@@ -327,6 +327,27 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError.NotFound` ("query ... not found ... post the query again") that the cursor route answers with **404**.
   Tests: `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`.
 
+### Q48 — Concurrent `/run` calls could answer no rows, with a 2xx status and the error hidden inside · **fixed**
+- **Found by** the AWS smoke test's concurrency row, rehearsed in the Docker e2e job (PR #353, 2026-12-10): 10 workers
+  sending 50 identical `GET /fuse/query/cypher/run` (`MATCH (a:Person)-[m:MemberOf]->(g:Guild) RETURN *`) at once got
+  9, then 11, answers with no relationships; run alone the query always answers 83. In the engine log those answers
+  took 1 to 12 ms where the right ones took 120 to 210 ms: they failed before reaching OpenSearch.
+- **Root cause:** `/run` builds its cursor request with `CursorFactory.request`, and `CursorFactory.resolve` ran a new
+  Reflections classpath scan on every call to find the class for the cursor type. Reflections 0.9.11 reads a jar
+  through the JVM's shared, cached `JarFile` and closes it at the end of its scan, so a scan that ended closed the jar
+  under the scans still running: `IllegalStateException: zip file closed`. Reproduced outside the engine: 10 threads,
+  45 of 50 calls failed. `QueryDriverBase.run` caught it and returned it inside a `QueryResourceInfo`, which the service
+  sends as 201 like a success, so the client saw an answer with no rows and no error status. The smoke check only
+  counted relationship ids, so it counted those answers as 0 rather than as errors.
+- **Fixed:** the cursor request classes are scanned once, under a lock (`CursorRequestTypes`; a failed scan is not
+  kept); `run` returns such a failure as the `FuseError` itself, so it is an HTTP 500 with the message; the smoke
+  check's `engine_run` raises on an answer that holds an error, so the concurrency row names it instead of counting 0.
+- **Tests:** `CursorFactoryConcurrencyTest` (16 threads, 4 rounds, the cursor package read from a jar as the engine has
+  it: 60 of 64 calls failed with `zip file closed` before the fix, on each of three runs; one scan per JVM; every cursor
+  type by name; the fallback), `QueryDriverBaseRunErrorTest` (both `run` methods answer the `FuseError`; failed before
+  the fix), `test_aws_smoke.py` (an answer with an error is an error, not 0 rows). Not yet seen in CI: the e2e
+  concurrency row with the fix.
+
 ### Q45 — The opt-in JMX in `start-fuse-service.sh` has no authentication · **open**
 - **Found by** the F1 design note (A7, 2026-12-08). When JMX is switched on in the start script, it listens without a
   password or TLS, so anyone who can reach the port can read and change the JVM. Off by default; the F1 note flags it

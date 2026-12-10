@@ -2,6 +2,8 @@
 # AWS smoke test: the steps that talk to AWS, one sub-command each. The workflow .github/workflows/aws-smoke.yml
 # runs them in this order; the runbook is README.md next to this file.
 #
+#   smoke.sh refresh    start a second engine (port 8889) on renewable credentials (credential_process), first ones valid 15 minutes
+#   smoke.sh renew      write a fresh set of engine-role credentials for that engine
 #   smoke.sh create     create the domain yangdb-smoke-<version> and wait until it is active (refuses a second one)
 #   smoke.sh fgac       as the domain's master user, create the FGAC role from ../fgac-role.json and map the engine role
 #   smoke.sh assume     assume the engine role; the temporary credentials go to $GITHUB_ENV as ENGINE_AWS_* (masked)
@@ -208,7 +210,76 @@ EOF
     return 1
 }
 
+# Assume the engine role for 15 minutes (the shortest) and write them where the credential_process of the second
+# engine reads them: the JSON the SDK expects. Nothing is printed except masks.
+write_process_credentials() {
+    local account out dir="$1"
+    account="$(account_id)"
+    out="$(aws sts assume-role --role-arn "arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}" \
+        --role-session-name yangdb-smoke-renew --duration-seconds 900 --output json --query 'Credentials')"
+    CREDS_JSON="$out" python3 - "$dir" <<'PY'
+import json, os, sys, datetime
+c = json.loads(os.environ["CREDS_JSON"])
+exp = datetime.datetime.fromisoformat(c["Expiration"].replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
+for k in ("AccessKeyId", "SecretAccessKey", "SessionToken"):
+    print(f"::add-mask::{c[k]}")
+tmp = sys.argv[1] + "/current.json.tmp"
+with open(tmp, "w") as f:
+    json.dump({"Version": 1, "AccessKeyId": c["AccessKeyId"], "SecretAccessKey": c["SecretAccessKey"],
+               "SessionToken": c["SessionToken"], "Expiration": exp.strftime("%Y-%m-%dT%H:%M:%SZ")}, f)
+os.replace(tmp, sys.argv[1] + "/current.json")
+PY
+}
+
+cmd_refresh() {
+    local endpoint dir conf
+    endpoint="$(endpoint_of)"
+    dir="${SMOKE_CREDS_DIR:-/tmp/smoke-creds}"
+    mkdir -p "$dir"; chmod 755 "$dir"
+    printf '[default]\ncredential_process = cat /creds/current.json\n' > "$dir/config"
+    write_process_credentials "$dir"
+    chmod 644 "$dir/current.json" "$dir/config"
+    conf="$(mktemp)"
+    cat > "$conf" <<EOF
+
+opensearch.hosts = [ "https://${endpoint}:443" ]
+opensearch.auth.type = sigv4
+opensearch.auth.region = "${REGION}"
+opensearch.auth.service = es
+opensearch.index.codec = ""
+opensearch.index.projection_codec = ""
+fuse.resources.sweepMinutes = 1
+EOF
+    chmod 644 "$conf"
+    run docker rm -f yangdb-smoke-renew >/dev/null 2>&1 || true
+    # no AWS key in this container's environment: the SDK finds the profile, which asks `cat /creds/current.json`
+    run docker run -d --name yangdb-smoke-renew -p 8889:8888 \
+        -e AWS_CONFIG_FILE=/creds/config -e AWS_SHARED_CREDENTIALS_FILE=/creds/none -e AWS_EC2_METADATA_DISABLED=true \
+        -e AWS_REGION="$REGION" \
+        -v "$dir:/creds:ro" -v "$conf:/tmp/smoke-extra.conf:ro" \
+        --entrypoint bash "$ENGINE_IMAGE" \
+        -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh'
+    local i
+    for i in $(seq 1 60); do
+        if curl -sf -o /dev/null http://localhost:8889/fuse/health; then
+            echo "second engine is up after about $((i * 5)) seconds"
+            return 0
+        fi
+        sleep 5
+    done
+    echo "the second engine did not become healthy in 5 minutes; its log:" >&2
+    docker logs yangdb-smoke-renew 2>&1 | tail -60 >&2
+    return 1
+}
+
+cmd_renew() {
+    write_process_credentials "${SMOKE_CREDS_DIR:-/tmp/smoke-creds}"
+    echo "renewed credentials written"
+}
+
 case "${1:-}" in
+    refresh) cmd_refresh ;;
+    renew) cmd_renew ;;
     create) cmd_create ;;
     fgac) cmd_fgac ;;
     assume) cmd_assume ;;
