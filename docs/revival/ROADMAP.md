@@ -1426,12 +1426,18 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             the Docker e2e job, no AWS and no signing, so a flaw in a check shows in CI first (the hop flaw would have). It
             checks the checks, not SigV4 or the role. Green in CI on its PR (#351).
       - [x] First clean run on 2.19 (2026-12-10); the result is in `docs/deploy/aws.md`
-      - [x] Production rows (2026-12-10, built, **not yet run on AWS**; rehearsed in CI): latency (p50/p95), 10 concurrent
+      - [x] Production rows (2026-12-10, **run on AWS, 2.19, passed**; rehearsed in CI; the results are in `docs/deploy/aws.md`): latency (p50/p95), 10 concurrent
             workers, an engine restart (what survives; whether an old cursor continues is reported, F35.3b), the engine's index
             settings, a service probe as the master user (`index.codec` zstd / zstd_no_dict / best_compression / default,
             shards, force-merge) and credential renewal (a second engine on `credential_process`, expiry at minute 15,
             renewal at minute 5, about 18 more minutes, workflow input `credential_renewal`). The workflow takes 3.9 (the latest the service offers) as
             `opensearch_version`.
+            Measured (run 6, one-node `t3.small.search`, about 48 minutes): 50 of 50 concurrent one-hop queries right (6.2 per
+            second); engine healthy again 6 s after a restart, `fuse_system` documents and counts unchanged, the pre-restart
+            cursor still answered its next page; all four codecs accepted with 2 shards and a force-merge; 17 of 17 queries
+            answered across the first credentials' expiry (renewal by `credential_process`); latency p50 / p95 616 / 1,214 ms
+            (count), 533 / 981 ms (one hop), 328 / 414 ms (first page). The probe's own check of left-over throw-away indices
+            said 1, not understood yet. AWS spend not measured.
       - [x] Q48 (2026-12-10): the concurrency row's first CI runs had 9 and 11 of 50 answers with no rows. Engine bug, not
             the check: `/run` scanned the classpath for its cursor type on every call, and concurrent scans closed each
             other's jar; the failure went out as a 2xx answer with the error inside. Fixed (one scan; such a failure is now

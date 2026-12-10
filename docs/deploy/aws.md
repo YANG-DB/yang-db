@@ -44,7 +44,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Smaller indices (ZSTD codec), shards and replicas from config | Yes, from **0.16.0**, for **new** indices only: see "Index settings" below. Whether your domain's OpenSearch version allows the ZSTD codecs is **unchecked** |
 | Guards against a runaway query | None yet (F26) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
-| Tested against a real Amazon OpenSearch Service domain | **Partly (2026-12-10).** One run of the smoke test on OpenSearch 2.19, a single-node domain with fine-grained access control, passed: the engine signed its own calls (SigV4) as an IAM role mapped to the `fgac-role.json` role, loaded the Dragons data, answered counts and one-hop queries, saved and deleted results, and its log showed no `403`. **Not yet checked:** OpenSearch 3.x on the service, the ZSTD codec, large bulk loads (the 429 advice is derived), the ECS / ALB / NAT stack and the sidecar, IAM-only and basic-auth domains, and a minimal permission list (the existing role is enough; nothing was removed to find the minimum) |
+| Tested against a real Amazon OpenSearch Service domain | **Partly (2026-12-10).** One run of the smoke test on OpenSearch 2.19, a single-node domain with fine-grained access control, passed: the engine signed its own calls (SigV4) as an IAM role mapped to the `fgac-role.json` role, loaded the Dragons data, answered counts and one-hop queries, saved and deleted results, and its log showed no `403`. A second run the same day added production rows, all measured (one-node `t3.small.search`, through the engine with SigV4): 50 of 50 concurrent one-hop queries right with 10 workers (6.2 queries per second), a restart of the engine healthy again after 6 s with the `fuse_system` documents and counts unchanged, credentials renewed without a restart (17 of 17 queries answered across the first credentials' expiry; renewal went through `credential_process`, not the ECS task-role provider), and latency p50 / p95 of 616 / 1,214 ms for a count, 533 / 981 ms for a one-hop query and 328 / 414 ms for a first page of 10. **Not yet checked:** OpenSearch 3.x on the service, large bulk loads (the 429 advice is derived), the ECS / ALB / NAT stack and the sidecar, IAM-only and basic-auth domains, and a minimal permission list (the existing role is enough; nothing was removed to find the minimum) |
 
 ## Step 0. Look at the domain
 
@@ -318,9 +318,8 @@ A ready-made version of this test, against a real domain it creates and deletes 
 [aws/smoke/README.md](aws/smoke/README.md): a manual GitHub workflow that runs the engine with
 `opensearch.auth.type = sigv4`, loads the Dragons data, compares the engine's counts with the domain's `_count`, and
 lists every `403`. It does not deploy the ECS / ALB / NAT stack (planned for 0.17.x). It was built on 2026-12-09 and
-passed its first clean run on 2026-12-10 (OpenSearch 2.19). It now also measures latency, concurrency, an engine
-restart, the index settings, which `index.codec` values the service accepts and credential renewal (built, not yet run on
-AWS); the workflow takes `3.9` (the latest OpenSearch the service offers, per the owner) as the version. A large load (100,000 generated rows, thread-pool
+passed its first clean run on 2026-12-10 (OpenSearch 2.19) and a second with the production rows the same day. It now also measures latency, concurrency, an engine
+restart, the index settings, which `index.codec` values the service accepts and credential renewal (measured in that second run, see the table at the top); the workflow takes `3.9` (the latest OpenSearch the service offers, per the owner) as the version. A large load (100,000 generated rows, thread-pool
 rejections read) and a leave-one-out run over the engine role's permissions (off by default) are built too, not yet run.
 
 ## Step 6. Run it
@@ -376,9 +375,10 @@ indices keep what they have until you reindex.
 | `opensearch.index.shards` | 3 | 1 | primary shards of an entity or relation index |
 | `opensearch.index.replicas` | 1 | 0 | replicas of every index created |
 
-**The codec on Amazon OpenSearch Service: unchecked.** `zstd` and `zstd_no_dict` exist in OpenSearch since 2.9
-(upstream docs). We have not checked, on a real domain, which engine versions of the service allow them, nor whether
-the service restricts `index.codec`. If index creation fails with an unknown or disallowed codec, set
+**The codec on Amazon OpenSearch Service 2.19: checked (2026-12-10).** `zstd` and `zstd_no_dict` exist in OpenSearch since 2.9
+(upstream docs). On a real 2.19 domain the smoke test created an index with each of `zstd`, `zstd_no_dict`, `best_compression`
+and `default` (2 shards, 0 replicas), read the codec back and force-merged each: all accepted. Other versions of the service
+(3.x) are unchecked. If index creation fails with an unknown or disallowed codec, set
 `opensearch.index.codec = ""` and `opensearch.index.projection_codec = ""` (or `default` / `best_compression`, which
 every version has) and report it. A snapshot restored into a cluster that lacks the codec fails, so keep the target on
 the same or a newer version. The ZSTD codecs are not allowed on k-NN indices; the engine sets none on them.
