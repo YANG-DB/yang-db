@@ -9,9 +9,14 @@ on:
   workflow_dispatch:
     inputs:
       opensearch_version:
-        description: "OpenSearch version of the domain, e.g. 2.19 or 3.10 (the domain engine version is OpenSearch_<it>; the service must offer it)"
+        description: "OpenSearch version of the domain, e.g. 2.19 or 3.9, the latest the service offers (the domain engine version is OpenSearch_<it>; the service must offer it)"
         required: true
         default: "2.19"
+      minimize_permissions:
+        description: "Also take each permission of the engine role away, one at a time, and rerun a small suite (about 5 more minutes)"
+        required: false
+        type: boolean
+        default: false
       credential_renewal:
         description: "Also run the credential-renewal check (a second engine, about 18 more minutes)"
         required: false
@@ -92,7 +97,7 @@ jobs:
         run: |
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --bulk-rows 100000 --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # As the master user (the deployer role, whose credentials are the runner's AWS_*): which index settings the service accepts
       - name: Service probe (codecs, shards, replicas, force-merge) as the deployer role
@@ -100,6 +105,14 @@ jobs:
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --phase probe --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
             --summary "$GITHUB_STEP_SUMMARY" | tee probe.log
+
+      # As the master user: each permission of the engine role away in turn, the suite rerun as the engine role, the role restored
+      - name: Minimal role (one permission at a time)
+        if: github.event.inputs.minimize_permissions == 'true'
+        run: |
+          set -o pipefail
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase minimize --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
+            --summary "$GITHUB_STEP_SUMMARY" | tee minimize.log
 
       # A second engine on renewable credentials: the first ones last 15 minutes, a renewal is written at minute 5
       - name: Assume the deployer role again (the first credentials are about to age out)
@@ -149,6 +162,7 @@ jobs:
           path: |
             smoke.log
             probe.log
+            minimize.log
             refresh.log
             engine.log
           retention-days: 7
