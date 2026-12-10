@@ -223,6 +223,81 @@ def bulk_csv(n, first_id=10_000_000):
     return out.getvalue().encode()
 
 
+def break_even(t_run, t_write, t_read):
+    """Reuses of a saved result after which writing it has paid off, from three measured times (ms): re-running the
+    query, running it with the projection cursor, reading the saved rows back. None when reading is not faster."""
+    saved = t_run - t_read
+    if saved <= 0:
+        return None
+    return max(0.0, t_write - t_run) / saved
+
+
+def projection_where(target_rows, bulk_rows):
+    """A filter on the generated Horse rows (distance = row % 1000) that picks about target_rows of them."""
+    k = min(1000, max(1, -(-target_rows * 1000 // max(bulk_rows, 1))))
+    return f"h.distance < {k}"
+
+
+def read_back_all(fuse, qid, page_size):
+    """Pages through GET /query/{id}/projection with `after`; returns (rows, pages)."""
+    rows, pages, after = 0, 0, None
+    while True:
+        params = {"pageSize": page_size}
+        if after is not None:
+            params["after"] = after
+        p = engine_http("GET", f"{fuse}/query/{qid}/projection?" + urllib.parse.urlencode(params))["data"]
+        pages += 1
+        rows += len(p["results"]["assignments"])
+        after = p.get("next")
+        if after is None or pages > 100000:
+            return rows, pages
+
+
+def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
+    """What saving a result costs and what it gives back, on the generated Horse rows: for each target size, the same
+    query run normally, run with the projection cursor (the write), read back page by page and aggregated. Every time is
+    measured here. The rows saved must equal the rows of the normal run (a FAIL otherwise)."""
+    for target in targets:
+        where, label = projection_where(target, bulk_rows), f"about {target} rows"
+        q = f"MATCH (h:Horse) WHERE {where} RETURN *"
+        try:
+            t = time.perf_counter()
+            ents, _, _ = engine_run(fuse, q, page_size=max(target * 2, 1000))
+            t_run = (time.perf_counter() - t) * 1000
+            rows = ents.get("Horse", 0)
+            t = time.perf_counter()
+            _, _, proj = engine_run(fuse, q, cursor="projection", page_size=max(target * 2, 1000))
+            t_write = (time.perf_counter() - t) * 1000
+            qid = (proj.get("data") or {}).get("resourceId")
+            domain.call("POST", "/projection_dragons/_refresh")
+            stored = domain.count("projection_dragons", {"query": {"term": {"queryId": qid}}})
+            add(f"projection, {label}: rows saved against rows of the normal run", rows, stored, stored == rows and rows > 0)
+            t = time.perf_counter()
+            read_rows, pages = read_back_all(fuse, qid, page_size)
+            t_read = (time.perf_counter() - t) * 1000
+            add(f"projection, {label}: read back in pages of {page_size}", rows, f"{read_rows} rows in {pages} pages, {t_read:.0f} ms",
+                read_rows == rows)
+            first_run = timed(lambda: engine_run(fuse, q, page_size=100), 5)
+            first_read = timed(lambda: engine_http("GET", f"{fuse}/query/{qid}/projection?pageSize=100"), 5)
+            add(f"projection, {label}: first page of 100, re-running against reading", "-",
+                f"re-run p50 {percentile(first_run, 50):.0f} ms, read p50 {percentile(first_read, 50):.0f} ms", None)
+            agg = timed(lambda: engine_http("GET", f"{fuse}/query/{qid}/projection/aggregate?" + urllib.parse.urlencode(
+                {"tag": "h", "field": "weight"})), 3)
+            add(f"projection, {label}: aggregate over the saved rows (weight)", "-",
+                f"p50 {percentile(agg, 50):.0f} ms, against {t_run:.0f} ms to run the query again", None)
+            be = break_even(t_run, t_write, t_read)
+            add(f"projection, {label}: normal run, projection run (the write), full read-back", "-",
+                f"{t_run:.0f} ms, {t_write:.0f} ms, {t_read:.0f} ms; "
+                + ("reading is not faster than re-running" if be is None else f"the write pays off after {be:.1f} reuse(s)"), None)
+        except Exception as e:  # noqa: BLE001
+            add(f"projection, {label}", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+
+
+def restore_tutorial(fuse, domain):
+    problems = load_tutorial.load(fuse, domain.base, reset=True)
+    add("tutorial data reloaded after the bulk test (rehearsal only)", "-", f"{problems} problem(s)", problems == 0)
+
+
 def check_bulk_load(fuse, domain, n, restore=False):
     before = domain.count("horse")
     body = bulk_csv(n)
@@ -240,8 +315,7 @@ def check_bulk_load(fuse, domain, n, restore=False):
         f"{ok} loaded, {bad} failed" + (f" (first: {str(first)[:80]})" if first else "") + f"; domain {after}", bad == 0 and after == want)
     add("bulk load speed", "-", f"{secs:.0f} s, {n / max(secs, 0.001):.0f} rows/s", None)
     if restore:   # the CI rehearsal shares its OpenSearch with the steps after it: put the tutorial data back
-        problems = load_tutorial.load(fuse, domain.base, reset=True)
-        add("tutorial data reloaded after the bulk test (rehearsal only)", "-", f"{problems} problem(s)", problems == 0)
+        restore_tutorial(fuse, domain)
 
 
 def percentile(values, q):
@@ -386,6 +460,11 @@ def probe_service(domain):
                 sum((n.get("thread_pool", {}).get(pool, {}) or {}).get("rejected", 0) for n in nodes.values()), None)
     else:
         add("thread pool rejections", "-", f"HTTP {status}", None)
+    status, text = domain.call("GET", "/projection_dragons/_stats/store,docs")
+    if status == 200:
+        t = json.loads(text or "{}").get("_all", {}).get("primaries", {})
+        add("saved-results index projection_dragons: size on disk, documents (nested ones included)", "-",
+            f"{t.get('store', {}).get('size_in_bytes', '?')} bytes, {t.get('docs', {}).get('count', '?')} documents", None)
     # The answer is JSON (the call asks for it), so counting words counted the empty list "[]" as 1 index (runs 6 and 7)
     status, text = domain.call("GET", "/_cat/indices?format=json&h=index")
     if status == 200:
@@ -544,6 +623,7 @@ def main(argv=None):
                         "refresh: queries across the expiry of renewable credentials; "
                         "minimize: take each permission of the engine role away, one at a time (as the master user)")
     p.add_argument("--bulk-rows", type=int, default=0, help="checks phase: also load this many generated Horse rows in one request")
+    p.add_argument("--projection-sizes", default="", help="checks phase, with --bulk-rows: comma-separated target row counts for the projection write/read test")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
     p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
     p.add_argument("--renew-cmd", help="refresh phase: the command that writes renewed credentials")
@@ -588,9 +668,16 @@ def main(argv=None):
         add("check_projection_and_delete", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.bulk_rows:
         try:
-            check_bulk_load(a.fuse, domain, a.bulk_rows, a.restore_after_bulk)
+            check_bulk_load(a.fuse, domain, a.bulk_rows)
         except Exception as e:  # noqa: BLE001
             add("check_bulk_load", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+        if a.projection_sizes:   # on the generated rows, so before the rehearsal puts the tutorial data back
+            check_projection_scale(a.fuse, domain, a.bulk_rows, [int(x) for x in a.projection_sizes.split(",")])
+        if a.restore_after_bulk:
+            try:
+                restore_tutorial(a.fuse, domain)
+            except Exception as e:  # noqa: BLE001
+                add("restore_tutorial", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.restart_cmd:
         try:
             check_restart(a.fuse, domain, a.restart_cmd)

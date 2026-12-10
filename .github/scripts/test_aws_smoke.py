@@ -7,7 +7,7 @@ fake `aws` command and a local stub server.
 
     python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
 """
-import http.server, os, re, shutil, stat, subprocess, sys, tempfile, threading, unittest
+import http.server, os, re, urllib.error, shutil, stat, subprocess, sys, tempfile, threading, unittest
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
@@ -412,6 +412,82 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertEqual("FAIL", sc.rows[0][3])
         self.assertIn("5 failed", sc.rows[0][2])
 
+    def test_break_even_is_the_write_overhead_over_the_saving_per_reuse(self):
+        sc = self.sc()
+        self.assertEqual(2.0, sc.break_even(1000, 1400, 800))    # write costs 400 more, each reuse saves 200
+        self.assertEqual(0.0, sc.break_even(1000, 900, 500))     # a write cheaper than a run costs nothing extra
+        self.assertIsNone(sc.break_even(1000, 1200, 1000))       # reading no faster than re-running: never pays
+        self.assertIsNone(sc.break_even(1000, 1200, 1500))
+
+    def test_projection_filter_picks_about_the_target_share_of_the_generated_rows(self):
+        sc = self.sc()
+        self.assertEqual("h.distance < 50", sc.projection_where(1000, 20000))
+        self.assertEqual("h.distance < 100", sc.projection_where(10000, 100000))
+        self.assertEqual("h.distance < 1000", sc.projection_where(100000, 100000))
+        self.assertEqual("h.distance < 1000", sc.projection_where(500000, 100000))   # never past the generated rows
+        self.assertEqual("h.distance < 1", sc.projection_where(1, 100000))
+
+    def _projection_fake(self, sc, stored, rows=40):
+        """engine_http that answers a normal run, a projection run and a read-back in pages of 10."""
+        def http(method, url, body=None, timeout=0):
+            if "/projection/aggregate" in url:
+                return {"data": {"groups": []}}
+            if "/projection" in url:
+                after = int(url.split("after=")[1].split("&")[0]) if "after=" in url else 0
+                page = [{"x": i} for i in range(after, min(after + 10, rows))]
+                nxt = after + 10 if after + 10 < rows else None
+                return {"data": {"results": {"assignments": page}, "next": nxt}}
+            cursor = "projection" in url
+            ents = [{"eType": "Horse", "id": str(i)} for i in range(rows)]
+            return {"data": {"resourceId": "q1", "results": ents}} if cursor else {"data": ents}
+        sc.engine_http = http
+
+    def test_projection_scale_passes_when_saved_rows_equal_the_run_and_reads_back_every_row(self):
+        sc = self.sc()
+        self._projection_fake(sc, 40)
+        d = ProductionChecks.FakeDomain(counts={"projection_dragons": 40})
+        sc.check_projection_scale("f", d, 20000, [1000], page_size=10)
+        v = {r[0]: r[3] for r in sc.rows}
+        self.assertFalse([k for k, x in v.items() if x == "FAIL"], v)
+        self.assertTrue(any("read back in pages of 10" in r[0] and "40 rows in 4 pages" in str(r[2]) for r in sc.rows))
+        self.assertTrue(any("the write pays off" in str(r[2]) or "not faster" in str(r[2]) for r in sc.rows))
+        self.assertTrue(any("aggregate over the saved rows" in r[0] for r in sc.rows))
+
+    def test_projection_scale_fails_when_fewer_rows_were_saved_than_the_run_returned(self):
+        sc = self.sc()
+        self._projection_fake(sc, 40)
+        d = ProductionChecks.FakeDomain(counts={"projection_dragons": 35})
+        sc.check_projection_scale("f", d, 20000, [1000], page_size=10)
+        self.assertEqual("FAIL", [r for r in sc.rows if "rows saved against" in r[0]][0][3])
+
+    def test_projection_scale_reports_an_engine_error_as_a_fail_and_goes_on_to_the_next_size(self):
+        sc = self.sc()
+        calls = []
+
+        def http(m, u, b=None, t=0):
+            calls.append(u)
+            raise urllib.error.HTTPError(u, 500, "boom", {}, None)
+        sc.engine_http = http
+        sc.check_projection_scale("f", ProductionChecks.FakeDomain(), 20000, [1000, 10000], page_size=10)
+        self.assertEqual(["FAIL", "FAIL"], [r[3] for r in sc.rows])
+        self.assertEqual(2, len(calls))
+
+    def test_probe_reads_the_size_of_the_saved_results_index(self):
+        sc = self.sc()
+
+        def handler(m, p, b):
+            if "_stats/store,docs" in p:
+                return 200, '{"_all": {"primaries": {"store": {"size_in_bytes": 123456}, "docs": {"count": 900}}}}'
+            if m == "GET" and p.endswith("/_settings"):
+                return 200, '{"i": {"settings": {"index": {"codec": "x", "number_of_shards": "2", "number_of_replicas": "0"}}}}'
+            if m == "GET" and "_nodes/stats" in p:
+                return 200, '{"nodes": {}}'
+            if "_cat/indices" in p:
+                return 200, "[]"
+            return 200, "{}"
+        sc.probe_service(ProductionChecks.FakeDomain(handler))
+        self.assertTrue(any("projection_dragons" in r[0] and "123456 bytes, 900 documents" in str(r[2]) for r in sc.rows))
+
     def test_the_role_body_is_what_smoke_sh_builds(self):
         sc = self.sc()
         role = sc.role_body(os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json"), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
@@ -484,7 +560,7 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertLess(w.index("--phase probe"), w.index("--phase minimize"))
         self.assertLess(w.index("--phase minimize"), w.index("--phase refresh"))
         ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
-        self.assertIn("--bulk-rows 20000 --restore-after-bulk", ci)
+        self.assertIn("--bulk-rows 20000 --projection-sizes 1000,10000 --restore-after-bulk", ci)
 
 
 class RenewalCredentials(unittest.TestCase):

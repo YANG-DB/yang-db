@@ -322,7 +322,7 @@ passed its first clean run on 2026-12-10 (OpenSearch 2.19) and a second with the
 restart, the index settings, which `index.codec` values the service accepts and credential renewal (measured in that second run, see the table at the top); the workflow takes `3.9` (the latest OpenSearch the service offers, per the owner) as the version. A run on 3.9 (2026-12-10) passed the
 checks, including a 100,000-row load in one request (0 failed, 14 s) and 50 of 50 concurrent queries right; its probe step failed on a flaw in the
 check (a signature on one call), fixed since, so thread-pool rejections under that load are not measured. A leave-one-out run over the engine role's
-permissions (off by default) is built, not yet run.
+permissions (off by default) is built, not yet run. A projection test is built too, not yet run: it saves query results of 1,000, 10,000 and 100,000 rows into the `projection_dragons` index and measures the write, the read-back, an aggregate and its size on disk, so the cost of keeping results can be set against re-running the query.
 
 ## Step 6. Run it
 
