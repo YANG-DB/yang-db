@@ -125,12 +125,22 @@ class HopExpectations(unittest.TestCase):
     edges whose two vertices exist (83 and 96), and the check compared the engine with the stored count."""
     def load(self):
         import types
-        sys.modules.setdefault("sigv4_call", types.ModuleType("sigv4_call"))  # needs botocore, not used here
+        had = "sigv4_call" in sys.modules
+        if not had:   # smoke_checks imports sigv4_call, which needs botocore; use a stand-in only when botocore is absent
+            try:
+                sys.path.insert(0, SMOKE)
+                import sigv4_call  # noqa: F401
+            except ImportError:
+                sys.modules["sigv4_call"] = types.ModuleType("sigv4_call")
+            finally:
+                sys.path.remove(SMOKE)
         sys.path[:0] = [SMOKE, os.path.join(ROOT, "docker", "e2e")]
         try:
             import smoke_checks
         finally:
             del sys.path[:2]
+            if not had and getattr(sys.modules.get("sigv4_call"), "call", None) is None:
+                del sys.modules["sigv4_call"]   # never leave the stand-in for the SignedCall tests
         return smoke_checks
 
     def test_expected_counts_are_the_edges_with_both_vertices(self):
