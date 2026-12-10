@@ -466,6 +466,8 @@ var PLANNED = [
   ]},
  {v:"0.17.0", title:"Showcase datasets", line:3, closed:true,
   f:[
+   {c:"platform", id:"AWS", t:"AWS blueprint smoke test", d:"The engine's SigV4 and the least-privilege role on a real Amazon OpenSearch Service domain. A manual workflow is built and has been tried twice; each time a script bug stopped it before the engine started, so it has not passed yet.",
+    l:[["Runbook", G+"docs/deploy/aws/smoke/README.md"],["AWS guide", G+"docs/deploy/aws.md"]]},
    {c:"platform", id:"F35.3b", t:"A cursor continues after a restart", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
    {c:"query", id:"F2.2", t:"Variable-length paths", d:"Cypher -[*1..5]-> run as a bounded breadth-first search; first, because LDBC and fraud chains need it.",
@@ -492,7 +494,9 @@ var PLANNED = [
    {c:"query", id:"Q44", t:"Cypher string values must be quoted", d:"A breaking change: a bare word used as a value is refused instead of read as text. A refused Cypher query also answers HTTP 400, not 500 (Q39). The graph cursors now return a Person 0 and a Dragon 0 as two elements, not one (Q36a), which changes answers.",
     l:[["Release notes", NOTES("0.16.0")+"#breaking-changes-and-client-visible-changes"]]},
    {c:"data", id:"7.15", t:"ZSTD codec, shards and replicas from config", d:"New indices only. Not checked on Amazon OpenSearch Service.",
-    l:[["AWS guide", G+"docs/deploy/aws.md#index-settings"]]}
+    l:[["AWS guide", G+"docs/deploy/aws.md#index-settings"]]},
+   {c:"query", id:"Q20, Q40", t:"V1 fixes", d:"A V1 cycle is reported as Ontology Contains Cycle with the path, not as a StackOverflowError; the V1 plan route translates, rewrites and then validates, as run and validate do.",
+    l:[["Release notes", NOTES("0.16.0")+"#also-in-this-release"]]}
   ]},
  {v:"0.15.0", date:"2026-12-08", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
   title:"Paths",
@@ -507,7 +511,9 @@ var PLANNED = [
    {c:"data", id:"F10a", t:"Chunked loads and a bulk-load profile", d:"Large files sent in chunks with retry; refresh and replicas off during a load and restored. No measurable benefit at scale 10 on one node.",
     l:[["Release notes", NOTES("0.15.0")+"#new-large-loads-in-chunks-and-a-bulk-load-profile"]]},
    {c:"tooling", id:"F36", t:"Cypher compatibility page and TCK runner", d:"Every tracked openCypher feature with its status and a linked test; the openCypher TCK runs in CI, translate-only.",
-    l:[["Release notes", NOTES("0.15.0")+"#new-cypher-compatibility-page-and-tck-runner"],["Compatibility page","cypher-compatibility.html"]]}
+    l:[["Release notes", NOTES("0.15.0")+"#new-cypher-compatibility-page-and-tck-runner"],["Compatibility page","cypher-compatibility.html"]]},
+   {c:"platform", id:"F15", t:"Metrics endpoint", d:"GET /fuse/metrics in Prometheus text: query latency per language, open cursors and the planner cache hit rate.",
+    l:[["Release notes", NOTES("0.15.0")+"#also-in-this-release"]]}
   ]},
  {v:"0.14.0", date:"2026-12-04", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
   title:"Search everywhere, leaner results",
