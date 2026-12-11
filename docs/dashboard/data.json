@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T01:46:10Z",
+ "generated_at": "2026-12-11T16:05:01Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -11,6 +11,20 @@
  },
  "current": {
   "items": [
+   {
+    "id": "S7",
+    "title": "Documents and entities for GraphRAG",
+    "done": 1,
+    "total": 2,
+    "pending": [
+     "Queries on it (need F16, F27, F28) and the evidence below: still open freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune A\u2026"
+    ],
+    "in_next_release": true,
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null,
+    "actual": null
+   },
    {
     "id": "F10",
     "title": "Streaming and incremental loads",
@@ -340,17 +354,14 @@
     "id": "S7",
     "found": true,
     "title": "Documents and entities for GraphRAG",
-    "done": 0,
-    "total": 1,
-    "pending": [],
+    "done": 1,
+    "total": 2,
+    "pending": [
+     "Queries on it (need F16, F27, F28) and the evidence below: still open freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune A\u2026"
+    ],
     "model": "opus",
     "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
+    "estimate": null
    },
    {
     "id": "F25",
@@ -380,8 +391,8 @@
     }
    }
   ],
-  "done": 0,
-  "total": 8
+  "done": 1,
+  "total": 9
  },
  "releases": [
   {
@@ -3319,6 +3330,86 @@
  "agents": {
   "traces": [
    {
+    "agent": "G4-s7",
+    "task": "S7 OpenAlex GraphRAG dataset",
+    "model": "sonnet",
+    "status": "working",
+    "blocker": "",
+    "step": "dataset+tests done; docs/roadmap next",
+    "next": "",
+    "branch": "feat/s7-openalex-dataset",
+    "pr": "",
+    "est_cost_usd": 12.0,
+    "cost_so_far_usd": 10.62,
+    "started_at": "2026-12-11T16:00:43Z",
+    "reported_at": "2026-12-11T16:04:19Z",
+    "view": "working",
+    "note": "",
+    "age_min": 0.8,
+    "collapsed": false,
+    "as_of": "2026-12-11T16:04:19Z"
+   },
+   {
+    "agent": "G3-f46-f28",
+    "task": "F46 ontology AI context, F28 MCP server",
+    "model": "sonnet",
+    "status": "working",
+    "blocker": "",
+    "step": "F46 model done, running REST test",
+    "next": "",
+    "branch": "worktree-agent-a06aef8e9d0f2815d",
+    "pr": "",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 9.68,
+    "started_at": "2026-12-11T16:00:43Z",
+    "reported_at": "2026-12-11T16:03:24Z",
+    "view": "working",
+    "note": "",
+    "age_min": 1.7,
+    "collapsed": false,
+    "as_of": "2026-12-11T16:03:24Z"
+   },
+   {
+    "agent": "G2-f26-f27",
+    "task": "F26 traversal budgets, F27 subgraph cursor",
+    "model": "opus",
+    "status": "working",
+    "blocker": "",
+    "step": "estimate + design F26",
+    "next": "F26 failing tests",
+    "branch": "worktree-agent-a9c6c8e140c12c551",
+    "pr": "",
+    "est_cost_usd": 35.0,
+    "cost_so_far_usd": 8.96,
+    "started_at": "2026-12-11T16:02:38Z",
+    "reported_at": "2026-12-11T16:02:38Z",
+    "view": "working",
+    "note": "",
+    "age_min": 2.5,
+    "collapsed": false,
+    "as_of": "2026-12-11T16:02:38Z"
+   },
+   {
+    "agent": "G1-f16",
+    "task": "F16 knn vector similarity in patterns",
+    "model": "opus",
+    "status": "working",
+    "blocker": "",
+    "step": "estimate done; exploring F34 search path",
+    "next": "failing tests",
+    "branch": "feat/f16-knn-patterns",
+    "pr": "",
+    "est_cost_usd": 32.0,
+    "cost_so_far_usd": 7.56,
+    "started_at": "2026-12-11T16:00:54Z",
+    "reported_at": "2026-12-11T16:00:54Z",
+    "view": "working",
+    "note": "",
+    "age_min": 4.2,
+    "collapsed": false,
+    "as_of": "2026-12-11T16:00:54Z"
+   },
+   {
     "agent": "weekplan-a3-f2",
     "task": "F2.1 shortestPath() ladder + Q38 refusals",
     "model": "opus",
@@ -3334,7 +3425,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 4516.1,
+    "age_min": 5374.9,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3354,7 +3445,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 4715.4,
+    "age_min": 5574.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3374,7 +3465,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 4716.9,
+    "age_min": 5575.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3394,7 +3485,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4775.8,
+    "age_min": 5634.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3414,7 +3505,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 4781.2,
+    "age_min": 5640.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3434,7 +3525,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4781.7,
+    "age_min": 5640.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3454,7 +3545,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 4855.0,
+    "age_min": 5713.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3474,7 +3565,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4877.7,
+    "age_min": 5736.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3494,7 +3585,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 5701.6,
+    "age_min": 6560.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3514,7 +3605,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 5712.9,
+    "age_min": 6571.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3534,7 +3625,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 6008.2,
+    "age_min": 6867.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3554,7 +3645,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6023.6,
+    "age_min": 6882.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3574,23 +3665,75 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6029.9,
+    "age_min": 6888.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-af7fe305eecf00dce",
+    "kind": "worktree",
+    "task": "G4: S7 OpenAlex dataset",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.49,
+    "active_min": 5,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:05:00Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
+    "kind": "worktree",
+    "task": "G2: F26 budgets + F27 subgraph",
+    "model": "claude-opus-5-5",
+    "cost": 1.6,
+    "active_min": 5,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:05:03Z",
+    "last_write_min": -0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
+    "kind": "worktree",
+    "task": "G3: F46 AI context + F28 MCP",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.49,
+    "active_min": 5,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:05:01Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a20e88f6e1b87c95b",
+    "kind": "worktree",
+    "task": "G1: F16 knn in patterns",
+    "model": "claude-opus-5-5",
+    "cost": 2.0,
+    "active_min": 5,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:05:00Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
     "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
     "kind": "main",
     "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-    "cost": 2.58,
-    "active_min": 19,
+    "cost": 3.69,
+    "active_min": 23,
     "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T01:46:10Z",
-    "last_write_min": 0.0,
-    "branch": "docs/graphrag-first",
+    "last": "2026-12-11T16:00:53Z",
+    "last_write_min": 4.1,
+    "branch": "fix/scroll-clear-failure",
     "writing": true
    },
    {
@@ -3598,13 +3741,13 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 28.49,
-    "active_min": 931,
+    "cost": 29.1,
+    "active_min": 942,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-11T01:42:45Z",
-    "last_write_min": 3.4,
-    "branch": "docs/logical-entities",
-    "writing": true
+    "last": "2026-12-11T03:47:46Z",
+    "last_write_min": 737.3,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a93599976d02988b3",
@@ -3615,7 +3758,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 24.2,
+    "last_write_min": 883.1,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3628,7 +3771,7 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 405.1,
+    "last_write_min": 1264.0,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
    },
@@ -3641,7 +3784,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:14Z",
     "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 441.5,
+    "last_write_min": 1300.4,
     "branch": "HEAD",
     "writing": false
    },
@@ -3654,101 +3797,30 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:10Z",
     "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 441.8,
+    "last_write_min": 1300.7,
     "branch": "HEAD",
     "writing": false
    }
   ]
  },
  "next": {
-  "agents": [],
+  "agents": [
+   {
+    "agent": "G2-f26-f27",
+    "next": "F26 failing tests",
+    "model": "opus",
+    "est_cost_usd": 35.0,
+    "view": "working"
+   },
+   {
+    "agent": "G1-f16",
+    "next": "failing tests",
+    "model": "opus",
+    "est_cost_usd": 32.0,
+    "view": "working"
+   }
+  ],
   "unassigned": [
-   {
-    "id": "F16",
-    "found": true,
-    "title": "Vector similarity in patterns",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F26",
-    "found": true,
-    "title": "Traversal budgets",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "docs / release / e2e / tests to spec",
-    "estimate": null
-   },
-   {
-    "id": "F27",
-    "found": true,
-    "title": "A subgraph result format",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "F28",
-    "found": true,
-    "title": "An MCP server for agents",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 2,
-     "usd": 11.0,
-     "rate": 5.5,
-     "size": "small\u2013medium"
-    }
-   },
-   {
-    "id": "F46",
-    "found": true,
-    "title": "AI context on the ontology",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": {
-     "units": 1,
-     "usd": 5.5,
-     "rate": 5.5,
-     "size": "small"
-    }
-   },
-   {
-    "id": "S7",
-    "found": true,
-    "title": "Documents and entities for GraphRAG",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
    {
     "id": "F25",
     "found": true,
@@ -3779,7 +3851,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T01:46:10Z",
+ "snapshot_at": "2026-12-11T16:05:01Z",
  "merged_prs": [
   1,
   89,
@@ -3976,6 +4048,8 @@
   357,
   358,
   359,
-  360
+  360,
+  361,
+  362
  ]
 }
