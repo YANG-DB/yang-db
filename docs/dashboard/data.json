@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T16:05:03Z",
+ "generated_at": "2026-12-11T18:23:18Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -3319,84 +3319,84 @@
  "agents": {
   "traces": [
    {
-    "agent": "G4-s7",
-    "task": "S7 OpenAlex GraphRAG dataset",
-    "model": "sonnet",
-    "status": "working",
-    "blocker": "",
-    "step": "dataset+tests done; docs/roadmap next",
-    "next": "",
-    "branch": "feat/s7-openalex-dataset",
-    "pr": "",
-    "est_cost_usd": 12.0,
-    "cost_so_far_usd": 10.62,
-    "started_at": "2026-12-11T16:00:43Z",
-    "reported_at": "2026-12-11T16:04:19Z",
-    "view": "working",
-    "note": "",
-    "age_min": 0.8,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:04:19Z"
-   },
-   {
-    "agent": "G3-f46-f28",
-    "task": "F46 ontology AI context, F28 MCP server",
-    "model": "sonnet",
-    "status": "working",
-    "blocker": "",
-    "step": "F46 model done, running REST test",
-    "next": "",
-    "branch": "worktree-agent-a06aef8e9d0f2815d",
-    "pr": "",
-    "est_cost_usd": "",
-    "cost_so_far_usd": 9.68,
-    "started_at": "2026-12-11T16:00:43Z",
-    "reported_at": "2026-12-11T16:03:24Z",
-    "view": "working",
-    "note": "",
-    "age_min": 1.7,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:03:24Z"
-   },
-   {
     "agent": "G2-f26-f27",
     "task": "F26 traversal budgets, F27 subgraph cursor",
     "model": "opus",
-    "status": "working",
+    "status": "done",
     "blocker": "",
-    "step": "estimate + design F26",
-    "next": "F26 failing tests",
-    "branch": "worktree-agent-a9c6c8e140c12c551",
-    "pr": "",
-    "est_cost_usd": 35.0,
-    "cost_so_far_usd": 8.96,
+    "step": "PRs #367 and #369 green, waiting for the user's merge decision",
+    "next": "",
+    "branch": "feat/f27-subgraph-cursor",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/369",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 33.71,
     "started_at": "2026-12-11T16:02:38Z",
-    "reported_at": "2026-12-11T16:02:38Z",
-    "view": "working",
+    "reported_at": "2026-12-11T16:36:01Z",
+    "view": "done",
     "note": "",
-    "age_min": 2.5,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:02:38Z"
+    "age_min": 107.4,
+    "collapsed": true,
+    "as_of": "2026-12-11T16:36:01Z"
    },
    {
     "agent": "G1-f16",
     "task": "F16 knn vector similarity in patterns",
     "model": "opus",
-    "status": "working",
+    "status": "done",
     "blocker": "",
-    "step": "estimate done; exploring F34 search path",
-    "next": "failing tests",
+    "step": "PR #368 open, CI green (build, e2e knn_check 6/6)",
+    "next": "",
     "branch": "feat/f16-knn-patterns",
-    "pr": "",
-    "est_cost_usd": 32.0,
-    "cost_so_far_usd": 7.56,
+    "pr": "https://github.com/YANG-DB/yang-db/pull/368",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 31.85,
     "started_at": "2026-12-11T16:00:54Z",
-    "reported_at": "2026-12-11T16:00:54Z",
-    "view": "working",
+    "reported_at": "2026-12-11T16:31:29Z",
+    "view": "done",
     "note": "",
-    "age_min": 4.2,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:00:54Z"
+    "age_min": 111.9,
+    "collapsed": true,
+    "as_of": "2026-12-11T16:31:29Z"
+   },
+   {
+    "agent": "G3-f46-f28",
+    "task": "F46 ontology AI context, F28 MCP server",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "both PRs green",
+    "next": "",
+    "branch": "feat/f28-mcp-server",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/366",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 31.32,
+    "started_at": "2026-12-11T16:00:43Z",
+    "reported_at": "2026-12-11T16:31:07Z",
+    "view": "done",
+    "note": "",
+    "age_min": 112.3,
+    "collapsed": true,
+    "as_of": "2026-12-11T16:31:07Z"
+   },
+   {
+    "agent": "G4-s7",
+    "task": "S7 OpenAlex GraphRAG dataset",
+    "model": "sonnet",
+    "status": "done",
+    "blocker": "",
+    "step": "PR open, CI running",
+    "next": "",
+    "branch": "feat/s7-openalex-dataset",
+    "pr": "https://github.com/YANG-DB/yang-db/pull/364",
+    "est_cost_usd": "",
+    "cost_so_far_usd": 11.53,
+    "started_at": "2026-12-11T16:00:43Z",
+    "reported_at": "2026-12-11T16:05:24Z",
+    "view": "done",
+    "note": "",
+    "age_min": 138.0,
+    "collapsed": true,
+    "as_of": "2026-12-11T16:05:24Z"
    },
    {
     "agent": "weekplan-a3-f2",
@@ -3414,7 +3414,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 5374.9,
+    "age_min": 5513.2,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3434,7 +3434,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 5574.3,
+    "age_min": 5712.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3454,7 +3454,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 5575.7,
+    "age_min": 5714.0,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3474,7 +3474,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 5634.7,
+    "age_min": 5773.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3494,7 +3494,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 5640.0,
+    "age_min": 5778.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3514,7 +3514,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5640.5,
+    "age_min": 5778.8,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3534,7 +3534,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 5713.9,
+    "age_min": 5852.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3554,7 +3554,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5736.5,
+    "age_min": 5874.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3574,7 +3574,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6560.4,
+    "age_min": 6698.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3594,7 +3594,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 6571.8,
+    "age_min": 6710.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3614,7 +3614,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 6867.1,
+    "age_min": 7005.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3634,7 +3634,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6882.4,
+    "age_min": 7020.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3654,76 +3654,63 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6888.7,
+    "age_min": 7027.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
+    "kind": "main",
+    "task": "Yang-db gaps versus ossie and Ontop",
+    "model": "claude-opus-5-5",
+    "cost": 5.61,
+    "active_min": 59,
+    "first": "2026-12-10T18:23:58Z",
+    "last": "2026-12-11T18:23:16Z",
+    "last_write_min": 0.0,
+    "branch": "HEAD",
+    "writing": true
+   },
+   {
     "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
     "kind": "worktree",
     "task": "G2: F26 budgets + F27 subgraph",
     "model": "claude-opus-5-5",
-    "cost": 1.6,
-    "active_min": 5,
+    "cost": 12.1,
+    "active_min": 36,
     "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:03Z",
-    "last_write_min": 0.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
-    "kind": "worktree",
-    "task": "G3: F46 AI context + F28 MCP",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.49,
-    "active_min": 5,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:01Z",
-    "last_write_min": 0.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-af7fe305eecf00dce",
-    "kind": "worktree",
-    "task": "G4: S7 OpenAlex dataset",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.49,
-    "active_min": 5,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:00Z",
-    "last_write_min": 0.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "last": "2026-12-11T16:36:12Z",
+    "last_write_min": 107.1,
+    "branch": "HEAD",
+    "writing": false
    },
    {
     "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a20e88f6e1b87c95b",
     "kind": "worktree",
     "task": "G1: F16 knn in patterns",
     "model": "claude-opus-5-5",
-    "cost": 2.0,
-    "active_min": 5,
+    "cost": 10.98,
+    "active_min": 32,
     "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:00Z",
-    "last_write_min": 0.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "last": "2026-12-11T16:31:40Z",
+    "last_write_min": 111.6,
+    "branch": "HEAD",
+    "writing": false
    },
    {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
-    "kind": "main",
-    "task": "Yang-db gaps versus ossie and Ontop",
-    "model": "claude-opus-5-5",
-    "cost": 3.69,
-    "active_min": 23,
-    "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T16:00:53Z",
-    "last_write_min": 4.2,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
+    "kind": "worktree",
+    "task": "G3: F46 AI context + F28 MCP",
+    "model": "claude-sonnet-5-5",
+    "cost": 2.25,
+    "active_min": 32,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:31:38Z",
+    "last_write_min": 111.7,
+    "branch": "HEAD",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
@@ -3734,7 +3721,7 @@
     "active_min": 942,
     "first": "2026-12-07T16:34:10Z",
     "last": "2026-12-11T03:47:46Z",
-    "last_write_min": 737.3,
+    "last_write_min": 875.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3747,7 +3734,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 883.1,
+    "last_write_min": 1021.3,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3760,7 +3747,7 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 1264.0,
+    "last_write_min": 1402.3,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
    },
@@ -3773,7 +3760,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:14Z",
     "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 1300.4,
+    "last_write_min": 1438.7,
     "branch": "HEAD",
     "writing": false
    },
@@ -3786,29 +3773,14 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:10Z",
     "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 1300.7,
+    "last_write_min": 1439.0,
     "branch": "HEAD",
     "writing": false
    }
   ]
  },
  "next": {
-  "agents": [
-   {
-    "agent": "G2-f26-f27",
-    "next": "F26 failing tests",
-    "model": "opus",
-    "est_cost_usd": 35.0,
-    "view": "working"
-   },
-   {
-    "agent": "G1-f16",
-    "next": "failing tests",
-    "model": "opus",
-    "est_cost_usd": 32.0,
-    "view": "working"
-   }
-  ],
+  "agents": [],
   "unassigned": [
    {
     "id": "F25",
@@ -3840,7 +3812,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T16:05:03Z",
+ "snapshot_at": "2026-12-11T18:23:18Z",
  "merged_prs": [
   1,
   89,
@@ -4039,6 +4011,7 @@
   359,
   360,
   361,
-  362
+  362,
+  363
  ]
 }

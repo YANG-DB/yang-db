@@ -27,6 +27,8 @@ import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.search.SearchType;
 import org.opensearch.transport.client.Client;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.index.query.BoolQueryBuilder;
 import org.opensearch.index.query.QueryBuilder;
@@ -50,6 +52,8 @@ import java.util.Set;
  * Created by roman on 3/16/2015.
  */
 public class SearchHitScrollIterable implements Iterable<SearchHit> {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SearchHitScrollIterable.class);
+
     //region Constructor
     public SearchHitScrollIterable(
             Client client,
@@ -317,10 +321,17 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
                 String id = this.scrollId;
                 this.scrollId = null;
                 this.iterable.scrollProvision.clearScroll(id);
-                this.iterable.getClient().prepareClearScroll()
-                        .addScrollId(id)
-                        .execute()
-                        .actionGet();
+                try {
+                    this.iterable.getClient().prepareClearScroll()
+                            .addScrollId(id)
+                            .execute()
+                            .actionGet();
+                } catch (RuntimeException e) {
+                    // every row has been read: a refused or failed clear (a role without
+                    // indices:data/read/scroll/clear gets a 403) must not turn the answer into an error;
+                    // the cluster drops the scroll when its keep-alive ends
+                    LOGGER.warn("scroll {} not cleared: {}", id, e.toString());
+                }
             }
         }
         //endregion
