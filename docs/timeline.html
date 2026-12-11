@@ -451,23 +451,8 @@ var PLANNED = [
    {c:"data", id:"F6–F9", t:"Writing to the graph", d:"Cypher CREATE / MERGE / SET / DELETE, schema rules checked on write, index lifecycle and TTL.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.18.0", title:"GraphRAG on OpenSearch", line:3, closed:true,
+ {v:"0.18.0", title:"Showcase datasets", line:3, closed:true,
   f:[
-   {c:"query", id:"F16", t:"Vector similarity in graph patterns", d:"knn() over the embeddings already in your OpenSearch indices finds the starting nodes; the pattern expands from them.",
-    l:[["Roadmap", RP]]},
-   {c:"platform", id:"F26", t:"Traversal budgets", d:"Limits on nodes visited, edges per node and time, so a hop into a node with millions of edges fails fast.",
-    l:[["Roadmap", RP]]},
-   {c:"query", id:"F27", t:"A subgraph result format", d:"The distinct nodes and edges a query matched: a compact context for an LLM, and ready to draw.",
-    l:[["Roadmap", RP]]},
-   {c:"tooling", id:"F28", t:"An MCP server for agents", d:"The ontology, Cypher run and explain as tools, so an agent writes queries that match your graph.",
-    l:[["Roadmap", RP]]},
-   {c:"tooling", id:"S7", t:"Documents and entities (OpenAlex)", d:"Papers, authors, institutions and citations, with abstracts embedded: similar papers and the people around them.",
-    l:[["Roadmap", RP]]}
-  ]},
- {v:"0.17.0", title:"Showcase datasets", line:3, closed:true,
-  f:[
-   {c:"platform", id:"AWS", t:"AWS blueprint smoke test", d:"The engine's SigV4 and the least-privilege role on a real Amazon OpenSearch Service domain. A manual workflow is built. Its first full run on OpenSearch 2.19 showed SigV4, the role (no 403), the load and the saved-query calls working; two count checks failed on a flaw in the check (fixed), then a clean run passed on 2.19. A second run measured latency, concurrent use, an engine restart, the codecs the service accepts and credential renewal on 2.19; the concurrency row found an engine bug (Q48), now fixed. A 3.9 run passed, including a 100,000-row load in one request; a permission-by-permission test of the engine role and a projection test (what saving a result costs and gives back) are built, not yet run on AWS.",
-    l:[["Runbook", G+"docs/deploy/aws/smoke/README.md"],["AWS guide", G+"docs/deploy/aws.md"]]},
    {c:"platform", id:"F35.3b", t:"A cursor continues after a restart", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
    {c:"query", id:"F2.2", t:"Variable-length paths", d:"Cypher -[*1..5]-> run as a bounded breadth-first search; first, because LDBC and fraud chains need it.",
@@ -479,6 +464,21 @@ var PLANNED = [
    {c:"tooling", id:"S5", t:"Financial transfers and fraud", d:"Money that goes round in a cycle, transfer chains inside a time window, accounts that share a device.",
     l:[["Roadmap", RP]]},
    {c:"tooling", id:"S6", t:"ICIJ Offshore Leaks", d:"An investigation graph: how two companies connect, officers across jurisdictions, fuzzy name search as a starting point.",
+    l:[["Roadmap", RP]]}
+  ]},
+ {v:"0.17.0", title:"GraphRAG on OpenSearch", line:3, closed:true,
+  f:[
+   {c:"platform", id:"AWS", t:"AWS blueprint smoke test", d:"The engine's SigV4 and the least-privilege role on a real Amazon OpenSearch Service domain. A manual workflow is built. Its first full run on OpenSearch 2.19 showed SigV4, the role (no 403), the load and the saved-query calls working; two count checks failed on a flaw in the check (fixed), then a clean run passed on 2.19. A second run measured latency, concurrent use, an engine restart, the codecs the service accepts and credential renewal on 2.19; the concurrency row found an engine bug (Q48), now fixed. A 3.9 run passed, including a 100,000-row load in one request; a permission-by-permission test of the engine role and a projection test (what saving a result costs and gives back) are built, not yet run on AWS.",
+    l:[["Runbook", G+"docs/deploy/aws/smoke/README.md"],["AWS guide", G+"docs/deploy/aws.md"]]},
+   {c:"query", id:"F16", t:"Vector similarity in graph patterns", d:"knn() over the embeddings already in your OpenSearch indices finds the starting nodes; the pattern expands from them.",
+    l:[["Roadmap", RP]]},
+   {c:"platform", id:"F26", t:"Traversal budgets", d:"Limits on nodes visited, edges per node and time, so a hop into a node with millions of edges fails fast.",
+    l:[["Roadmap", RP]]},
+   {c:"query", id:"F27", t:"A subgraph result format", d:"The distinct nodes and edges a query matched: a compact context for an LLM, and ready to draw.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"F28", t:"An MCP server for agents", d:"The ontology, Cypher run and explain as tools, so an agent writes queries that match your graph.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"S7", t:"Documents and entities (OpenAlex)", d:"Papers, authors, institutions and citations, with abstracts embedded: similar papers and the people around them.",
     l:[["Roadmap", RP]]}
   ]},
  {v:"0.16.0", date:"2026-12-09", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,

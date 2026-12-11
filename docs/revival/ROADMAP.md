@@ -462,10 +462,14 @@ Target releases for the open work. A target, not a promise: an item can move whe
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
 the same plan. Main is `0.17.0-SNAPSHOT`.
 
+**Reordered 2026-12-10:** GraphRAG moved ahead of the showcase datasets and the two swapped numbers (GraphRAG
+is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core ~14 units, ~$90, against ~30 units,
+~$210) and does not need F2.2; the AWS smoke test, nearly done, stays with the next release.
+
 | Release | Theme | Items |
 |---|---|---|
-| **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
-| **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
+| **0.17.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit; and the rest of the AWS smoke test |
+| **0.18.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
@@ -609,7 +613,7 @@ ideas below should give it up.
             oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
             page, PROJECT.md limitations; refusals reach `/run` as HTTP 400 (Q39, fixed for 0.16.0); the V1 plan route validated before rewriting (Q40, fixed for 0.16.0).
-      - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
+      - [ ] F2.2 **Variable-length paths** *(0.18.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
@@ -1107,7 +1111,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
               `ResourceStoreFactoryTest`, `StandardPageControllerInterruptedTest`.
             - Not done: a new cursor on a restored query (refused with 409 in F35.4, Q46; replay is F35.3b);
               documents written before F35.3a have no `expiresAt` (handled in F35.4).
-      - [ ] F35.3b *(moved to 0.17.0, decided 2026-12-09)* A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
+      - [ ] F35.3b *(moved to 0.17.0, decided 2026-12-09; with the showcase datasets to 0.18.0, 2026-12-10)* A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.
@@ -1317,7 +1321,7 @@ in any Dashboards, including Amazon OpenSearch Service.
         on users' real trace data.
       - **Path depth:** deep call chains need variable-length paths (F2.2).
 
-**More showcase datasets** (proposed 2026-12-02, planned for **0.17.0**, see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
+**More showcase datasets** (proposed 2026-12-02, planned for **0.18.0**, see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
 synthetic social graph. These add well-known public data from other domains, each chosen for a kind of graph question
 the existing examples don't ask. Each one follows the S1/S2 pattern: a loader under `examples/<name>/`, 5–10 queries in
 e2e, an interactive page under `docs/examples/<name>/`, and queries that use paths, patterns, `NOT` and `search.*`.
@@ -1364,7 +1368,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         registered at the same address, fuzzy name search (`search.fuzzy`) as the starting point of a path.
       - **Licence:** ODbL needs attribution, and the data names real people; the page says where it comes from and
         avoids featuring private individuals in its examples *(medium)*
-- [ ] S7 **Documents and entities for GraphRAG** (0.18.0; [OpenAlex](https://openalex.org), CC0): a topic-sized subset of
+- [ ] S7 **Documents and entities for GraphRAG** (0.17.0; [OpenAlex](https://openalex.org), CC0): a topic-sized subset of
       papers with their abstracts, authors, institutions, topics and citations. Abstracts are embedded with an open model
       into a `knn_vector` field of the same index.
       - **Queries it shows off:** "papers similar to this question, and the authors and institutions two hops from them",
@@ -1374,7 +1378,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         has nothing to embed.
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
-- **Order within 0.17.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
+- **Order within 0.18.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
   whose queries that need aggregates (F18) are recorded as gaps.
 - **Reviewed and set aside (2026-12-02):**
   - **NYC Taxi trips:** a fact table rather than a graph: ~265 zones as nodes and hundreds of millions of trips as
