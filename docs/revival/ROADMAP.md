@@ -1308,6 +1308,31 @@ Listed in the order recommended.
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
+- [ ] F53 **YANG-DB as an agent's memory** *(idea, 2026-12-11; after 0.17.0; needs a go-ahead and an estimate)*: persistent memory
+      for AI agents kept as a graph in OpenSearch, the way [NeptuneMemory](https://github.com/aws/neptune-memory) (AWS, Apache-2.0,
+      an MCP server over Neptune Analytics: episodes, decisions and what followed, versioned procedures, tasks and scopes, shared
+      across agents with provenance) keeps it in Neptune. Read from its README only; its design is not studied.
+      - **What YANG-DB would bring:** the same store holds the text, the vectors and the links, so recall is one pattern:
+        `knn` finds the memories like the question (F16) and the pattern follows decision to outcome to task; the subgraph
+        result (F27) is the context handed to the agent; the ontology (F46) types the memory (Episode, Decision, Task,
+        Procedure, Scope, Agent) and tells the agent what it may ask; budgets (F26) bound a recall. It runs on any OpenSearch,
+        including one the team already pays for, where NeptuneMemory needs a Neptune Analytics graph (about $0.48 an hour at
+        the smallest size, by its README) plus S3 Vectors.
+      - **What is missing, said plainly:** (1) **writes**: the engine reads graphs over indices and loads data in bulk;
+        it has no Cypher `CREATE` and no write tools, so the memory service must write documents and link documents itself
+        (a thin write layer, with ids that the patterns can join on); (2) **chains**: "what led to this decision" is a
+        variable-length path (F2.2, not built); (3) **freshness**: OpenSearch shows a write after its refresh (about a
+        second), so a memory written now is not guaranteed readable in the same turn, and there are no transactions;
+        (4) **embeddings** must come from a model the service calls; (5) **provenance, versioning, ratings and handoffs**
+        are product work, and so is per-agent isolation (the API keys of F1a are a start). NeptuneMemory is a whole product;
+        this must not grow into a copy of it.
+      - **Value:** moderate and unproven. The case is the OpenSearch footprint, and memory a team can also query as a graph.
+        It is not a better memory than a dedicated service, and nothing is measured.
+      - **Plan (small, in order):** (a) after F2.2: a memory ontology and a minimal write layer (`remember`, `relate`) as MCP
+        tools next to F28's read tools *(2 units)*; (b) a recall task set (decisions made in earlier sessions, what a later
+        session needs to know), answered with plain vector recall and with the graph, compared with intervals *(2 units)*;
+        (c) only if (b) shows a gain: multiple agents on one memory, and what isolation needs *(decide then)*.
+        Stop after (b) if the graph adds nothing.
 - [ ] F52 **A graph step for agent retrieval** *(idea, 2026-12-11; after 0.17.0; needs a go-ahead and an estimate)*: add a graph
       rung to AWS's [agent-retrieval sample](https://github.com/aws-samples/sample-agent-retrieval-with-opensearch) (a retail
       assistant over OpenSearch Serverless: keyword, vector, hybrid, rerank, agent, memory, MCP) and measure what it adds.
