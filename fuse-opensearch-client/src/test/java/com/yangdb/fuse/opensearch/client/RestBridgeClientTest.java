@@ -28,9 +28,14 @@ import org.opensearch.action.admin.indices.mapping.put.PutMappingRequest;
 import org.opensearch.action.admin.indices.refresh.RefreshAction;
 import org.opensearch.action.admin.indices.refresh.RefreshRequest;
 import org.opensearch.action.admin.indices.refresh.RefreshResponse;
+import org.opensearch.action.admin.indices.forcemerge.ForceMergeAction;
+import org.opensearch.action.admin.indices.forcemerge.ForceMergeRequest;
+import org.opensearch.action.admin.indices.forcemerge.ForceMergeResponse;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsAction;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsResponse;
+import org.opensearch.action.admin.indices.settings.put.UpdateSettingsAction;
+import org.opensearch.action.admin.indices.settings.put.UpdateSettingsRequest;
 import org.opensearch.action.admin.indices.template.delete.DeleteIndexTemplateAction;
 import org.opensearch.action.admin.indices.template.delete.DeleteIndexTemplateRequest;
 import org.opensearch.action.admin.indices.template.get.GetIndexTemplatesAction;
@@ -299,6 +304,22 @@ public class RestBridgeClientTest {
     }
 
     @Test
+    public void testUpdateSettingsIsForwardedToPutSettings() {
+        // Q49: the bulk-load profile's PUT /<index>/_settings used to fail with UnsupportedOperationException
+        UpdateSettingsRequest request = client.admin().indices().prepareUpdateSettings("idx")
+                .setSettings(Settings.builder().put("index.refresh_interval", "-1").put("index.number_of_replicas", 0))
+                .request();
+        assertForwarded(UpdateSettingsAction.INSTANCE, request, AcknowledgedResponse.class, "putSettingsAsync");
+        assertEquals("-1", ((UpdateSettingsRequest) lastRequest).settings().get("index.refresh_interval"));
+    }
+
+    @Test
+    public void testForceMergeIsForwarded() {
+        ForceMergeRequest request = client.admin().indices().prepareForceMerge("idx").setMaxNumSegments(1).request();
+        assertForwarded(ForceMergeAction.INSTANCE, request, ForceMergeResponse.class, "forceMergeAsync");
+    }
+
+    @Test
     public void putMappingConvertsToTheUntypedClientRequest() {
         PutMappingRequest request = client.admin().indices().preparePutMapping("idx")
                 .setSource("{\"properties\":{\"name\":{\"type\":\"keyword\"}}}", XContentType.JSON).request();
@@ -444,7 +465,7 @@ public class RestBridgeClientTest {
                 IndexAction.INSTANCE, BulkAction.INSTANCE, DeleteAction.INSTANCE, UpdateAction.INSTANCE,
                 org.opensearch.index.reindex.DeleteByQueryAction.INSTANCE,
                 CreateIndexAction.INSTANCE, DeleteIndexAction.INSTANCE, IndicesExistsAction.INSTANCE, RefreshAction.INSTANCE,
-                GetSettingsAction.INSTANCE,
+                GetSettingsAction.INSTANCE, UpdateSettingsAction.INSTANCE, ForceMergeAction.INSTANCE,
                 PutMappingAction.INSTANCE, GetMappingsAction.INSTANCE,
                 PutIndexTemplateAction.INSTANCE, GetIndexTemplatesAction.INSTANCE, DeleteIndexTemplateAction.INSTANCE,
                 ClusterStateAction.INSTANCE)), RestBridgeClient.supportedActions());

@@ -129,7 +129,10 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `index.refresh_interval: -1` (and replicas 0 when above 0) on those indices for the length of the load, keeps the
   old values in one document per index in the `.yangdb_load_profile` index (the role needs `indices_all` on it, like `.idgenerator`), and puts them back when the load ends or, after a
   crash, when the engine next starts. Set `load.profile.enabled = false` if the role may not change settings: the load
-  then runs, slower, with the domain's own refresh interval.
+  then runs, slower, with the domain's own refresh interval. Before the Q49 fix (after 0.16.0) the engine's REST client
+  could not send `PUT /<index>/_settings`, so on any remote domain the profile was never applied (the log shows
+  `UnsupportedOperationException: indices:admin/settings/update`) and a `.yangdb_load_profile` document was left per
+  loaded index; the engine puts those indices' recorded settings back at its next start.
 
 How to grant that depends on the domain:
 
