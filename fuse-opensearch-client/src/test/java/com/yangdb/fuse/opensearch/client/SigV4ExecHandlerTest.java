@@ -8,6 +8,7 @@ import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.opensearch.action.admin.indices.settings.put.UpdateSettingsRequest;
 import org.opensearch.action.bulk.BulkRequest;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.action.search.SearchRequest;
@@ -246,6 +247,31 @@ public class SigV4ExecHandlerTest {
             Instant time = ZonedDateTime.parse(r.headers.get("X-Amz-Date"), AMZ_DATE).toInstant();
             assertEquals(r.rawUri, expectedAuthorization(r, credentials, "es", time), r.headers.get("Authorization"));
         }
+    }
+
+    @Test
+    public void testClientFactoryUpdateSettingsThroughBridgeIsSigned() {
+        // Q49: the bulk-load profile's PUT /<index>/_settings goes through the same signed path as the other calls
+        System.setProperty("aws.accessKeyId", ACCESS_KEY);
+        System.setProperty("aws.secretAccessKey", SECRET_KEY);
+        AwsCredentialsIdentity credentials = AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY);
+        Settings settings = Settings.builder()
+                .put(OpenSearchAuth.TYPE, "sigv4")
+                .put(OpenSearchAuth.REGION, "eu-west-1")
+                .build();
+        responseBody = "{\"acknowledged\":true}";
+        try (Client client = ClientFactory.remote(Collections.singletonList(stubHost()), settings)) {
+            assertTrue(client.admin().indices().updateSettings(new UpdateSettingsRequest(
+                    Settings.builder().put("index.refresh_interval", "-1").put("index.number_of_replicas", 0).build(), "people"))
+                    .actionGet(10, TimeUnit.SECONDS).isAcknowledged());
+        }
+        Received r = only();
+        assertEquals("PUT", r.method);
+        assertTrue(r.rawUri, r.rawUri.startsWith("/people/_settings"));
+        String body = new String(r.body, StandardCharsets.UTF_8);
+        assertEquals("{\"index\":{\"number_of_replicas\":\"0\",\"refresh_interval\":\"-1\"}}", body);
+        Instant time = ZonedDateTime.parse(r.headers.get("X-Amz-Date"), AMZ_DATE).toInstant();
+        assertEquals(expectedAuthorization(r, credentials, "es", time), r.headers.get("Authorization"));
     }
 
     @Test

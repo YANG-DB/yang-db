@@ -1461,6 +1461,14 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             rows of the normal run, the saved index's size on disk (probe) and how many reuses repay the write, derived from the measured
             times. CI runs 1,000 and 10,000 rows in the rehearsal; the workflow runs 1,000, 10,000 and 100,000. Not covered: a zstd projection index
             on AWS (the engine's codec is set at its start).
+      - [x] Q49 and Q50 (2026-12-10, engine bugs seen in the smoke work's logs): on a remote cluster (the REST bridge, so every
+            AWS domain) the bulk-load profile never applied: the bridge had no update-settings call, `LoadProfile` logged
+            `UnsupportedOperationException: indices:admin/settings/update` and the load ran with the domain's refresh interval,
+            leaving a marker document behind. The bridge now sends `PUT /<index>/_settings` and `POST /<index>/_forcemerge` through
+            the same REST client as its other calls (basic auth and SigV4 included). And the traversal strategies shared by every
+            query were published in two unlocked steps on first use, so a query racing the first one could run with
+            `PathRetractionStrategy`; now built once under a lock. See KNOWN_ISSUES Q49, Q50. Not yet seen on AWS: a load with
+            the profile on a domain.
       - [ ] Run those on 2.19 and on 3.9 (minimize_permissions still to run, on the owner's word); then fold the measured result into `fgac-role.json`; the ECS / ALB /
             sidecar stack, IAM-only and basic-auth domains and multi-node stay open
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with

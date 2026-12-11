@@ -45,8 +45,12 @@ import org.opensearch.action.admin.indices.mapping.put.PutMappingAction;
 import org.opensearch.action.admin.indices.mapping.put.PutMappingRequest;
 import org.opensearch.action.admin.indices.refresh.RefreshAction;
 import org.opensearch.action.admin.indices.refresh.RefreshRequest;
+import org.opensearch.action.admin.indices.forcemerge.ForceMergeAction;
+import org.opensearch.action.admin.indices.forcemerge.ForceMergeRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsAction;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsRequest;
+import org.opensearch.action.admin.indices.settings.put.UpdateSettingsAction;
+import org.opensearch.action.admin.indices.settings.put.UpdateSettingsRequest;
 import org.opensearch.action.admin.indices.template.delete.DeleteIndexTemplateAction;
 import org.opensearch.action.admin.indices.template.delete.DeleteIndexTemplateRequest;
 import org.opensearch.action.admin.indices.template.get.GetIndexTemplatesAction;
@@ -241,6 +245,9 @@ public class RestBridgeClient extends AbstractClient {
         h.put(RefreshAction.INSTANCE, (c, r, l) -> c.rest.indices().refreshAsync((RefreshRequest) r, c.options, l(l)));
         h.put(IndicesExistsAction.INSTANCE, RestBridgeClient::indicesExists);
         h.put(GetSettingsAction.INSTANCE, (c, r, l) -> c.rest.indices().getSettingsAsync((GetSettingsRequest) r, c.options, l(l)));
+        // the bulk-load profile (LoadProfile): PUT /<index>/_settings, then POST /<index>/_forcemerge when asked
+        h.put(UpdateSettingsAction.INSTANCE, (c, r, l) -> c.rest.indices().putSettingsAsync((UpdateSettingsRequest) r, c.options, l(l)));
+        h.put(ForceMergeAction.INSTANCE, (c, r, l) -> c.rest.indices().forceMergeAsync((ForceMergeRequest) r, c.options, l(l)));
         h.put(DeleteIndexTemplateAction.INSTANCE, (c, r, l) -> c.rest.indices().deleteTemplateAsync((DeleteIndexTemplateRequest) r, c.options, l(l)));
         // admin: indices, translated to the RHLC's untyped client-side requests
         h.put(CreateIndexAction.INSTANCE, RestBridgeClient::createIndex);

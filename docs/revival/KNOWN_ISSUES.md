@@ -327,6 +327,41 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError.NotFound` ("query ... not found ... post the query again") that the cursor route answers with **404**.
   Tests: `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`.
 
+### Q50 — The first queries after a start, run at once, could use `PathRetractionStrategy` · **fixed**
+- **Found by** reading the code after Q48 (same family: a static cache filled on first use without a lock), 2026-12-10.
+- **Root cause:** `FuseStandardStrategyProvider.get()` builds every graph's traversal strategies and adds the global
+  ones, cached in a static field on first use. It filled the field in two steps without a lock: first the whole global
+  list, then the same list without `PathRetractionStrategy`. A query racing the first one could read the first list and
+  run its traversal with `PathRetractionStrategy`, which the engine leaves out on purpose. (Two threads computing the
+  list twice was harmless; the harm is the unfiltered list being visible to other threads, and without `volatile` a
+  thread was not even sure to see the final list.)
+- **Fixed:** the list is built in a local and published once, under a lock, into a `volatile` field (double-checked, as
+  `CursorRequestTypes` for Q48), and is unmodifiable.
+- **Tests:** `FuseStandardStrategyProviderConcurrencyTest` (300 rounds of 16 threads, each round a first use: 139 of
+  4,800 calls got `PathRetractionStrategy` before the fix, 0 after; and every use gets the same global strategies
+  without it).
+
+### Q49 — On a remote cluster the bulk-load profile was never applied · **fixed**
+- **Found by** the AWS smoke work (2026-12-10): the engine log showed `LoadProfile` warnings
+  `load profile not applied to <index>: java.lang.UnsupportedOperationException: indices:admin/settings/update`.
+- **Root cause:** as described. A remote cluster (every AWS domain) is reached through `RestBridgeClient`, which forwards
+  only the actions in its dispatch table and had no update-settings (nor force-merge) entry. `ClientIndexOps.apply`
+  wrote the `.yangdb_load_profile` marker, then failed on the settings; `LoadProfile` logged it and ran the load with
+  the index's own refresh interval and replicas. The index was not counted as in the profile, so nothing was restored,
+  and the marker document stayed. With `load.profile.forceMerge = true` the force-merge would have failed the same way
+  (logged, after the load). The local (embedded node) client was not affected.
+- **Fixed:** the bridge forwards update settings to the REST client's `indices().putSettingsAsync` (`PUT
+  /<index>/_settings`) and force merge to `forceMergeAsync`, through the same client and request options as every other
+  call, so basic auth and SigV4 apply. Markers left by earlier versions are restored at the next start by
+  `LoadProfileRecovery` to the values they recorded (a setting changed on that index since then is put back to the
+  recorded value).
+- **Tests:** `ClientIndexOpsBridgeTest` (a load that fails, through `ClientFactory.remote` with basic auth against a stub
+  HTTP server: the marker, `PUT _settings` with refresh -1 and replicas 0, then the restore of 30s / 1, the marker
+  deleted, refresh and force merge, every call with the credentials; failed before the fix with no `_settings` call; an
+  unset refresh interval is restored as `null`), `SigV4ExecHandlerTest.testClientFactoryUpdateSettingsThroughBridgeIsSigned`
+  (the body and its SigV4 signature as sent), `RestBridgeClientTest` (update settings and force merge are forwarded;
+  the supported set). Not yet seen on AWS.
+
 ### Q48 — Concurrent `/run` calls could answer no rows, with a 2xx status and the error hidden inside · **fixed**
 - **Found by** the AWS smoke test's concurrency row, rehearsed in the Docker e2e job (PR #353, 2026-12-10): 10 workers
   sending 50 identical `GET /fuse/query/cypher/run` (`MATCH (a:Person)-[m:MemberOf]->(g:Guild) RETURN *`) at once got
