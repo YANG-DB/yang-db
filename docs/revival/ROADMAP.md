@@ -1513,6 +1513,23 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             and goes on). Probe and minimize steps were skipped because the checks step failed, so those are still unmeasured. The
             1,000-row case: normal run 615 ms, projection run 1,669 ms, full read-back 777 ms, first page 189 ms against 324 ms re-run.
             Still to do: grant the scroll permissions and `fuse_node_info` in `fgac-role.json`, let probe/minimize run after a failed step, rerun.
+      - [ ] Run 9 and what comes with it (planned 2026-12-11, not started; each needs the owner's word, an estimate card, and a fresh
+            word for the run itself, which spends their money):
+            - [ ] **Role file:** add `indices:data/read/scroll` and `indices:data/read/scroll/clear` (cluster permissions) and the
+                  `fuse_node_info*` index to `docs/deploy/aws/fgac-role.json` (the smoke script builds the role from it), and say so in
+                  `docs/deploy/aws.md`; a test per entry. The engine already survives a refused clear (Q51), so the grant is for tidiness
+                  (no scroll left open until its keep-alive) and to stop the 403 every 30 s on `fuse_node_info`.
+            - [ ] **Workflow:** make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
+                  teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
+            - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
+                  rows, the thread-pool rejections under the bulk load, the probe-index count, the projection index size, and the
+                  minimal permission list. Also check that Q49/Q50 (bulk profile on the REST bridge) now apply on AWS.
+            - [ ] **Fold the measured permission list into `fgac-role.json`** once a minimize run has executed (blocked on run 9).
+            - [ ] **Request-size limit and in-place upgrade:** the ~10 MB request limit of small instance types against the bulk
+                  size, and an in-place upgrade 2.19 to 3.9 with the checks run before and after (about 4 units, own PR).
+            - [ ] **To look at:** the bulk load took 29 s in run 8 against 14 s in run 7 for the same rows (not investigated);
+                  runs 6 to 8 leave logs to delete (`gh api -X DELETE repos/YANG-DB/yang-db/actions/runs/<id>/logs`) and the run
+                  pages to check in a browser.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
             Dragon), 584 / 807 ms (one hop), 347 / 382 ms (first page of 10), a restart healthy after 6 s with the `fuse_system` documents
