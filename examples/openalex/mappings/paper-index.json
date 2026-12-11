@@ -1,0 +1,21 @@
+{
+  "_comment": "Index settings and mapping for the paper index: the embedding field is the contract shared with F16 (knn in Cypher patterns). TODO(F16): the ontology and index provider have no vector property type yet, so OpenAlex.json does not list `embedding`; the loader creates this index itself before `load/ontology/OpenAlex/init`.",
+  "settings": {
+    "index": {
+      "knn": true
+    }
+  },
+  "mappings": {
+    "properties": {
+      "embedding": {
+        "type": "knn_vector",
+        "dimension": 384,
+        "method": {
+          "name": "hnsw",
+          "space_type": "cosinesimil",
+          "engine": "lucene"
+        }
+      }
+    }
+  }
+}

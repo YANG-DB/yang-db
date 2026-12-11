@@ -1,0 +1,173 @@
+{
+  "ont": "OpenAlex",
+  "entityTypes": [
+    {
+      "eType": "Paper",
+      "name": "Paper",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "title",
+        "abstract",
+        "year",
+        "citedByCount",
+        "doi"
+      ]
+    },
+    {
+      "eType": "Author",
+      "name": "Author",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "Institution",
+      "name": "Institution",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "country"
+      ]
+    },
+    {
+      "eType": "Topic",
+      "name": "Topic",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "field"
+      ]
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "authored",
+      "name": "authored",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Author",
+          "eTypeB": "Paper"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "affiliated_with",
+      "name": "affiliated_with",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Author",
+          "eTypeB": "Institution"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "has_topic",
+      "name": "has_topic",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Paper",
+          "eTypeB": "Topic"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "cites",
+      "name": "cites",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Paper",
+          "eTypeB": "Paper"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    }
+  ],
+  "properties": [
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "pType": "title",
+      "name": "title",
+      "type": "text"
+    },
+    {
+      "pType": "abstract",
+      "name": "abstract",
+      "type": "text"
+    },
+    {
+      "pType": "year",
+      "name": "year",
+      "type": "int"
+    },
+    {
+      "pType": "citedByCount",
+      "name": "citedByCount",
+      "type": "int"
+    },
+    {
+      "pType": "doi",
+      "name": "doi",
+      "type": "string"
+    },
+    {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+    },
+    {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+    },
+    {
+      "pType": "field",
+      "name": "field",
+      "type": "string"
+    }
+  ]
+}

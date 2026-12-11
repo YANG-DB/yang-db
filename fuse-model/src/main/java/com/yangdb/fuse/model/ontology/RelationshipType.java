@@ -158,7 +158,16 @@ public class RelationshipType implements BaseElement {
         relationshipType.metadata = new ArrayList<>(this.metadata);
         relationshipType.idField = new ArrayList<>(this.idField);
         relationshipType.ePairs = this.ePairs.stream().map(EPair::clone).collect(Collectors.toList());
+        relationshipType.aiContext = AiContext.copy(this.aiContext);
         return relationshipType;
+    }
+
+    public AiContext getAiContext() {
+        return aiContext;
+    }
+
+    public void setAiContext(AiContext aiContext) {
+        this.aiContext = aiContext;
     }
 
     public List<String> getIdField() {
@@ -274,6 +283,7 @@ public class RelationshipType implements BaseElement {
     private List<EPair> ePairs = new ArrayList<>();
     private List<String> properties = new ArrayList<>();
     private List<String> metadata = new ArrayList<>();
+    private AiContext aiContext;
 
     @JsonIgnore
     public boolean containsMetadata(String key) {

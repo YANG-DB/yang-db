@@ -48,6 +48,7 @@ package com.yangdb.fuse.model.transport.cursor;
  */
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.yangdb.fuse.model.budget.TraversalBudget;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
 
 public abstract class CreateCursorRequest {
@@ -136,6 +137,19 @@ public abstract class CreateCursorRequest {
         this.consistent = consistent;
     }
 
+    /**
+     * F26: limits on this cursor's traversal, lowering the engine's caps ({@code fuse.traversal.budget.*}); unset
+     * (null) runs with the caps alone
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public TraversalBudget getBudget() {
+        return budget;
+    }
+
+    public void setBudget(TraversalBudget budget) {
+        this.budget = budget;
+    }
+
     public void setOntology(String ontology) {
         this.ontology = ontology;
     }
@@ -189,6 +203,7 @@ public abstract class CreateCursorRequest {
     private long maxExecutionTime = DEFAULT_EXECUTION_TIME;
     private boolean profile = false;
     private Boolean consistent;
+    private TraversalBudget budget;
     private String cursorType;
     private String ontology;
     private CreatePageRequest createPageRequest;

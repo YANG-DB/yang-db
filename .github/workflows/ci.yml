@@ -121,6 +121,7 @@ jobs:
           python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
           python3 -m unittest discover -s docker/bench -p 'test_bench.py'
           python3 -m unittest discover -s docker/e2e -p 'test_check_index_settings.py'
+          python3 -m unittest discover -s examples/openalex -p 'test_openalex.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test

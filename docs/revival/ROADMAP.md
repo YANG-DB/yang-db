@@ -846,20 +846,33 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         - personalized PageRank computed only over the subgraph the query reached.
       - **Difference from F11:** F11 computes global scores in a batch job. This scoring runs per query, inside it.
       - **Use:** the ranking step of GraphRAG, together with F16 and F17. *(medium)*
-- [ ] F26 **Traversal budgets**: per-request limits on nodes visited, frontier size, edges followed per node, and time,
+- [x] F26 **Traversal budgets**: per-request limits on nodes visited, frontier size, edges followed per node, and time,
       so that a hop through a node with millions of edges fails fast with a clear error (or returns a truncated,
       flagged result) instead of overloading the cluster.
       - **Defaults:** set in configuration, can be lowered per request.
       - **Relation to F5:** this is the safety net F5's indexes would make rarer. *(small–medium)*
+      - **Done (2026-12-11, for 0.17.0):** caps `fuse.traversal.budget.{maxNodes,maxFrontier,maxEdgesPerNode,timeoutMs,
+        onBreach}` (unset = none; the Docker config sets 5M / 1M / 100k / 600 s / `fail`); a cursor request's `budget`
+        lowers them, never raises them. Counted on the lazy results where a hop reads OpenSearch
+        (`DiscreteVertexController`, `DiscreteElementVertexController`, via `BudgetedSearch`), under a thread-local
+        `BudgetScope` the page driver keeps per cursor: no extra request. `fail` answers 422 on the page route naming
+        the budget and the hop; `truncate` stops the traversal and flags the result `truncated: {budget, limit, hop}`.
+        Docs: [traversal-budgets.md](../tutorial/sample/dragons/traversal-budgets.md), AWS guide "Traversal budgets";
+        e2e `budget_check`. Not covered: the promise controllers, an async projection's background thread.
 - [ ] F27 **A subgraph result format**: return the distinct nodes and edges a query matched (each edge with its ends,
       type, properties and the hop it was reached at) instead of one row per assignment.
       - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an
         LLM.
       - **Shape:** a new cursor type. *(small–medium)*
-- [ ] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
+- [x] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
       read-back and aggregate calls as tools.
       - **Why it suits YANG-DB:** the ontology tells an agent which types, properties and relationships exist, so it
         can write a correct query, which a schemaless store can't offer. Read-only first. *(small–medium)*
+      - Done 2026-12-11: module `fuse-mcp` (MCP Java SDK 1.1.5, stdio), a thin client of the REST API; tools
+        `list_ontologies`, `get_ontology` (with F46 `aiContext`), `run_cypher`, `explain_cypher`, `list_projections`,
+        `read_projection`, `aggregate_projection`; write clauses refused before sending, page size capped. Guide:
+        [mcp.md](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md). Hook for the F27 `subgraph` result
+        format: `YangDbTools.FORMATS`. Streamable HTTP is not done.
 - [ ] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
       nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
       this account").
@@ -1288,9 +1301,12 @@ Listed in the order recommended.
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
-- [ ] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
+- [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
+      Done 2026-12-11: `aiContext` `{description, synonyms[], instructions, exampleQuestions[]}` on `EntityType`,
+      `RelationshipType` and `Property`, optional and omitted when empty; in the Dragons ontology; tests in
+      `AiContextTest` and `CatalogOntologyAiContextTest`.
 - [ ] F47 **Class and property hierarchies at query time** *(0.19.0)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
       OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
       union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.
@@ -1404,6 +1420,13 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         questions asked by an agent through the MCP server (F28).
       - **Why not S6:** the Offshore Leaks database holds entities and links but not the leaked documents' text, so it
         has nothing to embed.
+      - [x] **Dataset, loader and sample** (2026-12-11, `examples/openalex`, [page](https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/openalex-graphrag.md)):
+        `fetch_openalex.py` (topic subset from the OpenAlex API, abstracts rebuilt from the inverted index, optional
+        `--embed` with all-MiniLM-L6-v2), ontology `OpenAlex` (Paper, Author, Institution, Topic; authored,
+        affiliated_with, has_topic, cites), `load_openalex.py`, a 200-paper sample with embeddings (~0.37 MB) and
+        Python tests in CI. Not yet checked against a running engine (loader run and e2e come with F16). Open: the
+        ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
+      - [ ] **Queries on it** (need F16, F27, F28) and the **evidence** below: still open
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
 - **Order within 0.18.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
