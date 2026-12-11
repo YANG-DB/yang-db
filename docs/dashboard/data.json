@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T01:46:10Z",
+ "generated_at": "2026-12-11T16:00:26Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -3334,7 +3334,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 4516.1,
+    "age_min": 5370.4,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3354,7 +3354,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 4715.4,
+    "age_min": 5569.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3374,7 +3374,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 4716.9,
+    "age_min": 5571.2,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3394,7 +3394,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4775.8,
+    "age_min": 5630.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3414,7 +3414,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 4781.2,
+    "age_min": 5635.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3434,7 +3434,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4781.7,
+    "age_min": 5636.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3454,7 +3454,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 4855.0,
+    "age_min": 5709.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3474,7 +3474,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4877.7,
+    "age_min": 5732.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3494,7 +3494,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 5701.6,
+    "age_min": 6555.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3514,7 +3514,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 5712.9,
+    "age_min": 6567.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3534,7 +3534,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 6008.2,
+    "age_min": 6862.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3554,7 +3554,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6023.6,
+    "age_min": 6877.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3574,7 +3574,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6029.9,
+    "age_min": 6884.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -3585,12 +3585,64 @@
     "kind": "main",
     "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-    "cost": 2.58,
-    "active_min": 19,
+    "cost": 3.62,
+    "active_min": 22,
     "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T01:46:10Z",
+    "last": "2026-12-11T16:00:25Z",
     "last_write_min": 0.0,
-    "branch": "docs/graphrag-first",
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-af7fe305eecf00dce",
+    "kind": "worktree",
+    "task": "G4: S7 OpenAlex dataset",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.07,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:16Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
+    "kind": "worktree",
+    "task": "G2: F26 budgets + F27 subgraph",
+    "model": "claude-opus-5-5",
+    "cost": 0.14,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:16Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
+    "kind": "worktree",
+    "task": "G3: F46 AI context + F28 MCP",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.07,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:15Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a20e88f6e1b87c95b",
+    "kind": "worktree",
+    "task": "G1: F16 knn in patterns",
+    "model": "claude-opus-5-5",
+    "cost": 0.14,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:16Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
     "writing": true
    },
    {
@@ -3598,13 +3650,13 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 28.49,
-    "active_min": 931,
+    "cost": 29.1,
+    "active_min": 942,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-11T01:42:45Z",
-    "last_write_min": 3.4,
-    "branch": "docs/logical-entities",
-    "writing": true
+    "last": "2026-12-11T03:47:46Z",
+    "last_write_min": 732.7,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a93599976d02988b3",
@@ -3615,7 +3667,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 24.2,
+    "last_write_min": 878.5,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3628,7 +3680,7 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 405.1,
+    "last_write_min": 1259.4,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
    },
@@ -3641,7 +3693,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:14Z",
     "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 441.5,
+    "last_write_min": 1295.8,
     "branch": "HEAD",
     "writing": false
    },
@@ -3654,7 +3706,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:10Z",
     "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 441.8,
+    "last_write_min": 1296.1,
     "branch": "HEAD",
     "writing": false
    }
@@ -3779,7 +3831,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T01:46:10Z",
+ "snapshot_at": "2026-12-11T16:00:26Z",
  "merged_prs": [
   1,
   89,
@@ -3976,6 +4028,8 @@
   357,
   358,
   359,
-  360
+  360,
+  361,
+  362
  ]
 }
