@@ -16,8 +16,9 @@ python3 docker/e2e/doc_queries.py --load --reset               # load the tutori
 - `doc_queries.py` computes each query's expected result from the documents **stored in OpenSearch** (not from the
   CSVs), runs the query through `/fuse/query/cypher/run` (the GraphQL examples through `/fuse/query/graphQL/run`), and
   compares the number of distinct entity ids per type and of distinct relationship ids. It also checks the cursor types
-  (`count`, `graph`, `csv`, `forwardPaths`, `projection`; the `projection` check writes into `projection_dragons`, and a second one saves FlightEvents rows into
-  `projection_flightevents` and aggregates them: one saved-results index per ontology, F22.3).
+  (`count`, `graph`, `csv`, `forwardPaths`, `projection`, `subgraph`; the `projection` check writes into `projection_dragons`, and a second one saves FlightEvents rows into
+  `projection_flightevents` and aggregates them: one saved-results index per ontology, F22.3; the `subgraph` check
+  compares its distinct nodes and edges, and their hops, with the `forwardPaths` rows of the same query, F27).
   Without `--load` it runs against whatever data is loaded. `--only Q2 QE` runs a subset.
 
 Output per query: `PASS`, `FAIL` or `ERROR`. A failure caused by an open issue in

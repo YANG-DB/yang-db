@@ -984,6 +984,7 @@
             "schema": {
               "enum": [
                 "graph",
+                "subgraph",
                 "csv",
                 "forwardPaths",
                 "projection",
@@ -1070,6 +1071,7 @@
               "enum": [
                 "forwardPaths",
                 "graph",
+                "subgraph",
                 "paths",
                 "findPaths",
                 "csv",
@@ -1358,6 +1360,7 @@
             "schema": {
               "enum": [
                 "graph",
+                "subgraph",
                 "csv",
                 "forwardPaths"
               ],
@@ -1442,6 +1445,7 @@
               "enum": [
                 "forwardPaths",
                 "graph",
+                "subgraph",
                 "paths",
                 "findPaths",
                 "csv",
@@ -1547,6 +1551,7 @@
             "schema": {
               "enum": [
                 "graph",
+                "subgraph",
                 "csv",
                 "forwardPaths"
               ],
@@ -1631,6 +1636,7 @@
               "enum": [
                 "forwardPaths",
                 "graph",
+                "subgraph",
                 "paths",
                 "findPaths",
                 "csv",
@@ -1810,6 +1816,7 @@
             "schema": {
               "enum": [
                 "graph",
+                "subgraph",
                 "csv",
                 "forwardPaths"
               ],
@@ -2225,6 +2232,7 @@
             "schema": {
               "enum": [
                 "graph",
+                "subgraph",
                 "csv",
                 "forwardPaths",
                 "projection"
@@ -3070,6 +3078,7 @@
               "enum": [
                 "forwardPaths",
                 "graph",
+                "subgraph",
                 "paths",
                 "findPaths",
                 "csv",
@@ -3162,6 +3171,7 @@
               "enum": [
                 "forwardPaths",
                 "graph",
+                "subgraph",
                 "paths",
                 "findPaths",
                 "csv",
@@ -4344,6 +4354,7 @@
             "enum": [
               "forwardPaths",
               "graph",
+              "subgraph",
               "paths",
               "findPaths",
               "csv",

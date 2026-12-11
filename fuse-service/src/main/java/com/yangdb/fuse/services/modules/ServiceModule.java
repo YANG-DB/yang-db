@@ -132,6 +132,7 @@ public class ServiceModule extends ModuleBase {
         binder.bind(CreateGraphHierarchyCursorRequest.class).in(RequestScoped.class);
         binder.bind(CreateGraphCursorRequest.class).in(RequestScoped.class);
         binder.bind(CreatePathsCursorRequest.class).in(RequestScoped.class);
+        binder.bind(CreateSubgraphCursorRequest.class).in(RequestScoped.class);
 
         //execution scope
         binder.bind(ExecutionScope.class).in(RequestScoped.class);

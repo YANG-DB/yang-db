@@ -52,7 +52,8 @@ import com.yangdb.fuse.model.budget.BudgetBreach;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "resultType")
 @JsonSubTypes({
         @JsonSubTypes.Type(name = "assignments", value = AssignmentsQueryResult.class),
-        @JsonSubTypes.Type(name = "csv", value = CsvQueryResult.class)
+        @JsonSubTypes.Type(name = "csv", value = CsvQueryResult.class),
+        @JsonSubTypes.Type(name = "subgraph", value = SubgraphQueryResult.class)
 })
 public abstract class QueryResultBase {
     private String queryId;
