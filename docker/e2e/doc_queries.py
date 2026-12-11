@@ -282,6 +282,9 @@ def subgraph_check(fuse):
         checks = [("subgraph", False, f"{type(e).__name__}: {str(e)[:300]}")]
     for name, ok, got in checks:
         print(f"  {'PASS' if ok else 'FAIL':5} subgraph  {name}  ({str(got)[:160]})")
+    return sum(not ok for _, ok, _ in checks)
+
+
 def budget_check(fuse):
     """F26 traversal budgets (traversal-budgets.md): a cursor request's `budget` lowers the engine's caps. Over budget
     with `onBreach: fail` the call is refused naming the budget and the hop; with `truncate` the page holds what was
