@@ -1452,8 +1452,11 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             unchanged, and all four codecs accepted. The probe step failed on a flaw in the check: the thread-pool call's `filter_path`
             failed the SigV4 signature (HTTP 403), so rejections under the load were not read; and "probe indices left: 1" counted the empty
             JSON list `[]` as one index. Fixed in the smoke-probe PR; domain deleted and verified. Spend not measured.
-      - [ ] Planned, not built: a projection test at larger scale on the managed domain (write time and size of the `projection` index, read-back
-            paging, aggregate over saved results against re-running the query; see the smoke README). Needs the owner's word and an estimate card.
+      - [x] Projection at scale (2026-12-10, built, not yet run on AWS): `--projection-sizes` runs the same query on the generated Horse rows
+            normally, with the projection cursor (the write), read back in pages and aggregated, and reports each time, that rows saved equal
+            rows of the normal run, the saved index's size on disk (probe) and how many reuses repay the write, derived from the measured
+            times. CI runs 1,000 and 10,000 rows in the rehearsal; the workflow runs 1,000, 10,000 and 100,000. Not covered: a zstd projection index
+            on AWS (the engine's codec is set at its start).
       - [ ] Run those on 2.19 and on 3.9 (minimize_permissions still to run, on the owner's word); then fold the measured result into `fgac-role.json`; the ECS / ALB /
             sidecar stack, IAM-only and basic-auth domains and multi-node stay open
 - [x] 0.12.0 released, so that the Event / Derived / Field mappings come in a published image (and 0.13.0, with

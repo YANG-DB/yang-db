@@ -97,7 +97,7 @@ jobs:
         run: |
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --bulk-rows 100000 --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --bulk-rows 100000 --projection-sizes 1000,10000,100000 --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # As the master user (the deployer role, whose credentials are the runner's AWS_*): which index settings the service accepts
       - name: Service probe (codecs, shards, replicas, force-merge) as the deployer role
