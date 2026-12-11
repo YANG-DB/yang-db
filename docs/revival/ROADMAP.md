@@ -1446,6 +1446,11 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             (100,000 on AWS, 20,000 in the CI rehearsal, which reloads the tutorial data afterwards) and reads the write and
             search thread-pool `rejected` counters; `--phase minimize` (input `minimize_permissions`, off by default) takes each
             permission of the engine role away in turn and reports which break a small suite. Not shown needed is not shown unneeded.
+      - [x] Run 8 on OpenSearch 3.9 (2026-12-11, owner's word): the checks passed except the projection test at 10,000 and 100,000 rows (HTTP 500):
+            the engine role lacked `indices:data/read/scroll/clear` and the failed clear failed the answer (Q51, fixed: the engine logs
+            and goes on). Probe and minimize steps were skipped because the checks step failed, so those are still unmeasured. The
+            1,000-row case: normal run 615 ms, projection run 1,669 ms, full read-back 777 ms, first page 189 ms against 324 ms re-run.
+            Still to do: grant the scroll permissions and `fuse_node_info` in `fgac-role.json`, let probe/minimize run after a failed step, rerun.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
             Dragon), 584 / 807 ms (one hop), 347 / 382 ms (first page of 10), a restart healthy after 6 s with the `fuse_system` documents
