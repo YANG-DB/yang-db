@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T01:45:42Z",
+ "generated_at": "2026-12-11T01:46:10Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -254,12 +254,13 @@
  "next_release": {
   "version": "0.17.0",
   "theme": "GraphRAG on OpenSearch",
-  "items_text": "F16 (vector similarity in patterns: knn finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit; and the rest of the AWS smoke test",
+  "items_text": "F16 (vector similarity in patterns: knn finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit; and the rest of the AWS smoke test",
   "ids": [
    "F16",
    "F26",
    "F27",
    "F28",
+   "F46",
    "S7",
    "F25",
    "F29"
@@ -320,6 +321,22 @@
     }
    },
    {
+    "id": "F46",
+    "found": true,
+    "title": "AI context on the ontology",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 1,
+     "usd": 5.5,
+     "rate": 5.5,
+     "size": "small"
+    }
+   },
+   {
     "id": "S7",
     "found": true,
     "title": "Documents and entities for GraphRAG",
@@ -364,7 +381,7 @@
    }
   ],
   "done": 0,
-  "total": 7
+  "total": 8
  },
  "releases": [
   {
@@ -3317,7 +3334,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 4515.6,
+    "age_min": 4516.1,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3337,7 +3354,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 4715.0,
+    "age_min": 4715.4,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3357,7 +3374,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 4716.4,
+    "age_min": 4716.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3377,7 +3394,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4775.4,
+    "age_min": 4775.8,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3397,7 +3414,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 4780.7,
+    "age_min": 4781.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3417,7 +3434,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4781.2,
+    "age_min": 4781.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3437,7 +3454,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 4854.5,
+    "age_min": 4855.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3457,7 +3474,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4877.2,
+    "age_min": 4877.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3477,7 +3494,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 5701.1,
+    "age_min": 5701.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3497,7 +3514,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 5712.4,
+    "age_min": 5712.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3517,7 +3534,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 6007.7,
+    "age_min": 6008.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3537,7 +3554,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6023.1,
+    "age_min": 6023.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3557,7 +3574,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6029.4,
+    "age_min": 6029.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -3568,10 +3585,10 @@
     "kind": "main",
     "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-    "cost": 2.45,
+    "cost": 2.58,
     "active_min": 19,
     "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T01:45:41Z",
+    "last": "2026-12-11T01:46:10Z",
     "last_write_min": 0.0,
     "branch": "docs/graphrag-first",
     "writing": true
@@ -3585,7 +3602,7 @@
     "active_min": 931,
     "first": "2026-12-07T16:34:10Z",
     "last": "2026-12-11T01:42:45Z",
-    "last_write_min": 2.9,
+    "last_write_min": 3.4,
     "branch": "docs/logical-entities",
     "writing": true
    },
@@ -3598,7 +3615,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 23.7,
+    "last_write_min": 24.2,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3611,7 +3628,7 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 404.7,
+    "last_write_min": 405.1,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
    },
@@ -3624,7 +3641,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:14Z",
     "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 441.1,
+    "last_write_min": 441.5,
     "branch": "HEAD",
     "writing": false
    },
@@ -3637,7 +3654,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:10Z",
     "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 441.3,
+    "last_write_min": 441.8,
     "branch": "HEAD",
     "writing": false
    }
@@ -3701,6 +3718,22 @@
     }
    },
    {
+    "id": "F46",
+    "found": true,
+    "title": "AI context on the ontology",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 1,
+     "usd": 5.5,
+     "rate": 5.5,
+     "size": "small"
+    }
+   },
+   {
     "id": "S7",
     "found": true,
     "title": "Documents and entities for GraphRAG",
@@ -3746,7 +3779,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T01:45:42Z",
+ "snapshot_at": "2026-12-11T01:46:10Z",
  "merged_prs": [
   1,
   89,
