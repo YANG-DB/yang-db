@@ -1403,6 +1403,13 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         questions asked by an agent through the MCP server (F28).
       - **Why not S6:** the Offshore Leaks database holds entities and links but not the leaked documents' text, so it
         has nothing to embed.
+      - [x] **Dataset, loader and sample** (2026-12-11, `examples/openalex`, [page](https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/openalex-graphrag.md)):
+        `fetch_openalex.py` (topic subset from the OpenAlex API, abstracts rebuilt from the inverted index, optional
+        `--embed` with all-MiniLM-L6-v2), ontology `OpenAlex` (Paper, Author, Institution, Topic; authored,
+        affiliated_with, has_topic, cites), `load_openalex.py`, a 200-paper sample with embeddings (~0.37 MB) and
+        Python tests in CI. Not yet checked against a running engine (loader run and e2e come with F16). Open: the
+        ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
+      - [ ] **Queries on it** (need F16, F27, F28) and the **evidence** below: still open
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
 - **Order within 0.18.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,

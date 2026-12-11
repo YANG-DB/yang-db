@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T18:34:40Z",
+ "generated_at": "2026-12-11T18:46:21Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -11,6 +11,27 @@
  },
  "current": {
   "items": [
+   {
+    "id": "S7",
+    "title": "Documents and entities for GraphRAG",
+    "done": 1,
+    "total": 2,
+    "pending": [
+     "Queries on it (need F16, F27, F28) and the evidence below: still open freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune A\u2026"
+    ],
+    "in_next_release": true,
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null,
+    "actual": {
+     "cost": 5.5,
+     "by_model": {
+      "claude-opus-5-5": 4.53,
+      "claude-sonnet-5-5": 0.98
+     },
+     "active_min": 5
+    }
+   },
    {
     "id": "F10",
     "title": "Streaming and incremental loads",
@@ -340,17 +361,14 @@
     "id": "S7",
     "found": true,
     "title": "Documents and entities for GraphRAG",
-    "done": 0,
-    "total": 1,
-    "pending": [],
+    "done": 1,
+    "total": 2,
+    "pending": [
+     "Queries on it (need F16, F27, F28) and the evidence below: still open freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune A\u2026"
+    ],
     "model": "opus",
     "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
+    "estimate": null
    },
    {
     "id": "F25",
@@ -380,8 +398,8 @@
     }
    }
   ],
-  "done": 2,
-  "total": 8
+  "done": 3,
+  "total": 9
  },
  "releases": [
   {
@@ -3334,7 +3352,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 118.7,
+    "age_min": 130.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -3354,7 +3372,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 123.3,
+    "age_min": 134.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -3374,7 +3392,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 123.6,
+    "age_min": 135.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -3394,7 +3412,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 149.3,
+    "age_min": 161.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -3414,7 +3432,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 5524.6,
+    "age_min": 5536.3,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3434,7 +3452,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 5723.9,
+    "age_min": 5735.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3454,7 +3472,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 5725.4,
+    "age_min": 5737.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3474,7 +3492,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 5784.3,
+    "age_min": 5796.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3494,7 +3512,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 5789.7,
+    "age_min": 5801.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3514,7 +3532,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5790.2,
+    "age_min": 5801.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3534,7 +3552,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 5863.5,
+    "age_min": 5875.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3554,7 +3572,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5886.2,
+    "age_min": 5897.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3574,7 +3592,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6710.1,
+    "age_min": 6721.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3594,7 +3612,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 6721.4,
+    "age_min": 6733.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3614,7 +3632,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 7016.7,
+    "age_min": 7028.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3634,7 +3652,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 7032.1,
+    "age_min": 7043.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3654,24 +3672,37 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 7038.4,
+    "age_min": 7050.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "model": "claude-sonnet-5-5",
+    "cost": 29.27,
+    "active_min": 943,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-11T18:46:21Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
     "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
     "kind": "main",
     "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-    "cost": 5.77,
+    "cost": 5.8,
     "active_min": 59,
     "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T18:34:39Z",
-    "last_write_min": 0.0,
+    "last": "2026-12-11T18:34:41Z",
+    "last_write_min": 11.7,
     "branch": "HEAD",
-    "writing": true
+    "writing": false
    },
    {
     "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
@@ -3682,7 +3713,7 @@
     "active_min": 36,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:36:12Z",
-    "last_write_min": 118.5,
+    "last_write_min": 130.2,
     "branch": "HEAD",
     "writing": false
    },
@@ -3695,7 +3726,7 @@
     "active_min": 32,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:31:38Z",
-    "last_write_min": 123.0,
+    "last_write_min": 134.7,
     "branch": "HEAD",
     "writing": false
    },
@@ -3708,21 +3739,8 @@
     "active_min": 32,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:31:40Z",
-    "last_write_min": 123.0,
+    "last_write_min": 134.7,
     "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 29.1,
-    "active_min": 942,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-11T03:47:46Z",
-    "last_write_min": 886.9,
-    "branch": "fix/scroll-clear-failure",
     "writing": false
    },
    {
@@ -3734,7 +3752,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 1032.7,
+    "last_write_min": 1044.4,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3747,7 +3765,7 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 1413.6,
+    "last_write_min": 1425.3,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
    }
@@ -3786,7 +3804,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T18:34:40Z",
+ "snapshot_at": "2026-12-11T18:46:21Z",
  "merged_prs": [
   1,
   89,
