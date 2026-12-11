@@ -327,6 +327,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError.NotFound` ("query ... not found ... post the query again") that the cursor route answers with **404**.
   Tests: `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`.
 
+### Q51 — A refused scroll clear failed a query whose rows had all been read · **fixed**
+- **Found by** AWS smoke run 8 (OpenSearch 3.9, 2026-12-11): the projection test at 10,000 and 100,000 rows got HTTP 500.
+  The engine log shows a 403 on `DELETE /_search/scroll`: the engine's role lacked `indices:data/read/scroll/clear`.
+- **Root cause:** `SearchHitScrollIterable.finish()` clears the scroll after the last page and let the exception of that
+  call out, so a failed cleanup became the answer's error. Small answers never open a scroll, which is why every earlier run passed.
+- **Fix:** the clear is tried, and a failure is logged as a warning (the cluster drops the scroll when its keep-alive
+  ends). Tests: `testRefusedScrollClearDoesNotFailTheAnswer` (a full scroll) and
+  `testRefusedScrollClearAfterTheLimitStillReturnsTheRows` (stopped by the limit); both failed before.
+- **Still open:** the role in `docs/deploy/aws/fgac-role.json` should grant the permission, so scrolls are not left to expire.
+
 ### Q50 — The first queries after a start, run at once, could use `PathRetractionStrategy` · **fixed**
 - **Found by** reading the code after Q48 (same family: a static cache filled on first use without a lock), 2026-12-10.
 - **Root cause:** `FuseStandardStrategyProvider.get()` builds every graph's traversal strategies and adds the global

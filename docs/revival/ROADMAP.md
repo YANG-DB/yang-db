@@ -847,10 +847,15 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an
         LLM.
       - **Shape:** a new cursor type. *(small–medium)*
-- [ ] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
+- [x] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
       read-back and aggregate calls as tools.
       - **Why it suits YANG-DB:** the ontology tells an agent which types, properties and relationships exist, so it
         can write a correct query, which a schemaless store can't offer. Read-only first. *(small–medium)*
+      - Done 2026-12-11: module `fuse-mcp` (MCP Java SDK 1.1.5, stdio), a thin client of the REST API; tools
+        `list_ontologies`, `get_ontology` (with F46 `aiContext`), `run_cypher`, `explain_cypher`, `list_projections`,
+        `read_projection`, `aggregate_projection`; write clauses refused before sending, page size capped. Guide:
+        [mcp.md](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md). Hook for the F27 `subgraph` result
+        format: `YangDbTools.FORMATS`. Streamable HTTP is not done.
 - [ ] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
       nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
       this account").
@@ -1279,9 +1284,12 @@ Listed in the order recommended.
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
-- [ ] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
+- [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
+      Done 2026-12-11: `aiContext` `{description, synonyms[], instructions, exampleQuestions[]}` on `EntityType`,
+      `RelationshipType` and `Property`, optional and omitted when empty; in the Dragons ontology; tests in
+      `AiContextTest` and `CatalogOntologyAiContextTest`.
 - [ ] F47 **Class and property hierarchies at query time** *(0.19.0)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
       OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
       union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.
@@ -1476,6 +1484,11 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             (100,000 on AWS, 20,000 in the CI rehearsal, which reloads the tutorial data afterwards) and reads the write and
             search thread-pool `rejected` counters; `--phase minimize` (input `minimize_permissions`, off by default) takes each
             permission of the engine role away in turn and reports which break a small suite. Not shown needed is not shown unneeded.
+      - [x] Run 8 on OpenSearch 3.9 (2026-12-11, owner's word): the checks passed except the projection test at 10,000 and 100,000 rows (HTTP 500):
+            the engine role lacked `indices:data/read/scroll/clear` and the failed clear failed the answer (Q51, fixed: the engine logs
+            and goes on). Probe and minimize steps were skipped because the checks step failed, so those are still unmeasured. The
+            1,000-row case: normal run 615 ms, projection run 1,669 ms, full read-back 777 ms, first page 189 ms against 324 ms re-run.
+            Still to do: grant the scroll permissions and `fuse_node_info` in `fgac-role.json`, let probe/minimize run after a failed step, rerun.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
             Dragon), 584 / 807 ms (one hop), 347 / 382 ms (first page of 10), a restart healthy after 6 s with the `fuse_system` documents

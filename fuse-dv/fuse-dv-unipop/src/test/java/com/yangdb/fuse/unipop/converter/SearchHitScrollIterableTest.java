@@ -8,8 +8,10 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.opensearch.action.ListenableActionFuture;
+import org.opensearch.OpenSearchStatusException;
 import org.opensearch.action.search.ClearScrollRequestBuilder;
 import org.opensearch.action.search.ClearScrollResponse;
+import org.opensearch.core.rest.RestStatus;
 import org.opensearch.action.search.SearchRequest;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
@@ -136,6 +138,38 @@ public class SearchHitScrollIterableTest {
     }
 
     @Test
+    public void testRefusedScrollClearDoesNotFailTheAnswer() {
+        // AWS smoke run 8: the engine role lacked indices:data/read/scroll/clear, the 403 came out of the clear and
+        // failed a query whose rows had all been read
+        failTheClear();
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> first = page("s1", new SearchHit[]{hit(2), hit(0), hit(3)});
+        ListenableActionFuture<SearchResponse> second = page("s1", new SearchHit[]{hit(1), hit(4)});
+        ListenableActionFuture<SearchResponse> empty = page("s1", new SearchHit[0]);
+        when(search.execute()).thenReturn(plain, first);
+        when(scroll.execute()).thenReturn(second, empty);
+
+        assertEquals(ids(0, 5), read(Long.MAX_VALUE));
+
+        verify(clear).addScrollId("s1");
+        verify(provisioning).clearScroll("s1");
+    }
+
+    @Test
+    public void testRefusedScrollClearAfterTheLimitStillReturnsTheRows() {
+        failTheClear();
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> first = page("s1", hits(0, 3));
+        ListenableActionFuture<SearchResponse> next = page("s1", new SearchHit[]{hit(3), hit(4), hit(5)});
+        when(search.execute()).thenReturn(plain, first);
+        when(scroll.execute()).thenReturn(next);
+
+        assertEquals(ids(0, 4), read(4));
+
+        verify(client, times(1)).prepareClearScroll();
+    }
+
+    @Test
     public void scrollStoppedByTheLimitIsCleared() {
         ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
         ListenableActionFuture<SearchResponse> first = page("s1", hits(0, 3));
@@ -221,6 +255,13 @@ public class SearchHitScrollIterableTest {
         when(response.getHits()).thenReturn(
                 new SearchHits(hits, total, 1f));
         return response;
+    }
+
+    private void failTheClear() {
+        ListenableActionFuture<ClearScrollResponse> refused = future(null);
+        when(refused.actionGet()).thenThrow(new OpenSearchStatusException(
+                "no permissions for [indices:data/read/scroll/clear]", RestStatus.FORBIDDEN));
+        when(clear.execute()).thenReturn(refused);
     }
 
     @SuppressWarnings("unchecked")

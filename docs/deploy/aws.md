@@ -325,7 +325,7 @@ passed its first clean run on 2026-12-10 (OpenSearch 2.19) and a second with the
 restart, the index settings, which `index.codec` values the service accepts and credential renewal (measured in that second run, see the table at the top); the workflow takes `3.9` (the latest OpenSearch the service offers, per the owner) as the version. A run on 3.9 (2026-12-10) passed the
 checks, including a 100,000-row load in one request (0 failed, 14 s) and 50 of 50 concurrent queries right; its probe step failed on a flaw in the
 check (a signature on one call), fixed since, so thread-pool rejections under that load are not measured. A leave-one-out run over the engine role's
-permissions (off by default) is built, not yet run. A projection test is built too, not yet run: it saves query results of 1,000, 10,000 and 100,000 rows into the `projection_dragons` index and measures the write, the read-back, an aggregate and its size on disk, so the cost of keeping results can be set against re-running the query.
+permissions (off by default) is built, not yet run. Run 8 found that larger answers (over one page) open a scroll and the engine role needs `indices:data/read/scroll/clear` to close it; without it the engine now logs a warning and still answers (Q51), but grant it in the role. A projection test is built too, first run partly failed on that, it saves query results of 1,000, 10,000 and 100,000 rows into the `projection_dragons` index and measures the write, the read-back, an aggregate and its size on disk, so the cost of keeping results can be set against re-running the query.
 
 ## Step 6. Run it
 
@@ -349,6 +349,11 @@ permissions (off by default) is built, not yet run. A projection test is built t
   `fuse.auth.openPaths = [ "/fuse/health", "/fuse/metrics" ]` if the scraper can send no credentials (whether the
   CloudWatch agent's Prometheus scrape can is not verified). With authentication off, keep it off the public listener
   (a rule on the load balancer that only forwards `/fuse/query*`).
+- **MCP server for agents** (0.17, [guide](../info/mcp.md)). `fuse-mcp` runs next to the agent (a laptop, Claude Desktop)
+  and calls the engine's REST API only; it never talks to the domain. Point `YANGDB_URL` at the engine's load balancer
+  over HTTPS and give it a `read` API key (`YANGDB_API_KEY`; with authentication on it needs that role for
+  `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan). Its
+  Cypher guard refuses writes before they are sent, and the key's `read` role refuses them again at the engine.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
   starting points that fit every row of the table, **not measured limits for each instance type**. The table
