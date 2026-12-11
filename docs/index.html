@@ -590,6 +590,7 @@ curl http://localhost:8888/fuse/health</pre></div>
         <li><b>F3.2</b> Query profiling for the rest of the engine: per-step counts for promise and derived-vertex searches, and one profile per inner query of composite queries and <code>shortestPath()</code> rungs</li>
         <li><b>AWS smoke test</b> The AWS blueprint and SigV4 tested on a real Amazon OpenSearch domain: passed on OpenSearch 2.19 (single node, fine-grained access control) after 0.16.0 shipped; 3.x, the codec and large loads are still to check, and the result goes into 0.17.0 together with continuing a cursor mid-stream with no sticky sessions (F35.3b)</li>
         <li><b>0.17.0</b> GraphRAG on OpenSearch: vector similarity as the start of a graph pattern (F16), traversal budgets, subgraph results as LLM context, an MCP server for agents, shown on OpenAlex papers and authors</li>
+        <li><b>0.19.0</b> Business entities and semantic layer: entities and relationships defined by a query over your indices (a filter, or materialized with OpenSearch transforms), constraints the planner uses, SPARQL for standard tools, class hierarchies, R2RML/RML mappings (F51, F49, F45, F47, F48)</li>
         <li><b>0.18.0</b> Showcase datasets: variable-length paths (F2.2) first, then IMDb, financial fraud transfers, the ICIJ Offshore Leaks, and the LDBC social-network benchmark at 1.7 billion relationships on AWS, against Amazon Neptune and Neo4j</li>
       </ul></div>
       <div class="idea reveal"><h3>Ideas</h3><ul>

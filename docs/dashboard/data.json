@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T01:32:50Z",
+ "generated_at": "2026-12-11T01:41:31Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -3317,7 +3317,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 4502.7,
+    "age_min": 4511.4,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3337,7 +3337,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 4702.1,
+    "age_min": 4710.8,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3357,7 +3357,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 4703.5,
+    "age_min": 4712.2,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3377,7 +3377,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4762.5,
+    "age_min": 4771.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3397,7 +3397,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 4767.8,
+    "age_min": 4776.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3417,7 +3417,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4768.3,
+    "age_min": 4777.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3437,7 +3437,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 4841.7,
+    "age_min": 4850.4,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3457,7 +3457,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4864.3,
+    "age_min": 4873.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3477,7 +3477,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 5688.2,
+    "age_min": 5696.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3497,7 +3497,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 5699.6,
+    "age_min": 5708.3,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3517,7 +3517,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 5994.9,
+    "age_min": 6003.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3537,7 +3537,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6010.2,
+    "age_min": 6018.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3557,7 +3557,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6016.5,
+    "age_min": 6025.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -3568,12 +3568,12 @@
     "kind": "main",
     "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-    "cost": 1.77,
-    "active_min": 6,
+    "cost": 2.12,
+    "active_min": 14,
     "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T01:32:50Z",
+    "last": "2026-12-11T01:41:31Z",
     "last_write_min": 0.0,
-    "branch": "docs/graphrag-first",
+    "branch": "docs/logical-entities",
     "writing": true
    },
    {
@@ -3585,9 +3585,9 @@
     "active_min": 931,
     "first": "2026-12-07T16:34:10Z",
     "last": "2026-12-11T01:25:38Z",
-    "last_write_min": 7.2,
+    "last_write_min": 15.9,
     "branch": "fix/engine-loadprofile-strategies",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a93599976d02988b3",
@@ -3598,7 +3598,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 10.9,
+    "last_write_min": 19.6,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3611,7 +3611,7 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 391.8,
+    "last_write_min": 400.5,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
    },
@@ -3624,7 +3624,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:14Z",
     "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 428.2,
+    "last_write_min": 436.9,
     "branch": "HEAD",
     "writing": false
    },
@@ -3637,7 +3637,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:10Z",
     "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 428.5,
+    "last_write_min": 437.2,
     "branch": "HEAD",
     "writing": false
    }
@@ -3746,7 +3746,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T01:32:50Z",
+ "snapshot_at": "2026-12-11T01:41:31Z",
  "merged_prs": [
   1,
   89,
