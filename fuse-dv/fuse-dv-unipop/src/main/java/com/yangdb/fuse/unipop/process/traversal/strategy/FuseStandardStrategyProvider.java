@@ -41,6 +41,7 @@ import org.unipop.process.union.UniGraphUnionStepNewStrategy;
 import org.unipop.process.vertex.UniGraphVertexStepStrategy;
 import org.unipop.process.where.UniGraphWhereStepStrategy;
 
+import java.util.Collections;
 import java.util.List;
 
 public class FuseStandardStrategyProvider implements StrategyProvider {
@@ -64,18 +65,36 @@ public class FuseStandardStrategyProvider implements StrategyProvider {
                         new UniGraphOptionalStepStrategy()).toJavaList()
                 ));
 
-        if (globalTraversalStrategies == null) {
-            globalTraversalStrategies = TraversalStrategies.GlobalCache.getStrategies(Graph.class).toList();
-            globalTraversalStrategies = Stream.ofAll(globalTraversalStrategies).filter(strategy -> !(strategy instanceof PathRetractionStrategy)).toJavaList();
-        }
-
-        globalTraversalStrategies.forEach(traversalStrategies::addStrategies);
+        globalTraversalStrategies().forEach(traversalStrategies::addStrategies);
 
         return traversalStrategies;
     }
     //endregion
 
+    //region Private Methods
+    /**
+     * The global strategies without {@link PathRetractionStrategy}, computed once (KNOWN_ISSUES Q50). They used to be
+     * published in two unlocked steps, the whole list first and the filtered one after it, so a request racing the
+     * first one could run with {@code PathRetractionStrategy}. Built in a local, then published once under a lock.
+     */
+    private static List<TraversalStrategy<?>> globalTraversalStrategies() {
+        List<TraversalStrategy<?>> strategies = globalTraversalStrategies;
+        if (strategies == null) {
+            synchronized (LOCK) {
+                strategies = globalTraversalStrategies;
+                if (strategies == null) {
+                    strategies = Collections.unmodifiableList(Stream.ofAll(TraversalStrategies.GlobalCache.getStrategies(Graph.class).toList())
+                            .filter(strategy -> !(strategy instanceof PathRetractionStrategy)).toJavaList());
+                    globalTraversalStrategies = strategies;
+                }
+            }
+        }
+        return strategies;
+    }
+    //endregion
+
     //region Fields
-    private static List<TraversalStrategy<?>> globalTraversalStrategies;
+    private static final Object LOCK = new Object();
+    private static volatile List<TraversalStrategy<?>> globalTraversalStrategies;
     //endregion
 }
