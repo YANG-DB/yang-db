@@ -205,6 +205,11 @@ public class SubgraphTraversalCursorTest {
         assertEquals(mapper.readTree("{\"id\":\"o1\",\"type\":\"own\",\"hop\":1,\"tag\":\"B\","
                 + "\"source\":{\"id\":\"p1\",\"type\":\"Person\"},\"target\":{\"id\":\"d1\",\"type\":\"Dragon\"},"
                 + "\"properties\":{\"since\":\"2010\"}}"), tree.get("edges").get(0));
+        // as the data of a page (an Object), where the base class's type id is not written, it still says its type
+        com.yangdb.fuse.model.resourceInfo.PageResourceInfo info =
+                new com.yangdb.fuse.model.resourceInfo.PageResourceInfo("u", "1", 1, 1, 0, true);
+        info.setData(cursor.getNextResults(1));
+        assertEquals("subgraph", mapper.readTree(mapper.writeValueAsString(info)).get("data").get("resultType").asText());
         // and it reads back as a result
         SubgraphQueryResult back = (SubgraphQueryResult) mapper.readValue(json, QueryResultBase.class);
         assertEquals("o1", back.getEdges().get(0).getId());

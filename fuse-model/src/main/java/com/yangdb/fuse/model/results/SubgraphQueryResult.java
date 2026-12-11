@@ -21,8 +21,10 @@ package com.yangdb.fuse.model.results;
  */
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,6 +49,8 @@ import java.util.TreeSet;
  * page holds only the nodes and edges no earlier page of the cursor sent; {@code rows} is the number of matches the
  * page read, so a page with fewer rows than asked for is the last.
  */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "resultType")
+@JsonIgnoreProperties(ignoreUnknown = true)
 @JsonPropertyOrder({"resultType", "queryId", "cursorId", "timestamp", "rows", "nodes", "edges"})
 public class SubgraphQueryResult extends QueryResultBase {
     public SubgraphQueryResult() {
@@ -58,6 +62,14 @@ public class SubgraphQueryResult extends QueryResultBase {
     @Override
     public int getSize() {
         return rows;
+    }
+
+    /**
+     * written as a plain property too (as AssignmentsQueryResult does): a page's data is serialized as an Object,
+     * where the base class's type id is not written
+     */
+    public String getResultType() {
+        return "subgraph";
     }
 
     /** the matches this page read */
