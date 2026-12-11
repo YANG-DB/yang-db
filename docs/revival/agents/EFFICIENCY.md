@@ -64,11 +64,11 @@ medium–large = 5, large = 8, and **+2 for each release** (prep branch, notes, 
 | 0.14 Search everywhere | F34.3, F34.4 + F17, 7.11/Q15, F22.3 progress | 14 | $94 ($70–140) | ~4.5 |
 | 0.15 Paths | F2 (new territory), F3 | 12 | $80 ($60–120) | ~4 |
 | 0.16 Production readiness | F1, AWS smoke test, F15, F10, R10, F35.1–.4 | 21 | $141 ($105–210) | ~7 |
-| 0.17 GraphRAG (reordered 2026-12-10) | F16, F26, F27, F28, S7 (+ F25, F29 if they fit: 20 units, ~$125) | 14 | $90 ($70–130) | ~4.5 |
+| 0.17 GraphRAG (reordered 2026-12-10) | F16, F26, F27, F28, F46, S7 (+ F25, F29 if they fit: 21 units, ~$131) | 15 | $96 ($75–140) | ~5 |
 | 0.18 Showcase datasets | F2.2 (new territory), S3, S4, S5, S6, F35.3b/.4b | 30 | $210 ($160–300) | ~9.5 |
 | 0.19 Business entities and semantic layer | F51.1, F51.3 (new territory), F49 (new territory), F45, F47, F48 | 23 | $180 ($135–270) | ~7.5 |
 | Later | F4 (F4.1–.9), F22.4, F13, F12, F6–F9 | 60 | $402 ($300–600) | ~19 |
-| **All planned** | | **174** | **≈ $1,197 ($900–1,770)** | **≈ 56** |
+| **All planned** | | **175** | **≈ $1,203 ($905–1,780)** | **≈ 56** |
 
 Not in these numbers: the user's review time, a real AWS domain for the 0.16 smoke test, cluster time to load LDBC
 at scale (S4), and CI minutes (free for this public repository).
