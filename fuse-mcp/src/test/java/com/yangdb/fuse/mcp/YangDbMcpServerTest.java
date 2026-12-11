@@ -1,0 +1,84 @@
+package com.yangdb.fuse.mcp;
+
+import io.modelcontextprotocol.json.McpJsonDefaults;
+import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.spec.McpSchema;
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+public class YangDbMcpServerTest {
+    private FakeApi api;
+    private List<SyncToolSpecification> specs;
+
+    @Before
+    public void setUp() {
+        api = new FakeApi();
+        specs = YangDbMcpServer.specifications(new YangDbTools(api), McpJsonDefaults.getMapper());
+    }
+
+    private McpSchema.CallToolResult call(String tool, Map<String, Object> arguments) {
+        SyncToolSpecification spec = specs.stream().filter(s -> s.tool().name().equals(tool)).findFirst().orElseThrow(AssertionError::new);
+        return spec.callHandler().apply(null, new McpSchema.CallToolRequest(tool, arguments));
+    }
+
+    private static String text(McpSchema.CallToolResult result) {
+        return ((McpSchema.TextContent) result.content().get(0)).text();
+    }
+
+    @Test
+    public void testServerOffersTheReadOnlyToolsAllMarkedReadOnly() {
+        Assert.assertEquals("[list_ontologies, get_ontology, run_cypher, explain_cypher, list_projections, read_projection, aggregate_projection]",
+                specs.stream().map(s -> s.tool().name()).collect(Collectors.toList()).toString());
+        for (SyncToolSpecification spec : specs) {
+            Assert.assertTrue(spec.tool().name(), spec.tool().annotations().readOnlyHint());
+            Assert.assertFalse(spec.tool().name(), spec.tool().description().isEmpty());
+            Assert.assertEquals("object", spec.tool().inputSchema().type());
+        }
+    }
+
+    @Test
+    public void testRunCypherToolReturnsTheServiceAnswer() {
+        api.answers.put("/fuse/query/cypher/run", "{\"data\":\"rows\"}");
+        Map<String, Object> args = new HashMap<>();
+        args.put("ontology", "Dragons");
+        args.put("query", "MATCH (d:Dragon) RETURN d.name");
+        args.put("pageSize", 5);
+        McpSchema.CallToolResult result = call("run_cypher", args);
+        Assert.assertFalse(result.isError());
+        Assert.assertEquals("{\"data\":\"rows\"}", text(result));
+        Assert.assertEquals("5", api.params.get(0).get("pageSize"));
+    }
+
+    @Test
+    public void testAWriteQueryIsAToolErrorNotAServiceCall() {
+        Map<String, Object> args = new HashMap<>();
+        args.put("ontology", "Dragons");
+        args.put("query", "MATCH (d) DETACH DELETE d");
+        McpSchema.CallToolResult result = call("run_cypher", args);
+        Assert.assertTrue(result.isError());
+        Assert.assertTrue(text(result), text(result).contains("read-only"));
+        Assert.assertTrue(api.calls.isEmpty());
+    }
+
+    @Test
+    public void testAServiceErrorIsAToolError() {
+        Map<String, Object> args = new HashMap<>();
+        args.put("ontology", "Nope");
+        McpSchema.CallToolResult result = call("get_ontology", args);
+        Assert.assertTrue(result.isError());
+        Assert.assertTrue(text(result), text(result).contains("404"));
+    }
+
+    @Test
+    public void testAMissingArgumentIsAToolError() {
+        McpSchema.CallToolResult result = call("get_ontology", new HashMap<>());
+        Assert.assertTrue(result.isError());
+        Assert.assertTrue(text(result), text(result).contains("'ontology' is required"));
+    }
+}

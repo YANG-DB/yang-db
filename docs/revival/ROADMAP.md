@@ -847,10 +847,15 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an
         LLM.
       - **Shape:** a new cursor type. *(small–medium)*
-- [ ] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
+- [x] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
       read-back and aggregate calls as tools.
       - **Why it suits YANG-DB:** the ontology tells an agent which types, properties and relationships exist, so it
         can write a correct query, which a schemaless store can't offer. Read-only first. *(small–medium)*
+      - Done 2026-12-11: module `fuse-mcp` (MCP Java SDK 1.1.5, stdio), a thin client of the REST API; tools
+        `list_ontologies`, `get_ontology` (with F46 `aiContext`), `run_cypher`, `explain_cypher`, `list_projections`,
+        `read_projection`, `aggregate_projection`; write clauses refused before sending, page size capped. Guide:
+        [mcp.md](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md). Hook for the F27 `subgraph` result
+        format: `YangDbTools.FORMATS`. Streamable HTTP is not done.
 - [ ] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
       nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
       this account").
