@@ -1284,9 +1284,12 @@ Listed in the order recommended.
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
-- [ ] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
+- [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
+      Done 2026-12-11: `aiContext` `{description, synonyms[], instructions, exampleQuestions[]}` on `EntityType`,
+      `RelationshipType` and `Property`, optional and omitted when empty; in the Dragons ontology; tests in
+      `AiContextTest` and `CatalogOntologyAiContextTest`.
 - [ ] F47 **Class and property hierarchies at query time** *(0.19.0)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
       OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
       union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.

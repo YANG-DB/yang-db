@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T16:18:53Z",
+ "generated_at": "2026-12-11T18:34:24Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -324,7 +324,7 @@
     "id": "F46",
     "found": true,
     "title": "AI context on the ontology",
-    "done": 0,
+    "done": 1,
     "total": 1,
     "pending": [],
     "model": "opus",
@@ -380,7 +380,7 @@
     }
    }
   ],
-  "done": 1,
+  "done": 2,
   "total": 8
  },
  "releases": [
@@ -3322,61 +3322,61 @@
     "agent": "G2-f26-f27",
     "task": "F26 traversal budgets, F27 subgraph cursor",
     "model": "opus",
-    "status": "working",
+    "status": "done",
     "blocker": "",
-    "step": "PRs #367 and #369 open; watching CI",
-    "next": "fix CI failures if any",
+    "step": "PRs #367 and #369 green, waiting for the user's merge decision",
+    "next": "",
     "branch": "feat/f27-subgraph-cursor",
     "pr": "https://github.com/YANG-DB/yang-db/pull/369",
     "est_cost_usd": "",
-    "cost_so_far_usd": 25.97,
+    "cost_so_far_usd": 33.71,
     "started_at": "2026-12-11T16:02:38Z",
-    "reported_at": "2026-12-11T16:17:21Z",
-    "view": "working",
+    "reported_at": "2026-12-11T16:36:01Z",
+    "view": "done",
     "note": "",
-    "age_min": 1.7,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:17:21Z"
+    "age_min": 118.5,
+    "collapsed": true,
+    "as_of": "2026-12-11T16:36:01Z"
    },
    {
     "agent": "G1-f16",
     "task": "F16 knn vector similarity in patterns",
     "model": "opus",
-    "status": "working",
+    "status": "done",
     "blocker": "",
-    "step": "PR opened; CI + local module suites running",
-    "next": "fix CI failures",
+    "step": "PR #368 open, CI green (build, e2e knn_check 6/6)",
+    "next": "",
     "branch": "feat/f16-knn-patterns",
     "pr": "https://github.com/YANG-DB/yang-db/pull/368",
     "est_cost_usd": "",
-    "cost_so_far_usd": 25.37,
+    "cost_so_far_usd": 31.85,
     "started_at": "2026-12-11T16:00:54Z",
-    "reported_at": "2026-12-11T16:16:54Z",
-    "view": "working",
+    "reported_at": "2026-12-11T16:31:29Z",
+    "view": "done",
     "note": "",
-    "age_min": 2.2,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:16:54Z"
+    "age_min": 123.0,
+    "collapsed": true,
+    "as_of": "2026-12-11T16:31:29Z"
    },
    {
     "agent": "G3-f46-f28",
     "task": "F46 ontology AI context, F28 MCP server",
     "model": "sonnet",
-    "status": "working",
+    "status": "done",
     "blocker": "",
-    "step": "PRs #365 #366 open, watching CI",
+    "step": "both PRs green",
     "next": "",
     "branch": "feat/f28-mcp-server",
     "pr": "https://github.com/YANG-DB/yang-db/pull/366",
     "est_cost_usd": "",
-    "cost_so_far_usd": 17.74,
+    "cost_so_far_usd": 31.32,
     "started_at": "2026-12-11T16:00:43Z",
-    "reported_at": "2026-12-11T16:10:48Z",
-    "view": "working",
+    "reported_at": "2026-12-11T16:31:07Z",
+    "view": "done",
     "note": "",
-    "age_min": 8.3,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:10:48Z"
+    "age_min": 123.4,
+    "collapsed": true,
+    "as_of": "2026-12-11T16:31:07Z"
    },
    {
     "agent": "G4-s7",
@@ -3394,8 +3394,8 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 13.7,
-    "collapsed": false,
+    "age_min": 149.1,
+    "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
    {
@@ -3414,7 +3414,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 5388.9,
+    "age_min": 5524.3,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3434,7 +3434,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 5588.3,
+    "age_min": 5723.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3454,7 +3454,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 5589.7,
+    "age_min": 5725.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3474,7 +3474,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 5648.7,
+    "age_min": 5784.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3494,7 +3494,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 5654.0,
+    "age_min": 5789.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3514,7 +3514,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5654.5,
+    "age_min": 5789.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3534,7 +3534,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 5727.9,
+    "age_min": 5863.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3554,7 +3554,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5750.5,
+    "age_min": 5885.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3574,7 +3574,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6574.4,
+    "age_min": 6709.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3594,7 +3594,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 6585.8,
+    "age_min": 6721.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3614,7 +3614,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 6881.1,
+    "age_min": 7016.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3634,7 +3634,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6896.4,
+    "age_min": 7031.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3654,50 +3654,63 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6902.7,
+    "age_min": 7038.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
-    "kind": "worktree",
-    "task": "G2: F26 budgets + F27 subgraph",
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
+    "kind": "main",
+    "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-    "cost": 8.55,
-    "active_min": 19,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:18:54Z",
-    "last_write_min": -0.0,
+    "cost": 5.73,
+    "active_min": 59,
+    "first": "2026-12-10T18:23:58Z",
+    "last": "2026-12-11T18:34:23Z",
+    "last_write_min": 0.0,
     "branch": "HEAD",
     "writing": true
    },
    {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
     "kind": "worktree",
-    "task": "G3: F46 AI context + F28 MCP",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.7,
-    "active_min": 19,
+    "task": "G2: F26 budgets + F27 subgraph",
+    "model": "claude-opus-5-5",
+    "cost": 12.1,
+    "active_min": 36,
     "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:18:49Z",
-    "last_write_min": 0.1,
+    "last": "2026-12-11T16:36:12Z",
+    "last_write_min": 118.2,
     "branch": "HEAD",
-    "writing": true
+    "writing": false
    },
    {
     "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a20e88f6e1b87c95b",
     "kind": "worktree",
     "task": "G1: F16 knn in patterns",
     "model": "claude-opus-5-5",
-    "cost": 9.49,
-    "active_min": 18,
+    "cost": 10.98,
+    "active_min": 32,
     "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:18:03Z",
-    "last_write_min": 0.8,
+    "last": "2026-12-11T16:31:40Z",
+    "last_write_min": 122.7,
     "branch": "HEAD",
-    "writing": true
+    "writing": false
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
+    "kind": "worktree",
+    "task": "G3: F46 AI context + F28 MCP",
+    "model": "claude-sonnet-5-5",
+    "cost": 2.25,
+    "active_min": 32,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:31:38Z",
+    "last_write_min": 122.8,
+    "branch": "HEAD",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
@@ -3708,7 +3721,7 @@
     "active_min": 942,
     "first": "2026-12-07T16:34:10Z",
     "last": "2026-12-11T03:47:46Z",
-    "last_write_min": 751.1,
+    "last_write_min": 886.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3721,7 +3734,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 896.9,
+    "last_write_min": 1032.4,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3734,55 +3747,14 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 1277.8,
+    "last_write_min": 1413.4,
     "branch": "docs/semantic-tool-ideas",
-    "writing": false
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-ae2924ef02444f92a",
-    "kind": "subagent",
-    "task": "Research ontop repo",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.17,
-    "active_min": 0,
-    "first": "2026-12-10T18:24:14Z",
-    "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 1314.3,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a3a9f58b7fbaa8e15",
-    "kind": "subagent",
-    "task": "Research ossie-converters repo",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.07,
-    "active_min": 0,
-    "first": "2026-12-10T18:24:10Z",
-    "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 1314.5,
-    "branch": "HEAD",
     "writing": false
    }
   ]
  },
  "next": {
-  "agents": [
-   {
-    "agent": "G2-f26-f27",
-    "next": "fix CI failures if any",
-    "model": "opus",
-    "est_cost_usd": "",
-    "view": "working"
-   },
-   {
-    "agent": "G1-f16",
-    "next": "fix CI failures",
-    "model": "opus",
-    "est_cost_usd": "",
-    "view": "working"
-   }
-  ],
+  "agents": [],
   "unassigned": [
    {
     "id": "F25",
@@ -3814,7 +3786,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T16:18:53Z",
+ "snapshot_at": "2026-12-11T18:34:24Z",
  "merged_prs": [
   1,
   89,
@@ -4014,6 +3986,7 @@
   360,
   361,
   362,
-  363
+  363,
+  365
  ]
 }

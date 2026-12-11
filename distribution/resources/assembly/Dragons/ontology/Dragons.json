@@ -50,6 +50,12 @@
     {
       "eType": "Dragon",
       "name": "Dragon",
+      "aiContext": {
+        "description": "A dragon of the kingdoms: it can be owned, can breathe fire or ice at other dragons, and originated in a kingdom.",
+        "synonyms": ["wyrm", "drake"],
+        "instructions": "Match on name for a specific dragon; color and power are good filters.",
+        "exampleQuestions": ["Which dragons are red?", "Which dragons did Drogon fire at?"]
+      },
       "metadata": [
         "id",
         "type"
@@ -157,6 +163,12 @@
     {
       "rType": "Fire",
       "name": "Fire",
+      "aiContext": {
+        "description": "A dragon breathing fire at another dragon, with the date and the temperature of the flame.",
+        "synonyms": ["burn", "attack with fire"],
+        "instructions": "Directed edge Dragon to Dragon: the source is the dragon that breathed fire.",
+        "exampleQuestions": ["Which dragons burned each other?"]
+      },
       "directional": true,
       "ePairs": [
         {
@@ -370,7 +382,12 @@
     {
       "pType": "color",
       "name": "color",
-      "type": "string"
+      "type": "string",
+      "aiContext": {
+        "description": "The colour of a dragon, e.g. red, green or black.",
+        "synonyms": ["colour", "hue"],
+        "exampleQuestions": ["Show me the black dragons"]
+      }
     },
     {
       "pType": "date",
