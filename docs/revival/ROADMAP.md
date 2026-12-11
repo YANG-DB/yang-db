@@ -462,10 +462,15 @@ Target releases for the open work. A target, not a promise: an item can move whe
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
 the same plan. Main is `0.17.0-SNAPSHOT`.
 
+**Reordered 2026-12-10:** GraphRAG moved ahead of the showcase datasets and the two swapped numbers (GraphRAG
+is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core ~14 units, ~$90, against ~30 units,
+~$210) and does not need F2.2; the AWS smoke test, nearly done, stays with the next release.
+
 | Release | Theme | Items |
 |---|---|---|
-| **0.17.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
-| **0.18.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit |
+| **0.17.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit; and the rest of the AWS smoke test |
+| **0.18.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
+| **0.19.0** | Business entities and semantic layer | F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
@@ -609,7 +614,7 @@ ideas below should give it up.
             oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
             page, PROJECT.md limitations; refusals reach `/run` as HTTP 400 (Q39, fixed for 0.16.0); the V1 plan route validated before rewriting (Q40, fixed for 0.16.0).
-      - [ ] F2.2 **Variable-length paths** *(0.17.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
+      - [ ] F2.2 **Variable-length paths** *(0.18.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
@@ -1107,7 +1112,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
               `ResourceStoreFactoryTest`, `StandardPageControllerInterruptedTest`.
             - Not done: a new cursor on a restored query (refused with 409 in F35.4, Q46; replay is F35.3b);
               documents written before F35.3a have no `expiresAt` (handled in F35.4).
-      - [ ] F35.3b *(moved to 0.17.0, decided 2026-12-09)* A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
+      - [ ] F35.3b *(moved to 0.17.0, decided 2026-12-09; with the showcase datasets to 0.18.0, 2026-12-10)* A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.
@@ -1270,22 +1275,22 @@ here), queried with SPARQL through R2RML mappings, with RDFS / OWL 2 QL reasonin
 Ossie is not a query engine: it is a hub-and-spoke interchange format for BI semantic layers (datasets,
 relationships, metrics, `ai_context`) with converters to dbt, Cube, Tableau, Snowflake, Power BI and others.
 Listed in the order recommended.
-- [ ] F45 **SPARQL that standard tools can use**: fix the open SPARQL projection bullet of Q36 first, then publish a
+- [ ] F45 **SPARQL that standard tools can use** *(0.19.0)*: fix the open SPARQL projection bullet of Q36 first, then publish a
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
-- [ ] F46 **AI context on the ontology**: optional descriptions, synonyms, instructions and example questions on
+- [ ] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
-- [ ] F47 **Class and property hierarchies at query time**: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
+- [ ] F47 **Class and property hierarchies at query time** *(0.19.0)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
       OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
       union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.
       *(medium; Opus, changes query answers)*
-- [ ] F48 **Standard mappings in and out, and an RDF export**: import R2RML, or RML for JSON sources (a closer fit
+- [ ] F48 **Standard mappings in and out, and an RDF export** *(0.19.0)*: import R2RML, or RML for JSON sources (a closer fit
       for documents), into YANG-DB's mappings (F21); export the mapped graph as N-Triples or Turtle, like
       `ontop materialize` (today only CSV, JSON and XML convert into RDF, `CsvToRdfConverter` and its siblings).
       *(medium)*
-- [ ] F49 **Constraints in mappings that the planner uses**: declare unique keys, foreign keys, not-null and
+- [ ] F49 **Constraints in mappings that the planner uses** *(0.19.0)*: declare unique keys, foreign keys, not-null and
       cardinality on mapped indices (Ontop's lens constraints), so the planner can drop redundant joins and choose
       better plans. Design note first. *(medium–large; Opus, changes query answers)*
 - [ ] F50 **Ossie interchange and metrics**: export the ontology as an Ossie model (indices as datasets, relationship
@@ -1293,6 +1298,24 @@ Listed in the order recommended.
       give F18 a declarative home. Keep unknown extensions so a round trip loses nothing, with a round-trip test
       matrix in the style of Ossie's `interop/` (also for OWL and the GraphQL schema). Export as SHACL shapes is a
       follow-up for F7. *(medium)*
+
+- [ ] F51 **Logical entities defined by a query** *(0.19.0; proposed 2026-12-10)*: a business entity or
+      relationship type defined as a query over indices rather than as one index, the Global-As-View pattern of
+      virtual knowledge graphs. Prior art: R2RML's `rr:sqlQuery` logical tables and Ontop lenses, RML logical sources,
+      Ossie / Cube / LookML derived datasets, SQL:2023 property graphs over views (Oracle), and Elasticsearch /
+      OpenSearch transforms, which their docs call "entity-centric indices". Examples: "VIP Customer" (customers with
+      `tier: gold`), "Session" (log events per user and time window), "Service" and "calls" (from OpenTelemetry spans,
+      S2), "shares device" between accounts (S5). The hard parts: a stable ID for a derived entity (a key template such
+      as `session:{user}:{bucket}`), pushing a filter on the entity down into its query, planner statistics, and
+      freshness. Design note first.
+  - [ ] F51.1 **Filter entities** *(small–medium)*: a mapping carries a DSL `query` fragment, filter context only,
+        ANDed into every search on that entity; statistics from `_count`. Safe for answers, covers most business
+        subsets.
+  - [ ] F51.2 **Aggregated entities, virtual** *(medium–large, later)*: a composite aggregation plus a key template,
+        paged at query time; read-only, for small result sets. Only if a dataset needs it.
+  - [ ] F51.3 **Aggregated entities and derived relationships, materialized** *(medium–large, new territory; with
+        F38)*: the same definition run as an OpenSearch transform into an entity-centric index, refreshed on a
+        schedule, then mapped like any index; the transform's lifecycle is managed by the engine.
 
 **Ideas not to adopt:** a separate storage backend like JanusGraph's (it would undo YANG-DB's reason to exist), and
 full transactions with locking (OpenSearch can't support them; F6 uses optimistic concurrency).
@@ -1317,7 +1340,7 @@ in any Dashboards, including Amazon OpenSearch Service.
         on users' real trace data.
       - **Path depth:** deep call chains need variable-length paths (F2.2).
 
-**More showcase datasets** (proposed 2026-12-02, planned for **0.17.0**, see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
+**More showcase datasets** (proposed 2026-12-02, planned for **0.18.0**, see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
 synthetic social graph. These add well-known public data from other domains, each chosen for a kind of graph question
 the existing examples don't ask. Each one follows the S1/S2 pattern: a loader under `examples/<name>/`, 5–10 queries in
 e2e, an interactive page under `docs/examples/<name>/`, and queries that use paths, patterns, `NOT` and `search.*`.
@@ -1364,7 +1387,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         registered at the same address, fuzzy name search (`search.fuzzy`) as the starting point of a path.
       - **Licence:** ODbL needs attribution, and the data names real people; the page says where it comes from and
         avoids featuring private individuals in its examples *(medium)*
-- [ ] S7 **Documents and entities for GraphRAG** (0.18.0; [OpenAlex](https://openalex.org), CC0): a topic-sized subset of
+- [ ] S7 **Documents and entities for GraphRAG** (0.17.0; [OpenAlex](https://openalex.org), CC0): a topic-sized subset of
       papers with their abstracts, authors, institutions, topics and citations. Abstracts are embedded with an open model
       into a `knn_vector` field of the same index.
       - **Queries it shows off:** "papers similar to this question, and the authors and institutions two hops from them",
@@ -1374,7 +1397,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         has nothing to embed.
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
-- **Order within 0.17.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
+- **Order within 0.18.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
   whose queries that need aggregates (F18) are recorded as gaps.
 - **Reviewed and set aside (2026-12-02):**
   - **NYC Taxi trips:** a fact table rather than a graph: ~265 zones as nodes and hundreds of millions of trips as

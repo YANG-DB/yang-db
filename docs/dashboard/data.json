@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T02:03:25Z",
+ "generated_at": "2026-12-11T16:00:26Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -36,7 +36,7 @@
     "done": 1,
     "total": 2,
     "pending": [
-     "F2.2 Variable-length paths (0.17.0, large, new territory): Cypher -[1..5]->, typed and undirected variants, as a bounded breadth-first sear\u2026"
+     "F2.2 Variable-length paths (0.18.0, large, new territory): Cypher -[1..5]->, typed and undirected variants, as a bounded breadth-first sear\u2026"
     ],
     "in_next_release": false,
     "model": "opus",
@@ -121,7 +121,7 @@
     "done": 4,
     "total": 7,
     "pending": [
-     "F35.3b (moved to 0.17.0, decided 2026-12-09) A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time\u2026",
+     "F35.3b (moved to 0.17.0, decided 2026-12-09; with the showcase datasets to 0.18.0, 2026-12-10) A cursor continues mid-stream after a restar\u2026",
      "F35.4b The AWS blueprint without sticky sessions; AWS guide and docs (small; needs F35.3b first: until a cursor continues on another task, \u2026",
      "F35.5 Checkpoints per hop, with F31's stage indices (with F31)"
     ],
@@ -253,45 +253,23 @@
  },
  "next_release": {
   "version": "0.17.0",
-  "theme": "Showcase datasets",
-  "items_text": "F2.2 (variable-length paths: -[a..b]->, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 shortestPath()), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M\u2013L, needs its own go-ahead)",
+  "theme": "GraphRAG on OpenSearch",
+  "items_text": "F16 (vector similarity in patterns: knn finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit; and the rest of the AWS smoke test",
   "ids": [
-   "F2.2",
-   "S4",
-   "S5",
-   "S3",
-   "F2.1",
-   "S6",
-   "F35.3",
-   "F35.4"
+   "F16",
+   "F26",
+   "F27",
+   "F28",
+   "F46",
+   "S7",
+   "F25",
+   "F29"
   ],
   "items": [
    {
-    "id": "F2.2",
+    "id": "F16",
     "found": true,
-    "title": "Variable-length paths",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S4",
-    "found": true,
-    "title": "LDBC Social Network Benchmark",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S5",
-    "found": true,
-    "title": "Financial transactions / fraud",
+    "title": "Vector similarity in patterns",
     "done": 0,
     "total": 1,
     "pending": [],
@@ -305,78 +283,105 @@
     }
    },
    {
-    "id": "S3",
+    "id": "F26",
     "found": true,
-    "title": "IMDb",
+    "title": "Traversal budgets",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "sonnet",
     "model_why": "docs / release / e2e / tests to spec",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F2.1",
-    "found": true,
-    "title": "shortestPath()",
-    "done": 1,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
     "estimate": null
    },
    {
-    "id": "S6",
+    "id": "F27",
     "found": true,
-    "title": "ICIJ Offshore Leaks",
+    "title": "A subgraph result format",
     "done": 0,
     "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F35.3",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
     "pending": [],
     "model": "opus",
     "model_why": "default",
     "estimate": null
    },
    {
-    "id": "F35.4",
+    "id": "F28",
     "found": true,
-    "title": "Expired queries, cursors and pages are deleted by a background sweep (small). Done on feat/f35-4-expiry-cleanup: each engine task runs a sw\u2026",
-    "done": 1,
+    "title": "An MCP server for agents",
+    "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
     "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F46",
+    "found": true,
+    "title": "AI context on the ontology",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
     "estimate": {
      "units": 1,
      "usd": 5.5,
      "rate": 5.5,
      "size": "small"
     }
+   },
+   {
+    "id": "S7",
+    "found": true,
+    "title": "Documents and entities for GraphRAG",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F25",
+    "found": true,
+    "title": "Ranked neighbourhoods",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "F29",
+    "found": true,
+    "title": "Search and aggregate inside a neighbourhood",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
    }
   ],
-  "done": 2,
-  "total": 7
+  "done": 0,
+  "total": 8
  },
  "releases": [
   {
@@ -3329,7 +3334,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 4533.3,
+    "age_min": 5370.4,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3349,7 +3354,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 4732.7,
+    "age_min": 5569.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3369,7 +3374,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 4734.1,
+    "age_min": 5571.2,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3389,7 +3394,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4793.1,
+    "age_min": 5630.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3409,7 +3414,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 4798.4,
+    "age_min": 5635.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3429,7 +3434,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4798.9,
+    "age_min": 5636.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3449,7 +3454,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 4872.3,
+    "age_min": 5709.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3469,7 +3474,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 4894.9,
+    "age_min": 5732.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3489,7 +3494,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 5718.8,
+    "age_min": 6555.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3509,7 +3514,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 5730.2,
+    "age_min": 6567.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3529,7 +3534,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 6025.5,
+    "age_min": 6862.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3549,7 +3554,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6040.8,
+    "age_min": 6877.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3569,36 +3574,88 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 6047.1,
+    "age_min": 6884.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
     "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 29.04,
-    "active_min": 941,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-11T02:03:25Z",
+    "task": "Yang-db gaps versus ossie and Ontop",
+    "model": "claude-opus-5-5",
+    "cost": 3.62,
+    "active_min": 22,
+    "first": "2026-12-10T18:23:58Z",
+    "last": "2026-12-11T16:00:25Z",
     "last_write_min": 0.0,
     "branch": "fix/scroll-clear-failure",
     "writing": true
    },
    {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
-    "kind": "main",
-    "task": "Yang-db gaps versus ossie and Ontop",
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-af7fe305eecf00dce",
+    "kind": "worktree",
+    "task": "G4: S7 OpenAlex dataset",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.07,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:16Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
+    "kind": "worktree",
+    "task": "G2: F26 budgets + F27 subgraph",
     "model": "claude-opus-5-5",
-    "cost": 2.65,
-    "active_min": 19,
-    "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T01:46:24Z",
-    "last_write_min": 17.0,
-    "branch": "docs/graphrag-first",
+    "cost": 0.14,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:16Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
+    "kind": "worktree",
+    "task": "G3: F46 AI context + F28 MCP",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.07,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:15Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a20e88f6e1b87c95b",
+    "kind": "worktree",
+    "task": "G1: F16 knn in patterns",
+    "model": "claude-opus-5-5",
+    "cost": 0.14,
+    "active_min": 0,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:00:16Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "model": "claude-sonnet-5-5",
+    "cost": 29.1,
+    "active_min": 942,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-11T03:47:46Z",
+    "last_write_min": 732.7,
+    "branch": "fix/scroll-clear-failure",
     "writing": false
    },
    {
@@ -3610,7 +3667,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 41.5,
+    "last_write_min": 878.5,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3623,7 +3680,7 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 422.4,
+    "last_write_min": 1259.4,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
    },
@@ -3636,7 +3693,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:14Z",
     "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 458.8,
+    "last_write_min": 1295.8,
     "branch": "HEAD",
     "writing": false
    },
@@ -3649,7 +3706,7 @@
     "active_min": 0,
     "first": "2026-12-10T18:24:10Z",
     "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 459.1,
+    "last_write_min": 1296.1,
     "branch": "HEAD",
     "writing": false
    }
@@ -3659,31 +3716,9 @@
   "agents": [],
   "unassigned": [
    {
-    "id": "F2.2",
+    "id": "F16",
     "found": true,
-    "title": "Variable-length paths",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S4",
-    "found": true,
-    "title": "LDBC Social Network Benchmark",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S5",
-    "found": true,
-    "title": "Financial transactions / fraud",
+    "title": "Vector similarity in patterns",
     "done": 0,
     "total": 1,
     "pending": [],
@@ -3697,14 +3732,68 @@
     }
    },
    {
-    "id": "S3",
+    "id": "F26",
     "found": true,
-    "title": "IMDb",
+    "title": "Traversal budgets",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "sonnet",
     "model_why": "docs / release / e2e / tests to spec",
+    "estimate": null
+   },
+   {
+    "id": "F27",
+    "found": true,
+    "title": "A subgraph result format",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "F28",
+    "found": true,
+    "title": "An MCP server for agents",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F46",
+    "found": true,
+    "title": "AI context on the ontology",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 1,
+     "usd": 5.5,
+     "rate": 5.5,
+     "size": "small"
+    }
+   },
+   {
+    "id": "S7",
+    "found": true,
+    "title": "Documents and entities for GraphRAG",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
     "estimate": {
      "units": 3,
      "usd": 16.5,
@@ -3713,14 +3802,25 @@
     }
    },
    {
-    "id": "S6",
+    "id": "F25",
     "found": true,
-    "title": "ICIJ Offshore Leaks",
+    "title": "Ranked neighbourhoods",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
-    "model_why": "design / planner / executors",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "F29",
+    "found": true,
+    "title": "Search and aggregate inside a neighbourhood",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
     "estimate": {
      "units": 3,
      "usd": 16.5,
@@ -3731,7 +3831,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T02:03:25Z",
+ "snapshot_at": "2026-12-11T16:00:26Z",
  "merged_prs": [
   1,
   89,
@@ -3928,6 +4028,8 @@
   357,
   358,
   359,
-  360
+  360,
+  361,
+  362
  ]
 }
