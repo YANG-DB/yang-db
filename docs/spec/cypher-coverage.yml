@@ -319,6 +319,12 @@ rows:
     status: supported
     evidence: test:CypherSearchTranslatorTest
     note: "YANG-DB extension"
+  - id: fn-knn
+    feature: "knn(n.vector, $v | [..], k) vector similarity"
+    group: function
+    status: supported
+    evidence: test:CypherKnnTest
+    note: "YANG-DB extension (F16): the k nearest start the pattern; one per query, not under OR/NOT"
   - id: fn-distinct
     feature: "legacy distinct(x) function"
     group: function

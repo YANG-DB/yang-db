@@ -47,6 +47,7 @@ class CypherTestUtils {
         whereExpressionStrategies.add(new ContainsExpression());
         whereExpressionStrategies.add(new CountExpression());
         whereExpressionStrategies.add(new SearchFunctionExpression());
+        whereExpressionStrategies.add(new KnnFunctionExpression());
         whereExpressionStrategies.add(new LikeExpression());
 
         returnExpressionStrategies = new ArrayList<>();

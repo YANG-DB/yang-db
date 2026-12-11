@@ -53,6 +53,14 @@ import java.util.function.BiPredicate;
  * Created by sbarzilay on 12/15/15.
  */
 public class Text {
+    /**
+     * ROADMAP F16: the k nearest neighbours of a vector (OpenSearch k-NN). The value is the knn constraint's map
+     * {@code {"vector": [...], "k": n}}. It is only a search: it can't be tested in memory, nor negated.
+     */
+    public static <V> P<V> knn(final V value) {
+        return new P(TextPredicate.KNN, value);
+    }
+
     public static <V> P<V> queryString(final V value) {
         return new P(TextPredicate.QUERY_STRING, value);
     }
@@ -110,6 +118,17 @@ public class Text {
     }
 
     public enum TextPredicate implements BiPredicate<Object, Object> {
+        KNN {
+            @Override
+            public boolean test(final Object first, final Object second) {
+                throw new UnsupportedOperationException("knn runs as an OpenSearch k-NN search only");
+            }
+
+            @Override
+            public TextPredicate negate() {
+                throw new UnsupportedOperationException("knn has no negation");
+            }
+        },
         PREFIX {
             @Override
             public boolean test(final Object first, final Object second) {

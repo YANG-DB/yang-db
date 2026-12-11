@@ -46,6 +46,13 @@ public class TextQueryTranslator implements PredicateQueryTranslator {
             return queryBuilder;
         }
         switch (text) {
+            case KNN:
+                // F16: the k nearest neighbours of a vector, OpenSearch k-NN
+                queryBuilder.push().knn(key,
+                        com.yangdb.fuse.model.query.properties.constraint.KnnValue.vector(predicate.getValue()),
+                        com.yangdb.fuse.model.query.properties.constraint.KnnValue.k(predicate.getValue())).pop();
+                break;
+
             case FUZZY:
                 if (Iterable.class.isAssignableFrom(predicate.getValue().getClass())) {
                     queryBuilder.push().bool().should();

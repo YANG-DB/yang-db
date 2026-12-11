@@ -159,7 +159,8 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
         }
         if (!hasSearchPredicate(entities.get(0))) {
             throw unsupported("ORDER BY search.score(" + tag + ") needs a search predicate in the WHERE clause, such as "
-                    + "search.match(" + tag + ".description, 'words'), joined to the other conditions with AND");
+                    + "search.match(" + tag + ".description, 'words') or knn(" + tag + ".embedding, $v, 10), joined to the other "
+                    + "conditions with AND");
         }
         long limit = AsgQuery.SCORE_ORDER_NO_LIMIT;
         if (aReturn.limit().isDefined()) {
@@ -201,7 +202,7 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
     }
 
     private static final Set<ConstraintOp> SEARCH_OPS = EnumSet.of(ConstraintOp.match, ConstraintOp.match_phrase,
-            ConstraintOp.query_string, ConstraintOp.fuzzyEq);
+            ConstraintOp.query_string, ConstraintOp.fuzzyEq, ConstraintOp.knn);
 
     private AsgEBase<EBase> element(String name, AsgQuery query, Set<String> pathVariables) {
         if (pathVariables.contains(name))
