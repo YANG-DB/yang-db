@@ -1308,6 +1308,54 @@ Listed in the order recommended.
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
+- [ ] F53 **YANG-DB as an agent's memory** *(idea, 2026-12-11; after 0.17.0; needs a go-ahead and an estimate)*: persistent memory
+      for AI agents kept as a graph in OpenSearch, the way [NeptuneMemory](https://github.com/aws/neptune-memory) (AWS, Apache-2.0,
+      an MCP server over Neptune Analytics: episodes, decisions and what followed, versioned procedures, tasks and scopes, shared
+      across agents with provenance) keeps it in Neptune. Read from its README only; its design is not studied.
+      - **What YANG-DB would bring:** the same store holds the text, the vectors and the links, so recall is one pattern:
+        `knn` finds the memories like the question (F16) and the pattern follows decision to outcome to task; the subgraph
+        result (F27) is the context handed to the agent; the ontology (F46) types the memory (Episode, Decision, Task,
+        Procedure, Scope, Agent) and tells the agent what it may ask; budgets (F26) bound a recall. It runs on any OpenSearch,
+        including one the team already pays for, where NeptuneMemory needs a Neptune Analytics graph (about $0.48 an hour at
+        the smallest size, by its README) plus S3 Vectors.
+      - **What is missing, said plainly:** (1) **writes**: the engine reads graphs over indices and loads data in bulk;
+        it has no Cypher `CREATE` and no write tools, so the memory service must write documents and link documents itself
+        (a thin write layer, with ids that the patterns can join on); (2) **chains**: "what led to this decision" is a
+        variable-length path (F2.2, not built); (3) **freshness**: OpenSearch shows a write after its refresh (about a
+        second), so a memory written now is not guaranteed readable in the same turn, and there are no transactions;
+        (4) **embeddings** must come from a model the service calls; (5) **provenance, versioning, ratings and handoffs**
+        are product work, and so is per-agent isolation (the API keys of F1a are a start). NeptuneMemory is a whole product;
+        this must not grow into a copy of it.
+      - **Value:** moderate and unproven. The case is the OpenSearch footprint, and memory a team can also query as a graph.
+        It is not a better memory than a dedicated service, and nothing is measured.
+      - **Plan (small, in order):** (a) after F2.2: a memory ontology and a minimal write layer (`remember`, `relate`) as MCP
+        tools next to F28's read tools *(2 units)*; (b) a recall task set (decisions made in earlier sessions, what a later
+        session needs to know), answered with plain vector recall and with the graph, compared with intervals *(2 units)*;
+        (c) only if (b) shows a gain: multiple agents on one memory, and what isolation needs *(decide then)*.
+        Stop after (b) if the graph adds nothing.
+- [ ] F52 **A graph step for agent retrieval** *(idea, 2026-12-11; after 0.17.0; needs a go-ahead and an estimate)*: add a graph
+      rung to AWS's [agent-retrieval sample](https://github.com/aws-samples/sample-agent-retrieval-with-opensearch) (a retail
+      assistant over OpenSearch Serverless: keyword, vector, hybrid, rerank, agent, memory, MCP) and measure what it adds.
+      - **Where it could help:** that sample's agent has one tool, a hybrid product search, so it answers "find a product".
+        It cannot answer questions that follow relationships: "accessories that go with what Bob bought", "other products
+        from the brands of the three best matches", "what this shopper's past orders have in common". YANG-DB's `knn`
+        (F16) finds the starting products by similarity and the pattern expands from them; the subgraph result (F27) is the
+        compact context for the agent; the MCP server (F28) with the ontology's AI context (F46) lets the agent write a
+        correct pattern instead of query DSL; budgets (F26) keep an agent's query from running away. The shopper's memory
+        could also be a graph (shopper, bought, product) that the same patterns read.
+      - **Where it would not help, said plainly:** the sample's headline score (NDCG@5 on 8,939 ESCI queries) judges one
+        product list per query. Few of those queries follow a relationship, and the ESCI data has no co-purchase or
+        compatibility links, so the score would likely not move, and a graph step must not be sold on it. It needs its own
+        question set that does follow relationships, and a catalog with real links (product to brand, category, bundle or
+        "bought together"), built or found first.
+      - **Unknowns to settle before any promise:** (1) does the engine's REST bridge and SigV4 signing work against
+        OpenSearch **Serverless** (service `aoss`)? Only a managed *domain* has been tested (the AWS smoke test); Serverless
+        restricts some index and settings calls the bridge uses (Q49/Q50). (2) Is a second tool worth its tokens and latency
+        for the agent: measure answer quality and cost with and without it. Neither is measured.
+      - **Plan (small, in order):** (a) a spike: run the engine against a Serverless collection and write down what fails
+        *(1 unit)*; (b) a relationship-rich retail sample and a 30 to 50 question set where the plain search is expected to
+        fall short, with the answers checked by hand *(2 units)*; (c) the MCP tool added to that sample's agent, compared
+        with and without, reported with intervals and what it cost *(2 units)*. Stop after (a) or (b) if the answer is no.
 - [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
@@ -1513,6 +1561,23 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             and goes on). Probe and minimize steps were skipped because the checks step failed, so those are still unmeasured. The
             1,000-row case: normal run 615 ms, projection run 1,669 ms, full read-back 777 ms, first page 189 ms against 324 ms re-run.
             Still to do: grant the scroll permissions and `fuse_node_info` in `fgac-role.json`, let probe/minimize run after a failed step, rerun.
+      - [ ] Run 9 and what comes with it (planned 2026-12-11, not started; each needs the owner's word, an estimate card, and a fresh
+            word for the run itself, which spends their money):
+            - [ ] **Role file:** add `indices:data/read/scroll` and `indices:data/read/scroll/clear` (cluster permissions) and the
+                  `fuse_node_info*` index to `docs/deploy/aws/fgac-role.json` (the smoke script builds the role from it), and say so in
+                  `docs/deploy/aws.md`; a test per entry. The engine already survives a refused clear (Q51), so the grant is for tidiness
+                  (no scroll left open until its keep-alive) and to stop the 403 every 30 s on `fuse_node_info`.
+            - [ ] **Workflow:** make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
+                  teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
+            - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
+                  rows, the thread-pool rejections under the bulk load, the probe-index count, the projection index size, and the
+                  minimal permission list. Also check that Q49/Q50 (bulk profile on the REST bridge) now apply on AWS.
+            - [ ] **Fold the measured permission list into `fgac-role.json`** once a minimize run has executed (blocked on run 9).
+            - [ ] **Request-size limit and in-place upgrade:** the ~10 MB request limit of small instance types against the bulk
+                  size, and an in-place upgrade 2.19 to 3.9 with the checks run before and after (about 4 units, own PR).
+            - [ ] **To look at:** the bulk load took 29 s in run 8 against 14 s in run 7 for the same rows (not investigated);
+                  runs 6 to 8 leave logs to delete (`gh api -X DELETE repos/YANG-DB/yang-db/actions/runs/<id>/logs`) and the run
+                  pages to check in a browser.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
             Dragon), 584 / 807 ms (one hop), 347 / 382 ms (first page of 10), a restart healthy after 6 s with the `fuse_system` documents
