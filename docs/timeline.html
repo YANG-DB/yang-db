@@ -451,6 +451,19 @@ var PLANNED = [
    {c:"data", id:"F6–F9", t:"Writing to the graph", d:"Cypher CREATE / MERGE / SET / DELETE, schema rules checked on write, index lifecycle and TTL.",
     l:[["Roadmap", RP]]}
   ]},
+ {v:"0.19.0", title:"Business entities and semantic layer", line:3, closed:true,
+  f:[
+   {c:"data", id:"F51", t:"Logical entities defined by a query", d:"A business entity as a filter over an index, or aggregated from events and materialized with an OpenSearch transform: VIP customers, sessions, services and the calls between them.",
+    l:[["Roadmap", RP]]},
+   {c:"query", id:"F49", t:"Constraints the planner uses", d:"Unique keys, foreign keys and cardinality declared on mappings, so the planner can drop redundant joins.",
+    l:[["Roadmap", RP]]},
+   {c:"query", id:"F45", t:"SPARQL for standard tools", d:"A coverage table, CONSTRUCT and ASK, and an endpoint that follows the W3C SPARQL protocol.",
+    l:[["Roadmap", RP]]},
+   {c:"query", id:"F47", t:"Class hierarchies at query time", d:"Asking for a type also returns its subtypes, from the OWL subclass and subproperty axioms.",
+    l:[["Roadmap", RP]]},
+   {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"R2RML and RML mappings imported; the mapped graph exported as N-Triples or Turtle.",
+    l:[["Roadmap", RP]]}
+  ]},
  {v:"0.18.0", title:"Showcase datasets", line:3, closed:true,
   f:[
    {c:"platform", id:"F35.3b", t:"A cursor continues after a restart", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
@@ -477,6 +490,8 @@ var PLANNED = [
    {c:"query", id:"F27", t:"A subgraph result format", d:"The distinct nodes and edges a query matched: a compact context for an LLM, and ready to draw.",
     l:[["Roadmap", RP]]},
    {c:"tooling", id:"F28", t:"An MCP server for agents", d:"The ontology, Cypher run and explain as tools, so an agent writes queries that match your graph.",
+    l:[["Roadmap", RP]]},
+   {c:"tooling", id:"F46", t:"AI context on the ontology", d:"Descriptions, synonyms, instructions and example questions on entity types, relationships and properties, served to agents through the MCP server.",
     l:[["Roadmap", RP]]},
    {c:"tooling", id:"S7", t:"Documents and entities (OpenAlex)", d:"Papers, authors, institutions and citations, with abstracts embedded: similar papers and the people around them.",
     l:[["Roadmap", RP]]}
