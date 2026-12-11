@@ -837,11 +837,19 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         - personalized PageRank computed only over the subgraph the query reached.
       - **Difference from F11:** F11 computes global scores in a batch job. This scoring runs per query, inside it.
       - **Use:** the ranking step of GraphRAG, together with F16 and F17. *(medium)*
-- [ ] F26 **Traversal budgets**: per-request limits on nodes visited, frontier size, edges followed per node, and time,
+- [x] F26 **Traversal budgets**: per-request limits on nodes visited, frontier size, edges followed per node, and time,
       so that a hop through a node with millions of edges fails fast with a clear error (or returns a truncated,
       flagged result) instead of overloading the cluster.
       - **Defaults:** set in configuration, can be lowered per request.
       - **Relation to F5:** this is the safety net F5's indexes would make rarer. *(small–medium)*
+      - **Done (2026-12-11, for 0.17.0):** caps `fuse.traversal.budget.{maxNodes,maxFrontier,maxEdgesPerNode,timeoutMs,
+        onBreach}` (unset = none; the Docker config sets 5M / 1M / 100k / 600 s / `fail`); a cursor request's `budget`
+        lowers them, never raises them. Counted on the lazy results where a hop reads OpenSearch
+        (`DiscreteVertexController`, `DiscreteElementVertexController`, via `BudgetedSearch`), under a thread-local
+        `BudgetScope` the page driver keeps per cursor: no extra request. `fail` answers 422 on the page route naming
+        the budget and the hop; `truncate` stops the traversal and flags the result `truncated: {budget, limit, hop}`.
+        Docs: [traversal-budgets.md](../tutorial/sample/dragons/traversal-budgets.md), AWS guide "Traversal budgets";
+        e2e `budget_check`. Not covered: the promise controllers, an async projection's background thread.
 - [ ] F27 **A subgraph result format**: return the distinct nodes and edges a query matched (each edge with its ends,
       type, properties and the hop it was reached at) instead of one row per assignment.
       - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an

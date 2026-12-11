@@ -29,7 +29,10 @@ import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.model.budget.TraversalBudget;
 import com.yangdb.fuse.model.results.QueryResultBase;
+import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 
@@ -41,8 +44,10 @@ import java.util.Map;
 public class StandardPageDriver extends PageDriverBase {
     //region Constructors
     @Inject
-    public StandardPageDriver(ResourceStore resourceStore, AppUrlSupplier urlSupplier, GraphWriterStrategy strategy) {
+    public StandardPageDriver(ResourceStore resourceStore, AppUrlSupplier urlSupplier, GraphWriterStrategy strategy,
+                              TraversalBudgetSettings budgets) {
         super(resourceStore, urlSupplier, strategy);
+        this.budgets = budgets;
     }
     //endregion
 
@@ -50,13 +55,37 @@ public class StandardPageDriver extends PageDriverBase {
     @Override
     protected PageResource<QueryResultBase> createResource(QueryResource queryResource, CursorResource cursorResource, String pageId, int pageSize) {
         PageResource<QueryResultBase> pageResource = new PageResource<>(pageId, pageSize);
-        //drain results from storage
-        QueryResultBase results = cursorResource.getCursor().getNextResults(pageSize);
+        //drain results from storage, within the cursor's traversal budget (F26)
+        QueryResultBase results = nextResults(cursorResource, pageSize);
         //populate the page resource
         return pageResource
                 .withResults(results)
                 .withActualSize(results.getSize())
                 .available();
     }
+
+    /**
+     * F26: a cursor whose budget (the engine's caps, lowered by its request) has a limit runs each page under it: one
+     * {@link BudgetScope} per cursor, so counts add up over its pages. A page cut short is flagged {@code truncated}.
+     */
+    QueryResultBase nextResults(CursorResource cursorResource, int pageSize) {
+        BudgetScope scope = cursorResource.getBudgetScope();
+        if (scope == null) {
+            CreateCursorRequest request = cursorResource.getCursorRequest();
+            TraversalBudget budget = budgets.effective(request == null ? null : request.getBudget());
+            if (!budget.isLimited()) {
+                return cursorResource.getCursor().getNextResults(pageSize);
+            }
+            scope = new BudgetScope(budget);
+            cursorResource.setBudgetScope(scope);
+        }
+        QueryResultBase results = scope.run(() -> cursorResource.getCursor().getNextResults(pageSize));
+        if (results != null && scope.getBreach() != null) {
+            results.setTruncated(scope.getBreach());
+        }
+        return results;
+    }
+
+    private final TraversalBudgetSettings budgets;
     //endregion
 }

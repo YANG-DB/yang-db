@@ -52,6 +52,12 @@ public class StandardPageController implements PageController<PageController,Pag
             return Builder.<PageResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
                     .data(driver().create(queryId, cursorId, createPageRequest.getPageSize()))
                     .compose();
+        } catch (com.yangdb.fuse.model.budget.BudgetExceededException e) {
+            //F26: the cursor's traversal budget ran out (onBreach: fail): 422 naming the budget and the hop
+            return Builder.<PageResourceInfo>builder(UNPROCESSABLE_ENTITY, UNPROCESSABLE_ENTITY)
+                    .data(Optional.empty())
+                    .error(e)
+                    .compose();
         } catch (com.yangdb.fuse.dispatcher.resource.CursorInterruptedException e) {
             //F35.3a: a cursor read back after a restart has no iterator: 409 with the reason, not an empty page
             return Builder.<PageResourceInfo>builder(CONFLICT, CONFLICT)
@@ -64,7 +70,7 @@ public class StandardPageController implements PageController<PageController,Pag
     @Override
     public ContentResponse<PageResourceInfo> createAndFetch(String queryId, String cursorId, CreatePageRequest createPageRequest) {
         ContentResponse<PageResourceInfo> pageResourceInfoResponse = this.create(queryId, cursorId, createPageRequest);
-        if (pageResourceInfoResponse.status() == CONFLICT) {
+        if (pageResourceInfoResponse.status() == CONFLICT || pageResourceInfoResponse.status() == UNPROCESSABLE_ENTITY) {
             return pageResourceInfoResponse;
         }
         if (pageResourceInfoResponse.status() == INTERNAL_SERVER_ERROR) {

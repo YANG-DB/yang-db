@@ -28,6 +28,7 @@ import com.typesafe.config.Config;
 import com.yangdb.fuse.client.export.GraphWriterStrategy;
 import com.yangdb.fuse.core.driver.StandardCursorDriver;
 import com.yangdb.fuse.core.driver.StandardPageDriver;
+import com.yangdb.fuse.core.driver.TraversalBudgetSettings;
 import com.yangdb.fuse.core.driver.StandardQueryDriver;
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
@@ -234,6 +235,7 @@ public class ExecutorModule extends ModuleBase {
     /** F10a: bulk size, retries and the load profile (load.* keys); recovers indices an interrupted load left in the profile */
     protected void bindLoadSettings(Config conf, Binder binder) {
         binder.bind(LoadSettings.class).toInstance(LoadSettings.fromConfig(conf));
+        binder.bind(TraversalBudgetSettings.class).toInstance(TraversalBudgetSettings.fromConfig(conf));
         binder.bind(LoadProfileRecovery.class).asEagerSingleton();
     }
 

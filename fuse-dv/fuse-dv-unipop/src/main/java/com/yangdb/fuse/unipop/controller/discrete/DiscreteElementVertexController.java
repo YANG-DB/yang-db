@@ -20,7 +20,9 @@ package com.yangdb.fuse.unipop.controller.discrete;
  * #L%
  */
 
+import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.controller.common.ProfiledSearch;
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
@@ -60,6 +62,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.apache.tinkerpop.gremlin.structure.T;
 import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider;
 
@@ -94,10 +97,14 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
     public <E extends Element> Iterator<E> search(SearchQuery<E> searchQuery) {
         // F3: a profiled call counts this search under its plan step
         ProfileScope scope = ProfileScope.current();
+        // F26: a cursor with a traversal budget counts the nodes this step reads
+        BudgetScope budget = BudgetScope.current();
+        Supplier<Iterator<E>> search = budget == null ? () -> searchElements(searchQuery)
+                : () -> BudgetedSearch.nodes(budget, searchQuery.getStepDescriptor(), () -> searchElements(searchQuery));
         if (scope != null) {
-            return ProfiledSearch.search(scope, searchQuery.getStepDescriptor(), () -> searchElements(searchQuery));
+            return ProfiledSearch.search(scope, searchQuery.getStepDescriptor(), search);
         }
-        return searchElements(searchQuery);
+        return search.get();
     }
 
     private <E extends Element> Iterator<E> searchElements(SearchQuery<E> searchQuery) {

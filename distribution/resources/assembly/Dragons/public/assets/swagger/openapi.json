@@ -4378,8 +4378,46 @@
             ],
             "default": "all"
           },
+          "budget": {
+            "$ref": "#/components/schemas/TraversalBudget"
+          },
           "createPageRequest": {
             "$ref": "#/components/schemas/CreatePageRequest"
+          }
+        }
+      },
+      "TraversalBudget": {
+        "type": "object",
+        "description": "F26: limits on this cursor's traversal. Each lowers the engine's cap (fuse.traversal.budget.*), never raises it; left out = the cap",
+        "properties": {
+          "maxNodes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Nodes reached over the cursor: starting nodes plus the far end of each relationship followed"
+          },
+          "maxFrontier": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Nodes one hop expands, over the cursor"
+          },
+          "maxEdgesPerNode": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Relationships one hop follows from a single node"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Time one page call may spend in the traversal"
+          },
+          "onBreach": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "truncate"
+            ],
+            "default": "fail",
+            "description": "fail: refuse the call (422 on the page route) naming the budget and the hop; truncate: return what was found, flagged truncated"
           }
         }
       },

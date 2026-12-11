@@ -251,6 +251,60 @@ def projection_async_check(fuse, timeout=120):
         return 1
 
 
+def budget_check(fuse):
+    """F26 traversal budgets (traversal-budgets.md): a cursor request's `budget` lowers the engine's caps. Over budget
+    with `onBreach: fail` the call is refused naming the budget and the hop; with `truncate` the page holds what was
+    found and says `truncated`. Returns the number of failing checks."""
+    own = {"ont": "Dragons", "name": "owners", "elements": [
+        {"eNum": 0, "type": "Start", "next": 1},
+        {"eNum": 1, "type": "ETyped", "eTag": "A", "eType": "Person", "next": 2},
+        {"eNum": 2, "type": "Rel", "rType": "Own", "dir": "R", "next": 3},
+        {"eNum": 3, "type": "ETyped", "eTag": "B", "eType": "Dragon"}]}
+
+    def post(name, budget):
+        cursor = {"cursorType": "paths", "createPageRequest": {"pageSize": 100000}}
+        if budget:
+            cursor["budget"] = budget
+        body = {"id": f"budget-{name}", "name": name, "ontology": "Dragons", "query": own, "createCursorRequest": cursor}
+        try:
+            return json.dumps(http("POST", f"{fuse}/query", body))
+        except urllib.error.HTTPError as e:
+            return e.read().decode(errors="replace")
+
+    def found(text, key):
+        hits = []
+        def walk(o):
+            if isinstance(o, dict):
+                if key in o: hits.append(o[key])
+                for v in o.values(): walk(v)
+            elif isinstance(o, list):
+                for v in o: walk(v)
+        try:
+            walk(json.loads(text))
+        except ValueError:
+            pass
+        return hits
+
+    checks = []
+    try:
+        full = post("full", None)
+        rows = len(found(full, "rType"))
+        checks.append(("no budget: every row, not truncated", rows > 3 and not found(full, "truncated"), f"{rows} rels"))
+        failed = post("fail", {"maxNodes": 3})
+        checks.append(("maxNodes=3, onBreach fail: refused naming budget and hop",
+                       "maxNodes=3 at hop" in failed, failed[:200]))
+        cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
+        flag = found(cut, "truncated")
+        checks.append(("maxNodes=3, onBreach truncate: fewer rows, flagged truncated",
+                       bool(flag) and flag[0].get("budget") == "maxNodes" and len(found(cut, "rType")) < rows,
+                       f"{flag[:1]} {len(found(cut, 'rType'))} rels"))
+    except Exception as e:  # noqa: BLE001
+        checks.append(("budget", False, f"{type(e).__name__}: {str(e)[:300]}"))
+    for name, ok, got in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} budget  {name}  ({got})")
+    return sum(not ok for _, ok, _ in checks)
+
+
 def projection_other_ontology_check(fuse, os_url):
     """F22.3: saved results of an ontology other than Dragons go to its own index, mapped from it, so the aggregate
     call works for them: FlightEvents (event index, derived Airport and Carrier). Expected numbers come from the same
@@ -2094,6 +2148,7 @@ def main(argv=None):
         failed += bool(bad)
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
     failed += projection_check(a.fuse, a.opensearch)
+    failed += budget_check(a.fuse)
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
