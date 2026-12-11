@@ -19,7 +19,9 @@ package com.yangdb.fuse.unipop.controller.discrete;
  * limitations under the License.
  * #L%
  */
+import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.controller.common.ProfiledSearch;
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
@@ -63,6 +65,7 @@ import org.unipop.query.search.SearchVertexQuery;
 import org.unipop.structure.UniGraph;
 
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -93,10 +96,14 @@ public class DiscreteVertexController extends VertexControllerBase {
     protected Iterator<Edge> search(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels) {
         // F3: a profiled call counts this search under its plan step
         ProfileScope scope = ProfileScope.current();
+        // F26: a cursor with a traversal budget counts this hop's frontier and the relationships it reads
+        BudgetScope budget = BudgetScope.current();
+        Supplier<Iterator<Edge>> search = budget == null ? () -> searchEdges(searchVertexQuery, edgeLabels)
+                : () -> BudgetedSearch.edges(budget, searchVertexQuery, () -> searchEdges(searchVertexQuery, edgeLabels));
         if (scope != null) {
-            return ProfiledSearch.search(scope, searchVertexQuery.getStepDescriptor(), () -> searchEdges(searchVertexQuery, edgeLabels));
+            return ProfiledSearch.search(scope, searchVertexQuery.getStepDescriptor(), search);
         }
-        return searchEdges(searchVertexQuery, edgeLabels);
+        return search.get();
     }
 
     private Iterator<Edge> searchEdges(SearchVertexQuery searchVertexQuery, Iterable<String> edgeLabels) {

@@ -25,6 +25,7 @@ package com.yangdb.fuse.dispatcher.resource;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.provision.CursorRuntimeProvision;
 import com.yangdb.fuse.dispatcher.profile.QueryProfileInfo;
+import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 
 import java.util.Date;
@@ -126,6 +127,15 @@ public class CursorResource implements CursorRuntimeProvision {
     }
 
     /** one of {@link #OPEN}, {@link #DONE}, {@link #INTERRUPTED}, {@link #RUNNING_ELSEWHERE} */
+    /** F26: the cursor's traversal budget while it runs (counts over its pages), or null before its first page */
+    public BudgetScope getBudgetScope() {
+        return budgetScope;
+    }
+
+    public void setBudgetScope(BudgetScope budgetScope) {
+        this.budgetScope = budgetScope;
+    }
+
     public String getState() {
         return state;
     }
@@ -160,6 +170,7 @@ public class CursorResource implements CursorRuntimeProvision {
     private Date timeCreated;
     private volatile String state = OPEN;
     private boolean restored;
+    private BudgetScope budgetScope;
 
     private Map<String, PageResource> pageResources;
     private Map<String, PageState> pageStatus;

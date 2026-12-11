@@ -126,6 +126,9 @@ public class ConversionUtil {
                         return Text.fuzzy((V) constraint.getExpr());
                     case fuzzyNe:
                         return Text.unfuzzy((V) constraint.getExpr());
+                    case knn:
+                        // F16: {vector, k}, run as an OpenSearch k-NN query
+                        return Text.knn((V) constraint.getExpr());
                     default:
                         throw new RuntimeException(constraint.getOp() + " not supported constraint");
                 }

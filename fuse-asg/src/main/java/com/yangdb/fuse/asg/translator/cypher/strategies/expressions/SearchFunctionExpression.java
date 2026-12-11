@@ -104,7 +104,8 @@ public class SearchFunctionExpression extends BaseExpressionStrategy {
             return false;
         }
         List<String> parts = seqAsJavaListConverter(((FunctionInvocation) e).namespace().parts()).asJava();
-        return parts.size() == 1 && parts.get(0).equalsIgnoreCase(NAMESPACE);
+        // search.knn is KnnFunctionExpression's (F16)
+        return parts.size() == 1 && parts.get(0).equalsIgnoreCase(NAMESPACE) && !KnnFunctionExpression.isKnn(expression);
     }
 
     static String names() {

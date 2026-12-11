@@ -216,6 +216,17 @@ public class CreateJsonQueryRequest implements CreateQueryRequestMetadata<String
         this.ttl = ttl;
     }
 
+    /** the named parameters of a Cypher query, {@code $v} -> {@code "parameters": {"v": [...]}} (ROADMAP F16) */
+    @JsonProperty("parameters")
+    public java.util.Map<String, Object> getParameters() {
+        return parameters;
+    }
+
+    @JsonProperty("parameters")
+    public void setParameters(java.util.Map<String, Object> parameters) {
+        this.parameters = parameters;
+    }
+
     //endregion
 
 
@@ -242,6 +253,7 @@ public class CreateJsonQueryRequest implements CreateQueryRequestMetadata<String
     private long ttl;
     private boolean searchPlan = true;
     private PlanTraceOptions planTraceOptions;
+    private java.util.Map<String, Object> parameters;
 
     private CreateCursorRequest createCursorRequest;
     //endregion

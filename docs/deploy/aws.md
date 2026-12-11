@@ -42,7 +42,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Aggregate over saved results | Yes, from **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
 | Load a large CSV through the engine | Yes, from **0.15.0**: each posted file is sent in chunks (10,000 rows / 5 MB by default), rejected chunks are retried, and the loaded indices are refreshed once at the end. Needs write on the indices it loads and the settings calls listed in step 1 |
 | Smaller indices (ZSTD codec), shards and replicas from config | Yes, from **0.16.0**, for **new** indices only: see "Index settings" below. Whether your domain's OpenSearch version allows the ZSTD codecs is **unchecked** |
-| Guards against a runaway query | None yet (F26) |
+| Guards against a runaway query | Yes, from **0.17.0** (F26): traversal budgets cap the nodes, frontier, relationships per node and time of one cursor; see [Traversal budgets](#traversal-budgets) |
 | One large query spread over several machines | Not yet; a query runs inside one task (F31) |
 | Tested against a real Amazon OpenSearch Service domain | **Partly (2026-12-10).** One run of the smoke test on OpenSearch 2.19, a single-node domain with fine-grained access control, passed: the engine signed its own calls (SigV4) as an IAM role mapped to the `fgac-role.json` role, loaded the Dragons data, answered counts and one-hop queries, saved and deleted results, and its log showed no `403`. A second run the same day added production rows, all measured (one-node `t3.small.search`, through the engine with SigV4): 50 of 50 concurrent one-hop queries right with 10 workers (6.2 queries per second), a restart of the engine healthy again after 6 s with the `fuse_system` documents and counts unchanged, credentials renewed without a restart (17 of 17 queries answered across the first credentials' expiry; renewal went through `credential_process`, not the ECS task-role provider), and latency p50 / p95 of 616 / 1,214 ms for a count, 533 / 981 ms for a one-hop query and 328 / 414 ms for a first page of 10. A third run on OpenSearch 3.9 (the latest the service offers, per the owner) passed the same checks and loaded 100,000 generated rows in one request (4.7 MB, none failed, 14 s) with latencies like 2.19's (604 / 790 ms for a count). **Not yet checked:** write-queue rejections under the load (that read failed on a flaw in the check, fixed since; the 429 advice is derived), the ECS / ALB / NAT stack and the sidecar, IAM-only and basic-auth domains, and a minimal permission list (the existing role is enough; nothing was removed to find the minimum) |
 
@@ -349,6 +349,11 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   `fuse.auth.openPaths = [ "/fuse/health", "/fuse/metrics" ]` if the scraper can send no credentials (whether the
   CloudWatch agent's Prometheus scrape can is not verified). With authentication off, keep it off the public listener
   (a rule on the load balancer that only forwards `/fuse/query*`).
+- **MCP server for agents** (0.17, [guide](../info/mcp.md)). `fuse-mcp` runs next to the agent (a laptop, Claude Desktop)
+  and calls the engine's REST API only; it never talks to the domain. Point `YANGDB_URL` at the engine's load balancer
+  over HTTPS and give it a `read` API key (`YANGDB_API_KEY`; with authentication on it needs that role for
+  `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan). Its
+  Cypher guard refuses writes before they are sent, and the key's `read` role refuses them again at the engine.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
   starting points that fit every row of the table, **not measured limits for each instance type**. The table
@@ -388,6 +393,19 @@ and `default` (2 shards, 0 replicas), read the codec back and force-merged each:
 every version has) and report it. A snapshot restored into a cluster that lacks the codec fails, so keep the target on
 the same or a newer version. The ZSTD codecs are not allowed on k-NN indices; the engine sets none on them.
 
+**Vector properties (k-NN, F16, 0.17).** `knn(d.embedding, $v, 10)` in Cypher runs the k-NN plugin's `knn` query, so
+the field must be mapped as `knn_vector`. An ontology property of type `knn_vector(384)` makes the engine generate
+`{"type": "knn_vector", "dimension": 384, "method": {"name": "hnsw", "space_type": "cosinesimil", "engine": "lucene"}}`
+and `index.knn: true` on that entity's index, with no codec (the zstd codecs are not allowed on k-NN indices);
+`knn_vector(384, l2, faiss)` picks another space type and engine. Amazon OpenSearch Service ships the k-NN plugin on
+every OpenSearch version (nothing to install); the `lucene` engine needs 2.x or later, `faiss` and `nmslib` are
+available too (nmslib is deprecated upstream in 2.19+, and `faiss` on UltraWarm or cold storage is not searchable).
+For an index you map yourself (an existing index under an `Event` mapping), declare the property with the same type
+in the ontology and keep `dimension` equal to your embedding model's. The engine searches the vectors over REST only;
+a knn query is a plain search, so the **read** permission of Step 1 covers it. k-NN graphs live off-heap on
+the data nodes: size their memory per AWS's k-NN guidance (roughly 1.1 x (4 x dimension + 8 x M) bytes per vector
+for HNSW, M = 16 by default). Not yet checked on a real domain.
+
 **Shards and replicas by size.** These are starting points taken from general OpenSearch sizing practice (about 10 to
 30 GiB of primary data per shard for search workloads), not measured on YANG-DB data; check them against AWS's
 sizing guidance for your domain.
@@ -400,6 +418,26 @@ sizing guidance for your domain.
 
 Relations are stored twice (one document per end), so count the relation indices at twice the CSV size. Measured
 store sizes with and without the codec are in the pull request that added the setting (`bench.py --codec-compare`).
+
+## Traversal budgets
+
+From 0.17.0 (F26) the engine caps what one cursor's traversal may read, so that a hop through a node with millions of
+relationships fails fast (or returns a truncated, flagged result) instead of loading the domain. The keys go in the
+engine's `application.conf`; a cursor request's `budget` can lower them, never raise them. Details:
+[traversal-budgets.md](../tutorial/sample/dragons/traversal-budgets.md).
+
+| Key | Engine default | Quickstart config | Recommended on a managed domain |
+|---|---|---|---|
+| `fuse.traversal.budget.maxNodes` | none | 5,000,000 | 1,000,000 on `t3`/`m6g.large`; 5,000,000 on `r6g.xlarge` and larger |
+| `fuse.traversal.budget.maxFrontier` | none | 1,000,000 | 100,000 to 1,000,000, the same ratio |
+| `fuse.traversal.budget.maxEdgesPerNode` | none | 100,000 | 10,000 for interactive and agent (MCP, F28) traffic; 100,000 for batch |
+| `fuse.traversal.budget.timeoutMs` | none | 600,000 | 30,000 for interactive and agent traffic, under the load balancer's idle timeout (60 s by default); longer only for batch tasks |
+| `fuse.traversal.budget.onBreach` | `fail` | `fail` | `fail`; clients that prefer a partial answer ask for `truncate` per request |
+
+These recommendations are starting points derived from the domain sizes above (a hop reads its frontier's
+relationships in scroll pages of `opensearch.scroll_size`), not measured on a domain; check the domain's
+`SearchLatency` and `ThreadpoolSearchRejected` metrics and lower the caps if a single query moves them. A breach is
+answered with HTTP 422 on the page route and does no harm to the domain: the hop stops reading at the cap.
 
 ## Keeping this guide current
 

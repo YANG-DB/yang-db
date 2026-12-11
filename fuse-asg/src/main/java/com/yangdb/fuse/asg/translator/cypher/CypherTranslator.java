@@ -49,7 +49,8 @@ public class CypherTranslator implements AsgTranslator<QueryInfo<String>, AsgQue
 
         //translate cypher asci into cypher AST
         final Statement statement = parse(source.getQuery());
-        final CypherStrategyContext context = new CypherStrategyContext(statement, query.getStart());
+        final CypherStrategyContext context = new CypherStrategyContext(statement, query.getStart())
+                .parameters(source.getParameters());
 
 
         //apply strategies

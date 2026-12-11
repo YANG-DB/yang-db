@@ -1427,6 +1427,7 @@
                 <module>fuse-dv</module>
                 <module>fuse-service</module>
                 <module>fuse-geojson</module>
+                <module>fuse-mcp</module>
                 <module>extensions</module>
             </modules>
         </profile>

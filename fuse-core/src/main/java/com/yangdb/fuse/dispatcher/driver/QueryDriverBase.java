@@ -471,7 +471,8 @@ public abstract class QueryDriverBase implements QueryDriver {
      */
     protected Optional<QueryResourceInfo> create(CreateJsonQueryRequest request, QueryMetadata metadata) {
         try {
-            QueryInfo<String> queryInfo = new QueryInfo<>(request.getQuery(), request.getName(), request.getType(), request.getOntology());
+            QueryInfo<String> queryInfo = new QueryInfo<>(request.getQuery(), request.getName(), request.getType(), request.getOntology())
+                    .parameters(request.getParameters());
             AsgQuery asgQuery = transform(queryInfo);
             // F2.1: a shortestPath query runs as its first rung (fixed length k) that returns a row, capped at one row
             final boolean shortestPath = asgQuery.getShortestPath() != null;

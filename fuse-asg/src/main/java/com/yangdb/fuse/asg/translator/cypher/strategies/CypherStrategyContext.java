@@ -67,7 +67,18 @@ public class CypherStrategyContext {
         return this;
     }
 
+    /** the query's named parameters, for {@code $name} in a condition (ROADMAP F16): never null */
+    public java.util.Map<String, Object> getParameters() {
+        return parameters;
+    }
+
+    public CypherStrategyContext parameters(java.util.Map<String, Object> parameters) {
+        this.parameters = parameters == null ? java.util.Collections.emptyMap() : parameters;
+        return this;
+    }
+
     //region Fields
+    private java.util.Map<String, Object> parameters = java.util.Collections.emptyMap();
     private boolean shortestPath;
     private Statement statement;
     private Optional<com.bpodgursky.jbool_expressions.Expression> where ;

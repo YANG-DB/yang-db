@@ -282,6 +282,57 @@ def subgraph_check(fuse):
         checks = [("subgraph", False, f"{type(e).__name__}: {str(e)[:300]}")]
     for name, ok, got in checks:
         print(f"  {'PASS' if ok else 'FAIL':5} subgraph  {name}  ({str(got)[:160]})")
+def budget_check(fuse):
+    """F26 traversal budgets (traversal-budgets.md): a cursor request's `budget` lowers the engine's caps. Over budget
+    with `onBreach: fail` the call is refused naming the budget and the hop; with `truncate` the page holds what was
+    found and says `truncated`. Returns the number of failing checks."""
+    own = {"ont": "Dragons", "name": "owners", "elements": [
+        {"eNum": 0, "type": "Start", "next": 1},
+        {"eNum": 1, "type": "ETyped", "eTag": "A", "eType": "Person", "next": 2},
+        {"eNum": 2, "type": "Rel", "rType": "Own", "dir": "R", "next": 3},
+        {"eNum": 3, "type": "ETyped", "eTag": "B", "eType": "Dragon"}]}
+
+    def post(name, budget):
+        cursor = {"cursorType": "paths", "createPageRequest": {"pageSize": 100000}}
+        if budget:
+            cursor["budget"] = budget
+        body = {"id": f"budget-{name}", "name": name, "ontology": "Dragons", "query": own, "createCursorRequest": cursor}
+        try:
+            return json.dumps(http("POST", f"{fuse}/query", body))
+        except urllib.error.HTTPError as e:
+            return e.read().decode(errors="replace")
+
+    def found(text, key):
+        hits = []
+        def walk(o):
+            if isinstance(o, dict):
+                if key in o: hits.append(o[key])
+                for v in o.values(): walk(v)
+            elif isinstance(o, list):
+                for v in o: walk(v)
+        try:
+            walk(json.loads(text))
+        except ValueError:
+            pass
+        return hits
+
+    checks = []
+    try:
+        full = post("full", None)
+        rows = len(found(full, "rType"))
+        checks.append(("no budget: every row, not truncated", rows > 3 and not found(full, "truncated"), f"{rows} rels"))
+        failed = post("fail", {"maxNodes": 3})
+        checks.append(("maxNodes=3, onBreach fail: refused naming budget and hop",
+                       "maxNodes=3 at hop" in failed, failed[:200]))
+        cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
+        flag = found(cut, "truncated")
+        checks.append(("maxNodes=3, onBreach truncate: fewer rows, flagged truncated",
+                       bool(flag) and flag[0].get("budget") == "maxNodes" and len(found(cut, "rType")) < rows,
+                       f"{flag[:1]} {len(found(cut, 'rType'))} rels"))
+    except Exception as e:  # noqa: BLE001
+        checks.append(("budget", False, f"{type(e).__name__}: {str(e)[:300]}"))
+    for name, ok, got in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} budget  {name}  ({got})")
     return sum(not ok for _, ok, _ in checks)
 
 
@@ -1749,6 +1800,115 @@ def text_filter_check(fuse, os_url):
     return failed
 
 
+def knn_check(fuse, os_url):
+    """ROADMAP F16: knn(p.embedding, v, k) in a Cypher pattern finds the starting nodes by OpenSearch k-NN and expands
+    from them. A small index of papers (2 shards, so 'k per shard' would show) with 4-dimension vectors; every expected
+    answer is OpenSearch's own knn search (size k). Returns the number of failed checks."""
+    import math
+    print("\nVector similarity in patterns: knn (F16)")
+    index, dim = "knn_papers", 4
+    topics = ["graphs", "vectors", "search"]
+    docs = [{"paperId": f"p{i}", "title": f"paper {i}", "topic": topics[i % 3],
+             "embedding": [round(math.cos(i), 4), round(math.sin(i), 4), round((i % 4) / 4, 4), 1.0]} for i in range(24)]
+    v = [1.0, 0.1, 0.3, 1.0]
+    ontology = {"ont": "KnnPapers",
+                "entityTypes": [{"eType": "Paper", "name": "Paper", "metadata": ["id", "type"],
+                                 "properties": ["paperId", "title", "topic", "embedding"]},
+                                {"eType": "Topic", "name": "Topic", "metadata": ["id", "type"], "properties": []}],
+                "relationshipTypes": [{"rType": "About", "name": "About", "directional": True,
+                                       "ePairs": [{"eTypeA": "Paper", "eTypeB": "Topic"}],
+                                       "metadata": ["id", "type"], "properties": []}],
+                "properties": [{"pType": n, "name": n, "type": t} for n, t in
+                               [("paperId", "string"), ("title", "string"), ("topic", "string"),
+                                ("embedding", f"knn_vector({dim})"), ("id", "string"), ("type", "string")]]}
+    provider = {"ontology": "KnnPapers",
+                "entities": [{"type": "Paper", "partition": "static", "mapping": "Event", "idField": "paperId",
+                              "props": {"values": [index]}},
+                             {"type": "Topic", "partition": "static", "mapping": "Derived", "props": {"values": []}}],
+                "relations": [{"type": "About", "partition": "static", "mapping": "Field", "targetIdField": "topic",
+                               "props": {"values": [index]}}]}
+    failed = 0
+    try:
+        try:
+            http("DELETE", f"{os_url}/{index}")
+        except urllib.error.HTTPError:
+            pass
+        http("PUT", f"{os_url}/{index}", {
+            "settings": {"index.knn": True, "number_of_shards": 2, "number_of_replicas": 0},
+            "mappings": {"dynamic": False, "properties": {
+                "paperId": {"type": "keyword"}, "title": {"type": "keyword"}, "topic": {"type": "keyword"},
+                "embedding": {"type": "knn_vector", "dimension": dim,
+                              "method": {"name": "hnsw", "space_type": "cosinesimil", "engine": "lucene"}}}}})
+        bulk = "".join(json.dumps({"index": {"_index": index, "_id": d["paperId"]}}) + "\n" + json.dumps(d) + "\n" for d in docs)
+        r = http("POST", f"{os_url}/_bulk?refresh=true", bulk.encode())
+        failed += bool(r.get("errors"))
+        http("POST", f"{fuse}/catalog/ontology", ontology)
+        http("POST", f"{fuse}/catalog/indexProvider", provider)
+        http("GET", f"{fuse}/load/ontology/KnnPapers/init")
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  setup: {type(e).__name__}: {str(e)[:300]}")
+        return failed + 1
+
+    def nearest(k, flt=None):
+        knn = {"vector": v, "k": k}
+        if flt: knn["filter"] = flt
+        hits = http("POST", f"{os_url}/{index}/_search", {"size": k, "query": {"knn": {"embedding": knn}}})["hits"]["hits"]
+        return [h["_source"]["paperId"] for h in hits]
+
+    def paper_ids(r):
+        out = []
+        def walk(o):
+            if isinstance(o, dict):
+                if o.get("eType") == "Paper":
+                    out.append(o.get("eID") or o.get("id"))
+                for x in o.values(): walk(x)
+            elif isinstance(o, list):
+                for x in o: walk(x)
+        walk(r.get("raw"))
+        return out
+
+    def post(query, parameters):
+        body = {"id": "knn-check", "name": "knn", "query": query, "ontology": "KnnPapers", "parameters": parameters,
+                "createCursorRequest": {"cursorType": "forwardPaths", "createPageRequest": {"pageSize": 1000}}}
+        try:
+            d = http("POST", f"{fuse}/query/cypher", body)
+        except urllib.error.HTTPError as e:
+            return {"error": f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}"}
+        return {"raw": d}
+
+    top3, top2 = nearest(3), nearest(2)
+    graphs3 = nearest(3, {"term": {"topic": "graphs"}})
+    vl = "[" + ", ".join(str(x) for x in v) + "]"
+    topics_of = lambda ids: sorted({docs[int(i[1:])]["topic"] for i in ids})
+    checks = [
+        ("the 3 nearest papers (a list literal)",
+         lambda: run(fuse, f"MATCH (p:Paper) WHERE knn(p.embedding, {vl}, 3) RETURN p", ontology="KnnPapers"),
+         lambda r: sorted(set(paper_ids(r))), sorted(top3)),
+        ("the 3 nearest, then their topics (expansion)",
+         lambda: run(fuse, f"MATCH (p:Paper)-[a:About]->(t:Topic) WHERE knn(p.embedding, {vl}, 3) RETURN *", ontology="KnnPapers"),
+         lambda r: (sorted(set(paper_ids(r))), r["ents"].get("Topic", 0)), (sorted(top3), len(topics_of(top3)))),
+        ("the same with $v sent as a parameter (POST /query/cypher)",
+         lambda: post("MATCH (p:Paper)-[a:About]->(t:Topic) WHERE knn(p.embedding, $v, 3) RETURN *", {"v": v}),
+         lambda r: sorted(set(paper_ids(r))), sorted(top3)),
+        ("the 3 nearest among the 'graphs' papers (knn's filter)",
+         lambda: run(fuse, f"MATCH (p:Paper) WHERE knn(p.embedding, {vl}, 3) AND p.topic = 'graphs' RETURN p", ontology="KnnPapers"),
+         lambda r: sorted(set(paper_ids(r))), sorted(graphs3)),
+        ("ORDER BY search.score(p) DESC LIMIT 2: the 2 nearest, nearest first",
+         lambda: run(fuse, f"MATCH (p:Paper) WHERE knn(p.embedding, {vl}, 3) RETURN p ORDER BY search.score(p) DESC LIMIT 2", ontology="KnnPapers"),
+         lambda r: list(dict.fromkeys(paper_ids(r))), top2),
+        ("NOT knn is refused",
+         lambda: run(fuse, f"MATCH (p:Paper) WHERE NOT knn(p.embedding, {vl}, 3) RETURN p", ontology="KnnPapers"),
+         lambda r: "HTTP 400" in (r.get("error") or ""), True),
+    ]
+    for title, query, measure, want in checks:
+        r = query()
+        got = measure(r) if ("error" not in r or want is True) else r["error"]
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}\n        got: {got}  expected: {want}")
+    return failed
+
+
 def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology="Dragons"):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
@@ -2129,11 +2289,13 @@ def main(argv=None):
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
     failed += projection_check(a.fuse, a.opensearch)
     failed += subgraph_check(a.fuse)
+    failed += budget_check(a.fuse)
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
     failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
+    failed += knn_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)
     failed += mapping_golden_check(a.fuse, a.opensearch)
     failed += redundant_fields_check(a.opensearch)

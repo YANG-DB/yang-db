@@ -44,8 +44,10 @@ package com.yangdb.fuse.model.results;
  */
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "resultType")
 @JsonSubTypes({
@@ -57,6 +59,7 @@ public abstract class QueryResultBase {
     private String queryId;
     private String cursorId;
     private long timestamp;
+    private BudgetBreach truncated;
     @JsonIgnore
     public abstract int getSize();
 
@@ -74,6 +77,16 @@ public abstract class QueryResultBase {
 
     public String getQueryId() {
         return queryId;
+    }
+
+    /** F26: the traversal budget that cut this result short ({@code onBreach: truncate}); absent when complete */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public BudgetBreach getTruncated() {
+        return truncated;
+    }
+
+    public void setTruncated(BudgetBreach truncated) {
+        this.truncated = truncated;
     }
 
     public String getCursorId() {
