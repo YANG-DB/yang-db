@@ -1308,6 +1308,29 @@ Listed in the order recommended.
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
+- [ ] F52 **A graph step for agent retrieval** *(idea, 2026-12-11; after 0.17.0; needs a go-ahead and an estimate)*: add a graph
+      rung to AWS's [agent-retrieval sample](https://github.com/aws-samples/sample-agent-retrieval-with-opensearch) (a retail
+      assistant over OpenSearch Serverless: keyword, vector, hybrid, rerank, agent, memory, MCP) and measure what it adds.
+      - **Where it could help:** that sample's agent has one tool, a hybrid product search, so it answers "find a product".
+        It cannot answer questions that follow relationships: "accessories that go with what Bob bought", "other products
+        from the brands of the three best matches", "what this shopper's past orders have in common". YANG-DB's `knn`
+        (F16) finds the starting products by similarity and the pattern expands from them; the subgraph result (F27) is the
+        compact context for the agent; the MCP server (F28) with the ontology's AI context (F46) lets the agent write a
+        correct pattern instead of query DSL; budgets (F26) keep an agent's query from running away. The shopper's memory
+        could also be a graph (shopper, bought, product) that the same patterns read.
+      - **Where it would not help, said plainly:** the sample's headline score (NDCG@5 on 8,939 ESCI queries) judges one
+        product list per query. Few of those queries follow a relationship, and the ESCI data has no co-purchase or
+        compatibility links, so the score would likely not move, and a graph step must not be sold on it. It needs its own
+        question set that does follow relationships, and a catalog with real links (product to brand, category, bundle or
+        "bought together"), built or found first.
+      - **Unknowns to settle before any promise:** (1) does the engine's REST bridge and SigV4 signing work against
+        OpenSearch **Serverless** (service `aoss`)? Only a managed *domain* has been tested (the AWS smoke test); Serverless
+        restricts some index and settings calls the bridge uses (Q49/Q50). (2) Is a second tool worth its tokens and latency
+        for the agent: measure answer quality and cost with and without it. Neither is measured.
+      - **Plan (small, in order):** (a) a spike: run the engine against a Serverless collection and write down what fails
+        *(1 unit)*; (b) a relationship-rich retail sample and a 30 to 50 question set where the plain search is expected to
+        fall short, with the answers checked by hand *(2 units)*; (c) the MCP tool added to that sample's agent, compared
+        with and without, reported with intervals and what it cost *(2 units)*. Stop after (a) or (b) if the answer is no.
 - [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
