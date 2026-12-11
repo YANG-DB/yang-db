@@ -70,6 +70,7 @@ public class EntityType implements BaseElement {
     private List<String> metadata = new ArrayList<>();
     private List<String> display = new ArrayList<>();
     private List<String> parentType = new ArrayList<>();
+    private AiContext aiContext;
 
     public EntityType() {
     }
@@ -89,6 +90,14 @@ public class EntityType implements BaseElement {
 
     public EntityType(String type, String name, List<String> properties) {
         this(type, name, properties, Collections.emptyList());
+    }
+
+    public AiContext getAiContext() {
+        return aiContext;
+    }
+
+    public void setAiContext(AiContext aiContext) {
+        this.aiContext = aiContext;
     }
 
     public List<String> getMetadata() {
@@ -142,6 +151,7 @@ public class EntityType implements BaseElement {
         entityType.idField = new ArrayList<>(this.idField);
         entityType.display = new ArrayList<>(this.display);
         entityType.parentType = new ArrayList<>(this.parentType);
+        entityType.aiContext = AiContext.copy(this.aiContext);
         return entityType;
     }
 
