@@ -1,9 +1,5 @@
 {
-<<<<<<< HEAD
- "generated_at": "2026-12-11T16:05:01Z",
-=======
- "generated_at": "2026-12-11T18:34:40Z",
->>>>>>> origin/main
+ "generated_at": "2026-12-11T18:46:21Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -27,7 +23,14 @@
     "model": "opus",
     "model_why": "default",
     "estimate": null,
-    "actual": null
+    "actual": {
+     "cost": 5.5,
+     "by_model": {
+      "claude-opus-5-5": 4.53,
+      "claude-sonnet-5-5": 0.98
+     },
+     "active_min": 5
+    }
    },
    {
     "id": "F10",
@@ -395,13 +398,8 @@
     }
    }
   ],
-<<<<<<< HEAD
-  "done": 1,
+  "done": 3,
   "total": 9
-=======
-  "done": 2,
-  "total": 8
->>>>>>> origin/main
  },
  "releases": [
   {
@@ -3339,66 +3337,6 @@
  "agents": {
   "traces": [
    {
-<<<<<<< HEAD
-    "agent": "G4-s7",
-    "task": "S7 OpenAlex GraphRAG dataset",
-    "model": "sonnet",
-    "status": "working",
-    "blocker": "",
-    "step": "dataset+tests done; docs/roadmap next",
-    "next": "",
-    "branch": "feat/s7-openalex-dataset",
-    "pr": "",
-    "est_cost_usd": 12.0,
-    "cost_so_far_usd": 10.62,
-    "started_at": "2026-12-11T16:00:43Z",
-    "reported_at": "2026-12-11T16:04:19Z",
-    "view": "working",
-    "note": "",
-    "age_min": 0.8,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:04:19Z"
-   },
-   {
-    "agent": "G3-f46-f28",
-    "task": "F46 ontology AI context, F28 MCP server",
-    "model": "sonnet",
-    "status": "working",
-    "blocker": "",
-    "step": "F46 model done, running REST test",
-    "next": "",
-    "branch": "worktree-agent-a06aef8e9d0f2815d",
-    "pr": "",
-    "est_cost_usd": "",
-    "cost_so_far_usd": 9.68,
-    "started_at": "2026-12-11T16:00:43Z",
-    "reported_at": "2026-12-11T16:03:24Z",
-    "view": "working",
-    "note": "",
-    "age_min": 1.7,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:03:24Z"
-   },
-   {
-    "agent": "G2-f26-f27",
-    "task": "F26 traversal budgets, F27 subgraph cursor",
-    "model": "opus",
-    "status": "working",
-    "blocker": "",
-    "step": "estimate + design F26",
-    "next": "F26 failing tests",
-    "branch": "worktree-agent-a9c6c8e140c12c551",
-    "pr": "",
-    "est_cost_usd": 35.0,
-    "cost_so_far_usd": 8.96,
-    "started_at": "2026-12-11T16:02:38Z",
-    "reported_at": "2026-12-11T16:02:38Z",
-    "view": "working",
-    "note": "",
-    "age_min": 2.5,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:02:38Z"
-=======
     "agent": "G2-f26-f27",
     "task": "F26 traversal budgets, F27 subgraph cursor",
     "model": "opus",
@@ -3414,32 +3352,14 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 118.7,
+    "age_min": 130.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
->>>>>>> origin/main
    },
    {
     "agent": "G1-f16",
     "task": "F16 knn vector similarity in patterns",
     "model": "opus",
-<<<<<<< HEAD
-    "status": "working",
-    "blocker": "",
-    "step": "estimate done; exploring F34 search path",
-    "next": "failing tests",
-    "branch": "feat/f16-knn-patterns",
-    "pr": "",
-    "est_cost_usd": 32.0,
-    "cost_so_far_usd": 7.56,
-    "started_at": "2026-12-11T16:00:54Z",
-    "reported_at": "2026-12-11T16:00:54Z",
-    "view": "working",
-    "note": "",
-    "age_min": 4.2,
-    "collapsed": false,
-    "as_of": "2026-12-11T16:00:54Z"
-=======
     "status": "done",
     "blocker": "",
     "step": "PR #368 open, CI green (build, e2e knn_check 6/6)",
@@ -3452,7 +3372,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 123.3,
+    "age_min": 134.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -3472,7 +3392,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 123.6,
+    "age_min": 135.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -3492,10 +3412,9 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 149.3,
+    "age_min": 161.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
->>>>>>> origin/main
    },
    {
     "agent": "weekplan-a3-f2",
@@ -3513,11 +3432,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5374.9,
-=======
-    "age_min": 5524.6,
->>>>>>> origin/main
+    "age_min": 5536.3,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3537,11 +3452,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5574.3,
-=======
-    "age_min": 5723.9,
->>>>>>> origin/main
+    "age_min": 5735.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3561,11 +3472,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5575.7,
-=======
-    "age_min": 5725.4,
->>>>>>> origin/main
+    "age_min": 5737.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3585,11 +3492,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5634.7,
-=======
-    "age_min": 5784.3,
->>>>>>> origin/main
+    "age_min": 5796.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3609,11 +3512,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5640.0,
-=======
-    "age_min": 5789.7,
->>>>>>> origin/main
+    "age_min": 5801.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3633,11 +3532,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5640.5,
-=======
-    "age_min": 5790.2,
->>>>>>> origin/main
+    "age_min": 5801.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3657,11 +3552,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5713.9,
-=======
-    "age_min": 5863.5,
->>>>>>> origin/main
+    "age_min": 5875.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3681,11 +3572,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 5736.5,
-=======
-    "age_min": 5886.2,
->>>>>>> origin/main
+    "age_min": 5897.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3705,11 +3592,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 6560.4,
-=======
-    "age_min": 6710.1,
->>>>>>> origin/main
+    "age_min": 6721.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3729,11 +3612,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 6571.8,
-=======
-    "age_min": 6721.4,
->>>>>>> origin/main
+    "age_min": 6733.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3753,11 +3632,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 6867.1,
-=======
-    "age_min": 7016.7,
->>>>>>> origin/main
+    "age_min": 7028.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3777,11 +3652,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 6882.4,
-=======
-    "age_min": 7032.1,
->>>>>>> origin/main
+    "age_min": 7043.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3801,64 +3672,21 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-<<<<<<< HEAD
-    "age_min": 6888.7,
-=======
-    "age_min": 7038.4,
->>>>>>> origin/main
+    "age_min": 7050.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-af7fe305eecf00dce",
-    "kind": "worktree",
-    "task": "G4: S7 OpenAlex dataset",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 0.49,
-    "active_min": 5,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:00Z",
-    "last_write_min": 0.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
-    "kind": "worktree",
-    "task": "G2: F26 budgets + F27 subgraph",
-    "model": "claude-opus-5-5",
-    "cost": 1.6,
-    "active_min": 5,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:03Z",
-    "last_write_min": -0.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
-    "kind": "worktree",
-    "task": "G3: F46 AI context + F28 MCP",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.49,
-    "active_min": 5,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:01Z",
-    "last_write_min": 0.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a20e88f6e1b87c95b",
-    "kind": "worktree",
-    "task": "G1: F16 knn in patterns",
-    "model": "claude-opus-5-5",
-    "cost": 2.0,
-    "active_min": 5,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:05:00Z",
+    "cost": 29.27,
+    "active_min": 943,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-11T18:46:21Z",
     "last_write_min": 0.0,
     "branch": "fix/scroll-clear-failure",
     "writing": true
@@ -3868,22 +3696,13 @@
     "kind": "main",
     "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-<<<<<<< HEAD
-    "cost": 3.69,
-    "active_min": 23,
-    "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T16:00:53Z",
-    "last_write_min": 4.1,
-    "branch": "fix/scroll-clear-failure",
-=======
-    "cost": 5.77,
+    "cost": 5.8,
     "active_min": 59,
     "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-11T18:34:39Z",
-    "last_write_min": 0.0,
+    "last": "2026-12-11T18:34:41Z",
+    "last_write_min": 11.7,
     "branch": "HEAD",
->>>>>>> origin/main
-    "writing": true
+    "writing": false
    },
    {
     "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a9c6c8e140c12c551",
@@ -3894,7 +3713,7 @@
     "active_min": 36,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:36:12Z",
-    "last_write_min": 118.5,
+    "last_write_min": 130.2,
     "branch": "HEAD",
     "writing": false
    },
@@ -3907,7 +3726,7 @@
     "active_min": 32,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:31:38Z",
-    "last_write_min": 123.0,
+    "last_write_min": 134.7,
     "branch": "HEAD",
     "writing": false
    },
@@ -3920,25 +3739,8 @@
     "active_min": 32,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:31:40Z",
-    "last_write_min": 123.0,
+    "last_write_min": 134.7,
     "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 29.1,
-    "active_min": 942,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-11T03:47:46Z",
-<<<<<<< HEAD
-    "last_write_min": 737.3,
-=======
-    "last_write_min": 886.9,
->>>>>>> origin/main
-    "branch": "fix/scroll-clear-failure",
     "writing": false
    },
    {
@@ -3950,11 +3752,7 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-<<<<<<< HEAD
-    "last_write_min": 883.1,
-=======
-    "last_write_min": 1032.7,
->>>>>>> origin/main
+    "last_write_min": 1044.4,
     "branch": "fix/engine-loadprofile-strategies",
     "writing": false
    },
@@ -3967,61 +3765,14 @@
     "active_min": 17,
     "first": "2026-12-10T18:43:45Z",
     "last": "2026-12-10T19:01:02Z",
-<<<<<<< HEAD
-    "last_write_min": 1264.0,
+    "last_write_min": 1425.3,
     "branch": "docs/semantic-tool-ideas",
     "writing": false
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-ae2924ef02444f92a",
-    "kind": "subagent",
-    "task": "Research ontop repo",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.17,
-    "active_min": 0,
-    "first": "2026-12-10T18:24:14Z",
-    "last": "2026-12-10T18:24:37Z",
-    "last_write_min": 1300.4,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a3a9f58b7fbaa8e15",
-    "kind": "subagent",
-    "task": "Research ossie-converters repo",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.07,
-    "active_min": 0,
-    "first": "2026-12-10T18:24:10Z",
-    "last": "2026-12-10T18:24:21Z",
-    "last_write_min": 1300.7,
-    "branch": "HEAD",
-    "writing": false
-=======
-    "last_write_min": 1413.6,
-    "branch": "docs/semantic-tool-ideas",
-    "writing": false
->>>>>>> origin/main
    }
   ]
  },
  "next": {
-  "agents": [
-   {
-    "agent": "G2-f26-f27",
-    "next": "F26 failing tests",
-    "model": "opus",
-    "est_cost_usd": 35.0,
-    "view": "working"
-   },
-   {
-    "agent": "G1-f16",
-    "next": "failing tests",
-    "model": "opus",
-    "est_cost_usd": 32.0,
-    "view": "working"
-   }
-  ],
+  "agents": [],
   "unassigned": [
    {
     "id": "F25",
@@ -4053,11 +3804,7 @@
   ]
  },
  "snapshot": true,
-<<<<<<< HEAD
- "snapshot_at": "2026-12-11T16:05:01Z",
-=======
- "snapshot_at": "2026-12-11T18:34:40Z",
->>>>>>> origin/main
+ "snapshot_at": "2026-12-11T18:46:21Z",
  "merged_prs": [
   1,
   89,
@@ -4256,12 +4003,8 @@
   359,
   360,
   361,
-<<<<<<< HEAD
-  362
-=======
   362,
   363,
   365
->>>>>>> origin/main
  ]
 }
