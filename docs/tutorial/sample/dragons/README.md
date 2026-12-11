@@ -18,6 +18,7 @@ interactively: the schema, the indices, the queries (run on your engine once it 
 | 3b | See what `RETURN` returns and what is refused | [cypher-return.md](cypher-return.md) |
 | 4 | Count and materialize results with cursors | [projection-and-count.md](projection-and-count.md) |
 | 5 | Run a long query once, keep its results in the engine | [long-running-queries.md](long-running-queries.md) |
+| 6 | Cap what one query may read: traversal budgets | [traversal-budgets.md](traversal-budgets.md) |
 
 ---
 

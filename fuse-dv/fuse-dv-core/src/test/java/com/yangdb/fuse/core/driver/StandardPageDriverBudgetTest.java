@@ -1,0 +1,158 @@
+package com.yangdb.fuse.core.driver;
+
+import com.typesafe.config.ConfigFactory;
+import com.yangdb.fuse.dispatcher.cursor.Cursor;
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.model.budget.BudgetExceededException;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.model.budget.TraversalBudget;
+import com.yangdb.fuse.model.results.Assignment;
+import com.yangdb.fuse.model.results.AssignmentsQueryResult;
+import com.yangdb.fuse.model.results.QueryResultBase;
+import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCursorRequest;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
+
+import static com.yangdb.fuse.model.budget.TraversalBudget.OnBreach.truncate;
+import static org.junit.Assert.*;
+
+/**
+ * F26: the page driver runs each page of a cursor under the cursor's traversal budget: the engine's caps, lowered by
+ * the cursor request. The stub cursor reads {@code nodesPerPage} nodes the way a controller does and returns one row
+ * per node read.
+ */
+public class StandardPageDriverBudgetTest {
+    private static final class StubCursor implements Cursor<Object> {
+        StubCursor(int nodesPerPage) {
+            this.nodesPerPage = nodesPerPage;
+        }
+
+        @Override
+        public QueryResultBase getNextResults(int numResults) {
+            seen.set(BudgetScope.current());
+            Iterator<Integer> nodes = IntStream.range(0, nodesPerPage).boxed().iterator();
+            if (BudgetScope.current() != null) {
+                nodes = BudgetScope.current().nodes("A", nodes);
+            }
+            List<Assignment> rows = new ArrayList<>();
+            nodes.forEachRemaining(node -> rows.add(new Assignment()));
+            return new AssignmentsQueryResult(rows);
+        }
+
+        @Override
+        public Object getContext() {
+            return null;
+        }
+
+        @Override
+        public int getActiveScrolls() {
+            return 0;
+        }
+
+        @Override
+        public boolean clearScrolls() {
+            return true;
+        }
+
+        final AtomicReference<BudgetScope> seen = new AtomicReference<>();
+        private final int nodesPerPage;
+    }
+
+    private static StandardPageDriver driver(TraversalBudget caps) {
+        return new StandardPageDriver(null, null, null, new TraversalBudgetSettings(caps));
+    }
+
+    private static CursorResource cursor(StubCursor stub, TraversalBudget requested) {
+        CreateCursorRequest request = new CreateForwardOnlyPathTraversalCursorRequest();
+        request.setBudget(requested);
+        return new CursorResource("1", stub, null, request);
+    }
+
+    @Test
+    public void testNoCapsAndNoRequestRunsWithoutBudget() {
+        StubCursor stub = new StubCursor(5);
+        QueryResultBase page = driver(null).nextResults(cursor(stub, null), 10);
+        assertNull(stub.seen.get());
+        assertEquals(5, page.getSize());
+        assertNull(page.getTruncated());
+    }
+
+    @Test
+    public void testConfiguredCapsApplyWithoutARequestBudget() {
+        StubCursor stub = new StubCursor(2);
+        driver(new TraversalBudget(10L, null, null, null, null)).nextResults(cursor(stub, null), 10);
+        assertEquals(Long.valueOf(10), stub.seen.get().getBudget().getMaxNodes());
+    }
+
+    @Test
+    public void testRequestBudgetLowersTheCapAndFails() {
+        StubCursor stub = new StubCursor(5);
+        try {
+            driver(new TraversalBudget(100L, null, null, null, null))
+                    .nextResults(cursor(stub, new TraversalBudget(2L, null, null, null, null)), 10);
+            fail("expected the budget to be exceeded");
+        } catch (BudgetExceededException e) {
+            assertEquals(TraversalBudget.MAX_NODES, e.getBreach().getBudget());
+            assertEquals(2, e.getBreach().getLimit());
+        }
+    }
+
+    @Test
+    public void testRequestCannotRaiseTheCap() {
+        StubCursor stub = new StubCursor(1);
+        driver(new TraversalBudget(3L, null, null, null, null))
+                .nextResults(cursor(stub, new TraversalBudget(1000L, null, null, null, null)), 10);
+        assertEquals(Long.valueOf(3), stub.seen.get().getBudget().getMaxNodes());
+    }
+
+    @Test
+    public void testCountsAddUpOverTheCursorsPages() {
+        StubCursor stub = new StubCursor(2);
+        CursorResource resource = cursor(stub, new TraversalBudget(3L, null, null, null, null));
+        StandardPageDriver driver = driver(null);
+        assertEquals(2, driver.nextResults(resource, 10).getSize());
+        try {
+            driver.nextResults(resource, 10);
+            fail("expected the budget to be exceeded on the second page");
+        } catch (BudgetExceededException e) {
+            assertEquals(TraversalBudget.MAX_NODES, e.getBreach().getBudget());
+        }
+    }
+
+    @Test
+    public void testTruncatedPageIsFlaggedAndLaterPagesAreEmpty() {
+        StubCursor stub = new StubCursor(5);
+        CursorResource resource = cursor(stub, new TraversalBudget(3L, null, null, null, truncate));
+        StandardPageDriver driver = driver(null);
+        QueryResultBase first = driver.nextResults(resource, 10);
+        assertEquals(3, first.getSize());
+        assertEquals(TraversalBudget.MAX_NODES, first.getTruncated().getBudget());
+        QueryResultBase second = driver.nextResults(resource, 10);
+        assertEquals(0, second.getSize());
+        assertNotNull(second.getTruncated());
+    }
+
+    @Test
+    public void testSettingsReadEveryKey() {
+        TraversalBudget caps = TraversalBudgetSettings.fromConfig(ConfigFactory.parseString(
+                "fuse.traversal.budget.maxNodes=1000\nfuse.traversal.budget.maxFrontier=100\n"
+                        + "fuse.traversal.budget.maxEdgesPerNode=50\nfuse.traversal.budget.timeoutMs=60000\n"
+                        + "fuse.traversal.budget.onBreach=truncate")).getCaps();
+        assertEquals(new TraversalBudget(1000L, 100L, 50L, 60000L, truncate), caps);
+    }
+
+    @Test
+    public void testSettingsUnsetOrZeroMeanNoCap() {
+        assertFalse(TraversalBudgetSettings.fromConfig(ConfigFactory.empty()).getCaps().isLimited());
+        assertFalse(TraversalBudgetSettings.fromConfig(ConfigFactory.parseString(
+                "fuse.traversal.budget.maxNodes=0")).getCaps().isLimited());
+        assertFalse(TraversalBudgetSettings.none().getCaps().isLimited());
+    }
+}
