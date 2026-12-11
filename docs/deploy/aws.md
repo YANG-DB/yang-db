@@ -393,6 +393,19 @@ and `default` (2 shards, 0 replicas), read the codec back and force-merged each:
 every version has) and report it. A snapshot restored into a cluster that lacks the codec fails, so keep the target on
 the same or a newer version. The ZSTD codecs are not allowed on k-NN indices; the engine sets none on them.
 
+**Vector properties (k-NN, F16, 0.17).** `knn(d.embedding, $v, 10)` in Cypher runs the k-NN plugin's `knn` query, so
+the field must be mapped as `knn_vector`. An ontology property of type `knn_vector(384)` makes the engine generate
+`{"type": "knn_vector", "dimension": 384, "method": {"name": "hnsw", "space_type": "cosinesimil", "engine": "lucene"}}`
+and `index.knn: true` on that entity's index, with no codec (the zstd codecs are not allowed on k-NN indices);
+`knn_vector(384, l2, faiss)` picks another space type and engine. Amazon OpenSearch Service ships the k-NN plugin on
+every OpenSearch version (nothing to install); the `lucene` engine needs 2.x or later, `faiss` and `nmslib` are
+available too (nmslib is deprecated upstream in 2.19+, and `faiss` on UltraWarm or cold storage is not searchable).
+For an index you map yourself (an existing index under an `Event` mapping), declare the property with the same type
+in the ontology and keep `dimension` equal to your embedding model's. The engine searches the vectors over REST only;
+a knn query is a plain search, so the **read** permission of Step 1 covers it. k-NN graphs live off-heap on
+the data nodes: size their memory per AWS's k-NN guidance (roughly 1.1 x (4 x dimension + 8 x M) bytes per vector
+for HNSW, M = 16 by default). Not yet checked on a real domain.
+
 **Shards and replicas by size.** These are starting points taken from general OpenSearch sizing practice (about 10 to
 30 GiB of primary data per shard for search workloads), not measured on YANG-DB data; check them against AWS's
 sizing guidance for your domain.

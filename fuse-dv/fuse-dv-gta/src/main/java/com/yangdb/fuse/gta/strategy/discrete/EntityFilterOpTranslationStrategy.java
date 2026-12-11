@@ -58,6 +58,8 @@ import org.apache.tinkerpop.gremlin.process.traversal.step.map.EdgeOtherVertexSt
 import org.apache.tinkerpop.gremlin.process.traversal.step.map.VertexStep;
 import org.apache.tinkerpop.gremlin.structure.T;
 
+import com.yangdb.fuse.model.query.properties.constraint.KnnValue;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -91,9 +93,10 @@ public class EntityFilterOpTranslationStrategy extends PlanOpTranslationStrategy
                     entityOp.getAsgEbase().geteBase(),
                     entityFilterOp.getAsgEbase().geteBase(),
                     context.getOnt());
-            if (context.getScoreOrder() != null && context.getScoreOrder().isPresent()) {
+            Optional<Long> scoreOrder = scoreOrder(context, entityFilterOp.getAsgEbase().geteBase());
+            if (scoreOrder.isPresent()) {
                 // F34.4: the start search returns the top matches by relevance score
-                traversal.has(GlobalConstants.HasKeys.SCORE_ORDER, P.eq(context.getScoreOrder().get()));
+                traversal.has(GlobalConstants.HasKeys.SCORE_ORDER, P.eq(scoreOrder.get()));
             }
 
         } else {
@@ -107,6 +110,26 @@ public class EntityFilterOpTranslationStrategy extends PlanOpTranslationStrategy
         return traversal;
     }
     //endregion
+
+    /**
+     * The size of the start search when it ranks by score: the query's {@code ORDER BY search.score(n) DESC [LIMIT]}
+     * (F34.4), and F16's knn on the start node, whose k nearest are the starting set (one scoring search of size k,
+     * so exactly the k nearest overall, not k per shard); with both, the smaller.
+     */
+    static Optional<Long> scoreOrder(TranslationContext context, EPropGroup group) {
+        Optional<Long> order = context.getScoreOrder() == null ? Optional.empty() : context.getScoreOrder();
+        Optional<Long> k = group.getQuantType() == com.yangdb.fuse.model.query.quant.QuantType.all
+                ? group.getProps().stream().filter(p -> KnnValue.isKnn(p.getCon()))
+                    .map(p -> (long) KnnValue.k(p.getCon().getExpr())).findFirst()
+                : Optional.empty();
+        if (!k.isPresent()) {
+            return order;
+        }
+        if (!order.isPresent() || order.get() < 0) {
+            return k;
+        }
+        return Optional.of(Math.min(order.get(), k.get()));
+    }
 
     //region Private Methods
     private GraphTraversal cleanPreviousFilteringSteps(GraphTraversal traversal) {

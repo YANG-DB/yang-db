@@ -175,6 +175,16 @@ architecture. How the modules work together, and the path of a query through the
   They take a property and a string; options such as `{fuzziness: 1}` are not supported yet. V1 has the same
   filters as operators (`match`, `match_phrase`, `query_string`, `fuzzy eq` and their `not` forms).
 - Top matches by relevance (0.14): `MATCH (g:Guild) WHERE search.match(g.description, 'tenetur') RETURN g ORDER BY search.score(g) DESC LIMIT 5` returns the best matches first, from one scoring OpenSearch search. The pattern is one node with at least one search predicate joined by `AND`; its other conditions only filter. `LIMIT` is optional (1 to 10000; without it, the 10000 best). `ASC`, `SKIP`, any other `ORDER BY`, more than one node and `RETURN search.score(n)` are refused (returning the score is not supported yet).
+- Vector similarity (0.17, F16): `MATCH (d:Doc)-[:About]->(t:Topic) WHERE knn(d.embedding, $v, 10) RETURN *` finds
+  the 10 nearest documents to the vector by OpenSearch k-NN (one scoring search of size 10, the exact 10 nearest
+  overall; the node's other `AND`-ed conditions become the knn query's `filter`, so they are the 10 nearest among the
+  matches), and the pattern expands from them. The vector is a `$parameter` (send `"parameters": {"v": [...]}` with
+  `POST /query/cypher`) or a list literal (`[0.1, 0.2, ...]`, also on `/query/cypher/run`); `k` is 1 to 10000.
+  `search.knn(...)` is the same function. `ORDER BY search.score(d) DESC [LIMIT n]` orders a single-node knn query by
+  similarity. One knn per query, on a node, not under `OR` or `NOT`. The field is an OpenSearch `knn_vector`; an
+  ontology property of type `knn_vector(384)` (or `knn_vector(384, l2, faiss)`) generates that mapping (default
+  `cosinesimil`, `lucene`) and `index.knn: true`. Only one `MATCH` clause is translated, so write the whole pattern in
+  it.
 - `NOT` of a single condition is its negated filter: `NOT d.name CONTAINS 'rax'`, `NOT p.height > 180`,
   `NOT (a OR b)`. `NOT` of `=~`, of a label or of a count filter is refused, and so is any `WHERE` condition the
   translator can't express, such as an unknown function; before 0.13 they were dropped without an error (Q33).

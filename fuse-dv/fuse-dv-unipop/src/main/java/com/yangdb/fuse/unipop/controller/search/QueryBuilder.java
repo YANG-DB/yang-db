@@ -76,6 +76,7 @@ public class QueryBuilder {
         matchPhrase,
         fuzzy,
         stringQuery,
+        knn,
         ids,
         type,
         exists,
@@ -581,6 +582,23 @@ public class QueryBuilder {
         return this;
     }
 
+    /** ROADMAP F16: the k nearest neighbours of {@code vector} on a knn_vector field (see {@link KnnQueryBuilder}) */
+    public QueryBuilder knn(String fieldName, float[] vector, int k) {
+        if (this.root == null) {
+            throw new UnsupportedOperationException("'knn' may not appear as first statement");
+        }
+
+        if (this.current.op != Op.filter && current.op != Op.must && current.op != Op.mustNot && current.op != Op.should) {
+            throw new UnsupportedOperationException("'knn' may only appear in the 'filter', 'must', 'mustNot' or 'should' context");
+        }
+
+        Composite knnComposite = new KnnComposite(fieldName, vector, k, current);
+        this.current.children.add(knnComposite);
+        this.current = knnComposite;
+
+        return this;
+    }
+
     public QueryBuilder range(String fieldName) {
         return this.range(null, fieldName);
     }
@@ -933,7 +951,8 @@ public class QueryBuilder {
             return null;
         }
 
-        return (org.opensearch.index.query.QueryBuilder) root.build();
+        // F16: the conditions AND-ed with a scoring knn query become its filter (the k nearest among the matches)
+        return KnnQueryBuilder.fold((org.opensearch.index.query.QueryBuilder) root.build());
     }
 
     // The clone will return a deep clone of the query builder (except leaf values: e.g the Object value in terms composite).
@@ -1796,6 +1815,22 @@ public class QueryBuilder {
         //region Fields
         private Object value;
         //endregion
+    }
+
+    public class KnnComposite extends FieldComposite {
+        protected KnnComposite(String fieldName, float[] vector, int k, Composite parent) {
+            super(null, fieldName, Op.knn, parent);
+            this.vector = vector;
+            this.k = k;
+        }
+
+        @Override
+        protected Object build() {
+            return new KnnQueryBuilder(this.getFieldName(), this.vector, this.k);
+        }
+
+        private final float[] vector;
+        private final int k;
     }
 
     public class QueryStringComposite extends FieldComposite {

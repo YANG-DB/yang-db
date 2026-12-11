@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-11T18:57:03Z",
+ "generated_at": "2026-12-11T19:08:43Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -291,11 +291,11 @@
     "id": "F16",
     "found": true,
     "title": "Vector similarity in patterns",
-    "done": 0,
+    "done": 1,
     "total": 1,
     "pending": [],
     "model": "opus",
-    "model_why": "default",
+    "model_why": "design / planner / executors",
     "estimate": {
      "units": 3,
      "usd": 16.5,
@@ -398,7 +398,7 @@
     }
    }
   ],
-  "done": 4,
+  "done": 5,
   "total": 9
  },
  "releases": [
@@ -3352,7 +3352,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 141.1,
+    "age_min": 152.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -3372,7 +3372,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 145.6,
+    "age_min": 157.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -3392,7 +3392,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 146.0,
+    "age_min": 157.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -3412,7 +3412,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 171.7,
+    "age_min": 183.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -3432,7 +3432,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 5546.9,
+    "age_min": 5558.6,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3452,7 +3452,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 5746.3,
+    "age_min": 5758.0,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3472,7 +3472,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 5747.7,
+    "age_min": 5759.4,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3492,7 +3492,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 5806.7,
+    "age_min": 5818.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3512,7 +3512,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 5812.0,
+    "age_min": 5823.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3532,7 +3532,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5812.5,
+    "age_min": 5824.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3552,7 +3552,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 5885.9,
+    "age_min": 5897.6,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3572,7 +3572,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 5908.5,
+    "age_min": 5920.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3592,7 +3592,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 6732.4,
+    "age_min": 6744.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3612,7 +3612,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 6743.8,
+    "age_min": 6755.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3632,7 +3632,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 7039.1,
+    "age_min": 7050.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3652,7 +3652,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 7054.4,
+    "age_min": 7066.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3672,7 +3672,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 7060.7,
+    "age_min": 7072.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -3683,10 +3683,10 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 29.34,
+    "cost": 29.39,
     "active_min": 944,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-11T18:57:02Z",
+    "last": "2026-12-11T19:08:42Z",
     "last_write_min": 0.0,
     "branch": "fix/scroll-clear-failure",
     "writing": true
@@ -3700,7 +3700,7 @@
     "active_min": 59,
     "first": "2026-12-10T18:23:58Z",
     "last": "2026-12-11T18:34:41Z",
-    "last_write_min": 22.4,
+    "last_write_min": 34.0,
     "branch": "HEAD",
     "writing": false
    },
@@ -3713,20 +3713,7 @@
     "active_min": 36,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:36:12Z",
-    "last_write_min": 140.8,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
-    "kind": "worktree",
-    "task": "G3: F46 AI context + F28 MCP",
-    "model": "claude-sonnet-5-5",
-    "cost": 2.25,
-    "active_min": 32,
-    "first": "2026-12-11T15:59:57Z",
-    "last": "2026-12-11T16:31:38Z",
-    "last_write_min": 145.4,
+    "last_write_min": 152.5,
     "branch": "HEAD",
     "writing": false
    },
@@ -3739,7 +3726,20 @@
     "active_min": 32,
     "first": "2026-12-11T15:59:57Z",
     "last": "2026-12-11T16:31:40Z",
-    "last_write_min": 145.4,
+    "last_write_min": 157.0,
+    "branch": "HEAD",
+    "writing": false
+   },
+   {
+    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096/agent-a06aef8e9d0f2815d",
+    "kind": "worktree",
+    "task": "G3: F46 AI context + F28 MCP",
+    "model": "claude-sonnet-5-5",
+    "cost": 2.25,
+    "active_min": 32,
+    "first": "2026-12-11T15:59:57Z",
+    "last": "2026-12-11T16:31:38Z",
+    "last_write_min": 157.1,
     "branch": "HEAD",
     "writing": false
    },
@@ -3752,21 +3752,8 @@
     "active_min": 7,
     "first": "2026-12-11T01:14:57Z",
     "last": "2026-12-11T01:21:57Z",
-    "last_write_min": 1055.1,
+    "last_write_min": 1066.8,
     "branch": "fix/engine-loadprofile-strategies",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a8068d13e25bc36d7",
-    "kind": "subagent",
-    "task": "Find and fix concurrent empty answers",
-    "model": "claude-opus-5-5",
-    "cost": 9.15,
-    "active_min": 17,
-    "first": "2026-12-10T18:43:45Z",
-    "last": "2026-12-10T19:01:02Z",
-    "last_write_min": 1436.0,
-    "branch": "docs/semantic-tool-ideas",
     "writing": false
    }
   ]
@@ -3804,7 +3791,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-11T18:57:03Z",
+ "snapshot_at": "2026-12-11T19:08:43Z",
  "merged_prs": [
   1,
   89,
@@ -4006,6 +3993,7 @@
   362,
   363,
   364,
-  365
+  365,
+  367
  ]
 }

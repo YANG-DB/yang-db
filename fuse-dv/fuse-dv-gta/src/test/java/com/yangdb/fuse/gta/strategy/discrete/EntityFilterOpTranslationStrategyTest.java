@@ -339,4 +339,28 @@ public class EntityFilterOpTranslationStrategyTest {
         Assert.assertEquals("[VertexStep(OUT,[promiseFilter],edge), HasStep([constraint.eq(Constraint.by([AndStep([[AndStep([[HasStep([~id.eq(12345678)])], [HasStep([~label.eq(Person)])]])], [AndStep([[HasStep([name.eq(value1)])], [HasStep([age.eq(30)])]])]])]))]), EdgeOtherVertexStep@[B]]", actualTraversal.toString());
     }
 
+
+    /** F16: a knn on the start node sizes the scoring start search to k; with a LIMIT, the smaller of the two */
+    @Test
+    public void testKnnOnTheStartNodeSetsTheScoreOrderToK() {
+        EPropGroup knn = new EPropGroup(9, all, new EProp(10, "embedding", of(com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.knn,
+                com.yangdb.fuse.model.query.properties.constraint.KnnValue.of(Arrays.asList(1f, 0f), 5))),
+                new EProp(11, "name", of(eq, "x")));
+        Assert.assertEquals(java.util.Optional.of(5L), EntityFilterOpTranslationStrategy.scoreOrder(context(null), knn));
+        Assert.assertEquals(java.util.Optional.of(5L), EntityFilterOpTranslationStrategy.scoreOrder(context(-1L), knn));
+        Assert.assertEquals(java.util.Optional.of(3L), EntityFilterOpTranslationStrategy.scoreOrder(context(3L), knn));
+        Assert.assertEquals(java.util.Optional.of(5L), EntityFilterOpTranslationStrategy.scoreOrder(context(50L), knn));
+        EPropGroup plain = new EPropGroup(9, all, new EProp(11, "name", of(eq, "x")));
+        Assert.assertEquals(java.util.Optional.empty(), EntityFilterOpTranslationStrategy.scoreOrder(context(null), plain));
+        Assert.assertEquals(java.util.Optional.of(7L), EntityFilterOpTranslationStrategy.scoreOrder(context(7L), plain));
+        // a knn inside an OR group is not a starting set
+        EPropGroup some = new EPropGroup(9, com.yangdb.fuse.model.query.quant.QuantType.some, knn.getProps().get(0));
+        Assert.assertEquals(java.util.Optional.empty(), EntityFilterOpTranslationStrategy.scoreOrder(context(null), some));
+    }
+
+    private static TranslationContext context(Long scoreOrder) {
+        TranslationContext context = Mockito.mock(TranslationContext.class);
+        when(context.getScoreOrder()).thenReturn(java.util.Optional.ofNullable(scoreOrder));
+        return context;
+    }
 }

@@ -71,4 +71,16 @@ public class QueryInfo<Query> {
     public String getOntology() {
         return ontology;
     }
+
+    /** the query's named parameters ({@code $v} in Cypher, ROADMAP F16): name to value, never null */
+    public java.util.Map<String, Object> getParameters() {
+        return parameters;
+    }
+
+    public QueryInfo<Query> parameters(java.util.Map<String, Object> parameters) {
+        this.parameters = parameters == null ? java.util.Collections.emptyMap() : parameters;
+        return this;
+    }
+
+    private java.util.Map<String, Object> parameters = java.util.Collections.emptyMap();
 }

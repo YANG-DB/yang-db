@@ -83,6 +83,7 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         whereExpressionStrategies.add(new CountExpression());
         whereExpressionStrategies.add(new DistinctExpression());
         whereExpressionStrategies.add(new SearchFunctionExpression());
+        whereExpressionStrategies.add(new KnnFunctionExpression());
         whereExpressionStrategies.add(new LikeExpression());
 
         returnExpressionStrategies = new ArrayList<>();

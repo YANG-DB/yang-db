@@ -36,7 +36,9 @@ public class M1PlanValidator extends CompositePlanValidator<Plan, AsgQuery> {
     public M1PlanValidator() {
         super(Mode.all);
 
-        this.validators = Collections.singletonList(new ChainedPlanValidator(buildNestedPlanOpValidator(10)));
+        // F16: a knn pattern starts at the knn node
+        this.validators = java.util.Arrays.asList(new ChainedPlanValidator(buildNestedPlanOpValidator(10)),
+                new KnnStartPlanValidator());
     }
     //endregion
 

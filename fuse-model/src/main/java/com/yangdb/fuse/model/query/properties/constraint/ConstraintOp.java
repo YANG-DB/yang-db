@@ -139,7 +139,14 @@ public enum ConstraintOp {
     like,
 
     @JsonProperty("like any")
-    likeAny;
+    likeAny,
+
+    /**
+     * ROADMAP F16: the k nearest neighbours of a vector, by OpenSearch k-NN on a {@code knn_vector} field. The value is
+     * a map {@code {"vector": [numbers], "k": n}}; see {@link KnnValue}.
+     */
+    @JsonProperty("knn")
+    knn;
 
     public static Set<Class<? extends Constraint>> ignorableConstraints;
     public static Set<ConstraintOp> noValueOps;

@@ -701,8 +701,17 @@ ideas below should give it up.
       counter, on the client chain F3 profiles.
 
 **Tier 4: OpenSearch features JanusGraph can't offer**
-- [ ] F16 **Vector similarity in patterns**: `WHERE knn(d.embedding, $v, 10)` with OpenSearch k-NN, then expand from
-      the matches (GraphRAG: retrieval by embedding followed by graph expansion). *(medium)*
+- [x] F16 **Vector similarity in patterns**: `WHERE knn(d.embedding, $v, 10)` with OpenSearch k-NN, then expand from
+      the matches (GraphRAG: retrieval by embedding followed by graph expansion). *(medium)* **Done 2026-12-11 (for
+      0.17.0):** `MATCH (d:Doc)-[..]->(x) WHERE knn(d.embedding, $v | [..], k) RETURN ...` (also `search.knn`). The
+      planner must start at the knn node (`KnnStartPlanValidator`); the start search is one scoring search of size k
+      (the exact k nearest overall, not k per shard), with the node's other `AND`-ed conditions folded into the knn
+      query's `filter`; expansion runs from those k. `ORDER BY search.score(d) DESC` works for a single-node knn
+      query (F34.4 scope). `$v` comes from the new `parameters` of `POST /query/cypher`. Ontology type
+      `knn_vector(dim[, space, engine])` generates the mapping and `index.knn`. Refused: under `OR`/`NOT`, on a
+      relationship, two knn per query; a second `MATCH` clause is still refused (Q35), so the pattern goes in one
+      `MATCH`. Open: `parameters` on `GET /query/cypher/run`, ordering multi-hop paths by the knn score (F34.4b),
+      hybrid text + vector scoring. Checked against OpenSearch's own knn answers in e2e (`knn_check`).
 - [x] F17 **Relevance-scored results**: keep `_score` from text matches and order paths by it. *(small–medium)* Done 2026-12-03 for the scoped form (a single node, `ORDER BY search.score(n) DESC [LIMIT k]`, 0.14.0), see F34.4. Open: ordering multi-hop paths by a node's score (F34.4b, 7.11e).
 - [ ] F18 **Aggregations in graph queries**: Cypher `count` / `sum` / `avg` with grouping, pushed down as OpenSearch
       aggregations. *(medium)*

@@ -597,6 +597,9 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
      */
     private Map<String, Object> parseType(Ontology.Accessor ontology, String nameType) {
         Map<String, Object> map = new HashMap<>();
+        if (isVectorType(nameType)) {
+            return vectorMapping(nameType);
+        }
         try {
             Ontology.OntologyPrimitiveType type = Ontology.OntologyPrimitiveType.valueOf(nameType.toUpperCase());
             switch (type) {
@@ -651,6 +654,51 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
         return map;
     }
 
+    /** ROADMAP F16: the ontology type of a vector property, {@code knn_vector(dimension[, space_type[, engine]])} */
+    public static final String VECTOR_TYPE = "knn_vector";
+    public static final String DEFAULT_SPACE_TYPE = "cosinesimil";
+    public static final String DEFAULT_ENGINE = "lucene";
+
+    public static boolean isVectorType(String type) {
+        return type != null && type.trim().toLowerCase().startsWith(VECTOR_TYPE);
+    }
+
+    /**
+     * The mapping of a vector property: {@code knn_vector(384)} is a 384-dimension {@code knn_vector} with an HNSW
+     * graph, cosine similarity and the lucene engine; {@code knn_vector(384, l2, faiss)} chooses the space type and the
+     * engine. Anything else in the type is an error naming the form.
+     */
+    public static Map<String, Object> vectorMapping(String type) {
+        String t = type.trim();
+        String form = "a vector property's type is knn_vector(dimension[, space_type[, engine]]), such as knn_vector(384)";
+        if (!t.matches("(?i)knn_vector\\s*\\(\\s*\\d+\\s*(,\\s*\\w+\\s*){0,2}\\)")) {
+            throw new FuseError.FuseErrorException(new FuseError("Mapping generation exception",
+                    "'" + type + "' is not a vector type: " + form));
+        }
+        String[] args = t.substring(t.indexOf('(') + 1, t.lastIndexOf(')')).split(",");
+        int dimension = Integer.parseInt(args[0].trim());
+        if (dimension < 1 || dimension > 16000) {
+            throw new FuseError.FuseErrorException(new FuseError("Mapping generation exception",
+                    "'" + type + "': the dimension must be between 1 and 16000"));
+        }
+        Map<String, Object> method = new java.util.LinkedHashMap<>();
+        method.put("name", "hnsw");
+        method.put("space_type", args.length > 1 ? args[1].trim() : DEFAULT_SPACE_TYPE);
+        method.put("engine", args.length > 2 ? args[2].trim() : DEFAULT_ENGINE);
+        Map<String, Object> map = new java.util.LinkedHashMap<>();
+        map.put("type", VECTOR_TYPE);
+        map.put("dimension", dimension);
+        map.put("method", method);
+        return map;
+    }
+
+    private static boolean hasVectorProperty(Ontology.Accessor ontology, String entityType) {
+        Optional<EntityType> type = ontology.entity(entityType);
+        return type.isPresent() && type.get().getProperties().stream()
+                .map(ontology::property)
+                .anyMatch(p -> p.isPresent() && isVectorType(p.get().getType()));
+    }
+
     /**
      * add the index entity settings part of the template according to the ontology relations
      *
@@ -690,6 +738,11 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
 
     private Settings builder(Ontology.Accessor ontology, Entity entity) {
         Settings.Builder builder = getSettings();
+        if (hasVectorProperty(ontology, entity.getType())) {
+            // F16: k-NN search on the entity's knn_vector properties (needed by the faiss and nmslib engines); a k-NN
+            // index takes no zstd codec, so it gets the k-NN kind's settings (no codec)
+            builder = IndexSettings.current().builder(IndexSettings.Kind.KNN).put("index.knn", true);
+        }
         if (entity.getNested().isEmpty()) {
             //assuming id is a mandatory part of metadata/properties
             builder.put("index.sort.field", ontology.entity$(entity.getType()).idFieldName())

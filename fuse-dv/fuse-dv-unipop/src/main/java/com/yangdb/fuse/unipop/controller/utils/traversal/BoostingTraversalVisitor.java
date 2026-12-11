@@ -97,7 +97,7 @@ public class BoostingTraversalVisitor {
         return scoring && hasStep.getHasContainers().stream().anyMatch(c -> isScoringText(c.getPredicate()));
     }
 
-    /** the positive full-text predicates, the ones that give a document a relevance score */
+    /** the positive full-text predicates and knn (F16), the ones that give a document a relevance score */
     public static boolean isScoringText(org.apache.tinkerpop.gremlin.process.traversal.P<?> predicate) {
         if (predicate == null || !(predicate.getBiPredicate() instanceof Text.TextPredicate)) return false;
         switch ((Text.TextPredicate) predicate.getBiPredicate()) {
@@ -105,6 +105,7 @@ public class BoostingTraversalVisitor {
             case MATCH_PHRASE:
             case QUERY_STRING:
             case FUZZY:
+            case KNN:   // F16: the knn score is the similarity
                 return true;
             default:
                 return false;
