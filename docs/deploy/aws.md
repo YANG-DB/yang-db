@@ -349,6 +349,11 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   `fuse.auth.openPaths = [ "/fuse/health", "/fuse/metrics" ]` if the scraper can send no credentials (whether the
   CloudWatch agent's Prometheus scrape can is not verified). With authentication off, keep it off the public listener
   (a rule on the load balancer that only forwards `/fuse/query*`).
+- **MCP server for agents** (0.17, [guide](../info/mcp.md)). `fuse-mcp` runs next to the agent (a laptop, Claude Desktop)
+  and calls the engine's REST API only; it never talks to the domain. Point `YANGDB_URL` at the engine's load balancer
+  over HTTPS and give it a `read` API key (`YANGDB_API_KEY`; with authentication on it needs that role for
+  `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan). Its
+  Cypher guard refuses writes before they are sent, and the key's `read` role refuses them again at the engine.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
   starting points that fit every row of the table, **not measured limits for each instance type**. The table

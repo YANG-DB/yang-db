@@ -855,10 +855,15 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an
         LLM.
       - **Shape:** a new cursor type. *(small–medium)*
-- [ ] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
+- [x] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
       read-back and aggregate calls as tools.
       - **Why it suits YANG-DB:** the ontology tells an agent which types, properties and relationships exist, so it
         can write a correct query, which a schemaless store can't offer. Read-only first. *(small–medium)*
+      - Done 2026-12-11: module `fuse-mcp` (MCP Java SDK 1.1.5, stdio), a thin client of the REST API; tools
+        `list_ontologies`, `get_ontology` (with F46 `aiContext`), `run_cypher`, `explain_cypher`, `list_projections`,
+        `read_projection`, `aggregate_projection`; write clauses refused before sending, page size capped. Guide:
+        [mcp.md](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md). Hook for the F27 `subgraph` result
+        format: `YangDbTools.FORMATS`. Streamable HTTP is not done.
 - [ ] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
       nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
       this account").
@@ -1287,9 +1292,12 @@ Listed in the order recommended.
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
-- [ ] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
+- [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
+      Done 2026-12-11: `aiContext` `{description, synonyms[], instructions, exampleQuestions[]}` on `EntityType`,
+      `RelationshipType` and `Property`, optional and omitted when empty; in the Dragons ontology; tests in
+      `AiContextTest` and `CatalogOntologyAiContextTest`.
 - [ ] F47 **Class and property hierarchies at query time** *(0.19.0)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
       OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
       union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.
@@ -1403,6 +1411,13 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         questions asked by an agent through the MCP server (F28).
       - **Why not S6:** the Offshore Leaks database holds entities and links but not the leaked documents' text, so it
         has nothing to embed.
+      - [x] **Dataset, loader and sample** (2026-12-11, `examples/openalex`, [page](https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/openalex-graphrag.md)):
+        `fetch_openalex.py` (topic subset from the OpenAlex API, abstracts rebuilt from the inverted index, optional
+        `--embed` with all-MiniLM-L6-v2), ontology `OpenAlex` (Paper, Author, Institution, Topic; authored,
+        affiliated_with, has_topic, cites), `load_openalex.py`, a 200-paper sample with embeddings (~0.37 MB) and
+        Python tests in CI. Not yet checked against a running engine (loader run and e2e come with F16). Open: the
+        ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
+      - [ ] **Queries on it** (need F16, F27, F28) and the **evidence** below: still open
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
 - **Order within 0.18.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,

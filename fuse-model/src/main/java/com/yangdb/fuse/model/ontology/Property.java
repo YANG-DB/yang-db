@@ -64,6 +64,7 @@ public class Property {
         this.name = clone.name;
         this.pType = clone.pType;
         this.type = clone.type;
+        this.aiContext = AiContext.copy(clone.aiContext);
     }
 
     public Property(String name, String pType, String type) {
@@ -111,6 +112,15 @@ public class Property {
 
     public List<SearchType> getSearchType() {
         return searchType;
+    }
+
+
+    public AiContext getAiContext() {
+        return aiContext;
+    }
+
+    public void setAiContext(AiContext aiContext) {
+        this.aiContext = aiContext;
     }
 
     //endregion
@@ -161,6 +171,7 @@ public class Property {
     private String name;
     private String type;
     private List<SearchType> searchType = Collections.emptyList();
+    private AiContext aiContext;
     //endregion
 
     //region Builder

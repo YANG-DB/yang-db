@@ -32,6 +32,19 @@ public class DragonsPlaygroundRegistrarTest {
         Assert.assertEquals(DragonsPlaygroundRegistrar.ONTOLOGY, ontology.getOnt());
     }
 
+    /** F46: the shipped Dragons ontology carries aiContext on a type, a relationship and a property */
+    @Test
+    public void testShippedOntologyCarriesAiContext() throws Exception {
+        Ontology ontology = new ObjectMapper().readValue(
+                DragonsPlaygroundRegistrar.resource(DragonsPlaygroundRegistrar.TUTORIAL + "Dragons.json"), Ontology.class);
+        Assert.assertTrue(ontology.getEntityTypes().stream().filter(t -> "Dragon".equals(t.geteType()))
+                .anyMatch(t -> t.getAiContext() != null && t.getAiContext().getSynonyms().contains("wyrm")));
+        Assert.assertTrue(ontology.getRelationshipTypes().stream().filter(t -> "Fire".equals(t.getrType()))
+                .anyMatch(t -> t.getAiContext() != null && t.getAiContext().getDescription() != null));
+        Assert.assertTrue(ontology.getProperties().stream().filter(p -> "color".equals(p.getName()))
+                .anyMatch(p -> p.getAiContext() != null && !p.getAiContext().getExampleQuestions().isEmpty()));
+    }
+
     @Test
     public void specOffersEveryTutorialQueryAsANamedExample() throws Exception {
         JsonNode spec = new ObjectMapper().readTree(DragonsPlaygroundRegistrar.resource(DragonsPlaygroundRegistrar.SPEC));
