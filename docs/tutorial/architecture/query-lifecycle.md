@@ -350,7 +350,8 @@ response nests it inside the query → cursor → page resource description:
 `RegistrarsUtils.with` (fuse-service) renders the result according to the `Accept` header: JSON by default, or CSV,
 SVG or a file download. To get more results, ask for the next page:
 `GET /fuse/query/:queryId/cursor/:cursorId/nextPageData`. Other cursor types shape the same traversal results
-differently. For example, `cursorType=graph` returns the subgraph, `count` returns only counts and `csv` returns rows
+differently. For example, `cursorType=graph` returns the subgraph in the row format, `subgraph` the distinct nodes
+and edges with their hops, `count` returns only counts and `csv` returns rows
 (see [the modules](modules.md#fuse-dv-core-the-engines-implementation)).
 
 ---

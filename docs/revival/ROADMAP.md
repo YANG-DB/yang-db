@@ -842,11 +842,18 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       flagged result) instead of overloading the cluster.
       - **Defaults:** set in configuration, can be lowered per request.
       - **Relation to F5:** this is the safety net F5's indexes would make rarer. *(small–medium)*
-- [ ] F27 **A subgraph result format**: return the distinct nodes and edges a query matched (each edge with its ends,
+- [x] F27 **A subgraph result format**: return the distinct nodes and edges a query matched (each edge with its ends,
       type, properties and the hop it was reached at) instead of one row per assignment.
       - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an
         LLM.
       - **Shape:** a new cursor type. *(small–medium)*
+      - **Done (2026-12-11, for 0.17.0):** cursor type `subgraph` (`CreateSubgraphCursorRequest`,
+        `SubgraphTraversalCursor` over the paths cursor with relationship-end stubs). Result `resultType: subgraph`:
+        `rows`, `nodes[] {id, type, hop, tags, properties}`, `edges[] {id, type, hop, tag, source {id, type},
+        target {id, type}, properties}`; `hop` is the pattern distance from the pattern's first node (an edge's: its
+        farther end's); nearest first; each page sends only what earlier pages did not. Docs:
+        [subgraph-cursor.md](../tutorial/sample/dragons/subgraph-cursor.md); OpenAPI enums; e2e `subgraph_check`.
+        For F28 (G3's MCP server) this is the shape to expose.
 - [ ] F28 **An MCP server for agents**: expose the ontology catalog, Cypher run and explain, and the projection
       read-back and aggregate calls as tools.
       - **Why it suits YANG-DB:** the ontology tells an agent which types, properties and relationships exist, so it

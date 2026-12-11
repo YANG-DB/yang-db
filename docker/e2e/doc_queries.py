@@ -251,6 +251,40 @@ def projection_async_check(fuse, timeout=120):
         return 1
 
 
+def subgraph_check(fuse):
+    """F27 (subgraph-cursor.md): the subgraph cursor returns the distinct nodes and edges the paths cursor's rows hold,
+    each edge with typed ends and a hop (Person 0, Own and Dragon 1). Returns the number of failing checks."""
+    q = "Match (p:Person)-[o:Own]->(d:Dragon) return *"
+    try:
+        rows = run(fuse, q, "forwardPaths")
+        sub = run(fuse, q, "subgraph")
+        if rows.get("error") or sub.get("error"):
+            print(f"  FAIL  subgraph  {rows.get('error') or sub.get('error')}")
+            return 1
+        page = sub["raw"]["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+        nodes, edges = page.get("nodes") or [], page.get("edges") or []
+        types = Counter(n["type"] for n in nodes)
+        checks = [
+            ("resultType subgraph, rows read", page.get("resultType") == "subgraph" and page.get("rows", 0) > 0,
+             f"{page.get('resultType')} rows={page.get('rows')}"),
+            ("distinct nodes = the rows' distinct entities", types.get("Person") == rows["ents"].get("Person")
+             and types.get("Dragon") == rows["ents"].get("Dragon"), f"{dict(types)} vs {rows['ents']}"),
+            ("distinct edges = the rows' distinct relationships", len(edges) == rows["rels"] > 0,
+             f"{len(edges)} vs {rows['rels']}"),
+            ("no node or edge twice", len({(n['type'], n['id']) for n in nodes}) == len(nodes)
+             and len({e['id'] for e in edges}) == len(edges), f"{len(nodes)} nodes, {len(edges)} edges"),
+            ("hops: Person 0, Dragon 1, Own 1", all(n["hop"] == (0 if n["type"] == "Person" else 1) for n in nodes)
+             and all(e["hop"] == 1 for e in edges), "ok"),
+            ("each edge Own between a Person and a Dragon, ends typed", all(e["type"] == "Own" and
+             {e["source"].get("type"), e["target"].get("type")} == {"Person", "Dragon"} for e in edges), edges[:1]),
+        ]
+    except Exception as e:  # noqa: BLE001
+        checks = [("subgraph", False, f"{type(e).__name__}: {str(e)[:300]}")]
+    for name, ok, got in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} subgraph  {name}  ({str(got)[:160]})")
+    return sum(not ok for _, ok, _ in checks)
+
+
 def projection_other_ontology_check(fuse, os_url):
     """F22.3: saved results of an ontology other than Dragons go to its own index, mapped from it, so the aggregate
     call works for them: FlightEvents (event index, derived Airport and Carrier). Expected numbers come from the same
@@ -2088,12 +2122,13 @@ def main(argv=None):
     ok = counts.get("Know") == want_know and counts.get("Person") == 2 * want_know
     failed += not ok
     print(f"  {'PASS' if ok else 'FAIL':5} count cursor  {count_q}\n        got: {c.get('error') or counts}  expected: Know={want_know}, Person={2 * want_know}")
-    for ct in ["graph", "csv", "forwardPaths", "projection"]:
+    for ct in ["graph", "csv", "forwardPaths", "projection", "subgraph"]:
         r = run(a.fuse, "Match (d:Dragon) return *", ct)
         bad = "error" in r or r["errors"]
         failed += bool(bad)
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
     failed += projection_check(a.fuse, a.opensearch)
+    failed += subgraph_check(a.fuse)
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)

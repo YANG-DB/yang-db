@@ -62,6 +62,12 @@ public class CursorsModule extends ModuleBase {
                 CreateGraphCursorRequest.class,
                 new GraphTraversalCursor.Factory()));
 
+        // F27: the distinct nodes and edges a query matched, with the hop each was reached at
+        Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
+                CreateSubgraphCursorRequest.CursorType,
+                CreateSubgraphCursorRequest.class,
+                new SubgraphTraversalCursor.Factory()));
+
         // the graphQL cursor is bound by the GraphQL extension (extensions/graphql)
 
         Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(

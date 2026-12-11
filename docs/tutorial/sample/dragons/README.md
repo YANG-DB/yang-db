@@ -18,6 +18,7 @@ interactively: the schema, the indices, the queries (run on your engine once it 
 | 3b | See what `RETURN` returns and what is refused | [cypher-return.md](cypher-return.md) |
 | 4 | Count and materialize results with cursors | [projection-and-count.md](projection-and-count.md) |
 | 5 | Run a long query once, keep its results in the engine | [long-running-queries.md](long-running-queries.md) |
+| 5b | Get the distinct nodes and edges a query matched (LLM context, graph views) | [subgraph-cursor.md](subgraph-cursor.md) |
 
 ---
 
