@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-13T00:40:30Z",
+ "generated_at": "2026-12-13T00:47:48Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -213,7 +213,17 @@
      "title": "A Gremlin-level count of a hop ignores the vertices it starts from"
     }
    ],
-   "failing_prs": [],
+   "failing_prs": [
+    {
+     "number": 372,
+     "title": "S7: fix the OpenAlex loader; embedding is an ontology knn_vector property",
+     "branch": "fix/openalex-loader-index-comment",
+     "url": "https://github.com/YANG-DB/yang-db/pull/372",
+     "failing": [
+      "Docker e2e"
+     ]
+    }
+   ],
    "agents": []
   }
  },
@@ -363,10 +373,10 @@
     "kind": "main",
     "task": "Current status review",
     "model": "claude-sonnet-5-5",
-    "cost": 2.28,
-    "active_min": 29,
+    "cost": 2.69,
+    "active_min": 36,
     "first": "2026-12-12T01:42:37Z",
-    "last": "2026-12-13T00:40:30Z",
+    "last": "2026-12-13T00:47:48Z",
     "last_write_min": 0.0,
     "branch": "fix/openalex-loader-index-comment",
     "writing": true
@@ -380,7 +390,7 @@
     "active_min": 1,
     "first": "2026-12-13T00:38:39Z",
     "last": "2026-12-13T00:39:58Z",
-    "last_write_min": 0.5,
+    "last_write_min": 7.8,
     "branch": "fix/openalex-loader-index-comment",
     "writing": true
    },
@@ -393,7 +403,7 @@
     "active_min": 1,
     "first": "2026-12-13T00:38:39Z",
     "last": "2026-12-13T00:39:26Z",
-    "last_write_min": 1.1,
+    "last_write_min": 8.4,
     "branch": "fix/openalex-loader-index-comment",
     "writing": true
    },
@@ -406,7 +416,7 @@
     "active_min": 22,
     "first": "2026-12-12T16:44:23Z",
     "last": "2026-12-13T00:07:09Z",
-    "last_write_min": 33.4,
+    "last_write_min": 40.6,
     "branch": "docs/s8-s9-demo-plans",
     "writing": false
    },
@@ -419,7 +429,7 @@
     "active_min": 1,
     "first": "2026-12-12T01:50:01Z",
     "last": "2026-12-12T01:50:47Z",
-    "last_write_min": 1369.7,
+    "last_write_min": 1377.0,
     "branch": "main",
     "writing": false
    }
@@ -471,7 +481,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-13T00:40:30Z",
+ "snapshot_at": "2026-12-13T00:47:48Z",
  "merged_prs": [
   1,
   89,

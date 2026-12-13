@@ -81,6 +81,15 @@ class OntologyTest(unittest.TestCase):
                          ("knn_vector", 384, "cosinesimil", "lucene"))
         self.assertTrue(m["settings"]["index"]["knn"])
 
+    def test_paper_index_types_every_paper_property_as_the_ontology_does(self):
+        # the engine does not add mappings to an index that exists, and an untyped field is mapped from a CSV string (text)
+        want = {"int": "integer", "string": "keyword", "text": "text"}
+        types = {p["pType"]: p["type"] for p in ONT["properties"]}
+        paper = next(e for e in ONT["entityTypes"] if e["eType"] == "Paper")
+        mapped = lo.paper_index_body()["mappings"]["properties"]
+        for name in paper["metadata"] + [x for x in paper["properties"] if x != "embedding"]:
+            self.assertEqual(mapped[name]["type"], want[types[name]], name)
+
     def test_paper_index_body_has_only_keys_opensearch_accepts_on_create(self):
         body = lo.paper_index_body()
         self.assertEqual(set(body), {"settings", "mappings"})

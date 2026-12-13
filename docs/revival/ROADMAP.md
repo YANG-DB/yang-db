@@ -1432,8 +1432,9 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         `--embed` with all-MiniLM-L6-v2), ontology `OpenAlex` (Paper, Author, Institution, Topic; authored,
         affiliated_with, has_topic, cites), `load_openalex.py`, a 200-paper sample with embeddings (~0.37 MB) and
         Python tests in CI. **Run on a live engine 2026-12-12** (image built from main): the loader
-        had one bug (the index body's `_comment` key made OpenSearch refuse it, so `embedding` was mapped `float`; fixed,
-        tested) and `embedding` is now an ontology `knn_vector(384)` property; `knn` and one and two hops from it match
+        had two bugs (the index body's `_comment` key made OpenSearch refuse it, so `embedding` was mapped `float`; and the
+        index file typed only `embedding`, so on a fresh cluster `year` and `citedByCount` were mapped as text, which cannot
+        be sorted and compares numbers as strings: CI's e2e caught it; both fixed, tested) and `embedding` is now an ontology `knn_vector(384)` property; `knn` and one and two hops from it match
         OpenSearch's own answers and the CSVs. e2e: `openalex_check` (knn, a year filter, one and two hops) and
         `openalex_subgraph_check` (F27 subgraph equals the expected nodes and edges; F26 `maxNodes` refuses or truncates).
         **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500
