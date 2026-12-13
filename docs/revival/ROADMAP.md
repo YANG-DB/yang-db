@@ -406,6 +406,10 @@ Follow-ups (open):
       starting point)
 
 ## Phase 8 — Ongoing hygiene
+- [x] `VectorMappingTest` failed when run after `TestSuiteIndexProviderSuite` in one JVM (2026-12-13; local, alphabetical
+      order: `expected:<zstd_no_dict> but was:<null>`; CI's order hid it). Cause: the suite configures an empty codec for the
+      embedded node (`IndexSettings.configure`, a static global) and never reset it. Fixed in both places: the suite resets in
+      `@AfterClass`, the test in `@Before`
 - [x] CI Maven cache falls back to the latest cache when a `pom.xml` changes (#199). Before, a changed POM meant
       ~600 MB from Maven Central in all three jobs at once, and HTTP 429 failures (#196's JDK 11 job)
 - [x] CI survives Maven Central refusing the runner (2026-12-04, OQ2): the Maven cache is saved even when the build
