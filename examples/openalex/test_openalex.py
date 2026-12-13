@@ -65,7 +65,8 @@ class OntologyTest(unittest.TestCase):
         for label, kind in lo.LABELS:
             header = lo.read_csv(os.path.join(SAMPLE, label + ".csv.gz"))[0]
             if kind == "vertex":
-                self.assertEqual(header[1:], entities[label], label)
+                # embedding is not a CSV column: load_openalex.py adds the vectors with a bulk update
+                self.assertEqual(header[1:], [x for x in entities[label] if x != "embedding"], label)
                 self.assertTrue(set(entities[label]) <= declared)
             else:
                 pair = rels[label]
@@ -79,6 +80,11 @@ class OntologyTest(unittest.TestCase):
         self.assertEqual((f["type"], f["dimension"], f["method"]["space_type"], f["method"]["engine"]),
                          ("knn_vector", 384, "cosinesimil", "lucene"))
         self.assertTrue(m["settings"]["index"]["knn"])
+
+    def test_paper_index_body_has_only_keys_opensearch_accepts_on_create(self):
+        body = lo.paper_index_body()
+        self.assertEqual(set(body), {"settings", "mappings"})
+        self.assertEqual(body["mappings"]["properties"]["embedding"]["type"], "knn_vector")
 
     def test_bulk_update_adds_embedding_to_paper_documents(self):
         lines = lo.bulk_updates([{"id": "W1", "embedding": [0.1]}]).splitlines()

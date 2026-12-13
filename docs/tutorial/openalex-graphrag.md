@@ -36,18 +36,19 @@ python3 load_openalex.py --data data --reset                       # needs YANG-
 |---|---|
 | `embedding` | `knn_vector`, dimension 384, `space_type` cosinesimil, engine lucene, index setting `index.knn: true` |
 
-Status: the loader and the ontology are tested offline; the ontology and index provider have no vector property type
-yet, so `embedding` is not an ontology property. TODO F16 (0.17.0), which adds `knn` to patterns.
+Status: `embedding` is an ontology property of type `knn_vector(384, cosinesimil, lucene)`. Checked on a live engine
+(an image built from main, 2026-12-12): the 200-paper sample loads, `knn(p.embedding, $v, 5)` returns the same papers
+as OpenSearch's own k-NN search, and adding the authors (30) and then their institutions (21) matches the CSVs.
 
 ## Questions it is for
 
-All of these need **F16 (0.17.0)** until it merges; the syntax below is the planned shape and may change.
+The first query shape below is checked live (F16, 0.17.0); the hybrid one is not yet.
 
 - **Papers similar to a question, and who is two hops from them.** Embed the question with the same model, then
   start the pattern at its nearest papers: `MATCH (p:Paper)<-[:authored]-(a:Author)-[:affiliated_with]->(i:Institution)`
-  with `p` chosen by `knn(p.embedding, <vector>, 10)`. *Needs F16 (0.17.0).*
+  with `p` chosen by `knn(p.embedding, $v, 10)`, with the vector passed in `parameters` of `POST /query/cypher`. *Checked live.*
 - **Hybrid start.** Keyword filter and vector together: papers whose abstract matches `contrastive` (text search, works
-  today) and are among the 50 nearest to the question. *Needs F16 (0.17.0).*
+  today) and are among the 50 nearest to the question. *Not yet checked; hybrid text + vector scoring is open in F16.*
 - **Without vectors, today:** `MATCH (p:Paper)-[:has_topic]->(t:Topic {name: '...'}) RETURN *` and
   `MATCH (a:Paper)-[:cites]->(b:Paper) WHERE a.year > 2022 RETURN *`.
 

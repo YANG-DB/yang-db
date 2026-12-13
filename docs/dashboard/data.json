@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-13T00:06:48Z",
+ "generated_at": "2026-12-13T00:35:33Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -355,29 +355,29 @@
   "traces": [],
   "no_trace": [
    {
-    "session": "75bc45f2-4511-4354-a261-1dcf5b2227d5",
-    "kind": "main",
-    "task": "Observability benchmark relevance to yang-db",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.44,
-    "active_min": 21,
-    "first": "2026-12-12T16:44:23Z",
-    "last": "2026-12-13T00:06:48Z",
-    "last_write_min": 0.0,
-    "branch": "docs/s8-s9-demo-plans",
-    "writing": true
-   },
-   {
     "session": "74aa10c6-9fd7-482a-8d4a-0a6ce7426973",
     "kind": "main",
     "task": "Current status review",
     "model": "claude-sonnet-5-5",
-    "cost": 0.85,
-    "active_min": 13,
+    "cost": 1.79,
+    "active_min": 24,
     "first": "2026-12-12T01:42:37Z",
-    "last": "2026-12-12T16:03:54Z",
-    "last_write_min": 482.9,
-    "branch": "main",
+    "last": "2026-12-13T00:35:33Z",
+    "last_write_min": 0.0,
+    "branch": "fix/openalex-loader-index-comment",
+    "writing": true
+   },
+   {
+    "session": "75bc45f2-4511-4354-a261-1dcf5b2227d5",
+    "kind": "main",
+    "task": "Observability benchmark relevance to yang-db",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.5,
+    "active_min": 22,
+    "first": "2026-12-12T16:44:23Z",
+    "last": "2026-12-13T00:07:09Z",
+    "last_write_min": 28.4,
+    "branch": "docs/s8-s9-demo-plans",
     "writing": false
    },
    {
@@ -389,7 +389,7 @@
     "active_min": 1,
     "first": "2026-12-12T01:50:01Z",
     "last": "2026-12-12T01:50:47Z",
-    "last_write_min": 1336.0,
+    "last_write_min": 1364.8,
     "branch": "main",
     "writing": false
    }
@@ -441,7 +441,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-13T00:06:48Z",
+ "snapshot_at": "2026-12-13T00:35:33Z",
  "merged_prs": [
   1,
   89,

@@ -1431,7 +1431,10 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         `fetch_openalex.py` (topic subset from the OpenAlex API, abstracts rebuilt from the inverted index, optional
         `--embed` with all-MiniLM-L6-v2), ontology `OpenAlex` (Paper, Author, Institution, Topic; authored,
         affiliated_with, has_topic, cites), `load_openalex.py`, a 200-paper sample with embeddings (~0.37 MB) and
-        Python tests in CI. Not yet checked against a running engine (loader run and e2e come with F16). Open: the
+        Python tests in CI. **Run on a live engine 2026-12-12** (image built from main): the loader
+        had one bug (the index body's `_comment` key made OpenSearch refuse it, so `embedding` was mapped `float`; fixed,
+        tested) and `embedding` is now an ontology `knn_vector(384)` property; `knn` and one and two hops from it match
+        OpenSearch's own answers and the CSVs. e2e cases not yet added. Was open: the
         ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
       - [ ] **Queries on it** (need F16, F27, F28) and the **evidence** below: still open
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
