@@ -1436,6 +1436,17 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
       - [ ] **Queries on it** (need F16, F27, F28) and the **evidence** below: still open
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
+- [ ] S8 **Second-order exposure from news, GraphRAG on one OpenSearch** (draft plan 2026-12-12,
+      [S8_FINANCIAL_GRAPHRAG_DEMO.md](S8_FINANCIAL_GRAPHRAG_DEMO.md); builds on S7, F16, F26, F27, F28): real 13F holdings and GLEIF
+      ownership as the skeleton, a fictional-name Tier 1 with a synthetic supplier layer and planted events (scored against
+      known answers), and a Tier 2 on real names with LLM-extracted supplier edges (hand-checked precision, no recall claim).
+      Compared with a keyword alert, vector-only RAG and the AWS Neptune reference pipeline. Needs S7 run on a live engine
+      first; thresholds and the Neptune arm await the maintainer *(large)*
+- [ ] S9 **Incident blast radius and root cause on trace data in OpenSearch** (draft plan 2026-12-12,
+      [S9_OTEL_ROOT_CAUSE_DEMO.md](S9_OTEL_ROOT_CAUSE_DEMO.md); extends S2): the Improving benchmark's `obgen` data with its
+      five planted incidents as ground truth, a second index provider for the OTel-native span fields, queries Q1–Q11
+      against Trace Analytics, PPL/DSL and optionally ClickHouse. The claim is expressiveness, not speed. Needs
+      permission from the benchmark owners before any use of the generator, and F2.2 is optional *(large)*
 - **Order within 0.18.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
   whose queries that need aggregates (F18) are recorded as gaps.
 - **Reviewed and set aside (2026-12-02):**
