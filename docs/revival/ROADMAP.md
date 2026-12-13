@@ -1434,9 +1434,12 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         Python tests in CI. **Run on a live engine 2026-12-12** (image built from main): the loader
         had one bug (the index body's `_comment` key made OpenSearch refuse it, so `embedding` was mapped `float`; fixed,
         tested) and `embedding` is now an ontology `knn_vector(384)` property; `knn` and one and two hops from it match
-        OpenSearch's own answers and the CSVs. e2e cases not yet added. Was open: the
+        OpenSearch's own answers and the CSVs. e2e: `openalex_check` (knn, a year filter, one and two hops) and
+        `openalex_subgraph_check` (F27 subgraph equals the expected nodes and edges; F26 `maxNodes` refuses or truncates).
+        **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500
+        on `POST /query/cypher`, where the F26 docs say 422 for the page route (not checked there). Was open: the
         ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
-      - [ ] **Queries on it** (need F16, F27, F28) and the **evidence** below: still open
+      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open. The **evidence** below: still open
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
 - [ ] S8 **Second-order exposure from news, GraphRAG on one OpenSearch** (draft plan 2026-12-12,

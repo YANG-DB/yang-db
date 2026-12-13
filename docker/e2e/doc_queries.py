@@ -1912,6 +1912,153 @@ def knn_check(fuse, os_url):
     return failed
 
 
+def openalex_check(fuse, os_url):
+    """ROADMAP S7: the OpenAlex GraphRAG sample (examples/openalex: 200 papers, 384-dim embeddings) is loaded through the
+    documented loader, then knn starts a pattern and the pattern expands one and two hops. Expected answers: the papers
+    are OpenSearch's own knn search (size k); the authors and institutions come from the sample's CSV files. Returns the
+    number of failed checks."""
+    print("\nOpenAlex papers for GraphRAG: knn, then authors and institutions (S7)")
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "openalex"))
+    import load_openalex
+    sample = os.path.join(os.path.dirname(load_openalex.__file__), "sample")
+    failed = load_openalex.load(fuse, os_url, sample, reset=True)
+    if failed:
+        print(f"  FAIL  the loader reported {failed} problem(s)")
+        return failed
+    k = 5
+    top = http("POST", f"{os_url}/paper/_search", {"size": 1, "sort": [{"citedByCount": "desc"}], "_source": ["embedding"]})
+    v = top["hits"]["hits"][0]["_source"]["embedding"]
+    hits = http("POST", f"{os_url}/paper/_search", {"size": k, "_source": ["id"], "query": {"knn": {"embedding": {"vector": v, "k": k}}}})
+    papers = sorted(h["_source"]["id"] for h in hits["hits"]["hits"])
+    rows = lambda label: load_openalex.read_csv(os.path.join(sample, label + ".csv.gz"))[1]
+    authors = sorted({r[1] for r in rows("authored") if r[3] in papers})
+    institutions = sorted({r[3] for r in rows("affiliated_with") if r[1] in authors})
+
+    def ids(r, etype):
+        found = set()
+        def walk(o):
+            if isinstance(o, dict):
+                if o.get("eType") == etype:
+                    found.add(o.get("id") or o.get("eID"))
+                for x in o.values(): walk(x)
+            elif isinstance(o, list):
+                for x in o: walk(x)
+        walk(r.get("raw"))
+        return sorted(found)
+
+    def post(query):  # the vector goes in `parameters`: it is too long for the GET url
+        body = {"id": "openalex-check", "name": "openalex", "query": query, "ontology": "OpenAlex", "parameters": {"v": v},
+                "createCursorRequest": {"cursorType": "forwardPaths", "createPageRequest": {"pageSize": 1000}}}
+        try:
+            return {"raw": http("POST", f"{fuse}/query/cypher", body)}
+        except urllib.error.HTTPError as e:
+            return {"error": f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}"}
+
+    where = f"WHERE knn(p.embedding, $v, {k}) RETURN *"
+    year = http("POST", f"{os_url}/paper/_search", {"size": 1, "sort": [{"citedByCount": "desc"}], "_source": ["year"]})["hits"]["hits"][0]["_source"]["year"]
+    in_year = http("POST", f"{os_url}/paper/_search", {"size": k, "_source": ["id"], "query": {"knn": {"embedding": {
+        "vector": v, "k": k, "filter": {"term": {"year": year}}}}}})
+    papers_in_year = sorted(h["_source"]["id"] for h in in_year["hits"]["hits"])
+    checks = [
+        (f"the {k} papers nearest the most cited paper (the same as OpenSearch's knn search)",
+         f"MATCH (p:Paper) {where}", lambda r: ids(r, "Paper"), papers),
+        (f"the {k} nearest among the papers of {year} (a non-text condition is folded into knn's filter)",
+         f"MATCH (p:Paper) WHERE knn(p.embedding, $v, {k}) AND p.year = {year} RETURN *", lambda r: ids(r, "Paper"), papers_in_year),
+        ("their authors (one hop, from the authored CSV)",
+         f"MATCH (a:Author)-[:authored]->(p:Paper) {where}", lambda r: ids(r, "Author"), authors),
+        ("their authors' institutions (two hops, from the affiliated_with CSV)",
+         f"MATCH (i:Institution)<-[:affiliated_with]-(a:Author)-[:authored]->(p:Paper) {where}",
+         lambda r: ids(r, "Institution"), institutions),
+    ]
+    for title, query, measure, want in checks:
+        r = post(query)
+        got = measure(r) if "error" not in r else r["error"]
+        ok = got == want
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}\n        got: {len(got) if isinstance(got, list) else got} ids  expected: {len(want)} ids")
+        if not ok and isinstance(got, list):
+            print(f"        missing: {sorted(set(want) - set(got))[:5]}  extra: {sorted(set(got) - set(want))[:5]}")
+    return failed
+
+
+def openalex_subgraph_check(fuse, os_url):
+    """F27 + F26 on the OpenAlex sample: the two-hop knn question as a subgraph equals OpenSearch's knn(k=5) plus the
+    CSV edges; a small budget (F26) is refused with an error that names it, or truncates and says so. Returns the number
+    of failed checks. Run after openalex_check, which loads the sample."""
+    import csv, gzip
+    from collections import Counter
+    sample = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "openalex", "sample")
+    q = ("MATCH (i:Institution)<-[:affiliated_with]-(a:Author)-[:authored]->(p:Paper) "
+         "WHERE knn(p.embedding, $v, 5) RETURN *")
+
+    def post(budget=None, page=100000):
+        cur = {"cursorType": "subgraph", "createPageRequest": {"pageSize": page}}
+        if budget: cur["budget"] = budget
+        body = {"id": "oa-subgraph", "name": "oa", "query": q, "ontology": "OpenAlex", "parameters": {"v": v},
+                "createCursorRequest": cur}
+        try:
+            return {"raw": http("POST", f"{fuse}/query/cypher", body)}
+        except urllib.error.HTTPError as e:
+            return {"error": f"HTTP {e.code}: {e.read().decode(errors='replace')[:1500]}"}
+
+    def csv_rows(name):
+        with gzip.open(os.path.join(sample, name + ".csv.gz"), "rt") as f:
+            return list(csv.DictReader(f))
+
+    checks = []
+    try:
+        top = http("POST", f"{os_url}/paper/_search", {"size": 1, "sort": [{"citedByCount": "desc"}],
+                                                       "_source": ["embedding", "citedByCount"]})["hits"]["hits"][0]
+        v = top["_source"]["embedding"]
+        hits = http("POST", f"{os_url}/paper/_search", {"size": 5, "_source": ["id"],
+                    "query": {"knn": {"embedding": {"vector": v, "k": 5}}}})["hits"]["hits"]
+        papers = {h["_source"]["id"] for h in hits}
+        authored = {(r["entityA.id"], r["entityB.id"]) for r in csv_rows("authored") if r["entityB.id"] in papers}
+        authors = {a for a, _ in authored}
+        affil = {(r["entityA.id"], r["entityB.id"]) for r in csv_rows("affiliated_with") if r["entityA.id"] in authors}
+        insts = {i for _, i in affil}
+        # the pattern needs an author with an institution: drop authors without one
+        with_inst = {a for a, _ in affil}
+        authored = {(a, p) for a, p in authored if a in with_inst}
+        exp_nodes = {("Paper", p) for _, p in authored} | {("Author", a) for a, _ in authored} | {("Institution", i) for _, i in affil}
+        exp_edges = {("authored", a, p) for a, p in authored} | {("affiliated_with", a, i) for a, i in affil}
+
+        r = post()
+        if r.get("error"):
+            checks.append(("subgraph request", False, r["error"]))
+        else:
+            page = r["raw"]["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+            nodes, edges = page.get("nodes") or [], page.get("edges") or []
+            got_nodes = {(n["type"], n["id"]) for n in nodes}
+            got_edges = {(e["type"], e["source"]["id"], e["target"]["id"]) for e in edges}
+            checks += [
+                ("resultType subgraph", page.get("resultType") == "subgraph", f"{page.get('resultType')} rows={page.get('rows')}"),
+                ("papers = OpenSearch knn k=5", {i for t, i in got_nodes if t == "Paper"} == papers, f"{len([1 for t, _ in got_nodes if t == 'Paper'])} vs {len(papers)}"),
+                ("nodes equal expected by type and id", got_nodes == exp_nodes,
+                 f"{dict(Counter(t for t, _ in got_nodes))} vs {dict(Counter(t for t, _ in exp_nodes))}; missing={sorted(exp_nodes - got_nodes)[:3]} extra={sorted(got_nodes - exp_nodes)[:3]}"),
+                ("edges equal expected (type, start, end)", got_edges == exp_edges,
+                 f"{len(got_edges)} vs {len(exp_edges)}; missing={sorted(exp_edges - got_edges)[:3]} extra={sorted(got_edges - exp_edges)[:3]}"),
+                ("no node or edge twice", len(got_nodes) == len(nodes) and len(got_edges) == len(edges), f"{len(nodes)} nodes {len(edges)} edges"),
+            ]
+        f = post({"maxNodes": 10, "onBreach": "fail"})
+        checks.append(("maxNodes=10 fail: refused naming budget", "maxNodes=10" in json.dumps(f), str(f)[:200]))
+        t = post({"maxNodes": 10, "onBreach": "truncate"})
+        flag = []
+        def walk(o):
+            if isinstance(o, dict):
+                if "truncated" in o: flag.append(o["truncated"])
+                for x in o.values(): walk(x)
+            elif isinstance(o, list):
+                for x in o: walk(x)
+        walk(t.get("raw"))
+        checks.append(("maxNodes=10 truncate: flagged truncated", bool(flag) and bool(flag[0]), f"{flag[:1]} {t.get('error', '')[:100]}"))
+    except Exception as e:  # noqa: BLE001
+        checks.append(("openalex subgraph", False, f"{type(e).__name__}: {str(e)[:300]}"))
+    for name, ok, got in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} subgraph: {name}\n        {str(got)[:300]}")
+    return sum(not ok for _, ok, _ in checks)
+
+
 def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology="Dragons"):
     """runs a query through GET /query/<language>/run (the query is the <language> parameter); the response holds
     the first page, page_size rows (default: everything)"""
@@ -2299,6 +2446,8 @@ def main(argv=None):
     failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
     failed += knn_check(a.fuse, a.opensearch)
+    failed += openalex_check(a.fuse, a.opensearch)
+    failed += openalex_subgraph_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)
     failed += mapping_golden_check(a.fuse, a.opensearch)
     failed += redundant_fields_check(a.opensearch)

@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-13T00:35:33Z",
+ "generated_at": "2026-12-13T00:40:30Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -17,7 +17,7 @@
     "done": 1,
     "total": 2,
     "pending": [
-     "Queries on it (need F16, F27, F28) and the evidence below: still open freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune A\u2026"
+     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same question\u2026"
     ],
     "in_next_release": true,
     "model": "opus",
@@ -197,6 +197,10 @@
      "title": "Valid Cypher that crashes the translator or planner instead of running or being refused"
     },
     {
+     "id": "Q52",
+     "title": "knn(...) AND search.match(...) applies the text condition after the k nearest are chosen"
+    },
+    {
      "id": "Q45",
      "title": "The opt-in JMX in start-fuse-service.sh has no authentication"
     },
@@ -305,7 +309,7 @@
     "done": 1,
     "total": 2,
     "pending": [
-     "Queries on it (need F16, F27, F28) and the evidence below: still open freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune A\u2026"
+     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same question\u2026"
     ],
     "model": "opus",
     "model_why": "default",
@@ -359,11 +363,37 @@
     "kind": "main",
     "task": "Current status review",
     "model": "claude-sonnet-5-5",
-    "cost": 1.79,
-    "active_min": 24,
+    "cost": 2.28,
+    "active_min": 29,
     "first": "2026-12-12T01:42:37Z",
-    "last": "2026-12-13T00:35:33Z",
+    "last": "2026-12-13T00:40:30Z",
     "last_write_min": 0.0,
+    "branch": "fix/openalex-loader-index-comment",
+    "writing": true
+   },
+   {
+    "session": "74aa10c6-9fd7-482a-8d4a-0a6ce7426973/agent-abf25d86cf86ed39e",
+    "kind": "subagent",
+    "task": "Hybrid knn+keyword live check",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.26,
+    "active_min": 1,
+    "first": "2026-12-13T00:38:39Z",
+    "last": "2026-12-13T00:39:58Z",
+    "last_write_min": 0.5,
+    "branch": "fix/openalex-loader-index-comment",
+    "writing": true
+   },
+   {
+    "session": "74aa10c6-9fd7-482a-8d4a-0a6ce7426973/agent-a52a43b1ce931e797",
+    "kind": "subagent",
+    "task": "Subgraph F27 live check",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.22,
+    "active_min": 1,
+    "first": "2026-12-13T00:38:39Z",
+    "last": "2026-12-13T00:39:26Z",
+    "last_write_min": 1.1,
     "branch": "fix/openalex-loader-index-comment",
     "writing": true
    },
@@ -376,7 +406,7 @@
     "active_min": 22,
     "first": "2026-12-12T16:44:23Z",
     "last": "2026-12-13T00:07:09Z",
-    "last_write_min": 28.4,
+    "last_write_min": 33.4,
     "branch": "docs/s8-s9-demo-plans",
     "writing": false
    },
@@ -389,7 +419,7 @@
     "active_min": 1,
     "first": "2026-12-12T01:50:01Z",
     "last": "2026-12-12T01:50:47Z",
-    "last_write_min": 1364.8,
+    "last_write_min": 1369.7,
     "branch": "main",
     "writing": false
    }
@@ -405,7 +435,7 @@
     "done": 1,
     "total": 2,
     "pending": [
-     "Queries on it (need F16, F27, F28) and the evidence below: still open freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune A\u2026"
+     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same question\u2026"
     ],
     "model": "opus",
     "model_why": "default",
@@ -441,7 +471,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-13T00:35:33Z",
+ "snapshot_at": "2026-12-13T00:40:30Z",
  "merged_prs": [
   1,
   89,
