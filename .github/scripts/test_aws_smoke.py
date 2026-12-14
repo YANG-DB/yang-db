@@ -774,6 +774,61 @@ class FeatureChecks(unittest.TestCase):
         self.assertIn('"smoke_knn"', open(SCRIPTS[0]).read())
 
 
+class RoleFileAndStepGuards(unittest.TestCase):
+    """Run 8: the role lacked the scroll permissions and fuse_node_info, and one failing check skipped the later steps."""
+
+    ROLE = os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json")
+
+    def role(self):
+        import json
+        with open(self.ROLE) as f:
+            return json.load(f)
+
+    def test_role_file_grants_scroll_and_scroll_clear_to_the_cluster(self):
+        cluster = self.role()["cluster_permissions"]
+        self.assertIn("indices:data/read/scroll", cluster)
+        self.assertIn("indices:data/read/scroll/clear", cluster)
+
+    def test_role_file_gives_the_engine_its_node_info_index(self):
+        own = [b for b in self.role()["index_permissions"] if b["allowed_actions"] == ["indices_all"]][0]
+        self.assertIn("fuse_node_info*", own["index_patterns"])
+
+    def test_role_file_still_has_what_it_had(self):
+        role = self.role()
+        for p in ("cluster_composite_ops", "cluster:monitor/state", "indices:admin/template/put"):
+            self.assertIn(p, role["cluster_permissions"])
+        own = [b for b in role["index_permissions"] if b["allowed_actions"] == ["indices_all"]][0]
+        for p in (".idgenerator", ".yangdb_load_profile", "fuse_system*", "projection*"):
+            self.assertIn(p, own["index_patterns"])
+
+    def test_role_body_built_for_the_smoke_keeps_the_new_grants(self):
+        sc = HopExpectations().load()
+        role = sc.role_body(self.ROLE, __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
+        self.assertIn("indices:data/read/scroll/clear", sc.permission_names(role))
+
+    def step(self, name_part):
+        steps = workflow_text().split("\n      - name: ")
+        match = [x for x in steps if x.startswith(name_part)]
+        self.assertEqual(len(match), 1, name_part)
+        return match[0]
+
+    def test_probe_minimize_and_renewal_steps_run_after_a_failed_checks_step(self):
+        for name in ("Service probe", "Minimal role", "Credential renewal"):
+            cond = re.search(r"\n        if: (.*)", self.step(name)).group(1)
+            self.assertIn("!cancelled()", cond, name)
+            self.assertNotIn("success()", cond, name)
+            self.assertNotEqual(cond.strip(), "always()", name)
+
+    def test_the_optional_steps_stay_optional(self):
+        self.assertIn("minimize_permissions == 'true'", self.step("Minimal role"))
+        self.assertIn("credential_renewal == 'true'", self.step("Credential renewal"))
+        self.assertIn("credential_renewal == 'true'", self.step("Assume the deployer role again (the first"))
+
+    def test_the_steps_need_a_domain_and_teardown_stays_always(self):
+        self.assertIn("env.SMOKE_ENDPOINT != ''", self.step("Service probe"))
+        self.assertIn("if: always()", self.step("Delete the domain and verify"))
+
+
 class RenewalCredentials(unittest.TestCase):
     """smoke.sh renew writes the JSON the SDK's credential_process expects, atomically, and masks the values."""
     def test_renew_writes_credential_process_json_and_masks(self):

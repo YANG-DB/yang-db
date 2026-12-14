@@ -477,6 +477,29 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 | **0.19.0** | Business entities and semantic layer | F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
+### 0.17.0 gaps (reviewed 2026-12-14)
+What the plan above does not cover, from a review of main after #373. Checked against the ROADMAP and the code where stated.
+- [ ] **Evidence that graph retrieval helps** *(must)*: nothing measures GraphRAG answers against plain vector search. The S7
+      demo queries and the comparison (with intervals, on a question set written for it) are not done. Until they are, the
+      notes may say what the features do, not that they improve answers.
+- [ ] **The new features on AWS** *(must)*: knn (F16), budgets (F26), the subgraph cursor (F27) and the MCP server (F28) have run
+      only in the Docker rehearsal; the smoke test has not checked them on a managed domain, and run 8's projection at scale
+      did not finish. The 0.16.0 release also shipped without the smoke test. Needs the role-and-workflow PR first
+      (Run 9 above), then a run (the owner's fresh word and an estimate card).
+- [ ] **How an agent gets a query vector** *(to decide, small)*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
+      and no mention of `knn` or vectors, so an agent that wants a similarity start must bring a vector from elsewhere.
+      Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.
+- [ ] **The MCP server and budgets** *(to decide, small)*: checked: the server has no budget parameter (F26 caps apply as the
+      engine's configured caps only), and the docs have no note on data returned to an agent being untrusted text. Add the
+      note, and decide whether a tool call may lower the caps.
+- [ ] **Not in 0.17.0, to say so in the notes** *(small)*: several `MATCH` clauses, `WITH`, `OPTIONAL MATCH` (F39 to F41, Q35:
+      a knn query is one `MATCH`); ordering multi-hop results by the knn score (F34.4b) and hybrid text-plus-vector
+      scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
+      (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
+- [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
+      Dependabot alert #101 (1 high on main) is open; decide whether it blocks the release.
+- [ ] **Undecided**: F25 and F29 (about 6 units, about $40, Opus): in 0.17.0 or moved out; F52 and F53 are ideas only.
+
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
@@ -1585,7 +1608,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             Still to do: grant the scroll permissions and `fuse_node_info` in `fgac-role.json`, let probe/minimize run after a failed step, rerun.
       - [ ] Run 9 and what comes with it (planned 2026-12-11, not started; each needs the owner's word, an estimate card, and a fresh
             word for the run itself, which spends their money):
-            - [ ] **Role file:** add `indices:data/read/scroll` and `indices:data/read/scroll/clear` (cluster permissions) and the
+            - [x] **Role file** (built 2026-12-14, not yet run on AWS): add `indices:data/read/scroll` and `indices:data/read/scroll/clear` (cluster permissions) and the
                   `fuse_node_info*` index to `docs/deploy/aws/fgac-role.json` (the smoke script builds the role from it), and say so in
                   `docs/deploy/aws.md`; a test per entry. The engine already survives a refused clear (Q51), so the grant is for tidiness
                   (no scroll left open until its keep-alive) and to stop the 403 every 30 s on `fuse_node_info`.
@@ -1597,7 +1620,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   read-back and aggregate). Not covered: the fuse-mcp process itself, a knn index with a faiss or nmslib engine, hybrid
                   text and vector search (Q52), the 422 status on the cursor page route (the check reads the refusal's text on `POST /query`).
                   The engine role's index list gained `smoke_knn`.
-            - [ ] **Workflow:** make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
+            - [x] **Workflow** (built 2026-12-14, not yet run on AWS): make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
                   teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
             - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
                   rows, the thread-pool rejections under the bulk load, the probe-index count, the projection index size, and the

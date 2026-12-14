@@ -118,6 +118,11 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor
   documents carry the caller's name in `owner` (recorded only: any `read` principal still sees every query until F14).
   The same `index` permission on `fuse_system` covers them;
+- the cluster actions `indices:data/read/scroll` and `indices:data/read/scroll/clear`: an answer of more than one page opens a
+  scroll and the engine clears it when it has read the rows. Run 8 on a managed domain showed the role without the clear
+  action; the engine now logs a warning and still answers (Q51), but the scroll then stays open until its keep-alive ends, so
+  `fgac-role.json` grants both. The engine also writes its node heartbeat to `fuse_node_info` every 30 s, so the same file
+  grants `indices_all` on `fuse_node_info*` (run 8's log showed a `403` every 30 s without it);
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
