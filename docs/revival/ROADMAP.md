@@ -498,7 +498,8 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
 - [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
       Dependabot alert #101 (1 high on main) is open; decide whether it blocks the release.
-- [ ] **Undecided**: F25 and F29 (about 6 units, about $40, Opus): in 0.17.0 or moved out; F52 and F53 are ideas only.
+- [ ] **Undecided**: F29 (about 3 units, Opus): in 0.17.0 or moved out; F52 and F53 are ideas only. F25 is in 0.17.0
+      (spreading activation on the `subgraph` cursor; personalized PageRank not done).
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
@@ -866,13 +867,23 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       - a set of start nodes and a set of end nodes in one request.
       A search from both ends at once keeps these affordable on graphs where the number of reachable nodes grows fast
       with depth. *(medium–large, after F2.2)*
-- [ ] F25 **Ranked neighbourhoods**: order the nodes a traversal reaches by how strongly they connect to the start
+- [x] F25 **Ranked neighbourhoods**: order the nodes a traversal reaches by how strongly they connect to the start
       nodes, not only list them.
       - **Scoring options:**
         - spreading activation: each hop multiplies the score by a decay and the edge's weight;
         - personalized PageRank computed only over the subgraph the query reached.
       - **Difference from F11:** F11 computes global scores in a batch job. This scoring runs per query, inside it.
       - **Use:** the ranking step of GraphRAG, together with F16 and F17. *(medium)*
+      - **Done (2026-12-14, for 0.17.0), spreading activation only:** a `rank` field on the `subgraph` cursor request
+        (`{decay, weightProperty, topK}`, class `SubgraphRank`); each node gets a `score` and nodes come best first.
+        Start nodes (hop 0) score 1; activation flows along each edge read from the nearer end to the farther one (by
+        hop), times `decay` and the edge's weight; paths add up. Computed in `SubgraphTraversalCursor` from the rows
+        the traversal read (no extra request, no state beyond the cursor); budgets (F26) apply below it. Off by
+        default: without `rank` the output is unchanged. Bad values answer 400 before the query runs. Docs:
+        [ranked-neighbourhoods.md](../tutorial/sample/dragons/ranked-neighbourhoods.md); OpenAPI `SubgraphRank`; e2e
+        `ranked_subgraph_check` (scores computed independently from the paths cursor's rows).
+        Not done: personalized PageRank over the reached subgraph; seeding start nodes with their `knn` score
+        (F34.4b); `rank` on the `GET .../run` routes and in the MCP server (F28); any measure of GraphRAG answer quality.
 - [x] F26 **Traversal budgets**: per-request limits on nodes visited, frontier size, edges followed per node, and time,
       so that a hop through a node with millions of edges fails fast with a clear error (or returns a truncated,
       flagged result) instead of overloading the cluster.

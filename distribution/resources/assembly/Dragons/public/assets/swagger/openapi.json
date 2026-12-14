@@ -4392,8 +4392,35 @@
           "budget": {
             "$ref": "#/components/schemas/TraversalBudget"
           },
+          "rank": {
+            "$ref": "#/components/schemas/SubgraphRank"
+          },
           "createPageRequest": {
             "$ref": "#/components/schemas/CreatePageRequest"
+          }
+        }
+      },
+      "SubgraphRank": {
+        "type": "object",
+        "description": "F25, subgraph cursor only: score each node by spreading activation from the start nodes (hop 0 scores 1; each edge outward multiplies by decay and its weight; paths add up) and return nodes best first, each with a score. Bad values are refused with 400",
+        "properties": {
+          "decay": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "description": "What one hop multiplies the score by"
+          },
+          "weightProperty": {
+            "type": "string",
+            "description": "An edge property whose number also multiplies the score along that edge; missing or not a number = 1"
+          },
+          "topK": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "Keep only the best topK new nodes of each page, and the edges between kept nodes"
           }
         }
       },
