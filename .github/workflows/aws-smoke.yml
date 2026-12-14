@@ -99,8 +99,11 @@ jobs:
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
             --bulk-rows 100000 --projection-sizes 1000,10000,100000 --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
+      # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
+      # check); the teardown stays `always()`. A cancelled run skips them.
       # As the master user (the deployer role, whose credentials are the runner's AWS_*): which index settings the service accepts
       - name: Service probe (codecs, shards, replicas, force-merge) as the deployer role
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
         run: |
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --phase probe --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
@@ -108,7 +111,7 @@ jobs:
 
       # As the master user: each permission of the engine role away in turn, the suite rerun as the engine role, the role restored
       - name: Minimal role (one permission at a time)
-        if: github.event.inputs.minimize_permissions == 'true'
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && github.event.inputs.minimize_permissions == 'true' }}
         run: |
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --phase minimize --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
@@ -116,14 +119,14 @@ jobs:
 
       # A second engine on renewable credentials: the first ones last 15 minutes, a renewal is written at minute 5
       - name: Assume the deployer role again (the first credentials are about to age out)
-        if: github.event.inputs.credential_renewal == 'true'
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && github.event.inputs.credential_renewal == 'true' }}
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
           role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
           aws-region: us-east-2
 
       - name: Credential renewal (a second engine on credential_process, about 18 minutes)
-        if: github.event.inputs.credential_renewal == 'true'
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && github.event.inputs.credential_renewal == 'true' }}
         run: |
           set -o pipefail
           bash docs/deploy/aws/smoke/smoke.sh refresh

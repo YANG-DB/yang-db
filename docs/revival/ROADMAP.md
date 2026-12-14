@@ -1608,11 +1608,11 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             Still to do: grant the scroll permissions and `fuse_node_info` in `fgac-role.json`, let probe/minimize run after a failed step, rerun.
       - [ ] Run 9 and what comes with it (planned 2026-12-11, not started; each needs the owner's word, an estimate card, and a fresh
             word for the run itself, which spends their money):
-            - [ ] **Role file:** add `indices:data/read/scroll` and `indices:data/read/scroll/clear` (cluster permissions) and the
+            - [x] **Role file** (built 2026-12-14, not yet run on AWS): add `indices:data/read/scroll` and `indices:data/read/scroll/clear` (cluster permissions) and the
                   `fuse_node_info*` index to `docs/deploy/aws/fgac-role.json` (the smoke script builds the role from it), and say so in
                   `docs/deploy/aws.md`; a test per entry. The engine already survives a refused clear (Q51), so the grant is for tidiness
                   (no scroll left open until its keep-alive) and to stop the 403 every 30 s on `fuse_node_info`.
-            - [ ] **Workflow:** make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
+            - [x] **Workflow** (built 2026-12-14, not yet run on AWS): make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
                   teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
             - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
                   rows, the thread-pool rejections under the bulk load, the probe-index count, the projection index size, and the
