@@ -247,6 +247,7 @@ public class TestSuiteIndexProviderSuite implements BaseSuiteMarker {
     @AfterClass
     public static void tearDown() throws Exception {
         GlobalElasticEmbeddedNode.close();
+        IndexSettings.reset(); // setUp configured an empty codec for the embedded node; later tests in this JVM expect the defaults
     }
 
 

@@ -13,7 +13,8 @@
         "abstract",
         "year",
         "citedByCount",
-        "doi"
+        "doi",
+        "embedding"
       ]
     },
     {
@@ -138,6 +139,11 @@
       "pType": "abstract",
       "name": "abstract",
       "type": "text"
+    },
+    {
+      "pType": "embedding",
+      "name": "embedding",
+      "type": "knn_vector(384, cosinesimil, lucene)"
     },
     {
       "pType": "year",

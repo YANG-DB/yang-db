@@ -406,6 +406,10 @@ Follow-ups (open):
       starting point)
 
 ## Phase 8 — Ongoing hygiene
+- [x] `VectorMappingTest` failed when run after `TestSuiteIndexProviderSuite` in one JVM (2026-12-13; local, alphabetical
+      order: `expected:<zstd_no_dict> but was:<null>`; CI's order hid it). Cause: the suite configures an empty codec for the
+      embedded node (`IndexSettings.configure`, a static global) and never reset it. Fixed in both places: the suite resets in
+      `@AfterClass`, the test in `@Before`
 - [x] CI Maven cache falls back to the latest cache when a `pom.xml` changes (#199). Before, a changed POM meant
       ~600 MB from Maven Central in all three jobs at once, and HTTP 429 failures (#196's JDK 11 job)
 - [x] CI survives Maven Central refusing the runner (2026-12-04, OQ2): the Maven cache is saved even when the build
@@ -1479,11 +1483,29 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         `fetch_openalex.py` (topic subset from the OpenAlex API, abstracts rebuilt from the inverted index, optional
         `--embed` with all-MiniLM-L6-v2), ontology `OpenAlex` (Paper, Author, Institution, Topic; authored,
         affiliated_with, has_topic, cites), `load_openalex.py`, a 200-paper sample with embeddings (~0.37 MB) and
-        Python tests in CI. Not yet checked against a running engine (loader run and e2e come with F16). Open: the
+        Python tests in CI. **Run on a live engine 2026-12-12** (image built from main): the loader
+        had two bugs (the index body's `_comment` key made OpenSearch refuse it, so `embedding` was mapped `float`; and the
+        index file typed only `embedding`, so on a fresh cluster `year` and `citedByCount` were mapped as text, which cannot
+        be sorted and compares numbers as strings: CI's e2e caught it; both fixed, tested) and `embedding` is now an ontology `knn_vector(384)` property; `knn` and one and two hops from it match
+        OpenSearch's own answers and the CSVs. e2e: `openalex_check` (knn, a year filter, one and two hops) and
+        `openalex_subgraph_check` (F27 subgraph equals the expected nodes and edges; F26 `maxNodes` refuses or truncates).
+        **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500
+        on `POST /query/cypher`, where the F26 docs say 422 for the page route (not checked there). Was open: the
         ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
-      - [ ] **Queries on it** (need F16, F27, F28) and the **evidence** below: still open
+      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open. The **evidence** below: still open
       - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
         freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
+- [ ] S8 **Second-order exposure from news, GraphRAG on one OpenSearch** (draft plan 2026-12-12,
+      [S8_FINANCIAL_GRAPHRAG_DEMO.md](S8_FINANCIAL_GRAPHRAG_DEMO.md); builds on S7, F16, F26, F27, F28): real 13F holdings and GLEIF
+      ownership as the skeleton, a fictional-name Tier 1 with a synthetic supplier layer and planted events (scored against
+      known answers), and a Tier 2 on real names with LLM-extracted supplier edges (hand-checked precision, no recall claim).
+      Compared with a keyword alert, vector-only RAG and the AWS Neptune reference pipeline. Needs S7 run on a live engine
+      first; thresholds and the Neptune arm await the maintainer *(large)*
+- [ ] S9 **Incident blast radius and root cause on trace data in OpenSearch** (draft plan 2026-12-12,
+      [S9_OTEL_ROOT_CAUSE_DEMO.md](S9_OTEL_ROOT_CAUSE_DEMO.md); extends S2): the Improving benchmark's `obgen` data with its
+      five planted incidents as ground truth, a second index provider for the OTel-native span fields, queries Q1–Q11
+      against Trace Analytics, PPL/DSL and optionally ClickHouse. The claim is expressiveness, not speed. Needs
+      permission from the benchmark owners before any use of the generator, and F2.2 is optional *(large)*
 - **Order within 0.18.0:** S3 first (the best-known data, and a natural graph), then S5 and S6 (new domains), then S4,
   whose queries that need aggregates (F18) are recorded as gaps.
 - **Reviewed and set aside (2026-12-02):**

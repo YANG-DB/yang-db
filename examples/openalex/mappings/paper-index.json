@@ -1,5 +1,5 @@
 {
-  "_comment": "Index settings and mapping for the paper index: the embedding field is the contract shared with F16 (knn in Cypher patterns). TODO(F16): the ontology and index provider have no vector property type yet, so OpenAlex.json does not list `embedding`; the loader creates this index itself before `load/ontology/OpenAlex/init`.",
+  "_comment": "Index settings and mapping for the paper index, created by load_openalex.py before `load/ontology/OpenAlex/init`: the engine does not add mappings to an index that already exists, so every Paper property is typed here as in OpenAlex.json (a field left out is mapped by OpenSearch from the first CSV value, a string, so year and citedByCount would become text and could not be sorted or compared as numbers). embedding is the knn_vector contract shared with F16.",
   "settings": {
     "index": {
       "knn": true
@@ -7,6 +7,27 @@
   },
   "mappings": {
     "properties": {
+      "id": {
+        "type": "keyword"
+      },
+      "type": {
+        "type": "keyword"
+      },
+      "title": {
+        "type": "text"
+      },
+      "abstract": {
+        "type": "text"
+      },
+      "year": {
+        "type": "integer"
+      },
+      "citedByCount": {
+        "type": "integer"
+      },
+      "doi": {
+        "type": "keyword"
+      },
       "embedding": {
         "type": "knn_vector",
         "dimension": 384,

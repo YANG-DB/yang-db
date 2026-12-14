@@ -31,6 +31,12 @@ def http(method, url, body=None, timeout=600, ndjson=False):
     return json.loads(raw) if raw else None
 
 
+def paper_index_body():
+    """The paper index definition without its `_comment`-style keys: OpenSearch rejects unknown top-level keys."""
+    with open(PAPER_INDEX) as f:
+        return {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+
+
 def read_csv(path):
     with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
         rows = list(csv.reader(f))
@@ -79,7 +85,7 @@ def load(fuse, os_url, data, reset, chunk_rows=2000):
     if reset:
         step("GET load/ontology/OpenAlex/drop (reset)", lambda: http("GET", f"{fuse}/load/ontology/OpenAlex/drop"))
     if embeddings:  # the knn index must exist before init: knn is an index setting, fixed at creation
-        step("PUT paper index with knn_vector embedding", lambda: http("PUT", f"{os_url}/paper", json.load(open(PAPER_INDEX))))
+        step("PUT paper index with knn_vector embedding", lambda: http("PUT", f"{os_url}/paper", paper_index_body()))
     step("GET load/ontology/OpenAlex/init", lambda: http("GET", f"{fuse}/load/ontology/OpenAlex/init"))
     for label, kind in LABELS:
         header, rows = read_csv(os.path.join(data, label + ".csv.gz"))

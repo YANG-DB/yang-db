@@ -6,6 +6,7 @@ import com.yangdb.fuse.model.ontology.Property;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.schema.IndexProvider;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Test;
 import org.opensearch.common.settings.Settings;
 
@@ -16,6 +17,11 @@ import java.util.Map;
 
 /** ROADMAP F16: an ontology property of type knn_vector(...) maps to an OpenSearch knn_vector field. */
 public class VectorMappingTest {
+
+    @Before
+    public void resetIndexSettings() {
+        IndexSettings.reset(); // a static global: a test that ran earlier in the same JVM may have configured it
+    }
 
     private static Ontology dragonsWithEmbedding(String type) throws Exception {
         Ontology ont = new ObjectMapper().readValue(new File("../../distribution/resources/assembly/Dragons/ontology/Dragons.json"), Ontology.class);
