@@ -97,10 +97,26 @@ OpenSearch 3.x: the latest version the service offers is 3.9 (the owner's inform
 `opensearch_version` = `3.9`. The engine is built against 3.10.1, so a 3.9 run also checks a client one minor version ahead of
 the server. If the service does not offer a version, `create-domain` is refused at once (no domain, no cost) and the message names the versions it does offer.
 
+## The 0.17.0 features (`--feature-checks`, built 2026-12-14, not yet run on AWS)
+
+The checks step and the CI rehearsal pass `--feature-checks`, which adds rows for the 0.17.0 features after the main checks
+(an error in one is a `FAIL` row and the next still runs):
+
+| Feature | What is checked |
+|---|---|
+| knn (F16) | 200 generated documents with a 16-dimension `knn_vector` go into the index `smoke_knn` (cosine, lucene, 2 shards, `index.knn`); `knn(p.embedding, $v, 5) ... ORDER BY search.score(p) DESC LIMIT 5` must return the 5 nearest, nearest first, for three known vectors. The expected order is computed in the script by brute-force cosine over the same vectors. Never deletes the index (a delete of a missing index is a 403 for the engine role), so a rerun overwrites the documents |
+| budgets (F26) | `maxNodes=3` with `onBreach: fail` is refused with text naming `maxNodes=3 at hop`; with `truncate` the answer has fewer relationships and `truncated.budget = maxNodes`. The status of the refusal is printed, not required: the page route answers 422, `POST /query` puts the same text in the error |
+| subgraph (F27) | the `subgraph` cursor on Person-Own-Dragon: result type, distinct edges equal to the CSV edges whose two vertices exist, distinct nodes equal to the paths' entities, no node or edge twice, hops 0 and 1 |
+| MCP routes (F28) | the engine calls of `fuse-mcp` (`YangDbTools.java`) answer: catalog list and get with `aiContext` on Dragon and Fire, cypher run, explain (`POST /query/cypher`, `plan/print`, delete), projection list, read-back and aggregate. The `fuse-mcp` process is not run |
+
+The engine role needs `smoke_knn` in its index patterns (`smoke.sh` and `smoke_checks.py` both list it). Not covered: the
+`fuse-mcp` process, faiss or nmslib engines, hybrid text and vector search (KNOWN_ISSUES Q52). Every new check has a unit
+test that makes it fail when its feature is broken (`FeatureChecks` in `.github/scripts/test_aws_smoke.py`).
+
 ## Rehearsal (free)
 
 `smoke_checks.py --local-opensearch http://localhost:9200 [--reset]` runs the same loads, counts, hops and `fuse_system` calls
-against a plain OpenSearch, without signing, a role or botocore. The Docker e2e job in CI does this on every pull request,
+against a plain OpenSearch (with `--feature-checks` the CI job also runs the 0.17.0 rows; the Docker image's k-NN plugin is the same one the e2e `knn_check` uses), without signing, a role or botocore. The Docker e2e job in CI does this on every pull request,
 so a flaw in a check shows there and not in a paid run. It checks the checks, not SigV4 or the role.
 
 ## One-time IAM setup (already done by the owner; nothing secret belongs here)

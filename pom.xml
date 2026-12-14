@@ -174,7 +174,7 @@
         <!--jooby plugin -->
         <jooby.version>1.6.9</jooby.version>
         <!-- F15: Micrometer (Apache License 2.0) -->
-        <micrometer.version>1.13.6</micrometer.version>
+        <micrometer.version>1.15.12</micrometer.version>
 
         <!-- fastutil -->
         <fastutil.version>8.1.1</fastutil.version>

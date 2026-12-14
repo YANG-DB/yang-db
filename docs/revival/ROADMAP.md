@@ -479,9 +479,12 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 
 ### 0.17.0 gaps (reviewed 2026-12-14)
 What the plan above does not cover, from a review of main after #373. Checked against the ROADMAP and the code where stated.
-- [ ] **Evidence that graph retrieval helps** *(must)*: nothing measures GraphRAG answers against plain vector search. The S7
-      demo queries and the comparison (with intervals, on a question set written for it) are not done. Until they are, the
-      notes may say what the features do, not that they improve answers.
+- [x] **Evidence that graph retrieval helps** *(must)*: built and measured once (2026-12-14, S7 below,
+      [`examples/openalex/evidence`](https://github.com/YANG-DB/yang-db/blob/main/examples/openalex/evidence/README.md)):
+      30 relationship questions and 6 controls on a 2,000-paper OpenAlex set, plain k-NN documents against knn + pattern +
+      subgraph from the same start, one CI run. Graph retrieval helped on relationships the documents do not hold
+      (citations, co-author papers) and tied on what they do; truth uses the same edges the graph reads, one dataset and
+      one run, so the notes may say it helped on this set, not in general. Bedrock comparison and an LLM in the loop open.
 - [ ] **The new features on AWS** *(must)*: knn (F16), budgets (F26), the subgraph cursor (F27) and the MCP server (F28) have run
       only in the Docker rehearsal; the smoke test has not checked them on a managed domain, and run 8's projection at scale
       did not finish. The 0.16.0 release also shipped without the smoke test. Needs the role-and-workflow PR first
@@ -497,8 +500,8 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
       (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
 - [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
-      Dependabot alert #101 (1 high on main) is open; decide whether it blocks the release.
-- [ ] **Undecided**: F25 and F29 (about 6 units, about $40, Opus): in 0.17.0 or moved out; F52 and F53 are ideas only.
+      Dependabot alert #101 (micrometer-core DoS, high) is fixed by pinning 1.15.12 (was 1.13.6); no patched 1.13.x or 1.14.x exists.
+- [ ] **Undecided**: F25 and F29 (about 6 units, about $40, Opus): in 0.17.0 or moved out; F52, F53 and F54 are ideas only.
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
@@ -1383,6 +1386,26 @@ Listed in the order recommended.
         *(1 unit)*; (b) a relationship-rich retail sample and a 30 to 50 question set where the plain search is expected to
         fall short, with the answers checked by hand *(2 units)*; (c) the MCP tool added to that sample's agent, compared
         with and without, reported with intervals and what it cost *(2 units)*. Stop after (a) or (b) if the answer is no.
+- [ ] F54 **Search that learns from use** *(idea, 2026-12-14; after 0.17.0 and F16's hybrid scoring; needs a go-ahead
+      and an estimate)*: use what past queries showed to rank later results better and to pick better plans. The building
+      blocks ship with OpenSearch: the [Learning to Rank plugin](https://github.com/opensearch-project/opensearch-learning-to-rank-base),
+      User Behavior Insights (UBI, a log of queries and the results people used) and the Search Relevance Workbench.
+      - **The rule:** learning may change the **order** of ranked or approximate results (`knn`, GraphRAG retrieval) and
+        **how fast** a query runs. It must never change what an exact Cypher query returns.
+      - **Plan (in order; each step only if the one before shows a gain):**
+        (a) **Feedback log** *(small)*: record, UBI-style, which results of a `knn` or subgraph query were used: clicked,
+        or cited by an agent through the MCP server (F28). Nothing can be learned without it.
+        (b) **Learned re-ranking for retrieval** *(medium)*: re-score the `knn` hits and the F27 subgraph nodes with an
+        LTR model over features such as vector similarity, BM25 score, hop distance, node degree and type, and past use;
+        run as the plugin's rescore step. Measured on S7 (OpenAlex) against plain `knn` with intervals.
+        (c) **Planner cost feedback** *(medium–large, new territory)*: record the real row counts of each plan step and
+        correct the statistics behind the cost-based planner for later queries (adaptive query optimization); fewer bad
+        starting points also means fewer F26 budget breaches. Measured as plan time and the runtime of the e2e query set.
+        (d) **Remembered translations** *(small, with F28 and F46)*: keep question-to-pattern pairs that ran and were
+        accepted, and offer them as examples next to the ontology's `exampleQuestions`.
+      - **Unknowns:** whether the LTR plugin is available on Amazon OpenSearch Service and Serverless at our version;
+        how much feedback a deployment needs before a model beats the plain score; privacy of the feedback log
+        (it holds questions, so it needs a retention setting).
 - [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
@@ -1515,9 +1538,19 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500
         on `POST /query/cypher`, where the F26 docs say 422 for the page route (not checked there). Was open: the
         ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
-      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open. The **evidence** below: still open
-      - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
-        freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
+      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open. The **evidence** below: answer quality measured once; Bedrock comparison open
+      - [x] **Evidence: graph retrieval against plain vector retrieval** (built and measured once, 2026-12-14,
+        [`examples/openalex/evidence`](https://github.com/YANG-DB/yang-db/blob/main/examples/openalex/evidence/README.md)):
+        a fixed 2,000-paper copy (committed, ~3.7 MB, with each paper's own byline in `paper-docs`), 30 relationship
+        questions and 6 controls with ground truth from the data's edges, checked by hand; `run_evidence.py` asks each
+        question as plain k-NN documents and as knn + pattern + subgraph cursor from the same k nearest papers, scores
+        precision and recall with bootstrap intervals and times both; unit tests need no engine; CI runs it on a manual
+        run only (Docker e2e job). **Measured** (one CI run, OpenSearch 3.10.1, run 49359239473): relationship F1 0.77
+        graph against 0.31 vector at k = 1 (difference 0.46, interval 0.30 to 0.63), 0.55 against 0.25 at k = 5; ties on
+        authors, topics and the controls; both fail together when knn misses the paper (7 of 30 at k = 1); graph request
+        median 57 to 69 ms against about 3 ms. Truth uses the same edges the graph reads, one dataset, one run
+      - **Evidence still to collect:** cost and data freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune
+        Analytics), as in S4; the same questions through an LLM and through F28 *(medium)*
 - [ ] S8 **Second-order exposure from news, GraphRAG on one OpenSearch** (draft plan 2026-12-12,
       [S8_FINANCIAL_GRAPHRAG_DEMO.md](S8_FINANCIAL_GRAPHRAG_DEMO.md); builds on S7, F16, F26, F27, F28): real 13F holdings and GLEIF
       ownership as the skeleton, a fictional-name Tier 1 with a synthetic supplier layer and planted events (scored against
@@ -1612,6 +1645,14 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   `fuse_node_info*` index to `docs/deploy/aws/fgac-role.json` (the smoke script builds the role from it), and say so in
                   `docs/deploy/aws.md`; a test per entry. The engine already survives a refused clear (Q51), so the grant is for tidiness
                   (no scroll left open until its keep-alive) and to stop the 403 every 30 s on `fuse_node_info`.
+            - [x] **The 0.17.0 features in the smoke checks** (2026-12-14, built, not yet run on AWS; rehearsed in CI with
+                  `--feature-checks`): knn on 200 generated documents with a 16-dimension `knn_vector` (the 5 nearest to three known
+                  vectors, nearest first, against a brute-force cosine order computed in the script), traversal budgets (`onBreach: fail`
+                  refused naming budget and hop, `truncate` flagged), the subgraph cursor on the tutorial data (edge count equals the CSV
+                  count), and the engine routes fuse-mcp calls (catalog list and get with `aiContext`, cypher run, explain, projection list,
+                  read-back and aggregate). Not covered: the fuse-mcp process itself, a knn index with a faiss or nmslib engine, hybrid
+                  text and vector search (Q52), the 422 status on the cursor page route (the check reads the refusal's text on `POST /query`).
+                  The engine role's index list gained `smoke_knn`.
             - [x] **Workflow** (built 2026-12-14, not yet run on AWS): make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
                   teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
             - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
