@@ -498,7 +498,7 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
 - [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
       Dependabot alert #101 (1 high on main) is open; decide whether it blocks the release.
-- [ ] **Undecided**: F25 and F29 (about 6 units, about $40, Opus): in 0.17.0 or moved out; F52 and F53 are ideas only.
+- [ ] **Undecided**: F25 and F29 (about 6 units, about $40, Opus): in 0.17.0 or moved out; F52, F53 and F54 are ideas only.
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
@@ -1383,6 +1383,26 @@ Listed in the order recommended.
         *(1 unit)*; (b) a relationship-rich retail sample and a 30 to 50 question set where the plain search is expected to
         fall short, with the answers checked by hand *(2 units)*; (c) the MCP tool added to that sample's agent, compared
         with and without, reported with intervals and what it cost *(2 units)*. Stop after (a) or (b) if the answer is no.
+- [ ] F54 **Search that learns from use** *(idea, 2026-12-14; after 0.17.0 and F16's hybrid scoring; needs a go-ahead
+      and an estimate)*: use what past queries showed to rank later results better and to pick better plans. The building
+      blocks ship with OpenSearch: the [Learning to Rank plugin](https://github.com/opensearch-project/opensearch-learning-to-rank-base),
+      User Behavior Insights (UBI, a log of queries and the results people used) and the Search Relevance Workbench.
+      - **The rule:** learning may change the **order** of ranked or approximate results (`knn`, GraphRAG retrieval) and
+        **how fast** a query runs. It must never change what an exact Cypher query returns.
+      - **Plan (in order; each step only if the one before shows a gain):**
+        (a) **Feedback log** *(small)*: record, UBI-style, which results of a `knn` or subgraph query were used: clicked,
+        or cited by an agent through the MCP server (F28). Nothing can be learned without it.
+        (b) **Learned re-ranking for retrieval** *(medium)*: re-score the `knn` hits and the F27 subgraph nodes with an
+        LTR model over features such as vector similarity, BM25 score, hop distance, node degree and type, and past use;
+        run as the plugin's rescore step. Measured on S7 (OpenAlex) against plain `knn` with intervals.
+        (c) **Planner cost feedback** *(medium–large, new territory)*: record the real row counts of each plan step and
+        correct the statistics behind the cost-based planner for later queries (adaptive query optimization); fewer bad
+        starting points also means fewer F26 budget breaches. Measured as plan time and the runtime of the e2e query set.
+        (d) **Remembered translations** *(small, with F28 and F46)*: keep question-to-pattern pairs that ran and were
+        accepted, and offer them as examples next to the ontology's `exampleQuestions`.
+      - **Unknowns:** whether the LTR plugin is available on Amazon OpenSearch Service and Serverless at our version;
+        how much feedback a deployment needs before a model beats the plain score; privacy of the feedback log
+        (it holds questions, so it needs a retention setting).
 - [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
