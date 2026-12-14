@@ -404,7 +404,7 @@ For an index you map yourself (an existing index under an `Event` mapping), decl
 in the ontology and keep `dimension` equal to your embedding model's. The engine searches the vectors over REST only;
 a knn query is a plain search, so the **read** permission of Step 1 covers it. k-NN graphs live off-heap on
 the data nodes: size their memory per AWS's k-NN guidance (roughly 1.1 x (4 x dimension + 8 x M) bytes per vector
-for HNSW, M = 16 by default). Not yet checked on a real domain.
+for HNSW, M = 16 by default). Not yet checked on a real domain: the [smoke test](aws/smoke/README.md) now creates a `smoke_knn` index with 16-dimension vectors and checks the nearest-neighbour order (the engine role of the smoke test is given that index; the role of Step 1 is unchanged, as it names your own indices).
 
 **Shards and replicas by size.** These are starting points taken from general OpenSearch sizing practice (about 10 to
 30 GiB of primary data per shard for search workloads), not measured on YANG-DB data; check them against AWS's

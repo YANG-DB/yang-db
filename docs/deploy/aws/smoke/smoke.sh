@@ -33,8 +33,9 @@ ENGINE_ROLE_NAME="${ENGINE_ROLE_NAME:-yangdb-smoke-engine}"
 ENGINE_IMAGE="${ENGINE_IMAGE:-yangdb/yang.db:Dragons}"
 CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
 
-# Index patterns of the Dragons tutorial data (docker/e2e/load_tutorial.py FILES), the indices the engine loads and reads.
-DRAGONS_PATTERNS='["dragon","person","horse","kingdom","guild","idx_fire_*","idx_freeze_*","know","memberof","originatedin","own","registeredin","subjectof"]'
+# Index patterns of the Dragons tutorial data (docker/e2e/load_tutorial.py FILES), the indices the engine loads and reads,
+# and smoke_knn, the generated knn_vector documents of the feature checks (smoke_checks.py --feature-checks).
+DRAGONS_PATTERNS='["dragon","person","horse","kingdom","guild","idx_fire_*","idx_freeze_*","know","memberof","originatedin","own","registeredin","subjectof","smoke_knn"]'
 
 # What loading through the engine needs on those indices, beyond fgac-role.json's read block (docs/deploy/aws.md
 # step 1, "to load data through the engine"). indices:admin/create is not in that list: the loader's init call

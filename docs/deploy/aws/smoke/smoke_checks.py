@@ -13,6 +13,15 @@ fetches a cursor page, saves a projection and runs `DELETE /fuse/projection?olde
 table is a measured value; a 403 from the domain or from an engine call is listed with the call that caused it.
 Exits 1 if any check fails.
 
+Feature checks (`--feature-checks`, the 0.17.0 features; each failure is a FAIL row and the run goes on):
+  knn          200 generated documents with a 16-dimension knn_vector in the index smoke_knn; `knn(p.embedding, $v, 5)` must
+               return the 5 nearest (cosine, computed here by brute force), nearest first, for three known vectors
+  budgets      a lowered budget with onBreach fail is refused naming the budget and the hop; with truncate the answer
+               holds fewer rows and the truncated flag
+  subgraph     the subgraph cursor on the tutorial data: distinct nodes and edges, hops, edge count = the CSV's
+  mcp          the engine routes fuse-mcp calls: catalog list and get (aiContext), cypher run and explain, projection
+               list, read-back and aggregate. The fuse-mcp process is not run
+
 Production questions (every figure is measured in the run, no threshold is assumed, so these rows are `info`):
   latency      p50 / p95 / max of a count, a one-hop query and a first page, 20 runs each
   concurrency  10 workers at once: one-hop queries (answers must equal the single-run answer) and query creations
@@ -39,7 +48,7 @@ sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "
 import load_tutorial  # noqa: E402  (docker/e2e)
 
 PATTERNS = ["dragon", "person", "horse", "kingdom", "guild", "idx_fire_*", "idx_freeze_*", "know", "memberof",
-            "originatedin", "own", "registeredin", "subjectof"]
+            "originatedin", "own", "registeredin", "subjectof", "smoke_knn"]
 TYPES = ["Dragon", "Person", "Horse", "Kingdom", "Guild"]
 # (label, cypher, relationship type, index holding the stored edges, entityB.type filter or None,
 #  edge CSV, CSV of the A vertices, CSV of the B vertices)
@@ -593,6 +602,231 @@ def check_credential_renewal(fuse, domain, minutes, renew_at, renew_cmd, step_se
         f"{len(results) - len(failed)} of {len(results)} answered" + (f", first failure at minute {failed[0][0]:.1f}" if failed else ""),
         not failed and len(results) > 0)
 
+# --- the 0.17.0 features (--feature-checks): knn (F16), traversal budgets (F26), subgraph (F27), the routes fuse-mcp calls (F28)
+
+KNN_INDEX, KNN_ONTOLOGY, KNN_DOCS, KNN_DIM = "smoke_knn", "SmokeKnn", 200, 16
+KNN_TOPICS = ["graphs", "vectors", "search"]
+
+
+def knn_vector(i, dim=KNN_DIM):
+    """A deterministic dim-vector for document i (no random numbers: the same documents in every run)."""
+    return [round(math.sin((i + 1) * (j + 1) * 0.37 + j), 4) for j in range(dim)]
+
+
+def knn_docs(n=KNN_DOCS):
+    return [{"paperId": f"p{i}", "title": f"paper {i}", "topic": KNN_TOPICS[i % 3], "embedding": knn_vector(i)} for i in range(n)]
+
+
+def knn_queries():
+    """A few known query vectors: the vector of one document, and two that are no document's."""
+    return [("the vector of p5", knn_vector(5)),
+            ("a vector between p3 and p90", [round((a + b) / 2, 4) for a, b in zip(knn_vector(3), knn_vector(90))]),
+            ("an ascending vector", [round(0.1 * (j + 1), 4) for j in range(KNN_DIM)])]
+
+
+def cosine(a, b):
+    return sum(x * y for x, y in zip(a, b)) / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+
+def nearest_ids(docs, v, k):
+    """The k documents nearest to v by cosine similarity, nearest first, computed here (not by the engine)."""
+    return [d["paperId"] for d in sorted(docs, key=lambda d: -cosine(d["embedding"], v))[:k]]
+
+
+def knn_ontology():
+    return {"ont": KNN_ONTOLOGY,
+            "entityTypes": [{"eType": "Paper", "name": "Paper", "metadata": ["id", "type"],
+                             "properties": ["paperId", "title", "topic", "embedding"]},
+                            {"eType": "Topic", "name": "Topic", "metadata": ["id", "type"], "properties": []}],
+            "relationshipTypes": [{"rType": "About", "name": "About", "directional": True,
+                                   "ePairs": [{"eTypeA": "Paper", "eTypeB": "Topic"}], "metadata": ["id", "type"], "properties": []}],
+            "properties": [{"pType": n, "name": n, "type": t} for n, t in
+                           [("paperId", "string"), ("title", "string"), ("topic", "string"),
+                            ("embedding", f"knn_vector({KNN_DIM})"), ("id", "string"), ("type", "string")]]}
+
+
+def knn_provider():
+    return {"ontology": KNN_ONTOLOGY,
+            "entities": [{"type": "Paper", "partition": "static", "mapping": "Event", "idField": "paperId", "props": {"values": [KNN_INDEX]}},
+                         {"type": "Topic", "partition": "static", "mapping": "Derived", "props": {"values": []}}],
+            "relations": [{"type": "About", "partition": "static", "mapping": "Field", "targetIdField": "topic", "props": {"values": [KNN_INDEX]}}]}
+
+
+def entity_ids(d, etype):
+    """Ids of every entity of one type in an answer, in the order they appear, once each."""
+    out = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if o.get("eType") == etype:
+                out.append(o.get("eID") or o.get("id"))
+            for x in o.values():
+                walk(x)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+    walk(d)
+    return list(dict.fromkeys(out))
+
+
+def post_text(url, body):
+    """(status, text) of a POST whatever the status: an engine refusal is an answer to read, not an exception."""
+    try:
+        return 200, json.dumps(engine_http("POST", url, body))
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(errors="replace")
+
+
+def check_knn(fuse, domain, k=5):
+    """F16: load generated documents with a knn_vector field, then knn(p.embedding, $v, k) must return the k nearest
+    (cosine, computed here by brute force over the same vectors), nearest first, for each known query vector."""
+    docs = knn_docs()
+    status, text = domain.call("PUT", f"/{KNN_INDEX}", {
+        "settings": {"index.knn": True, "number_of_shards": 2, "number_of_replicas": 0},
+        "mappings": {"dynamic": False, "properties": {
+            "paperId": {"type": "keyword"}, "title": {"type": "keyword"}, "topic": {"type": "keyword"},
+            "embedding": {"type": "knn_vector", "dimension": KNN_DIM,
+                          "method": {"name": "hnsw", "space_type": "cosinesimil", "engine": "lucene"}}}}})
+    if status != 200 and "resource_already_exists" not in text:   # no DELETE first: a delete of a missing index is a 403 under the engine role
+        add(f"create the knn index {KNN_INDEX} ({KNN_DIM} dimensions)", "-", f"HTTP {status}: {text[:120]}", False)
+        return
+    bulk = "".join(json.dumps({"index": {"_index": KNN_INDEX, "_id": d["paperId"]}}) + "\n" + json.dumps(d) + "\n" for d in docs)
+    status, text = domain.call("POST", "/_bulk?refresh=true", bulk.encode())
+    errors = status != 200 or json.loads(text).get("errors")
+    stored = domain.count(KNN_INDEX)
+    add(f"load {len(docs)} generated documents with a {KNN_DIM}-dimension knn_vector", len(docs), f"bulk errors: {bool(errors)}; domain {stored}",
+        not errors and stored == len(docs))
+    engine_http("POST", f"{fuse}/catalog/ontology", knn_ontology())
+    engine_http("POST", f"{fuse}/catalog/indexProvider", knn_provider())
+    engine_http("GET", f"{fuse}/load/ontology/{KNN_ONTOLOGY}/init")
+    for label, v in knn_queries():
+        want = nearest_ids(docs, v, k)
+        body = {"id": "smoke-knn", "name": "smoke knn", "ontology": KNN_ONTOLOGY, "parameters": {"v": v},
+                "query": f"MATCH (p:Paper) WHERE knn(p.embedding, $v, {k}) RETURN p ORDER BY search.score(p) DESC LIMIT {k}",
+                "createCursorRequest": {"cursorType": "forwardPaths", "createPageRequest": {"pageSize": 1000}}}
+        try:
+            status, text = post_text(f"{fuse}/query/cypher", body)
+            got = entity_ids(json.loads(text), "Paper") if status == 200 else f"HTTP {status}: {text[:100]}"
+        except ValueError as e:
+            got = f"not JSON: {e}"
+        add(f"knn, the {k} nearest to {label}, nearest first", ", ".join(want), ", ".join(got) if isinstance(got, list) else got, got == want)
+
+
+def budget_query(name):
+    return {"ont": "Dragons", "name": name, "elements": [
+        {"eNum": 0, "type": "Start", "next": 1}, {"eNum": 1, "type": "ETyped", "eTag": "A", "eType": "Person", "next": 2},
+        {"eNum": 2, "type": "Rel", "rType": "Own", "dir": "R", "next": 3}, {"eNum": 3, "type": "ETyped", "eTag": "B", "eType": "Dragon"}]}
+
+
+def find_all(text, key):
+    hits = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if key in o:
+                hits.append(o[key])
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    try:
+        walk(json.loads(text))
+    except ValueError:
+        pass
+    return hits
+
+
+def check_budgets(fuse, domain):
+    """F26: a cursor request's budget lowers the engine's caps. Over budget with onBreach fail the engine refuses and
+    names the budget and the hop; with truncate the page holds fewer rows and says truncated."""
+    def post(name, budget):
+        cursor = {"cursorType": "paths", "createPageRequest": {"pageSize": 100000}}
+        if budget:
+            cursor["budget"] = budget
+        return post_text(f"{fuse}/query", {"id": f"smoke-budget-{name}", "name": name, "ontology": "Dragons",
+                                           "query": budget_query(name), "createCursorRequest": cursor})
+    _, full = post("full", None)
+    rows = len(find_all(full, "rType"))
+    add("budget: no budget, every row and no truncated flag", "-", f"{rows} relationships, truncated {bool(find_all(full, 'truncated'))}",
+        rows > 3 and not find_all(full, "truncated"))
+    status, failed = post("fail", {"maxNodes": 3})
+    add("budget: maxNodes=3 with onBreach fail is refused naming the budget and the hop", "-", f"HTTP {status}: {failed[:140]}",
+        "maxNodes=3 at hop" in failed)
+    status, cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
+    flag, cut_rows = find_all(cut, "truncated"), len(find_all(cut, "rType"))
+    add("budget: maxNodes=3 with onBreach truncate gives fewer rows and the truncated flag", f"fewer than {rows}",
+        f"HTTP {status}, {cut_rows} relationships, truncated {flag[:1]}",
+        bool(flag) and isinstance(flag[0], dict) and flag[0].get("budget") == "maxNodes" and cut_rows < rows)
+
+
+def check_subgraph(fuse, domain):
+    """F27: the subgraph cursor on the tutorial data returns the distinct nodes and edges of the Person-Own-Dragon paths."""
+    q = "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *"
+    ents, rels, _ = engine_run(fuse, q, cursor="forwardPaths")
+    sub = engine_http("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(
+        {"cypher": q, "ontology": "Dragons", "pageSize": "100000", "cursorType": "subgraph"}))
+    page = sub["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+    nodes, edges = page.get("nodes") or [], page.get("edges") or []
+    types = {}
+    for n in nodes:
+        types[n["type"]] = types.get(n["type"], 0) + 1
+    want = edges_with_both_ends(*HOPS[1][5:])
+    add("subgraph: resultType subgraph, rows read", "-", f"{page.get('resultType')}, rows {page.get('rows')}",
+        page.get("resultType") == "subgraph" and (page.get("rows") or 0) > 0)
+    add("subgraph: distinct Own edges = the CSV edges whose two vertices exist", f"CSV {want}", len(edges), len(edges) == want == rels)
+    add("subgraph: distinct nodes = the paths' distinct Person and Dragon entities", f"{ents.get('Person')} Person, {ents.get('Dragon')} Dragon",
+        f"{types.get('Person')} Person, {types.get('Dragon')} Dragon", types.get("Person") == ents.get("Person") and types.get("Dragon") == ents.get("Dragon"))
+    add("subgraph: no node or edge twice", "-", f"{len(nodes)} nodes, {len(edges)} edges",
+        len({(n["type"], n["id"]) for n in nodes}) == len(nodes) and len({e["id"] for e in edges}) == len(edges))
+    add("subgraph: hops (Person 0, Dragon 1, Own 1), each edge Own between a Person and a Dragon", "-", "checked on every node and edge",
+        bool(nodes) and all(n["hop"] == (0 if n["type"] == "Person" else 1) for n in nodes) and all(
+            e["hop"] == 1 and e["type"] == "Own" and {e["source"].get("type"), e["target"].get("type")} == {"Person", "Dragon"} for e in edges))
+
+
+def check_mcp_routes(fuse, domain):
+    """F28: the engine routes fuse-mcp calls (YangDbTools.java), without running fuse-mcp: catalog list and get with
+    aiContext, cypher run and explain, projection list and read-back."""
+    listed = engine_http("GET", f"{fuse}/catalog/ontology").get("data") or []
+    dragons = next((o for o in listed if o.get("ont") == "Dragons"), {})
+    add("mcp: GET /catalog/ontology lists Dragons with its types (list_ontologies)", "-",
+        f"{len(listed)} ontologies, Dragons {len(dragons.get('entityTypes') or [])} entity and {len(dragons.get('relationshipTypes') or [])} relationship types",
+        bool(dragons.get("entityTypes")) and bool(dragons.get("relationshipTypes")))
+    onto = engine_http("GET", f"{fuse}/catalog/ontology/Dragons").get("data") or {}
+    dragon = next((t for t in onto.get("entityTypes") or [] if t.get("eType") == "Dragon"), {})
+    fire = next((t for t in onto.get("relationshipTypes") or [] if t.get("rType") == "Fire"), {})
+    ai = lambda t: bool((t.get("aiContext") or {}).get("description"))  # noqa: E731
+    add("mcp: GET /catalog/ontology/Dragons carries aiContext on Dragon and Fire (get_ontology)", "-",
+        f"Dragon {ai(dragon)}, Fire {ai(fire)}", ai(dragon) and ai(fire))
+    ents, _, _ = engine_run(fuse, "MATCH (d:Dragon) RETURN *", page_size=10)
+    add("mcp: GET /query/cypher/run answers a page of Dragon rows (run_cypher)", "-", f"{ents.get('Dragon')} dragons in a page of 10", (ents.get("Dragon") or 0) > 0)
+    qid = "smoke-mcp-explain"
+    engine_http("POST", f"{fuse}/query/cypher", {"id": qid, "name": qid, "ontology": "Dragons", "query": "MATCH (d:Dragon) RETURN d", "ttl": 60000})
+    try:
+        plan = engine_http("GET", f"{fuse}/query/{qid}/plan/print").get("data")
+        add("mcp: POST /query/cypher then GET /query/{id}/plan/print answers a plan (explain_cypher)", "-", f"{len(plan or '')} characters",
+            isinstance(plan, str) and len(plan) > 0)
+    finally:
+        try:
+            engine_http("DELETE", f"{fuse}/query/{qid}")
+        except Exception:  # noqa: BLE001 - the query expires on its own (ttl)
+            pass
+    _, _, run = engine_run(fuse, "MATCH (d:Dragon) RETURN *", cursor="projection", page_size=100)
+    pid = (run.get("data") or {}).get("resourceId")
+    domain.call("POST", "/projection_dragons/_refresh")
+    listing = (engine_http("GET", f"{fuse}/projection?ontology=Dragons").get("data") or {}).get("results") or []
+    add("mcp: GET /projection?ontology=Dragons lists the saved query (list_projections)", "-", f"{len(listing)} saved queries",
+        any(q.get("queryId") == pid for q in listing))
+    page = (engine_http("GET", f"{fuse}/query/{pid}/projection?pageSize=5").get("data") or {}) if pid else {}
+    got = len((page.get("results") or {}).get("assignments") or [])
+    add("mcp: GET /query/{id}/projection reads saved rows back (read_projection)", "-", f"{got} rows of {page.get('total')}",
+        got > 0 and (page.get("total") or 0) >= got)
+    agg = engine_http("GET", f"{fuse}/query/{pid}/projection/aggregate?" + urllib.parse.urlencode({"tag": "d", "field": "color"})).get("data") if pid else None
+    add("mcp: GET /query/{id}/projection/aggregate answers per-tag counts (aggregate_projection)", "-", str(agg)[:100], bool(agg) and bool(agg.get("groups")))
+
+
+FEATURE_CHECKS = (check_knn, check_budgets, check_subgraph, check_mcp_routes)
+
 
 def write_summary(path, version, endpoint_note, title="AWS smoke test"):
     lines = [f"### {title}, OpenSearch {version}", "", endpoint_note, "",
@@ -622,6 +856,9 @@ def main(argv=None):
                    help="checks: the main checks (default); probe: index settings the service accepts (as the master user); "
                         "refresh: queries across the expiry of renewable credentials; "
                         "minimize: take each permission of the engine role away, one at a time (as the master user)")
+    p.add_argument("--feature-checks", action="store_true",
+                   help="checks phase: also check the 0.17.0 features: knn on generated vectors, traversal budgets, the subgraph cursor, "
+                        "and the engine routes fuse-mcp calls (the MCP process itself is not run)")
     p.add_argument("--bulk-rows", type=int, default=0, help="checks phase: also load this many generated Horse rows in one request")
     p.add_argument("--projection-sizes", default="", help="checks phase, with --bulk-rows: comma-separated target row counts for the projection write/read test")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
@@ -666,6 +903,12 @@ def main(argv=None):
         check_projection_and_delete(a.fuse, domain, a.delete_wait)
     except Exception as e:  # noqa: BLE001
         add("check_projection_and_delete", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+    if a.feature_checks:
+        for step in FEATURE_CHECKS:   # before the bulk load: the rehearsal's restore reloads the tutorial data afterwards
+            try:
+                step(a.fuse, domain)
+            except Exception as e:  # noqa: BLE001 - one failed feature must not hide the others
+                add(step.__name__, "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.bulk_rows:
         try:
             check_bulk_load(a.fuse, domain, a.bulk_rows)
