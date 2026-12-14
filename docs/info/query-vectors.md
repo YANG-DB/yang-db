@@ -1,0 +1,61 @@
+# Query vectors: what a client does
+
+YANG-DB does **not** turn text into a vector. `knn(d.embedding, $v, k)` takes a vector the caller brings, and the
+engine runs the nearest-neighbour search and expands the pattern from the `k` documents it finds (F16, 0.17.0).
+This is a decision, not a gap to be closed in 0.17.0: embedding needs a model, its credentials, its cost and its
+version, and those belong to the client. This page is the best practice for the client. The syntax and the known limits
+are in [the OpenAlex GraphRAG tutorial](../tutorial/openalex-graphrag.md).
+
+## The rules
+
+1. **Use the model that made the stored vectors.** A question vector from another model, or another version of the
+   same model, lands in a different space and the nearest neighbours are noise. Record the model name and version
+   with the data (the sample's `fetch_openalex.py --embed` uses `all-MiniLM-L6-v2`).
+2. **Match the dimension and the space.** The ontology declares the field as `knn_vector(dim, space, engine)`: the
+   sample's `embedding` is `knn_vector(384, cosinesimil, lucene)`. Read it from the ontology (`get_ontology` on the MCP
+   server, or the catalog API) and check the length of your vector against it before you send the query. What the
+   engine answers to a vector of the wrong length was not tested for this page.
+3. **Embed the question the way the documents were embedded.** If documents were embedded as title plus abstract,
+   embed a question as a question, with the same text cleaning and truncation the loader used. Say in your client what
+   the model's input limit is and what it does beyond it.
+4. **Send the vector as a parameter, not as text.** On `POST /query/cypher`, pass it in `parameters` and write `$v` in
+   the query. A list of hundreds of numbers inline works but makes the query large, hard to read in logs and different
+   every time. `GET /query/cypher/run` takes no `parameters` yet (open item in the roadmap).
+5. **Keep `k` modest, and filter inside the search.** The start search returns exactly the `k` nearest overall.
+   Conditions on other fields that are not text (`p.year = 2019`) are folded into the k-NN filter and are correct. A
+   text condition next to `knn` is applied after the `k` are chosen and can return fewer than `k` (known issue Q52):
+   fetch more, or filter in the client.
+6. **One `knn` per query, at the start of one `MATCH`.** The planner starts at the knn node; a second `knn`, `knn`
+   under `OR` or `NOT`, and `knn` on a relationship are refused, and so is a second `MATCH` clause (Q35).
+7. **Bound the expansion.** The vector decides where to start, not how far to go. Send a [budget](../tutorial/sample/dragons/traversal-budgets.md)
+   with the request so a hop through a hub node cannot run away.
+8. **Cache and fail visibly.** Cache the embedding of a repeated question (same text, same model version). If the
+   embedding call fails, do not fall back to a query without `knn` and present its answer as a similarity answer.
+9. **Keep the vector out of logs and prompts** unless you need it: it is large and says nothing to a person. Log the
+   text, the model version and `k`.
+10. **Check the answer, not only the call.** A graph answer is only as good as its start. In the OpenAlex evidence
+    run (one run, one dataset) the nearest paper was missed on some questions at `k = 1`, and the graph step then
+    returned confidently wrong sets. Use `k` of 5 or more when the question needs the right paper, and read
+    [the evidence page](https://github.com/YANG-DB/yang-db/tree/main/examples/openalex) for what was and was not measured.
+
+## An agent on the MCP server
+
+`run_cypher` on the [MCP server](mcp.md) has no `parameters` argument today, so an agent can only put the vector in
+the query as a literal list. For an agent that should search by meaning, the safest arrangement is a tool **next to**
+this server that takes text, embeds it with the right model and calls the engine with the vector as a parameter; the
+agent never sees the numbers. Letting the MCP tool embed text itself is not planned for 0.17.0.
+
+## Sketch of a client
+
+```python
+vec = embed(question)                      # the same model and version as the stored vectors
+assert len(vec) == ontology_dim            # from the ontology's knn_vector(dim, ...)
+body = {
+    "query": "MATCH (p:Paper)<-[:authored]-(a:Author) WHERE knn(p.embedding, $v, 5) RETURN *",
+    "parameters": {"v": vec},
+}
+# POST it to /query/cypher with the ontology and a budget, as in the tutorial
+```
+
+The request fields beyond `query` and `parameters` are in the tutorial and the API reference; this sketch shows only
+the vector's part.

@@ -21,6 +21,8 @@ guessing a schema.
 | `read_projection` | A page of a query's saved rows; pass the previous page's `next` as `after`. |
 | `aggregate_projection` | Per-tag counts, and with `field` its most frequent values, over saved rows. |
 
+**Query vectors.** `run_cypher` has no `parameters` argument and the server does not embed text; see [query vectors](query-vectors.md) for what a client does.
+
 **Read-only guard.** `run_cypher` and `explain_cypher` refuse a query containing `CREATE`, `MERGE`, `DELETE`,
 `DETACH`, `SET`, `REMOVE`, `DROP`, `FOREACH` or `LOAD` before anything is sent (words inside string literals, quoted
 names, comments and after a `.` don't count). The tool answers with an error the agent can read. The page size is
