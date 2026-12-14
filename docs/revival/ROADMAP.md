@@ -489,7 +489,7 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       only in the Docker rehearsal; the smoke test has not checked them on a managed domain, and run 8's projection at scale
       did not finish. The 0.16.0 release also shipped without the smoke test. Needs the role-and-workflow PR first
       (Run 9 above), then a run (the owner's fresh word and an estimate card).
-- [ ] **How an agent gets a query vector** *(to decide, small)*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
+- [x] **How an agent gets a query vector** *(decided 2026-12-14: out of scope for the engine; best practice for clients written, [query-vectors.md](../info/query-vectors.md))*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
       and no mention of `knn` or vectors, so an agent that wants a similarity start must bring a vector from elsewhere.
       Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.
 - [ ] **The MCP server and budgets** *(to decide, small)*: checked: the server has no budget parameter (F26 caps apply as the
@@ -500,8 +500,8 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
       (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
 - [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
-      Dependabot alert #101 (1 high on main) is open; decide whether it blocks the release.
-- [ ] **Undecided**: F29 (about 3 units, Opus): in 0.17.0 or moved out; F52 and F53 are ideas only. F25 is in 0.17.0
+      Dependabot alert #101 (micrometer-core DoS, high) is fixed by pinning 1.15.12 (was 1.13.6); no patched 1.13.x or 1.14.x exists.
+- [ ] **Undecided**: F29 (about 3 units, Opus): in 0.17.0 or moved out; F52, F53 and F54 are ideas only. F25 is in 0.17.0
       (spreading activation on the `subgraph` cursor; personalized PageRank not done).
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
@@ -1397,6 +1397,26 @@ Listed in the order recommended.
         *(1 unit)*; (b) a relationship-rich retail sample and a 30 to 50 question set where the plain search is expected to
         fall short, with the answers checked by hand *(2 units)*; (c) the MCP tool added to that sample's agent, compared
         with and without, reported with intervals and what it cost *(2 units)*. Stop after (a) or (b) if the answer is no.
+- [ ] F54 **Search that learns from use** *(idea, 2026-12-14; after 0.17.0 and F16's hybrid scoring; needs a go-ahead
+      and an estimate)*: use what past queries showed to rank later results better and to pick better plans. The building
+      blocks ship with OpenSearch: the [Learning to Rank plugin](https://github.com/opensearch-project/opensearch-learning-to-rank-base),
+      User Behavior Insights (UBI, a log of queries and the results people used) and the Search Relevance Workbench.
+      - **The rule:** learning may change the **order** of ranked or approximate results (`knn`, GraphRAG retrieval) and
+        **how fast** a query runs. It must never change what an exact Cypher query returns.
+      - **Plan (in order; each step only if the one before shows a gain):**
+        (a) **Feedback log** *(small)*: record, UBI-style, which results of a `knn` or subgraph query were used: clicked,
+        or cited by an agent through the MCP server (F28). Nothing can be learned without it.
+        (b) **Learned re-ranking for retrieval** *(medium)*: re-score the `knn` hits and the F27 subgraph nodes with an
+        LTR model over features such as vector similarity, BM25 score, hop distance, node degree and type, and past use;
+        run as the plugin's rescore step. Measured on S7 (OpenAlex) against plain `knn` with intervals.
+        (c) **Planner cost feedback** *(medium–large, new territory)*: record the real row counts of each plan step and
+        correct the statistics behind the cost-based planner for later queries (adaptive query optimization); fewer bad
+        starting points also means fewer F26 budget breaches. Measured as plan time and the runtime of the e2e query set.
+        (d) **Remembered translations** *(small, with F28 and F46)*: keep question-to-pattern pairs that ran and were
+        accepted, and offer them as examples next to the ontology's `exampleQuestions`.
+      - **Unknowns:** whether the LTR plugin is available on Amazon OpenSearch Service and Serverless at our version;
+        how much feedback a deployment needs before a model beats the plain score; privacy of the feedback log
+        (it holds questions, so it needs a retention setting).
 - [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
@@ -1636,6 +1656,14 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   `fuse_node_info*` index to `docs/deploy/aws/fgac-role.json` (the smoke script builds the role from it), and say so in
                   `docs/deploy/aws.md`; a test per entry. The engine already survives a refused clear (Q51), so the grant is for tidiness
                   (no scroll left open until its keep-alive) and to stop the 403 every 30 s on `fuse_node_info`.
+            - [x] **The 0.17.0 features in the smoke checks** (2026-12-14, built, not yet run on AWS; rehearsed in CI with
+                  `--feature-checks`): knn on 200 generated documents with a 16-dimension `knn_vector` (the 5 nearest to three known
+                  vectors, nearest first, against a brute-force cosine order computed in the script), traversal budgets (`onBreach: fail`
+                  refused naming budget and hop, `truncate` flagged), the subgraph cursor on the tutorial data (edge count equals the CSV
+                  count), and the engine routes fuse-mcp calls (catalog list and get with `aiContext`, cypher run, explain, projection list,
+                  read-back and aggregate). Not covered: the fuse-mcp process itself, a knn index with a faiss or nmslib engine, hybrid
+                  text and vector search (Q52), the 422 status on the cursor page route (the check reads the refusal's text on `POST /query`).
+                  The engine role's index list gained `smoke_knn`.
             - [x] **Workflow** (built 2026-12-14, not yet run on AWS): make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
                   teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
             - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
