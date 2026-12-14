@@ -489,7 +489,7 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       only in the Docker rehearsal; the smoke test has not checked them on a managed domain, and run 8's projection at scale
       did not finish. The 0.16.0 release also shipped without the smoke test. Needs the role-and-workflow PR first
       (Run 9 above), then a run (the owner's fresh word and an estimate card).
-- [ ] **How an agent gets a query vector** *(to decide, small)*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
+- [x] **How an agent gets a query vector** *(decided 2026-12-14: out of scope for the engine; best practice for clients written, [query-vectors.md](../info/query-vectors.md))*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
       and no mention of `knn` or vectors, so an agent that wants a similarity start must bring a vector from elsewhere.
       Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.
 - [ ] **The MCP server and budgets** *(to decide, small)*: checked: the server has no budget parameter (F26 caps apply as the
