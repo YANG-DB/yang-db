@@ -48,11 +48,31 @@ public class StandardCursorController implements CursorController<CursorControll
     //region CursorController Implementation
     @Override
     public ContentResponse<CursorResourceInfo> create(String queryId, CreateCursorRequest createCursorRequest) {
+        final FuseError.Refusal refused = refusal(createCursorRequest);
+        if (refused != null) {
+            return Builder.<CursorResourceInfo>builder(CREATED, BAD_REQUEST)
+                    .data(Optional.of(new CursorResourceInfo().error(refused)))
+                    .successPredicate(response -> false)
+                    .compose();
+        }
         final Optional<CursorResourceInfo> created = driver().create(queryId, createCursorRequest);
         return Builder.<CursorResourceInfo>builder(CREATED, failureStatus(created))
                 .data(created)
                 .successPredicate(response -> response.getData() != null && response.getData().getError() == null)
                 .compose();
+    }
+
+    /** F25: a cursor request whose fields can't be used (e.g. a rank decay above 1) is refused, 400; null when it's fine */
+    public static FuseError.Refusal refusal(CreateCursorRequest request) {
+        if (request == null) {
+            return null;
+        }
+        try {
+            request.validate();
+            return null;
+        } catch (IllegalArgumentException e) {
+            return new FuseError.Refusal("Invalid cursor request", e.getMessage());
+        }
     }
 
     /**

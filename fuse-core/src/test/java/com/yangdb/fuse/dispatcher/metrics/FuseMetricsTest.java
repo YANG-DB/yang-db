@@ -63,4 +63,17 @@ public class FuseMetricsTest {
         Assert.assertEquals(2.0, hits, 0);
         Assert.assertEquals(2.0, misses, 0);
     }
+
+    @Test
+    public void testMicrometerIsNotInTheVulnerableRange() {
+        // Dependabot #101 (GHSA-g3pr-3p32-fp23): no patched 1.13.x or 1.14.x exists; 1.15.12 and 1.16.6 are the fixes.
+        // The jar manifest carries the resolved version, so a dropped pin in the root pom fails here.
+        String version = io.micrometer.core.instrument.MeterRegistry.class.getPackage().getImplementationVersion();
+        Assert.assertNotNull("micrometer-core jar has no Implementation-Version", version);
+        String[] parts = version.split("[.-]");
+        int minor = Integer.parseInt(parts[1]);
+        int patch = Integer.parseInt(parts[2]);
+        boolean patched = (minor == 15 && patch >= 12) || (minor == 16 && patch >= 6) || minor > 16;
+        Assert.assertTrue("micrometer-core " + version + " is in the range of GHSA-g3pr-3p32-fp23", patched);
+    }
 }

@@ -6,6 +6,8 @@ import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.provision.CursorRuntimeProvision;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.budget.BudgetBreach;
+import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.model.results.Assignment;
@@ -15,6 +17,9 @@ import com.yangdb.fuse.model.results.Property;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.results.Relationship;
 import com.yangdb.fuse.model.results.SubgraphQueryResult;
+import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateSubgraphCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.SubgraphRank;
 import org.junit.Test;
 import org.mockito.Mockito;
 
@@ -53,8 +58,18 @@ public class SubgraphTraversalCursorTest {
 
         @Override
         public QueryResultBase getNextResults(int numResults) {
+            if (breach != null) {
+                throw new BudgetExceededException(breach);
+            }
             return new AssignmentsQueryResult<>(pages.isEmpty() ? Collections.emptyList() : pages.poll());
         }
+
+        PagesCursor breaching(BudgetBreach breach) {
+            this.breach = breach;
+            return this;
+        }
+
+        private BudgetBreach breach;
 
         @Override
         public TraversalCursorContext getContext() {
@@ -213,5 +228,213 @@ public class SubgraphTraversalCursorTest {
         // and it reads back as a result
         SubgraphQueryResult back = (SubgraphQueryResult) mapper.readValue(json, QueryResultBase.class);
         assertEquals("o1", back.getEdges().get(0).getId());
+    }
+
+    // F25: ranked neighbourhoods -------------------------------------------------------------------------------------
+
+    private static Entity person(String id) {
+        return entity("A", "Person", id);
+    }
+
+    private static Entity dragonAt(String tag, String id) {
+        return entity(tag, "Dragon", id);
+    }
+
+    private static Relationship link(String tag, String id, String tag1, String id1, String tag2, String id2, Object strength) {
+        return strength == null ? relationship(tag, "link", id, tag1, id1, tag2, id2)
+                : relationship(tag, "link", id, tag1, id1, tag2, id2, new Property("strength", "raw", strength));
+    }
+
+    /** a row (A)-[B]->(C)-[D]->(E) */
+    private static Assignment<Entity, Relationship> row2(String p, Relationship b, String d, Relationship f, String t) {
+        return Assignment.Builder.instance().withEntity(person(p)).withRelationship(b).withEntity(dragonAt("C", d))
+                .withRelationship(f).withEntity(dragonAt("E", t)).build();
+    }
+
+    /**
+     * the worked example of ranked-neighbourhoods.md: p1 -2-> d1 -1-> t1, p2 -1-> d1, p1 -1-> d2 -4-> t1;
+     * decay 0.5, weights from strength
+     */
+    private static List<Assignment<Entity, Relationship>> example() {
+        Relationship p1d1 = link("B", "b1", "A", "p1", "C", "d1", 2);
+        Relationship p2d1 = link("B", "b2", "A", "p2", "C", "d1", 1);
+        Relationship p1d2 = link("B", "b3", "A", "p1", "C", "d2", 1);
+        Relationship d1t1 = link("D", "f1", "C", "d1", "E", "t1", 1);
+        Relationship d2t1 = link("D", "f2", "C", "d2", "E", "t1", 4);
+        return Arrays.asList(row2("p1", p1d1, "d1", d1t1, "t1"), row2("p2", p2d1, "d1", d1t1, "t1"),
+                row2("p1", p1d2, "d2", d2t1, "t1"));
+    }
+
+    private static Map<String, Double> scores(SubgraphQueryResult page) {
+        Map<String, Double> scores = new java.util.LinkedHashMap<>();
+        page.getNodes().forEach(n -> scores.put(n.getType() + ":" + n.getId(), n.getScore()));
+        return scores;
+    }
+
+    private static final double EPSILON = 1e-9;
+
+    @Test
+    public void testRankScoresTheDocumentedExampleWithDecayWeightsPathsAndTwoStartNodes() {
+        SubgraphQueryResult page = new SubgraphTraversalCursor(new PagesCursor(example()), HOPS,
+                new SubgraphRank(0.5, "strength", null)).getNextResults(10);
+        Map<String, Double> scores = scores(page);
+        assertEquals(1.0, scores.get("Person:p1"), EPSILON);
+        assertEquals(1.0, scores.get("Person:p2"), EPSILON);
+        // two start nodes: 0.5*2*1 + 0.5*1*1
+        assertEquals(1.5, scores.get("Dragon:d1"), EPSILON);
+        assertEquals(0.5, scores.get("Dragon:d2"), EPSILON);
+        // two paths: 0.5*1*1.5 + 0.5*4*0.5
+        assertEquals(1.75, scores.get("Dragon:t1"), EPSILON);
+        // best first, ties (p1, p2) by hop, type, id
+        assertEquals(Arrays.asList("Dragon:t1", "Dragon:d1", "Person:p1", "Person:p2", "Dragon:d2"), ids(page.getNodes()));
+        assertEquals(5, page.getEdges().size());
+    }
+
+    @Test
+    public void testRankDecayMultipliesEachHop() {
+        SubgraphQueryResult page = new SubgraphTraversalCursor(new PagesCursor(Collections.singletonList(
+                row2("p1", link("B", "b1", "A", "p1", "C", "d1", null), "d1", link("D", "f1", "C", "d1", "E", "t1", null), "t1"))),
+                HOPS, new SubgraphRank(0.25, null, null)).getNextResults(10);
+        Map<String, Double> scores = scores(page);
+        assertEquals(1.0, scores.get("Person:p1"), EPSILON);
+        assertEquals(0.25, scores.get("Dragon:d1"), EPSILON);
+        assertEquals(0.0625, scores.get("Dragon:t1"), EPSILON);
+    }
+
+    @Test
+    public void testRankDefaultsToDecayHalfAndWeightOne() {
+        SubgraphQueryResult page = new SubgraphTraversalCursor(new PagesCursor(example()), HOPS, new SubgraphRank())
+                .getNextResults(10);
+        Map<String, Double> scores = scores(page);
+        assertEquals(1.0, scores.get("Dragon:d1"), EPSILON);
+        assertEquals(0.5, scores.get("Dragon:d2"), EPSILON);
+        assertEquals(0.75, scores.get("Dragon:t1"), EPSILON);
+    }
+
+    @Test
+    public void testRankCountsTwoEdgesBetweenTheSamePairAsTwoPathsAndARepeatedEdgeOnce() {
+        Relationship own = link("B", "b1", "A", "p1", "C", "d1", null);
+        SubgraphQueryResult page = new SubgraphTraversalCursor(new PagesCursor(Arrays.asList(
+                row2("p1", own, "d1", link("D", "f1", "C", "d1", "E", "t1", null), "t1"),
+                row2("p1", own, "d1", link("D", "f2", "C", "d1", "E", "t1", null), "t1"),
+                row2("p1", own, "d1", link("D", "f2", "C", "d1", "E", "t1", null), "t1"))),
+                HOPS, new SubgraphRank(0.5, null, null)).getNextResults(10);
+        assertEquals(0.5, scores(page).get("Dragon:d1"), EPSILON);
+        assertEquals(0.5, scores(page).get("Dragon:t1"), EPSILON);
+    }
+
+    @Test
+    public void testRankEdgeBetweenNodesAtTheSameHopCarriesNothing() {
+        // d1 is matched as C (hop 1) and as E (hop 2): it keeps hop 1, so the edge d2 -> d1 passes nothing to it
+        SubgraphQueryResult page = new SubgraphTraversalCursor(new PagesCursor(Arrays.asList(
+                row2("p1", link("B", "b1", "A", "p1", "C", "d1", null), "d1", link("D", "f1", "C", "d1", "E", "t9", null), "t9"),
+                row2("p1", link("B", "b2", "A", "p1", "C", "d2", null), "d2", link("D", "f2", "C", "d2", "E", "d1", null), "d1"))),
+                HOPS, new SubgraphRank(0.5, null, null)).getNextResults(10);
+        Map<String, Double> scores = scores(page);
+        assertEquals(0.5, scores.get("Dragon:d1"), EPSILON);
+        assertEquals(0.25, scores.get("Dragon:t9"), EPSILON);
+    }
+
+    @Test
+    public void testRankWeightReadsNumbersAndNumericStringsElseOneAndNegativeAsZero() {
+        assertEquals(3.0, SpreadingActivation.weight(3), EPSILON);
+        assertEquals(2.5, SpreadingActivation.weight(" 2.5 "), EPSILON);
+        assertEquals(1.0, SpreadingActivation.weight(null), EPSILON);
+        assertEquals(1.0, SpreadingActivation.weight("hot"), EPSILON);
+        assertEquals(1.0, SpreadingActivation.weight(Double.NaN), EPSILON);
+        assertEquals(0.0, SpreadingActivation.weight(-4L), EPSILON);
+        // a zero-weight edge passes nothing
+        SubgraphQueryResult page = new SubgraphTraversalCursor(new PagesCursor(Collections.singletonList(
+                row2("p1", link("B", "b1", "A", "p1", "C", "d1", -1), "d1", link("D", "f1", "C", "d1", "E", "t1", "7"), "t1"))),
+                HOPS, new SubgraphRank(0.5, "strength", null)).getNextResults(10);
+        assertEquals(0.0, scores(page).get("Dragon:d1"), EPSILON);
+        assertEquals(0.0, scores(page).get("Dragon:t1"), EPSILON);
+    }
+
+    @Test
+    public void testRankTiesKeepTheNearestOrder() {
+        SubgraphQueryResult page = new SubgraphTraversalCursor(new PagesCursor(Arrays.asList(
+                row(brandon(), own("o2", "d2"), dragon("d2")), row(brandon(), own("o1", "d1"), dragon("d1")))),
+                HOPS, new SubgraphRank(1.0, null, null)).getNextResults(10);
+        // decay 1: every node scores 1; ties by hop, then type, then id
+        assertEquals(Arrays.asList("Person:p1", "Dragon:d1", "Dragon:d2"), ids(page.getNodes()));
+        page.getNodes().forEach(n -> assertEquals(1.0, n.getScore(), EPSILON));
+    }
+
+    @Test
+    public void testRankTopKKeepsTheBestNodesAndOnlyTheEdgesBetweenThem() {
+        SubgraphTraversalCursor cursor = new SubgraphTraversalCursor(new PagesCursor(example(),
+                Collections.singletonList(row2("p1", link("B", "b3", "A", "p1", "C", "d2", 1), "d2",
+                        link("D", "f3", "C", "d2", "E", "t3", 1), "t3"))),
+                HOPS, new SubgraphRank(0.5, "strength", 3));
+        SubgraphQueryResult page = cursor.getNextResults(10);
+        assertEquals(Arrays.asList("Dragon:t1", "Dragon:d1", "Person:p1"), ids(page.getNodes()));
+        assertEquals(Arrays.asList("b1", "f1"), page.getEdges().stream().map(SubgraphQueryResult.Edge::getId)
+                .sorted().collect(Collectors.toList()));
+        // a node left out is not sent later, nor an edge to it
+        SubgraphQueryResult next = cursor.getNextResults(10);
+        assertEquals(Collections.singletonList("Dragon:t3"), ids(next.getNodes()));
+        assertTrue(next.getEdges().isEmpty());
+    }
+
+    @Test
+    public void testRankScoresCountWhatEarlierPagesRead() {
+        SubgraphTraversalCursor cursor = new SubgraphTraversalCursor(new PagesCursor(
+                Collections.singletonList(example().get(0)), example().subList(1, 3)),
+                HOPS, new SubgraphRank(0.5, "strength", null));
+        SubgraphQueryResult first = cursor.getNextResults(1);
+        assertEquals(1.0, scores(first).get("Dragon:d1"), EPSILON);
+        SubgraphQueryResult second = cursor.getNextResults(2);
+        assertEquals(Arrays.asList("Person:p2", "Dragon:d2"), ids(second.getNodes()));
+        assertEquals(0.5, scores(second).get("Dragon:d2"), EPSILON);
+    }
+
+    @Test
+    public void testWithoutRankTheOutputIsUnchanged() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        String plain = mapper.writeValueAsString(new SubgraphTraversalCursor(new PagesCursor(example()), HOPS).getNextResults(10));
+        String unranked = mapper.writeValueAsString(new SubgraphTraversalCursor(new PagesCursor(example()), HOPS, null)
+                .getNextResults(10));
+        assertEquals(plain, unranked);
+        assertFalse(plain, plain.contains("score"));
+        SubgraphQueryResult page = (SubgraphQueryResult) mapper.readValue(plain, QueryResultBase.class);
+        assertEquals(Arrays.asList("Person:p1", "Person:p2", "Dragon:d1", "Dragon:d2", "Dragon:t1"), ids(page.getNodes()));
+        // and the factory asks for no rank when the request has none, or is another cursor type
+        assertNull(SubgraphTraversalCursor.Factory.rank(new CreateSubgraphCursorRequest()));
+        assertNull(SubgraphTraversalCursor.Factory.rank(new CreatePathsCursorRequest()));
+    }
+
+    @Test
+    public void testRankedNodeJsonHasItsScoreAfterTheHop() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode first = mapper.readTree(mapper.writeValueAsString(new SubgraphTraversalCursor(new PagesCursor(
+                Collections.singletonList(row(brandon(), own("o1", "d1"), dragon("d1")))), HOPS, new SubgraphRank())
+                .getNextResults(1))).get("nodes").get(0);
+        assertEquals(mapper.readTree("{\"id\":\"p1\",\"type\":\"Person\",\"hop\":0,\"score\":1.0,\"tags\":[\"A\"],"
+                + "\"properties\":{\"name\":\"Brandon\"}}"), first);
+    }
+
+    @Test
+    public void testRankedCursorStillFailsOnABudgetBreach() {
+        SubgraphTraversalCursor cursor = new SubgraphTraversalCursor(
+                new PagesCursor(example()).breaching(new BudgetBreach("maxNodes", 3, "C")), HOPS, new SubgraphRank());
+        try {
+            cursor.getNextResults(10);
+            fail("expected the budget breach to reach the caller");
+        } catch (BudgetExceededException e) {
+            assertEquals("maxNodes", e.getBreach().getBudget());
+        }
+    }
+
+    @Test
+    public void testFactoryRefusesABadRankAndReadsAGoodOne() {
+        SubgraphRank good = new SubgraphRank(0.3, "strength", 5);
+        assertSame(good, SubgraphTraversalCursor.Factory.rank(new CreateSubgraphCursorRequest().withRank(good)));
+        try {
+            SubgraphTraversalCursor.Factory.rank(new CreateSubgraphCursorRequest().withRank(new SubgraphRank(1.5, null, null)));
+            fail("expected a decay above 1 to be refused");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("rank.decay"));
+        }
     }
 }

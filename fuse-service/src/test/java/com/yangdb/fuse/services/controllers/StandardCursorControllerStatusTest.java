@@ -8,6 +8,8 @@ import com.yangdb.fuse.model.transport.CreatePageRequest;
 import com.yangdb.fuse.model.transport.Status;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateSubgraphCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.SubgraphRank;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -61,5 +63,22 @@ public class StandardCursorControllerStatusTest {
     public void testCreatedCursorIsCreated() {
         Assert.assertEquals(Status.CREATED,
                 create(Optional.of(new CursorResourceInfo("/fuse/query/q/cursor/1", "1", REQUEST, "/fuse/query/q/cursor/1/page"))).status());
+    }
+
+    @Test
+    public void testBadRankIsBadRequestAndNoCursorIsCreated() {
+        CursorDriver driver = mock(CursorDriver.class);
+        ContentResponse<CursorResourceInfo> response = new StandardCursorController(driver).create("q",
+                new CreateSubgraphCursorRequest(new CreatePageRequest(5)).withRank(new SubgraphRank(null, "", null)));
+        Assert.assertEquals(Status.BAD_REQUEST, response.status());
+        Assert.assertTrue(response.getData().getError().getErrorDescription().startsWith("rank.weightProperty"));
+        org.mockito.Mockito.verify(driver, org.mockito.Mockito.never()).create(any(), any());
+    }
+
+    @Test
+    public void testGoodRankIsNotRefused() {
+        Assert.assertNull(StandardCursorController.refusal(
+                new CreateSubgraphCursorRequest(new CreatePageRequest(5)).withRank(new SubgraphRank(0.5, "w", 3))));
+        Assert.assertNull(StandardCursorController.refusal(REQUEST));
     }
 }

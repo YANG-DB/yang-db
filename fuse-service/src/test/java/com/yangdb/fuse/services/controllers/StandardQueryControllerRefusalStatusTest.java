@@ -26,7 +26,10 @@ import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
+import com.yangdb.fuse.model.transport.CreatePageRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateSubgraphCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.SubgraphRank;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -36,7 +39,11 @@ import static com.yangdb.fuse.model.transport.Status.BAD_REQUEST;
 import static com.yangdb.fuse.model.transport.Status.CREATED;
 import static com.yangdb.fuse.model.transport.Status.INTERNAL_SERVER_ERROR;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -92,5 +99,21 @@ public class StandardQueryControllerRefusalStatusTest {
         CreateJsonQueryRequest request = new CreateJsonQueryRequest("q", "q", "cypher", "MATCH (p:Person) RETURN zzz", "Dragons", (CreateCursorRequest) null);
         when(driver.create(request)).thenReturn(failed(new FuseError.Refusal("Invalid Cypher query", "refused")));
         assertEquals(BAD_REQUEST, controller.createAndFetch(request).status());
+    }
+
+    @Test
+    public void testBadRankIsBadRequestBeforeTheQueryIsCreated() {
+        CreateCursorRequest cursor = new CreateSubgraphCursorRequest(new CreatePageRequest(10))
+                .withRank(new SubgraphRank(2.0, null, null));
+        CreateJsonQueryRequest request = new CreateJsonQueryRequest("q", "q", "cypher", "MATCH (p:Person) RETURN p", "Dragons", cursor);
+        ContentResponse<QueryResourceInfo> response = controller.createAndFetch(request);
+        assertEquals(BAD_REQUEST, response.status());
+        assertTrue(response.getData().getError().getErrorDescription().startsWith("rank.decay"));
+        verify(driver, never()).create(any(CreateJsonQueryRequest.class));
+
+        CreateQueryRequest v1 = new CreateQueryRequest("q", "q", com.yangdb.fuse.model.query.Query.Builder.instance().withOnt("Dragons").build(),
+                new CreateSubgraphCursorRequest(new CreatePageRequest(10)).withRank(new SubgraphRank(null, null, 0)));
+        assertEquals(BAD_REQUEST, controller.createAndFetch(v1).status());
+        verify(driver, never()).create(any(CreateQueryRequest.class));
     }
 }

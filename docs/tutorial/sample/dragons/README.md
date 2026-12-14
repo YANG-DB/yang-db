@@ -21,6 +21,7 @@ interactively: the schema, the indices, the queries (run on your engine once it 
 | 5b | Get the distinct nodes and edges a query matched (LLM context, graph views) | [subgraph-cursor.md](subgraph-cursor.md) |
 | 5c | Search, rank and aggregate only the nodes a traversal reached | [neighbourhood-search.md](neighbourhood-search.md) |
 | 6 | Cap what one query may read: traversal budgets | [traversal-budgets.md](traversal-budgets.md) |
+| 6b | Order the nodes a query reached by how strongly they connect to the start | [ranked-neighbourhoods.md](ranked-neighbourhoods.md) |
 
 ---
 

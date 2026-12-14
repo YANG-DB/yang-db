@@ -168,11 +168,25 @@ public class StandardQueryController implements QueryController<QueryController,
 
     @Override
     public ContentResponse<QueryResourceInfo> createAndFetch(CreateQueryRequest request) {
-        return  createAndFetch(this.create(request),request);
+        final ContentResponse<QueryResourceInfo> refused = refusedCursor(request);
+        return refused != null ? refused : createAndFetch(this.create(request),request);
     }
 
     public ContentResponse<QueryResourceInfo> createAndFetch(CreateJsonQueryRequest request) {
-        return  createAndFetch(this.create(request),request);
+        final ContentResponse<QueryResourceInfo> refused = refusedCursor(request);
+        return refused != null ? refused : createAndFetch(this.create(request),request);
+    }
+
+    /** F25: a cursor request whose fields can't be used is refused (400) before the query is created; null when fine */
+    static ContentResponse<QueryResourceInfo> refusedCursor(CreateQueryRequestMetadata request) {
+        final FuseError.Refusal refused = StandardCursorController.refusal(request.getCreateCursorRequest());
+        if (refused == null) {
+            return null;
+        }
+        return Builder.<QueryResourceInfo>builder(CREATED, BAD_REQUEST)
+                .data(Optional.of(new QueryResourceInfo().error(refused)))
+                .successPredicate(response -> false)
+                .compose();
     }
 
     private ContentResponse<QueryResourceInfo> createAndFetch(ContentResponse<QueryResourceInfo> queryResourceInfoResponse, CreateQueryRequestMetadata request) {
