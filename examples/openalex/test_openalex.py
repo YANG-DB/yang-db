@@ -28,6 +28,17 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(data["Topic"][2], [["T1", "GNN", "CS"]])
         self.assertEqual(texts["W1"], "TW1. a")
 
+    def test_paper_docs_list_each_papers_own_byline_institutions_and_topics_once(self):
+        w = {"id": "https://openalex.org/W1",
+             "authorships": [{"author": {"id": "https://openalex.org/A1"}, "institutions": [{"id": "https://openalex.org/I1"}]},
+                             {"author": {"id": "https://openalex.org/A2"}, "institutions": [{"id": "https://openalex.org/I1"},
+                                                                                           {"id": "https://openalex.org/I2"}]},
+                             {"author": {}, "institutions": []}],
+             "primary_topic": {"id": "https://openalex.org/T1"},
+             "topics": [{"id": "https://openalex.org/T1"}, {"id": "https://openalex.org/T2"}]}
+        self.assertEqual(fo.paper_docs([w]), {"W1": {"authors": ["A1", "A2"], "institutions": ["I1", "I2"],
+                                                      "topics": ["T1", "T2"]}})
+
 
 class SampleTest(unittest.TestCase):
     def test_sample_loads_with_every_label_nonempty_and_papers_unique(self):
