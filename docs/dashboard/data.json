@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-13T20:34:41Z",
+ "generated_at": "2026-12-14T04:06:06Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -363,52 +363,13 @@
     "kind": "main",
     "task": "Current status review",
     "model": "claude-sonnet-5-5",
-    "cost": 3.85,
-    "active_min": 76,
+    "cost": 4.29,
+    "active_min": 78,
     "first": "2026-12-12T01:42:37Z",
-    "last": "2026-12-13T20:34:41Z",
+    "last": "2026-12-14T04:06:06Z",
     "last_write_min": 0.0,
-    "branch": "fix/index-settings-test-isolation",
+    "branch": "docs/smoke-next-steps",
     "writing": true
-   },
-   {
-    "session": "74aa10c6-9fd7-482a-8d4a-0a6ce7426973/agent-abf25d86cf86ed39e",
-    "kind": "subagent",
-    "task": "Hybrid knn+keyword live check",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.26,
-    "active_min": 1,
-    "first": "2026-12-13T00:38:39Z",
-    "last": "2026-12-13T00:39:58Z",
-    "last_write_min": 1194.7,
-    "branch": "fix/openalex-loader-index-comment",
-    "writing": false
-   },
-   {
-    "session": "74aa10c6-9fd7-482a-8d4a-0a6ce7426973/agent-a52a43b1ce931e797",
-    "kind": "subagent",
-    "task": "Subgraph F27 live check",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.22,
-    "active_min": 1,
-    "first": "2026-12-13T00:38:39Z",
-    "last": "2026-12-13T00:39:26Z",
-    "last_write_min": 1195.3,
-    "branch": "fix/openalex-loader-index-comment",
-    "writing": false
-   },
-   {
-    "session": "75bc45f2-4511-4354-a261-1dcf5b2227d5",
-    "kind": "main",
-    "task": "Observability benchmark relevance to yang-db",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.5,
-    "active_min": 22,
-    "first": "2026-12-12T16:44:23Z",
-    "last": "2026-12-13T00:07:09Z",
-    "last_write_min": 1227.5,
-    "branch": "docs/s8-s9-demo-plans",
-    "writing": false
    }
   ]
  },
@@ -458,7 +419,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-13T20:34:41Z",
+ "snapshot_at": "2026-12-14T04:06:06Z",
  "merged_prs": [
   1,
   89,
@@ -664,6 +625,7 @@
   367,
   368,
   369,
-  372
+  372,
+  373
  ]
 }
