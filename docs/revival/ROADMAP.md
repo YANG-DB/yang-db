@@ -500,7 +500,7 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
       (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
 - [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
-      Dependabot alert #101 (1 high on main) is open; decide whether it blocks the release.
+      Dependabot alert #101 (micrometer-core DoS, high) is fixed by pinning 1.15.12 (was 1.13.6); no patched 1.13.x or 1.14.x exists.
 - [ ] **Undecided**: F25 and F29 (about 6 units, about $40, Opus): in 0.17.0 or moved out; F52, F53 and F54 are ideas only.
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
