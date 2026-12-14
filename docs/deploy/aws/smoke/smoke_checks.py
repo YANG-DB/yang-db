@@ -48,7 +48,10 @@ sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "
 import load_tutorial  # noqa: E402  (docker/e2e)
 
 PATTERNS = ["dragon", "person", "horse", "kingdom", "guild", "idx_fire_*", "idx_freeze_*", "know", "memberof",
-            "originatedin", "own", "registeredin", "subjectof", "smoke_knn"]
+            "originatedin", "own", "registeredin", "subjectof"]
+# What the engine role may use: the tutorial's indices and the feature checks' knn index. Not in PATTERNS: the loader refreshes
+# PATTERNS in one call, and a call naming an index that does not exist yet answers 404.
+ROLE_PATTERNS = PATTERNS + ["smoke_knn"]
 TYPES = ["Dragon", "Person", "Horse", "Kingdom", "Guild"]
 # (label, cypher, relationship type, index holding the stored edges, entityB.type filter or None,
 #  edge CSV, CSV of the A vertices, CSV of the B vertices)
@@ -490,8 +493,8 @@ def role_body(fgac_role_path, load_actions):
         role = json.load(f)
     for block in role["index_permissions"]:
         if block["index_patterns"] == ["your-index-pattern-*"]:
-            block["index_patterns"] = list(PATTERNS)
-    role["index_permissions"].append({"index_patterns": list(PATTERNS), "allowed_actions": list(load_actions)})
+            block["index_patterns"] = list(ROLE_PATTERNS)
+    role["index_permissions"].append({"index_patterns": list(ROLE_PATTERNS), "allowed_actions": list(load_actions)})
     return role
 
 

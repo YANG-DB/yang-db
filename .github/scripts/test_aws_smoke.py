@@ -491,8 +491,8 @@ class BulkAndMinimalRole(unittest.TestCase):
     def test_the_role_body_is_what_smoke_sh_builds(self):
         sc = self.sc()
         role = sc.role_body(os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json"), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
-        self.assertEqual(sc.PATTERNS, role["index_permissions"][0]["index_patterns"])
-        self.assertEqual(sc.PATTERNS, role["index_permissions"][-1]["index_patterns"])
+        self.assertEqual(sc.ROLE_PATTERNS, role["index_permissions"][0]["index_patterns"])
+        self.assertEqual(sc.ROLE_PATTERNS, role["index_permissions"][-1]["index_patterns"])
         sh = open(SCRIPTS[0]).read()
         shell_actions = re.search(r"LOAD_ACTIONS='(\[.*?\])'", sh).group(1)
         self.assertEqual(__import__("json").loads(shell_actions), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
@@ -767,7 +767,10 @@ class FeatureChecks(unittest.TestCase):
         self.assertRegex(workflow_text(), r"smoke_checks\.py --endpoint .* \\\n\s+--feature-checks")
 
     def test_the_engine_role_may_use_the_knn_index(self):
-        self.assertIn("smoke_knn", self.sc.PATTERNS)
+        self.assertIn("smoke_knn", self.sc.ROLE_PATTERNS)
+        self.assertNotIn("smoke_knn", self.sc.PATTERNS)   # the loader's one refresh call names PATTERNS; a missing index there is a 404 (CI, first try)
+        shell = re.search(r"DRAGONS_PATTERNS='(\[.*?\])'", open(SCRIPTS[0]).read()).group(1)
+        self.assertEqual(self.sc.ROLE_PATTERNS, __import__("json").loads(shell))
         self.assertIn('"smoke_knn"', open(SCRIPTS[0]).read())
 
 

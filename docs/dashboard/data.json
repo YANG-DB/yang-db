@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-14T18:17:48Z",
+ "generated_at": "2026-12-14T18:29:12Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -24,12 +24,12 @@
     "model_why": "default",
     "estimate": null,
     "actual": {
-     "cost": 5.5,
+     "cost": 8.1,
      "by_model": {
-      "claude-opus-5-5": 4.53,
-      "claude-sonnet-5-5": 0.98
+      "claude-opus-5-5": 6.8,
+      "claude-sonnet-5-5": 1.29
      },
-     "active_min": 5
+     "active_min": 16
     }
    },
    {
@@ -272,7 +272,17 @@
      "title": "A Gremlin-level count of a hop ignores the vertices it starts from"
     }
    ],
-   "failing_prs": [],
+   "failing_prs": [
+    {
+     "number": 376,
+     "title": "AWS smoke: --feature-checks for knn, budgets, subgraph and the MCP routes",
+     "branch": "feat/aws-smoke-017-features",
+     "url": "https://github.com/YANG-DB/yang-db/pull/376",
+     "failing": [
+      "Docker e2e"
+     ]
+    }
+   ],
    "agents": []
   }
  },
@@ -3356,7 +3366,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 4421.9,
+    "age_min": 4433.2,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -3376,7 +3386,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 4426.4,
+    "age_min": 4437.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -3396,7 +3406,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 4426.8,
+    "age_min": 4438.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -3416,7 +3426,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4452.5,
+    "age_min": 4463.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -3436,7 +3446,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 9827.7,
+    "age_min": 9839.1,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3456,7 +3466,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 10027.1,
+    "age_min": 10038.5,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3476,7 +3486,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 10028.5,
+    "age_min": 10039.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3496,7 +3506,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 10087.5,
+    "age_min": 10098.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3516,7 +3526,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 10092.8,
+    "age_min": 10104.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3536,7 +3546,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10093.3,
+    "age_min": 10104.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3556,7 +3566,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 10166.7,
+    "age_min": 10178.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3576,7 +3586,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10189.3,
+    "age_min": 10200.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3596,7 +3606,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11013.2,
+    "age_min": 11024.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3616,7 +3626,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 11024.6,
+    "age_min": 11035.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3636,7 +3646,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 11319.9,
+    "age_min": 11331.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3656,7 +3666,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11335.2,
+    "age_min": 11346.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3676,36 +3686,36 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 11341.5,
+    "age_min": 11352.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae601178e1283d428",
-    "kind": "worktree",
-    "task": "B: smoke checks for new features",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.83,
-    "active_min": 4,
-    "first": "2026-12-14T18:14:16Z",
-    "last": "2026-12-14T18:17:48Z",
-    "last_write_min": 0.0,
-    "branch": "feat/aws-smoke-017-features",
-    "writing": true
-   },
-   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a64d079ca88a5f322",
     "kind": "worktree",
     "task": "D: S7 graph vs vector evidence",
     "model": "claude-opus-5-5",
-    "cost": 0.94,
-    "active_min": 3,
+    "cost": 3.37,
+    "active_min": 15,
     "first": "2026-12-14T18:14:16Z",
-    "last": "2026-12-14T18:17:31Z",
-    "last_write_min": 0.3,
-    "branch": "feat/aws-smoke-017-features",
+    "last": "2026-12-14T18:29:09Z",
+    "last_write_min": 0.0,
+    "branch": "s7/graphrag-evidence",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae601178e1283d428",
+    "kind": "worktree",
+    "task": "B: smoke checks for new features",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.05,
+    "active_min": 15,
+    "first": "2026-12-14T18:14:16Z",
+    "last": "2026-12-14T18:29:12Z",
+    "last_write_min": 0.0,
+    "branch": "s7/graphrag-evidence",
     "writing": true
    },
    {
@@ -3713,12 +3723,12 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 31.36,
-    "active_min": 962,
+    "cost": 31.48,
+    "active_min": 975,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-14T18:16:34Z",
-    "last_write_min": 1.2,
-    "branch": "feat/aws-smoke-017-features",
+    "last": "2026-12-14T18:29:08Z",
+    "last_write_min": 0.1,
+    "branch": "s7/graphrag-evidence",
     "writing": true
    }
   ]
@@ -3756,7 +3766,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-14T18:17:48Z",
+ "snapshot_at": "2026-12-14T18:29:12Z",
  "merged_prs": [
   1,
   89,
@@ -3964,6 +3974,7 @@
   369,
   370,
   372,
-  373
+  373,
+  374
  ]
 }
