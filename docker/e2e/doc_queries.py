@@ -285,6 +285,94 @@ def subgraph_check(fuse):
     return sum(not ok for _, ok, _ in checks)
 
 
+def ranked_subgraph_check(fuse):
+    """F25 (ranked-neighbourhoods.md): a subgraph cursor with `rank` scores each node by spreading activation from the
+    start nodes (hop 0 scores 1; each edge outward multiplies by the decay and its weight; paths add up). The expected
+    scores are computed here from the paths cursor's rows of the same query. Returns the number of failing checks."""
+    q = "MATCH (p:Person)-[o:Own]->(d:Dragon)-[f:Fire]->(t:Dragon) WHERE p.name STARTS WITH 'N' RETURN *"
+    hop_of_tag, decay, weight_property = {"p": 0, "d": 1, "t": 2}, 0.5, "temperature"
+
+    def post(cursor):
+        body = {"id": "ranked-check", "name": "ranked", "query": q, "ontology": "Dragons", "createCursorRequest": cursor}
+        try:
+            d = http("POST", f"{fuse}/query/cypher", body)
+            return d["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+        except urllib.error.HTTPError as e:
+            return {"http": e.code, "body": e.read().decode(errors="replace")[:2000]}
+
+    def weight(value):
+        try:
+            w = float(value)
+        except (TypeError, ValueError):
+            return 1.0
+        return 1.0 if w != w or w in (float("inf"), float("-inf")) else max(0.0, w)
+
+    def expected(rows):
+        hop, edges = {}, {}
+        for a in rows:
+            by_tag = {}
+            for e in a.get("entities", []):
+                key = (e["eType"], str(e.get("id") or e.get("eID")))
+                for tag in e.get("eTag") or [e.get("tag")]:
+                    by_tag[tag] = key
+                    if tag in hop_of_tag:
+                        hop[key] = min(hop.get(key, 99), hop_of_tag[tag])
+            for r in a.get("relationships", []):
+                rid = (r["rType"], str(r.get("rID") or r.get("id")))
+                ends = [by_tag.get(r[f"eTag{i}"]) for i in (1, 2)]
+                ends = [k if k and k[1] == str(r[f"eID{i}"]) else None for i, k in zip((1, 2), ends)]
+                edges.setdefault(rid, (ends[0], ends[1], weight(_pmap(r).get(weight_property))))
+        score = {k: (1.0 if h == 0 else 0.0) for k, h in hop.items()}
+        for k in sorted(hop, key=hop.get):
+            for a, b, w in edges.values():
+                if None in (a, b) or w <= 0 or hop[a] == hop[b]:
+                    continue
+                src, dst = (a, b) if hop[a] < hop[b] else (b, a)
+                if src == k:
+                    score[dst] += score[k] * decay * w
+        return score, edges
+
+    checks = []
+    try:
+        rows_page = post({"cursorType": "forwardPaths", "createPageRequest": {"pageSize": 100000}})
+        rows = rows_page.get("assignments") or []
+        want, edges = expected(rows)
+        rank = {"decay": decay, "weightProperty": weight_property}
+        page = post({"cursorType": "subgraph", "createPageRequest": {"pageSize": 100000}, "rank": rank})
+        nodes = page.get("nodes") or []
+        got = {(n["type"], n["id"]): n.get("score") for n in nodes}
+        wrong = [k for k, v in want.items() if got.get(k) is None or abs(got[k] - v) > 1e-6 * max(1.0, abs(v))]
+        weighted = sum(1 for e in (page.get("edges") or []) if e["type"] == "Fire" and weight_property in (e.get("properties") or {}))
+        checks += [
+            ("rows read, some reach hop 2", len(rows) > 0 and 2 in {n.get("hop") for n in nodes}, f"{len(rows)} rows"),
+            ("Fire edges carry the weight property", weighted > 0, f"{weighted} weighted Fire edges"),
+            ("every node scored as computed here from the rows", len(got) == len(want) and not wrong,
+             f"{len(got)} vs {len(want)} nodes, wrong: {wrong[:3]}"),
+            ("best first", all(nodes[i]["score"] >= nodes[i + 1]["score"] for i in range(len(nodes) - 1)),
+             [n.get("score") for n in nodes[:5]]),
+        ]
+        top = post({"cursorType": "subgraph", "createPageRequest": {"pageSize": 100000}, "rank": dict(rank, topK=5)})
+        top_ids = [(n["type"], n["id"]) for n in top.get("nodes") or []]
+        kept = set(top_ids)
+        ends_ok = all((e["source"].get("type"), e["source"]["id"]) in kept and (e["target"].get("type"), e["target"]["id"]) in kept
+                      for e in top.get("edges") or [])
+        checks.append(("topK=5: the five best, edges only between them",
+                       top_ids == [(n["type"], n["id"]) for n in nodes[:5]] and ends_ok, top_ids))
+        plain = post({"cursorType": "subgraph", "createPageRequest": {"pageSize": 100000}})
+        checks.append(("without rank: no score, nearest first",
+                       not any("score" in n for n in plain.get("nodes") or [])
+                       and [n["hop"] for n in plain.get("nodes") or []] == sorted(n["hop"] for n in plain.get("nodes") or []),
+                       f"{len(plain.get('nodes') or [])} nodes"))
+        bad = post({"cursorType": "subgraph", "createPageRequest": {"pageSize": 10}, "rank": {"decay": 2}})
+        checks.append(("decay 2 refused: 400 naming rank.decay", bad.get("http") == 400 and "rank.decay" in bad.get("body", ""),
+                       str(bad)[:160]))
+    except Exception as e:  # noqa: BLE001
+        checks.append(("ranked subgraph", False, f"{type(e).__name__}: {str(e)[:300]}"))
+    for name, ok, got in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} rank  {name}  ({str(got)[:160]})")
+    return sum(not ok for _, ok, _ in checks)
+
+
 def budget_check(fuse):
     """F26 traversal budgets (traversal-budgets.md): a cursor request's `budget` lowers the engine's caps. Over budget
     with `onBreach: fail` the call is refused naming the budget and the hop; with `truncate` the page holds what was
@@ -2440,6 +2528,7 @@ def main(argv=None):
     failed += projection_check(a.fuse, a.opensearch)
     failed += subgraph_check(a.fuse)
     failed += budget_check(a.fuse)
+    failed += ranked_subgraph_check(a.fuse)
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)

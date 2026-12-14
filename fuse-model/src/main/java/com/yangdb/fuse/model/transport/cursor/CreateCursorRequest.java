@@ -188,6 +188,13 @@ public abstract class CreateCursorRequest {
         this.profile = profile;
         return this;
     }
+
+    /**
+     * refuses a request whose fields can't be used (an {@link IllegalArgumentException} naming the field), before the
+     * query runs; most cursor types have nothing to check
+     */
+    public void validate() {
+    }
     //endregions
 
     @Override

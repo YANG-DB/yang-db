@@ -129,9 +129,12 @@ public class SubgraphQueryResult extends QueryResultBase {
         private String type;
     }
 
-    /** a node: id, type, hop, the pattern tags it matched, and its properties (those the query returns) */
+    /**
+     * a node: id, type, hop, the pattern tags it matched, and its properties (those the query returns); with a ranked
+     * cursor (F25) also its score
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    @JsonPropertyOrder({"id", "type", "hop", "tags", "properties"})
+    @JsonPropertyOrder({"id", "type", "hop", "score", "tags", "properties"})
     public static class Node extends End {
         public Node() {
             this.tags = new TreeSet<>();
@@ -153,6 +156,15 @@ public class SubgraphQueryResult extends QueryResultBase {
             this.hop = hop;
         }
 
+        /** F25: how strongly the node connects to the start nodes; null (left out) when the cursor does not rank */
+        public Double getScore() {
+            return score;
+        }
+
+        public void setScore(Double score) {
+            this.score = score;
+        }
+
         public Set<String> getTags() {
             return tags;
         }
@@ -170,6 +182,7 @@ public class SubgraphQueryResult extends QueryResultBase {
         }
 
         private Integer hop;
+        private Double score;
         private Set<String> tags;
         private Map<String, Object> properties;
     }

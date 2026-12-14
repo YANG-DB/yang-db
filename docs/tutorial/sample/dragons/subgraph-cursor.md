@@ -71,3 +71,5 @@ pages put together. A page can therefore have rows but few or no new nodes. Page
   relationship), without hops, and each page repeats everything found so far. Use `subgraph` for new clients.
 - Traversal budgets (F26) are counted below the cursor, so they apply to it as to any other cursor type.
 - MCP clients (ROADMAP F28) receive this shape as is.
+- To order the nodes by how strongly they connect to the start nodes, add `rank` to the cursor request:
+  [ranked-neighbourhoods.md](ranked-neighbourhoods.md) (F25).

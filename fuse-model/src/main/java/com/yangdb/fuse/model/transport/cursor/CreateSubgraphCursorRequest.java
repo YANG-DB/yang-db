@@ -20,6 +20,7 @@ package com.yangdb.fuse.model.transport.cursor;
  * #L%
  */
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
 
 /**
@@ -40,4 +41,29 @@ public class CreateSubgraphCursorRequest extends CreateCursorRequest {
     public CreateSubgraphCursorRequest(Include include, CreatePageRequest createPageRequest) {
         super(CursorType, include, createPageRequest);
     }
+
+    /** F25: when set, each node also has a {@code score} and nodes come best first; unset (null) leaves the output as is */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public SubgraphRank getRank() {
+        return rank;
+    }
+
+    public void setRank(SubgraphRank rank) {
+        this.rank = rank;
+    }
+
+    public CreateSubgraphCursorRequest withRank(SubgraphRank rank) {
+        setRank(rank);
+        return this;
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+        if (rank != null) {
+            rank.validate();
+        }
+    }
+
+    private SubgraphRank rank;
 }
