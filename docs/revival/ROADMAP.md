@@ -1645,6 +1645,14 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   `fuse_node_info*` index to `docs/deploy/aws/fgac-role.json` (the smoke script builds the role from it), and say so in
                   `docs/deploy/aws.md`; a test per entry. The engine already survives a refused clear (Q51), so the grant is for tidiness
                   (no scroll left open until its keep-alive) and to stop the 403 every 30 s on `fuse_node_info`.
+            - [x] **The 0.17.0 features in the smoke checks** (2026-12-14, built, not yet run on AWS; rehearsed in CI with
+                  `--feature-checks`): knn on 200 generated documents with a 16-dimension `knn_vector` (the 5 nearest to three known
+                  vectors, nearest first, against a brute-force cosine order computed in the script), traversal budgets (`onBreach: fail`
+                  refused naming budget and hop, `truncate` flagged), the subgraph cursor on the tutorial data (edge count equals the CSV
+                  count), and the engine routes fuse-mcp calls (catalog list and get with `aiContext`, cypher run, explain, projection list,
+                  read-back and aggregate). Not covered: the fuse-mcp process itself, a knn index with a faiss or nmslib engine, hybrid
+                  text and vector search (Q52), the 422 status on the cursor page route (the check reads the refusal's text on `POST /query`).
+                  The engine role's index list gained `smoke_knn`.
             - [x] **Workflow** (built 2026-12-14, not yet run on AWS): make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
                   teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
             - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
