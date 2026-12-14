@@ -7,7 +7,7 @@ fake `aws` command and a local stub server.
 
     python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
 """
-import http.server, os, re, urllib.error, shutil, stat, subprocess, sys, tempfile, threading, unittest
+import contextlib, http.server, io, os, re, urllib.error, shutil, stat, subprocess, sys, tempfile, threading, unittest
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
@@ -491,8 +491,8 @@ class BulkAndMinimalRole(unittest.TestCase):
     def test_the_role_body_is_what_smoke_sh_builds(self):
         sc = self.sc()
         role = sc.role_body(os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json"), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
-        self.assertEqual(sc.PATTERNS, role["index_permissions"][0]["index_patterns"])
-        self.assertEqual(sc.PATTERNS, role["index_permissions"][-1]["index_patterns"])
+        self.assertEqual(sc.ROLE_PATTERNS, role["index_permissions"][0]["index_patterns"])
+        self.assertEqual(sc.ROLE_PATTERNS, role["index_permissions"][-1]["index_patterns"])
         sh = open(SCRIPTS[0]).read()
         shell_actions = re.search(r"LOAD_ACTIONS='(\[.*?\])'", sh).group(1)
         self.assertEqual(__import__("json").loads(shell_actions), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
@@ -561,6 +561,217 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertLess(w.index("--phase minimize"), w.index("--phase refresh"))
         ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
         self.assertIn("--bulk-rows 20000 --projection-sizes 1000,10000 --restore-after-bulk", ci)
+
+
+class FeatureChecks(unittest.TestCase):
+    """--feature-checks (the 0.17.0 features): knn, budgets, subgraph and the routes fuse-mcp calls. A FakeEngine answers like a
+    working engine; `broken` names the features it gets wrong, and each check must turn to FAIL for its own feature."""
+    class FakeEngine:
+        def __init__(self, sc, broken=()):
+            self.sc, self.broken, self.docs = sc, set(broken), sc.knn_docs()
+            self.dragons = [{"eType": "Dragon", "id": f"d{i}"} for i in range(12)]
+            self.own = [{"rType": "Own", "rID": f"o{i}", "entityA": {"eType": "Person", "eID": f"p{i % 5}"},
+                         "entityB": {"eType": "Dragon", "eID": f"d{i}"}} for i in range(sc.edges_with_both_ends(*sc.HOPS[1][5:]))]
+            self.persons = {f"p{i % 5}" for i in range(len(self.own))}
+            self.saved = False
+
+        def refuse(self, url, code, text):
+            raise urllib.error.HTTPError(url, code, text, {}, __import__("io").BytesIO(text.encode()))
+
+        def __call__(self, method, url, body=None, timeout=0):
+            sc, path = self.sc, url.split("/fuse", 1)[-1]
+            if "/catalog/ontology" in path and method == "POST" or "indexProvider" in path or path.endswith("/init"):
+                return {}
+            if path.startswith("/query/cypher") and method == "POST" and "parameters" in body:   # knn, with the vector in parameters
+                v = body["parameters"]["v"]
+                k = int(re.search(r"knn\(p.embedding, \$v, (\d+)\)", body["query"]).group(1))
+                ids = sc.nearest_ids(self.docs, v, k)
+                if "knn" in self.broken:
+                    ids = ids[::-1]
+                return {"data": [{"eType": "Paper", "eID": i} for i in ids]}
+            if path == "/query" and method == "POST":   # budgets
+                budget = body["createCursorRequest"].get("budget")
+                if "budgets" in self.broken or not budget:
+                    return {"data": self.own[:10]}
+                if budget.get("onBreach") == "truncate":
+                    return {"data": {"truncated": {"budget": "maxNodes", "limit": 3, "hop": "A"}, "rows": self.own[:3]}}
+                self.refuse(url, 422, "traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern")
+            if "cursorType=subgraph" in path:
+                return self.subgraph()
+            if path.startswith("/query/cypher/run"):
+                if "cursorType=projection" in path:
+                    self.saved = True
+                    return {"data": {"resourceId": "saved1"}}
+                return {"data": self.own + self.dragons[:12] + [{"eType": "Person", "id": i} for i in self.persons]}
+            if path == "/catalog/ontology":
+                return {"data": [{"ont": "Dragons", "entityTypes": [{}, {}], "relationshipTypes": [{}]}]}
+            if path == "/catalog/ontology/Dragons":
+                ai = {} if "mcp" in self.broken else {"aiContext": {"description": "a dragon"}}
+                return {"data": {"entityTypes": [dict(eType="Dragon", **ai)], "relationshipTypes": [dict(rType="Fire", **ai)]}}
+            if path.endswith("/plan/print"):
+                return {"data": "" if "mcp" in self.broken else "plan: A -> B"}
+            if path.startswith("/query/smoke-mcp-explain") or path.startswith("/query/cypher"):
+                return {}
+            if path.startswith("/projection?"):
+                return {"data": {"results": [] if "mcp" in self.broken else [{"queryId": "saved1"}]}}
+            if path.startswith("/query/saved1/projection/aggregate"):
+                return {"data": {"groups": [{"tag": "d"}]}}
+            if path.startswith("/query/saved1/projection"):
+                return {"data": {"total": 12, "results": {"assignments": [{}] * 5}}}
+            raise AssertionError(f"unexpected call {method} {url}")
+
+        def subgraph(self):
+            sc = self.sc
+            nodes = [{"id": i, "type": "Person", "hop": 0} for i in sorted(self.persons)] + \
+                    [{"id": f"d{i}", "type": "Dragon", "hop": 1} for i in range(len(self.own))]
+            edges = [{"id": f"o{i}", "type": "Own", "hop": 1, "source": {"type": "Person", "id": "x"}, "target": {"type": "Dragon", "id": "y"}}
+                     for i in range(len(self.own))]
+            if "subgraph" in self.broken:
+                edges = edges[:-1]                 # one edge missing
+            if "subgraph-twice" in self.broken:
+                edges = edges[:-1] + [edges[0]]    # one edge twice, one missing: the count is right
+            page = {"resultType": "subgraph", "rows": len(edges), "nodes": nodes, "edges": edges}
+            return {"data": {"cursorResourceInfos": [{"pageResourceInfos": [{"data": page}]}]}}
+
+    def setUp(self):
+        self.sc = HopExpectations().load()
+        self.sc.rows.clear(); self.sc.forbidden.clear()
+        self.original = self.sc.engine_http
+        self.addCleanup(setattr, self.sc, "engine_http", self.original)
+
+    def domain(self, bulk_errors=False, stored=200):
+        def handler(method, path, body):
+            if path.startswith("/_bulk"):
+                return 200, '{"errors": %s}' % ("true" if bulk_errors else "false")
+            return 200, "{}"
+        return ProductionChecks.FakeDomain(handler, counts={"smoke_knn": stored})
+
+    def run_check(self, check, broken=()):
+        self.sc.rows.clear()
+        self.sc.engine_http = self.FakeEngine(self.sc, broken)
+        check("http://f/fuse", self.domain())
+        return {r[0]: r[3] for r in self.sc.rows}
+
+    def test_the_generated_vectors_are_deterministic_and_the_nearest_are_far_apart_enough_to_order(self):
+        sc = self.sc
+        self.assertEqual(sc.knn_docs(), sc.knn_docs())
+        self.assertEqual(200, len(sc.knn_docs()))
+        self.assertEqual({16}, {len(d["embedding"]) for d in sc.knn_docs()})
+        for label, v in sc.knn_queries():
+            sims = sorted((sc.cosine(d["embedding"], v) for d in sc.knn_docs()), reverse=True)
+            self.assertTrue(all(a - b > 1e-3 for a, b in zip(sims, sims[1:6])), label)   # float32 cannot swap them
+        self.assertEqual("p5", sc.nearest_ids(sc.knn_docs(), sc.knn_vector(5), 1)[0])
+
+    def test_knn_passes_when_the_engine_returns_the_k_nearest_in_order(self):
+        v = self.run_check(self.sc.check_knn)
+        self.assertEqual(4, len(v), v)   # the load and three query vectors
+        self.assertEqual({"pass"}, set(v.values()), v)
+
+    def test_knn_fails_when_the_order_is_wrong(self):
+        v = self.run_check(self.sc.check_knn, broken=("knn",))
+        self.assertEqual(3, sum(x == "FAIL" for x in v.values()), v)
+
+    def test_knn_fails_when_the_load_stored_fewer_documents(self):
+        self.sc.engine_http = self.FakeEngine(self.sc)
+        self.sc.check_knn("http://f/fuse", self.domain(stored=150))
+        self.assertEqual("FAIL", self.sc.rows[0][3])
+        self.sc.rows.clear()
+        self.sc.check_knn("http://f/fuse", self.domain(bulk_errors=True))
+        self.assertEqual("FAIL", self.sc.rows[0][3])
+
+    def test_knn_fails_when_the_index_cannot_be_created_and_does_not_query(self):
+        self.sc.engine_http = self.FakeEngine(self.sc)
+        self.sc.check_knn("http://f/fuse", ProductionChecks.FakeDomain(lambda m, p, b: (400, '{"error": "no knn plugin"}')))
+        self.assertEqual(["FAIL"], [r[3] for r in self.sc.rows])
+
+    def test_knn_goes_on_when_the_index_already_exists(self):
+        self.sc.engine_http = self.FakeEngine(self.sc)
+        d = ProductionChecks.FakeDomain(lambda m, p, b: (400, "resource_already_exists_exception") if m == "PUT" else
+                                        (200, '{"errors": false}'), counts={"smoke_knn": 200})
+        self.sc.check_knn("http://f/fuse", d)
+        self.assertEqual({"pass"}, {r[3] for r in self.sc.rows})
+        self.assertNotIn("DELETE", [c[0] for c in d.calls])   # a delete of a missing index is a 403 for the engine role
+
+    def test_budgets_pass_when_fail_is_refused_with_the_hop_and_truncate_is_flagged(self):
+        v = self.run_check(self.sc.check_budgets)
+        self.assertEqual(3, len(v))
+        self.assertEqual({"pass"}, set(v.values()), v)
+        self.assertTrue(any("HTTP 422" in str(r[2]) for r in self.sc.rows))
+
+    def test_budgets_fail_when_the_budget_is_ignored(self):
+        v = self.run_check(self.sc.check_budgets, broken=("budgets",))
+        self.assertEqual(2, sum(x == "FAIL" for x in v.values()), v)
+
+    def test_subgraph_passes_and_its_edge_count_is_the_csv_count(self):
+        v = self.run_check(self.sc.check_subgraph)
+        self.assertEqual(5, len(v))
+        self.assertEqual({"pass"}, set(v.values()), v)
+        self.assertTrue(any("CSV 96" in r[1] for r in self.sc.rows))
+
+    def test_subgraph_fails_when_an_edge_is_missing(self):
+        v = self.run_check(self.sc.check_subgraph, broken=("subgraph",))
+        self.assertEqual(["subgraph: distinct Own edges = the CSV edges whose two vertices exist"], [k for k, x in v.items() if x == "FAIL"])
+
+    def test_subgraph_fails_when_an_edge_comes_twice(self):
+        v = self.run_check(self.sc.check_subgraph, broken=("subgraph-twice",))
+        self.assertEqual(["subgraph: no node or edge twice"], [k for k, x in v.items() if x == "FAIL"])
+
+    def test_mcp_routes_pass_when_the_engine_answers_what_fuse_mcp_reads(self):
+        v = self.run_check(self.sc.check_mcp_routes)
+        self.assertEqual(7, len(v))
+        self.assertEqual({"pass"}, set(v.values()), v)
+
+    def test_mcp_routes_fail_without_aicontext_plan_and_listing(self):
+        v = self.run_check(self.sc.check_mcp_routes, broken=("mcp",))
+        failed = [k for k, x in v.items() if x == "FAIL"]
+        self.assertEqual(3, len(failed), v)   # aiContext, plan, projection listing
+
+    def test_mcp_explain_deletes_its_throwaway_query_even_when_the_plan_fails(self):
+        seen = []
+        engine = self.FakeEngine(self.sc)
+
+        def http(m, u, b=None, t=0):
+            seen.append((m, u.split("/fuse", 1)[-1]))
+            if u.endswith("/plan/print"):
+                raise urllib.error.HTTPError(u, 500, "boom", {}, None)
+            return engine(m, u, b, t)
+        self.sc.engine_http = http
+        with self.assertRaises(urllib.error.HTTPError):
+            self.sc.check_mcp_routes("http://f/fuse", self.domain())
+        self.assertIn(("DELETE", "/query/smoke-mcp-explain"), seen)
+
+    def test_an_error_in_one_feature_is_a_fail_row_and_the_next_feature_still_runs(self):
+        sc, ran = self.sc, []
+        for name in ("check_load", "check_counts", "check_hops", "check_fuse_system", "check_index_settings", "check_latency",
+                     "check_concurrency", "check_projection_and_delete"):
+            self.addCleanup(setattr, sc, name, getattr(sc, name))
+            setattr(sc, name, lambda *a, **k: None)
+        self.addCleanup(setattr, sc, "FEATURE_CHECKS", sc.FEATURE_CHECKS)
+        self.addCleanup(setattr, sc.load_tutorial, "http", sc.load_tutorial.http)
+
+        def boom(fuse, domain):
+            raise RuntimeError("engine down")
+        boom.__name__ = "check_boom"
+        sc.FEATURE_CHECKS = (boom, lambda fuse, domain: ran.append("next"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = sc.main(["--local-opensearch", "http://127.0.0.1:9", "--feature-checks"])
+        self.assertEqual(["next"], ran)
+        self.assertEqual(1, code)
+        self.assertIn(("check_boom", "FAIL"), [(r[0], r[3]) for r in sc.rows])
+        self.assertIn("RuntimeError", [r for r in sc.rows if r[0] == "check_boom"][0][2])
+
+    def test_the_flag_runs_all_four_features_and_both_workflows_pass_it(self):
+        self.assertEqual(["check_knn", "check_budgets", "check_subgraph", "check_mcp_routes"], [f.__name__ for f in self.sc.FEATURE_CHECKS])
+        ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
+        self.assertRegex(ci, r"smoke_checks\.py --local-opensearch http://localhost:9200 --reset \\\n\s+--feature-checks")
+        self.assertRegex(workflow_text(), r"smoke_checks\.py --endpoint .* \\\n\s+--feature-checks")
+
+    def test_the_engine_role_may_use_the_knn_index(self):
+        self.assertIn("smoke_knn", self.sc.ROLE_PATTERNS)
+        self.assertNotIn("smoke_knn", self.sc.PATTERNS)   # the loader's one refresh call names PATTERNS; a missing index there is a 404 (CI, first try)
+        shell = re.search(r"DRAGONS_PATTERNS='(\[.*?\])'", open(SCRIPTS[0]).read()).group(1)
+        self.assertEqual(self.sc.ROLE_PATTERNS, __import__("json").loads(shell))
+        self.assertIn('"smoke_knn"', open(SCRIPTS[0]).read())
 
 
 class RoleFileAndStepGuards(unittest.TestCase):
