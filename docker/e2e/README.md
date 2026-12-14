@@ -18,7 +18,9 @@ python3 docker/e2e/doc_queries.py --load --reset               # load the tutori
   compares the number of distinct entity ids per type and of distinct relationship ids. It also checks the cursor types
   (`count`, `graph`, `csv`, `forwardPaths`, `projection`, `subgraph`; the `projection` check writes into `projection_dragons`, and a second one saves FlightEvents rows into
   `projection_flightevents` and aggregates them: one saved-results index per ontology, F22.3; the `subgraph` check
-  compares its distinct nodes and edges, and their hops, with the `forwardPaths` rows of the same query, F27).
+  compares its distinct nodes and edges, and their hops, with the `forwardPaths` rows of the same query, F27; the
+  `neighbourhood` check searches, aggregates and runs knn among the dragons around one person, each answer computed
+  from the stored documents or by OpenSearch over the same ids, F29).
   Without `--load` it runs against whatever data is loaded. `--only Q2 QE` runs a subset.
 
 Output per query: `PASS`, `FAIL` or `ERROR`. A failure caused by an open issue in

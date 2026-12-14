@@ -444,6 +444,12 @@ relationships in scroll pages of `opensearch.scroll_size`), not measured on a do
 `SearchLatency` and `ThreadpoolSearchRejected` metrics and lower the caps if a single query moves them. A breach is
 answered with HTTP 422 on the page route and does no harm to the domain: the hop stops reading at the cap.
 
+The `neighbourhood` cursor (F29, 0.17.0) adds one more cap: `fuse.neighbourhood.maxIds` (default 10,000, at most
+65,536), the distinct ids it puts in the `ids` filter of its one search. It uses the same `onBreach` and the same 422.
+The search is an ordinary read of the tag's index, covered by the `read` action group of step 1's role (`fgac-role.json`).
+Recommended: keep the default for interactive and agent traffic. Not measured on a domain. Details:
+[neighbourhood-search.md](../tutorial/sample/dragons/neighbourhood-search.md).
+
 ## Keeping this guide current
 
 AWS is a long-term target, so this guide changes with the engine. A change that touches any of the following

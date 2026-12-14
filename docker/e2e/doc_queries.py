@@ -339,6 +339,129 @@ def budget_check(fuse):
     return sum(not ok for _, ok, _ in checks)
 
 
+def neighbourhood_check(fuse, os_url):
+    """F29 (neighbourhood-search.md): the neighbourhood cursor runs a pattern, keeps the distinct ids under one tag and
+    searches that type's index with them as a filter. On the Dragons data: the dragons owned by the people one person
+    knows. Every expected answer is computed here from the stored documents (and, for text and knn, OpenSearch's own
+    search over the same ids). Run after knn_check, whose KnnPapers index the knn case reuses. Returns the number of
+    failing checks."""
+    print("\nSearch and aggregate inside a neighbourhood (F29)")
+
+    def by_id(index):  # {_id: _source} of every document
+        out, r = {}, http("POST", f"{os_url}/{index}/_search?scroll=2m&size=5000", {"query": {"match_all": {}}})
+        while r["hits"]["hits"]:
+            out.update({h["_id"]: h["_source"] for h in r["hits"]["hits"]})
+            r = http("POST", f"{os_url}/_search/scroll", {"scroll": "2m", "scroll_id": r["_scroll_id"]})
+        return out
+
+    calls = [0]
+
+    def post(query, cursor, ontology="Dragons", parameters=None):
+        cursor = dict(cursor, cursorType="neighbourhood")
+        cursor.setdefault("createPageRequest", {"pageSize": 1000})
+        calls[0] += 1
+        body = {"id": f"neighbourhood-{calls[0]}", "name": "neighbourhood", "query": query, "ontology": ontology,
+                "createCursorRequest": cursor}
+        if parameters: body["parameters"] = parameters
+        try:
+            d = http("POST", f"{fuse}/query/cypher", body)
+        except urllib.error.HTTPError as e:
+            return {"status": e.code, "text": e.read().decode(errors="replace")}
+        try:
+            info = d.get("data", d) if isinstance(d, dict) else {}
+            page = info["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+        except (KeyError, IndexError, TypeError):
+            page = None
+        return {"status": 200, "page": page, "text": json.dumps(d)}
+
+    def hit_ids(r):
+        return sorted(h["id"] for h in ((r.get("page") or {}).get("hits") or []))
+
+    checks = []
+    try:
+        persons, dragons = by_id("person"), by_id("dragon")
+        know = defaultdict(set)
+        for d in scan(os_url, "know"):
+            if d.get("direction") == "out":
+                know[d["entityA"]["id"]].add(d["entityB"]["id"])
+        owns = defaultdict(set)
+        for d in scan(os_url, "own"):
+            if d.get("direction") == "out" and d["entityB"].get("type") == "Dragon":
+                owns[d["entityA"]["id"]].add(d["entityB"]["id"])
+        names = Counter(p.get("name") for p in persons.values())
+
+        def around(pid):  # the dragons owned by the people pid knows
+            return {x for b in know.get(pid, ()) for x in owns.get(b, ()) if x in dragons}
+        # the person with a uniquely-named, quote-free name and the most such dragons
+        pid = max((p for p in persons if names[persons[p].get("name")] == 1 and "'" not in (persons[p].get("name") or "")),
+                  key=lambda p: (len(around(p)), p))
+        hood, name = around(pid), persons[pid]["name"]
+        q = f"MATCH (a:Person)-[k:Know]->(b:Person)-[o:Own]->(d:Dragon) WHERE a.name = '{name}' RETURN *"
+        print(f"  neighbourhood: the {len(hood)} dragons owned by the people {name} knows")
+
+        r = post(q, {"tag": "d"})
+        page = r.get("page") or {}
+        checks.append(("no search: the hits are the neighbourhood, each once",
+                       page.get("resultType") == "neighbourhood" and page.get("reached") == len(hood) > 1
+                       and hit_ids(r) == sorted(hood), f"reached={page.get('reached')} hits={len(hit_ids(r))} "
+                       f"expected={len(hood)} {r['text'][:120] if r['status'] != 200 else ''}"))
+
+        # text: a word of one neighbourhood dragon's name; expected = OpenSearch's match over the same ids
+        word = dragons[sorted(hood)[0]]["name"].split()[-1]
+        want = sorted(h["_id"] for h in http("POST", f"{os_url}/dragon/_search", {"size": 1000, "query": {"bool": {
+            "filter": [{"ids": {"values": sorted(hood)}}], "must": [{"match": {"name": word}}]}}})["hits"]["hits"])
+        r = post(q, {"tag": "d", "text": {"field": "name", "query": word}})
+        checks.append((f"text '{word}': the neighbourhood's matches only", hit_ids(r) == want and set(hit_ids(r)) <= hood
+                       and (r.get("page") or {}).get("total") == len(want), f"{hit_ids(r)} vs {want}"))
+
+        # aggregation: colour counts and power stats over the neighbourhood, from the stored documents
+        colours = Counter(dragons[x].get("color") for x in hood if dragons[x].get("color") is not None)
+        powers = [float(dragons[x]["power"]) for x in hood if dragons[x].get("power") not in (None, "")]
+        r = post(q, {"tag": "d", "aggregate": {"field": "color", "size": 50}})
+        agg = (r.get("page") or {}).get("aggregation") or {}
+        got = {v["value"]: v["count"] for v in agg.get("values") or []}
+        checks.append(("aggregate color: counts over the neighbourhood", got == dict(colours), f"{got} vs {dict(colours)}"))
+        r = post(q, {"tag": "d", "aggregate": {"field": "power", "size": 1}})
+        stats = ((r.get("page") or {}).get("aggregation") or {}).get("stats") or {}
+        checks.append(("aggregate power: stats over the neighbourhood", stats.get("count") == len(powers)
+                       and abs(stats.get("sum", -1) - sum(powers)) < 1e-6, f"{stats} vs count={len(powers)} sum={sum(powers)}"))
+
+        # the cap on the filter, both ways, and a traversal budget that still fires
+        cap = len(hood) - 1
+        r = post(q, {"tag": "d", "maxIds": cap})
+        checks.append((f"maxIds={cap}, onBreach fail: refused naming maxIds", f"maxIds={cap}" in r["text"], r["text"][:160]))
+        r = post(q, {"tag": "d", "maxIds": cap, "budget": {"onBreach": "truncate"}})
+        page = r.get("page") or {}
+        checks.append((f"maxIds={cap}, onBreach truncate: {cap} ids, flagged",
+                       page.get("reached") == cap and (page.get("truncated") or {}).get("budget") == "maxIds"
+                       and set(hit_ids(r)) <= hood, f"reached={page.get('reached')} truncated={page.get('truncated')}"))
+        r = post(q, {"tag": "d", "budget": {"maxNodes": 1}})
+        checks.append(("budget maxNodes=1: the traversal budget still refuses", "maxNodes=1" in r["text"], r["text"][:160]))
+
+        # bad input: a clear 400
+        r = post(q, {})
+        checks.append(("no tag: HTTP 400 naming tag", r["status"] == 400 and "tag is required" in r["text"], r["text"][:160]))
+        r = post(q, {"tag": "d", "aggregate": {"field": "wingspan"}})
+        checks.append(("unknown property: HTTP 400", r["status"] == 400 and "no property 'wingspan'" in r["text"], r["text"][:160]))
+
+        # knn among a neighbourhood, on knn_check's KnnPapers: the 'graphs' papers, the 3 nearest of them
+        v = [1.0, 0.1, 0.3, 1.0]
+        graphs = sorted(h["_id"] for h in http("POST", f"{os_url}/knn_papers/_search", {"size": 1000, "query": {
+            "term": {"topic": "graphs"}}})["hits"]["hits"])
+        want = [h["_id"] for h in http("POST", f"{os_url}/knn_papers/_search", {"size": 3, "query": {"knn": {"embedding": {
+            "vector": v, "k": 3, "filter": {"ids": {"values": graphs}}}}}})["hits"]["hits"]]
+        r = post("MATCH (p:Paper) WHERE p.topic = 'graphs' RETURN p",
+                 {"tag": "p", "knn": {"field": "embedding", "vector": v, "k": 3}}, ontology="KnnPapers")
+        got = [h["id"] for h in ((r.get("page") or {}).get("hits") or [])]
+        checks.append(("knn: the 3 nearest among the 'graphs' papers, nearest first", got == want and set(got) <= set(graphs),
+                       f"{got} vs {want} {r['text'][:120] if r['status'] != 200 else ''}"))
+    except Exception as e:  # noqa: BLE001
+        checks.append(("neighbourhood", False, f"{type(e).__name__}: {str(e)[:300]}"))
+    for title, ok, got in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} neighbourhood  {title}  ({str(got)[:200]})")
+    return sum(not ok for _, ok, _ in checks)
+
+
 def projection_other_ontology_check(fuse, os_url):
     """F22.3: saved results of an ontology other than Dragons go to its own index, mapped from it, so the aggregate
     call works for them: FlightEvents (event index, derived Airport and Carrier). Expected numbers come from the same
@@ -2446,6 +2569,7 @@ def main(argv=None):
     failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
     failed += knn_check(a.fuse, a.opensearch)
+    failed += neighbourhood_check(a.fuse, a.opensearch)
     failed += openalex_check(a.fuse, a.opensearch)
     failed += openalex_subgraph_check(a.fuse, a.opensearch)
     failed += mapping_check(a.fuse, a.opensearch)

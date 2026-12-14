@@ -4355,6 +4355,7 @@
               "forwardPaths",
               "graph",
               "subgraph",
+              "neighbourhood",
               "paths",
               "findPaths",
               "csv",
@@ -4391,6 +4392,40 @@
           },
           "budget": {
             "$ref": "#/components/schemas/TraversalBudget"
+          },
+          "tag": {
+            "type": "string",
+            "description": "F29, cursorType neighbourhood: the pattern variable whose reached nodes are the neighbourhood (a typed node the query returns)"
+          },
+          "text": {
+            "type": "object",
+            "description": "F29, neighbourhood: a match on field (or a query_string over every field when field is left out), inside the neighbourhood",
+            "properties": {
+              "field": {"type": "string"},
+              "query": {"type": "string"}
+            }
+          },
+          "knn": {
+            "type": "object",
+            "description": "F29, neighbourhood: the k nearest of a knn_vector field among the neighbourhood; not with text or aggregate",
+            "properties": {
+              "field": {"type": "string"},
+              "vector": {"type": "array", "items": {"type": "number"}},
+              "k": {"type": "integer", "minimum": 1, "maximum": 10000}
+            }
+          },
+          "aggregate": {
+            "type": "object",
+            "description": "F29, neighbourhood: the most frequent values of field over the neighbourhood's matches, and stats for a number",
+            "properties": {
+              "field": {"type": "string"},
+              "size": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 10}
+            }
+          },
+          "maxIds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "F29, neighbourhood: lowers the engine's cap (fuse.neighbourhood.maxIds, default 10000) on the distinct ids in the filter; past it, budget.onBreach applies"
           },
           "createPageRequest": {
             "$ref": "#/components/schemas/CreatePageRequest"

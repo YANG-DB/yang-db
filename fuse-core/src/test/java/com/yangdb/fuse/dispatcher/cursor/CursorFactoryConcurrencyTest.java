@@ -7,6 +7,7 @@ import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphHierarchyCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateNeighbourhoodCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
@@ -98,6 +99,14 @@ public class CursorFactoryConcurrencyTest {
             connection.setDefaultUseCaches(usedCaches);
             URLConnection.setDefaultUseCaches("jar", usedJarCaches);
         }
+    }
+
+    @Test
+    public void testNeighbourhoodCursorTypeIsResolvedByName() throws Exception {
+        //F29: the /run routes build the cursor request from its name
+        assertSame(CreateNeighbourhoodCursorRequest.class, CursorFactory.resolve(CreateNeighbourhoodCursorRequest.CursorType));
+        assertEquals(CreateNeighbourhoodCursorRequest.CursorType,
+                CursorFactory.request("Dragons", CreateNeighbourhoodCursorRequest.CursorType, new CreatePageRequest(5)).getCursorType());
     }
 
     @Test

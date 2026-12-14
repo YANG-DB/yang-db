@@ -44,6 +44,13 @@ public class StandardCursorControllerStatusTest {
     }
 
     @Test
+    public void testRefusedCursorRequestIsABadRequest() {
+        //F29: a neighbourhood request the engine refuses (no tag, an unknown property, ...) is the caller's error
+        Assert.assertEquals(Status.BAD_REQUEST,
+                create(Optional.of(new CursorResourceInfo().error(new FuseError.Refusal("neighbourhood", "tag is required")))).status());
+    }
+
+    @Test
     public void testOtherErrorStaysAServerError() {
         Assert.assertEquals(Status.INTERNAL_SERVER_ERROR,
                 create(Optional.of(new CursorResourceInfo().error(new FuseError("Query", "boom")))).status());
