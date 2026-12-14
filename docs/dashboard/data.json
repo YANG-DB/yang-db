@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-14T18:50:31Z",
+ "generated_at": "2026-12-14T19:00:56Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -14,8 +14,8 @@
    {
     "id": "S7",
     "title": "Documents and entities for GraphRAG",
-    "done": 1,
-    "total": 2,
+    "done": 2,
+    "total": 3,
     "pending": [
      "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same question\u2026"
     ],
@@ -365,8 +365,8 @@
     "id": "S7",
     "found": true,
     "title": "Documents and entities for GraphRAG",
-    "done": 1,
-    "total": 2,
+    "done": 2,
+    "total": 3,
     "pending": [
      "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same question\u2026"
     ],
@@ -402,8 +402,8 @@
     }
    }
   ],
-  "done": 6,
-  "total": 9
+  "done": 7,
+  "total": 10
  },
  "releases": [
   {
@@ -3356,7 +3356,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 4454.6,
+    "age_min": 4465.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -3376,7 +3376,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 4459.1,
+    "age_min": 4469.6,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -3396,7 +3396,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 4459.5,
+    "age_min": 4469.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -3416,7 +3416,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4485.2,
+    "age_min": 4495.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -3436,7 +3436,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 9860.4,
+    "age_min": 9870.9,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3456,7 +3456,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 10059.8,
+    "age_min": 10070.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3476,7 +3476,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 10061.2,
+    "age_min": 10071.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3496,7 +3496,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 10120.2,
+    "age_min": 10130.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3516,7 +3516,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 10125.5,
+    "age_min": 10136.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3536,7 +3536,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10126.0,
+    "age_min": 10136.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3556,7 +3556,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 10199.4,
+    "age_min": 10209.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3576,7 +3576,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10222.0,
+    "age_min": 10232.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3596,7 +3596,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11045.9,
+    "age_min": 11056.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3616,7 +3616,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 11057.3,
+    "age_min": 11067.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3636,7 +3636,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 11352.6,
+    "age_min": 11363.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3656,7 +3656,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11367.9,
+    "age_min": 11378.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3676,23 +3676,23 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 11374.2,
+    "age_min": 11384.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a363b69aad1a0ece6",
-    "kind": "worktree",
-    "task": "Dependabot #101 micrometer fix",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 0.15,
-    "active_min": 2,
-    "first": "2026-12-14T18:48:46Z",
-    "last": "2026-12-14T18:50:30Z",
+    "cost": 32.52,
+    "active_min": 1007,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-14T19:00:55Z",
     "last_write_min": 0.0,
-    "branch": "feat/f25-ranked-neighbourhoods",
+    "branch": "feat/f29-neighbourhood-search",
     "writing": true
    },
    {
@@ -3700,12 +3700,12 @@
     "kind": "worktree",
     "task": "F29 search inside neighbourhood",
     "model": "claude-opus-5-5",
-    "cost": 0.81,
-    "active_min": 2,
+    "cost": 4.78,
+    "active_min": 12,
     "first": "2026-12-14T18:48:46Z",
-    "last": "2026-12-14T18:50:31Z",
-    "last_write_min": -0.0,
-    "branch": "feat/f25-ranked-neighbourhoods",
+    "last": "2026-12-14T19:00:53Z",
+    "last_write_min": 0.1,
+    "branch": "feat/f29-neighbourhood-search",
     "writing": true
    },
    {
@@ -3713,38 +3713,25 @@
     "kind": "worktree",
     "task": "F25 ranked neighbourhoods",
     "model": "claude-opus-5-5",
-    "cost": 0.77,
-    "active_min": 2,
+    "cost": 3.81,
+    "active_min": 12,
     "first": "2026-12-14T18:48:46Z",
-    "last": "2026-12-14T18:50:22Z",
-    "last_write_min": 0.1,
-    "branch": "feat/f25-ranked-neighbourhoods",
+    "last": "2026-12-14T19:00:46Z",
+    "last_write_min": 0.2,
+    "branch": "feat/f29-neighbourhood-search",
     "writing": true
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae601178e1283d428",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a363b69aad1a0ece6",
     "kind": "worktree",
-    "task": "B: smoke checks for new features",
+    "task": "Dependabot #101 micrometer fix",
     "model": "claude-sonnet-5-5",
-    "cost": 1.43,
-    "active_min": 36,
-    "first": "2026-12-14T18:14:16Z",
-    "last": "2026-12-14T18:50:26Z",
-    "last_write_min": 0.1,
-    "branch": "feat/f25-ranked-neighbourhoods",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 32.03,
-    "active_min": 995,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-14T18:49:43Z",
+    "cost": 0.23,
+    "active_min": 11,
+    "first": "2026-12-14T18:48:46Z",
+    "last": "2026-12-14T19:00:06Z",
     "last_write_min": 0.8,
-    "branch": "feat/f25-ranked-neighbourhoods",
+    "branch": "feat/f29-neighbourhood-search",
     "writing": true
    },
    {
@@ -3752,12 +3739,25 @@
     "kind": "main",
     "task": "Yang-db gaps versus ossie and Ontop",
     "model": "claude-opus-5-5",
-    "cost": 6.36,
-    "active_min": 69,
+    "cost": 6.41,
+    "active_min": 77,
     "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-14T18:48:12Z",
-    "last_write_min": 2.3,
+    "last": "2026-12-14T18:56:08Z",
+    "last_write_min": 4.8,
     "branch": "docs/f52-learning-search",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae601178e1283d428",
+    "kind": "worktree",
+    "task": "B: smoke checks for new features",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.5,
+    "active_min": 37,
+    "first": "2026-12-14T18:14:16Z",
+    "last": "2026-12-14T18:51:29Z",
+    "last_write_min": 9.5,
+    "branch": "fix/micrometer-dependabot-101",
     "writing": true
    },
    {
@@ -3769,7 +3769,7 @@
     "active_min": 26,
     "first": "2026-12-14T18:14:16Z",
     "last": "2026-12-14T18:40:23Z",
-    "last_write_min": 10.1,
+    "last_write_min": 20.6,
     "branch": "s7/graphrag-evidence",
     "writing": false
    }
@@ -3808,7 +3808,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-14T18:50:31Z",
+ "snapshot_at": "2026-12-14T19:00:56Z",
  "merged_prs": [
   1,
   89,
@@ -4018,6 +4018,7 @@
   372,
   373,
   374,
-  375
+  375,
+  377
  ]
 }
