@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-13T00:47:48Z",
+ "generated_at": "2026-12-13T20:34:41Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -213,17 +213,7 @@
      "title": "A Gremlin-level count of a hop ignores the vertices it starts from"
     }
    ],
-   "failing_prs": [
-    {
-     "number": 372,
-     "title": "S7: fix the OpenAlex loader; embedding is an ontology knn_vector property",
-     "branch": "fix/openalex-loader-index-comment",
-     "url": "https://github.com/YANG-DB/yang-db/pull/372",
-     "failing": [
-      "Docker e2e"
-     ]
-    }
-   ],
+   "failing_prs": [],
    "agents": []
   }
  },
@@ -373,12 +363,12 @@
     "kind": "main",
     "task": "Current status review",
     "model": "claude-sonnet-5-5",
-    "cost": 2.69,
-    "active_min": 36,
+    "cost": 3.85,
+    "active_min": 76,
     "first": "2026-12-12T01:42:37Z",
-    "last": "2026-12-13T00:47:48Z",
+    "last": "2026-12-13T20:34:41Z",
     "last_write_min": 0.0,
-    "branch": "fix/openalex-loader-index-comment",
+    "branch": "fix/index-settings-test-isolation",
     "writing": true
    },
    {
@@ -390,9 +380,9 @@
     "active_min": 1,
     "first": "2026-12-13T00:38:39Z",
     "last": "2026-12-13T00:39:58Z",
-    "last_write_min": 7.8,
+    "last_write_min": 1194.7,
     "branch": "fix/openalex-loader-index-comment",
-    "writing": true
+    "writing": false
    },
    {
     "session": "74aa10c6-9fd7-482a-8d4a-0a6ce7426973/agent-a52a43b1ce931e797",
@@ -403,9 +393,9 @@
     "active_min": 1,
     "first": "2026-12-13T00:38:39Z",
     "last": "2026-12-13T00:39:26Z",
-    "last_write_min": 8.4,
+    "last_write_min": 1195.3,
     "branch": "fix/openalex-loader-index-comment",
-    "writing": true
+    "writing": false
    },
    {
     "session": "75bc45f2-4511-4354-a261-1dcf5b2227d5",
@@ -416,21 +406,8 @@
     "active_min": 22,
     "first": "2026-12-12T16:44:23Z",
     "last": "2026-12-13T00:07:09Z",
-    "last_write_min": 40.6,
+    "last_write_min": 1227.5,
     "branch": "docs/s8-s9-demo-plans",
-    "writing": false
-   },
-   {
-    "session": "74aa10c6-9fd7-482a-8d4a-0a6ce7426973/agent-a42a6fc015af27a2a",
-    "kind": "subagent",
-    "task": "Read observability benchmark repo",
-    "model": "claude-haiku-5-5",
-    "cost": 0.01,
-    "active_min": 1,
-    "first": "2026-12-12T01:50:01Z",
-    "last": "2026-12-12T01:50:47Z",
-    "last_write_min": 1377.0,
-    "branch": "main",
     "writing": false
    }
   ]
@@ -481,7 +458,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-13T00:47:48Z",
+ "snapshot_at": "2026-12-13T20:34:41Z",
  "merged_prs": [
   1,
   89,
@@ -686,6 +663,7 @@
   365,
   367,
   368,
-  369
+  369,
+  372
  ]
 }
