@@ -1492,9 +1492,19 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500
         on `POST /query/cypher`, where the F26 docs say 422 for the page route (not checked there). Was open: the
         ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
-      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open. The **evidence** below: still open
-      - **Evidence to collect:** answer quality against plain vector search on the same questions, and cost and data
-        freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune Analytics), as in S4 *(medium)*
+      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open. The **evidence** below: answer quality measured once; Bedrock comparison open
+      - [x] **Evidence: graph retrieval against plain vector retrieval** (built and measured once, 2026-12-14,
+        [`examples/openalex/evidence`](https://github.com/YANG-DB/yang-db/blob/main/examples/openalex/evidence/README.md)):
+        a fixed 2,000-paper copy (committed, ~3.7 MB, with each paper's own byline in `paper-docs`), 30 relationship
+        questions and 6 controls with ground truth from the data's edges, checked by hand; `run_evidence.py` asks each
+        question as plain k-NN documents and as knn + pattern + subgraph cursor from the same k nearest papers, scores
+        precision and recall with bootstrap intervals and times both; unit tests need no engine; CI runs it on a manual
+        run only (Docker e2e job). **Measured** (one CI run, OpenSearch 3.10.1, run 49359239473): relationship F1 0.77
+        graph against 0.31 vector at k = 1 (difference 0.46, interval 0.30 to 0.63), 0.55 against 0.25 at k = 5; ties on
+        authors, topics and the controls; both fail together when knn misses the paper (7 of 30 at k = 1); graph request
+        median 57 to 69 ms against about 3 ms. Truth uses the same edges the graph reads, one dataset, one run
+      - **Evidence still to collect:** cost and data freshness against Amazon Bedrock Knowledge Bases' GraphRAG (Neptune
+        Analytics), as in S4; the same questions through an LLM and through F28 *(medium)*
 - [ ] S8 **Second-order exposure from news, GraphRAG on one OpenSearch** (draft plan 2026-12-12,
       [S8_FINANCIAL_GRAPHRAG_DEMO.md](S8_FINANCIAL_GRAPHRAG_DEMO.md); builds on S7, F16, F26, F27, F28): real 13F holdings and GLEIF
       ownership as the skeleton, a fictional-name Tier 1 with a synthetic supplier layer and planted events (scored against
