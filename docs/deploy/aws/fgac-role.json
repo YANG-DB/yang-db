@@ -4,7 +4,9 @@
     "cluster:monitor/state",
     "indices:admin/template/get",
     "indices:admin/template/put",
-    "indices:admin/template/delete"
+    "indices:admin/template/delete",
+    "indices:data/read/scroll",
+    "indices:data/read/scroll/clear"
   ],
   "index_permissions": [
     {
@@ -17,7 +19,7 @@
       ]
     },
     {
-      "index_patterns": [".idgenerator", ".yangdb_load_profile", "fuse_system*", "projection*"],
+      "index_patterns": [".idgenerator", ".yangdb_load_profile", "fuse_system*", "fuse_node_info*", "projection*"],
       "allowed_actions": ["indices_all"]
     }
   ]
