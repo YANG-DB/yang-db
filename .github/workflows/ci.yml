@@ -122,6 +122,7 @@ jobs:
           python3 -m unittest discover -s docker/bench -p 'test_bench.py'
           python3 -m unittest discover -s docker/e2e -p 'test_check_index_settings.py'
           python3 -m unittest discover -s examples/openalex -p 'test_openalex.py'
+          python3 -m unittest discover -s examples/openalex/evidence -p 'test_evidence.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test
@@ -247,6 +248,26 @@ jobs:
           set -o pipefail
           python3 docker/e2e/check_index_settings.py | tee index-settings.log
           echo "### Index settings: $(tail -1 index-settings.log)" >> "$GITHUB_STEP_SUMMARY"
+
+      # S7 evidence (manual runs only: Actions > CI > Run workflow, or `gh workflow run ci.yml --ref <branch>`): loads
+      # the 2,000-paper OpenAlex set in examples/openalex/evidence/data and asks its questions two ways, plain k-NN
+      # documents against knn + pattern + subgraph cursor, scored against hand-checked ground truth. The summary goes
+      # to the run page and the per-question rows to the evidence-results artifact. Before the smoke rehearsal, which
+      # restarts the engine with authentication on.
+      - name: GraphRAG evidence on OpenAlex (S7, manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 examples/openalex/evidence/run_evidence.py --load --ks 1,5 --out evidence-results.json \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the evidence results
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-results
+          path: evidence-results.json
+          if-no-files-found: ignore
+          retention-days: 90
 
       # Rehearsal of the AWS smoke test's checks (docs/deploy/aws/smoke): the same loads, counts, hops and fuse_system
       # calls on this plain OpenSearch, so a flaw in a check shows here and not in a paid run on a real domain. It

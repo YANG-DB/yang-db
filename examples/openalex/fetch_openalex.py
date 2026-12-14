@@ -10,7 +10,8 @@ writes the YANG-DB loader's CSV layout (one file per label, gzip):
     Topic        id, name, field
     authored (Author->Paper)  affiliated_with (Author->Institution)  has_topic (Paper->Topic)  cites (Paper->Paper)
 
-`cites` keeps only citations between papers of the subset. With --embed, each paper's title + abstract is embedded
+`cites` keeps only citations between papers of the subset. paper-docs.ndjson.gz keeps what each paper lists itself (its
+authors, the institutions given on it, its topics), for the GraphRAG evidence run's plain vector side. With --embed, each paper's title + abstract is embedded
 with sentence-transformers all-MiniLM-L6-v2 (384 dims, normalised) into paper-embeddings.ndjson.gz
 (`{"id": ..., "embedding": [...]}`), for the `embedding` knn_vector field. Needs `pip install sentence-transformers`;
 without --embed the script uses the standard library only.
@@ -124,6 +125,35 @@ def build(works):
     return data, texts
 
 
+def paper_docs(works):
+    """{paper id: {authors, institutions, topics}}: what the paper itself lists (its byline with the institutions given on
+    it, and its topics), as a document store would keep next to the text. Written to paper-docs.ndjson.gz; the
+    evidence runner (evidence/run_evidence.py) uses it for plain vector retrieval, which reads documents, not the graph."""
+    docs = {}
+    for w in works:
+        authors, insts, topics = [], [], []
+        for a in w.get("authorships") or []:
+            aid = short((a.get("author") or {}).get("id"))
+            if aid and aid not in authors:
+                authors.append(aid)
+            for i in a.get("institutions") or []:
+                iid = short(i.get("id"))
+                if iid and iid not in insts:
+                    insts.append(iid)
+        for t in ([w["primary_topic"]] if w.get("primary_topic") else []) + (w.get("topics") or []):
+            tid = short(t.get("id"))
+            if tid and tid not in topics:
+                topics.append(tid)
+        docs[short(w["id"])] = {"authors": authors, "institutions": insts, "topics": topics}
+    return docs
+
+
+def write_docs(docs, out):
+    with gzip.open(os.path.join(out, "paper-docs.ndjson.gz"), "wt", encoding="utf-8", compresslevel=9) as f:
+        for pid, d in docs.items():
+            f.write(json.dumps({"id": pid, **d}) + "\n")
+
+
 def write(data, out):
     os.makedirs(out, exist_ok=True)
     for label, (_, header, rows) in data.items():
@@ -159,6 +189,7 @@ def main(argv=None):
     works = fetch(a.query, a.max_papers, a.from_year, os.environ.get("OPENALEX_API_KEY"))
     data, texts = build(works)
     write(data, a.out)
+    write_docs(paper_docs(works), a.out)
     for label, (_, _, rows) in data.items():
         print(f"{label:16} {len(rows)}")
     if a.embed:
