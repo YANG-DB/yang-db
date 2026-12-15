@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-15T18:41:54Z",
+ "generated_at": "2026-12-15T19:31:43Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -272,7 +272,17 @@
      "title": "A Gremlin-level count of a hop ignores the vertices it starts from"
     }
    ],
-   "failing_prs": [],
+   "failing_prs": [
+    {
+     "number": 391,
+     "title": "After 0.17.0: merge release/0.17.x; main moves to 0.18.0-SNAPSHOT; site and docs point at 0.17.0",
+     "branch": "after-0.17.0",
+     "url": "https://github.com/YANG-DB/yang-db/pull/391",
+     "failing": [
+      "Build & test"
+     ]
+    }
+   ],
    "agents": []
   }
  },
@@ -4005,7 +4015,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 5886.0,
+    "age_min": 5935.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -4025,7 +4035,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 5890.5,
+    "age_min": 5940.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -4045,7 +4055,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 5890.9,
+    "age_min": 5940.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -4065,7 +4075,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 5916.6,
+    "age_min": 5966.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -4085,7 +4095,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 11291.8,
+    "age_min": 11341.6,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -4105,7 +4115,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 11491.2,
+    "age_min": 11541.0,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -4125,7 +4135,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 11492.6,
+    "age_min": 11542.4,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -4145,7 +4155,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 11551.6,
+    "age_min": 11601.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -4165,7 +4175,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 11556.9,
+    "age_min": 11606.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -4185,7 +4195,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 11557.4,
+    "age_min": 11607.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -4205,7 +4215,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 11630.8,
+    "age_min": 11680.6,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -4225,7 +4235,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 11653.4,
+    "age_min": 11703.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -4245,7 +4255,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 12477.3,
+    "age_min": 12527.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -4265,7 +4275,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 12488.7,
+    "age_min": 12538.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -4285,7 +4295,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 12784.0,
+    "age_min": 12833.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -4305,7 +4315,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 12799.3,
+    "age_min": 12849.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -4325,7 +4335,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 12805.6,
+    "age_min": 12855.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -4336,10 +4346,10 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 36.77,
-    "active_min": 1145,
+    "cost": 36.96,
+    "active_min": 1146,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-15T18:41:53Z",
+    "last": "2026-12-15T19:31:42Z",
     "last_write_min": 0.0,
     "branch": "HEAD",
     "writing": true
@@ -4349,13 +4359,13 @@
     "kind": "main",
     "task": "Yang-db zero to hero tutorial page",
     "model": "claude-opus-5-5",
-    "cost": 6.47,
-    "active_min": 22,
+    "cost": 6.94,
+    "active_min": 35,
     "first": "2026-12-15T01:56:31Z",
-    "last": "2026-12-15T18:41:49Z",
-    "last_write_min": 0.1,
+    "last": "2026-12-15T18:54:15Z",
+    "last_write_min": 37.5,
     "branch": "docs/tutorial-budgets",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac9d7c2feae796421",
@@ -4366,7 +4376,7 @@
     "active_min": 47,
     "first": "2026-12-15T16:05:50Z",
     "last": "2026-12-15T17:52:21Z",
-    "last_write_min": 49.6,
+    "last_write_min": 99.4,
     "branch": "release-fill-0.17.0",
     "writing": false
    },
@@ -4379,7 +4389,7 @@
     "active_min": 17,
     "first": "2026-12-15T16:05:50Z",
     "last": "2026-12-15T16:23:12Z",
-    "last_write_min": 138.7,
+    "last_write_min": 188.5,
     "branch": "fix/q52-knn-text-filter",
     "writing": false
    },
@@ -4392,60 +4402,8 @@
     "active_min": 42,
     "first": "2026-12-14T18:48:46Z",
     "last": "2026-12-14T19:54:54Z",
-    "last_write_min": 1367.0,
+    "last_write_min": 1416.8,
     "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acd07034b41dccc0f",
-    "kind": "worktree",
-    "task": "F25 ranked neighbourhoods",
-    "model": "claude-opus-5-5",
-    "cost": 4.67,
-    "active_min": 12,
-    "first": "2026-12-14T18:48:46Z",
-    "last": "2026-12-14T19:12:54Z",
-    "last_write_min": 1409.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a363b69aad1a0ece6",
-    "kind": "worktree",
-    "task": "Dependabot #101 micrometer fix",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.32,
-    "active_min": 23,
-    "first": "2026-12-14T18:48:46Z",
-    "last": "2026-12-14T19:12:04Z",
-    "last_write_min": 1409.8,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "9c7d986c-ae92-4a92-98e7-9860275d8096",
-    "kind": "main",
-    "task": "Yang-db gaps versus ossie and Ontop",
-    "model": "claude-opus-5-5",
-    "cost": 6.48,
-    "active_min": 77,
-    "first": "2026-12-10T18:23:58Z",
-    "last": "2026-12-14T19:06:20Z",
-    "last_write_min": 1415.6,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae601178e1283d428",
-    "kind": "worktree",
-    "task": "B: smoke checks for new features",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.5,
-    "active_min": 37,
-    "first": "2026-12-14T18:14:16Z",
-    "last": "2026-12-14T18:51:29Z",
-    "last_write_min": 1430.4,
-    "branch": "fix/micrometer-dependabot-101",
     "writing": false
    }
   ]
@@ -4526,7 +4484,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-15T18:41:54Z",
+ "snapshot_at": "2026-12-15T19:31:43Z",
  "merged_prs": [
   1,
   89,
@@ -4748,6 +4706,7 @@
   384,
   385,
   387,
-  388
+  388,
+  392
  ]
 }
