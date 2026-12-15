@@ -110,7 +110,7 @@ The checks step and the CI rehearsal pass `--feature-checks`, which adds rows fo
 | MCP routes (F28) | the engine calls of `fuse-mcp` (`YangDbTools.java`) answer: catalog list and get with `aiContext` on Dragon and Fire, cypher run, explain (`POST /query/cypher`, `plan/print`, delete), projection list, read-back and aggregate. The `fuse-mcp` process is not run |
 
 The engine role needs `smoke_knn` in its index patterns (`smoke.sh` and `smoke_checks.py` both list it). Not covered: the
-`fuse-mcp` process, faiss or nmslib engines, hybrid text and vector search (KNOWN_ISSUES Q52). Every new check has a unit
+`fuse-mcp` process, faiss or nmslib engines, hybrid text and vector search (checked in the Docker e2e, Q52). Every new check has a unit
 test that makes it fail when its feature is broken (`FeatureChecks` in `.github/scripts/test_aws_smoke.py`).
 
 ## Rehearsal (free)

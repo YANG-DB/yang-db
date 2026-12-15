@@ -92,6 +92,26 @@ public class KnnStartPlanValidatorTest {
                 ((EntityOp) plan.getPlan().getOps().get(0)).getAsgEbase().geteNum());
     }
 
+    @Test
+    public void testWithATextConditionNextToKnnThePlannerStartsAtTheKnnNodeWithBoth() {
+        // KNOWN_ISSUES Q52, the hop version: (Person)-[own]->(Dragon {knn AND match}) starts at the Dragon, and the
+        // start search holds both conditions, so the match is folded into the knn filter with the start's other ones
+        AsgQuery q = AsgQuery.Builder.start("q", "ont")
+                .next(typed(1, PERSON.type))
+                .next(rel(2, OWN.getrType(), R))
+                .next(typed(3, DRAGON.type))
+                .next(quant1(4, all))
+                .in(ePropGroup(9, EProp.of(9, NAME.type, Constraint.of(ConstraintOp.knn, KnnValue.of(Arrays.asList(1f, 0f), 5))),
+                        EProp.of(9, NAME.type, Constraint.of(ConstraintOp.match, "segmentation"))))
+                .build();
+        PlanWithCost<Plan, PlanDetailedCost> plan = searcher().search(q);
+        Assert.assertNotNull(plan);
+        Assert.assertEquals(plan.getPlan().toString(), 3,
+                ((EntityOp) plan.getPlan().getOps().get(0)).getAsgEbase().geteNum());
+        EntityFilterOp startFilter = (EntityFilterOp) plan.getPlan().getOps().get(1);
+        Assert.assertEquals(2, startFilter.getAsgEbase().geteBase().getProps().size());
+    }
+
     private static BottomUpPlanSearcher<Plan, PlanDetailedCost, AsgQuery> searcher() {
         CompositePlanExtensionStrategy<Plan, AsgQuery> extension = new CompositePlanExtensionStrategy<>(
                 new InitialPlanGeneratorExtensionStrategy(), new StepAdjacentDfsStrategy());

@@ -42,13 +42,13 @@ as OpenSearch's own k-NN search, and adding the authors (30) and then their inst
 
 ## Questions it is for
 
-The first query shape below is checked live in the e2e suite (F16, 0.17.0); the hybrid one has a known gap (Q52).
+The first two query shapes below are checked live in the e2e suite (F16, 0.17.0).
 
 - **Papers similar to a question, and who is two hops from them.** Embed the question with the same model, then
   start the pattern at its nearest papers: `MATCH (p:Paper)<-[:authored]-(a:Author)-[:affiliated_with]->(i:Institution)`
   with `p` chosen by `knn(p.embedding, $v, 10)`, with the vector passed in `parameters` of `POST /query/cypher`. *Checked live.*
 - **Hybrid start.** Keyword filter and vector together: papers whose abstract matches `contrastive` (text search, works
-  today) and are among the 50 nearest to the question. *Does not work yet:* `knn(...) AND search.match(p.abstract, '...')` applies the text condition after the k nearest are chosen, so it can return fewer than k papers (known issue Q52). A non-text condition such as `p.year = 2019` is folded into the k-NN filter and is correct.
+  today) and are among the 50 nearest to the question. `knn(...) AND search.match(p.abstract, '...')` returns the k nearest among the matching papers: the text condition, like a non-text one such as `p.year = 2019`, is folded into the k-NN filter (Q52, fixed in 0.17.0). The order is by vector similarity only. *Checked in the e2e suite.*
 - **Without vectors, today:** `MATCH (p:Paper)-[:has_topic]->(t:Topic {name: '...'}) RETURN *` and
   `MATCH (a:Paper)-[:cites]->(b:Paper) WHERE a.year > 2022 RETURN *`.
 
