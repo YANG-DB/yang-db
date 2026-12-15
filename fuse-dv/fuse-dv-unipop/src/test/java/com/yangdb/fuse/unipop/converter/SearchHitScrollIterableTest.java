@@ -184,6 +184,53 @@ public class SearchHitScrollIterableTest {
     }
 
     @Test
+    public void testFailedScrollPageClearsTheScrollAndRethrows() {
+        // Q54: a scroll page refused by the cluster (429) ended the search with its scroll still open on the cluster
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> first = page("s1", new SearchHit[]{hit(3), hit(4), hit(5)});
+        ListenableActionFuture<SearchResponse> refused = future(null);
+        when(refused.actionGet()).thenThrow(new OpenSearchStatusException("rejected", RestStatus.TOO_MANY_REQUESTS));
+        when(search.execute()).thenReturn(plain, first);
+        when(scroll.execute()).thenReturn(refused);
+
+        List<String> out = new ArrayList<>();
+        try {
+            new SearchHitScrollIterable(client, provisioning, search, order, Long.MAX_VALUE, PAGE, 60000)
+                    .forEach(h -> out.add(h.getId()));
+            org.junit.Assert.fail("the refused page must fail the search");
+        } catch (OpenSearchStatusException e) {
+            assertEquals(RestStatus.TOO_MANY_REQUESTS, e.status());
+        }
+
+        assertEquals(ids(0, 6), out);
+        verify(clear).addScrollId("s1");
+        verify(provisioning).clearScroll("s1");
+    }
+
+    @Test
+    public void testScrollLeftBeforeItsEndRegistersAClearForItsCursor() {
+        // Q54: a reader that stops early (a full page, a budget) leaves the scroll open; its cursor's delete clears it
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> first = page("s1", new SearchHit[]{hit(3), hit(4), hit(5)});
+        when(search.execute()).thenReturn(plain, first);
+
+        java.util.Iterator<SearchHit> it = new SearchHitScrollIterable(client, provisioning, search, order,
+                Long.MAX_VALUE, PAGE, 60000).iterator();
+        for (int i = 0; i < 4; i++) {
+            it.next(); // the plain page and the first scroll hit, then the reader stops
+        }
+
+        ArgumentCaptor<Runnable> clearIt = ArgumentCaptor.forClass(Runnable.class);
+        verify(provisioning).addScroll(Mockito.eq("s1"), Mockito.anyLong(), clearIt.capture());
+        verify(client, never()).prepareClearScroll();
+
+        clearIt.getValue().run();
+
+        verify(clear).addScrollId("s1");
+        verify(clear).execute();
+    }
+
+    @Test
     public void consistentCursorReadsItsPointInTimeWithSearchAfterAndNoScroll() {
         SearchRequest request = new SearchRequest("dragon", "idx_fire_*").source(new SearchSourceBuilder());
         when(search.request()).thenReturn(request);
