@@ -517,6 +517,18 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
+## Release 0.17.0 (prepared 2026-12-14, not tagged)
+- [x] Branch `release-prep-0.17.0`: poms set to `0.17.0`, notes [docs/releases/v0.17.0.md](../releases/v0.17.0.md) with a
+      "Known issues" list (Q52, Q53, Q54, Q36, Q45, F35.3b) and an explicit "Not in 0.17.0" list, the releases page
+      (pick box, platform table, feature matrix, upgrade block) and the timeline entry (F25, F29 added).
+- [ ] Before the tag: cut `release/0.17.x` from main, take this PR into it (not into main), then on the release commit's CI
+      run `python3 .github/scripts/release_coverage.py record 0.17.0 --run <id>` (or `--not-measured`), paste the `note`
+      line over `TODO-COVERAGE`, and replace `TODO-DATE` (notes, releases page, timeline) with the tag date.
+- [ ] **The new features were NOT run on a real AWS domain** (run 9 is open); the notes say so.
+- [ ] After the tag: a PR to main like #345 (merge `release/0.17.x`, main to `0.18.0-SNAPSHOT`, site quickstart and
+      download links to 0.17.0). The site's quickstart still points at 0.16.0 until then, because the 0.17.0 image does
+      not exist before the tag.
+
 ## Release 0.16.0 ✅ (released 2026-12-09)
 - [x] The release timeline page matches the released state (2026-12-10): F15 listed under 0.15.0, the V1 fixes under 0.16.0,
       the AWS smoke test under 0.17.0.
