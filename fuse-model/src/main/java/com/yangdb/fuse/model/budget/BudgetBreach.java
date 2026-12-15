@@ -37,6 +37,9 @@ public class BudgetBreach {
         this.hop = hop;
     }
 
+    /** F29: the neighbourhood cursor's cap on the distinct ids of its filter */
+    public static final String MAX_IDS = "maxIds";
+
     /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code timeoutMs} */
     public String getBudget() {
         return budget;
@@ -65,6 +68,13 @@ public class BudgetBreach {
 
     /** the error's text: the budget, its limit, the hop, and what to do */
     public String message() {
+        if (MAX_IDS.equals(budget)) {
+            // F29: the neighbourhood cursor's filter, not a traversal budget
+            return "neighbourhood too large: more than maxIds=" + limit + " distinct nodes reached under '" + hop
+                    + "'. Narrow the pattern, raise createCursorRequest.maxIds up to the engine's cap "
+                    + "(fuse.neighbourhood.maxIds), or search the first maxIds nodes with "
+                    + "createCursorRequest.budget.onBreach=truncate";
+        }
         return "traversal budget exceeded: " + budget + "=" + limit + " at hop '" + hop + "'. Narrow the pattern, "
                 + "raise the budget up to the engine's cap (fuse.traversal.budget." + budget + "), or ask for a "
                 + "truncated result with createCursorRequest.budget.onBreach=truncate";
