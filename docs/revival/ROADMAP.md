@@ -419,6 +419,14 @@ Follow-ups (open):
 - [x] Cause of the 3 failed CI runs on #278 / #286 (2026-12-03): Maven Central answered the shared runner with 429, then
       "Network is unreachable", then not at all for 9 minutes, while downloading `maven-clean-plugin`; a failed run
       saved no cache, so the next one started cold and hit the same limit
+- [x] Zero-to-hero tutorial page (2026-12-14): [zero-to-hero.html](../zero-to-hero.html), eight interactive levels
+      from "your indices are already a graph" to GraphRAG and MCP: a documents-to-graph animation, the quickstart as a
+      replayable terminal with an engine check, the Dragons ontology with a logical/physical view, a pattern builder
+      that writes Cypher, V1 JSON and curl from the ontology's allowed pairs, a quest board of the 15 Dragons queries
+      (graph, rows, JSON), a step-through of parse/translate/plan/execute/rows, the five cursors, the F25 rank rule on
+      its worked example with a decay slider, an F26 budget builder, and the S7 evidence. One check per level, XP kept
+      in the browser. Runs live against an engine or on the recordings of the Dragons example page (it reads that
+      page's `data.js` and `recorded.js`, so the two stay in step)
 - [x] Site main page shortened (2026-12-01, from reader feedback): the mapping assistant moves up to right after the
       hero; Traces leads the examples, the hero graph and the query explorer; the feature grid, pipeline, layout
       diagram, AWS section, comparison table and benchmark chart move to
