@@ -398,6 +398,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   reason and retries a 429 page up to 3 times (2, 4, 8 s), and CI prints one line of OpenSearch state (scroll
   contexts, the limit, heap, breakers tripped, search rejections) before and after F1a and on failure
   (`docker/e2e/os_diagnostics.py`).
+- **1, update (2026-12-15):** the first CI run with the diagnostics (a passing one) printed `breakers_tripped=parent:4`
+  before F1a, with `scroll_current=0` and `search_rejected=0` throughout. So the parent circuit breaker on the 512 MB
+  heap does trip in CI, and it answers 429; that is now the leading cause (one run; which step tripped it is not
+  measured, the counts are cumulative). The e2e OpenSearch now starts with a 1 GB heap (`OS_JAVA_OPTS` in the compose
+  file, set in `ci.yml`; the quickstart default stays 512 MB). Stays open until runs show `parent:0`.
 - **2, the dropped connection: cause not confirmed, not reproduced.** The engine closed one connection without an
   answer; its log at that moment was not read. Hypothesis: the engine's HTTP server (Jooby 1.x, built on netty 4.1)
   running on the netty 4.2 the build pins. CI now prints the engine log's error lines and tail after the smoke
