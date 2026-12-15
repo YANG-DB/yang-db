@@ -68,6 +68,7 @@ import com.yangdb.fuse.model.transport.*;
 import com.yangdb.fuse.model.validation.ValidationResult;
 import com.yangdb.fuse.rendering.SVGGraphRenderer;
 import com.yangdb.fuse.services.controllers.QueryController;
+import com.yangdb.fuse.services.controllers.StandardQueryController;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.jooby.Response;
 import org.jooby.*;
@@ -615,7 +616,8 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                     req.param(CURSOR_TYPE_KEY).isSet() ? req.param(CURSOR_TYPE_KEY).value() : getDefaultCursorRequestType()
             ));
 
-            resp.send(Results.with(response, response.status().getStatus()));
+            // Q53: a refusal (a refused budget) answers its 4xx; other errors keep the route's status
+            resp.send(Results.with(response, StandardQueryController.refusalStatus(response.getData(), response.status()).getStatus()));
         }
 
         public static void runCypher(Jooby app, final Request req, final Response resp, QueryController controller) throws Throwable {

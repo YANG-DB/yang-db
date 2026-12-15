@@ -388,10 +388,14 @@ def budget_check(fuse):
         if budget:
             cursor["budget"] = budget
         body = {"id": f"budget-{name}", "name": name, "ontology": "Dragons", "query": own, "createCursorRequest": cursor}
+        return send(f"{fuse}/query", body)[1]
+
+    def send(url, body):
+        """(status, text) whatever the status: a refusal is an answer to read"""
         try:
-            return json.dumps(http("POST", f"{fuse}/query", body))
+            return 200, json.dumps(http("POST", url, body))
         except urllib.error.HTTPError as e:
-            return e.read().decode(errors="replace")
+            return e.code, e.read().decode(errors="replace")
 
     def found(text, key):
         hits = []
@@ -412,9 +416,18 @@ def budget_check(fuse):
         full = post("full", None)
         rows = len(found(full, "rType"))
         checks.append(("no budget: every row, not truncated", rows > 3 and not found(full, "truncated"), f"{rows} rels"))
-        failed = post("fail", {"maxNodes": 3})
-        checks.append(("maxNodes=3, onBreach fail: refused naming budget and hop",
-                       "maxNodes=3 at hop" in failed, failed[:200]))
+        # Q53: the refusal is HTTP 422 on POST /query and on the cursor page route
+        cursor = {"cursorType": "paths", "budget": {"maxNodes": 3}, "createPageRequest": {"pageSize": 100000}}
+        status, failed = send(f"{fuse}/query", {"id": "budget-fail", "name": "fail", "ontology": "Dragons", "query": own,
+                                                "createCursorRequest": cursor})
+        checks.append(("maxNodes=3, onBreach fail: 422 on POST /query naming budget and hop",
+                       status == 422 and "maxNodes=3 at hop" in failed, f"HTTP {status}: {failed[:200]}"))
+        send(f"{fuse}/query", {"id": "budget-page", "name": "page", "ontology": "Dragons", "query": own})
+        _, created = send(f"{fuse}/query/budget-page/cursor", {"cursorType": "paths", "budget": {"maxNodes": 3}})
+        cid = ((json.loads(created) if created.startswith("{") else {}).get("data") or {}).get("resourceId") or "1"
+        status, page = send(f"{fuse}/query/budget-page/cursor/{cid}/page", {"pageSize": 100000})
+        checks.append(("maxNodes=3, onBreach fail: 422 on the cursor page route naming budget and hop",
+                       status == 422 and "maxNodes=3 at hop" in page, f"HTTP {status}: {page[:200]}"))
         cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
         flag = found(cut, "truncated")
         checks.append(("maxNodes=3, onBreach truncate: fewer rows, flagged truncated",
