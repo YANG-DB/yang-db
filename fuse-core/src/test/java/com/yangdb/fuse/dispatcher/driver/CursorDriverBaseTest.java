@@ -9,6 +9,7 @@ import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
@@ -22,6 +23,7 @@ import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -271,5 +273,39 @@ public class CursorDriverBaseTest {
         //was a NoSuchElementException (Optional.get on no cursor) before F35.3a
         query(store, "q");
         assertFalse(driver.delete("q", "7").isPresent());
+    }
+
+    private static CursorDriverBase failing(ResourceStore store, RuntimeException failure) {
+        CursorDriverBase driver = new CursorDriverBase(new MetricRegistry(), store, new DefaultAppUrlSupplier("/fuse")) {
+            @Override
+            protected CursorResource createResource(QueryResource queryResource, String cursorId, CreateCursorRequest cursorRequest) {
+                throw failure;
+            }
+
+            @Override
+            public Optional<org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal> traversal(
+                    com.yangdb.fuse.model.execution.plan.PlanWithCost plan, String ontology) {
+                return Optional.empty();
+            }
+        };
+        driver.pageDriver = PageDriverBaseSavedPagesTest.driver(store);
+        return driver;
+    }
+
+    @Test
+    public void testRefusedCursorRequestAnswersTheRefusalAndAddsNoCursor() {
+        //F29: a cursor factory refuses a bad request (a neighbourhood cursor without its tag): the caller gets why
+        query(store, "q");
+        FuseError.Refusal refusal = new FuseError.Refusal("neighbourhood", "neighbourhood cursor: tag is required");
+        CursorResourceInfo created = failing(store, new FuseError.FuseErrorException("refused", refusal)).create("q", request()).get();
+        assertSame(refusal, created.getError());
+        assertFalse(store.getCursorResource("q", "1").isPresent());
+    }
+
+    @Test(expected = FuseError.FuseErrorException.class)
+    public void testOtherCursorCreationErrorIsStillThrown() {
+        //only refusals become an answer; any other failure is thrown as before
+        query(store, "q");
+        failing(store, new FuseError.FuseErrorException("boom", new FuseError("Cursor", "boom"))).create("q", request());
     }
 }

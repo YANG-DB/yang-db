@@ -73,7 +73,16 @@ public abstract class CursorDriverBase implements CursorDriver {
         String cursorId = queryResource.get().getNextCursorId();
         //inner cursors for inner queries
         createInnerCursor(queryResource.get(),cursorRequest);
-        CursorResource resource = this.createResource(queryResource.get(), cursorId, cursorRequest);
+        CursorResource resource;
+        try {
+            resource = this.createResource(queryResource.get(), cursorId, cursorRequest);
+        } catch (FuseError.FuseErrorException e) {
+            //F29: a cursor request the engine refuses (a bad neighbourhood request) is the caller's error: 400
+            if (e.getError() instanceof FuseError.Refusal) {
+                return Optional.of(new CursorResourceInfo().error(e.getError()));
+            }
+            throw e;
+        }
         this.resourceStore.addCursorResource(queryId, resource);
 
         return Optional.of(new CursorResourceInfo(

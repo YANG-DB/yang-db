@@ -686,6 +686,10 @@ public abstract class QueryDriverBase implements QueryDriver {
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(), "Failed creating cursor resource from given request: \n" + request.toString())));
         }
+        if (cursorResourceInfo.get().getError() instanceof FuseError.Refusal) {
+            //F29: the cursor request was refused (400), say why instead of failing on the page
+            return Optional.of(new QueryResourceInfo().error(cursorResourceInfo.get().getError()));
+        }
 
         if (request.getCreateCursorRequest().getCreatePageRequest() == null) {
             return Optional.of(new QueryResourceInfo(

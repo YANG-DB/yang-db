@@ -480,7 +480,7 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.17.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit; and the rest of the AWS smoke test |
+| **0.17.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood), both built; and the rest of the AWS smoke test |
 | **0.18.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools, a note that returned data is untrusted text, streamable HTTP, a tool next to the server that embeds text for a `knn` query, the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test |
 | **0.19.0** | Business entities and semantic layer | F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
@@ -509,8 +509,8 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
 - [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
       Dependabot alert #101 (micrometer-core DoS, high) is fixed by pinning 1.15.12 (was 1.13.6); no patched 1.13.x or 1.14.x exists.
-- [ ] **Undecided**: F29 (about 3 units, Opus): in 0.17.0 or moved out; F52, F53 and F54 are ideas only. F25 is in 0.17.0
-      (spreading activation on the `subgraph` cursor; personalized PageRank not done).
+- [ ] **Undecided**: F29 is built for 0.17.0 (2026-12-14, the `neighbourhood` cursor); F25 is in 0.17.0
+      (spreading activation on the `subgraph` cursor; personalized PageRank not done); F52, F53 and F54 are ideas only.
 
 When a release ships, its row moves into a "Release x.y.z ✅" section below and the timeline page gets a dated entry.
 
@@ -929,12 +929,28 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         `read_projection`, `aggregate_projection`; write clauses refused before sending, page size capped. Guide:
         [mcp.md](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md). Hook for the F27 `subgraph` result
         format: `YangDbTools.FORMATS`. Streamable HTTP is not done.
-- [ ] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
+- [x] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
       nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
       this account").
       - **How:** the reached ids become a filter on an ordinary search.
       - **Relation to F18 and F22:** close to both, but applied to the traversal's frontier rather than to rows.
         *(medium)*
+      - **Done (2026-12-14, for 0.17.0):** cursor type `neighbourhood` (`CreateNeighbourhoodCursorRequest`,
+        `NeighbourhoodCursor` over the paths cursor). The request names a `tag` (a typed node the query returns) and
+        optionally `text` (`match` on a field, or `query_string`), `knn` (field, vector, k) or `aggregate` (field, size:
+        terms on the keyword field, stats for a number); text with knn, and knn with aggregate, are refused. The cursor
+        drains the traversal, keeps the distinct ids under the tag (a node reached twice once), and sends one search to
+        the tag's index with an `ids` filter (in the knn query's `filter` for knn). Result `resultType: neighbourhood`:
+        `reached`, `total`, `hits[] {id, score, properties}`, `aggregation {field, values[], stats}`; the answer is the
+        first page. Bounds: the F26 budgets on the traversal; `fuse.neighbourhood.maxIds` (default 10,000, at most
+        65,536) on the filter, lowered by the request's `maxIds`; past it `onBreach` fail (422 on the page route) or
+        truncate (the first ids, flagged `truncated: {budget: maxIds}`). A bad request is a 400 when the cursor is
+        created (a cursor `Refusal` now maps to 400 on the cursor route and on query-and-run). Cost: one traversal plus
+        one search (none for an empty neighbourhood); not measured. Docs:
+        [neighbourhood-search.md](../tutorial/sample/dragons/neighbourhood-search.md), AWS guide "Traversal budgets";
+        OpenAPI `CreateCursorRequest`; e2e `neighbourhood_check` (text, aggregation, caps and 400s on Dragons; knn on
+        `knn_check`'s papers). Not done: paging the hits past the first page, hybrid text + vector, several tags, an
+        untyped tag, the MCP server (F28) exposing it.
 - [ ] F30 **Time-valid relationships and provenance**:
       - **Validity:** relationships carry a validity interval (`validFrom` / `validTo`), and a query can ask for the
         graph as of a date.

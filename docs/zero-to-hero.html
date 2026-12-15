@@ -650,7 +650,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       </div>
     </div>
     <div class="grid2 reveal">
-      <div class="panel"><div class="panel-h"><span class="t">One query, five cursors</span><code style="margin-left:auto;font-size:12px;color:var(--text-2)">QE: people who own a dragon</code></div><div class="panel-b">
+      <div class="panel"><div class="panel-h"><span class="t">One query, six cursors</span><code style="margin-left:auto;font-size:12px;color:var(--text-2)">QE: people who own a dragon</code></div><div class="panel-b">
         <div class="cursors" id="cursors"></div>
         <div class="bignum" id="curNums"></div>
         <p id="curAbout" class="muted" style="font-size:14px;margin:0 0 12px"></p>
@@ -1402,6 +1402,7 @@ renderPipe();
     {k: "graph", s: "one graph per page", n: [[ents.size, "distinct nodes"], [edges.size, "edges"]], about: "The page's matches merged into one graph: each element once. Two elements of different types that share an id stay two elements.", req: {cursorType: "graph"}},
     {k: "subgraph", s: "distinct nodes + edges, with hop", n: [[ents.size, "nodes"], [edges.size, "edges"], [ppl.size, "at hop 0"]], about: "The distinct nodes and edges the query matched, each edge with its typed ends and the hop it was reached at, nearest first. What a graph view draws and a compact context for an LLM. Add rank to score them.", req: {cursorType: "subgraph"}},
     {k: "count", s: "how many, per type", n: [["Σ", "one row of counts"]], about: "Counts instead of rows: the answer is one assignment holding a count per type, so you learn how big a match is without paging through it.", req: {cursorType: "count"}},
+    {k: "neighbourhood", s: "search inside what you reached", n: [[ents.size - ppl.size, "Dragon nodes to search"]], about: "Keeps the distinct nodes one variable reached and searches only those: a text match, the k nearest by vector, or an aggregation such as the most frequent colours. For “which dragons near these people are named like…”.", req: {cursorType: "neighbourhood", tag: "d", text: {field: "name", query: "Vermithrax"}, aggregate: {field: "color", size: 10}}},
     {k: "projection", s: "save every row to an index", n: [["∞", "rows, paged later"]], about: "Writes every result row into projection_dragons as one document, tagged with the query id, for long-running queries: read back by page, aggregate in OpenSearch, delete when done.", req: {cursorType: "projection", maxExecutionTime: 3600000}}
   ];
   let cur = 0;
@@ -1409,7 +1410,7 @@ renderPipe();
   $$("#cursors .cur").forEach(b => b.addEventListener("click", () => { cur = +b.dataset.i; render(); }));
   function render(){
     const c = CUR[cur]; $$("#cursors .cur").forEach((b, i) => b.classList.toggle("on", i === cur));
-    $("#curNums").innerHTML = c.n.map(([n, l]) => `<div><b data-count="${typeof n === "number" ? n : ""}">${typeof n === "number" ? 0 : n}</b>${l}</div>`).join("") + (cur < 3 ? `<div class="small" style="align-self:end">from the recorded first page of QE</div>` : "");
+    $("#curNums").innerHTML = c.n.map(([n, l]) => `<div><b data-count="${typeof n === "number" ? n : ""}">${typeof n === "number" ? 0 : n}</b>${l}</div>`).join("") + (cur < 3 || c.k === "neighbourhood" ? `<div class="small" style="align-self:end">from the recorded first page of QE</div>` : "");
     $$("#curNums b[data-count]").forEach(b => { const to = +b.dataset.count; if (!to) return; if (reduce){ b.textContent = fmt(to); return; } const t0 = performance.now(); (function step(t){ const k = Math.min(1, (t - t0) / 600); b.textContent = fmt(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); })(t0); });
     $("#curAbout").textContent = c.about;
     const body = JSON.stringify({id: "owners", name: "owners", ontology: "Dragons", query: "MATCH (p:Person)-[own:Own]-(d:Dragon) RETURN *", createCursorRequest: Object.assign({}, c.req, {createPageRequest: {pageSize: 100}})}, null, 2);

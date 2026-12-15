@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-15T02:11:36Z",
+ "generated_at": "2026-12-15T04:16:51Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -279,7 +279,7 @@
  "next_release": {
   "version": "0.17.0",
   "theme": "GraphRAG on OpenSearch",
-  "items_text": "F16 (vector similarity in patterns: knn finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood) if they fit; and the rest of the AWS smoke test",
+  "items_text": "F16 (vector similarity in patterns: knn finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood), both built; and the rest of the AWS smoke test",
   "ids": [
    "F16",
    "F26",
@@ -389,11 +389,11 @@
     "id": "F29",
     "found": true,
     "title": "Search and aggregate inside a neighbourhood",
-    "done": 0,
+    "done": 1,
     "total": 1,
     "pending": [],
     "model": "opus",
-    "model_why": "default",
+    "model_why": "design / planner / executors",
     "estimate": {
      "units": 3,
      "usd": 16.5,
@@ -402,7 +402,7 @@
     }
    }
   ],
-  "done": 8,
+  "done": 9,
   "total": 10
  },
  "releases": [
@@ -3356,7 +3356,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 4895.6,
+    "age_min": 5020.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -3376,7 +3376,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 4900.2,
+    "age_min": 5025.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -3396,7 +3396,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 4900.5,
+    "age_min": 5025.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -3416,7 +3416,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 4926.3,
+    "age_min": 5051.5,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -3436,7 +3436,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 10301.5,
+    "age_min": 10426.8,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3456,7 +3456,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 10500.9,
+    "age_min": 10626.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3476,7 +3476,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 10502.3,
+    "age_min": 10627.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3496,7 +3496,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 10561.3,
+    "age_min": 10686.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3516,7 +3516,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 10566.6,
+    "age_min": 10691.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3536,7 +3536,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10567.1,
+    "age_min": 10692.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3556,7 +3556,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 10640.4,
+    "age_min": 10765.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3576,7 +3576,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10663.1,
+    "age_min": 10788.4,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3596,7 +3596,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11487.0,
+    "age_min": 11612.3,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3616,7 +3616,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 11498.3,
+    "age_min": 11623.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3636,7 +3636,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 11793.6,
+    "age_min": 11918.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3656,7 +3656,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11809.0,
+    "age_min": 11934.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3676,7 +3676,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 11815.3,
+    "age_min": 11940.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -3687,10 +3687,10 @@
     "kind": "main",
     "task": "Yang-db zero to hero tutorial page",
     "model": "claude-opus-5-5",
-    "cost": 4.97,
-    "active_min": 15,
+    "cost": 5.48,
+    "active_min": 17,
     "first": "2026-12-15T01:56:31Z",
-    "last": "2026-12-15T02:11:35Z",
+    "last": "2026-12-15T04:16:50Z",
     "last_write_min": 0.0,
     "branch": "docs/zero-to-hero-tutorial",
     "writing": true
@@ -3703,10 +3703,10 @@
     "cost": 33.74,
     "active_min": 1055,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-15T01:56:24Z",
-    "last_write_min": 15.2,
-    "branch": "docs/mcp-items-to-018",
-    "writing": false
+    "last": "2026-12-15T04:16:47Z",
+    "last_write_min": 0.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a297c94f095672dd4",
@@ -3717,7 +3717,7 @@
     "active_min": 42,
     "first": "2026-12-14T18:48:46Z",
     "last": "2026-12-14T19:54:54Z",
-    "last_write_min": 376.7,
+    "last_write_min": 501.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3730,7 +3730,7 @@
     "active_min": 12,
     "first": "2026-12-14T18:48:46Z",
     "last": "2026-12-14T19:12:54Z",
-    "last_write_min": 418.7,
+    "last_write_min": 544.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3743,7 +3743,7 @@
     "active_min": 23,
     "first": "2026-12-14T18:48:46Z",
     "last": "2026-12-14T19:12:04Z",
-    "last_write_min": 419.5,
+    "last_write_min": 544.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3756,7 +3756,7 @@
     "active_min": 77,
     "first": "2026-12-10T18:23:58Z",
     "last": "2026-12-14T19:06:20Z",
-    "last_write_min": 425.3,
+    "last_write_min": 550.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3769,7 +3769,7 @@
     "active_min": 37,
     "first": "2026-12-14T18:14:16Z",
     "last": "2026-12-14T18:51:29Z",
-    "last_write_min": 440.1,
+    "last_write_min": 565.4,
     "branch": "fix/micrometer-dependabot-101",
     "writing": false
    },
@@ -3782,7 +3782,7 @@
     "active_min": 26,
     "first": "2026-12-14T18:14:16Z",
     "last": "2026-12-14T18:40:23Z",
-    "last_write_min": 451.2,
+    "last_write_min": 576.5,
     "branch": "s7/graphrag-evidence",
     "writing": false
    }
@@ -3790,27 +3790,10 @@
  },
  "next": {
   "agents": [],
-  "unassigned": [
-   {
-    "id": "F29",
-    "found": true,
-    "title": "Search and aggregate inside a neighbourhood",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   }
-  ]
+  "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-15T02:11:36Z",
+ "snapshot_at": "2026-12-15T04:16:51Z",
  "merged_prs": [
   1,
   89,

@@ -68,6 +68,13 @@ public class CursorsModule extends ModuleBase {
                 CreateSubgraphCursorRequest.class,
                 new SubgraphTraversalCursor.Factory()));
 
+        // F29: a search restricted to the nodes the traversal reached under one tag
+        Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
+                CreateNeighbourhoodCursorRequest.CursorType,
+                CreateNeighbourhoodCursorRequest.class,
+                new NeighbourhoodCursor.Factory(NeighbourhoodCursor.Factory.maxIdsCap(config),
+                        com.yangdb.fuse.core.driver.TraversalBudgetSettings.fromConfig(config))));
+
         // the graphQL cursor is bound by the GraphQL extension (extensions/graphql)
 
         Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
