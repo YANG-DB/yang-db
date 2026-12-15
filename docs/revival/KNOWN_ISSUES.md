@@ -327,17 +327,32 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError.NotFound` ("query ... not found ... post the query again") that the cursor route answers with **404**.
   Tests: `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`.
 
-### Q53 — A refused traversal budget answers HTTP 500 on `POST /query/cypher`; the docs say 422 · **open**
+### Q53 — A refused traversal budget answered HTTP 500 on `POST /query/cypher`; the docs said 422 · **fixed**
 - **Found by** the S7 live check and the smoke rehearsal (2026-12-12 to 2026-12-14). With `onBreach: fail` a budget
   refusal on `POST /query/cypher` came back as HTTP 500 with the budget text in the error. The F26 docs
-  (`traversal-budgets.md`) say 422 on the cursor page route and "the same text in the error" elsewhere, so the status on
+  (`traversal-budgets.md`) said 422 on the cursor page route and "the same text in the error" elsewhere, so the status on
   the other routes was never specified.
-- **Why nobody noticed:** the rehearsal and the AWS smoke check read the refusal's text, not its status (the status is
-  printed, not required), so the check passes with a 500. The 422 on the cursor page route was not checked on a live engine.
-- **Not known:** whether the page route answers 422 as documented (not measured), and which code path turns the refusal
-  into a 500 on `POST /query/cypher` (not read). Compare Q39, where a refused Cypher was a 500 and became a 400.
-- **Plan:** map the budget refusal to a client error on every route (as Q39 and F29's refused cursor request do), pin the
-  status in a test per route, and make the rehearsal and the smoke check require it.
+- **Why nobody noticed:** the rehearsal and the AWS smoke check read the refusal's text, not its status (the status was
+  printed, not required), so the check passed with a 500. The 422 on the cursor page route was not checked on a live engine.
+- **Root cause** (read in the code, then pinned by tests before the fix): only the page controller caught
+  `BudgetExceededException` (422). The routes that fetch a first page themselves go through
+  `QueryDriverBase.fetchFirstPage`, where the exception escaped to `create`'s catch-all and became a plain `FuseError`
+  (not a `Refusal`), so: `POST /query`, `POST /query/cypher` (and the other `POST /query/{language}`) answered **500**;
+  `/query/cypher/run` and `/query/{language}/run` answered **500**; `POST /query/v1/run` answered **201** with the error
+  in its body (that route sends the controller's status, always 201); the page route answered **422**.
+- **Fixed** (2026-12-15): one rule, a refused budget is the caller's error, **422** on every route. A new
+  `FuseError.Unprocessable` (a `Refusal`) carries it: `fetchFirstPage` turns the exception into one (error code
+  `traversal budget`, the same text naming the budget, its limit and the hop), and `StandardQueryController.refusalStatus`
+  maps it to 422 (another `Refusal` stays 400, any other error keeps its status) for the create routes,
+  `createAndFetch`, the `/run` routes (`RegistrarsUtils.with`), `POST /query/v1/run` and the cursor route. The neighbourhood
+  cursor's `maxIds` breach (F29) is the same exception and gets the same 422. `truncate` is unchanged (200, `truncated`).
+  Other errors are unchanged, including `POST /query/v1/run` answering 201 for an error that is not a refusal (flagged,
+  not fixed here).
+- **Tests:** `BudgetRefusalRoutesTest` (over HTTP with the real routes, controllers and query driver; each route asserts
+  422 and the text `traversal budget exceeded: maxNodes=3 at hop 'A'`; before the fix it measured 500, 500, 500, 500, 201
+  and 422), `QueryDriverBaseBudgetRefusalTest`, `StandardQueryControllerRefusalStatusTest`,
+  `StandardCursorControllerStatusTest`. The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
+  and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
 ### Q54 — Docker e2e fails now and then on steps that pass on a re-run · **open**
 - **Found by** CI on PRs #379 and #382 and on main (2026-12-13 to 2026-12-14). Three different failures, each gone on a

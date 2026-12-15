@@ -16,8 +16,8 @@ Exits 1 if any check fails.
 Feature checks (`--feature-checks`, the 0.17.0 features; each failure is a FAIL row and the run goes on):
   knn          200 generated documents with a 16-dimension knn_vector in the index smoke_knn; `knn(p.embedding, $v, 5)` must
                return the 5 nearest (cosine, computed here by brute force), nearest first, for three known vectors
-  budgets      a lowered budget with onBreach fail is refused naming the budget and the hop; with truncate the answer
-               holds fewer rows and the truncated flag
+  budgets      a lowered budget with onBreach fail is refused with HTTP 422 naming the budget and the hop (on POST /query and
+               on the cursor page route); with truncate the answer holds fewer rows and the truncated flag
   subgraph     the subgraph cursor on the tutorial data: distinct nodes and edges, hops, edge count = the CSV's
   mcp          the engine routes fuse-mcp calls: catalog list and get (aiContext), cypher run and explain, projection
                list, read-back and aggregate. The fuse-mcp process is not run
@@ -754,8 +754,16 @@ def check_budgets(fuse, domain):
     add("budget: no budget, every row and no truncated flag", "-", f"{rows} relationships, truncated {bool(find_all(full, 'truncated'))}",
         rows > 3 and not find_all(full, "truncated"))
     status, failed = post("fail", {"maxNodes": 3})
-    add("budget: maxNodes=3 with onBreach fail is refused naming the budget and the hop", "-", f"HTTP {status}: {failed[:140]}",
-        "maxNodes=3 at hop" in failed)
+    add("budget: maxNodes=3 with onBreach fail is refused with 422 naming the budget and the hop", "HTTP 422",
+        f"HTTP {status}: {failed[:140]}", status == 422 and "maxNodes=3 at hop" in failed)
+    # the same refusal on the cursor page route (Q53): a query, a cursor with the budget, then its page
+    qid = "smoke-budget-page"
+    post_text(f"{fuse}/query", {"id": qid, "name": qid, "ontology": "Dragons", "query": budget_query(qid)})
+    _, cursor = post_text(f"{fuse}/query/{qid}/cursor", {"cursorType": "paths", "budget": {"maxNodes": 3}})
+    cid = ((json.loads(cursor) if cursor.startswith("{") else {}).get("data") or {}).get("resourceId") or "1"
+    status, page = post_text(f"{fuse}/query/{qid}/cursor/{cid}/page", {"pageSize": 100000})
+    add("budget: maxNodes=3 on the cursor page route is refused with 422 naming the budget and the hop", "HTTP 422",
+        f"HTTP {status}: {page[:140]}", status == 422 and "maxNodes=3 at hop" in page)
     status, cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
     flag, cut_rows = find_all(cut, "truncated"), len(find_all(cut, "rType"))
     add("budget: maxNodes=3 with onBreach truncate gives fewer rows and the truncated flag", f"fewer than {rows}",
