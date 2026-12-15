@@ -406,6 +406,12 @@ Follow-ups (open):
       starting point)
 
 ## Phase 8 — Ongoing hygiene
+- [ ] Q54, the Docker e2e failing now and then (2026-12-15): the bench's `PUT <index>__cmp` 400 was on every run (the copy
+      dropped `index.knn`, so `knn_papers` was refused), fixed; scroll leaks fixed in the e2e scans (never cleared) and in
+      the engine (a failed scroll page left its scroll open; a cursor delete cleared nothing, the scroll registry was never
+      shared). The 429 on the F1a scroll and the one dropped connection are not explained: the scan now prints
+      OpenSearch's error and retries a 429, and CI prints OpenSearch's scroll contexts, heap, breakers and rejections
+      and the engine log around those steps (`docker/e2e/os_diagnostics.py`). Next: read them on the next failure
 - [x] `VectorMappingTest` failed when run after `TestSuiteIndexProviderSuite` in one JVM (2026-12-13; local, alphabetical
       order: `expected:<zstd_no_dict> but was:<null>`; CI's order hid it). Cause: the suite configures an empty codec for the
       embedded node (`IndexSettings.configure`, a static global) and never reset it. Fixed in both places: the suite resets in

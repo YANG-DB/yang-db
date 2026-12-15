@@ -24,7 +24,7 @@ With --baseline, exits non-zero if any query fails, or does more than 10% more O
 the baseline in the same pull request. Python 3 standard library only.
 """
 import http.client as _http_client
-import argparse, datetime, json, math, os, re, subprocess, sys, tempfile, time
+import argparse, datetime, json, math, os, re, subprocess, sys, tempfile, time, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "e2e"))
@@ -63,26 +63,47 @@ def store_table(sizes, other=None, label="bytes", other_label="default codec"):
     return "\n".join(lines)
 
 
-def codec_compare(os_url):
-    """Copy every graph index into `<index>__cmp` with the `default` codec (same shards, sort and mappings), force
-    merge both to one segment, and return ({index: bytes now}, {index: bytes with the default codec}). The copies
-    are deleted. Measures what the index.codec setting saves on this data; it changes nothing in the real indices."""
+# Index settings a copy needs to accept the source's mappings and documents (Q54): `knn` (a knn_vector field with a
+# method is refused without it: 400 "Cannot set modelId or method parameters when index.knn setting is false"), the
+# analysis and similarity the mappings name, the mapping limits, the shard count and the index sort.
+COPY_SETTINGS = ("number_of_shards", "sort", "knn", "analysis", "similarity", "mapping")
+
+
+def copy_settings(index_settings):
+    """The settings of `<index>__cmp`: those of COPY_SETTINGS the source has, then 0 replicas and the default codec."""
+    keep = {k: index_settings[k] for k in COPY_SETTINGS if k in index_settings}
+    keep.update({"number_of_replicas": "0", "codec": "default"})
+    return keep
+
+
+def codec_compare(os_url, out=sys.stdout):
+    """Copy every graph index into `<index>__cmp` with the `default` codec (same shards, sort, mappings and the
+    settings they need), force merge both to one segment, and return ({index: bytes now}, {index: bytes with the
+    default codec}). The copies are deleted, also when one fails. An index that can't be copied is left out of both
+    and named with OpenSearch's reason. Measures what the index.codec setting saves on this data; it changes nothing
+    in the real indices."""
     mine, other = {}, {}
     for name in store_sizes(os_url):
         if name.endswith("__cmp"):
             continue
-        src = http("GET", f"{os_url}/{name}")[name]
-        st = src["settings"]["index"]
-        keep = {k: st[k] for k in ("number_of_shards", "sort") if k in st}
-        keep.update({"number_of_replicas": "0", "codec": "default"})
-        http("PUT", f"{os_url}/{name}__cmp", {"settings": {"index": keep}, "mappings": src["mappings"]})
-        http("POST", f"{os_url}/_reindex?refresh=true&wait_for_completion=true",
-             {"source": {"index": name}, "dest": {"index": f"{name}__cmp"}})
-        for idx in (name, f"{name}__cmp"):
-            http("POST", f"{os_url}/{idx}/_forcemerge?max_num_segments=1")
-        both = store_sizes(os_url)
-        mine[name], other[name] = both[name], both[f"{name}__cmp"]
-        http("DELETE", f"{os_url}/{name}__cmp")
+        copy = f"{name}__cmp"
+        try:
+            src = http("GET", f"{os_url}/{name}")[name]
+            http("PUT", f"{os_url}/{copy}", {"settings": {"index": copy_settings(src["settings"]["index"])},
+                                             "mappings": src["mappings"]})
+            http("POST", f"{os_url}/_reindex?refresh=true&wait_for_completion=true",
+                 {"source": {"index": name}, "dest": {"index": copy}})
+            for idx in (name, copy):
+                http("POST", f"{os_url}/{idx}/_forcemerge?max_num_segments=1")
+            both = store_sizes(os_url)
+            mine[name], other[name] = both[name], both[copy]
+        except urllib.error.HTTPError as e:
+            print(f"{name}: not compared, HTTP {e.code} {e.read().decode(errors='replace')[:300]}", file=out)
+        finally:
+            try:
+                http("DELETE", f"{os_url}/{copy}")
+            except urllib.error.HTTPError:
+                pass  # not created
     return mine, other
 
 

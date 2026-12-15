@@ -16,6 +16,7 @@ from collections import Counter, defaultdict
 
 import load_tutorial
 from load_tutorial import http
+from os_scroll import scroll_hits
 
 # The queries come from the Dragons playground spec (served at /dragons/swagger), so every example offered there is
 # verified here. Each example carries its doc page (x-doc) and the issues it once depended on (x-known).
@@ -37,12 +38,8 @@ GRAPHQL_QUERIES = spec_queries(path="/query/graphQL/run", param="graphQL")
 
 
 def scan(os_url, index):
-    """All _source docs of an index (pattern) via scroll."""
-    out, r = [], http("POST", f"{os_url}/{index}/_search?scroll=2m&size=5000", {"query": {"match_all": {}}})
-    while r["hits"]["hits"]:
-        out += [h["_source"] for h in r["hits"]["hits"]]
-        r = http("POST", f"{os_url}/_search/scroll", {"scroll": "2m", "scroll_id": r["_scroll_id"]})
-    return out
+    """All _source docs of an index (pattern) via scroll; the scroll is cleared (Q54)."""
+    return [h["_source"] for h in scroll_hits(http, os_url, index)]
 
 
 def expectations(os_url):
@@ -448,12 +445,8 @@ def neighbourhood_check(fuse, os_url):
     failing checks."""
     print("\nSearch and aggregate inside a neighbourhood (F29)")
 
-    def by_id(index):  # {_id: _source} of every document
-        out, r = {}, http("POST", f"{os_url}/{index}/_search?scroll=2m&size=5000", {"query": {"match_all": {}}})
-        while r["hits"]["hits"]:
-            out.update({h["_id"]: h["_source"] for h in r["hits"]["hits"]})
-            r = http("POST", f"{os_url}/_search/scroll", {"scroll": "2m", "scroll_id": r["_scroll_id"]})
-        return out
+    def by_id(index):  # {_id: _source} of every document; the scroll is cleared (Q54)
+        return {h["_id"]: h["_source"] for h in scroll_hits(http, os_url, index)}
 
     calls = [0]
 

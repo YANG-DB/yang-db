@@ -121,6 +121,8 @@ jobs:
           python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
           python3 -m unittest discover -s docker/bench -p 'test_bench.py'
           python3 -m unittest discover -s docker/e2e -p 'test_check_index_settings.py'
+          python3 -m unittest discover -s docker/e2e -p 'test_os_scroll.py'
+          python3 -m unittest discover -s docker/e2e -p 'test_os_diagnostics.py'
           python3 -m unittest discover -s examples/openalex -p 'test_openalex.py'
           python3 -m unittest discover -s examples/openalex/evidence -p 'test_evidence.py'
 
@@ -282,6 +284,13 @@ jobs:
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --phase probe \
             --summary "$GITHUB_STEP_SUMMARY" | tee -a smoke-rehearsal.log
 
+      # Q54: a dropped connection in the rehearsal's concurrency check: the engine log's tail shows whether the engine
+      # logged an error at that moment
+      - name: OpenSearch and engine state (Q54, after the smoke rehearsal)
+        if: always()
+        continue-on-error: true
+        run: python3 docker/e2e/os_diagnostics.py --label "after smoke rehearsal" --log-lines 30
+
       # Latency and OpenSearch work per query on the tutorial data the e2e suite just loaded (docs/benchmark.md).
       # OpenSearch work is exact: the step fails if any query does more than docker/bench/baseline.json says.
       - name: Benchmark
@@ -360,6 +369,13 @@ jobs:
           echo "engine log: $lines lines"; tail -3 yangdb.log
           [ "$lines" -gt 50 ] || { echo "::error::the engine logged only $lines lines"; exit 1; }
 
+      # Q54: OpenSearch's scroll contexts, heap, breakers and search rejections (one line), and the engine log's
+      # tail, around the steps that failed now and then with a 429 or a dropped connection. Never fails the job.
+      - name: OpenSearch and engine state (Q54, before F1a)
+        if: always()
+        continue-on-error: true
+        run: python3 docker/e2e/os_diagnostics.py --label "before F1a" --log-lines 10
+
       # F1a: the same engine restarted with authentication on (docker/e2e/auth_on.conf appended to its config, the
       # admin's password hash from the environment as in production), then the auth suite: 401/403, keys, revocation,
       # documented queries through a key. Last, since every earlier step runs with authentication off.
@@ -377,9 +393,15 @@ jobs:
           python3 e2e/auth_e2e.py | tee ../auth-e2e.log
           echo "### API authentication (F1a): $(grep -E 'ALL PASS|not passing' ../auth-e2e.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: OpenSearch and engine state (Q54, after F1a)
+        if: always()
+        continue-on-error: true
+        run: python3 docker/e2e/os_diagnostics.py --label "after F1a" --log-lines 20
+
       - name: Collect logs on failure
         if: failure()
         run: |
+          python3 docker/e2e/os_diagnostics.py --label failure --log-lines 40 || true
           mkdir -p ci-logs
           cp e2e.log ci-logs/ 2>/dev/null || true
           cp auth-e2e.log ci-logs/ 2>/dev/null || true
