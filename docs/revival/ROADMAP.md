@@ -483,12 +483,11 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.17.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood), both built; and the rest of the AWS smoke test |
 | **0.18.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools, a note that returned data is untrusted text, streamable HTTP, a tool next to the server that embeds text for a `knn` query, the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test |
 | **0.19.0** | Business entities and semantic layer | F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
-### 0.17.0 gaps (reviewed 2026-12-14)
+### 0.17.0 gaps (reviewed 2026-12-14; 0.17.0 was released 2026-12-15 with the items below still open as noted)
 What the plan above does not cover, from a review of main after #373. Checked against the ROADMAP and the code where stated.
 - [x] **Evidence that graph retrieval helps** *(must)*: built and measured once (2026-12-14, S7 below,
       [`examples/openalex/evidence`](https://github.com/YANG-DB/yang-db/blob/main/examples/openalex/evidence/README.md)):
@@ -524,6 +523,19 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
+
+## Release 0.17.0 ✅ (released 2026-12-15)
+- [x] Branch `release-prep-0.17.0`: poms set to `0.17.0`, notes [docs/releases/v0.17.0.md](../releases/v0.17.0.md) with a
+      "Known issues" list (Q54, Q36, Q45, F35.3b; Q52 and Q53 are fixed and listed as changes) and an explicit "Not in 0.17.0" list, the releases page
+      (pick box, platform table, feature matrix, upgrade block) and the timeline entry (F25, F29 added).
+- [x] `release/0.17.x` cut from main (94a59ff); release prep (#386) and the Q52 / Q53 fixes (#389) merged into it. Date
+      (2026-12-15) and coverage (61.2% of lines, +1.5 points against 0.16.0's 59.7%) filled; the figure is from the CI run
+      on #389, which tested the release branch's tree (the branch has no push run).
+- [x] Tag `v0.17.0` on `43e2e8f` (the merge of #390 into `release/0.17.x`) and the GitHub release published with the notes as
+      its body (2026-12-15); the release workflow built and pushed the image and the distribution and finished green.
+- [ ] **The new features were NOT run on a real AWS domain** (run 9 is open, needs the owner's fresh word); the notes say so.
+- [x] After the tag: PR to main (merges `release/0.17.x`, main to `0.18.0-SNAPSHOT`, site quickstart, download links, PROJECT.md
+      and the AWS guide to 0.17.0).
 
 ## Release 0.16.0 ✅ (released 2026-12-09)
 - [x] The release timeline page matches the released state (2026-12-10): F15 listed under 0.15.0, the V1 fixes under 0.16.0,
