@@ -70,7 +70,9 @@ public class QueryDriverBaseBudgetRefusalTest {
                         "/fuse/query/q/cursor/1/page")) : null);
         PageDriver pages = (PageDriver) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class[]{PageDriver.class}, (proxy, method, args) -> {
-                    throw new BudgetExceededException(new BudgetBreach(TraversalBudget.MAX_NODES, 3, "A"));
+                    // wrapped, as a cursor or the traversal may wrap it
+                    throw new IllegalStateException("cursor failed",
+                            new BudgetExceededException(new BudgetBreach(TraversalBudget.MAX_NODES, 3, "A")));
                 });
         // the query is translated and stored as on the real path; only the plan and the page are stand-ins
         driver = new QueryDriverBase(cursors, pages, null, null, query -> ValidationResult.OK, new InMemoryResourceStore(),

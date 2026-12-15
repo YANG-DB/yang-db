@@ -29,6 +29,18 @@ public class BudgetExceededException extends RuntimeException {
         this.breach = breach;
     }
 
+    /**
+     * Q53: the budget refusal in {@code e} or in its causes (a cursor or the traversal may wrap it), else null
+     */
+    public static BudgetExceededException in(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof BudgetExceededException) {
+                return (BudgetExceededException) t;
+            }
+        }
+        return null;
+    }
+
     public BudgetBreach getBreach() {
         return breach;
     }

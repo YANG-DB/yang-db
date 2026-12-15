@@ -339,10 +339,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `QueryDriverBase.fetchFirstPage`, where the exception escaped to `create`'s catch-all and became a plain `FuseError`
   (not a `Refusal`), so: `POST /query`, `POST /query/cypher` (and the other `POST /query/{language}`) answered **500**;
   `/query/cypher/run` and `/query/{language}/run` answered **500**; `POST /query/v1/run` answered **201** with the error
-  in its body (that route sends the controller's status, always 201); the page route answered **422**.
+  in its body (that route sends the controller's status, always 201); the page route answered **422** in the unit
+  test. On a live engine (CI's Docker e2e, once the check required the status) the page route answered **500** too:
+  `LoggingCursor`, which wraps every engine cursor, turned the exception into a `FuseErrorException("Cursor Error")`
+  without its cause, so no catch for `BudgetExceededException` ever saw it.
 - **Fixed** (2026-12-15): one rule, a refused budget is the caller's error, **422** on every route. A new
   `FuseError.Unprocessable` (a `Refusal`) carries it: `fetchFirstPage` turns the exception into one (error code
-  `traversal budget`, the same text naming the budget, its limit and the hop), and `StandardQueryController.refusalStatus`
+  `traversal budget`, the same text naming the budget, its limit and the hop); `LoggingCursor` lets the refusal go up
+  as it is, and the catches look for it in the causes (`BudgetExceededException.in`); `StandardQueryController.refusalStatus`
   maps it to 422 (another `Refusal` stays 400, any other error keeps its status) for the create routes,
   `createAndFetch`, the `/run` routes (`RegistrarsUtils.with`), `POST /query/v1/run` and the cursor route. The neighbourhood
   cursor's `maxIds` breach (F29) is the same exception and gets the same 422. `truncate` is unchanged (200, `truncated`).
@@ -351,7 +355,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Tests:** `BudgetRefusalRoutesTest` (over HTTP with the real routes, controllers and query driver; each route asserts
   422 and the text `traversal budget exceeded: maxNodes=3 at hop 'A'`; before the fix it measured 500, 500, 500, 500, 201
   and 422), `QueryDriverBaseBudgetRefusalTest`, `StandardQueryControllerRefusalStatusTest`,
-  `StandardCursorControllerStatusTest`. The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
+  `StandardCursorControllerStatusTest`, `StandardPageControllerBudgetTest` (a wrapped refusal), `LoggingCursorBudgetTest`.
+  The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
 ### Q54 — Docker e2e fails now and then on steps that pass on a re-run · **open**

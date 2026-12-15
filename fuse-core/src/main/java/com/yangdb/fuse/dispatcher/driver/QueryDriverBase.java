@@ -710,9 +710,13 @@ public abstract class QueryDriverBase implements QueryDriver {
                     queryResourceInfo.get().getResourceId(),
                     cursorResourceInfo.get().getResourceId(),
                     request.getCreateCursorRequest().getCreatePageRequest().getPageSize());
-        } catch (BudgetExceededException e) {
+        } catch (RuntimeException e) {
             //Q53: the traversal budget ran out (onBreach: fail): the caller's refusal (422) naming the budget and the hop
-            return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, e.getMessage())));
+            BudgetExceededException refused = BudgetExceededException.in(e);
+            if (refused == null) {
+                throw e;
+            }
+            return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage())));
         }
 
         if (!pageResourceInfo.isPresent()) {
