@@ -299,6 +299,9 @@ select:focus,.inp:focus{outline:2px solid var(--accent);outline-offset:1px}
 .tbl table{border-collapse:collapse;width:100%;font-size:13px}
 .tbl th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:8px 10px;font:600 11px "JetBrains Mono",monospace;color:var(--text-2);border-bottom:1px solid var(--border)}
 .tbl td{padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.btbl td{white-space:normal;vertical-align:top}.btbl tr.raised td{background:color-mix(in srgb,var(--accent) 8%,transparent)}.btbl td.ok{color:var(--text-3)}
+.resp-h{display:flex;gap:10px;align-items:center;margin:14px 0 6px;font:600 12px "JetBrains Mono",monospace;color:var(--text-2)}.resp-h b{padding:2px 8px;border-radius:6px;color:#fff;background:var(--accent-2)}.resp-h b.bad{background:#d9480f}
+.gk{margin:16px 0 0;padding-left:18px;font-size:14px;color:var(--text-2)}.gk li{margin:4px 0}
 .tbl td.num{color:var(--text-3);font-family:"JetBrains Mono",monospace}
 .pill{display:inline-flex;align-items:center;gap:6px}
 .empty{display:grid;place-items:center;text-align:center;min-height:240px;color:var(--text-2);padding:20px}
@@ -646,7 +649,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
         <div class="eyebrow">Level 6 · Shaper</div>
         <h2>Shape the answer: cursors, ranks and budgets.</h2>
         <p class="lead">The same match can come back as rows, as one graph, as the distinct nodes and edges, as a count, or saved into an index to page later. Then rank a neighbourhood the way a GraphRAG retriever does, and cap a traversal before it runs away.</p>
-        <div class="goal"><span>paths · graph · subgraph · count · projection</span><span>rank</span><span>budget</span></div>
+        <div class="goal"><span>paths · graph · subgraph · count · neighbourhood · projection</span><span>rank</span><span>budget</span></div>
       </div>
     </div>
     <div class="grid2 reveal">
@@ -666,13 +669,25 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
         <div class="bars" id="rankBars"></div>
       </div></div>
     </div>
-    <div class="panel reveal" style="margin-top:20px"><div class="panel-h"><span class="t">Traversal budget</span><span class="small" style="margin-left:auto">refuse or truncate before a query reads too much</span></div><div class="panel-b grid2" style="gap:20px">
+    <div class="panel reveal" style="margin-top:20px"><div class="panel-h"><span class="t">Traversal budget</span><span class="small" style="margin-left:auto">refuse or truncate before a query reads too much</span></div><div class="panel-b">
+      <p class="muted" style="margin:0 0 14px;font-size:15px">A hop through a node with millions of relationships can read millions of documents. A <b>budget</b> caps what one cursor's traversal may read. The engine sets four caps in <code>application.conf</code> (<code>fuse.traversal.budget.*</code>; unset or 0 means not checked). A request can <b>lower</b> any of them, never raise them: a value above the cap is ignored.</p>
+      <div class="tbl btbl" style="max-height:none;margin-bottom:18px"><table><thead><tr><th>budget</th><th>what is counted</th><th>over</th><th>engine cap</th><th>this request</th><th>applies</th></tr></thead><tbody id="bgTbl"></tbody></table></div>
+      <div class="grid2" style="gap:20px">
       <div>
         <div class="field"><label for="bgMax">maxNodes: <b id="bgMaxV">3</b></label><input type="range" id="bgMax" min="1" max="200" value="3"></div>
         <div class="field"><label>onBreach</label><div class="toggle" id="bgMode"><button class="on" data-v="fail">fail</button><button data-v="truncate">truncate</button></div></div>
         <p class="muted" style="font-size:14px;margin:0" id="bgSay"></p>
+        <div class="resp-h" id="bgRespH"></div>
+        <div class="code wrap"><pre id="bgResp"></pre></div>
       </div>
       <div class="code"><button class="copy" data-copy="bgCode">Copy</button><pre id="bgCode"></pre></div>
+      </div>
+      <ul class="gk">
+        <li>Counting happens where a hop reads from OpenSearch, on results as they arrive: a hop that passes a cap stops fetching scroll pages, and counting adds no request.</li>
+        <li>The hop in the error is the pattern tag of the step that ran out: the node's tag for the starting nodes, the relationship's tag for a hop.</li>
+        <li>A refusal is <b>422</b>, the caller's to fix (the request asked for less than the query needs); a 500 still means the engine failed. On <code>/run</code> routes the text is in <code>data.errorDescription</code>, on <code>…/cursor/{id}/page</code> in <code>error</code>.</li>
+        <li>Every cursor type takes a budget. The planner's count requests are not counted, and an <code>"async": true</code> projection is not followed yet.</li>
+      </ul>
     </div></div>
     <div class="quiz" data-quiz="6"></div>
   </div>
@@ -1449,14 +1464,44 @@ renderPipe();
 /* budget */
 (function(){
   let mode = "fail";
-  const PEOPLE = 100;   // the Dragons data has 100 people and 1,000 dragons: QE's first hop reaches at least 100 nodes
+  const PEOPLE = 100;   // the Dragons data has 100 people: the owners query starts at all of them (hop 'A')
+  const MSG = m => `traversal budget exceeded: maxNodes=${m} at hop 'A'. Narrow the pattern, raise the budget up to the engine's cap (fuse.traversal.budget.maxNodes), or ask for a truncated result with createCursorRequest.budget.onBreach=truncate`;
+  const ROWS = m => [
+    ["maxNodes", "nodes reached: the starting nodes plus the far end of every relationship followed (twice reached counts twice)", "the cursor, all pages", 5000000, m],
+    ["maxFrontier", "nodes one hop expands", "the cursor, per hop", 1000000, 2000000],
+    ["maxEdgesPerNode", "relationships one hop follows from one node", "per hop and node", 100000, 100],
+    ["timeoutMs", "time one page call spends traversing", "each page call", 600000, 5000]
+  ];
   function render(){
     const m = +$("#bgMax").value; $("#bgMaxV").textContent = m;
-    const j = JSON.stringify({cursorType: "paths", budget: {maxNodes: m, maxEdgesPerNode: 100, timeoutMs: 5000, onBreach: mode}, createPageRequest: {pageSize: 100}}, null, 2);
-    setCode("bgCode", hlJson(`"createCursorRequest": ` + j), `"createCursorRequest": ` + j);
-    $("#bgSay").innerHTML = m < PEOPLE
-      ? (mode === "fail" ? `QE's first hop alone reaches at least <b>${PEOPLE}</b> nodes (all the people, or the dragons if the planner starts there), more than ${m}: the call is refused at once, with an error naming the budget and the hop. Nothing more is read.` : `The traversal stops when it has reached ${m} nodes and returns what it found, flagged <code>truncated</code>.`)
-      : `${m} nodes may be enough for QE's first hop if it starts at the ${PEOPLE} people; every node the next hop reaches counts against the same cap.`;
+    const rows = ROWS(m);
+    $("#bgTbl").innerHTML = rows.map(([k, what, over, cap, req]) => { const raised = req > cap;
+      return `<tr class="${raised ? "raised" : ""}"><td><code>${k}</code></td><td>${what}</td><td>${over}</td><td class="num">${fmt(cap)}</td><td class="num">${fmt(req)}</td><td><b>${fmt(Math.min(req, cap))}</b>${raised ? `<br><span class="small">above the cap: ignored</span>` : ""}</td></tr>`; }).join("");
+    const budget = {}; rows.forEach(r => budget[r[0]] = r[4]); budget.onBreach = mode;
+    const body = JSON.stringify({id: "owners", name: "owners", ontology: "Dragons",
+      query: {ont: "Dragons", name: "owners", elements: [
+        {eNum: 0, type: "Start", next: 1},
+        {eNum: 1, type: "ETyped", eTag: "A", eType: "Person", next: 2},
+        {eNum: 2, type: "Rel", rType: "Own", dir: "R", next: 3},
+        {eNum: 3, type: "ETyped", eTag: "B", eType: "Dragon"}]},
+      createCursorRequest: {cursorType: "paths", budget, createPageRequest: {pageSize: 100}}}, null, 2);
+    const cmd = `curl -s -X POST localhost:8888/fuse/query \\\n  -H 'Accept: application/json' -H 'Content-Type: application/json' -d '\n${body}'`;
+    setCode("bgCode", hlShell(cmd.split("\n").slice(0, 2).join("\n")) + "\n" + hlJson(body) + "'", cmd);
+    const over = m < PEOPLE;
+    if (over && mode === "fail"){
+      $("#bgSay").innerHTML = `The query starts at all <b>${PEOPLE}</b> people (hop <code>A</code>), more than ${m}: the call is refused at once, naming the budget, its limit and the hop. Nothing more is read.`;
+      $("#bgRespH").innerHTML = `<b class="bad">422</b> Unprocessable Entity · data.error.errorDescription`;
+      setCode("bgResp", esc(MSG(m)), MSG(m));
+    } else if (over){
+      const j = `{"resultType": "assignments", "truncated": {"budget": "maxNodes", "limit": ${m}, "hop": "A"}, "assignments": [ … ]}`;
+      $("#bgSay").innerHTML = `The traversal stops when ${m} nodes are reached and the page holds the rows found so far, flagged <code>truncated</code>. The cursor is then finished: later pages are empty and carry the same field.`;
+      $("#bgRespH").innerHTML = `<b>200</b> a partial page`;
+      setCode("bgResp", hlJson(j), j);
+    } else {
+      $("#bgSay").innerHTML = `${m} is enough for the ${PEOPLE} starting people, but every dragon the Own hop reaches counts against the same cap, so the cap can still run out at that hop. Whether it does depends on how many dragons they own.`;
+      $("#bgRespH").innerHTML = `<b>?</b> depends on the Own hop`;
+      setCode("bgResp", esc("rows, or a refusal/truncation naming the Own hop"), "");
+    }
   }
   $("#bgMax").addEventListener("input", render);
   $$("#bgMode button").forEach(b => b.addEventListener("click", () => { mode = b.dataset.v; $$("#bgMode button").forEach(x => x.classList.toggle("on", x === b)); render(); }));
