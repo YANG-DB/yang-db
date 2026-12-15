@@ -472,8 +472,8 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.17.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) if it fits, and F29 (search inside a neighbourhood, built); and the rest of the AWS smoke test |
-| **0.18.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead) |
+| **0.17.0** | GraphRAG on OpenSearch | F16 (vector similarity in patterns: `knn` finds the starting nodes), F26 (traversal budgets), F27 (subgraph result format), F28 (MCP server for agents, read-only), F46 (AI context on the ontology, for F28), S7 (documents and entities: OpenAlex papers); then F25 (ranked neighbourhoods) and F29 (search inside a neighbourhood), both built; and the rest of the AWS smoke test |
+| **0.18.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools, a note that returned data is untrusted text, streamable HTTP, a tool next to the server that embeds text for a `knn` query, the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test |
 | **0.19.0** | Business entities and semantic layer | F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
 
@@ -488,13 +488,13 @@ What the plan above does not cover, from a review of main after #373. Checked ag
 - [ ] **The new features on AWS** *(must)*: knn (F16), budgets (F26), the subgraph cursor (F27) and the MCP server (F28) have run
       only in the Docker rehearsal; the smoke test has not checked them on a managed domain, and run 8's projection at scale
       did not finish. The 0.16.0 release also shipped without the smoke test. Needs the role-and-workflow PR first
-      (Run 9 above), then a run (the owner's fresh word and an estimate card).
+      (Run 9 above), then a run (the owner's fresh word and an estimate card). Run 9 checks the REST routes the MCP tools call; the `fuse-mcp` process itself moves to 0.18.0.
 - [x] **How an agent gets a query vector** *(decided 2026-12-14: out of scope for the engine; best practice for clients written, [query-vectors.md](../info/query-vectors.md))*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
       and no mention of `knn` or vectors, so an agent that wants a similarity start must bring a vector from elsewhere.
       Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.
-- [ ] **The MCP server and budgets** *(to decide, small)*: checked: the server has no budget parameter (F26 caps apply as the
+- [x] **The MCP server and budgets** *(moved to 0.18.0, decided 2026-12-14: MCP is a large scope, F28 itself stays in 0.17.0)*: checked: the server has no budget parameter (F26 caps apply as the
       engine's configured caps only), and the docs have no note on data returned to an agent being untrusted text. Add the
-      note, and decide whether a tool call may lower the caps.
+      note, and decide whether a tool call may lower the caps. Moves to 0.18.0 with the other MCP follow-ups (the 0.18.0 row above).
 - [ ] **Not in 0.17.0, to say so in the notes** *(small)*: several `MATCH` clauses, `WITH`, `OPTIONAL MATCH` (F39 to F41, Q35:
       a knn query is one `MATCH`); ordering multi-hop results by the knn score (F34.4b) and hybrid text-plus-vector
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
@@ -1565,7 +1565,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500
         on `POST /query/cypher`, where the F26 docs say 422 for the page route (not checked there). Was open: the
         ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
-      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open. The **evidence** below: answer quality measured once; Bedrock comparison open
+      - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open (moved to 0.18.0, 2026-12-14). The **evidence** below: answer quality measured once; Bedrock comparison open
       - [x] **Evidence: graph retrieval against plain vector retrieval** (built and measured once, 2026-12-14,
         [`examples/openalex/evidence`](https://github.com/YANG-DB/yang-db/blob/main/examples/openalex/evidence/README.md)):
         a fixed 2,000-paper copy (committed, ~3.7 MB, with each paper's own byline in `paper-docs`), 30 relationship
