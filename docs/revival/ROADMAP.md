@@ -526,9 +526,10 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] Branch `release-prep-0.17.0`: poms set to `0.17.0`, notes [docs/releases/v0.17.0.md](../releases/v0.17.0.md) with a
       "Known issues" list (Q54, Q36, Q45, F35.3b; Q52 and Q53 are fixed and listed as changes) and an explicit "Not in 0.17.0" list, the releases page
       (pick box, platform table, feature matrix, upgrade block) and the timeline entry (F25, F29 added).
-- [ ] Before the tag: cut `release/0.17.x` from main, take this PR into it (not into main), then on the release commit's CI
-      run `python3 .github/scripts/release_coverage.py record 0.17.0 --run <id>` (or `--not-measured`), paste the `note`
-      line over `TODO-COVERAGE`, and replace `TODO-DATE` (notes, releases page, timeline) with the tag date.
+- [x] `release/0.17.x` cut from main (94a59ff); release prep (#386) and the Q52 / Q53 fixes (#389) merged into it. Date
+      (2026-12-15) and coverage (61.2% of lines, +1.5 points against 0.16.0's 59.7%) filled; the figure is from the CI run
+      on #389, which tested the release branch's tree (the branch has no push run).
+- [ ] Tag `v0.17.0` (needs the owner's word).
 - [ ] **The new features were NOT run on a real AWS domain** (run 9 is open); the notes say so.
 - [ ] After the tag: a PR to main like #345 (merge `release/0.17.x`, main to `0.18.0-SNAPSHOT`, site quickstart and
       download links to 0.17.0). The site's quickstart still points at 0.16.0 until then, because the 0.17.0 image does
