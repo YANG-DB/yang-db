@@ -419,6 +419,9 @@ Follow-ups (open):
 - [x] Cause of the 3 failed CI runs on #278 / #286 (2026-12-03): Maven Central answered the shared runner with 429, then
       "Network is unreachable", then not at all for 9 minutes, while downloading `maven-clean-plugin`; a failed run
       saved no cache, so the next one started cold and hit the same limit
+- [x] Tutorial level 6, traversal budgets in full (2026-12-15): the four budgets (`maxFrontier` added) with the
+  engine's caps and what a request may lower, a 422 refusal or a `truncated` page as the answer, and notes on how
+  budgets are counted; level 6 also lists the `neighbourhood` cursor.
 - [x] Zero-to-hero tutorial page (2026-12-14): [zero-to-hero.html](../zero-to-hero.html), eight interactive levels
       from "your indices are already a graph" to GraphRAG and MCP: a documents-to-graph animation, the quickstart as a
       replayable terminal with an engine check, the Dragons ontology with a logical/physical view, a pattern builder
