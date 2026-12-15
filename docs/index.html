@@ -277,6 +277,7 @@ footer a{color:var(--text-2)}
       <a href="#explorer">Try a query</a>
       <a href="#why">Why</a>
       <a href="#quickstart">Quickstart</a>
+      <a href="zero-to-hero.html">Tutorial</a>
       <a href="#learn">Docs</a>
       <a href="releases.html">Releases</a>
       <a href="how-we-build.html">How we build</a>
@@ -499,6 +500,7 @@ curl http://localhost:8888/fuse/health</pre></div>
       <h2>Docs and examples.</h2>
     </div>
     <div class="learn">
+      <a class="reveal" href="zero-to-hero.html" style="grid-column:1/-1;border-color:var(--accent);background:linear-gradient(100deg,var(--accent-soft),var(--surface) 60%)"><span class="k">New · interactive tutorial</span><h4>Zero to graph hero →</h4><p>Eight interactive levels: from your first pattern to multi-hop quests, the planner, cursors, ranking and GraphRAG.</p></a>
       <a class="reveal" href="examples/otel/index.html"><span class="k">Interactive</span><h4>The Traces example</h4><p>OpenTelemetry spans as a graph, read from the index Data Prepper writes: no copy, no reshaping.</p></a>
       <a class="reveal" href="examples/flights/index.html"><span class="k">Interactive</span><h4>The Flights example</h4><p>OpenSearch's sample flights as a graph, from the sample index as it is or a reshaped copy.</p></a>
       <a class="reveal" href="examples/dragons/index.html"><span class="k">Interactive</span><h4>The Dragons example</h4><p>The tutorial dataset: every index layout, live Cypher queries, and a projection walkthrough.</p></a>
@@ -522,6 +524,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     </div>
     <div class="road">
       <div class="done reveal"><h3>Done</h3><ul>
+        <li><b>Tutorial</b> <a href="zero-to-hero.html">Zero to graph hero</a>: eight interactive levels on the Dragons data, from what a graph is to GraphRAG and MCP. Build Cypher patterns (with their V1 JSON and <code>curl</code>), run the 15 example queries as quests, step through how a query becomes OpenSearch requests, compare the five cursors, and try the rank rule and traversal budgets. Runs on your engine, or on recorded answers without one</li>
         <li><b>F25</b> Ranked neighbourhoods: a <code>rank</code> field on the <code>subgraph</code> cursor gives each node a <code>score</code>, how strongly it connects to the start nodes (spreading activation: each hop multiplies by a decay and, optionally, an edge property as weight; paths add up), and returns nodes best first, optionally only the top <code>K</code>. Computed from what the traversal already read, within its budgets; off by default. Personalized PageRank is not done, and the effect on GraphRAG answers is not measured (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/ranked-neighbourhoods.md">ranked neighbourhoods</a>)</li>
         <li><b>F27</b> A subgraph result: the new <code>subgraph</code> cursor returns the distinct nodes and edges a query matched, each edge with its typed ends, type, properties and the hop it was reached at, nearest first, instead of one row per match: what a graph view draws and a compact context for an LLM (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/subgraph-cursor.md">subgraph cursor</a>)</li>
         <li><b>F26</b> Traversal budgets: caps on the nodes one query reaches, the nodes one hop expands, the relationships followed from one node, and the time of a page, set in the engine's configuration and lowerable per request. Over a cap a query fails at once with an error naming the budget and the hop, or returns what it found flagged <code>truncated</code>; counted as each hop reads, with no extra request (<a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/traversal-budgets.md">traversal budgets</a>)</li>
