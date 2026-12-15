@@ -37,6 +37,11 @@ public interface ScrollProvisioning {
 
     boolean addScroll(String scrollId, long timeout);
 
+    /** a scroll the search opened, with how to clear it on the cluster if the search is left before its end (Q54) */
+    default boolean addScroll(String scrollId, long timeout, Runnable clear) {
+        return addScroll(scrollId, timeout);
+    }
+
     boolean clearScroll(String scrollId);
 
     Collection<String> getActiveScrolls();
@@ -107,7 +112,14 @@ public interface ScrollProvisioning {
         }
 
         @Override
+        public boolean addScroll(String scrollId, long timeout, Runnable clear) {
+            OpenScrolls.register(this.context, scrollId, clear);
+            return addScroll(scrollId, timeout);
+        }
+
+        @Override
         public boolean clearScroll(String scrollId) {
+            OpenScrolls.forget(this.context, scrollId);
             scrollRegistry.remove(scrollId);
             return true;
         }

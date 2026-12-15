@@ -57,15 +57,17 @@ public interface CursorRuntimeProvision {
             this.registry = registry;
         }
 
+        /** the scrolls this cursor's searches have open on the cluster (Q54: the metrics here were never filled) */
         @Override
         public int getActiveScrolls() {
-            String prefix = String.format("%s.%s", SCROLLS_REGISTRY, context);
-            return this.registry.getCounters((s, metric) -> s.startsWith(prefix)).size();
+            return OpenScrolls.count(context);
         }
 
+        /** clears, on the cluster, every scroll this cursor's searches left open (Q54), and its metrics */
         @Override
         public boolean clearScrolls() {
-            String prefix = String.format("%s.%s", SCROLLS_REGISTRY, context);
+            OpenScrolls.release(context);
+            String prefix = String.format("%s.%s.", SCROLLS_REGISTRY, context);
             this.registry.removeMatching((s, metric) -> s.startsWith(prefix));
             return true;
         }

@@ -359,22 +359,58 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
-### Q54 — Docker e2e fails now and then on steps that pass on a re-run · **open**
-- **Found by** CI on PRs #379 and #382 and on main (2026-12-13 to 2026-12-14). Three different failures, each gone on a
+### Q54 — Docker e2e fails now and then on steps that pass on a re-run · **open** (leaks and the bench 400 fixed; 429 and dropped connection: diagnostics added, cause not confirmed)
+- **Found by** CI on PRs #379 and #382 and on main (2026-12-13 to 2026-12-15). Three different failures, each gone on a
   re-run of the failed job, none caused by the PR that showed it (#379 was docs only):
   1. **HTTP 429 on `POST /_search/scroll`** in the step "API authentication on (F1a)" (`auth_e2e.py` →
-     `doc_queries.expectations` → `scan`). Seen on #379, on #382 and on main's own run for the #379 merge.
+     `doc_queries.expectations` → `scan`). Seen on main runs 49382348923 and 49595243563 and on #382's run 49386312637;
+     in all three on the scroll of `idx_fire_*` (the Fire edges), a continuation page, not the opening search.
   2. **`RemoteDisconnected`** in the smoke rehearsal's concurrency check (10 workers, 50 one-hop queries: 49 right, one
-     connection dropped). Seen once, on #382.
-  3. **HTTP 400** on `PUT <index>__cmp` in `docker/bench/bench.py --codec-compare`. Not fatal; printed in the log of the
-     same runs as 1.
-- **Cause: not confirmed** for any of the three. Hypothesis for 1, from the status alone: OpenSearch refusing a scroll
-  because too many scroll contexts are open, possibly left by earlier e2e steps; not checked (no `_nodes/stats` or
-  scroll-context count was read). For 2, a dropped connection under load on the CI runner or the engine, not read.
-  For 3, not looked at.
+     connection dropped). Seen once, run 49374629722 (#382).
+  3. **HTTP 400** on `PUT <index>__cmp` in `docker/bench/bench.py --codec-compare`. Not fatal (`continue-on-error`).
+- **3, the 400: cause confirmed, fixed.** Not intermittent: it failed on every run (also the green ones, e.g.
+  49630421541). The copy kept only `number_of_shards` and `sort` of the source's settings, so the `knn_papers` index
+  (from the e2e `knn_check`) was copied without `index.knn`, and OpenSearch 3.10.1 refuses its `knn_vector` mapping:
+  `mapper_parsing_exception: Cannot set modelId or method parameters when index.knn setting is false` (reproduced on a
+  local 3.10.1 node). The comparison stopped at that index, so the step's table was never written. Fix: the copy keeps
+  `knn`, `analysis`, `similarity` and `mapping` too; an index that still can't be copied is named with OpenSearch's
+  reason and skipped, and every copy is deleted in a `finally`.
+- **Scroll leaks: found and fixed (two in the scripts, two in the engine).**
+  - `docker/e2e/doc_queries.py` `scan` and `neighbourhood_check.by_id` never cleared their scrolls: each call left one
+    context per shard open for its 2 minute keep-alive (measured on a local node: three scans of a 2-shard index left
+    `scroll_current` = 6). Now both read through `docker/e2e/os_scroll.py`, which clears the scroll at the end, on an
+    error and when the caller stops early.
+  - Engine, `SearchHitScrollIterable`: a scroll page that failed (a 429, a timeout) threw with the scroll still open.
+    Now the scroll is cleared, then the error is rethrown.
+  - Engine, cursor delete: `CursorResource.clearScrolls()` cleared nothing. Each search registered its scroll in a child
+    `MetricRegistry` that metrics-core 3.1.2 never links to the shared one (checked), so the cursor's registry was
+    always empty and no clear was sent. A search left before its end (a full page, a budget that stops a hop) kept its
+    scroll open until the 60 s keep-alive (`elastic.graph.scroll_time`, default 60000). Now open scrolls are kept per
+    cursor in `OpenScrolls` and cleared on the cluster when the cursor is deleted, or when its query is deleted or
+    expires.
+- **1, the 429: cause not confirmed.** Checked: on OpenSearch 3.10.1 "too many scroll contexts" is a
+  `rejected_execution_exception` with status 429, but it is raised when a scroll is opened, and the failing request
+  was a continuation, which opens no context; the scans before it leave about one context per index scanned, far below
+  the default `search.max_open_scroll_context` of 500 (the compose file does not change it). So exhausted scroll
+  contexts are unlikely. Remaining hypotheses, not checked: a circuit breaker (also 429) on the 512 MB OpenSearch heap,
+  which the scale-10 load just before reports at about 400 MB used (`LOAD_PROFILE max_heap_mb`); or a full search
+  queue. The error body was not printed, so the type was not seen. Now: the scan prints OpenSearch's error type and
+  reason and retries a 429 page up to 3 times (2, 4, 8 s), and CI prints one line of OpenSearch state (scroll
+  contexts, the limit, heap, breakers tripped, search rejections) before and after F1a and on failure
+  (`docker/e2e/os_diagnostics.py`).
+- **2, the dropped connection: cause not confirmed, not reproduced.** The engine closed one connection without an
+  answer; its log at that moment was not read. Hypothesis: the engine's HTTP server (Jooby 1.x, built on netty 4.1)
+  running on the netty 4.2 the build pins. CI now prints the engine log's error lines and tail after the smoke
+  rehearsal.
 - **Effect:** a red check that costs a re-run (about 8 minutes each) and teaches people to ignore red.
-- **Plan:** on the next occurrence, capture the OpenSearch scroll-context count and the engine log at the failing step;
-  then decide. Until then re-run the failed job and say so in the PR.
+- **Plan:** on the next 429 or dropped connection, read the `OS_DIAG` lines and the error type the scan prints, then
+  decide (more heap for the e2e OpenSearch, smaller scan pages, or an engine fix). Until then re-run the failed job and
+  say so in the PR.
+- **Tests:** `OpenScrollsTest` (a cursor's clear clears its searches' scrolls on the cluster; a scroll the search
+  cleared itself isn't cleared again; cursor `q1.c1` leaves `q1.c10` alone; a query delete clears all its cursors'
+  scrolls; one failed clear doesn't stop the others), `SearchHitScrollIterableTest` (a failed scroll page clears the
+  scroll and rethrows; a scroll left before its end registers a clear for its cursor), `test_os_scroll.py`,
+  `test_os_diagnostics.py`, `test_bench.py` (`CodecCompareTest`).
 
 ### Q52 — `knn(...) AND search.match(...)` applied the text condition after the k nearest were chosen · **fixed** (0.17.0)
 - **Found by** the S7 live check on the OpenAlex sample (2026-12-12, image built from main; 200 papers, k-NN on `Paper.embedding`).

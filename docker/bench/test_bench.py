@@ -2,7 +2,7 @@
 
     python3 -m unittest discover -s docker/bench -p 'test_bench.py'
 """
-import json, os, sys, tempfile, unittest
+import io, json, os, sys, tempfile, unittest, urllib.error
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -43,6 +43,58 @@ class StoreSizeTest(unittest.TestCase):
         md = bench.store_table({"a": 1, "b": 2})
         self.assertIn("| **total** | 3 |", md)
         self.assertNotIn("saved", md)
+
+
+class CodecCompareTest(unittest.TestCase):
+    """Q54: PUT <index>__cmp got 400 on every CI run: the copy left out index.knn, which a knn_vector mapping needs."""
+
+    def testCopySettingsKeepKnnAnalysisAndLimitsAndSetTheDefaultCodec(self):
+        src = {"number_of_shards": "2", "knn": "true", "analysis": {"analyzer": {}}, "mapping": {"total_fields": {"limit": "2000"}},
+               "uuid": "x", "creation_date": "1", "provided_name": "p", "version": {"created": "1"}, "codec": "zstd_no_dict",
+               "number_of_replicas": "1"}
+        got = bench.copy_settings(src)
+        self.assertEqual({"number_of_shards": "2", "knn": "true", "analysis": {"analyzer": {}},
+                          "mapping": {"total_fields": {"limit": "2000"}}, "number_of_replicas": "0", "codec": "default"}, got)
+
+    def fake_os(self, refuse_put=None):
+        calls = []
+        sizes = {"dragon": 70, "knn_papers": 50}
+
+        def http(method, url, body=None):
+            path = url.replace("http://os", "")
+            calls.append((method, path))
+            if path.startswith("/_cat/indices"):
+                rows = [{"index": n, "pri.store.size": str(b)} for n, b in sizes.items()]
+                rows += [{"index": f"{n}__cmp", "pri.store.size": "100"} for n in sizes if ("PUT", f"/{n}__cmp") in calls]
+                return rows
+            if method == "GET":
+                name = path.strip("/")
+                return {name: {"settings": {"index": {"number_of_shards": "1"}}, "mappings": {}}}
+            if method == "PUT" and path == f"/{refuse_put}__cmp":
+                raise urllib.error.HTTPError(url, 400, "Bad Request", {}, io.BytesIO(b'{"error":"mapper_parsing_exception"}'))
+            if method == "DELETE" and ("PUT", path) not in calls:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b"{}"))
+            return {}
+        return http, calls
+
+    def testEveryIndexIsComparedAndEveryCopyDeleted(self):
+        http, calls = self.fake_os()
+        with mock.patch.object(bench, "http", http):
+            mine, other = bench.codec_compare("http://os", out=io.StringIO())
+        self.assertEqual({"dragon": 70, "knn_papers": 50}, mine)
+        self.assertEqual({"dragon": 100, "knn_papers": 100}, other)
+        self.assertIn(("DELETE", "/dragon__cmp"), calls)
+        self.assertIn(("DELETE", "/knn_papers__cmp"), calls)
+
+    def testAnIndexThatCantBeCopiedIsNamedAndTheOthersAreStillCompared(self):
+        http, calls = self.fake_os(refuse_put="knn_papers")
+        out = io.StringIO()
+        with mock.patch.object(bench, "http", http):
+            mine, other = bench.codec_compare("http://os", out=out)
+        self.assertEqual({"dragon": 70}, mine)
+        self.assertEqual({"dragon": 100}, other)
+        self.assertIn("knn_papers: not compared, HTTP 400", out.getvalue())
+        self.assertIn("mapper_parsing_exception", out.getvalue())
 
 
 class OsTimeTest(unittest.TestCase):
