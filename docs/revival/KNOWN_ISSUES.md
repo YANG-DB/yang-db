@@ -356,19 +356,30 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Plan:** on the next occurrence, capture the OpenSearch scroll-context count and the engine log at the failing step;
   then decide. Until then re-run the failed job and say so in the PR.
 
-### Q52 — `knn(...) AND search.match(...)` applies the text condition after the k nearest are chosen · **open**
+### Q52 — `knn(...) AND search.match(...)` applied the text condition after the k nearest were chosen · **fixed** (0.17.0)
 - **Found by** the S7 live check on the OpenAlex sample (2026-12-12, image built from main; 200 papers, k-NN on `Paper.embedding`).
-  `MATCH (p:Paper) WHERE knn(p.embedding, $v, 10) AND search.match(p.abstract, 'segmentation') RETURN p` returns 3 papers;
+  `MATCH (p:Paper) WHERE knn(p.embedding, $v, 10) AND search.match(p.abstract, 'segmentation') RETURN p` returned 3 papers;
   OpenSearch's own k-NN search with the same match as its `filter` returns 5 (5 of the 200 papers contain the word). With
-  a common word ('graph', 188 papers) the engine returns 9 where OpenSearch returns 10. No error is raised. The hop
-  version (`(u:Author)-[:authored]->(p)`) returns the same short set.
-- **What works:** a non-text condition (`AND p.year = 2020`) is folded into the knn filter and equals OpenSearch's answer
-  (10 ids). The F16 note says other `AND`-ed conditions are folded, so this is the text-condition case of that claim.
-  Hypothesis, from the answers only (the generated query was not read): the text condition runs on the top k instead of
-  inside the filter.
-- **Effect:** a hybrid keyword + vector start (a named S7 query) returns fewer than k papers, silently.
-- **Plan:** fold the text predicate into the knn query's `filter`, as the non-text ones are, and add the failing case to
-  `openalex_check` (it is left out of the e2e until fixed so the suite stays green).
+  a common word ('graph', 188 papers) the engine returned 9 where OpenSearch returns 10. No error was raised. The hop
+  version (`(u:Author)-[:authored]->(p)`) returned the same short set; it starts at the knn node too, so it runs the same
+  start search.
+- **Cause (confirmed from the generated query):** in the scoring start search the full-text conditions that give a score
+  (`match`, `match_phrase`, `query_string`, `fuzzy`) are `must` clauses, next to the knn query. `KnnQueryBuilder.fold`
+  folded the bool's `filter` and `must_not` into the knn `filter` only when `knn` was its single `must`, so with a text
+  condition nothing was folded (not even the type or a `year` beside it) and the query was
+  `{bool: {must: [{bool: {must: [{knn: {embedding: {vector, k}}}, {match: {abstract: ...}}]}}], filter: [type]}}`: the k
+  nearest of all documents, then the match. Non-scoring text (`STARTS WITH`, `LIKE`, `CONTAINS`, the negated forms) was
+  already in the filter context and folded.
+- **Fix:** `fold` takes a bool with exactly one knn `must` (after folding) and no `should`, and moves the other `must`
+  clauses into the knn `filter` with the `filter` and `must_not` ones: the query is now
+  `{knn: {embedding: {vector, k, filter: {bool: {filter: [{bool: {filter: [{match: ...}]}}, type]}}}}}`, the k nearest
+  among the matching documents. Every text operator the planner accepts on the knn node folds; none is refused. The score
+  is the knn similarity (the text condition is in the filter context and adds none). Two knn queries, or a `should`
+  (an `OR`), are left as they were.
+- **Tests:** `KnnQueryTest` (match, several match values, match_phrase, query_string and fuzzy, the non-scoring text
+  operators, match with a non-text condition, the fold rules); `KnnStartPlanValidatorTest` (knn and match on a node
+  reached by a hop: the plan starts there with both conditions); e2e `openalex_check` compares the engine with
+  OpenSearch's knn search with the match as `filter`, on the start and through a hop (CI).
 
 ### Q51 — A refused scroll clear failed a query whose rows had all been read · **fixed**
 - **Found by** AWS smoke run 8 (OpenSearch 3.9, 2026-12-11): the projection test at 10,000 and 100,000 rows got HTTP 500.

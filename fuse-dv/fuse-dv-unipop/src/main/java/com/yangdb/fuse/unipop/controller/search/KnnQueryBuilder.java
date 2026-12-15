@@ -92,23 +92,40 @@ public class KnnQueryBuilder extends AbstractQueryBuilder<KnnQueryBuilder> {
     }
 
     /**
-     * Folds an AND around a knn query into the knn query's filter: a bool query whose only scoring clause is a knn
-     * query (after folding its own clauses), with no {@code should}, becomes that knn query filtered by the bool's
-     * {@code filter} and {@code must_not} clauses. Anything else is returned unchanged (its clauses folded).
+     * Folds an AND around a knn query into the knn query's filter: a bool query with no {@code should} and exactly one
+     * {@code must} clause that is a knn query (after folding its own clauses) becomes that knn query filtered by the
+     * bool's {@code filter} and {@code must_not} clauses and by its other {@code must} clauses. The other musts are
+     * the scoring full-text conditions (match, match_phrase, query_string, fuzzy): AND-ed with knn they must restrict
+     * the documents the k nearest are chosen from, not the k nearest afterwards (KNOWN_ISSUES Q52), so they run in the
+     * filter and the score is the knn similarity. Anything else (a should, two knn queries, no knn) is returned
+     * unchanged.
      */
     public static QueryBuilder fold(QueryBuilder query) {
         if (!(query instanceof BoolQueryBuilder)) {
             return query;
         }
         BoolQueryBuilder bool = (BoolQueryBuilder) query;
-        if (bool.must().size() != 1 || !bool.should().isEmpty()) {
+        if (bool.must().isEmpty() || !bool.should().isEmpty()) {
             return query;
         }
-        QueryBuilder must = fold(bool.must().get(0));
-        if (!(must instanceof KnnQueryBuilder)) {
+        KnnQueryBuilder knn = null;
+        List<QueryBuilder> filters = new ArrayList<>();
+        for (QueryBuilder clause : bool.must()) {
+            QueryBuilder must = fold(clause);
+            if (must instanceof KnnQueryBuilder) {
+                if (knn != null) {
+                    return query;
+                }
+                knn = (KnnQueryBuilder) must;
+            } else {
+                filters.add(clause);
+            }
+        }
+        if (knn == null) {
             return query;
         }
-        return ((KnnQueryBuilder) must).withFilter(new ArrayList<>(bool.filter()), new ArrayList<>(bool.mustNot()));
+        filters.addAll(bool.filter());
+        return knn.withFilter(filters, new ArrayList<>(bool.mustNot()));
     }
 
     @Override
