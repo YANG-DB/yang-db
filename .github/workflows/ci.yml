@@ -228,6 +228,9 @@ jobs:
 
       - name: Start OpenSearch and YANG-DB
         working-directory: docker
+        env:
+          # Q54: the parent circuit breaker tripped 4 times on the 512 MB default (answers 429); the runner has room
+          OS_JAVA_OPTS: -Xms1g -Xmx1g
         run: |
           sudo sysctl -w vm.max_map_count=262144
           docker compose -f docker-compose-os.yml up -d opensearch fuse
