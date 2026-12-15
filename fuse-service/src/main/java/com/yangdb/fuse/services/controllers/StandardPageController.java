@@ -52,17 +52,22 @@ public class StandardPageController implements PageController<PageController,Pag
             return Builder.<PageResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
                     .data(driver().create(queryId, cursorId, createPageRequest.getPageSize()))
                     .compose();
-        } catch (com.yangdb.fuse.model.budget.BudgetExceededException e) {
-            //F26: the cursor's traversal budget ran out (onBreach: fail): 422 naming the budget and the hop
-            return Builder.<PageResourceInfo>builder(UNPROCESSABLE_ENTITY, UNPROCESSABLE_ENTITY)
-                    .data(Optional.empty())
-                    .error(e)
-                    .compose();
         } catch (com.yangdb.fuse.dispatcher.resource.CursorInterruptedException e) {
             //F35.3a: a cursor read back after a restart has no iterator: 409 with the reason, not an empty page
             return Builder.<PageResourceInfo>builder(CONFLICT, CONFLICT)
                     .data(Optional.empty())
                     .error(e)
+                    .compose();
+        } catch (RuntimeException e) {
+            //F26: the cursor's traversal budget ran out (onBreach: fail): 422 naming the budget and the hop; Q53: also
+            //when a cursor wrapped it
+            com.yangdb.fuse.model.budget.BudgetExceededException refused = com.yangdb.fuse.model.budget.BudgetExceededException.in(e);
+            if (refused == null) {
+                throw e;
+            }
+            return Builder.<PageResourceInfo>builder(UNPROCESSABLE_ENTITY, UNPROCESSABLE_ENTITY)
+                    .data(Optional.empty())
+                    .error(refused)
                     .compose();
         }
     }

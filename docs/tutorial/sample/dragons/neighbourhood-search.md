@@ -68,7 +68,7 @@ The whole answer comes in the first page. Later pages of the cursor are empty.
 - **The filter size**: the number of distinct ids put in the filter is capped by `fuse.neighbourhood.maxIds`
   (default **10,000**; the engine accepts at most 65,536, OpenSearch's default limit on the terms of one query). A
   request's `maxIds` lowers it, never raises it. Past the cap, with `onBreach: fail` (the default) the call is refused
-  (422 on the page route) naming `maxIds` and the tag; with `onBreach: truncate` the search runs on the first `maxIds`
+  (422, on the page route and the routes that fetch a first page) naming `maxIds` and the tag; with `onBreach: truncate` the search runs on the first `maxIds`
   ids the traversal reached and the result says `truncated: {"budget": "maxIds", "limit": ..., "hop": "<tag>"}`.
 - **Bad input** (no `tag`, a tag that isn't in the pattern, isn't a typed node or isn't returned, `text` with `knn`,
   `knn` with `aggregate`, a property the type doesn't have, `k`, `size` or `maxIds` out of range) is refused with 400

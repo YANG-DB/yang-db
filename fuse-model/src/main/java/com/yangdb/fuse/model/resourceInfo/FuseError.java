@@ -109,6 +109,19 @@ public class FuseError {
     }
 
     /**
+     * Q53: a request the engine understood but refuses to finish, a traversal budget that ran out with
+     * {@code onBreach: fail} (F26, and the neighbourhood cursor's {@code maxIds}, F29). A {@link Refusal}, the caller's
+     * error; the HTTP routes answer it with 422 instead of 400.
+     */
+    public static class Unprocessable extends Refusal {
+        public Unprocessable() {}
+
+        public Unprocessable(String errorCode, String errorDescription) {
+            super(errorCode, errorDescription);
+        }
+    }
+
+    /**
      * Q47: what the caller asked for is not there (an unknown query); the HTTP routes answer 404 instead of 500
      */
     public static class NotFound extends FuseError {

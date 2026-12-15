@@ -60,9 +60,18 @@ the others.
 
 ## When a budget runs out
 
-With `onBreach: fail` the call is refused. On `POST /fuse/query/{id}/cursor/{id}/page` the status is
-**422** and the error names the budget, its limit and the hop; on the `/run` routes and `POST /fuse/query` the same
-text is in the response's error:
+With `onBreach: fail` the call is refused with HTTP **422** (Unprocessable Entity) on every route that reads a page,
+and the error names the budget, its limit and the hop:
+
+| Route | Status | Where the text is |
+|---|---|---|
+| `POST /fuse/query`, `POST /fuse/query/cypher` (and the other `POST /fuse/query/{language}`) with a `createCursorRequest` that asks for a page | 422 | `data.error.errorDescription` |
+| `GET` or `POST /fuse/query/cypher/run`, `/fuse/query/{language}/run`, `POST /fuse/query/v1/run` | 422 | `data.errorDescription` |
+| `POST /fuse/query/{id}/cursor/{id}/page` | 422 | the response's `error` |
+
+The refusal is the caller's (the request asked for less than the query needs), so it is a 4xx, not a 500; a 500 still
+means the engine failed. (Until the fix of KNOWN_ISSUES Q53, during 0.17.0, the create and `/run` routes answered 500
+and `POST /fuse/query/v1/run` answered 201 with the error in its body.)
 
 ```
 traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern, raise the budget up to the engine's cap

@@ -20,9 +20,11 @@ package com.yangdb.fuse.unipop.controller.search;
  * #L%
  */
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.yangdb.fuse.model.query.properties.constraint.KnnValue;
 import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalQueryTranslator;
 import com.yangdb.fuse.unipop.process.traversal.dsl.graph.__;
+import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
 import org.junit.Assert;
 import org.junit.Test;
@@ -35,7 +37,8 @@ import static com.yangdb.fuse.unipop.controller.search.QueryDslAssert.assertDsl;
 
 /**
  * ROADMAP F16: a knn condition is an OpenSearch k-NN query; in the scoring start search the conditions AND-ed with it
- * become its filter, so OpenSearch returns the k nearest among the matching documents.
+ * become its filter, so OpenSearch returns the k nearest among the matching documents; full-text conditions included
+ * (KNOWN_ISSUES Q52).
  */
 public class KnnQueryTest {
     private static final Object KNN = KnnValue.of(Arrays.asList(0.5f, -1f, 2f), 3);
@@ -74,23 +77,86 @@ public class KnnQueryTest {
                 + "{knn: {embedding: {vector: [0.5, -1.0, 2.0], k: 3}}}]}}]}}", actual);
     }
 
-    @Test
-    public void testKnnWithATextSearchIsNotFolded() {
+    /** KNOWN_ISSUES Q52: the knn query's filter of a node with a knn and a text condition on {@code title} */
+    private JsonNode knnFilterWithText(P<?> text) {
         String actual = query(__.start().and(__.start().has("type", "Doc"),
-                __.start().and(__.start().has("embedding", Text.knn(KNN)), __.start().has("title", Text.match("graph")))), true);
-        Assert.assertTrue(actual, actual.contains("\"must\""));
-        Assert.assertTrue(actual, actual.contains("\"knn\"") && actual.contains("\"match\""));
+                __.start().and(__.start().has("embedding", Text.knn(KNN)), __.start().has("title", text))), true);
+        JsonNode dsl = QueryDslAssert.parse(actual);
+        // the whole query is the knn query: the text condition chooses the documents the k nearest come from, it is
+        // not applied to the k nearest afterwards (which returned fewer than k)
+        Assert.assertEquals(actual, 1, dsl.size());
+        Assert.assertTrue(actual, dsl.has("knn"));
+        return dsl.get("knn").get("embedding").get("filter");
     }
 
     @Test
-    public void testFoldLeavesAShouldOrSeveralMustsAlone() {
+    public void testKnnWithAMatchIsTheKNearestAmongTheMatches() {
+        String actual = query(__.start().and(__.start().has("type", "Doc"),
+                __.start().and(__.start().has("embedding", Text.knn(KNN)), __.start().has("title", Text.match("graph")))), true);
+        assertDsl("{knn: {embedding: {vector: [0.5, -1.0, 2.0], k: 3, filter: {bool: {filter: ["
+                + "{bool: {filter: [{match: {title: {query: 'graph'}}}]}}, "
+                + "{bool: {must: [{term: {type: {value: 'Doc'}}}]}}]}}}}}", actual);
+    }
+
+    @Test
+    public void testKnnWithSeveralMatchValuesFoldsTheirShouldIntoTheFilter() {
+        String filter = knnFilterWithText(Text.match(Arrays.asList("graph", "vector"))).toString();
+        Assert.assertTrue(filter, filter.contains("\"should\"") && filter.contains("\"graph\"") && filter.contains("\"vector\""));
+    }
+
+    @Test
+    public void testKnnWithAMatchPhraseIsTheKNearestAmongThePhraseMatches() {
+        String filter = knnFilterWithText(Text.matchPhrase("graph database")).toString();
+        Assert.assertTrue(filter, filter.contains("\"match_phrase\"") && filter.contains("graph database"));
+    }
+
+    @Test
+    public void testKnnWithAQueryStringOrFuzzyIsTheKNearestAmongTheirMatches() {
+        Assert.assertTrue(knnFilterWithText(Text.queryString("graph*")).toString().contains("\"query_string\""));
+        Assert.assertTrue(knnFilterWithText(Text.fuzzy("graf")).toString().contains("\"fuzzy\""));
+    }
+
+    @Test
+    public void testKnnWithNonScoringTextConditionsStillFoldsThem() {
+        // STARTS WITH (prefix), LIKE (wildcard) and a negated match were already in the filter context: unchanged
+        Assert.assertTrue(knnFilterWithText(Text.prefix("gr")).toString().contains("\"prefix\""));
+        Assert.assertTrue(knnFilterWithText(Text.like("gr*")).toString().contains("\"wildcard\""));
+        Assert.assertTrue(knnFilterWithText(Text.unmatch("draft")).toString().contains("\"must_not\""));
+    }
+
+    @Test
+    public void testKnnWithAMatchAndANonTextConditionFoldsBoth() {
+        String actual = query(__.start().and(__.start().has("type", "Doc"),
+                __.start().and(__.start().has("embedding", Text.knn(KNN)), __.start().has("year", 2020),
+                        __.start().has("title", Text.match("graph")))), true);
+        JsonNode dsl = QueryDslAssert.parse(actual);
+        Assert.assertEquals(actual, 1, dsl.size());
+        String filter = dsl.get("knn").get("embedding").get("filter").toString();
+        Assert.assertTrue(actual, filter.contains("\"match\"") && filter.contains("\"year\"") && filter.contains("\"Doc\""));
+    }
+
+    @Test
+    public void testFoldLeavesAShouldTwoKnnsOrNoKnnAlone() {
         KnnQueryBuilder knn = new KnnQueryBuilder("embedding", new float[]{1f}, 2);
         org.opensearch.index.query.BoolQueryBuilder withShould = QueryBuilders.boolQuery().must(knn).should(QueryBuilders.termQuery("a", "b"));
         Assert.assertSame(withShould, KnnQueryBuilder.fold(withShould));
-        org.opensearch.index.query.BoolQueryBuilder twoMusts = QueryBuilders.boolQuery().must(knn).must(QueryBuilders.termQuery("a", "b"));
-        Assert.assertSame(twoMusts, KnnQueryBuilder.fold(twoMusts));
+        org.opensearch.index.query.BoolQueryBuilder twoKnns = QueryBuilders.boolQuery().must(knn)
+                .must(new KnnQueryBuilder("other", new float[]{2f}, 2));
+        Assert.assertSame(twoKnns, KnnQueryBuilder.fold(twoKnns));
+        org.opensearch.index.query.BoolQueryBuilder noKnn = QueryBuilders.boolQuery().must(QueryBuilders.matchQuery("a", "b"));
+        Assert.assertSame(noKnn, KnnQueryBuilder.fold(noKnn));
         Assert.assertSame(knn, KnnQueryBuilder.fold(knn));
         Assert.assertSame(knn, KnnQueryBuilder.fold(QueryBuilders.boolQuery().must(knn)));
+    }
+
+    @Test
+    public void testFoldMovesTheOtherMustsIntoTheKnnFilter() {
+        KnnQueryBuilder knn = new KnnQueryBuilder("embedding", new float[]{1f}, 2);
+        org.opensearch.index.query.QueryBuilder actual = KnnQueryBuilder.fold(QueryBuilders.boolQuery()
+                .must(QueryBuilders.matchQuery("title", "graph")).must(knn).mustNot(QueryBuilders.termQuery("a", "b")));
+        Assert.assertTrue(actual.toString(), actual instanceof KnnQueryBuilder);
+        assertDsl("{knn: {embedding: {vector: [1.0], k: 2, filter: {bool: {filter: [{match: {title: {query: 'graph'}}}], "
+                + "must_not: [{term: {a: {value: 'b'}}}]}}}}}", actual.toString());
     }
 
     @Test

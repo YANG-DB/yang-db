@@ -36,4 +36,22 @@ public class StandardPageControllerBudgetTest {
         Assert.assertEquals(Status.UNPROCESSABLE_ENTITY,
                 controller.createAndFetch("q", "1", new CreatePageRequest(5)).status());
     }
+
+    @Test
+    public void testPageOverBudgetWrappedByTheCursorIsStillUnprocessable() {
+        //Q53: on a live engine the refusal came up wrapped and the page route answered 500
+        PageDriver driver = mock(PageDriver.class);
+        when(driver.create(eq("q"), eq("1"), anyInt())).thenThrow(new IllegalStateException("cursor failed",
+                new BudgetExceededException(new BudgetBreach(TraversalBudget.MAX_NODES, 3, "A"))));
+        ContentResponse<PageResourceInfo> response = new StandardPageController(driver).create("q", "1", new CreatePageRequest(5));
+        Assert.assertEquals(Status.UNPROCESSABLE_ENTITY, response.status());
+        Assert.assertTrue(response.getError().getMessage(), response.getError().getMessage().contains("maxNodes=3 at hop 'A'"));
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void testOtherPageFailureIsNotARefusal() {
+        PageDriver driver = mock(PageDriver.class);
+        when(driver.create(eq("q"), eq("1"), anyInt())).thenThrow(new IllegalStateException("boom"));
+        new StandardPageController(driver).create("q", "1", new CreatePageRequest(5));
+    }
 }

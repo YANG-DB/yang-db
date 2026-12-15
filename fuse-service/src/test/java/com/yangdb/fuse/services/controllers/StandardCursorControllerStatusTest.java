@@ -53,6 +53,13 @@ public class StandardCursorControllerStatusTest {
     }
 
     @Test
+    public void testRefusedBudgetIsUnprocessable() {
+        //Q53: a refused traversal budget is a refusal, answered 422 like the page route
+        Assert.assertEquals(Status.UNPROCESSABLE_ENTITY,
+                create(Optional.of(new CursorResourceInfo().error(new FuseError.Unprocessable("traversal budget", "over budget")))).status());
+    }
+
+    @Test
     public void testOtherErrorStaysAServerError() {
         Assert.assertEquals(Status.INTERNAL_SERVER_ERROR,
                 create(Optional.of(new CursorResourceInfo().error(new FuseError("Query", "boom")))).status());

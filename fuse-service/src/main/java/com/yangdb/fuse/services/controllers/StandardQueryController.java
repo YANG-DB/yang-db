@@ -73,9 +73,18 @@ public class StandardQueryController implements QueryController<QueryController,
                 .compose();
     }
 
-    /** Q39: a query the engine refuses (a {@link FuseError.Refusal}) is the caller's error, 400; anything else is 500 */
+    /**
+     * Q39: a query the engine refuses (a {@link FuseError.Refusal}) is the caller's error, 400; Q53: a refused traversal
+     * budget (a {@link FuseError.Unprocessable}) is 422; anything else is 500
+     */
     static Status failureStatus(Optional<QueryResourceInfo> created) {
-        return created.isPresent() && created.get().getError() instanceof FuseError.Refusal ? BAD_REQUEST : INTERNAL_SERVER_ERROR;
+        return refusalStatus(created.isPresent() ? created.get().getError() : null, INTERNAL_SERVER_ERROR);
+    }
+
+    /** the status of a refusal: 422 for a {@link FuseError.Unprocessable}, 400 for another {@link FuseError.Refusal}, else {@code otherwise} */
+    public static Status refusalStatus(Object error, Status otherwise) {
+        return error instanceof FuseError.Unprocessable ? UNPROCESSABLE_ENTITY :
+                error instanceof FuseError.Refusal ? BAD_REQUEST : otherwise;
     }
 
     protected QueryDriver driver() {
@@ -190,7 +199,8 @@ public class StandardQueryController implements QueryController<QueryController,
     }
 
     private ContentResponse<QueryResourceInfo> createAndFetch(ContentResponse<QueryResourceInfo> queryResourceInfoResponse, CreateQueryRequestMetadata request) {
-        if (queryResourceInfoResponse.status() == INTERNAL_SERVER_ERROR || queryResourceInfoResponse.status() == BAD_REQUEST) {
+        if (queryResourceInfoResponse.status() == INTERNAL_SERVER_ERROR || queryResourceInfoResponse.status() == BAD_REQUEST
+                || queryResourceInfoResponse.status() == UNPROCESSABLE_ENTITY) {
             return Builder.<QueryResourceInfo>builder(CREATED, queryResourceInfoResponse.status())
                     .data(Optional.of(queryResourceInfoResponse.getData()))
                     .successPredicate(response -> false)

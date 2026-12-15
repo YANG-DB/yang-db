@@ -589,13 +589,24 @@ class FeatureChecks(unittest.TestCase):
                 if "knn" in self.broken:
                     ids = ids[::-1]
                 return {"data": [{"eType": "Paper", "eID": i} for i in ids]}
+            refused = "traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern"
+            # Q53: "budget-500" answers the refusal's text with a 500, as the engine did before the fix
+            refusal_status = 500 if "budget-500" in self.broken else 422
+            if path == "/query" and method == "POST" and "createCursorRequest" not in body:   # budgets, page route
+                return {"data": {"resourceId": body["id"]}}
+            if re.fullmatch(r"/query/[^/]+/cursor", path) and method == "POST":
+                return {"data": {"resourceId": "1"}}
+            if re.fullmatch(r"/query/[^/]+/cursor/1/page", path) and method == "POST":
+                if "budgets" in self.broken:
+                    return {"data": {"resourceId": "1"}}
+                self.refuse(url, refusal_status, refused)
             if path == "/query" and method == "POST":   # budgets
                 budget = body["createCursorRequest"].get("budget")
                 if "budgets" in self.broken or not budget:
                     return {"data": self.own[:10]}
                 if budget.get("onBreach") == "truncate":
                     return {"data": {"truncated": {"budget": "maxNodes", "limit": 3, "hop": "A"}, "rows": self.own[:3]}}
-                self.refuse(url, 422, "traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern")
+                self.refuse(url, refusal_status, refused)
             if "cursorType=subgraph" in path:
                 return self.subgraph()
             if path.startswith("/query/cypher/run"):
@@ -694,12 +705,17 @@ class FeatureChecks(unittest.TestCase):
 
     def test_budgets_pass_when_fail_is_refused_with_the_hop_and_truncate_is_flagged(self):
         v = self.run_check(self.sc.check_budgets)
-        self.assertEqual(3, len(v))
+        self.assertEqual(4, len(v))
         self.assertEqual({"pass"}, set(v.values()), v)
-        self.assertTrue(any("HTTP 422" in str(r[2]) for r in self.sc.rows))
+        self.assertEqual(2, sum("HTTP 422" in str(r[2]) for r in self.sc.rows))
 
     def test_budgets_fail_when_the_budget_is_ignored(self):
         v = self.run_check(self.sc.check_budgets, broken=("budgets",))
+        self.assertEqual(3, sum(x == "FAIL" for x in v.values()), v)
+
+    def test_budgets_fail_when_the_refusal_is_a_500_with_the_right_text(self):
+        # Q53: the text alone no longer passes; the status must be 422 on POST /query and on the page route
+        v = self.run_check(self.sc.check_budgets, broken=("budget-500",))
         self.assertEqual(2, sum(x == "FAIL" for x in v.values()), v)
 
     def test_subgraph_passes_and_its_edge_count_is_the_csv_count(self):

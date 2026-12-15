@@ -28,6 +28,7 @@ import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.results.CsvQueryResult;
 import com.yangdb.fuse.model.results.TextContent;
 import com.yangdb.fuse.model.transport.ContentResponse;
+import com.yangdb.fuse.services.controllers.StandardQueryController;
 import org.jooby.*;
 
 import java.io.File;
@@ -77,8 +78,9 @@ public class RegistrarsUtils {
     public static void with(Request req, Response res, ContentResponse<Object> response) throws Throwable {
         if (response.getData() instanceof FuseError) {
             //return error (log)
-            // Q39: a refused query is the caller's error (400), anything else is the server's (500)
-            res.status(response.getData() instanceof FuseError.Refusal ? Status.BAD_REQUEST : Status.SERVER_ERROR);
+            // Q39: a refused query is the caller's error (400), Q53: a refused traversal budget 422, anything else is the server's (500)
+            res.status(Status.valueOf(StandardQueryController.refusalStatus(response.getData(),
+                    com.yangdb.fuse.model.transport.Status.INTERNAL_SERVER_ERROR).getStatus()));
             res.type(MediaType.json);
             res.send(response);
             return;
