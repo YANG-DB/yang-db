@@ -507,6 +507,11 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       a knn query is one `MATCH`); ordering multi-hop results by the knn score (F34.4b) and hybrid text-plus-vector
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
       (F6) and streaming loads (F10); per-tenant or per-agent isolation (F14); cursors that survive a restart (F35.3b).
+- [ ] **Open issues to list in the notes** *(small, 2026-12-14)*: Q52 (`knn AND search.match` applies the text after the k
+      nearest, so fewer than k come back), Q53 (a refused traversal budget answers HTTP 500 on `POST /query/cypher`, the
+      docs say 422 on the page route; neither status measured on the page route) and Q54 (the Docker e2e fails now and
+      then on steps that pass on a re-run: HTTP 429 on scroll in the auth step, one dropped connection in the concurrency
+      check, a non-fatal 400 in the bench; cause not confirmed). Decide which of Q52 and Q53 to fix before the cut.
 - [ ] **Release prep** *(about 2 units, Sonnet)*: poms, notes, site, timeline, tag and `release/0.17.x`; not scheduled yet.
       Dependabot alert #101 (micrometer-core DoS, high) is fixed by pinning 1.15.12 (was 1.13.6); no patched 1.13.x or 1.14.x exists.
 - [ ] **Undecided**: F29 is built for 0.17.0 (2026-12-14, the `neighbourhood` cursor); F25 is in 0.17.0
@@ -1570,7 +1575,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         be sorted and compares numbers as strings: CI's e2e caught it; both fixed, tested) and `embedding` is now an ontology `knn_vector(384)` property; `knn` and one and two hops from it match
         OpenSearch's own answers and the CSVs. e2e: `openalex_check` (knn, a year filter, one and two hops) and
         `openalex_subgraph_check` (F27 subgraph equals the expected nodes and edges; F26 `maxNodes` refuses or truncates).
-        **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500
+        **Found:** `knn AND search.match` applies the text after the k nearest (Q52, open); a refused budget answers HTTP 500 (Q53, open)
         on `POST /query/cypher`, where the F26 docs say 422 for the page route (not checked there). Was open: the
         ontology has no vector property type, so `embedding` lives only in `mappings/paper-index.json` (TODO F16)
       - [ ] **Queries on it**: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same questions through F28 (MCP) are open (moved to 0.18.0, 2026-12-14). The **evidence** below: answer quality measured once; Bedrock comparison open

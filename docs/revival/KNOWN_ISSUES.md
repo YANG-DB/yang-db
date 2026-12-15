@@ -327,6 +327,35 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError.NotFound` ("query ... not found ... post the query again") that the cursor route answers with **404**.
   Tests: `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`.
 
+### Q53 — A refused traversal budget answers HTTP 500 on `POST /query/cypher`; the docs say 422 · **open**
+- **Found by** the S7 live check and the smoke rehearsal (2026-12-12 to 2026-12-14). With `onBreach: fail` a budget
+  refusal on `POST /query/cypher` came back as HTTP 500 with the budget text in the error. The F26 docs
+  (`traversal-budgets.md`) say 422 on the cursor page route and "the same text in the error" elsewhere, so the status on
+  the other routes was never specified.
+- **Why nobody noticed:** the rehearsal and the AWS smoke check read the refusal's text, not its status (the status is
+  printed, not required), so the check passes with a 500. The 422 on the cursor page route was not checked on a live engine.
+- **Not known:** whether the page route answers 422 as documented (not measured), and which code path turns the refusal
+  into a 500 on `POST /query/cypher` (not read). Compare Q39, where a refused Cypher was a 500 and became a 400.
+- **Plan:** map the budget refusal to a client error on every route (as Q39 and F29's refused cursor request do), pin the
+  status in a test per route, and make the rehearsal and the smoke check require it.
+
+### Q54 — Docker e2e fails now and then on steps that pass on a re-run · **open**
+- **Found by** CI on PRs #379 and #382 and on main (2026-12-13 to 2026-12-14). Three different failures, each gone on a
+  re-run of the failed job, none caused by the PR that showed it (#379 was docs only):
+  1. **HTTP 429 on `POST /_search/scroll`** in the step "API authentication on (F1a)" (`auth_e2e.py` →
+     `doc_queries.expectations` → `scan`). Seen on #379, on #382 and on main's own run for the #379 merge.
+  2. **`RemoteDisconnected`** in the smoke rehearsal's concurrency check (10 workers, 50 one-hop queries: 49 right, one
+     connection dropped). Seen once, on #382.
+  3. **HTTP 400** on `PUT <index>__cmp` in `docker/bench/bench.py --codec-compare`. Not fatal; printed in the log of the
+     same runs as 1.
+- **Cause: not confirmed** for any of the three. Hypothesis for 1, from the status alone: OpenSearch refusing a scroll
+  because too many scroll contexts are open, possibly left by earlier e2e steps; not checked (no `_nodes/stats` or
+  scroll-context count was read). For 2, a dropped connection under load on the CI runner or the engine, not read.
+  For 3, not looked at.
+- **Effect:** a red check that costs a re-run (about 8 minutes each) and teaches people to ignore red.
+- **Plan:** on the next occurrence, capture the OpenSearch scroll-context count and the engine log at the failing step;
+  then decide. Until then re-run the failed job and say so in the PR.
+
 ### Q52 — `knn(...) AND search.match(...)` applies the text condition after the k nearest are chosen · **open**
 - **Found by** the S7 live check on the OpenAlex sample (2026-12-12, image built from main; 200 papers, k-NN on `Paper.embedding`).
   `MATCH (p:Paper) WHERE knn(p.embedding, $v, 10) AND search.match(p.abstract, 'segmentation') RETURN p` returns 3 papers;
