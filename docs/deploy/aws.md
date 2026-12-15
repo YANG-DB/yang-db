@@ -442,7 +442,7 @@ engine's `application.conf`; a cursor request's `budget` can lower them, never r
 These recommendations are starting points derived from the domain sizes above (a hop reads its frontier's
 relationships in scroll pages of `opensearch.scroll_size`), not measured on a domain; check the domain's
 `SearchLatency` and `ThreadpoolSearchRejected` metrics and lower the caps if a single query moves them. A breach is
-answered with HTTP 422 on the page route and does no harm to the domain: the hop stops reading at the cap.
+answered with HTTP 422 (on the page route and on the routes that fetch a first page, `POST /fuse/query` and the `/run` routes) and does no harm to the domain: the hop stops reading at the cap.
 
 The `neighbourhood` cursor (F29, 0.17.0) adds one more cap: `fuse.neighbourhood.maxIds` (default 10,000, at most
 65,536), the distinct ids it puts in the `ids` filter of its one search. It uses the same `onBreach` and the same 422.

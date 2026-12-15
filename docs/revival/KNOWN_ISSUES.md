@@ -327,19 +327,79 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `FuseError.NotFound` ("query ... not found ... post the query again") that the cursor route answers with **404**.
   Tests: `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`.
 
-### Q52 — `knn(...) AND search.match(...)` applies the text condition after the k nearest are chosen · **open**
+### Q53 — A refused traversal budget answered HTTP 500 on `POST /query/cypher`; the docs said 422 · **fixed**
+- **Found by** the S7 live check and the smoke rehearsal (2026-12-12 to 2026-12-14). With `onBreach: fail` a budget
+  refusal on `POST /query/cypher` came back as HTTP 500 with the budget text in the error. The F26 docs
+  (`traversal-budgets.md`) said 422 on the cursor page route and "the same text in the error" elsewhere, so the status on
+  the other routes was never specified.
+- **Why nobody noticed:** the rehearsal and the AWS smoke check read the refusal's text, not its status (the status was
+  printed, not required), so the check passed with a 500. The 422 on the cursor page route was not checked on a live engine.
+- **Root cause** (read in the code, then pinned by tests before the fix): only the page controller caught
+  `BudgetExceededException` (422). The routes that fetch a first page themselves go through
+  `QueryDriverBase.fetchFirstPage`, where the exception escaped to `create`'s catch-all and became a plain `FuseError`
+  (not a `Refusal`), so: `POST /query`, `POST /query/cypher` (and the other `POST /query/{language}`) answered **500**;
+  `/query/cypher/run` and `/query/{language}/run` answered **500**; `POST /query/v1/run` answered **201** with the error
+  in its body (that route sends the controller's status, always 201); the page route answered **422** in the unit
+  test. On a live engine (CI's Docker e2e, once the check required the status) the page route answered **500** too:
+  `LoggingCursor`, which wraps every engine cursor, turned the exception into a `FuseErrorException("Cursor Error")`
+  without its cause, so no catch for `BudgetExceededException` ever saw it.
+- **Fixed** (2026-12-15): one rule, a refused budget is the caller's error, **422** on every route. A new
+  `FuseError.Unprocessable` (a `Refusal`) carries it: `fetchFirstPage` turns the exception into one (error code
+  `traversal budget`, the same text naming the budget, its limit and the hop); `LoggingCursor` lets the refusal go up
+  as it is, and the catches look for it in the causes (`BudgetExceededException.in`); `StandardQueryController.refusalStatus`
+  maps it to 422 (another `Refusal` stays 400, any other error keeps its status) for the create routes,
+  `createAndFetch`, the `/run` routes (`RegistrarsUtils.with`), `POST /query/v1/run` and the cursor route. The neighbourhood
+  cursor's `maxIds` breach (F29) is the same exception and gets the same 422. `truncate` is unchanged (200, `truncated`).
+  Other errors are unchanged, including `POST /query/v1/run` answering 201 for an error that is not a refusal (flagged,
+  not fixed here).
+- **Tests:** `BudgetRefusalRoutesTest` (over HTTP with the real routes, controllers and query driver; each route asserts
+  422 and the text `traversal budget exceeded: maxNodes=3 at hop 'A'`; before the fix it measured 500, 500, 500, 500, 201
+  and 422), `QueryDriverBaseBudgetRefusalTest`, `StandardQueryControllerRefusalStatusTest`,
+  `StandardCursorControllerStatusTest`, `StandardPageControllerBudgetTest` (a wrapped refusal), `LoggingCursorBudgetTest`.
+  The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
+  and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
+
+### Q54 — Docker e2e fails now and then on steps that pass on a re-run · **open**
+- **Found by** CI on PRs #379 and #382 and on main (2026-12-13 to 2026-12-14). Three different failures, each gone on a
+  re-run of the failed job, none caused by the PR that showed it (#379 was docs only):
+  1. **HTTP 429 on `POST /_search/scroll`** in the step "API authentication on (F1a)" (`auth_e2e.py` →
+     `doc_queries.expectations` → `scan`). Seen on #379, on #382 and on main's own run for the #379 merge.
+  2. **`RemoteDisconnected`** in the smoke rehearsal's concurrency check (10 workers, 50 one-hop queries: 49 right, one
+     connection dropped). Seen once, on #382.
+  3. **HTTP 400** on `PUT <index>__cmp` in `docker/bench/bench.py --codec-compare`. Not fatal; printed in the log of the
+     same runs as 1.
+- **Cause: not confirmed** for any of the three. Hypothesis for 1, from the status alone: OpenSearch refusing a scroll
+  because too many scroll contexts are open, possibly left by earlier e2e steps; not checked (no `_nodes/stats` or
+  scroll-context count was read). For 2, a dropped connection under load on the CI runner or the engine, not read.
+  For 3, not looked at.
+- **Effect:** a red check that costs a re-run (about 8 minutes each) and teaches people to ignore red.
+- **Plan:** on the next occurrence, capture the OpenSearch scroll-context count and the engine log at the failing step;
+  then decide. Until then re-run the failed job and say so in the PR.
+
+### Q52 — `knn(...) AND search.match(...)` applied the text condition after the k nearest were chosen · **fixed** (0.17.0)
 - **Found by** the S7 live check on the OpenAlex sample (2026-12-12, image built from main; 200 papers, k-NN on `Paper.embedding`).
-  `MATCH (p:Paper) WHERE knn(p.embedding, $v, 10) AND search.match(p.abstract, 'segmentation') RETURN p` returns 3 papers;
+  `MATCH (p:Paper) WHERE knn(p.embedding, $v, 10) AND search.match(p.abstract, 'segmentation') RETURN p` returned 3 papers;
   OpenSearch's own k-NN search with the same match as its `filter` returns 5 (5 of the 200 papers contain the word). With
-  a common word ('graph', 188 papers) the engine returns 9 where OpenSearch returns 10. No error is raised. The hop
-  version (`(u:Author)-[:authored]->(p)`) returns the same short set.
-- **What works:** a non-text condition (`AND p.year = 2020`) is folded into the knn filter and equals OpenSearch's answer
-  (10 ids). The F16 note says other `AND`-ed conditions are folded, so this is the text-condition case of that claim.
-  Hypothesis, from the answers only (the generated query was not read): the text condition runs on the top k instead of
-  inside the filter.
-- **Effect:** a hybrid keyword + vector start (a named S7 query) returns fewer than k papers, silently.
-- **Plan:** fold the text predicate into the knn query's `filter`, as the non-text ones are, and add the failing case to
-  `openalex_check` (it is left out of the e2e until fixed so the suite stays green).
+  a common word ('graph', 188 papers) the engine returned 9 where OpenSearch returns 10. No error was raised. The hop
+  version (`(u:Author)-[:authored]->(p)`) returned the same short set; it starts at the knn node too, so it runs the same
+  start search.
+- **Cause (confirmed from the generated query):** in the scoring start search the full-text conditions that give a score
+  (`match`, `match_phrase`, `query_string`, `fuzzy`) are `must` clauses, next to the knn query. `KnnQueryBuilder.fold`
+  folded the bool's `filter` and `must_not` into the knn `filter` only when `knn` was its single `must`, so with a text
+  condition nothing was folded (not even the type or a `year` beside it) and the query was
+  `{bool: {must: [{bool: {must: [{knn: {embedding: {vector, k}}}, {match: {abstract: ...}}]}}], filter: [type]}}`: the k
+  nearest of all documents, then the match. Non-scoring text (`STARTS WITH`, `LIKE`, `CONTAINS`, the negated forms) was
+  already in the filter context and folded.
+- **Fix:** `fold` takes a bool with exactly one knn `must` (after folding) and no `should`, and moves the other `must`
+  clauses into the knn `filter` with the `filter` and `must_not` ones: the query is now
+  `{knn: {embedding: {vector, k, filter: {bool: {filter: [{bool: {filter: [{match: ...}]}}, type]}}}}}`, the k nearest
+  among the matching documents. Every text operator the planner accepts on the knn node folds; none is refused. The score
+  is the knn similarity (the text condition is in the filter context and adds none). Two knn queries, or a `should`
+  (an `OR`), are left as they were.
+- **Tests:** `KnnQueryTest` (match, several match values, match_phrase, query_string and fuzzy, the non-scoring text
+  operators, match with a non-text condition, the fold rules); `KnnStartPlanValidatorTest` (knn and match on a node
+  reached by a hop: the plan starts there with both conditions); e2e `openalex_check` compares the engine with
+  OpenSearch's knn search with the match as `filter`, on the start and through a hop (CI).
 
 ### Q51 — A refused scroll clear failed a query whose rows had all been read · **fixed**
 - **Found by** AWS smoke run 8 (OpenSearch 3.9, 2026-12-11): the projection test at 10,000 and 100,000 rows got HTTP 500.

@@ -38,6 +38,7 @@ import java.util.Optional;
 import static com.yangdb.fuse.model.transport.Status.BAD_REQUEST;
 import static com.yangdb.fuse.model.transport.Status.CREATED;
 import static com.yangdb.fuse.model.transport.Status.INTERNAL_SERVER_ERROR;
+import static com.yangdb.fuse.model.transport.Status.UNPROCESSABLE_ENTITY;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -85,6 +86,29 @@ public class StandardQueryControllerRefusalStatusTest {
         CreateQueryRequest request = new CreateQueryRequest("q", "q", com.yangdb.fuse.model.query.Query.Builder.instance().withOnt("Dragons").build());
         when(driver.create(request)).thenReturn(failed(new FuseError.Refusal("Invalid Cypher query", "refused")));
         assertEquals(BAD_REQUEST, controller.create(request).status());
+    }
+
+    @Test
+    public void testRefusedBudgetIsUnprocessableOnCreateAndCreateAndFetch() {
+        CreateJsonQueryRequest request = new CreateJsonQueryRequest("q", "q", "cypher", "MATCH (p:Person) RETURN p", "Dragons", (CreateCursorRequest) null);
+        when(driver.create(request)).thenReturn(failed(new FuseError.Unprocessable("traversal budget", "traversal budget exceeded: maxNodes=3 at hop 'A'")));
+        assertEquals(UNPROCESSABLE_ENTITY, controller.create(request).status());
+        ContentResponse<QueryResourceInfo> fetched = controller.createAndFetch(request);
+        assertEquals(UNPROCESSABLE_ENTITY, fetched.status());
+        assertEquals("traversal budget exceeded: maxNodes=3 at hop 'A'", fetched.getData().getError().getErrorDescription());
+
+        CreateQueryRequest v1 = new CreateQueryRequest("q", "q", com.yangdb.fuse.model.query.Query.Builder.instance().withOnt("Dragons").build());
+        when(driver.create(v1)).thenReturn(failed(new FuseError.Unprocessable("traversal budget", "over budget")));
+        assertEquals(UNPROCESSABLE_ENTITY, controller.createAndFetch(v1).status());
+    }
+
+    @Test
+    public void testRefusalStatusIsUnprocessableForABudgetBadRequestForARefusalElseTheFallback() {
+        assertEquals(UNPROCESSABLE_ENTITY, StandardQueryController.refusalStatus(new FuseError.Unprocessable("b", "d"), INTERNAL_SERVER_ERROR));
+        assertEquals(BAD_REQUEST, StandardQueryController.refusalStatus(new FuseError.Refusal("b", "d"), INTERNAL_SERVER_ERROR));
+        assertEquals(INTERNAL_SERVER_ERROR, StandardQueryController.refusalStatus(new FuseError("b", "d"), INTERNAL_SERVER_ERROR));
+        assertEquals(CREATED, StandardQueryController.refusalStatus(new QueryResourceInfo(), CREATED));
+        assertEquals(CREATED, StandardQueryController.refusalStatus(null, CREATED));
     }
 
     @Test

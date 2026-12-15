@@ -76,14 +76,14 @@ public class StandardCursorController implements CursorController<CursorControll
     }
 
     /**
-     * Q47: an unknown query is 404, Q46: a query without its plan is 409 and F29: a refused cursor request is 400;
-     * any other failure stays 500
+     * Q47: an unknown query is 404, Q46: a query without its plan is 409, F29: a refused cursor request is 400 and Q53:
+     * a refused traversal budget is 422; any other failure stays 500
      */
     static Status failureStatus(Optional<CursorResourceInfo> created) {
         final FuseError error = created.isPresent() ? created.get().getError() : null;
         return error instanceof FuseError.NotFound ? NOT_FOUND :
                 error instanceof FuseError.Conflict ? CONFLICT :
-                error instanceof FuseError.Refusal ? BAD_REQUEST : INTERNAL_SERVER_ERROR;
+                StandardQueryController.refusalStatus(error, INTERNAL_SERVER_ERROR);
     }
 
     @Override

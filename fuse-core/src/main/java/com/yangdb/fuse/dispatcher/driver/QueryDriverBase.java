@@ -20,6 +20,7 @@ package com.yangdb.fuse.dispatcher.driver;
  * #L%
  */
 
+import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.profile.ProfileScope;
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.query.JsonQueryTransformerFactory;
@@ -529,6 +530,9 @@ public abstract class QueryDriverBase implements QueryDriver {
     }
 
     /** F2.1: why the count cursor is refused with shortestPath() in 0.15.0, and what to use instead */
+    /** Q53: the error code of a refused traversal budget */
+    public static final String BUDGET_EXCEEDED = "traversal budget";
+
     public static final String COUNT_WITH_SHORTEST_PATH = "the count cursor is not supported with shortestPath(): "
             + "it would count every path of the shortest length between the matching ends, not the one shortest path "
             + "the query returns. Use the paths or csv cursor instead: they return the single shortest path (one row, "
@@ -700,10 +704,20 @@ public abstract class QueryDriverBase implements QueryDriver {
                     cursorResourceInfo.get()));
         }
 
-        Optional<PageResourceInfo> pageResourceInfo = this.pageDriver.create(
-                queryResourceInfo.get().getResourceId(),
-                cursorResourceInfo.get().getResourceId(),
-                request.getCreateCursorRequest().getCreatePageRequest().getPageSize());
+        Optional<PageResourceInfo> pageResourceInfo;
+        try {
+            pageResourceInfo = this.pageDriver.create(
+                    queryResourceInfo.get().getResourceId(),
+                    cursorResourceInfo.get().getResourceId(),
+                    request.getCreateCursorRequest().getCreatePageRequest().getPageSize());
+        } catch (RuntimeException e) {
+            //Q53: the traversal budget ran out (onBreach: fail): the caller's refusal (422) naming the budget and the hop
+            BudgetExceededException refused = BudgetExceededException.in(e);
+            if (refused == null) {
+                throw e;
+            }
+            return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage())));
+        }
 
         if (!pageResourceInfo.isPresent()) {
             return Optional.of(

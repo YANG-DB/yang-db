@@ -388,10 +388,14 @@ def budget_check(fuse):
         if budget:
             cursor["budget"] = budget
         body = {"id": f"budget-{name}", "name": name, "ontology": "Dragons", "query": own, "createCursorRequest": cursor}
+        return send(f"{fuse}/query", body)[1]
+
+    def send(url, body):
+        """(status, text) whatever the status: a refusal is an answer to read"""
         try:
-            return json.dumps(http("POST", f"{fuse}/query", body))
+            return 200, json.dumps(http("POST", url, body))
         except urllib.error.HTTPError as e:
-            return e.read().decode(errors="replace")
+            return e.code, e.read().decode(errors="replace")
 
     def found(text, key):
         hits = []
@@ -412,9 +416,18 @@ def budget_check(fuse):
         full = post("full", None)
         rows = len(found(full, "rType"))
         checks.append(("no budget: every row, not truncated", rows > 3 and not found(full, "truncated"), f"{rows} rels"))
-        failed = post("fail", {"maxNodes": 3})
-        checks.append(("maxNodes=3, onBreach fail: refused naming budget and hop",
-                       "maxNodes=3 at hop" in failed, failed[:200]))
+        # Q53: the refusal is HTTP 422 on POST /query and on the cursor page route
+        cursor = {"cursorType": "paths", "budget": {"maxNodes": 3}, "createPageRequest": {"pageSize": 100000}}
+        status, failed = send(f"{fuse}/query", {"id": "budget-fail", "name": "fail", "ontology": "Dragons", "query": own,
+                                                "createCursorRequest": cursor})
+        checks.append(("maxNodes=3, onBreach fail: 422 on POST /query naming budget and hop",
+                       status == 422 and "maxNodes=3 at hop" in failed, f"HTTP {status}: {failed[:200]}"))
+        send(f"{fuse}/query", {"id": "budget-page", "name": "page", "ontology": "Dragons", "query": own})
+        _, created = send(f"{fuse}/query/budget-page/cursor", {"cursorType": "paths", "budget": {"maxNodes": 3}})
+        cid = ((json.loads(created) if created.startswith("{") else {}).get("data") or {}).get("resourceId") or "1"
+        status, page = send(f"{fuse}/query/budget-page/cursor/{cid}/page", {"pageSize": 100000})
+        checks.append(("maxNodes=3, onBreach fail: 422 on the cursor page route naming budget and hop",
+                       status == 422 and "maxNodes=3 at hop" in page, f"HTTP {status}: {page[:200]}"))
         cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
         flag = found(cut, "truncated")
         checks.append(("maxNodes=3, onBreach truncate: fewer rows, flagged truncated",
@@ -2170,11 +2183,24 @@ def openalex_check(fuse, os_url):
     in_year = http("POST", f"{os_url}/paper/_search", {"size": k, "_source": ["id"], "query": {"knn": {"embedding": {
         "vector": v, "k": k, "filter": {"term": {"year": year}}}}}})
     papers_in_year = sorted(h["_source"]["id"] for h in in_year["hits"]["hits"])
+    # KNOWN_ISSUES Q52: a text condition AND-ed with knn is part of knn's filter (the k nearest among the matches),
+    # not applied to the k nearest afterwards; the expected answer is OpenSearch's knn search with the match as filter
+    word = "segmentation"
+    matching = http("POST", f"{os_url}/paper/_search", {"size": k, "_source": ["id"], "query": {"knn": {"embedding": {
+        "vector": v, "k": k, "filter": {"match": {"abstract": word}}}}}})
+    papers_matching = sorted(h["_source"]["id"] for h in matching["hits"]["hits"])
+    authored_papers = {r[3] for r in rows("authored")}
     checks = [
         (f"the {k} papers nearest the most cited paper (the same as OpenSearch's knn search)",
          f"MATCH (p:Paper) {where}", lambda r: ids(r, "Paper"), papers),
         (f"the {k} nearest among the papers of {year} (a non-text condition is folded into knn's filter)",
          f"MATCH (p:Paper) WHERE knn(p.embedding, $v, {k}) AND p.year = {year} RETURN *", lambda r: ids(r, "Paper"), papers_in_year),
+        (f"the {k} nearest among the papers whose abstract matches '{word}' (a text condition is folded into knn's filter, Q52)",
+         f"MATCH (p:Paper) WHERE knn(p.embedding, $v, {k}) AND search.match(p.abstract, '{word}') RETURN *",
+         lambda r: ids(r, "Paper"), papers_matching),
+        ("the same through a hop: the papers reached from their authors are the same (Q52)",
+         f"MATCH (a:Author)-[:authored]->(p:Paper) WHERE knn(p.embedding, $v, {k}) AND search.match(p.abstract, '{word}') RETURN *",
+         lambda r: ids(r, "Paper"), sorted(p for p in papers_matching if p in authored_papers)),
         ("their authors (one hop, from the authored CSV)",
          f"MATCH (a:Author)-[:authored]->(p:Paper) {where}", lambda r: ids(r, "Author"), authors),
         ("their authors' institutions (two hops, from the affiliated_with CSV)",

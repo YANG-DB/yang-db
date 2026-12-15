@@ -22,9 +22,9 @@ are in [the OpenAlex GraphRAG tutorial](../tutorial/openalex-graphrag.md).
    the query. A list of hundreds of numbers inline works but makes the query large, hard to read in logs and different
    every time. `GET /query/cypher/run` takes no `parameters` yet (open item in the roadmap).
 5. **Keep `k` modest, and filter inside the search.** The start search returns exactly the `k` nearest overall.
-   Conditions on other fields that are not text (`p.year = 2019`) are folded into the k-NN filter and are correct. A
-   text condition next to `knn` is applied after the `k` are chosen and can return fewer than `k` (known issue Q52):
-   fetch more, or filter in the client.
+   Conditions on other fields (`p.year = 2019`) and text conditions (`search.match(p.abstract, 'graph')`,
+   `STARTS WITH`) are folded into the k-NN filter: you get the `k` nearest among the matching nodes (Q52, fixed in
+   0.17.0). The score stays the vector similarity; the text match adds none.
 6. **One `knn` per query, at the start of one `MATCH`.** The planner starts at the knn node; a second `knn`, `knn`
    under `OR` or `NOT`, and `knn` on a relationship are refused, and so is a second `MATCH` clause (Q35).
 7. **Bound the expansion.** The vector decides where to start, not how far to go. Send a [budget](../tutorial/sample/dragons/traversal-budgets.md)

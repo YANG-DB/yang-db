@@ -1,0 +1,259 @@
+package com.yangdb.fuse.services.appRegistrars;
+
+/*-
+ * #%L
+ * fuse-service
+ * %%
+ * Copyright (C) 2016 - 2026 The YangDb Graph Database Project
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import com.codahale.metrics.MetricRegistry;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.typesafe.config.ConfigFactory;
+import com.typesafe.config.ConfigValueFactory;
+import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
+import com.yangdb.fuse.dispatcher.cursor.CreateCursorRequestDeserializer;
+import com.yangdb.fuse.dispatcher.driver.CursorDriver;
+import com.yangdb.fuse.dispatcher.driver.PageDriver;
+import com.yangdb.fuse.dispatcher.driver.QueryDriverBase;
+import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore;
+import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.budget.BudgetBreach;
+import com.yangdb.fuse.model.budget.BudgetExceededException;
+import com.yangdb.fuse.model.budget.TraversalBudget;
+import com.yangdb.fuse.model.execution.plan.PlanWithCost;
+import com.yangdb.fuse.model.execution.plan.composite.Plan;
+import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
+import com.yangdb.fuse.model.query.Query;
+import com.yangdb.fuse.model.query.QueryMetadata;
+import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
+import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
+import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
+import com.yangdb.fuse.model.transport.CreateQueryRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+import com.yangdb.fuse.model.validation.ValidationResult;
+import com.yangdb.fuse.services.controllers.PageController;
+import com.yangdb.fuse.services.controllers.QueryController;
+import com.yangdb.fuse.services.controllers.StandardPageController;
+import com.yangdb.fuse.services.controllers.StandardQueryController;
+import com.yangdb.fuse.services.modules.LoggingJacksonModule;
+import com.yangdb.fuse.services.suppliers.RequestExternalMetadataSupplier;
+import com.yangdb.fuse.services.suppliers.RequestIdSupplier;
+import org.jooby.Jooby;
+import org.junit.AfterClass;
+import org.junit.Assert;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.reflect.Proxy;
+import java.net.HttpURLConnection;
+import java.net.ServerSocket;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Optional;
+
+/**
+ * KNOWN_ISSUES Q53: a traversal budget that runs out with {@code onBreach: fail} (F26) is refused with 422 on every
+ * route that reads a page, and the error names the budget, its limit and the hop. The routes run over HTTP as the
+ * service registers them, with the real query and page controllers and the real query driver; only the plan and the
+ * page are stand-ins (the page runs out of budget, as {@code StandardPageDriver} does on OpenSearch).
+ */
+public class BudgetRefusalRoutesTest {
+    private static final AppUrlSupplier URLS = new DefaultAppUrlSupplier("/fuse");
+    private static final int UNPROCESSABLE = 422;
+    private static final String NAMED = "maxNodes=3 at hop 'A'";
+    private static final String CURSOR = "\"createCursorRequest\":{\"cursorType\":\"paths\",\"budget\":{\"maxNodes\":3},"
+            + "\"createPageRequest\":{\"pageSize\":100}}";
+    private static final String V1_QUERY = "{\"ont\":\"Dragons\",\"name\":\"q\",\"elements\":[]}";
+    private static Jooby app;
+    private static int port;
+
+    private static QueryDriverBase driver(PageDriver pages) {
+        CursorDriver cursors = (CursorDriver) Proxy.newProxyInstance(BudgetRefusalRoutesTest.class.getClassLoader(),
+                new Class[]{CursorDriver.class}, (proxy, method, args) -> "create".equals(method.getName())
+                        ? Optional.of(new CursorResourceInfo("/fuse/query/" + args[0] + "/cursor/1", "1",
+                        (CreateCursorRequest) args[1], "/fuse/query/" + args[0] + "/cursor/1/page")) : null);
+        return new QueryDriverBase(cursors, pages, null, null, query -> ValidationResult.OK, new InMemoryResourceStore(), URLS) {
+            @Override
+            protected Optional<QueryResourceInfo> create(CreateJsonQueryRequest request, QueryMetadata metadata) {
+                return Optional.of(new QueryResourceInfo(null, "/fuse/query/" + metadata.getId(), metadata.getId(),
+                        "/fuse/query/" + metadata.getId() + "/cursor"));
+            }
+
+            @Override
+            protected AsgQuery transform(Query query) {
+                return AsgQuery.Builder.start(query.getName(), query.getOnt()).build();
+            }
+
+            @Override
+            protected QueryResource createResource(CreateQueryRequest request, Query query, AsgQuery asgQuery, QueryMetadata metadata) {
+                return new QueryResource(request, query, asgQuery, metadata, null);
+            }
+
+            @Override
+            protected PlanWithCost<Plan, PlanDetailedCost> planWithCost(QueryMetadata metadata, AsgQuery query) {
+                return null;
+            }
+
+            @Override
+            protected AsgQuery rewrite(AsgQuery asgQuery) {
+                return asgQuery;
+            }
+        };
+    }
+
+    @BeforeClass
+    public static void start() throws Exception {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        PageDriver pages = (PageDriver) Proxy.newProxyInstance(BudgetRefusalRoutesTest.class.getClassLoader(),
+                new Class[]{PageDriver.class}, (proxy, method, args) -> {
+                    if ("create".equals(method.getName())) {
+                        throw new BudgetExceededException(new BudgetBreach(TraversalBudget.MAX_NODES, 3, "A"));
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+        PageController pageController = new StandardPageController(pages);
+        QueryController queryController = new StandardQueryController(driver(pages), null, pageController);
+        app = new Jooby();
+        app.port(port);
+        app.use(ConfigFactory.empty()
+                .withValue("application.profile", ConfigValueFactory.fromAnyRef("test"))
+                .withValue("modules.test", ConfigValueFactory.fromIterable(
+                        Collections.singletonList(LoggingJacksonModule.class.getName()))));
+        new LoggingJacksonRendererRegistrar(new MetricRegistry()).register(app, URLS);
+        app.use((env, conf, binder) -> {
+            binder.bind(QueryController.class).toInstance(queryController);
+            binder.bind(PageController.class).toInstance(pageController);
+            binder.bind(RequestIdSupplier.class).toInstance(() -> "test");
+            binder.bind(RequestExternalMetadataSupplier.class).toInstance(() -> null);
+        });
+        // the service's order: the fixed routes, then the generic language routes
+        new QueryControllerRegistrar().register(app, URLS);
+        new PageControllerRegistrar().register(app, URLS);
+        new QueryLanguageRoutesRegistrar().register(app, URLS);
+        app.start("server.join=false");
+        // as the service's ServiceModule does: a createCursorRequest is read by its cursorType
+        SimpleModule cursors = new SimpleModule();
+        cursors.addDeserializer(CreateCursorRequest.class, new CreateCursorRequestDeserializer(Collections.singletonList(
+                new CompositeCursorFactory.Binding(CreatePathsCursorRequest.CursorType, CreatePathsCursorRequest.class, null))));
+        app.require(ObjectMapper.class).registerModule(cursors);
+        awaitServer();
+    }
+
+    @AfterClass
+    public static void stop() {
+        if (app != null) {
+            app.stop();
+        }
+    }
+
+    @Test
+    public void testCypherPostOverBudgetIsUnprocessable() throws Exception {
+        assertRefused(call("POST", "/fuse/query/cypher",
+                "{\"id\":\"c1\",\"name\":\"c1\",\"query\":\"MATCH (a:Person)-[r]->(b) RETURN *\",\"ontology\":\"Dragons\"," + CURSOR + "}"));
+    }
+
+    @Test
+    public void testV1PostOverBudgetIsUnprocessable() throws Exception {
+        assertRefused(call("POST", "/fuse/query",
+                "{\"id\":\"v1\",\"name\":\"v1\",\"ontology\":\"Dragons\",\"query\":" + V1_QUERY + "," + CURSOR + "}"));
+    }
+
+    @Test
+    public void testCypherRunOverBudgetIsUnprocessable() throws Exception {
+        assertRefused(call("GET", "/fuse/query/cypher/run?ontology=Dragons&query=MATCH%20(a)%20RETURN%20a", null));
+        assertRefused(call("POST", "/fuse/query/cypher/run?ontology=Dragons&query=MATCH%20(a)%20RETURN%20a", null));
+    }
+
+    @Test
+    public void testGenericLanguageRunOverBudgetIsUnprocessable() throws Exception {
+        assertRefused(call("GET", "/fuse/query/graphql/run?ontology=Dragons&query=q", null));
+    }
+
+    @Test
+    public void testV1RunOverBudgetIsUnprocessable() throws Exception {
+        assertRefused(call("POST", "/fuse/query/v1/run", V1_QUERY));
+    }
+
+    @Test
+    public void testPageRouteOverBudgetIsUnprocessable() throws Exception {
+        assertRefused(call("POST", "/fuse/query/q1/cursor/1/page", "{\"pageSize\":100}"));
+        assertRefused(call("POST", "/fuse/query/q1/cursor/1/page", "{\"pageSize\":100,\"fetch\":true}"));
+    }
+
+    private static void assertRefused(Reply reply) {
+        Assert.assertEquals(reply.body, UNPROCESSABLE, reply.status);
+        Assert.assertTrue(reply.body, reply.body.contains("traversal budget exceeded: " + NAMED));
+    }
+
+    private static void awaitServer() throws Exception {
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (true) {
+            try {
+                call("GET", "/fuse/query/none/elastic/view", null);
+                return;
+            } catch (IOException notReadyYet) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw new IllegalStateException("test server did not start on port " + port, notReadyYet);
+                }
+            }
+            Thread.sleep(100);
+        }
+    }
+
+    private static Reply call(String method, String path, String body) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL("http://localhost:" + port + path).openConnection();
+        connection.setRequestMethod(method);
+        connection.setInstanceFollowRedirects(false);
+        connection.setRequestProperty("Accept", "application/json");
+        if (body != null || method.equals("POST")) {
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", body != null && body.startsWith("{") ? "application/json" : "text/plain");
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write((body == null ? "" : body).getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        Reply reply = new Reply();
+        reply.status = connection.getResponseCode();
+        InputStream in = reply.status < 400 ? connection.getInputStream() : connection.getErrorStream();
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        if (in != null) {
+            try (InputStream stream = in) {
+                stream.transferTo(buffer);
+            }
+        }
+        reply.body = new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+        connection.disconnect();
+        return reply;
+    }
+
+    private static class Reply {
+        int status;
+        String body;
+    }
+}
