@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-15T05:11:29Z",
+ "generated_at": "2026-12-15T16:12:01Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -17,7 +17,7 @@
     "done": 2,
     "total": 3,
     "pending": [
-     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same question\u2026"
+     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start (knn AND a text match) is fixed \u2026"
     ],
     "in_next_release": true,
     "model": "opus",
@@ -264,10 +264,6 @@
      "title": "Docker e2e fails now and then on steps that pass on a re-run"
     },
     {
-     "id": "Q52",
-     "title": "knn(...) AND search.match(...) applies the text condition after the k nearest are chosen"
-    },
-    {
      "id": "Q45",
      "title": "The opt-in JMX in start-fuse-service.sh has no authentication"
     },
@@ -376,7 +372,7 @@
     "done": 2,
     "total": 3,
     "pending": [
-     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start waits for Q52; the same question\u2026"
+     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start (knn AND a text match) is fixed \u2026"
     ],
     "model": "opus",
     "model_why": "default",
@@ -3364,7 +3360,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 5075.5,
+    "age_min": 5736.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -3384,7 +3380,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 5080.1,
+    "age_min": 5740.6,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -3404,7 +3400,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 5080.4,
+    "age_min": 5741.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -3424,7 +3420,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 5106.2,
+    "age_min": 5766.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -3444,7 +3440,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 10481.4,
+    "age_min": 11142.0,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -3464,7 +3460,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 10680.8,
+    "age_min": 11341.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -3484,7 +3480,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 10682.2,
+    "age_min": 11342.8,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -3504,7 +3500,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 10741.2,
+    "age_min": 11401.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -3524,7 +3520,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 10746.5,
+    "age_min": 11407.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -3544,7 +3540,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10747.0,
+    "age_min": 11407.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -3564,7 +3560,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 10820.3,
+    "age_min": 11480.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -3584,7 +3580,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 10843.0,
+    "age_min": 11503.6,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -3604,7 +3600,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11666.9,
+    "age_min": 12327.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -3624,7 +3620,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 11678.2,
+    "age_min": 12338.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -3644,7 +3640,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 11973.5,
+    "age_min": 12634.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -3664,7 +3660,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 11988.9,
+    "age_min": 12649.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -3684,23 +3680,49 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 11995.2,
+    "age_min": 12655.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a241b41e478b12a9f",
+    "kind": "worktree",
+    "task": "Fix Q52 knn plus text filter",
+    "model": "claude-opus-5-5",
+    "cost": 1.45,
+    "active_min": 6,
+    "first": "2026-12-15T16:05:50Z",
+    "last": "2026-12-15T16:12:01Z",
+    "last_write_min": 0.0,
+    "branch": "fix/q52-knn-text-filter",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac9d7c2feae796421",
+    "kind": "worktree",
+    "task": "Fix Q53 budget refusal status",
+    "model": "claude-opus-5-5",
+    "cost": 2.67,
+    "active_min": 6,
+    "first": "2026-12-15T16:05:50Z",
+    "last": "2026-12-15T16:12:00Z",
+    "last_write_min": 0.0,
+    "branch": "fix/q52-knn-text-filter",
+    "writing": true
+   },
+   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 33.97,
-    "active_min": 1056,
+    "cost": 35.33,
+    "active_min": 1073,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-15T05:11:29Z",
-    "last_write_min": 0.0,
-    "branch": "docs/known-issues-flakes",
+    "last": "2026-12-15T16:11:33Z",
+    "last_write_min": 0.5,
+    "branch": "release-prep-0.17.0",
     "writing": true
    },
    {
@@ -3712,7 +3734,7 @@
     "active_min": 18,
     "first": "2026-12-15T01:56:31Z",
     "last": "2026-12-15T04:28:14Z",
-    "last_write_min": 43.3,
+    "last_write_min": 703.8,
     "branch": "docs/zero-to-hero-tutorial",
     "writing": false
    },
@@ -3725,7 +3747,7 @@
     "active_min": 42,
     "first": "2026-12-14T18:48:46Z",
     "last": "2026-12-14T19:54:54Z",
-    "last_write_min": 556.6,
+    "last_write_min": 1217.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3738,7 +3760,7 @@
     "active_min": 12,
     "first": "2026-12-14T18:48:46Z",
     "last": "2026-12-14T19:12:54Z",
-    "last_write_min": 598.6,
+    "last_write_min": 1259.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3751,7 +3773,7 @@
     "active_min": 23,
     "first": "2026-12-14T18:48:46Z",
     "last": "2026-12-14T19:12:04Z",
-    "last_write_min": 599.4,
+    "last_write_min": 1260.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3764,7 +3786,7 @@
     "active_min": 77,
     "first": "2026-12-10T18:23:58Z",
     "last": "2026-12-14T19:06:20Z",
-    "last_write_min": 605.1,
+    "last_write_min": 1265.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -3777,7 +3799,7 @@
     "active_min": 37,
     "first": "2026-12-14T18:14:16Z",
     "last": "2026-12-14T18:51:29Z",
-    "last_write_min": 620.0,
+    "last_write_min": 1280.5,
     "branch": "fix/micrometer-dependabot-101",
     "writing": false
    },
@@ -3790,7 +3812,7 @@
     "active_min": 26,
     "first": "2026-12-14T18:14:16Z",
     "last": "2026-12-14T18:40:23Z",
-    "last_write_min": 631.1,
+    "last_write_min": 1291.6,
     "branch": "s7/graphrag-evidence",
     "writing": false
    }
@@ -3801,7 +3823,7 @@
   "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-15T05:11:29Z",
+ "snapshot_at": "2026-12-15T16:12:01Z",
  "merged_prs": [
   1,
   89,
@@ -4020,6 +4042,7 @@
   381,
   382,
   383,
-  384
+  384,
+  385
  ]
 }

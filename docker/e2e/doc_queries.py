@@ -2170,11 +2170,24 @@ def openalex_check(fuse, os_url):
     in_year = http("POST", f"{os_url}/paper/_search", {"size": k, "_source": ["id"], "query": {"knn": {"embedding": {
         "vector": v, "k": k, "filter": {"term": {"year": year}}}}}})
     papers_in_year = sorted(h["_source"]["id"] for h in in_year["hits"]["hits"])
+    # KNOWN_ISSUES Q52: a text condition AND-ed with knn is part of knn's filter (the k nearest among the matches),
+    # not applied to the k nearest afterwards; the expected answer is OpenSearch's knn search with the match as filter
+    word = "segmentation"
+    matching = http("POST", f"{os_url}/paper/_search", {"size": k, "_source": ["id"], "query": {"knn": {"embedding": {
+        "vector": v, "k": k, "filter": {"match": {"abstract": word}}}}}})
+    papers_matching = sorted(h["_source"]["id"] for h in matching["hits"]["hits"])
+    authored_papers = {r[3] for r in rows("authored")}
     checks = [
         (f"the {k} papers nearest the most cited paper (the same as OpenSearch's knn search)",
          f"MATCH (p:Paper) {where}", lambda r: ids(r, "Paper"), papers),
         (f"the {k} nearest among the papers of {year} (a non-text condition is folded into knn's filter)",
          f"MATCH (p:Paper) WHERE knn(p.embedding, $v, {k}) AND p.year = {year} RETURN *", lambda r: ids(r, "Paper"), papers_in_year),
+        (f"the {k} nearest among the papers whose abstract matches '{word}' (a text condition is folded into knn's filter, Q52)",
+         f"MATCH (p:Paper) WHERE knn(p.embedding, $v, {k}) AND search.match(p.abstract, '{word}') RETURN *",
+         lambda r: ids(r, "Paper"), papers_matching),
+        ("the same through a hop: the papers reached from their authors are the same (Q52)",
+         f"MATCH (a:Author)-[:authored]->(p:Paper) WHERE knn(p.embedding, $v, {k}) AND search.match(p.abstract, '{word}') RETURN *",
+         lambda r: ids(r, "Paper"), sorted(p for p in papers_matching if p in authored_papers)),
         ("their authors (one hop, from the authored CSV)",
          f"MATCH (a:Author)-[:authored]->(p:Paper) {where}", lambda r: ids(r, "Author"), authors),
         ("their authors' institutions (two hops, from the affiliated_with CSV)",
