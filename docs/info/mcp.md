@@ -32,8 +32,8 @@ security boundary: give the server's API key the `read` role so the service enfo
 `resultFormat: projection` saves every row of the query (see
 [saved results](api.md#saved-results-projection)); the answer's `data.resourceId` is the query id to pass to
 `read_projection` and `aggregate_projection`. That is the way to look at a large result without pulling it all into
-the agent's context. A `subgraph` result format (the distinct nodes and edges a query matched, a compact context for
-an LLM) follows with F27.
+the agent's context. The `subgraph` cursor (the distinct nodes and edges a query matched, a compact context for
+an LLM; F27) exists in the REST API, but the MCP tools cannot request it yet: they save and read `projection` results only.
 
 ## Build it
 

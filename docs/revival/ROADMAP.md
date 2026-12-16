@@ -406,6 +406,16 @@ Follow-ups (open):
       starting point)
 
 ## Phase 8 — Ongoing hygiene
+- [ ] Q54, the Docker e2e failing now and then (2026-12-15): the bench's `PUT <index>__cmp` 400 was on every run (the copy
+      dropped `index.knn`, so `knn_papers` was refused), fixed; scroll leaks fixed in the e2e scans (never cleared) and in
+      the engine (a failed scroll page left its scroll open; a cursor delete cleared nothing, the scroll registry was never
+      shared). The 429 on the F1a scroll and the one dropped connection are not explained: the scan now prints
+      OpenSearch's error and retries a 429, and CI prints OpenSearch's scroll contexts, heap, breakers and rejections
+      and the engine log around those steps (`docker/e2e/os_diagnostics.py`). First diagnostics run: parent breaker tripped 4 times on the 512 MB heap (leading cause of the 429; scroll contexts 0), so the e2e OpenSearch got a 1 GB heap; that still tripped 256 times (scale 10 load peaks at 762-782 MB), so now 2 GB, with `OS_DIAG` after the load step. Also fixed: the releases matrix (21 older rows lacked the 0.17.0 cell), the MCP doc line on the `subgraph` cursor, `style_guard.py --base origin/main`. Next: confirm `parent:0` over several runs
+- [x] Q55, error statuses for 0.17.1 (2026-12-15): `POST /query/v1/run` answered 201 for an error that was not a
+      refusal, now 500 (400/422 for refusals); `GET .../nextPageData` answered 200 for every error, now 404 (unknown
+      query), 409 (interrupted cursor), 422 (a later page over its traversal budget, as the first page, Q53), 400, 500.
+      Client-visible; the body is unchanged (KNOWN_ISSUES Q55)
 - [x] `VectorMappingTest` failed when run after `TestSuiteIndexProviderSuite` in one JVM (2026-12-13; local, alphabetical
       order: `expected:<zstd_no_dict> but was:<null>`; CI's order hid it). Cause: the suite configures an empty codec for the
       embedded node (`IndexSettings.configure`, a static global) and never reset it. Fixed in both places: the suite resets in

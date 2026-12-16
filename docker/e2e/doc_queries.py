@@ -16,6 +16,7 @@ from collections import Counter, defaultdict
 
 import load_tutorial
 from load_tutorial import http
+from os_scroll import scroll_hits
 
 # The queries come from the Dragons playground spec (served at /dragons/swagger), so every example offered there is
 # verified here. Each example carries its doc page (x-doc) and the issues it once depended on (x-known).
@@ -37,12 +38,8 @@ GRAPHQL_QUERIES = spec_queries(path="/query/graphQL/run", param="graphQL")
 
 
 def scan(os_url, index):
-    """All _source docs of an index (pattern) via scroll."""
-    out, r = [], http("POST", f"{os_url}/{index}/_search?scroll=2m&size=5000", {"query": {"match_all": {}}})
-    while r["hits"]["hits"]:
-        out += [h["_source"] for h in r["hits"]["hits"]]
-        r = http("POST", f"{os_url}/_search/scroll", {"scroll": "2m", "scroll_id": r["_scroll_id"]})
-    return out
+    """All _source docs of an index (pattern) via scroll; the scroll is cleared (Q54)."""
+    return [h["_source"] for h in scroll_hits(http, os_url, index)]
 
 
 def expectations(os_url):
@@ -428,6 +425,16 @@ def budget_check(fuse):
         status, page = send(f"{fuse}/query/budget-page/cursor/{cid}/page", {"pageSize": 100000})
         checks.append(("maxNodes=3, onBreach fail: 422 on the cursor page route naming budget and hop",
                        status == 422 and "maxNodes=3 at hop" in page, f"HTTP {status}: {page[:200]}"))
+        # Q55: also on a later page, GET .../nextPageData (it answered 200 with the error in its body)
+        send(f"{fuse}/query", {"id": "budget-next", "name": "next", "ontology": "Dragons", "query": own})
+        _, created = send(f"{fuse}/query/budget-next/cursor", {"cursorType": "paths", "budget": {"maxNodes": 3}})
+        cid = ((json.loads(created) if created.startswith("{") else {}).get("data") or {}).get("resourceId") or "1"
+        try:
+            status, page = 200, json.dumps(http("GET", f"{fuse}/query/budget-next/cursor/{cid}/nextPageData?pageSize=100000"))
+        except urllib.error.HTTPError as e:
+            status, page = e.code, e.read().decode(errors="replace")
+        checks.append(("maxNodes=3, onBreach fail: 422 on nextPageData naming budget and hop",
+                       status == 422 and "maxNodes=3 at hop" in page, f"HTTP {status}: {page[:200]}"))
         cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
         flag = found(cut, "truncated")
         checks.append(("maxNodes=3, onBreach truncate: fewer rows, flagged truncated",
@@ -448,12 +455,8 @@ def neighbourhood_check(fuse, os_url):
     failing checks."""
     print("\nSearch and aggregate inside a neighbourhood (F29)")
 
-    def by_id(index):  # {_id: _source} of every document
-        out, r = {}, http("POST", f"{os_url}/{index}/_search?scroll=2m&size=5000", {"query": {"match_all": {}}})
-        while r["hits"]["hits"]:
-            out.update({h["_id"]: h["_source"] for h in r["hits"]["hits"]})
-            r = http("POST", f"{os_url}/_search/scroll", {"scroll": "2m", "scroll_id": r["_scroll_id"]})
-        return out
+    def by_id(index):  # {_id: _source} of every document; the scroll is cleared (Q54)
+        return {h["_id"]: h["_source"] for h in scroll_hits(http, os_url, index)}
 
     calls = [0]
 

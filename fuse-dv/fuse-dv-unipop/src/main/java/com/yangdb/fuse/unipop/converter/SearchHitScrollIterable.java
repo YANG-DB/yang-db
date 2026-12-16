@@ -127,7 +127,8 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
      *   <li>OpenSearch's exact hit count also tells when a full page is the whole result;</li>
      *   <li>only after a full page, while more hits may exist, the same search runs again as a scroll, with the hits
      *   already returned excluded by index and id, so their documents aren't loaded again;</li>
-     *   <li>an opened scroll is cleared as soon as it's exhausted or the limit is reached.</li>
+     *   <li>an opened scroll is cleared as soon as it's exhausted, the limit is reached or one of its pages fails;
+     *   one left before any of these (its reader stopped) is cleared when its cursor or query is deleted (Q54).</li>
      * </ol>
      * Before this, every search opened a scroll, needed one more (empty) scroll request to see the end, and then a
      * clear; a search stopped by its limit left its scroll open until it timed out.
@@ -199,17 +200,26 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
                         .execute()
                         .actionGet();
             } else {
-                response = this.iterable.getClient().prepareSearchScroll(this.scrollId)
-                        .setScroll(new TimeValue(this.iterable.getScrollTime()))
-                        .execute()
-                        .actionGet();
+                try {
+                    response = this.iterable.getClient().prepareSearchScroll(this.scrollId)
+                            .setScroll(new TimeValue(this.iterable.getScrollTime()))
+                            .execute()
+                            .actionGet();
+                } catch (RuntimeException e) {
+                    // Q54: a failed page (a 429, a timeout) ends this search; its scroll is cleared now, not left
+                    // open on the cluster until its keep-alive ends
+                    finish();
+                    throw e;
+                }
             }
             if (response.getScrollId() != null && !response.getScrollId().equals(this.scrollId)) {
                 if (this.scrollId != null) {
                     this.iterable.scrollProvision.clearScroll(this.scrollId);
                 }
                 this.scrollId = response.getScrollId();
-                this.iterable.scrollProvision.addScroll(this.scrollId, this.iterable.getScrollTime());
+                String opened = this.scrollId;
+                // Q54: if this search is left before its end, deleting its cursor clears the scroll
+                this.iterable.scrollProvision.addScroll(opened, this.iterable.getScrollTime(), () -> clear(opened));
             }
 
             SearchHit[] hits = response.getHits().getHits();
@@ -321,17 +331,21 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
                 String id = this.scrollId;
                 this.scrollId = null;
                 this.iterable.scrollProvision.clearScroll(id);
-                try {
-                    this.iterable.getClient().prepareClearScroll()
-                            .addScrollId(id)
-                            .execute()
-                            .actionGet();
-                } catch (RuntimeException e) {
-                    // every row has been read: a refused or failed clear (a role without
-                    // indices:data/read/scroll/clear gets a 403) must not turn the answer into an error;
-                    // the cluster drops the scroll when its keep-alive ends
-                    LOGGER.warn("scroll {} not cleared: {}", id, e.toString());
-                }
+                clear(id);
+            }
+        }
+
+        private void clear(String id) {
+            try {
+                this.iterable.getClient().prepareClearScroll()
+                        .addScrollId(id)
+                        .execute()
+                        .actionGet();
+            } catch (RuntimeException e) {
+                // every row has been read: a refused or failed clear (a role without
+                // indices:data/read/scroll/clear gets a 403) must not turn the answer into an error;
+                // the cluster drops the scroll when its keep-alive ends
+                LOGGER.warn("scroll {} not cleared: {}", id, e.toString());
             }
         }
         //endregion

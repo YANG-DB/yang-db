@@ -127,6 +127,8 @@ public class InMemoryResourceStore implements ResourceStore {
         this.lastUsed.remove(queryId);
         // a consistent cursor's Point in Time (ROADMAP 7.8) goes with its query, on delete and on expiry
         com.yangdb.fuse.dispatcher.provision.PointInTimes.releaseQuery(queryId);
+        // and so do the scrolls its cursors' searches left open (Q54)
+        com.yangdb.fuse.dispatcher.provision.OpenScrolls.releaseQuery(queryId);
         return this.queryResources.remove(queryId)!=null;
     }
     @Override
