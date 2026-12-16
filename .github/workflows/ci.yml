@@ -229,8 +229,8 @@ jobs:
       - name: Start OpenSearch and YANG-DB
         working-directory: docker
         env:
-          # Q54: the parent circuit breaker tripped 4 times on the 512 MB default (answers 429); the runner has room
-          OS_JAVA_OPTS: -Xms1g -Xmx1g
+          # Q54: the parent circuit breaker tripped 4 times on 512 MB and 256 times on 1 GB (answers 429); the runner has room
+          OS_JAVA_OPTS: -Xms2g -Xmx2g
         run: |
           sudo sysctl -w vm.max_map_count=262144
           docker compose -f docker-compose-os.yml up -d opensearch fuse
@@ -315,6 +315,11 @@ jobs:
           python3 docker/bench/load_profile.py --label off --copies 10 --out load-off.json | tee load-off.log
           { echo "### Load at scale 10 (F10a, 7.16)"; echo '```'; grep -h '^LOAD_PROFILE' load-on.log load-off.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           grep -h '^LOAD_PROFILE' load-on.log load-off.log
+
+      - name: OpenSearch and engine state (Q54, after the scale 10 load)
+        if: always()
+        continue-on-error: true
+        run: python3 docker/e2e/os_diagnostics.py --label "after scale 10 load" --log-lines 10
 
       # 7.15, report only: the store size of every index as created (zstd_no_dict) against a copy with the `default`
       # codec, both force merged to one segment, on the scale 10 data the step above left in place.
