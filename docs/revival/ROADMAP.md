@@ -493,9 +493,9 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.18.0** | Showcase datasets | F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools, a note that returned data is untrusted text, streamable HTTP, a tool next to the server that embeds text for a `knn` query, the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test |
+| **0.18.0** | Showcase datasets, and a Python client | F12 (Python client, first: generated from the OpenAPI 3.1 spec plus a small hand-written layer for cursors and paging, used by our own e2e scripts as its first test; added 2026-12-16; about $15-30, Sonnet, an estimate not a measurement), F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools, a note that returned data is untrusted text, streamable HTTP, a tool next to the server that embeds text for a `knn` query, the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test |
 | **0.19.0** | Business entities and semantic layer | F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
-| **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), F12 (Python SDK), the write path F6–F9 |
+| **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
 
 ### 0.17.0 gaps (reviewed 2026-12-14; 0.17.0 was released 2026-12-15 with the items below still open as noted)
 What the plan above does not cover, from a review of main after #373. Checked against the ROADMAP and the code where stated.
@@ -760,7 +760,7 @@ ideas below should give it up.
 **Tier 3: analytics and ecosystem**
 - [ ] F11 **Graph algorithms**: PageRank, connected components, degree and communities over a subgraph, in the engine
       or through Spark (opensearch-hadoop), with results written back as properties. *(large)*
-- [ ] F12 **Client SDKs**, Python first, generated from the OpenAPI 3.1 spec. *(small–medium)*
+- [ ] F12 **Client SDKs**, Python first, generated from the OpenAPI 3.1 spec. *(small–medium)* Scheduled for 0.18.0 (2026-12-16): the spec lags the engine in places (status codes were documented only with Q55; MCP tools cannot ask for `subgraph`), so fix the spec first, then generate, then add a hand-written layer for the cursors and paging.
 - [ ] F13 **Graph exploration in OpenSearch Dashboards**: a graph-view plugin calling the YANG-DB API (see
       `dashboards/`). *(large)*
 - [ ] F14 **Multi-tenancy**: ontologies isolated per tenant, index-name prefixes, the caller's identity passed to
