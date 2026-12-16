@@ -11,6 +11,10 @@
     "0.17.0": {
       "line": 61.2,
       "source": "coverage.json from the release build"
+    },
+    "0.17.1": {
+      "line": 61.3,
+      "source": "coverage.json from the release build"
     }
   }
 }

@@ -37,7 +37,7 @@ graph database.
 
 > **Status (2026):** the project is being revived after a few quiet years. `main` builds against
 > OpenSearch **3.10.1** (JDK 21). The latest release is
-> [0.17.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.17.0) (OpenSearch 3.10.1, Java 21): GraphRAG on OpenSearch: `knn` vector search as the start of a pattern, traversal budgets, subgraph, ranked and neighbourhood cursors, and a read-only MCP server for agents (not yet run on a real AWS domain, see the notes); 0.16.0 brought API authentication, credentials towards OpenSearch, queries, cursors and pages that survive a restart, and quoted string values in Cypher (breaking); 0.15.0 brought `shortestPath()` and `?profile=true`, and 0.14.0
+> [0.17.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.17.1) (OpenSearch 3.10.1, Java 21; a patch of 0.17.0 that makes errors answer an error status): GraphRAG on OpenSearch: `knn` vector search as the start of a pattern, traversal budgets, subgraph, ranked and neighbourhood cursors, and a read-only MCP server for agents (not yet run on a real AWS domain, see the notes); 0.16.0 brought API authentication, credentials towards OpenSearch, queries, cursors and pages that survive a restart, and quoted string values in Cypher (breaking); 0.15.0 brought `shortestPath()` and `?profile=true`, and 0.14.0
 > made Cypher `RETURN` return only what it lists, 0.13.0 brought full-text search inside graph queries, and 0.12.0 your existing indices as a graph, with a [mapping assistant](docs/tutorial/map-your-indices.md). For OpenSearch 2.19, use
 > [0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1) (branch `release/0.10.x`); [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0)
 > is the last on OpenSearch 1.3. Each has a ready-built distribution attached. The full build is green (about 1,300 tests, integration suites
@@ -63,7 +63,7 @@ OpenSearch 3.10.1 and OpenSearch Dashboards:
 
 ```bash
 cd docker
-YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.17.0 docker compose -f docker-compose-os.yml up -d
+YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.17.1 docker compose -f docker-compose-os.yml up -d
 curl http://localhost:8888/fuse/health
 ```
 
