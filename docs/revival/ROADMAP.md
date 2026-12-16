@@ -770,7 +770,7 @@ ideas below should give it up.
 **Tier 3: analytics and ecosystem**
 - [ ] F11 **Graph algorithms**: PageRank, connected components, degree and communities over a subgraph, in the engine
       or through Spark (opensearch-hadoop), with results written back as properties. *(large)*
-- [ ] F12 **Client SDKs**, Python first, generated from the OpenAPI 3.1 spec. *(small–medium)* Scheduled for 0.18.0 (2026-12-16): the spec lags the engine in places (status codes were documented only with Q55; MCP tools cannot ask for `subgraph`), so fix the spec first, then generate, then add a hand-written layer for the cursors and paging.
+- [ ] F12 **Client SDKs**, Python first, generated from the OpenAPI 3.1 spec. *(small–medium)* Scheduled for 0.18.0 (2026-12-16): the spec lags the engine in places (status codes were documented only with Q55; MCP tools cannot ask for `subgraph`), so fix the spec first, then generate, then add a hand-written layer for the cursors and paging. **Spec audit done 2026-12-15** ([PYTHON_CLIENT_AUDIT.md](PYTHON_CLIENT_AUDIT.md)): all 94 spec operations exist and 9 routes are missing; the external `$ref` to the V1 schema makes the spec fail validation and drops 12 operations from a generated client (91 of 94 generate once it is inlined); response bodies are placeholders, 18 routes answering 201 are documented 200, and 422/409/500 are not documented. Plan: hybrid (generated models, hand-written client).
 - [ ] F13 **Graph exploration in OpenSearch Dashboards**: a graph-view plugin calling the YANG-DB API (see
       `dashboards/`). *(large)*
 - [ ] F14 **Multi-tenancy**: ontologies isolated per tenant, index-name prefixes, the caller's identity passed to
