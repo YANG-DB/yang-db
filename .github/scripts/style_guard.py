@@ -70,7 +70,8 @@ def main():
     if o.diff_file:
         text = open(o.diff_file, newline='').read()
     else:
-        rng = o.range or f'origin/{o.base}...HEAD'
+        base = o.base[len('origin/'):] if o.base.startswith('origin/') else o.base  # --base origin/main works too
+        rng = o.range or f'origin/{base}...HEAD'
         text = subprocess.run(['git', 'diff', '-U1', '--no-color', '--no-ext-diff', rng, '--', '*.java'],
                               check=True, capture_output=True).stdout.decode('utf-8', 'replace')
     v = check(text)

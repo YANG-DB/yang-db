@@ -411,7 +411,7 @@ Follow-ups (open):
       the engine (a failed scroll page left its scroll open; a cursor delete cleared nothing, the scroll registry was never
       shared). The 429 on the F1a scroll and the one dropped connection are not explained: the scan now prints
       OpenSearch's error and retries a 429, and CI prints OpenSearch's scroll contexts, heap, breakers and rejections
-      and the engine log around those steps (`docker/e2e/os_diagnostics.py`). First diagnostics run: parent breaker tripped 4 times on the 512 MB heap (leading cause of the 429; scroll contexts 0), so the e2e OpenSearch now gets a 1 GB heap. Next: confirm `parent:0` over several runs
+      and the engine log around those steps (`docker/e2e/os_diagnostics.py`). First diagnostics run: parent breaker tripped 4 times on the 512 MB heap (leading cause of the 429; scroll contexts 0), so the e2e OpenSearch got a 1 GB heap; that still tripped 256 times (scale 10 load peaks at 762-782 MB), so now 2 GB, with `OS_DIAG` after the load step. Also fixed: the releases matrix (21 older rows lacked the 0.17.0 cell), the MCP doc line on the `subgraph` cursor, `style_guard.py --base origin/main`. Next: confirm `parent:0` over several runs
 - [x] `VectorMappingTest` failed when run after `TestSuiteIndexProviderSuite` in one JVM (2026-12-13; local, alphabetical
       order: `expected:<zstd_no_dict> but was:<null>`; CI's order hid it). Cause: the suite configures an empty codec for the
       embedded node (`IndexSettings.configure`, a static global) and never reset it. Fixed in both places: the suite resets in
