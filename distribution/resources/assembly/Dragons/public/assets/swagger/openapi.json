@@ -76,7 +76,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "addOntology"
       },
       "get": {
         "tags": [
@@ -94,7 +95,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "listOntologies"
       }
     },
     "/catalog/ontology/{id}": {
@@ -125,7 +127,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getOntology"
       }
     },
     "/catalog/ontology/{id}/visualize": {
@@ -167,7 +170,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "visualizeOntology"
       }
     },
     "/catalog/schema": {
@@ -187,7 +191,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "listSchemas"
       }
     },
     "/catalog/schema/{id}": {
@@ -218,7 +223,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getSchema"
       }
     },
     "/dashboard/count": {
@@ -362,7 +368,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "graphQLToOntology"
       }
     },
     "/health": {
@@ -386,7 +393,8 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
-        "security": []
+        "security": [],
+        "operationId": "health"
       }
     },
     "/idgen": {
@@ -1114,7 +1122,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "queryInfo"
       },
       "post": {
         "tags": [
@@ -1154,7 +1163,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createQuery"
       }
     },
     "/query/call": {
@@ -1190,7 +1200,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "callStoredQuery"
       }
     },
     "/query/cypher": {
@@ -1234,7 +1245,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createCypherQuery"
       }
     },
     "/query/cypher/run": {
@@ -1323,7 +1335,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runCypherQueryGet"
       },
       "post": {
         "tags": [
@@ -1415,7 +1428,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runCypherQueryText"
       }
     },
     "/query/graph/api/findPath": {
@@ -1504,7 +1518,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "findPath"
       }
     },
     "/query/graph/api/getNeighbors": {
@@ -1560,7 +1575,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getNeighbors"
       }
     },
     "/query/graph/api/getVertex": {
@@ -1616,7 +1632,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getVertex"
       }
     },
     "/query/graphQL": {
@@ -1660,7 +1677,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createGraphQLQuery"
       }
     },
     "/query/graphQL/run": {
@@ -1747,7 +1765,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runGraphQLQueryGet"
       },
       "post": {
         "tags": [
@@ -1839,7 +1858,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runGraphQLQueryText"
       }
     },
     "/query/sparql": {
@@ -1883,7 +1903,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createSparqlQuery"
       }
     },
     "/query/sparql/run": {
@@ -1970,7 +1991,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runSparqlQueryGet"
       },
       "post": {
         "tags": [
@@ -2062,7 +2084,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runSparqlQueryText"
       }
     },
     "/query/v1": {
@@ -2106,7 +2129,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createV1Query"
       }
     },
     "/query/v1/plan": {
@@ -2149,7 +2173,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "planV1Query"
       }
     },
     "/query/v1/print": {
@@ -2192,7 +2217,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "printV1Query"
       }
     },
     "/query/v1/run": {
@@ -2276,7 +2302,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runV1Query"
       }
     },
     "/query/v1/schema": {
@@ -2303,7 +2330,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getV1Schema"
       }
     },
     "/query/v1/traversal": {
@@ -2346,7 +2374,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "traverseV1Query"
       }
     },
     "/query/v1/validate": {
@@ -2389,7 +2418,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "validateV1Query"
       }
     },
     "/query/{id}": {
@@ -2431,7 +2461,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQuery"
       },
       "delete": {
         "tags": [
@@ -2463,7 +2494,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "deleteQuery"
       },
       "post": {
         "tags": [
@@ -2532,7 +2564,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createQueryInLanguage"
       }
     },
     "/query/{id}/asg": {
@@ -2567,7 +2600,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryAsg"
       }
     },
     "/query/{id}/asg/json": {
@@ -2602,7 +2636,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryAsgJson"
       }
     },
     "/query/{id}/asg/print": {
@@ -2639,7 +2674,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "printQueryAsg"
       }
     },
     "/query/{id}/asg/visualize": {
@@ -2681,7 +2717,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "visualizeQueryAsg"
       }
     },
     "/query/{id}/cursor": {
@@ -2763,7 +2800,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createCursor"
       },
       "get": {
         "tags": [
@@ -2796,7 +2834,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "listCursors"
       }
     },
     "/query/{id}/cursor/{cursorId}": {
@@ -2847,7 +2886,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getCursor"
       },
       "delete": {
         "tags": [
@@ -2888,7 +2928,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "deleteCursor"
       }
     },
     "/query/{id}/cursor/{cursorId}/page": {
@@ -2932,7 +2973,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "listPages"
       },
       "post": {
         "tags": [
@@ -2990,7 +3032,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "createPage"
       }
     },
     "/query/{id}/cursor/{cursorId}/page/{pageId}": {
@@ -3050,7 +3093,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getPage"
       },
       "delete": {
         "tags": [
@@ -3100,7 +3144,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "deletePage"
       }
     },
     "/query/{id}/cursor/{cursorId}/page/{pageId}/data": {
@@ -3153,7 +3198,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getPageData"
       }
     },
     "/query/{id}/cursor/{cursorId}/page/{pageId}/format/{format}/data": {
@@ -3215,7 +3261,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getPageDataFormatted"
       }
     },
     "/query/{id}/cursor/{cursorId}/page/{pageId}/visualize": {
@@ -3268,7 +3315,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "visualizePage"
       }
     },
     "/query/{id}/plan": {
@@ -3303,7 +3351,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryPlan"
       }
     },
     "/query/{id}/plan/graph": {
@@ -3347,7 +3396,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryPlanGraph"
       }
     },
     "/query/{id}/plan/json": {
@@ -3389,7 +3439,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryPlanJson"
       }
     },
     "/query/{id}/plan/print": {
@@ -3426,7 +3477,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "printQueryPlan"
       }
     },
     "/query/{id}/plan/visualize": {
@@ -3468,7 +3520,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "visualizeQueryPlan"
       }
     },
     "/query/{id}/planVerbose": {
@@ -3503,7 +3556,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryPlanVerbose"
       }
     },
     "/query/{id}/print": {
@@ -3540,7 +3594,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "printQuery"
       }
     },
     "/query/{id}/profile": {
@@ -3582,7 +3637,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryProfile"
       }
     },
     "/query/{id}/v1": {
@@ -3620,7 +3676,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getQueryAsV1"
       }
     },
     "/query/{id}/visualize": {
@@ -3662,7 +3719,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "visualizeQuery"
       }
     },
     "/query/{lang}/run": {
@@ -3768,7 +3826,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runQueryInLanguageGet"
       },
       "post": {
         "tags": [
@@ -3872,7 +3931,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "runQueryInLanguage"
       }
     },
     "/query/{queryId}/cursor/{cursorId}/nextPageData": {
@@ -3954,7 +4014,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "nextPageData"
       }
     },
     "/query/{queryId}/projection": {
@@ -4016,7 +4077,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getProjection"
       },
       "delete": {
         "tags": [
@@ -4048,7 +4110,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "deleteProjection"
       }
     },
     "/query/{queryId}/projection/aggregate": {
@@ -4110,7 +4173,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "aggregateProjection"
       }
     },
     "/query/{queryId}/projection/progress": {
@@ -4145,7 +4209,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "getProjectionProgress"
       }
     },
     "/projection": {
@@ -4189,7 +4254,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "listProjections"
       },
       "delete": {
         "tags": [
@@ -4234,7 +4300,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "deleteOldProjections"
       }
     },
     "/sparql/ontology/{id}": {
@@ -4284,7 +4351,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "owlToOntology"
       }
     },
     "/sql/ontology/{id}": {
@@ -4334,7 +4402,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "operationId": "sqlToOntology"
       }
     },
     "/auth/whoami": {
@@ -4586,6 +4655,34 @@
           }
         }
       }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "The engine's project version (needs the read role)",
+        "description": "The version of the build, e.g. `0.18.0`, as a plain string. `GET /internal/version` is admin-only and answers a year and month, not the version.",
+        "responses": {
+          "200": {
+            "description": "The project version",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "operationId": "getVersion"
+      }
     }
   },
   "components": {
@@ -4786,6 +4883,11 @@
                 ]
               }
             }
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Values for the `$name` parameters of the query text, by name; a knn vector goes here too (a list of numbers)."
           }
         },
         "example": {
@@ -5141,25 +5243,47 @@
             "type": "object",
             "description": "F29, neighbourhood: a match on field (or a query_string over every field when field is left out), inside the neighbourhood",
             "properties": {
-              "field": {"type": "string"},
-              "query": {"type": "string"}
+              "field": {
+                "type": "string"
+              },
+              "query": {
+                "type": "string"
+              }
             }
           },
           "knn": {
             "type": "object",
             "description": "F29, neighbourhood: the k nearest of a knn_vector field among the neighbourhood; not with text or aggregate",
             "properties": {
-              "field": {"type": "string"},
-              "vector": {"type": "array", "items": {"type": "number"}},
-              "k": {"type": "integer", "minimum": 1, "maximum": 10000}
+              "field": {
+                "type": "string"
+              },
+              "vector": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "k": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              }
             }
           },
           "aggregate": {
             "type": "object",
             "description": "F29, neighbourhood: the most frequent values of field over the neighbourhood's matches, and stats for a number",
             "properties": {
-              "field": {"type": "string"},
-              "size": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 10}
+              "field": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 10
+              }
             }
           },
           "maxIds": {
@@ -5249,8 +5373,66 @@
         }
       },
       "Query": {
-        "$ref": "/fuse/query/v1/schema",
-        "description": "A V1 query: see docs/spec/v1 in the repository, or GET /fuse/query/v1/schema."
+        "title": "YangDB V1 query",
+        "description": "A V1 query: the body of POST /query/v1 (JSON Schema also served at `GET /query/v1/schema`, docs/spec/v1 in the repository). Wire format of a V1 query, the body of POST /fuse/query/v1. A query is a flat list of elements; elements refer to each other by eNum through 'next' and 'b'. The core element types are specified in full and reject unknown fields (the engine silently ignores them). Element and constraint types outside the core are accepted as 'extension' types with an open shape. Rules a JSON Schema cannot express (references point at existing eNums, eNums are unique, no cycles, entities and relations alternate, names exist in the ontology) are in docs/spec/v1/README.md.",
+        "type": "object",
+        "properties": {
+          "ont": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of the ontology the query runs against."
+          },
+          "name": {
+            "type": "string",
+            "description": "Free-text query name."
+          },
+          "elements": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/V1_Element"
+            },
+            "contains": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "Start"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "minContains": 1,
+            "maxContains": 1,
+            "description": "All elements of the query. Exactly one is a Start."
+          },
+          "nonidentical": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Extension: groups of eTags whose entities must be pairwise distinct."
+          },
+          "projectedFields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type"
+              ]
+            },
+            "description": "Extension: elements to project. When empty, every tagged element is projected."
+          }
+        },
+        "required": [
+          "ont",
+          "elements"
+        ],
+        "additionalProperties": false
       },
       "QueryInfo": {
         "type": "object",
@@ -8875,6 +9057,1063 @@
             ]
           }
         }
+      },
+      "V1_eNum": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Element number, unique within the query."
+      },
+      "V1_ref": {
+        "type": "integer",
+        "minimum": -1,
+        "description": "eNum of another element. Absent, 0 or -1 means 'none' (0 is safe as a sentinel because nothing points at Start)."
+      },
+      "V1_refList": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "description": "eNums of the branches that follow."
+      },
+      "V1_tag": {
+        "type": "string",
+        "description": "Name that labels this element in results; unique within the query."
+      },
+      "V1_typeName": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An entity, relation or property type name from the ontology."
+      },
+      "V1_typeSet": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/V1_typeName"
+        },
+        "uniqueItems": true
+      },
+      "V1_quantType": {
+        "enum": [
+          "all",
+          "some",
+          "gt",
+          "ge",
+          "notAll",
+          "none",
+          "eq",
+          "neq",
+          "range"
+        ],
+        "description": "How the branches of a quantifier combine: all = AND, some = OR."
+      },
+      "V1_direction": {
+        "enum": [
+          "R",
+          "L",
+          "RL"
+        ],
+        "description": "R: from the previous entity to the next; L: from the next entity to the previous; RL: either."
+      },
+      "V1_readOnlyTyped": {
+        "type": "string",
+        "readOnly": true,
+        "description": "Written by the engine (copy of eType / rType); ignored on input."
+      },
+      "V1_readOnlyParentTypes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "readOnly": true,
+        "description": "Written by the engine from the ontology; ignored on input."
+      },
+      "V1_readOnlyFlag": {
+        "type": "boolean",
+        "readOnly": true,
+        "description": "Written by the engine; ignored on input."
+      },
+      "V1_coreElementTypes": {
+        "enum": [
+          "Start",
+          "ETyped",
+          "EConcrete",
+          "EUntyped",
+          "Rel",
+          "RelPattern",
+          "RelUntyped",
+          "Quant1",
+          "EProp",
+          "EPropGroup",
+          "RelProp",
+          "RelPropGroup",
+          "OptionalComp"
+        ]
+      },
+      "V1_extensionElementTypes": {
+        "description": "Accepted, not specified. HQuant is deprecated: use a RelPropGroup.",
+        "enum": [
+          "HQuant",
+          "CountComp",
+          "EAgg",
+          "EComb",
+          "RComb",
+          "Agg",
+          "TypedEndPattern",
+          "UnTypedEndPattern",
+          "SchematicEProp",
+          "SchematicRankedEProp",
+          "ScoreEProp",
+          "CalculatedEProp",
+          "FunctionEProp",
+          "FunctionRelProp",
+          "RedundantRelProp",
+          "RedundantSelectionRelProp"
+        ]
+      },
+      "V1_Element": {
+        "description": "One element of a V1 query; `type` says which.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/V1_Start"
+          },
+          {
+            "$ref": "#/components/schemas/V1_ETyped"
+          },
+          {
+            "$ref": "#/components/schemas/V1_EConcrete"
+          },
+          {
+            "$ref": "#/components/schemas/V1_EUntyped"
+          },
+          {
+            "$ref": "#/components/schemas/V1_Rel"
+          },
+          {
+            "$ref": "#/components/schemas/V1_RelPattern"
+          },
+          {
+            "$ref": "#/components/schemas/V1_RelUntyped"
+          },
+          {
+            "$ref": "#/components/schemas/V1_Quant1"
+          },
+          {
+            "$ref": "#/components/schemas/V1_EProp"
+          },
+          {
+            "$ref": "#/components/schemas/V1_EPropGroup"
+          },
+          {
+            "$ref": "#/components/schemas/V1_RelProp"
+          },
+          {
+            "$ref": "#/components/schemas/V1_RelPropGroup"
+          },
+          {
+            "$ref": "#/components/schemas/V1_OptionalComp"
+          },
+          {
+            "$ref": "#/components/schemas/V1_ExtensionElement"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "Start": "#/components/schemas/V1_Start",
+            "ETyped": "#/components/schemas/V1_ETyped",
+            "EConcrete": "#/components/schemas/V1_EConcrete",
+            "EUntyped": "#/components/schemas/V1_EUntyped",
+            "Rel": "#/components/schemas/V1_Rel",
+            "RelPattern": "#/components/schemas/V1_RelPattern",
+            "RelUntyped": "#/components/schemas/V1_RelUntyped",
+            "Quant1": "#/components/schemas/V1_Quant1",
+            "EProp": "#/components/schemas/V1_EProp",
+            "EPropGroup": "#/components/schemas/V1_EPropGroup",
+            "RelProp": "#/components/schemas/V1_RelProp",
+            "RelPropGroup": "#/components/schemas/V1_RelPropGroup",
+            "OptionalComp": "#/components/schemas/V1_OptionalComp"
+          }
+        }
+      },
+      "V1_Start": {
+        "description": "The root of the query. 'next' is the first element matched.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "Start"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          }
+        },
+        "required": [
+          "type",
+          "eNum"
+        ],
+        "additionalProperties": false
+      },
+      "V1_ETyped": {
+        "description": "Any entity of one ontology type.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "ETyped"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "eTag": {
+            "$ref": "#/components/schemas/V1_tag"
+          },
+          "eType": {
+            "$ref": "#/components/schemas/V1_typeName"
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "typed": {
+            "$ref": "#/components/schemas/V1_readOnlyTyped"
+          },
+          "parentTyped": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          },
+          "parentType": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "eType"
+        ],
+        "additionalProperties": false
+      },
+      "V1_EConcrete": {
+        "description": "One specific entity, by id.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "EConcrete"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "eTag": {
+            "$ref": "#/components/schemas/V1_tag"
+          },
+          "eType": {
+            "$ref": "#/components/schemas/V1_typeName"
+          },
+          "eID": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The entity's id."
+          },
+          "eName": {
+            "type": "string",
+            "description": "Display name; not used for matching."
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "typed": {
+            "$ref": "#/components/schemas/V1_readOnlyTyped"
+          },
+          "parentTyped": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          },
+          "parentType": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "eType",
+          "eID"
+        ],
+        "additionalProperties": false
+      },
+      "V1_EUntyped": {
+        "description": "An entity of any type in vTypes (any type when vTypes is empty or absent) and of no type in nvTypes.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "EUntyped"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "eTag": {
+            "$ref": "#/components/schemas/V1_tag"
+          },
+          "vTypes": {
+            "$ref": "#/components/schemas/V1_typeSet"
+          },
+          "nvTypes": {
+            "$ref": "#/components/schemas/V1_typeSet"
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          }
+        },
+        "required": [
+          "type",
+          "eNum"
+        ],
+        "additionalProperties": false
+      },
+      "V1_Rel": {
+        "description": "One relation of type rType between the previous entity and 'next'. 'b' may point at a RelProp or RelPropGroup that filters the relation.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "Rel"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "eTag": {
+            "$ref": "#/components/schemas/V1_tag"
+          },
+          "rType": {
+            "$ref": "#/components/schemas/V1_typeName"
+          },
+          "dir": {
+            "$ref": "#/components/schemas/V1_direction"
+          },
+          "wrapper": {
+            "type": "string",
+            "description": "Optional tag for the relation in results."
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "typed": {
+            "$ref": "#/components/schemas/V1_readOnlyTyped"
+          },
+          "parentTyped": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          },
+          "parentType": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "rType",
+          "dir"
+        ],
+        "additionalProperties": false
+      },
+      "V1_RelPattern": {
+        "description": "A path of between length.lower and length.upper relations of type rType.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "RelPattern"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "eTag": {
+            "$ref": "#/components/schemas/V1_tag"
+          },
+          "rType": {
+            "$ref": "#/components/schemas/V1_typeName"
+          },
+          "dir": {
+            "$ref": "#/components/schemas/V1_direction"
+          },
+          "wrapper": {
+            "type": "string",
+            "description": "Optional tag for the relation in results."
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "typed": {
+            "$ref": "#/components/schemas/V1_readOnlyTyped"
+          },
+          "parentTyped": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          },
+          "parentType": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          },
+          "length": {
+            "type": "object",
+            "properties": {
+              "lower": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "upper": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lower",
+              "upper"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "rType",
+          "dir",
+          "length"
+        ],
+        "additionalProperties": false
+      },
+      "V1_RelUntyped": {
+        "description": "One relation of any type in vTypes and of no type in nvTypes. An empty or missing vTypes (or [\"_all\"]) means any relation type the side-A entity allows (KNOWN_ISSUES Q19, fixed in 0.15).",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "RelUntyped"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "eTag": {
+            "$ref": "#/components/schemas/V1_tag"
+          },
+          "vTypes": {
+            "$ref": "#/components/schemas/V1_typeSet"
+          },
+          "nvTypes": {
+            "$ref": "#/components/schemas/V1_typeSet"
+          },
+          "dir": {
+            "$ref": "#/components/schemas/V1_direction"
+          },
+          "wrapper": {
+            "type": "string",
+            "description": "Optional tag for the relation in results."
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "typed": {
+            "$ref": "#/components/schemas/V1_readOnlyTyped"
+          },
+          "parentTyped": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          },
+          "parentType": {
+            "$ref": "#/components/schemas/V1_readOnlyParentTypes"
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "dir"
+        ],
+        "additionalProperties": false
+      },
+      "V1_Quant1": {
+        "description": "Branches the query: every eNum in 'next' starts a branch (a property, a property group, a relation, or a nested quantifier) hanging off the preceding entity. qType says how the branches combine.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "Quant1"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "qType": {
+            "$ref": "#/components/schemas/V1_quantType"
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_refList"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "qType"
+        ],
+        "additionalProperties": false
+      },
+      "V1_OptionalComp": {
+        "description": "Marks the branch starting at 'next' as optional (an outer join): entities match whether or not the branch does.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "OptionalComp"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "next": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "qType": {
+            "const": "some",
+            "readOnly": true,
+            "description": "Always 'some'; written by the engine, ignored on input."
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "V1_EProp": {
+        "description": "A property of the preceding entity: a filter when 'con' is set, a projection when 'proj' is set.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "EProp"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "pType": {
+            "$ref": "#/components/schemas/V1_typeName"
+          },
+          "pTag": {
+            "type": "string"
+          },
+          "con": {
+            "$ref": "#/components/schemas/V1_AnyConstraint"
+          },
+          "proj": {
+            "$ref": "#/components/schemas/V1_projection"
+          },
+          "constraint": {
+            "$ref": "#/components/schemas/V1_readOnlyFlag"
+          },
+          "projection": {
+            "$ref": "#/components/schemas/V1_readOnlyFlag"
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "pType"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "con"
+            ]
+          },
+          {
+            "required": [
+              "proj"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "V1_RelProp": {
+        "description": "A property of the relation that points at it with 'b': a filter when 'con' is set, a projection when 'proj' is set.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "RelProp"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "pType": {
+            "$ref": "#/components/schemas/V1_typeName"
+          },
+          "pTag": {
+            "type": "string"
+          },
+          "con": {
+            "$ref": "#/components/schemas/V1_AnyConstraint"
+          },
+          "proj": {
+            "$ref": "#/components/schemas/V1_projection"
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          },
+          "constraint": {
+            "$ref": "#/components/schemas/V1_readOnlyFlag"
+          },
+          "projection": {
+            "$ref": "#/components/schemas/V1_readOnlyFlag"
+          }
+        },
+        "required": [
+          "type",
+          "eNum",
+          "pType"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "con"
+            ]
+          },
+          {
+            "required": [
+              "proj"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "V1_EPropGroup": {
+        "description": "Several entity properties combined by quantType (default 'all'), with nested groups. Props and groups live inside the group, not in the elements list.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "EPropGroup"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "quantType": {
+            "$ref": "#/components/schemas/V1_quantType"
+          },
+          "props": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V1_EProp"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V1_EPropGroup"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "eNum"
+        ],
+        "additionalProperties": false
+      },
+      "V1_RelPropGroup": {
+        "description": "Several relation properties combined by quantType (default 'all'), with nested groups.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "RelPropGroup"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          },
+          "quantType": {
+            "$ref": "#/components/schemas/V1_quantType"
+          },
+          "props": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V1_RelProp"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V1_RelPropGroup"
+            }
+          },
+          "b": {
+            "$ref": "#/components/schemas/V1_ref"
+          }
+        },
+        "required": [
+          "type",
+          "eNum"
+        ],
+        "additionalProperties": false
+      },
+      "V1_noValueOps": {
+        "enum": [
+          "empty",
+          "not empty"
+        ]
+      },
+      "V1_singleValueOps": {
+        "enum": [
+          "eq",
+          "ne",
+          "gt",
+          "ge",
+          "lt",
+          "le",
+          "contains",
+          "not contains",
+          "starts with",
+          "not starts with",
+          "not ends with",
+          "fuzzy eq",
+          "fuzzy ne",
+          "match",
+          "match_phrase",
+          "not match",
+          "not match_phrase",
+          "query_string",
+          "not query_string"
+        ]
+      },
+      "V1_twoValueOps": {
+        "enum": [
+          "in range",
+          "not in range"
+        ]
+      },
+      "V1_listValueOps": {
+        "enum": [
+          "in set",
+          "not in set",
+          "like any"
+        ]
+      },
+      "V1_uncheckedOps": {
+        "enum": [
+          "ends with",
+          "like",
+          "within",
+          "distinct"
+        ],
+        "description": "Operators whose value the engine does not check."
+      },
+      "V1_coreConstraintTypes": {
+        "enum": [
+          "Constraint",
+          "WhereByConstraint"
+        ]
+      },
+      "V1_extensionConstraintTypes": {
+        "enum": [
+          "InnerQueryConstraint",
+          "ParameterizedConstraint",
+          "OptionalUnaryParameterizedConstraint",
+          "JoinParameterizedConstraint"
+        ]
+      },
+      "V1_AnyConstraint": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/V1_coreConstraintTypes"
+              },
+              {
+                "$ref": "#/components/schemas/V1_extensionConstraintTypes"
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "Constraint"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "$ref": "#/components/schemas/V1_Constraint"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "WhereByConstraint"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "$ref": "#/components/schemas/V1_WhereByConstraint"
+            }
+          }
+        ]
+      },
+      "V1_op": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/V1_noValueOps"
+          },
+          {
+            "$ref": "#/components/schemas/V1_singleValueOps"
+          },
+          {
+            "$ref": "#/components/schemas/V1_twoValueOps"
+          },
+          {
+            "$ref": "#/components/schemas/V1_listValueOps"
+          },
+          {
+            "$ref": "#/components/schemas/V1_uncheckedOps"
+          }
+        ]
+      },
+      "V1_WhereByConstraint": {
+        "description": "Compares the property with another entity's property. The engine runs the path up to the entity tagged tagEntity as a separate inner query and collects its projectedField values. FOR_EACH keeps a match when 'op' holds for at least one collected value; FULL keeps it when 'op' holds for every value. expr is optional: an expression containing $val is evaluated (Aviator) with each collected value in place of $val, not checked live.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "WhereByConstraint"
+          },
+          "op": {
+            "$ref": "#/components/schemas/V1_op"
+          },
+          "tagEntity": {
+            "type": "string",
+            "minLength": 1,
+            "description": "eTag of the entity whose property is compared."
+          },
+          "projectedField": {
+            "$ref": "#/components/schemas/V1_typeName",
+            "description": "Property of the tagged entity to compare with."
+          },
+          "joinType": {
+            "enum": [
+              "FOR_EACH",
+              "FULL"
+            ],
+            "description": "Required: without it the engine fails to run the query (KNOWN_ISSUES Q17)."
+          },
+          "expr": {},
+          "iType": {
+            "enum": [
+              "[]",
+              "[)",
+              "(]",
+              "()"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "op",
+          "tagEntity",
+          "projectedField",
+          "joinType"
+        ],
+        "additionalProperties": false
+      },
+      "V1_Constraint": {
+        "description": "op applied to the property value and expr. The 'type' field is required: the engine rejects a constraint without it.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "Constraint"
+          },
+          "op": {
+            "$ref": "#/components/schemas/V1_op"
+          },
+          "expr": {
+            "description": "The value to compare with. Its JSON type should match the property's ontology type: string, number, boolean, or a date as an ISO-8601 string."
+          },
+          "iType": {
+            "enum": [
+              "[]",
+              "[)",
+              "(]",
+              "()"
+            ],
+            "default": "[]",
+            "description": "For 'in range' / 'not in range': '[' or ']' includes that end of the range, '(' or ')' excludes it."
+          },
+          "countOp": {
+            "enum": [
+              "eq",
+              "ne",
+              "gt",
+              "ge",
+              "lt",
+              "le",
+              "within"
+            ],
+            "description": "Extension: comparison for aggregation (count) constraints."
+          }
+        },
+        "required": [
+          "type",
+          "op"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "$ref": "#/components/schemas/V1_noValueOps"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "expr"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "$ref": "#/components/schemas/V1_singleValueOps"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "expr"
+              ],
+              "properties": {
+                "expr": {
+                  "not": {
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "$ref": "#/components/schemas/V1_twoValueOps"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "expr"
+              ],
+              "properties": {
+                "expr": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "$ref": "#/components/schemas/V1_listValueOps"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "expr"
+              ],
+              "properties": {
+                "expr": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "V1_projection": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "Identity",
+              "CalculatedField"
+            ]
+          }
+        },
+        "if": {
+          "properties": {
+            "type": {
+              "const": "Identity"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        "then": {
+          "description": "Return the property value as is.",
+          "properties": {
+            "type": {
+              "const": "Identity"
+            }
+          },
+          "additionalProperties": false
+        },
+        "else": {
+          "description": "Extension: CalculatedField projection."
+        }
+      },
+      "V1_ExtensionElement": {
+        "description": "An element type outside the core: accepted, not specified, so the shape is open. Accepted, not specified. HQuant is deprecated: use a RelPropGroup.",
+        "type": "object",
+        "required": [
+          "type",
+          "eNum"
+        ],
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/V1_extensionElementTypes"
+          },
+          "eNum": {
+            "$ref": "#/components/schemas/V1_eNum"
+          }
+        },
+        "additionalProperties": true
       }
     },
     "examples": {

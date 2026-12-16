@@ -21,6 +21,7 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.services.BuildVersion;
 import org.jooby.Jooby;
 
 public class HealthAppRegistrar implements AppRegistrar {
@@ -29,6 +30,8 @@ public class HealthAppRegistrar implements AppRegistrar {
     public void register(Jooby app, AppUrlSupplier appUrlSupplier) {
         /** get the health status of the service */
         app.get("/fuse/health",() -> "Alive And Well...");
+        /** the project version this engine was built from (a plain string, needs the read role) */
+        app.get("/fuse/version", () -> BuildVersion.get());
     }
     //endregion
 }
