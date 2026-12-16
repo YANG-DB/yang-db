@@ -351,13 +351,36 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `createAndFetch`, the `/run` routes (`RegistrarsUtils.with`), `POST /query/v1/run` and the cursor route. The neighbourhood
   cursor's `maxIds` breach (F29) is the same exception and gets the same 422. `truncate` is unchanged (200, `truncated`).
   Other errors are unchanged, including `POST /query/v1/run` answering 201 for an error that is not a refusal (flagged,
-  not fixed here).
+  not fixed here; fixed in Q55).
 - **Tests:** `BudgetRefusalRoutesTest` (over HTTP with the real routes, controllers and query driver; each route asserts
   422 and the text `traversal budget exceeded: maxNodes=3 at hop 'A'`; before the fix it measured 500, 500, 500, 500, 201
   and 422), `QueryDriverBaseBudgetRefusalTest`, `StandardQueryControllerRefusalStatusTest`,
   `StandardCursorControllerStatusTest`, `StandardPageControllerBudgetTest` (a wrapped refusal), `LoggingCursorBudgetTest`.
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
+
+### Q55 — `POST /query/v1/run` answered 201 for an error; `nextPageData` answered 200 for every error, a budget refusal included · **fixed** (for 0.17.1)
+- **Found by** the Q53 fix (2026-12-15), which flagged both and left them: a 2xx error answer reads as a success to a
+  client that checks the status, not the body.
+- **Root cause** (pinned by tests before the fix): `StandardQueryController.runV1Query` set 201 whatever the driver
+  answered (`successPredicate` always true); the route corrected a refusal to 400/422 (Q53) but any other error, a plain
+  `FuseError` such as a failed cursor request, went out as **201**. `fetchNextPage` used the builder's default test (data
+  present), and `QueryDriverBase.getNextPageData` always answers a `QueryResourceInfo`, with the error inside it, so every
+  error was **200**: an unknown query, a cursor read back after a restart, an engine failure and a traversal budget
+  that ran out on a later page (its catch-all made the budget refusal a plain `FuseError`, losing the 422 the first page
+  has).
+- **Fixed** (2026-12-15), the same statuses as the other routes, the body unchanged: `POST /query/v1/run` answers 201
+  only for a page; a refusal 400, a refused budget 422, any other error (or no answer) 500. `nextPageData`: 200 for
+  rows; an unknown query 404 (`FuseError.NotFound`, as the cursor routes, Q47), a cursor without its iterator 409
+  (`FuseError.Conflict`, as the page route, F35.3a), a later page over budget 422 (`FuseError.Unprocessable`, the same
+  text as the first page), another refusal 400, any other error 500.
+- **Client-visible change:** a client that read errors from a 201 (`/query/v1/run`) or 200 (`nextPageData`) body now gets
+  the 4xx/5xx status with the same body.
+- **Tests:** `QueryDriverBaseNextPageErrorTest` (before: a plain error for the budget, the unknown query and the
+  interrupted cursor), `StandardQueryControllerRefusalStatusTest` (before: 201 for a run error, 200 for page errors),
+  `BudgetRefusalRoutesTest` over HTTP (`nextPageData` over budget 422, unknown query 404), the Docker e2e `budget_check`
+  (422 on `nextPageData`), and the AWS smoke check reports an error status on `nextPageData` as a fail row
+  (`test_aws_smoke.py`).
 
 ### Q54 — Docker e2e fails now and then on steps that pass on a re-run · **open** (leaks and the bench 400 fixed; 429 and dropped connection: diagnostics added, cause not confirmed)
 - **Found by** CI on PRs #379 and #382 and on main (2026-12-13 to 2026-12-15). Three different failures, each gone on a

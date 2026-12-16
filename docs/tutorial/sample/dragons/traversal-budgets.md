@@ -68,10 +68,12 @@ and the error names the budget, its limit and the hop:
 | `POST /fuse/query`, `POST /fuse/query/cypher` (and the other `POST /fuse/query/{language}`) with a `createCursorRequest` that asks for a page | 422 | `data.error.errorDescription` |
 | `GET` or `POST /fuse/query/cypher/run`, `/fuse/query/{language}/run`, `POST /fuse/query/v1/run` | 422 | `data.errorDescription` |
 | `POST /fuse/query/{id}/cursor/{id}/page` | 422 | the response's `error` |
+| `GET /fuse/query/{id}/cursor/{id}/nextPageData` (a later page) | 422 | `data.error.errorDescription` |
 
 The refusal is the caller's (the request asked for less than the query needs), so it is a 4xx, not a 500; a 500 still
 means the engine failed. (Until the fix of KNOWN_ISSUES Q53, during 0.17.0, the create and `/run` routes answered 500
-and `POST /fuse/query/v1/run` answered 201 with the error in its body.)
+and `POST /fuse/query/v1/run` answered 201 with the error in its body; until the fix of Q55, in 0.17.1, `nextPageData`
+answered 200 with the error in its body.)
 
 ```
 traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern, raise the budget up to the engine's cap
