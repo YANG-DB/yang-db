@@ -20,6 +20,7 @@ package com.yangdb.fuse.dispatcher.driver;
  * #L%
  */
 
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.profile.ProfileScope;
 import com.google.inject.Inject;
@@ -309,8 +310,9 @@ public abstract class QueryDriverBase implements QueryDriver {
     public Optional<Object> getNextPageData(String queryId, Optional<String> cursorId, int pageSize, boolean deleteCurrentPage) {
         try {
             if (!resourceStore.getQueryResource(queryId).isPresent())
+                // Q55: an unknown query is 404, as on the cursor routes (Q47)
                 return Optional.of(new QueryResourceInfo().error(
-                        new FuseError(Query.class.getSimpleName(),
+                        new FuseError.NotFound(Query.class.getSimpleName(),
                                 "Query with id[" + queryId + "] not found in store")));
 
             QueryResource queryResource = resourceStore.getQueryResource(queryId).get();
@@ -333,7 +335,16 @@ public abstract class QueryDriverBase implements QueryDriver {
                 pageDriver.delete(queryId, cursorID, priorPageId);
             }
             return rows(queryId, cursorID, pageResourceInfo.getResourceId());
+        } catch (CursorInterruptedException err) {
+            // Q55: a cursor read back without its iterator is 409, as on the page route (F35.3a)
+            return Optional.of(new QueryResourceInfo().error(
+                    new FuseError.Conflict(Query.class.getSimpleName(), err.getMessage())));
         } catch (Exception err) {
+            // Q55: a later page over its traversal budget is the same refusal (422) as the first page (Q53)
+            BudgetExceededException refused = BudgetExceededException.in(err);
+            if (refused != null) {
+                return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage())));
+            }
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(),
                             err.getMessage())));

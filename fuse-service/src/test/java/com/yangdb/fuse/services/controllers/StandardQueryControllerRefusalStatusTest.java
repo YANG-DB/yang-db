@@ -36,12 +36,19 @@ import org.junit.Test;
 import java.util.Optional;
 
 import static com.yangdb.fuse.model.transport.Status.BAD_REQUEST;
+import static com.yangdb.fuse.model.transport.Status.CONFLICT;
 import static com.yangdb.fuse.model.transport.Status.CREATED;
 import static com.yangdb.fuse.model.transport.Status.INTERNAL_SERVER_ERROR;
+import static com.yangdb.fuse.model.transport.Status.NOT_FOUND;
+import static com.yangdb.fuse.model.transport.Status.OK;
 import static com.yangdb.fuse.model.transport.Status.UNPROCESSABLE_ENTITY;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -139,5 +146,60 @@ public class StandardQueryControllerRefusalStatusTest {
                 new CreateSubgraphCursorRequest(new CreatePageRequest(10)).withRank(new SubgraphRank(null, null, 0)));
         assertEquals(BAD_REQUEST, controller.createAndFetch(v1).status());
         verify(driver, never()).create(any(CreateQueryRequest.class));
+    }
+
+    private ContentResponse<Object> runV1(Optional<Object> answer) {
+        com.yangdb.fuse.model.query.Query query = com.yangdb.fuse.model.query.Query.Builder.instance().withOnt("Dragons").build();
+        when(driver.run(any(com.yangdb.fuse.model.query.Query.class), anyInt(), anyString())).thenReturn(answer);
+        return controller.runV1Query(query, 10, "paths");
+    }
+
+    /** Q55: POST /query/v1/run answered 201 for an error that was not a refusal; now 500 (the route keeps 400/422 for refusals) */
+    @Test
+    public void testRunV1ErrorIsInternalServerErrorNotCreated() {
+        ContentResponse<Object> response = runV1(Optional.of(new FuseError("Query", "failed building the cursor request paths")));
+        assertEquals(INTERNAL_SERVER_ERROR, response.status());
+        assertEquals("failed building the cursor request paths", ((FuseError) response.getData()).getErrorDescription());
+        assertEquals(INTERNAL_SERVER_ERROR, runV1(Optional.empty()).status());
+    }
+
+    @Test
+    public void testRunV1RefusalIsBadRequestAndRefusedBudgetUnprocessable() {
+        assertEquals(BAD_REQUEST, runV1(Optional.of(new FuseError.Refusal("Invalid query", "refused"))).status());
+        assertEquals(UNPROCESSABLE_ENTITY, runV1(Optional.of(new FuseError.Unprocessable("traversal budget", "over budget"))).status());
+    }
+
+    @Test
+    public void testRunV1FirstPageIsCreated() {
+        assertEquals(CREATED, runV1(Optional.of(new QueryResourceInfo(null, "/fuse/query/q", "q", "/fuse/query/q/cursor"))).status());
+    }
+
+    private ContentResponse<Object> nextPage(Object answer) {
+        when(driver.getNextPageData(eq("q"), any(), anyInt(), anyBoolean())).thenReturn(Optional.ofNullable(answer));
+        return controller.fetchNextPage("q", Optional.of("1"), 10, true);
+    }
+
+    /** Q55: GET .../nextPageData answered 200 for every error; a later page over budget now is 422, as the first page (Q53) */
+    @Test
+    public void testNextPageOverBudgetIsUnprocessableAsTheFirstPage() {
+        ContentResponse<Object> response = nextPage(new QueryResourceInfo().error(
+                new FuseError.Unprocessable("traversal budget", "traversal budget exceeded: maxNodes=3 at hop 'A'")));
+        assertEquals(UNPROCESSABLE_ENTITY, response.status());
+        assertEquals("traversal budget exceeded: maxNodes=3 at hop 'A'", ((QueryResourceInfo) response.getData()).getError().getErrorDescription());
+        assertEquals(BAD_REQUEST, nextPage(new QueryResourceInfo().error(new FuseError.Refusal("b", "refused"))).status());
+    }
+
+    @Test
+    public void testNextPageErrorsAreNotFoundConflictOrInternalServerError() {
+        assertEquals(NOT_FOUND, nextPage(new QueryResourceInfo().error(new FuseError.NotFound("Query", "not found"))).status());
+        assertEquals(CONFLICT, nextPage(new QueryResourceInfo().error(new FuseError.Conflict("Query", "interrupted"))).status());
+        assertEquals(INTERNAL_SERVER_ERROR, nextPage(new QueryResourceInfo().error(new FuseError("Query", "boom"))).status());
+        assertEquals(INTERNAL_SERVER_ERROR, nextPage(new FuseError("Query", "boom")).status());
+        assertEquals(NOT_FOUND, nextPage(null).status());
+    }
+
+    @Test
+    public void testNextPageRowsAreOk() {
+        assertEquals(OK, nextPage("rows").status());
     }
 }
