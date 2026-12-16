@@ -403,6 +403,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   heap does trip in CI, and it answers 429; that is now the leading cause (one run; which step tripped it is not
   measured, the counts are cumulative). The e2e OpenSearch now starts with a 1 GB heap (`OS_JAVA_OPTS` in the compose
   file, set in `ci.yml`; the quickstart default stays 512 MB). Stays open until runs show `parent:0`.
+- **1, update 2 (2026-12-16):** with the 1 GB heap the first main run still printed `breakers_tripped=parent:256` before
+  F1a (`scroll_current=0`, still green; the scale 10 load reports `max_heap_mb` 762-782 of 1024). So 1 GB is too little
+  for the scale 10 load; the e2e OpenSearch now gets 2 GB, and CI prints `OS_DIAG` right after the load step to show
+  whether the trips come from it (the counts are cumulative; not measured per step yet).
 - **2, the dropped connection: cause not confirmed, not reproduced.** The engine closed one connection without an
   answer; its log at that moment was not read. Hypothesis: the engine's HTTP server (Jooby 1.x, built on netty 4.1)
   running on the netty 4.2 the build pins. CI now prints the engine log's error lines and tail after the smoke
