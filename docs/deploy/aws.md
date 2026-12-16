@@ -292,7 +292,10 @@ answers anyone who reaches it until you do). Reference: [API authentication](../
    `DELETE /fuse/auth/keys/{id}` revokes one; a revocation reaches every task within `fuse.auth.keys.cacheSeconds`
    (60 by default). Rotate by creating a new key, moving the client, then revoking the old one.
 
-`GET /fuse/health` stays open, so the load balancer's health check needs no change. `/sys/*` (thread dump, Jooby
+`GET /fuse/health` stays open, so the load balancer's health check needs no change. `GET /fuse/version` (the engine's
+project version, a plain string; the Python client reads it to check it matches) needs the `read` role, so it takes a key
+like the query routes unless you list it in `fuse.auth.openPaths`. (`GET /fuse/internal/version` is admin-only and
+answers a year and month, not the version.) `/sys/*` (thread dump, Jooby
 metrics), loading, registration, key management and `GET /fuse/internal/config` need `admin`; the config answer hides
 every value whose key looks like a password, secret, token or key. Credentials travel in clear over HTTP: keep the
 HTTPS listener on the load balancer and the engine's port private. Cognito or OIDC on the load balancer, or an API

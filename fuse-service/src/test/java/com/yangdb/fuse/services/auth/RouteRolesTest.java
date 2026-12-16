@@ -94,6 +94,14 @@ public class RouteRolesTest {
         assertAccess(Access.READ, "GET", "/fuse/dashboard/count");
         assertAccess(Access.READ, "GET", "/fuse/metrics");
         assertAccess(Access.READ, "GET", "/fuse/auth/whoami");
+        assertAccess(Access.READ, "GET", "/fuse/version");
+    }
+
+    @Test
+    public void testVersionNeedsAKeyUnlessOpened() {
+        Assert.assertEquals(Access.READ, roles.required("GET", "/fuse/version"));
+        Assert.assertEquals(Access.ADMIN, roles.required("POST", "/fuse/version"));
+        Assert.assertEquals(Access.OPEN, new RouteRoles(Arrays.asList("/fuse/version")).required("GET", "/fuse/version"));
     }
 
     @Test

@@ -137,8 +137,16 @@ public class V1QuerySchemaTest {
         JsonNode openapi = mapper.readTree(REPO.resolve("distribution/resources/assembly/Dragons/public/assets/swagger/openapi.json").toFile());
         assertValid("OpenAPI V1Query example", openapi.at("/components/examples/V1Query/value"));
         assertValid("OpenAPI QueryRequest example", openapi.at("/components/schemas/QueryRequest/example/query"));
-        // the V1 query body is the published schema, served by the engine
-        assertEquals("/fuse/query/v1/schema", openapi.at("/components/schemas/Query/$ref").asText());
+        // the V1 query body is the published schema, inlined (no URL on a running engine) with the element type as discriminator
+        JsonNode query = openapi.at("/components/schemas/Query");
+        assertTrue(query.at("/$ref").isMissingNode());
+        assertEquals("#/components/schemas/V1_Element", query.at("/properties/elements/items/$ref").asText());
+        assertEquals("type", openapi.at("/components/schemas/V1_Element/discriminator/propertyName").asText());
+        assertEquals("#/components/schemas/V1_Start", openapi.at("/components/schemas/V1_Element/discriminator/mapping/Start").asText());
+        assertEquals(13, openapi.at("/components/schemas/V1_Element/discriminator/mapping").size());
+        assertTrue(openapi.at("/components/schemas/V1_Constraint").isObject());
+        assertTrue(openapi.at("/components/schemas/V1_AnyConstraint").isObject());
+        assertEquals("object", openapi.at("/components/schemas/CypherQueryRequest/properties/parameters/type").asText());
     }
 
     /** The engine's own serializer output, for every core element type, must validate. */
