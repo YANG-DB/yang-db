@@ -287,12 +287,13 @@ jobs:
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --phase probe \
             --summary "$GITHUB_STEP_SUMMARY" | tee -a smoke-rehearsal.log
 
-      # Q54: a dropped connection in the rehearsal's concurrency check: the engine log's tail shows whether the engine
-      # logged an error at that moment
+      # Q54: a dropped connection in the rehearsal's concurrency check: the engine log of the failures' window (the
+      # engine restarts at the end of the rehearsal, so its tail no longer shows that moment) shows whether the engine
+      # logged an error then
       - name: OpenSearch and engine state (Q54, after the smoke rehearsal)
         if: always()
         continue-on-error: true
-        run: python3 docker/e2e/os_diagnostics.py --label "after smoke rehearsal" --log-lines 30
+        run: python3 docker/e2e/os_diagnostics.py --label "after smoke rehearsal" --log-lines 30 --window-from-log smoke-rehearsal.log
 
       # Latency and OpenSearch work per query on the tutorial data the e2e suite just loaded (docs/benchmark.md).
       # OpenSearch work is exact: the step fails if any query does more than docker/bench/baseline.json says.

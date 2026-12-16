@@ -39,7 +39,7 @@ Production questions (every figure is measured in the run, no threshold is assum
                the first credentials expire during the loop, a renewal is written part-way through, queries must go on
                answering after the first credentials' expiry
 """
-import argparse, concurrent.futures, math, csv, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures, datetime, math, csv, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -363,14 +363,21 @@ def check_latency(fuse, domain, runs=20):
 def check_concurrency(fuse, domain, workers=10, per_worker=5):
     want = edges_with_both_ends(*HOPS[0][5:])
     t = time.perf_counter()
+    started = datetime.datetime.now(datetime.timezone.utc)
+    failed_at = []  # Q54: when each failure happened (UTC), to read the engine log of that moment
     def one(_):
         try:
             return engine_run(fuse, HOPS[0][1])[1]
         except Exception as e:  # noqa: BLE001 - an error is an answer too: counted and named
+            failed_at.append(datetime.datetime.now(datetime.timezone.utc))
             return f"{type(e).__name__}: {str(e)[:60]}"
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         answers = list(pool.map(one, range(workers * per_worker)))
     secs = time.perf_counter() - t
+    if failed_at:
+        # one line a later step can read (docker/e2e/os_diagnostics.py --window-from-log): the window of the failures
+        print(f"CONCURRENCY_WINDOW from={min(failed_at):%Y-%m-%d %H:%M:%S.%f} to={max(failed_at):%Y-%m-%d %H:%M:%S.%f} "
+              f"started={started:%Y-%m-%d %H:%M:%S.%f} failures={len(failed_at)}", flush=True)
     wrong = {}
     for a in answers:
         if a != want:

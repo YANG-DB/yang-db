@@ -243,6 +243,32 @@ class ProductionChecks(unittest.TestCase):
         self.assertEqual("FAIL", sc.rows[0][3])
         self.assertIn("5 of 6 right", sc.rows[0][2])
 
+    def test_a_failed_concurrency_check_prints_the_window_of_its_failures(self):
+        # Q54: the CI reads this line to show the engine log of that moment
+        import contextlib, io
+        sc = self.sc()
+        self.addCleanup(setattr, sc, "engine_run", sc.engine_run)  # the module is shared: leave it as found
+        self.addCleanup(setattr, sc, "engine_http", sc.engine_http)
+        want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
+        sc.engine_http = lambda m, u, b=None, t=0: {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
+        answers = iter([want, ConnectionResetError("Remote end closed"), want, want])
+        def run(*a, **k):
+            x = next(answers)
+            if isinstance(x, Exception):
+                raise x
+            return ({}, x, {})
+        sc.engine_run = run
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            sc.check_concurrency("f", None, workers=1, per_worker=4)
+        self.assertRegex(out.getvalue(), r"CONCURRENCY_WINDOW from=\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{6} to=\S+ \S+ started=.* failures=1")
+        sc.rows.clear()
+        sc.engine_run = lambda *a, **k: ({}, want, {})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            sc.check_concurrency("f", None, workers=1, per_worker=2)
+        self.assertNotIn("CONCURRENCY_WINDOW", out.getvalue())
+
     def test_an_answer_holding_an_error_is_an_error_not_zero_rows(self):
         # Q48: the engine sent a failed run as 2xx with the error inside and no rows; the row counted it as 0
         sc = self.sc()
