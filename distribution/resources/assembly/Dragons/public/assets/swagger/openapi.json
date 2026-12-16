@@ -27,6 +27,12 @@
         "responses": {
           "200": {
             "description": "API resources urls"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -60,6 +66,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -72,6 +87,12 @@
         "responses": {
           "200": {
             "description": "All Ontology "
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -97,6 +118,12 @@
         "responses": {
           "200": {
             "description": "Ontology Json"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -130,8 +157,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -146,6 +180,12 @@
         "responses": {
           "200": {
             "description": "Schema Json array"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -171,6 +211,12 @@
         "responses": {
           "200": {
             "description": "Schema Json"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -186,8 +232,15 @@
           "200": {
             "description": "Returns <code>200</code> Show summery of different server statistical metrics or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -214,8 +267,15 @@
           "200": {
             "description": "Returns <code>200</code> Show summery of created DB elements by creation time  or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -242,8 +302,15 @@
           "200": {
             "description": "Returns <code>200</code> summery of db elements created (entities / properties) or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -285,6 +352,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -305,6 +381,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -344,6 +423,15 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -369,6 +457,15 @@
         "responses": {
           "200": {
             "description": "Initiated"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -383,6 +480,15 @@
         "responses": {
           "200": {
             "description": "Server configuration"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -401,6 +507,15 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -419,6 +534,15 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -437,6 +561,15 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -455,6 +588,15 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -473,6 +615,15 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -487,6 +638,15 @@
         "responses": {
           "200": {
             "description": "Server version"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -549,8 +709,18 @@
           "200": {
             "description": "Returns <code>200</code> number of graph elements created or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -624,8 +794,18 @@
           "200": {
             "description": "Returns <code>200</code> number of graph elements created or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -652,8 +832,18 @@
           "200": {
             "description": "Returns <code>200</code> number of indices dropped or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -700,8 +890,18 @@
           "200": {
             "description": "Returns <code>200</code> number of graph elements created or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -757,8 +957,18 @@
           "200": {
             "description": "Returns <code>200</code> number of graph elements created or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -785,8 +995,18 @@
           "200": {
             "description": "Returns <code>200</code> number of indices created || or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -813,8 +1033,18 @@
           "200": {
             "description": "Returns <code>200</code> number of indices created or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -841,8 +1071,18 @@
           "200": {
             "description": "Returns <code>200</code> number of mapping templates created || or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -867,6 +1107,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -886,7 +1132,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "The query resource",
             "content": {
               "application/json": {
@@ -895,6 +1141,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -916,7 +1174,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "The query resource with the first page",
             "content": {
               "application/json": {
@@ -925,6 +1183,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -948,7 +1212,7 @@
           "description": "Cypher Query json request"
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -957,6 +1221,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1024,7 +1300,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1035,7 +1311,17 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -1106,7 +1392,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1117,7 +1403,17 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1201,6 +1497,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1251,6 +1553,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1301,6 +1609,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1324,7 +1638,7 @@
           "description": "graphQL Query json request"
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1333,6 +1647,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1398,7 +1724,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1409,7 +1735,17 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -1480,7 +1816,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1491,7 +1827,17 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1515,7 +1861,7 @@
           "description": "sparql Query json request"
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1524,6 +1870,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1589,7 +1947,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1600,7 +1958,17 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -1671,7 +2039,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1682,7 +2050,17 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1706,7 +2084,7 @@
           "description": "V1 Query json request"
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery (HATEOAS Rest Specification).",
             "content": {
               "application/json": {
@@ -1715,6 +2093,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1752,6 +2142,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1789,6 +2185,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1851,7 +2253,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns a Query summery with first page result data",
             "content": {
               "application/json": {
@@ -1862,7 +2264,17 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1884,6 +2296,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1921,6 +2339,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1958,6 +2382,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -1991,8 +2421,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -2014,8 +2451,17 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "A <code>204</code>"
+          "202": {
+            "description": "Accepted: the resource is deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -2060,7 +2506,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "The query resource",
             "content": {
               "application/json": {
@@ -2070,8 +2516,21 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Unknown language"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2101,6 +2560,12 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2130,6 +2595,12 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2161,6 +2632,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2194,8 +2671,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2253,7 +2737,7 @@
           "description": "Create Cursor request"
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Returns <code>200</code> with a single query info or <code>404</code>",
             "content": {
               "application/json": {
@@ -2263,8 +2747,21 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -2292,6 +2789,12 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2334,8 +2837,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -2366,8 +2876,17 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "A <code>204</code>"
+          "202": {
+            "description": "Accepted: the resource is deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2406,6 +2925,12 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -2445,13 +2970,25 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2503,8 +3040,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -2544,8 +3088,17 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "A <code>204</code>"
+          "202": {
+            "description": "Accepted: the resource is deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2590,8 +3143,15 @@
           "200": {
             "description": "Returns <code>200</code> with first page of data or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2645,8 +3205,15 @@
           "200": {
             "description": "Returns <code>200</code> with first page of data or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2691,8 +3258,15 @@
           "200": {
             "description": "Returns <code>200</code> with first page of data or <code>404</code>"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2722,6 +3296,12 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2760,6 +3340,12 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2793,8 +3379,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2826,6 +3419,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2859,8 +3458,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2890,6 +3496,12 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2921,6 +3533,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2954,8 +3572,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -2988,6 +3613,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3021,8 +3652,15 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3103,7 +3741,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "The query resource with the first page",
             "content": {
               "application/json": {
@@ -3113,11 +3751,22 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest",
+            "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Unknown language"
           },
-          "400": {
-            "description": "`profile` is not `true` or `false`"
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -3196,7 +3845,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "The query resource with the first page",
             "content": {
               "application/json": {
@@ -3206,11 +3855,22 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest",
+            "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Unknown language"
           },
-          "400": {
-            "description": "`profile` is not `true` or `false`"
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3274,11 +3934,25 @@
           "200": {
             "description": "Returns <code>200</code> with first page of data or <code>404</code>"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest",
+            "description": "`profile` is not `true` or `false`"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "Not Found"
           },
-          "400": {
-            "description": "`profile` is not `true` or `false`"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3333,7 +4007,14 @@
             "description": "Returns <code>200</code> with the page; <code>total</code> is 0 when nothing was saved for the query."
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "Page size or page out of range, or results saved before row numbering (run the query again)."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -3357,6 +4038,15 @@
         "responses": {
           "200": {
             "description": "Returns <code>200</code> with <code>deleted</code>, the number of rows deleted (0 when nothing was saved)."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3411,7 +4101,14 @@
             "description": "Returns <code>200</code> with the groups; <code>total</code> is 0 when nothing was saved."
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "Unknown tag, a field the tag's type doesn't have, or size out of range."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3438,8 +4135,15 @@
           "200": {
             "description": "Returns <code>200</code> with the progress record."
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
+            "$ref": "#/components/responses/NotFound",
             "description": "This engine has no projection of the query."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3476,7 +4180,14 @@
             "description": "Returns <code>200</code> with the list (empty when nothing is saved)."
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "size out of range."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -3511,7 +4222,17 @@
             "description": "Returns <code>200</code> with <code>deleted</code>, the number of rows deleted."
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "olderThan missing, or not a duration."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3553,6 +4274,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3594,6 +4324,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3617,22 +4356,11 @@
             }
           },
           "401": {
-            "description": "Unauthorized: no or wrong credentials (authentication on)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "errorCode": {
-                      "type": "string"
-                    },
-                    "errorDescription": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Unauthorized: no or wrong credentials (authentication on)"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3693,25 +4421,18 @@
             }
           },
           "401": {
-            "description": "Unauthorized: no or wrong credentials (authentication on)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "errorCode": {
-                      "type": "string"
-                    },
-                    "errorDescription": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Unauthorized: no or wrong credentials (authentication on)"
           },
           "403": {
+            "$ref": "#/components/responses/Forbidden",
             "description": "needs the admin role"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -3804,28 +4525,25 @@
             }
           },
           "400": {
+            "$ref": "#/components/responses/BadRequest",
             "description": "no name, an unknown role or an unreadable expiry"
           },
           "401": {
-            "description": "Unauthorized: no or wrong credentials (authentication on)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "errorCode": {
-                      "type": "string"
-                    },
-                    "errorDescription": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Unauthorized: no or wrong credentials (authentication on)"
           },
           "403": {
+            "$ref": "#/components/responses/Forbidden",
             "description": "needs the admin role"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3851,29 +4569,20 @@
           "200": {
             "description": "`{id, revoked: true}`"
           },
-          "404": {
-            "description": "no such key"
-          },
           "401": {
-            "description": "Unauthorized: no or wrong credentials (authentication on)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "errorCode": {
-                      "type": "string"
-                    },
-                    "errorDescription": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Unauthorized: no or wrong credentials (authentication on)"
           },
           "403": {
+            "$ref": "#/components/responses/Forbidden",
             "description": "needs the admin role"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound",
+            "description": "no such key"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -3881,6 +4590,37 @@
   },
   "components": {
     "schemas": {
+      "Error": {
+        "type": "object",
+        "description": "An error the engine answers. A refused traversal budget (422) also names the budget, its limit and the hop as fields; a neighbourhood too large (maxIds) names the limit and the hop. The text in errorDescription is unchanged and stays the reference.",
+        "properties": {
+          "errorCode": {
+            "type": "string"
+          },
+          "errorDescription": {
+            "type": "string"
+          },
+          "budget": {
+            "type": "string",
+            "enum": [
+              "maxNodes",
+              "maxFrontier",
+              "maxEdgesPerNode",
+              "timeoutMs"
+            ],
+            "description": "on a refused traversal budget only: the budget that ran out"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "on a refused budget or a neighbourhood too large only: the limit that was passed"
+          },
+          "hop": {
+            "type": "string",
+            "description": "on a refused budget or a neighbourhood too large only: the pattern tag of the step"
+          }
+        }
+      },
       "SequenceNames": {
         "type": "string",
         "example": "Entity,Relation,Evalue,Rvalue"
@@ -8191,6 +8931,365 @@
         "in": "header",
         "name": "Authorization",
         "description": "The value `ApiKey ydb_<id>_<secret>`, from POST /fuse/auth/keys (F1a). Only checked when fuse.auth.enabled = true."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Bad request: an invalid query or cursor request (Q39, F25), or a bad parameter. Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "error": {
+                              "$ref": "#/components/schemas/Error"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "budget": {
+                          "type": "string"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hop": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Unauthorized: no or wrong credentials, on every route but the open ones when authentication is on (`fuse.auth.enabled`). The body is an Error.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "error": {
+                              "$ref": "#/components/schemas/Error"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "budget": {
+                          "type": "string"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hop": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Forbidden: the route needs the admin role and the caller has read only. The body is an Error.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "error": {
+                              "$ref": "#/components/schemas/Error"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "budget": {
+                          "type": "string"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hop": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found: an unknown query, cursor, page or language. Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "error": {
+                              "$ref": "#/components/schemas/Error"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "budget": {
+                          "type": "string"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hop": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Conflict: the cursor or query is in a state that refuses the call, such as a cursor read back after a restart (Q46, Q55). Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "error": {
+                              "$ref": "#/components/schemas/Error"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "budget": {
+                          "type": "string"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hop": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "Unprocessable: a traversal budget ran out with `onBreach: fail`, or a neighbourhood has more than `maxIds` nodes (Q53, Q55); the Error carries `budget`, `limit` and `hop`. Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "error": {
+                              "$ref": "#/components/schemas/Error"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "budget": {
+                          "type": "string"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hop": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "The engine failed. A failure the engine catches has an Error where the route keeps it; an uncaught one has the web server's default error body.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "error": {
+                              "$ref": "#/components/schemas/Error"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "budget": {
+                          "type": "string"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hop": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
       }
     }
   },

@@ -343,7 +343,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             // Q55: a later page over its traversal budget is the same refusal (422) as the first page (Q53)
             BudgetExceededException refused = BudgetExceededException.in(err);
             if (refused != null) {
-                return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage())));
+                return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage(), refused.getBreach())));
             }
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(),
@@ -727,7 +727,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             if (refused == null) {
                 throw e;
             }
-            return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage())));
+            return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage(), refused.getBreach())));
         }
 
         if (!pageResourceInfo.isPresent()) {

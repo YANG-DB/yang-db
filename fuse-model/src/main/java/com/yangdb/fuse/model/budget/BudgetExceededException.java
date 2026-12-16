@@ -20,6 +20,8 @@ package com.yangdb.fuse.model.budget;
  * #L%
  */
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * F26: a traversal ran out of a budget and its cursor asked to fail ({@code onBreach: fail}, the default).
  */
@@ -43,6 +45,26 @@ public class BudgetExceededException extends RuntimeException {
 
     public BudgetBreach getBreach() {
         return breach;
+    }
+
+    /**
+     * F12: the budget that ran out, rendered next to the message where a route answers this exception as its error
+     * (the page route); null, not rendered, for a neighbourhood too large ({@code maxIds})
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getBudget() {
+        return BudgetBreach.MAX_IDS.equals(breach.getBudget()) ? null : breach.getBudget();
+    }
+
+    /** F12: the limit that ran out, rendered next to the message */
+    public long getLimit() {
+        return breach.getLimit();
+    }
+
+    /** F12: the hop where it ran out, rendered next to the message */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getHop() {
+        return breach.getHop();
     }
 
     private final BudgetBreach breach;

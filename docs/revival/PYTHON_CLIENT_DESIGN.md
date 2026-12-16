@@ -171,8 +171,9 @@ envelope's `error.errorDescription`, `data.errorDescription`, `data.error.errorD
 | `ServerError` | 5xx: the engine failed |
 | `TransportError` | connect/read failures and timeouts from httpx, wrapped |
 
-The budget name, limit and hop are parsed from the text today because the error body has no fields for them; spec
-work item 3 adds them to the error schema only if the engine sends them (owner question 3).
+The engine sends the budget name, limit and hop as `budget`, `limit` and `hop` fields of the error (owner question 3,
+done with spec work item 3; a neighbourhood too large has `limit` and `hop`); the client reads the fields and falls back
+to parsing the text for an older engine.
 
 - **Retries:** only idempotent reads (`GET` health, version, catalog, projection, aggregate), on connect errors, 502,
   503, 504; exponential backoff, `retries=2` by default. **Never** retried: any `POST` (run, cursor, page create) and
