@@ -434,6 +434,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   answer; its log at that moment was not read. Hypothesis: the engine's HTTP server (Jooby 1.x, built on netty 4.1)
   running on the netty 4.2 the build pins. CI now prints the engine log's error lines and tail after the smoke
   rehearsal.
+- **2, update (2026-12-16):** it happened again on the docs-only PR #402 (run 49734084921): 1 of 50 one-hop queries from
+  10 workers got `RemoteDisconnected`. The diagnostics read: OpenSearch clean (parent breaker 0, no rejected searches,
+  no open scrolls, heap 66%), and the engine logged no error at that moment (only the expected budget refusals), so
+  the connection closed without an engine exception; the cause is still not confirmed. The log dump had missed the
+  window: the rehearsal restarts the engine at its end, so its tail was the startup banner. Now the concurrency check
+  prints the time window of its failures (`CONCURRENCY_WINDOW`) and CI prints the engine log of that window
+  (`os_diagnostics.py --window-from-log smoke-rehearsal.log`). Seen twice (#382, #402); not counted over all runs.
 - **Effect:** a red check that costs a re-run (about 8 minutes each) and teaches people to ignore red.
 - **Plan:** on the next 429 or dropped connection, read the `OS_DIAG` lines and the error type the scan prints, then
   decide (more heap for the e2e OpenSearch, smaller scan pages, or an engine fix). Until then re-run the failed job and
