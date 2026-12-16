@@ -91,6 +91,7 @@ public final class RouteRoles {
             new Rule(READS, "/fuse/projection", Access.READ),
             new Rule(READS, "/fuse/metrics", Access.READ),
             new Rule(READS, "/fuse/health", Access.READ),
+            new Rule(READS, "/fuse/version", Access.READ),
             new Rule(READS, "/fuse/auth/whoami", Access.READ),
             new Rule(READS, "/fuse/?", Access.READ)
     );

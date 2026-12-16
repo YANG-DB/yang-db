@@ -3946,6 +3946,28 @@
           }
         }
       }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "The engine's project version (needs the read role)",
+        "description": "The version of the build, e.g. `0.18.0`, as a plain string. `GET /internal/version` is admin-only and answers a year and month, not the version.",
+        "responses": {
+          "200": {
+            "description": "The project version",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getVersion"
+      }
     }
   },
   "components": {
