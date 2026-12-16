@@ -60,6 +60,10 @@ The API supports creating queries in the following languages:
 Add `profile=true` to any `/run` route or to `nextPageData` to get a per-step profile of the call (OpenSearch requests,
 hits, time, the planner's estimate against the real count) in a `profile` field: see [Profiling a query](profile.md).
 
+`[POST] /fuse/query/v1/run` answers 201 with the first page. An error is not 201 (since 0.17.1, KNOWN_ISSUES Q55):
+400 for a refused query, 422 for a refused traversal budget and 500 when the engine failed, with the error in `data`,
+as on the other `/run` routes.
+
 There is no SQL query endpoint. Every registered language also answers on `[POST] /fuse/query/{lang}` and
 `[GET|POST] /fuse/query/{lang}/run`; an unknown `{lang}` returns 404 with the list of available languages.
 
@@ -115,6 +119,10 @@ matching the query fetched pattern .
 This is the actual data structure.
 
 `[GET] /fuse/query/{queryId}/cursor/{cursorId}/nextPageData` allows fetching the next page while allowing deletion of the former page is needed.
+It answers 200 with the page's rows. An error is its HTTP status, with the error in `data.error` (since 0.17.1,
+KNOWN_ISSUES Q55; before, every error answered 200): 404 for an unknown query, 409 for a cursor read back after a
+restart (it has no iterator), 422 when the page runs out of its traversal budget (`onBreach: fail`, as the first page),
+400 for another refusal and 500 when the engine failed.
 
 ### Saved results (projection)
 
