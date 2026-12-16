@@ -87,6 +87,19 @@ public class StandardQueryController implements QueryController<QueryController,
                 error instanceof FuseError.Refusal ? BAD_REQUEST : otherwise;
     }
 
+    /** the error an answer carries: the answer itself when it is a {@link FuseError}, a {@link QueryResourceInfo}'s error, else null */
+    static FuseError errorOf(Object answer) {
+        return answer instanceof FuseError ? (FuseError) answer :
+                answer instanceof QueryResourceInfo ? ((QueryResourceInfo) answer).getError() : null;
+    }
+
+    /** Q55: the status of a failed page fetch: 404 for a {@link FuseError.NotFound}, 409 for a {@link FuseError.Conflict}, else {@link #refusalStatus} or 500 */
+    static Status pageFailureStatus(Object error) {
+        return error instanceof FuseError.NotFound ? NOT_FOUND :
+                error instanceof FuseError.Conflict ? CONFLICT :
+                refusalStatus(error, INTERNAL_SERVER_ERROR);
+    }
+
     protected QueryDriver driver() {
         return driver;
     }
@@ -102,9 +115,11 @@ public class StandardQueryController implements QueryController<QueryController,
 
     @Override
     public ContentResponse<Object> runV1Query(Query query, int pageSize, String cursorType) {
-        return Builder.builder(CREATED, INTERNAL_SERVER_ERROR )
-                .data(driver().run(query,pageSize,cursorType ))
-                .successPredicate(objectContentResponse -> true)
+        // Q55: an error is not 201: a refusal is 400 (422 for a refused budget), anything else 500
+        final Optional<Object> answer = driver().run(query, pageSize, cursorType);
+        return Builder.builder(CREATED, refusalStatus(answer.orElse(null), INTERNAL_SERVER_ERROR))
+                .data(answer)
+                .successPredicate(response -> response.getData() != null && !(response.getData() instanceof FuseError))
                 .compose();
 
     }
@@ -304,8 +319,13 @@ public class StandardQueryController implements QueryController<QueryController,
 
     @Override
     public ContentResponse<Object> fetchNextPage(String queryId, Optional<String> cursorId, int pageSize, boolean deleteCurrentPage) {
-        return Builder.builder(OK, NOT_FOUND)
-                .data(driver().getNextPageData(queryId,cursorId,pageSize,deleteCurrentPage))
+        // Q55: an error is not 200: an unknown query 404, an interrupted cursor 409, a refusal 400 (422 for a later page
+        // over its traversal budget, as the first page), anything else 500; no answer at all stays 404
+        final Optional<Object> page = driver().getNextPageData(queryId, cursorId, pageSize, deleteCurrentPage);
+        final Object error = page.map(StandardQueryController::errorOf).orElse(null);
+        return Builder.builder(OK, page.isPresent() ? pageFailureStatus(error) : NOT_FOUND)
+                .data(page)
+                .successPredicate(response -> response.getData() != null && error == null)
                 .compose();
     }
 
