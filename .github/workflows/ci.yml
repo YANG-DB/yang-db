@@ -110,10 +110,12 @@ jobs:
 
       - name: Cypher coverage rows link to real tests
         run: |
-          pip install botocore==1.44.22
+          pip install botocore==1.44.22 openapi-spec-validator==0.9.0
           python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check
+          python3 .github/scripts/openapi_drift.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_openapi_drift.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
           python3 -m unittest discover -s .github/scripts -p 'test_diff_coverage.py'
