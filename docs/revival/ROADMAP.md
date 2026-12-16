@@ -532,18 +532,17 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
-## Release 0.17.1 (patch of 0.17.0, prepared 2026-12-15, not tagged)
+## Release 0.17.1 (patch of 0.17.0, prepared 2026-12-15, released 2026-12-16 once tagged)
 - [x] Branch `release-prep-0.17.1` (PR into `release/0.17.x`): poms (26) and the MCP server version set to `0.17.1`, notes
       [docs/releases/v0.17.1.md](../releases/v0.17.1.md), the releases page (pick box, platform table, matrix column,
       upgrade block) and the timeline entry. Contents: Q55 (error statuses, client-visible), Q54 in part (scroll leaks,
       bench `__cmp` 400, CI diagnostics, 2 GB e2e heap), the AWS guide's heap floor, docs fixes. Not included: AWS smoke
       run 9, the Q54 dropped connection, anything from 0.18.0.
-- [ ] Date and coverage (`TODO-DATE`, `to be filled by the date PR`; `docs/coverage-history.json`) after the merge, from the CI
-      coverage artifact.
+- [x] Date (2026-12-16) and coverage (61.3% of lines, +0.1 points against 0.17.0's 61.2%; CI run 49724870456 on the release prep PR head, `coverage` artifact; `docs/coverage-history.json`).
 - [ ] Tag `v0.17.1` (needs the owner's word).
 - [ ] **The 0.17.0 features are still NOT run on a real AWS domain** (run 9 is open); the notes say so.
 
-## Release 0.17.0 (prepared 2026-12-14, not tagged)
+## Release 0.17.0 (prepared 2026-12-14, released 2026-12-15)
 - [x] Branch `release-prep-0.17.0`: poms set to `0.17.0`, notes [docs/releases/v0.17.0.md](../releases/v0.17.0.md) with a
       "Known issues" list (Q54, Q36, Q45, F35.3b; Q52 and Q53 are fixed and listed as changes) and an explicit "Not in 0.17.0" list, the releases page
       (pick box, platform table, feature matrix, upgrade block) and the timeline entry (F25, F29 added).
