@@ -43,6 +43,9 @@ package com.yangdb.fuse.model.resourceInfo;
  *
  */
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.yangdb.fuse.model.budget.BudgetBreach;
+
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
@@ -52,6 +55,9 @@ import java.io.StringWriter;
 public class FuseError {
     private String errorCode;
     private String errorDescription;
+    private String budget;
+    private Long limit;
+    private String hop;
 
     public FuseError() {}
 
@@ -87,6 +93,36 @@ public class FuseError {
         return errorDescription;
     }
 
+    /** F12: the traversal budget that ran out ({@code maxNodes}...), on a budget refusal only, else not rendered */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getBudget() {
+        return budget;
+    }
+
+    public void setBudget(String budget) {
+        this.budget = budget;
+    }
+
+    /** F12: the limit of the budget (or of the neighbourhood's {@code maxIds}) that ran out, else not rendered */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Long getLimit() {
+        return limit;
+    }
+
+    public void setLimit(Long limit) {
+        this.limit = limit;
+    }
+
+    /** F12: the hop (pattern tag) where the budget ran out, else not rendered */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getHop() {
+        return hop;
+    }
+
+    public void setHop(String hop) {
+        this.hop = hop;
+    }
+
     @Override
     public String toString() {
         return "FuseError{" +
@@ -118,6 +154,21 @@ public class FuseError {
 
         public Unprocessable(String errorCode, String errorDescription) {
             super(errorCode, errorDescription);
+        }
+
+        /**
+         * F12: the refusal of {@code breach} with its text, and the budget, limit and hop as fields; a neighbourhood
+         * too large ({@code maxIds}) carries the limit and the hop only
+         */
+        public Unprocessable(String errorCode, String errorDescription, BudgetBreach breach) {
+            super(errorCode, errorDescription);
+            if (breach != null) {
+                if (!BudgetBreach.MAX_IDS.equals(breach.getBudget())) {
+                    setBudget(breach.getBudget());
+                }
+                setLimit(breach.getLimit());
+                setHop(breach.getHop());
+            }
         }
     }
 

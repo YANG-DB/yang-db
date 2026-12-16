@@ -21,6 +21,7 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 import com.codahale.metrics.MetricRegistry;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.typesafe.config.ConfigFactory;
@@ -224,9 +225,33 @@ public class BudgetRefusalRoutesTest {
         Assert.assertTrue(reply.body, reply.body.contains("Query with id[none] not found in store"));
     }
 
-    private static void assertRefused(Reply reply) {
+    private static void assertRefused(Reply reply) throws IOException {
         Assert.assertEquals(reply.body, UNPROCESSABLE, reply.status);
         Assert.assertTrue(reply.body, reply.body.contains("traversal budget exceeded: " + NAMED));
+        // F12: the budget, its limit and the hop as fields of the object that holds the text
+        JsonNode error = errorHoldingText(new ObjectMapper().readTree(reply.body));
+        Assert.assertNotNull(reply.body, error);
+        Assert.assertEquals(reply.body, "maxNodes", error.path("budget").asText());
+        Assert.assertEquals(reply.body, 3, error.path("limit").asLong());
+        Assert.assertEquals(reply.body, "A", error.path("hop").asText());
+    }
+
+    /** the object whose errorDescription (a FuseError) or message (the page route's exception) is the refusal's text */
+    private static JsonNode errorHoldingText(JsonNode node) {
+        if (node.isObject()) {
+            for (String text : new String[]{"errorDescription", "message"}) {
+                if (node.path(text).asText().startsWith("traversal budget exceeded: ")) {
+                    return node;
+                }
+            }
+            for (JsonNode child : node) {
+                JsonNode found = errorHoldingText(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static void awaitServer() throws Exception {

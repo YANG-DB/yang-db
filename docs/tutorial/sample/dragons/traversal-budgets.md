@@ -83,6 +83,10 @@ traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern, raise the 
 The hop is the pattern tag of the step that ran out: the relationship's tag for a hop, the node's tag for the
 starting nodes.
 
+Next to the text, the error also names the budget, its limit and the hop as fields, so a client need not parse the
+text: `"budget": "maxNodes", "limit": 3, "hop": "A"` in the object that holds `errorDescription` (on the page route,
+next to the exception's `message`). A neighbourhood too large (`maxIds`) has `limit` and `hop` only.
+
 With `onBreach: truncate` the page holds the rows found before the budget ran out, and the result says which budget
 cut it short:
 
