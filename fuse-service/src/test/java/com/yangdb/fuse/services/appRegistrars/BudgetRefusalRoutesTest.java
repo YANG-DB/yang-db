@@ -79,7 +79,8 @@ import java.util.Optional;
  * KNOWN_ISSUES Q53: a traversal budget that runs out with {@code onBreach: fail} (F26) is refused with 422 on every
  * route that reads a page, and the error names the budget, its limit and the hop. The routes run over HTTP as the
  * service registers them, with the real query and page controllers and the real query driver; only the plan and the
- * page are stand-ins (the page runs out of budget, as {@code StandardPageDriver} does on OpenSearch).
+ * page are stand-ins (the page runs out of budget, as {@code StandardPageDriver} does on OpenSearch). Q55: also on a
+ * later page ({@code nextPageData}).
  */
 public class BudgetRefusalRoutesTest {
     private static final AppUrlSupplier URLS = new DefaultAppUrlSupplier("/fuse");
@@ -204,6 +205,23 @@ public class BudgetRefusalRoutesTest {
     public void testPageRouteOverBudgetIsUnprocessable() throws Exception {
         assertRefused(call("POST", "/fuse/query/q1/cursor/1/page", "{\"pageSize\":100}"));
         assertRefused(call("POST", "/fuse/query/q1/cursor/1/page", "{\"pageSize\":100,\"fetch\":true}"));
+    }
+
+    /** Q55: a later page over budget (GET .../nextPageData) answered 200 with the error in its body; now 422 as the first page */
+    @Test
+    public void testNextPageDataOverBudgetIsUnprocessable() throws Exception {
+        // a query stored without a cursor; the page of its cursor runs out of budget
+        Reply created = call("POST", "/fuse/query", "{\"id\":\"n1\",\"name\":\"n1\",\"ontology\":\"Dragons\",\"query\":" + V1_QUERY + "}");
+        Assert.assertEquals(created.body, 201, created.status);
+        assertRefused(call("GET", "/fuse/query/n1/cursor/1/nextPageData?pageSize=10", null));
+    }
+
+    /** Q55: the next page of an unknown query answered 200 with the error in its body; now 404 */
+    @Test
+    public void testNextPageDataOfAnUnknownQueryIsNotFound() throws Exception {
+        Reply reply = call("GET", "/fuse/query/none/cursor/1/nextPageData?pageSize=10", null);
+        Assert.assertEquals(reply.body, 404, reply.status);
+        Assert.assertTrue(reply.body, reply.body.contains("Query with id[none] not found in store"));
     }
 
     private static void assertRefused(Reply reply) {

@@ -198,8 +198,12 @@ def check_fuse_system(fuse, domain):
     cid = cursors[0].get("resourceId") if cursors else None
     add("create a query, a cursor and a page (fuse_system)", "-", f"query {qid}, cursor {cid}", bool(cid))
     if cid:
-        page = engine_http("GET", f"{fuse}/query/{qid}/cursor/{cid}/nextPageData?pageSize=5")
-        add("fetch the next page of the cursor", "-", "answered" if page and not page.get("error") else page, bool(page) and not page.get("error"))
+        try:
+            page = engine_http("GET", f"{fuse}/query/{qid}/cursor/{cid}/nextPageData?pageSize=5")
+            add("fetch the next page of the cursor", "-", "answered" if page and not page.get("error") else page, bool(page) and not page.get("error"))
+        except urllib.error.HTTPError as e:
+            # Q55: a failed page is an HTTP error status (it was 200 with the error in the body); a fail row, the checks go on
+            add("fetch the next page of the cursor", "-", f"HTTP {e.code}", False)
     domain.call("POST", "/fuse_system/_refresh")
     for kind in ["query", "cursor", "page"]:
         n = domain.count("fuse_system", {"query": {"match": {"kind": kind}}})

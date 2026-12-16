@@ -425,6 +425,16 @@ def budget_check(fuse):
         status, page = send(f"{fuse}/query/budget-page/cursor/{cid}/page", {"pageSize": 100000})
         checks.append(("maxNodes=3, onBreach fail: 422 on the cursor page route naming budget and hop",
                        status == 422 and "maxNodes=3 at hop" in page, f"HTTP {status}: {page[:200]}"))
+        # Q55: also on a later page, GET .../nextPageData (it answered 200 with the error in its body)
+        send(f"{fuse}/query", {"id": "budget-next", "name": "next", "ontology": "Dragons", "query": own})
+        _, created = send(f"{fuse}/query/budget-next/cursor", {"cursorType": "paths", "budget": {"maxNodes": 3}})
+        cid = ((json.loads(created) if created.startswith("{") else {}).get("data") or {}).get("resourceId") or "1"
+        try:
+            status, page = 200, json.dumps(http("GET", f"{fuse}/query/budget-next/cursor/{cid}/nextPageData?pageSize=100000"))
+        except urllib.error.HTTPError as e:
+            status, page = e.code, e.read().decode(errors="replace")
+        checks.append(("maxNodes=3, onBreach fail: 422 on nextPageData naming budget and hop",
+                       status == 422 and "maxNodes=3 at hop" in page, f"HTTP {status}: {page[:200]}"))
         cut = post("truncate", {"maxNodes": 3, "onBreach": "truncate"})
         flag = found(cut, "truncated")
         checks.append(("maxNodes=3, onBreach truncate: fewer rows, flagged truncated",

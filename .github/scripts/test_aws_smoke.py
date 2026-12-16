@@ -260,6 +260,21 @@ class ProductionChecks(unittest.TestCase):
         self.assertIn("EngineError", sc.rows[0][2])
         self.assertNotIn("{0:", sc.rows[0][2])
 
+    def test_fuse_system_next_page_error_status_is_a_fail_row_and_the_counts_still_run(self):
+        # Q55: nextPageData answers an error with its HTTP status (it was 200 with the error in the body)
+        sc = self.sc()
+
+        def http(m, u, b=None, t=0):
+            if "nextPageData" in u:
+                raise sc.urllib.error.HTTPError(u, 500, "engine error", {}, None)
+            return {"data": {"resourceId": "smoke-persons", "cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.engine_http = http
+        sc.check_fuse_system("f", self.FakeDomain())
+        v = self.verdicts(sc)
+        self.assertEqual("FAIL", v["fetch the next page of the cursor"])
+        self.assertIn("HTTP 500", [r for r in sc.rows if r[0] == "fetch the next page of the cursor"][0][2])
+        self.assertEqual("pass", v["fuse_system documents of kind page"])
+
     def test_restart_waits_for_health_checks_what_survived_and_does_not_judge_the_old_cursor(self):
         sc = self.sc()
         sc.engine_healthy = lambda fuse, timeout=300: 12
