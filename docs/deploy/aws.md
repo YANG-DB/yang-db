@@ -368,13 +368,21 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 
   | Instance (examples) | Memory | Heap | In-flight limit (10%) | Advice |
   |---|---|---|---|---|
-  | `t3.small.search` | 2 GiB | 1 GiB | about 100 MB | defaults; one load at a time; lower `maxMb` to 2 if you see 429s |
+  | `t3.small.search` | 2 GiB | 1 GiB | about 100 MB | for trying it out only: see the heap floor below; one load at a time; lower `maxMb` to 2 if you see 429s |
   | `m6g.large.search` | 8 GiB | 4 GiB | about 400 MB | defaults |
   | `r6g.xlarge.search` and larger | 32 GiB and up | 16 GiB and up | about 1.6 GB and up | defaults; raise `maxMb` toward 15 only after the domain's `ThreadpoolWriteRejected` metric stays at 0 |
 
   The engine retries a rejected chunk, so a few 429s slow a load down but don't fail it; many 429s in the domain's
   metrics mean fewer parallel loads or a smaller `maxMb`. The 512 MB heap of the Docker quickstart (a 51 MB limit)
   is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`docker/bench/load_profile.py`).
+- **Heap floor: plan for a 2 GiB JVM heap or more on the data nodes** (an instance with 4 GiB of memory or more, since the
+  heap is half the memory). In YANG-DB's own CI (one Docker OpenSearch node, no AWS domain), loading 10 copies of the
+  tutorial data and then running the e2e queries on a 512 MB heap tripped the parent circuit breaker 4 times, and on a
+  1 GB heap 256 times (the load peaked at 762 to 782 MB); a tripped breaker answers HTTP 429, which showed up as
+  the occasional failure of a scan (Q54). CI now runs that node with 2 GB. Not measured: which instance types or load
+  sizes a real domain needs, or the breaker count at 2 GB over many runs. Watch the domain's `ParentBreakerTripped`
+  (or the `breakers.parent.tripped` node stat) and `JVMMemoryPressure` metrics; if the breaker trips, add heap before
+  lowering `maxMb`.
 - **Upgrading.** Rebuild the image on a new `BASE` (or a changed ontology) and deploy it with a new tag.
 
 ## Index settings
