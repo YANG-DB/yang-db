@@ -479,7 +479,16 @@ var PLANNED = [
    {c:"tooling", id:"S6", t:"ICIJ Offshore Leaks", d:"An investigation graph: how two companies connect, officers across jurisdictions, fuzzy name search as a starting point.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.17.0", date:"2026-12-15", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+ {v:"0.17.1", date:"TODO-DATE", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+  title:"Error statuses and scroll cleanup",
+  img:"ghcr.io/yang-db/yang.db:0.17.1",
+  f:[
+   {c:"query", id:"Q55", t:"Errors answer an error status", d:"POST /query/v1/run answers 500 (was 201) for an error that is not a refusal; nextPageData answers 422 for a later page over a traversal budget, 404 for an unknown query, 409 for a cursor read back after a restart and 500 for other engine errors (was 200). Bodies unchanged. Client-visible.",
+    l:[["Release notes", NOTES("0.17.1")+"#changes"]]},
+   {c:"platform", id:"Q54", t:"No more leaked scroll contexts", d:"A failed scroll page clears its scroll; deleting a cursor or a query, or a budget stop, clears the open scrolls. The benchmark storage comparison no longer fails with a 400, and the CI OpenSearch gets a 2 GB heap after its circuit breaker tripped. The AWS guide gains a heap floor.",
+    l:[["Release notes", NOTES("0.17.1")+"#fixes"],["AWS guide", G+"docs/deploy/aws.md"]]}
+  ]},
+ {v:"0.17.0", date:"2026-12-15", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
   title:"GraphRAG on OpenSearch",
   img:"ghcr.io/yang-db/yang.db:0.17.0",
   f:[
