@@ -66,7 +66,7 @@ jobs:
       - name: Generated code is up to date with the spec
         run: python3 clients/python/scripts/check_generated.py
       - name: Python client tests (coverage excludes the generated code)
-        run: pytest clients/python --cov --cov-report=term
+        run: pytest clients/python --cov --cov-config=clients/python/pyproject.toml --cov-report=term
       - name: Lint the hand-written code
         run: ruff check clients/python
 
