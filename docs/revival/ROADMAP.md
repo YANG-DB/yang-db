@@ -1843,6 +1843,12 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   `GET /query/cypher/run`; flagged, not fixed). All
                   containers share the runner's CPU: balancing, not scale-out. The other checks stay on task 1. `results.json` key `multi_task`,
                   a small table in the benchmark report; the CI Docker e2e job rehearses the two-engine flow. No engine code changed.
+            - [x] **The two-engine rehearsal's "99 of 100 right"** (PR `fix/smoke-rehearsal-99-of-100`, 2026-12-17): the load rows
+                  now say what each wrong answer was (status and body, relationship count, or exception; `not_right` in
+                  `results.json`). The one wrong answer was a connection closed with no HTTP answer that never reached the
+                  engine (its log has one request fewer, no error), not wrong rows: KNOWN_ISSUES Q59, cause not found (Docker's
+                  port proxy or the engine's Jooby/Netty server). The concurrency and load checks now ask such a request once
+                  more and say so in the row (`asked_again`); anything with an answer is never asked again. 5 tests.
             - [ ] **Fold the measured permission list into `fgac-role.json`** once a minimize run has executed (blocked on run 9).
             - [ ] **Request-size limit and in-place upgrade:** the ~10 MB request limit of small instance types against the bulk
                   size, and an in-place upgrade 2.19 to 3.9 with the checks run before and after (about 4 units, own PR).
