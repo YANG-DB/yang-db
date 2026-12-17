@@ -135,6 +135,8 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check
+          python3 .github/scripts/benchmark_report.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_benchmark_report.py'
           python3 .github/scripts/openapi_drift.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_openapi_drift.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'
