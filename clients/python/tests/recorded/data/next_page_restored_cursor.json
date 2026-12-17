@@ -10,13 +10,13 @@
   "body": null,
   "credentials": "basic"
  },
- "status": 500,
+ "status": 409,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921265546702618624",
-  "elapsed": "00000094",
-  "renderElapsed": "00000003",
-  "totalElapsed": "00000097",
+  "requestId": "FR921442953912909824",
+  "elapsed": "00000071",
+  "renderElapsed": "00000001",
+  "totalElapsed": "00000072",
   "data": {
    "resourceUrl": null,
    "resourceId": null,
@@ -27,7 +27,7 @@
    "type": "concrete",
    "error": {
     "errorCode": "Query",
-    "errorDescription": "failed fetching next page for query rec-restore"
+    "errorDescription": "cursor rec-restore/1 can't return more pages here (interrupted): the engine task that ran it restarted or stopped before its last page. The pages it already returned can still be read; post the query again to run it from the start."
    },
    "innerUrlResourceInfos": [],
    "cursorResourceInfos": []

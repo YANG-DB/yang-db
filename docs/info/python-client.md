@@ -244,7 +244,7 @@ decoded body).
 | `BudgetExceeded` | 422: a traversal budget ran out with `on_breach="fail"` (a subclass of `Unprocessable`) | `budget`, `limit`, `hop` |
 | `NeighbourhoodTooLarge` | 422: a neighbourhood has more than `maxIds` nodes (a subclass of `Unprocessable`) | `limit`, `hop` |
 | `Unprocessable` | any other 422 | |
-| `ServerError` | 5xx: the engine failed (an invalid Cypher can still answer 500 on some routes) | |
+| `ServerError` | 5xx: the engine failed (an invalid Cypher, an unknown cursor and a restored cursor answer 400, 404 and 409, not 500, since 0.18.0) | |
 | `TransportError` | connect or read failure, or a timeout; httpx's exception is `__cause__` | |
 | `VersionMismatchError` | `strict_version=True` and the engine is another major.minor | |
 

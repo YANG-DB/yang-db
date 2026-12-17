@@ -25,7 +25,7 @@
      "moduleVersion": null,
      "methodName": "aggregateProjection",
      "fileName": "QueryControllerRegistrar.java",
-     "lineNumber": 467,
+     "lineNumber": 473,
      "className": "com.yangdb.fuse.services.appRegistrars.QueryControllerRegistrar$API",
      "nativeMethod": false
     },

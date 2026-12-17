@@ -25,10 +25,10 @@
  "status": 201,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264440580571136",
-  "elapsed": "00000030",
+  "requestId": "FR921441829470142464",
+  "elapsed": "00000036",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000030",
+  "totalElapsed": "00000036",
   "data": {
    "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-hood",
    "resourceId": "rec-hood",
@@ -68,7 +68,7 @@
         "resultType": "neighbourhood",
         "queryId": "rec-hood",
         "cursorId": "1",
-        "timestamp": 1797483358900,
+        "timestamp": 1797525651707,
         "tag": "d",
         "type": "Dragon",
         "reached": 3,

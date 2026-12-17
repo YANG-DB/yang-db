@@ -15,14 +15,14 @@
  "status": 200,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264438806380544",
-  "elapsed": "00000026",
+  "requestId": "FR921441828333486080",
+  "elapsed": "00000005",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000026",
+  "totalElapsed": "00000005",
   "data": {
    "queryId": "rec-profile",
    "cursorId": "2",
-   "timestamp": 1797483358417,
+   "timestamp": 1797525651405,
    "pattern": {
     "ont": "Dragons",
     "name": "rec-profile"
@@ -144,7 +144,7 @@
    "queryId": "rec-profile",
    "cursorId": "1",
    "pageId": "2",
-   "executeMs": 11.75,
+   "executeMs": 2.91,
    "rowsMs": 0.01,
    "steps": [
     {
