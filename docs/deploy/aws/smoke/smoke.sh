@@ -9,6 +9,7 @@
 #   smoke.sh assume     assume the engine role; the temporary credentials go to $GITHUB_ENV as ENGINE_AWS_* (masked)
 #   smoke.sh engine     start the engine image against the domain with opensearch.auth.type = sigv4
 #   smoke.sh scale-args print the --bulk-rows / --projection-sizes arguments of smoke_checks.py for $SMOKE_SCALE
+#   smoke.sh scale-meta print the --scale / --instance-type / --volume-gb arguments (they name the run in results.json)
 #
 # Needs: aws CLI, jq, python3 with botocore (sigv4_call.py), docker (engine). Credentials of the deployer role in the
 # environment (the workflow gets them from OIDC). Every command is echoed; no credential is ever an argument.
@@ -19,8 +20,8 @@
 #   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user
 #   ENGINE_ROLE_NAME       default yangdb-smoke-engine
 #   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
-#   SMOKE_SCALE            off (default) or large: the domain size and the load size (see the constants below)
-#   SMOKE_BULK_ROWS        scale=large only: rows of the bulk load, default LARGE_BULK_ROWS
+#   SMOKE_SCALE            off (default), medium or large: the domain size and the load size (see the constants below)
+#   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,33 +37,49 @@ ENGINE_ROLE_NAME="${ENGINE_ROLE_NAME:-yangdb-smoke-engine}"
 ENGINE_IMAGE="${ENGINE_IMAGE:-yangdb/yang.db:Dragons}"
 CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
 
-# Scale: one place for every number that differs between the default run and the large one.
-# off   = what the smoke test always did: one t3.small.search node, 10 GB gp3, 100,000 rows.
-# large = one m6g.large.search data node (10 MiB request limit, gp3 10 GiB to 1 TiB per the AWS quotas page, so 100 GB is
-#         inside it), 100 GB gp3, 1,000,000 rows. Change the large numbers here.
+# Scale: one place for every number that differs between the default run and the bigger ones. One block per scale; a new
+# scale (huge) is one more block here, its name in SCALES and its entry in .github/scripts/benchmark_report.py.
+# off    = what the smoke test always did: one t3.small.search node, 10 GB gp3, 100,000 rows. Its name in the benchmark
+#          report is small (docs/benchmarks/aws/small.json).
+# medium = one m6g.large.search data node, 50 GB gp3, 250,000 rows. Change the numbers here.
+# large  = one m6g.large.search data node (10 MiB request limit, gp3 10 GiB to 1 TiB per the AWS quotas page, so 100 GB is
+#          inside it), 100 GB gp3, 1,000,000 rows. Change the large numbers here.
+# medium and large take SMOKE_BULK_ROWS (at least BIGGER_PROJECTION_FIXED) and project BIGGER_PROJECTION_FIXED rows and the bulk rows.
 SCALE="${SMOKE_SCALE:-off}"
+SCALES="off medium large"
+OFF_REPORT_NAME=small
 OFF_INSTANCE_TYPE=t3.small.search
 OFF_VOLUME_GB=10
 OFF_BULK_ROWS=100000
 OFF_PROJECTION_SIZES=1000,10000,100000
+MEDIUM_REPORT_NAME=medium
+MEDIUM_INSTANCE_TYPE=m6g.large.search
+MEDIUM_VOLUME_GB=50
+MEDIUM_BULK_ROWS=250000
+LARGE_REPORT_NAME=large
 LARGE_INSTANCE_TYPE=m6g.large.search
 LARGE_VOLUME_GB=100
 LARGE_BULK_ROWS=1000000
-LARGE_PROJECTION_FIXED=100000   # the large run's projection sizes are this and the bulk rows
-case "$SCALE" in
-    off)
-        INSTANCE_TYPE=$OFF_INSTANCE_TYPE; VOLUME_GB=$OFF_VOLUME_GB
-        BULK_ROWS=$OFF_BULK_ROWS; PROJECTION_SIZES=$OFF_PROJECTION_SIZES ;;
-    large)
-        INSTANCE_TYPE=$LARGE_INSTANCE_TYPE; VOLUME_GB=$LARGE_VOLUME_GB
-        BULK_ROWS="${SMOKE_BULK_ROWS:-$LARGE_BULK_ROWS}"
-        if ! [[ "$BULK_ROWS" =~ ^[0-9]+$ ]] || [ "$BULK_ROWS" -lt "$LARGE_PROJECTION_FIXED" ]; then
-            echo "SMOKE_BULK_ROWS must be a number of at least $LARGE_PROJECTION_FIXED, not '$BULK_ROWS'" >&2
-            exit 2
-        fi
-        PROJECTION_SIZES="$LARGE_PROJECTION_FIXED,$BULK_ROWS" ;;
-    *) echo "SMOKE_SCALE must be off or large, not '$SCALE'" >&2; exit 2 ;;
+BIGGER_PROJECTION_FIXED=100000   # the projection sizes of medium and large are this and the bulk rows
+case " $SCALES " in
+    *" $SCALE "*) ;;
+    *) echo "SMOKE_SCALE must be one of: ${SCALES// /, } (not '$SCALE')" >&2; exit 2 ;;
 esac
+SCALE_UP="$(echo "$SCALE" | tr '[:lower:]' '[:upper:]')"
+_scale_var() { local v="${SCALE_UP}_$1"; echo "${!v}"; }
+REPORT_NAME="$(_scale_var REPORT_NAME)"
+INSTANCE_TYPE="$(_scale_var INSTANCE_TYPE)"
+VOLUME_GB="$(_scale_var VOLUME_GB)"
+if [ "$SCALE" = off ]; then
+    BULK_ROWS=$OFF_BULK_ROWS; PROJECTION_SIZES=$OFF_PROJECTION_SIZES
+else
+    BULK_ROWS="${SMOKE_BULK_ROWS:-$(_scale_var BULK_ROWS)}"
+    if ! [[ "$BULK_ROWS" =~ ^[0-9]+$ ]] || [ "$BULK_ROWS" -lt "$BIGGER_PROJECTION_FIXED" ]; then
+        echo "SMOKE_BULK_ROWS must be a number of at least $BIGGER_PROJECTION_FIXED, not '$BULK_ROWS'" >&2
+        exit 2
+    fi
+    PROJECTION_SIZES="$BIGGER_PROJECTION_FIXED,$BULK_ROWS"
+fi
 
 # Index patterns of the Dragons tutorial data (docker/e2e/load_tutorial.py FILES), the indices the engine loads and reads,
 # and smoke_knn, the generated knn_vector documents of the feature checks (smoke_checks.py --feature-checks).
@@ -311,12 +328,17 @@ cmd_renew() {
 
 cmd_scale_args() {
     local extra=""
-    [ "$SCALE" = large ] && extra=" --rerun-after-bulk"   # off prints exactly what the workflow always passed
+    [ "$SCALE" != off ] && extra=" --rerun-after-bulk"   # off prints exactly what the workflow always passed
     echo "--bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES$extra"
+}
+
+cmd_scale_meta() {
+    echo "--scale $REPORT_NAME --instance-type $INSTANCE_TYPE --volume-gb $VOLUME_GB"
 }
 
 case "${1:-}" in
     scale-args) cmd_scale_args ;;
+    scale-meta) cmd_scale_meta ;;
     refresh) cmd_refresh ;;
     renew) cmd_renew ;;
     create) cmd_create ;;

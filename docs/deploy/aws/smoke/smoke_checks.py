@@ -35,11 +35,21 @@ Production questions (every figure is measured in the run, no threshold is assum
                thread pool (`rejected`) in the probe phase and from the engine log
   --phase minimize  as the master user: take each permission of the engine role away, one at a time, rerun a small
                suite as the engine role, put the role back. Reports which removals broke the suite
+  --results-json PATH   writes the measured numbers (and only those) to a JSON file: see "results.json" below
   --phase refresh with --renew-cmd: the engine runs on renewable credentials (credential_process, see smoke.sh refresh);
                the first credentials expire during the loop, a renewal is written part-way through, queries must go on
                answering after the first credentials' expiry
+
+results.json (--results-json PATH, schema_version 1; the benchmark report docs/benchmarks/aws.html is built from it):
+  scale, instance_type, volume_gb (from --scale, --instance-type, --volume-gb), bulk_rows, opensearch_version, date (UTC day),
+  bulk_load {seconds, rows_per_second}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
+  read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms}], latency_ms {probe: {p50, p95, max, runs}},
+  latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
+  cursors_created}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
+  projection_index_bytes}, checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
+  endpoint, domain name, account, role, user, ARN, e-mail, IP or host name: the writer replaces any string that looks like one.
 """
-import argparse, concurrent.futures, datetime, math, csv, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures, datetime, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -61,6 +71,11 @@ HOPS = [("MemberOf, Person to Guild", "MATCH (a:Person)-[m:MemberOf]->(g:Guild) 
          "OwnsDragon.csv", "Person.csv", "Dragons.csv")]
 
 rows = []        # (check, from the domain, from the engine, verdict)
+results = {}     # the measured numbers for --results-json
+results_ctx = ""  # "" or "_with_bulk_rows": the reads rerun on the bulk-loaded data go to their own sections
+RESULTS_SCHEMA_VERSION = 1
+# What the results file must never hold (the unit test scans a fake run for the same patterns)
+RESULTS_FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b"]
 forbidden = []   # (call, detail): every 403 seen
 engine_http = load_tutorial.http
 
@@ -94,6 +109,59 @@ class Domain:
     def count(self, index, query=None):
         status, text = self.call("POST", f"/{index}/_count", query or {"query": {"match_all": {}}})
         return json.loads(text)["count"] if status == 200 else f"HTTP {status}"
+
+
+def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None):
+    """Every key exists from the start with null (not measured); the checks fill them in."""
+    results.clear()
+    results.update({
+        "schema_version": RESULTS_SCHEMA_VERSION, "scale": scale, "instance_type": instance_type, "volume_gb": volume_gb,
+        "bulk_rows": bulk_rows or None, "opensearch_version": version,
+        "date": today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+        "bulk_load": {"seconds": None, "rows_per_second": None}, "projection": [],
+        "latency_ms": {}, "latency_ms_with_bulk_rows": {},
+        "concurrency": None, "concurrency_with_bulk_rows": None,
+        "restart_healthy_seconds": None,
+        "probe": {"write_rejected": None, "search_rejected": None, "projection_index_bytes": None},
+        "checks": {"passed": 0, "failed": 0, "info": 0, "failed_names": []}})
+
+
+def rec(key, value, ctx=False):
+    """Records a measured value under results[key + results_ctx] (ctx=True) or results[key]."""
+    results[key + (results_ctx if ctx else "")] = value
+
+
+def scrubbed(o):
+    """The same structure with every string that matches RESULTS_FORBIDDEN replaced by '[removed]'."""
+    if isinstance(o, str):
+        return "[removed]" if any(re.search(x, o) for x in RESULTS_FORBIDDEN) else o
+    if isinstance(o, dict):
+        return {scrubbed(k): scrubbed(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [scrubbed(v) for v in o]
+    return o
+
+
+def write_results(path):
+    """Writes results.json: the measured numbers and the pass/fail counts. A later phase (the probe) adds its probe numbers and
+    its check counts to the file an earlier phase wrote and changes nothing else in it."""
+    out = dict(results)
+    if os.path.exists(path):
+        with open(path) as f:
+            out = json.load(f)
+        mine, c = results, out["checks"]
+        out["checks"] = {k: c[k] + mine["checks"][k] for k in ("passed", "failed", "info")}
+        out["checks"]["failed_names"] = c["failed_names"] + mine["checks"]["failed_names"]
+        out["probe"] = {k: (mine["probe"][k] if mine["probe"].get(k) is not None else out["probe"].get(k)) for k in mine["probe"]}
+    with open(path, "w") as f:
+        json.dump(scrubbed(out), f, indent=2, sort_keys=True)
+        f.write("\n")
+
+
+def tally_checks():
+    """The check counts and the name of every failed check, from the rows of this run."""
+    results["checks"] = {"passed": sum(r[3] == "pass" for r in rows), "failed": sum(r[3] == "FAIL" for r in rows),
+                         "info": sum(r[3] == "info" for r in rows), "failed_names": [r[0] for r in rows if r[3] == "FAIL"]}
 
 
 def add(check, domain, engine, ok):
@@ -286,29 +354,38 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
     for target in targets:
         where, label = projection_where(target, bulk_rows), f"about {target} rows"
         q = f"MATCH (h:Horse) WHERE {where} RETURN *"
+        entry = {"target_rows": target, "saved_rows": None, "normal_run_ms": None, "write_ms": None, "read_back_ms": None,
+                 "read_back_pages": None, "aggregate_p50_ms": None, "rerun_first_page_p50_ms": None, "read_first_page_p50_ms": None}
+        results.setdefault("projection", []).append(entry)
         try:
             t = time.perf_counter()
             ents, _, _ = engine_run(fuse, q, page_size=max(target * 2, 1000))
             t_run = (time.perf_counter() - t) * 1000
+            entry["normal_run_ms"] = round(t_run)
             rows = ents.get("Horse", 0)
             t = time.perf_counter()
             _, _, proj = engine_run(fuse, q, cursor="projection", page_size=max(target * 2, 1000))
             t_write = (time.perf_counter() - t) * 1000
+            entry["write_ms"] = round(t_write)
             qid = (proj.get("data") or {}).get("resourceId")
             domain.call("POST", "/projection_dragons/_refresh")
             stored = domain.count("projection_dragons", {"query": {"term": {"queryId": qid}}})
+            entry["saved_rows"] = stored if isinstance(stored, int) else None
             add(f"projection, {label}: rows saved against rows of the normal run", rows, stored, stored == rows and rows > 0)
             t = time.perf_counter()
             read_rows, pages = read_back_all(fuse, qid, page_size)
             t_read = (time.perf_counter() - t) * 1000
+            entry["read_back_ms"], entry["read_back_pages"] = round(t_read), pages
             add(f"projection, {label}: read back in pages of {page_size}", rows, f"{read_rows} rows in {pages} pages, {t_read:.0f} ms",
                 read_rows == rows)
             first_run = timed(lambda: engine_run(fuse, q, page_size=100), 5)
             first_read = timed(lambda: engine_http("GET", f"{fuse}/query/{qid}/projection?pageSize=100"), 5)
+            entry["rerun_first_page_p50_ms"], entry["read_first_page_p50_ms"] = round(percentile(first_run, 50)), round(percentile(first_read, 50))
             add(f"projection, {label}: first page of 100, re-running against reading", "-",
                 f"re-run p50 {percentile(first_run, 50):.0f} ms, read p50 {percentile(first_read, 50):.0f} ms", None)
             agg = timed(lambda: engine_http("GET", f"{fuse}/query/{qid}/projection/aggregate?" + urllib.parse.urlencode(
                 {"tag": "h", "field": "weight"})), 3)
+            entry["aggregate_p50_ms"] = round(percentile(agg, 50))
             add(f"projection, {label}: aggregate over the saved rows (weight)", "-",
                 f"p50 {percentile(agg, 50):.0f} ms, against {t_run:.0f} ms to run the query again", None)
             be = break_even(t_run, t_write, t_read)
@@ -339,6 +416,7 @@ def check_bulk_load(fuse, domain, n, restore=False):
     want = before + n if isinstance(before, int) else "?"
     add(f"bulk load of {n} Horse rows in one request ({len(body) / 1e6:.1f} MB): stored after", want,
         f"{ok} loaded, {bad} failed" + (f" (first: {str(first)[:80]})" if first else "") + f"; domain {after}", bad == 0 and after == want)
+    results["bulk_load"] = {"seconds": round(secs, 1), "rows_per_second": round(n / max(secs, 0.001))}
     add("bulk load speed", "-", f"{secs:.0f} s, {n / max(secs, 0.001):.0f} rows/s", None)
     if restore:   # the CI rehearsal shares its OpenSearch with the steps after it: put the tutorial data back
         restore_tutorial(fuse, domain)
@@ -360,12 +438,23 @@ def timed(fn, n):
 
 
 def latency_row(label, ms):
+    results.setdefault("latency_ms" + results_ctx, {})[label] = {
+        "p50": round(percentile(ms, 50)), "p95": round(percentile(ms, 95)), "max": round(max(ms)), "runs": len(ms)}
     add(f"latency, {label} ({len(ms)} runs)", "-",
         f"p50 {percentile(ms, 50):.0f} ms, p95 {percentile(ms, 95):.0f} ms, max {max(ms):.0f} ms", None)
 
 
 def check_scale_reads(fuse, domain, runs=10):
     """--rerun-after-bulk: the read checks again with the bulk-loaded Horse rows in the domain, and the latency of reading them."""
+    global results_ctx
+    results_ctx = "_with_bulk_rows"
+    try:
+        _scale_reads(fuse, domain, runs)
+    finally:
+        results_ctx = ""
+
+
+def _scale_reads(fuse, domain, runs):
     add("reads with the bulk rows loaded", "-", f"horse documents in the domain: {domain.count('horse')}", None)
     latency_row("count of Horse (bulk rows)", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *"), runs))
     latency_row("first page of 10 Horses", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *", page_size=10), runs))
@@ -404,6 +493,8 @@ def check_concurrency(fuse, domain, workers=10, per_worker=5):
     for a in answers:
         if a != want:
             wrong[a] = wrong.get(a, 0) + 1
+    rec("concurrency", {"workers": workers, "queries": len(answers), "right": len(answers) - sum(wrong.values()),
+                        "queries_per_second": round(len(answers) / secs, 1), "cursors_created": None}, ctx=True)
     add(f"{workers} workers, {workers * per_worker} one-hop queries, each answers {want}", f"CSV {want}",
         f"{len(answers) - sum(wrong.values())} of {len(answers)} right, {len(answers) / secs:.1f} queries/s"
         + (f"; the others answered {wrong}" if wrong else ""), not wrong)
@@ -417,6 +508,7 @@ def check_concurrency(fuse, domain, workers=10, per_worker=5):
         return bool((res.get("data") or {}).get("cursorResourceInfos"))
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         made = list(pool.map(create, range(workers)))
+    results["concurrency" + results_ctx]["cursors_created"] = sum(made)
     add(f"{workers} queries with a cursor created at once", "-", f"{sum(made)} of {workers} created", all(made))
 
 
@@ -449,6 +541,7 @@ def check_restart(fuse, domain, restart_cmd, timeout=300):
     before = {k: domain.count("fuse_system", {"query": {"match": {"kind": k}}}) for k in ("query", "cursor", "page")}
     subprocess.run(restart_cmd, shell=True, check=True)
     back = engine_healthy(fuse, timeout)
+    results["restart_healthy_seconds"] = back
     add("restart the engine: it is healthy again after", "-", f"{back} s" if back is not None else "not in %d s" % timeout, back is not None)
     if back is None:
         return
@@ -505,13 +598,15 @@ def probe_service(domain):
     if status == 200:
         nodes = json.loads(text).get("nodes", {})
         for pool in ("write", "search"):
-            add(f"{pool} thread pool: requests rejected since the domain started", "-",
-                sum((n.get("thread_pool", {}).get(pool, {}) or {}).get("rejected", 0) for n in nodes.values()), None)
+            rejected = sum((n.get("thread_pool", {}).get(pool, {}) or {}).get("rejected", 0) for n in nodes.values())
+            results.setdefault("probe", {})[pool + "_rejected"] = rejected
+            add(f"{pool} thread pool: requests rejected since the domain started", "-", rejected, None)
     else:
         add("thread pool rejections", "-", f"HTTP {status}", None)
     status, text = domain.call("GET", "/projection_dragons/_stats/store,docs")
     if status == 200:
         t = json.loads(text or "{}").get("_all", {}).get("primaries", {})
+        results.setdefault("probe", {})["projection_index_bytes"] = t.get("store", {}).get("size_in_bytes")
         add("saved-results index projection_dragons: size on disk, documents (nested ones included)", "-",
             f"{t.get('store', {}).get('size_in_bytes', '?')} bytes, {t.get('docs', {}).get('count', '?')} documents", None)
     # The answer is JSON (the call asks for it), so counting words counted the empty list "[]" as 1 index (runs 6 and 7)
@@ -915,6 +1010,10 @@ def main(argv=None):
     p.add_argument("--renew-cmd", help="refresh phase: the command that writes renewed credentials")
     p.add_argument("--refresh-minutes", type=int, default=17)
     p.add_argument("--renew-at", type=int, default=5)
+    p.add_argument("--results-json", metavar="PATH", help="write the measured numbers to this JSON file (no ids, endpoints or accounts); the probe phase adds to an existing file")
+    p.add_argument("--scale", help="the scale's name in the benchmark report (small, medium, large), from smoke.sh scale-meta")
+    p.add_argument("--instance-type", help="the domain's instance type, from smoke.sh scale-meta")
+    p.add_argument("--volume-gb", type=int, help="the domain's volume size in GB, from smoke.sh scale-meta")
     p.add_argument("--delete-wait", type=int, default=70, help="seconds to wait before the olderThan=1m delete")
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
@@ -922,6 +1021,7 @@ def main(argv=None):
     if not a.local_opensearch and not a.region:
         p.error("--region or AWS_REGION is needed with --endpoint")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
+    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version)
     if a.phase != "checks":
         if a.phase == "probe":
             probe_service(domain)
@@ -938,6 +1038,7 @@ def main(argv=None):
                        "minimize": ("Master user changes the role, the engine role runs the suite; the role is restored at the end. Every value was measured in this run.", "Engine role, one permission at a time"),
                        "refresh": ("The engine reads renewable credentials (credential_process). Every value was measured in this run.", "Credential renewal")}[a.phase]
         write_summary(a.summary, a.version, note, title=title)
+        finish_results(a)
         failed = [r for r in rows if r[3] == "FAIL"]
         print("SMOKE PASS" if not failed and not forbidden else f"SMOKE FAIL: {len(failed)} check(s), {len(forbidden)} 403(s)")
         return 1 if failed or forbidden else 0
@@ -986,9 +1087,16 @@ def main(argv=None):
                       title="Smoke checks, rehearsal")
     else:
         write_summary(a.summary, a.version, f"Engine role, `opensearch.auth.type = sigv4`, region {a.region}. Every value was measured in this run.")
+    finish_results(a)
     failed = [r for r in rows if r[3] == "FAIL"]
     print("SMOKE PASS" if not failed and not forbidden else f"SMOKE FAIL: {len(failed)} check(s), {len(forbidden)} 403(s)")
     return 1 if failed or forbidden else 0
+
+
+def finish_results(a):
+    if a.results_json:
+        tally_checks()
+        write_results(a.results_json)
 
 
 if __name__ == "__main__":

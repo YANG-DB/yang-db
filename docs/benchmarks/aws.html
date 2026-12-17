@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YANG-DB on Amazon OpenSearch Service: benchmark report</title>
+<meta name="description" content="Measured numbers of the YANG-DB AWS smoke test at three scales: bulk load, saved results, latency, concurrency and restart. Only what was measured is shown.">
+<meta property="og:title" content="YANG-DB on Amazon OpenSearch Service: benchmark report">
+<meta property="og:description" content="One table per domain size, one row per measure, 'not measured' where a number was not produced.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yang-db.github.io/yang-db/benchmarks/aws.html">
+<style>
+:root{--bg:#0b0f17;--surface:#131a26;--surface-2:#182131;--border:#253042;--text:#e6edf3;--text-2:#9aa7b8;--text-3:#6b788b;--accent:#58a6ff;--good:#3fb950;--warn:#e3b341;--bad:#f85149;color-scheme:dark}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f7f9fc;--surface:#fff;--surface-2:#f3f6fa;--border:#d8dee8;--text:#111827;--text-2:#4b5565;--text-3:#7a8597;--accent:#0969da;--good:#1a7f37;--warn:#9a6700;--bad:#cf222e;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f7f9fc;--surface:#fff;--surface-2:#f3f6fa;--border:#d8dee8;--text:#111827;--text-2:#4b5565;--text-3:#7a8597;--accent:#0969da;--good:#1a7f37;--warn:#9a6700;--bad:#cf222e;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.86em;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--border)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+.brand{font-weight:800;color:var(--text)}
+.hnav{display:flex;align-items:center;gap:18px;font-size:14px}.hnav a{color:var(--text-2)}
+.icon-btn{background:none;border:1px solid var(--border);border-radius:10px;width:36px;height:36px;color:var(--text-2);cursor:pointer}
+@media (max-width:640px){.hnav .opt{display:none}}
+section{padding:48px 0 8px}
+.eyebrow{font:600 12px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.1;margin:14px 0 12px;letter-spacing:-.02em}
+h2{font-size:clamp(22px,3vw,30px);margin:10px 0 8px}h3{margin:28px 0 0}
+.lead{color:var(--text-2);font-size:18px;max-width:780px;margin:0}
+.muted{color:var(--text-2)}.small{font-size:13px;color:var(--text-3)}
+.tbl{margin-top:14px;overflow-x:auto;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+td.wrapcell{min-width:220px}
+thead th{font:600 12px/1.3 ui-monospace,monospace;color:var(--text-3);background:var(--surface-2)}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+.st{display:inline-block;font:600 11px/1 ui-monospace,monospace;border-radius:999px;padding:4px 8px;border:1px solid currentColor}
+.notm{color:var(--text-3);font-style:italic}
+.fact{display:flex;flex-wrap:wrap;gap:8px 28px;margin:12px 0 0;font-size:14px;color:var(--text-2)}.fact b{color:var(--text)}
+.st.supported{color:var(--good)}.st.partial{color:var(--warn)}.st.refused{color:var(--text-2)}.st.wrong{color:var(--bad)}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:20px}
+@media (max-width:860px){.cards{grid-template-columns:1fr}}
+.cards div{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px}
+.cards h3{margin:0 0 6px;font-size:16px}.cards p{margin:0;font-size:14px;color:var(--text-2)}
+footer{margin-top:64px;border-top:1px solid var(--border);padding:28px 0;font-size:13px;color:var(--text-3)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}footer nav{display:flex;gap:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="../">YANG-DB</a>
+    <nav class="hnav" aria-label="Page">
+      <a href="#how">How to read</a>
+      <a class="opt" href="#small">Small</a>
+      <a class="opt" href="#medium">Medium</a>
+      <a class="opt" href="#large">Large</a>
+      <a class="opt" href="../releases.html">Releases</a>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">&#9680;</button>
+    </nav>
+  </div>
+</header>
+<main>
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Benchmarks</div>
+    <h1>YANG-DB on Amazon OpenSearch Service.</h1>
+    <p class="lead">What the AWS smoke test measured, at three domain sizes: small, medium and large (huge later). Each number comes from one real run
+      against a live domain; a measure the run did not produce says "not measured" and is never filled in with an estimate.</p>
+    <p class="muted"><b>No run recorded yet.</b> The tables appear here after a person commits the numbers of a real run.</p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="eyebrow">Reading the tables</div>
+    <h2>What these numbers are</h2>
+    <p class="muted">Each table is one run of the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws/smoke/README.md">AWS smoke test</a> at that scale: a single
+      OpenSearch data node, a bulk load of generated rows through the engine, saving query results (projections) of two sizes and reading them back,
+      query latency and concurrent queries, an engine restart, and the domain's write and search rejections. One run is one sample on one day:
+      treat the figures as an order of magnitude, not a promise. Not measured at any scale: the AWS cost of the run, multi-node or multi-zone
+      domains, and sizes beyond large. The sizing advice that goes with these tables is in the
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws.md">AWS guide</a>.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Results</div>
+    <h2>One table per scale</h2>
+<h3 id="small">Small</h3>
+<p class="muted">No run recorded yet.</p>
+<h3 id="medium">Medium</h3>
+<p class="muted">No run recorded yet.</p>
+<h3 id="large">Large</h3>
+<p class="muted">No run recorded yet.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>YANG-DB &middot; Apache 2.0</span>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="https://github.com/YANG-DB/yang-db">GitHub</a><a href="../releases.html">Releases</a></nav>
+  </div>
+</footer>
+<script>
+(function(){
+  var root = document.documentElement;
+  try { var t = localStorage.getItem("yangdb-theme"); if (t) root.dataset.theme = t; } catch(e){}
+  document.getElementById("themeBtn").addEventListener("click", function(){
+    var dark = root.dataset.theme ? root.dataset.theme === "dark" : !matchMedia("(prefers-color-scheme: light)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("yangdb-theme", root.dataset.theme); } catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
