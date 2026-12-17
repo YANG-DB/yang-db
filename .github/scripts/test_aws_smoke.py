@@ -1572,7 +1572,7 @@ class MultiTask(unittest.TestCase):
         self.assertEqual({"asked": 6, "answered": 3, "refused_409": 3, "other": 0}, m["next_pages_through_balancer"])
         self.assertEqual([5, 5], m["balancer_spread"])
         self.assertEqual(("info", "5 / 5 of 10"), v["multi-task: requests each engine answered through the balancer (its X-Upstream-Addr header)"])
-        self.assertEqual({"workers", "queries", "right", "not_right", "queries_per_second", "p50_ms", "p95_ms"}, set(m["throughput"]["one_task"]))
+        self.assertEqual({"workers", "queries", "right", "not_right", "asked_again", "queries_per_second", "p50_ms", "p95_ms"}, set(m["throughput"]["one_task"]))
         self.assertEqual([], m["throughput"]["one_task"]["not_right"])
         self.assertEqual(10, m["throughput"]["balanced"]["right"])
         self.assertEqual([{"task": 1, "queries": 5, "share": 0.5, "cursors_open_before": 2, "cursors_open_after": 2},
@@ -1633,7 +1633,8 @@ class MultiTask(unittest.TestCase):
         self.fake(sc)
         want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
         answers = iter([sc.urllib.error.HTTPError("u", 502, "x", {}, io.BytesIO(b"<html>502 Bad Gateway</html>")),
-                        ({}, want - 1, {}), sc.EngineError("Query: boom"), ConnectionResetError(104, "Connection reset by peer")]
+                        ({}, want - 1, {}), sc.EngineError("Query: boom"),
+                        ConnectionResetError(104, "Connection reset by peer"), ConnectionResetError(104, "Connection reset by peer")]
                        + [({}, want, {})] * 6)
 
         def run(fuse, cypher, **k):
@@ -1655,6 +1656,73 @@ class MultiTask(unittest.TestCase):
         self.assertEqual("FAIL", verdict)
         self.assertIn("0 of 3 right", said)
         self.assertIn("not right: HTTP 500: engine said no; HTTP 500: engine said no; and 1 more", said)
+
+    def test_a_connection_closed_with_no_answer_is_asked_again_once_and_said(self):
+        # Q59: CI runs 50158248464 and 50164137254 (attempt 2): one request of a burst got RemoteDisconnected, and the
+        # engine log has no line for it (99 runs logged for 100 asked; 9 creates for 10). It never reached the engine.
+        sc = self.sc()
+        self.fake(sc)
+        want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
+        answers = iter([sc.http.client.RemoteDisconnected("Remote end closed connection without response")]
+                       + [({}, want, {})] * 4)
+
+        def run(fuse, cypher, **k):
+            a = next(answers)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        sc.engine_run = run
+        r = sc.load_run("http://t1/fuse", workers=1, queries=4)
+        self.assertEqual((4, [], ["RemoteDisconnected: Remote end closed connection without response"]),
+                         (r["right"], r["not_right"], r["asked_again"]))
+        self.assertIn("4 of 4 right", sc.load_row(r))
+        self.assertIn("1 asked again after the connection closed with no answer (Q59): RemoteDisconnected", sc.load_row(r))
+        # dropped twice: not right, and said
+        answers = iter([sc.urllib.error.URLError(ConnectionResetError(104, "Connection reset by peer"))] * 2 + [({}, want, {})])
+        r = sc.load_run("http://t1/fuse", workers=1, queries=2)
+        self.assertEqual(1, r["right"])
+        self.assertIn("Connection reset by peer", r["not_right"][0])
+
+    def test_only_a_connection_with_no_answer_is_asked_again(self):
+        sc = self.sc()
+        calls = []
+
+        def call(e):
+            def f():
+                calls.append(1)
+                raise e
+            return f
+        for e in (sc.urllib.error.HTTPError("u", 502, "x", {}, io.BytesIO(b"")), sc.EngineError("x"), ValueError("x"),
+                  sc.urllib.error.URLError("timed out")):
+            calls.clear()
+            with self.assertRaises(type(e)):
+                sc.once_more(call(e), [])
+            self.assertEqual(1, len(calls), type(e).__name__)
+        for e in (sc.http.client.RemoteDisconnected("x"), ConnectionResetError(), ConnectionRefusedError(), BrokenPipeError(),
+                  sc.urllib.error.URLError(ConnectionRefusedError(111, "refused"))):
+            calls.clear()
+            again = []
+            with self.assertRaises(type(e)):
+                sc.once_more(call(e), again)
+            self.assertEqual((2, 1), (len(calls), len(again)), type(e).__name__)
+
+    def test_concurrency_check_asks_a_dropped_connection_again_and_says_so(self):
+        # CI run 50164137254 attempt 2: the 10 concurrent POST /query raised RemoteDisconnected out of check_concurrency
+        sc = self.sc()
+        want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
+        sc.engine_run = lambda *a, **k: ({}, want, {})
+        dropped = [sc.http.client.RemoteDisconnected("Remote end closed connection without response")]
+
+        def http(m, u, b=None, t=0):
+            if dropped:
+                raise dropped.pop()
+            return {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.engine_http = http
+        sc.check_concurrency("http://t1/fuse", ProductionChecks.FakeDomain(), workers=2, per_worker=1)
+        verdict, said = self.verdicts(sc)["2 queries with a cursor created at once"]
+        self.assertEqual("pass", verdict)
+        self.assertIn("2 of 2 created; 1 asked again after the connection closed with no answer (Q59)", said)
+        self.assertEqual(1, sc.results["concurrency"]["asked_again"])
 
     def test_a_balanced_load_answer_that_is_not_right_says_what_it_was(self):
         sc = self.sc()
