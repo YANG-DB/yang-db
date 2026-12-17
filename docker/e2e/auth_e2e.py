@@ -9,7 +9,7 @@ admin's password hash in YANGDB_ADMIN_PASSWORD_HASH (the hash comes from the env
 
 Checks: health stays open; 401 without or with wrong credentials; 401 on /sys/* and /fuse/metrics without
 credentials; an admin creates a read key; the key works (whoami, the Python client's health() and cypher(), documented
-queries through YANGDB_AUTH); 403 for the read key on admin routes; /fuse/internal/config is redacted; a revoked key is refused. Exits non-zero on any failure.
+queries through YANGDB_AUTH); 403 for the read key on admin routes and on deletes; /fuse/internal/config is redacted; a revoked key is refused. Exits non-zero on any failure.
 Python 3 standard library only, but for the Python client check (clients/python installed, or httpx and attrs for its
 source tree).
 """
@@ -116,6 +116,18 @@ def main(argv=None):
     check(s == 403, "the read key on /fuse/load/*: 403", s)
     s, _, _ = call(f, "POST", "/fuse/auth/keys", reader, {"name": "x", "role": "admin"})
     check(s == 403, "the read key can't make keys: 403", s)
+    # F12 P4: deleting a query (cursor, page) needs the admin role; a read key got 202 before 0.18.0
+    s, _, _ = call(f, "POST", "/fuse/query/cypher", reader, {"id": "e2e-auth-delete", "name": "e2e-auth-delete",
+                                                             "ontology": "Dragons", "query": "MATCH (d:Dragon) RETURN d"})
+    check(s == 201, "the read key creates a query", s)
+    s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-delete", reader)
+    check(s == 403, "the read key can't delete a query: 403", s)
+    s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-delete/cursor/1", reader)
+    check(s == 403, "the read key can't delete a cursor: 403", s)
+    s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-delete", admin)
+    check(s == 202, "the admin deletes the query: 202", s)
+    s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-delete", admin)
+    check(s == 404, "the admin deletes it again: 404", s)
     s, body, _ = call(f, "GET", "/fuse/internal/config", admin)
     text = json.dumps(body)
     check(s == 200 and "pbkdf2" not in text and "*****" in text, "/fuse/internal/config as admin: redacted", s)

@@ -324,6 +324,11 @@ public abstract class QueryDriverBase implements QueryDriver {
             } finally {
                 ProfileScope.exitPhase(outside);
             }
+            if (!info.isPresent() && !resourceStore.getCursorResource(queryId, cursorID).isPresent())
+                // F12 P4: no page because the query has no such cursor: 404, not 500 (a saved cursor is still found here)
+                return Optional.of(new QueryResourceInfo().error(
+                        new FuseError.NotFound(Query.class.getSimpleName(),
+                                "Cursor with id[" + cursorID + "] of query[" + queryId + "] not found in store")));
             if (!info.isPresent())
                 return Optional.of(new QueryResourceInfo().error(
                         new FuseError(Query.class.getSimpleName(), "failed fetching next page for query " + queryId)));
@@ -385,6 +390,9 @@ public abstract class QueryDriverBase implements QueryDriver {
                     metadata.getId(),
                     urlSupplier.cursorStoreUrl(metadata.getId()))
                     .withInnerQueryResources(getQueryResourceInfos(innerQuery)));
+        } catch (FuseError.FuseErrorException err) {
+            // F12 P4: keep the error's kind, so an unknown entity or relationship type is a refusal (400), as in Cypher
+            return Optional.of(new QueryResourceInfo().error(err.getError()));
         } catch (Exception err) {
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(),err)));
@@ -947,7 +955,8 @@ public abstract class QueryDriverBase implements QueryDriver {
     public Optional<Boolean> delete(String queryId) {
         Optional<QueryResource> resource = resourceStore.getQueryResource(queryId);
         if (!resource.isPresent())
-            return Optional.of(Boolean.FALSE);
+            // F12 P4: an unknown query is 404, as on the cursor and page deletes (was 202 with false)
+            return Optional.empty();
         //composite query delete
         resource.get().getInnerQueryResources().forEach(inner -> delete(inner.getQueryMetadata().getId()));
         return Optional.of(resourceStore.deleteQueryResource(queryId));

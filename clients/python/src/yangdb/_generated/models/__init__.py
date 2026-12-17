@@ -179,6 +179,9 @@ from .cypher_query_request_storage_type import CypherQueryRequestStorageType
 from .delete_cursor_response_401_type_1 import DeleteCursorResponse401Type1
 from .delete_cursor_response_401_type_1_data_type_1 import DeleteCursorResponse401Type1DataType1
 from .delete_cursor_response_401_type_1_error import DeleteCursorResponse401Type1Error
+from .delete_cursor_response_403_type_1 import DeleteCursorResponse403Type1
+from .delete_cursor_response_403_type_1_data_type_1 import DeleteCursorResponse403Type1DataType1
+from .delete_cursor_response_403_type_1_error import DeleteCursorResponse403Type1Error
 from .delete_cursor_response_404_type_1 import DeleteCursorResponse404Type1
 from .delete_cursor_response_404_type_1_data_type_1 import DeleteCursorResponse404Type1DataType1
 from .delete_cursor_response_404_type_1_error import DeleteCursorResponse404Type1Error
@@ -200,6 +203,9 @@ from .delete_old_projections_response_500_type_1_error import DeleteOldProjectio
 from .delete_page_response_401_type_1 import DeletePageResponse401Type1
 from .delete_page_response_401_type_1_data_type_1 import DeletePageResponse401Type1DataType1
 from .delete_page_response_401_type_1_error import DeletePageResponse401Type1Error
+from .delete_page_response_403_type_1 import DeletePageResponse403Type1
+from .delete_page_response_403_type_1_data_type_1 import DeletePageResponse403Type1DataType1
+from .delete_page_response_403_type_1_error import DeletePageResponse403Type1Error
 from .delete_page_response_404_type_1 import DeletePageResponse404Type1
 from .delete_page_response_404_type_1_data_type_1 import DeletePageResponse404Type1DataType1
 from .delete_page_response_404_type_1_error import DeletePageResponse404Type1Error
@@ -218,6 +224,9 @@ from .delete_projection_response_500_type_1_error import DeleteProjectionRespons
 from .delete_query_response_401_type_1 import DeleteQueryResponse401Type1
 from .delete_query_response_401_type_1_data_type_1 import DeleteQueryResponse401Type1DataType1
 from .delete_query_response_401_type_1_error import DeleteQueryResponse401Type1Error
+from .delete_query_response_403_type_1 import DeleteQueryResponse403Type1
+from .delete_query_response_403_type_1_data_type_1 import DeleteQueryResponse403Type1DataType1
+from .delete_query_response_403_type_1_error import DeleteQueryResponse403Type1Error
 from .delete_query_response_404_type_1 import DeleteQueryResponse404Type1
 from .delete_query_response_404_type_1_data_type_1 import DeleteQueryResponse404Type1DataType1
 from .delete_query_response_404_type_1_error import DeleteQueryResponse404Type1Error
@@ -1224,6 +1233,9 @@ __all__ = (
     "DeleteCursorResponse401Type1",
     "DeleteCursorResponse401Type1DataType1",
     "DeleteCursorResponse401Type1Error",
+    "DeleteCursorResponse403Type1",
+    "DeleteCursorResponse403Type1DataType1",
+    "DeleteCursorResponse403Type1Error",
     "DeleteCursorResponse404Type1",
     "DeleteCursorResponse404Type1DataType1",
     "DeleteCursorResponse404Type1Error",
@@ -1245,6 +1257,9 @@ __all__ = (
     "DeletePageResponse401Type1",
     "DeletePageResponse401Type1DataType1",
     "DeletePageResponse401Type1Error",
+    "DeletePageResponse403Type1",
+    "DeletePageResponse403Type1DataType1",
+    "DeletePageResponse403Type1Error",
     "DeletePageResponse404Type1",
     "DeletePageResponse404Type1DataType1",
     "DeletePageResponse404Type1Error",
@@ -1263,6 +1278,9 @@ __all__ = (
     "DeleteQueryResponse401Type1",
     "DeleteQueryResponse401Type1DataType1",
     "DeleteQueryResponse401Type1Error",
+    "DeleteQueryResponse403Type1",
+    "DeleteQueryResponse403Type1DataType1",
+    "DeleteQueryResponse403Type1Error",
     "DeleteQueryResponse404Type1",
     "DeleteQueryResponse404Type1DataType1",
     "DeleteQueryResponse404Type1Error",
