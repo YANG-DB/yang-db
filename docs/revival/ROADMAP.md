@@ -1731,6 +1731,10 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   The engine role's index list gained `smoke_knn`.
             - [x] **Workflow** (built 2026-12-14, not yet run on AWS): make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
                   teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
+            - [x] **The next-page check read the wrong place** (fixed 2026-12-17, PR `fix/smoke-next-page-error`): the engine puts a page's error at `data.error`;
+                  the smoke check read only the top level, so a failed page could pass. One helper, `answer_error`, now looks at both places for the
+                  fuse_system next-page check and the check after a restart; 5 tests. The same top-level-only reads remain on the projection,
+                  delete and bulk-load checks (flagged, not changed: no known failing answer there yet).
             - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
                   rows, the thread-pool rejections under the bulk load, the probe-index count, the projection index size, and the
                   minimal permission list. Also check that Q49/Q50 (bulk profile on the REST bridge) now apply on AWS.
