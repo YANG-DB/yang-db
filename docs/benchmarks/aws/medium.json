@@ -1,0 +1,115 @@
+{
+  "bulk_load": {
+    "rows_per_second": 15167,
+    "seconds": 33.0
+  },
+  "bulk_rows": 500000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "info": 35,
+    "passed": 58
+  },
+  "concurrency": {
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 19.0,
+    "right": 50,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": {
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 24.0,
+    "right": 50,
+    "workers": 10
+  },
+  "date": "2026-12-17",
+  "instance_type": "m6g.large.search",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 364,
+      "p50": 265,
+      "p95": 330,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 175,
+      "p50": 145,
+      "p95": 168,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 287,
+      "p50": 234,
+      "p95": 267,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {
+    "count of Dragon": {
+      "max": 246,
+      "p50": 217,
+      "p95": 237,
+      "runs": 20
+    },
+    "count of Horse (bulk rows, pages of 10000)": {
+      "max": 25090,
+      "p50": 24448,
+      "p95": 25090,
+      "runs": 2
+    },
+    "first page of 10 Horses": {
+      "max": 271,
+      "p50": 248,
+      "p95": 271,
+      "runs": 10
+    },
+    "first page of 10 Persons": {
+      "max": 130,
+      "p50": 117,
+      "p95": 123,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 207,
+      "p50": 190,
+      "p95": 201,
+      "runs": 20
+    }
+  },
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": 76250421,
+    "search_rejected": 0,
+    "write_rejected": 0
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 131,
+      "normal_run_ms": 7538,
+      "read_back_ms": 11420,
+      "read_back_pages": 101,
+      "read_first_page_p50_ms": 69,
+      "rerun_first_page_p50_ms": 460,
+      "saved_rows": 100500,
+      "target_rows": 100000,
+      "write_ms": 14511
+    },
+    {
+      "aggregate_p50_ms": 121,
+      "normal_run_ms": 23956,
+      "read_back_ms": 55521,
+      "read_back_pages": 501,
+      "read_first_page_p50_ms": 70,
+      "rerun_first_page_p50_ms": 249,
+      "saved_rows": 500500,
+      "target_rows": 500000,
+      "write_ms": 56357
+    }
+  ],
+  "restart_healthy_seconds": 6,
+  "scale": "medium",
+  "schema_version": 1,
+  "volume_gb": 50
+}
