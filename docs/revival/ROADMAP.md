@@ -543,8 +543,9 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       and no mention of `knn` or vectors, so an agent that wants a similarity start must bring a vector from elsewhere.
       Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.
 - [x] **The MCP server and budgets** *(moved to 0.18.0, decided 2026-12-14: MCP is a large scope, F28 itself stays in 0.17.0)*: checked: the server has no budget parameter (F26 caps apply as the
-      engine's configured caps only), and the docs have no note on data returned to an agent being untrusted text. Add the
-      note, and decide whether a tool call may lower the caps. Moves to 0.18.0 with the other MCP follow-ups (the 0.18.0 row above).
+      engine's configured caps only), and the docs now carry a note that data returned to an agent is untrusted text (done 2026-12-17; the server
+      does not filter it). Still to decide: whether a tool call may lower the caps. The server's reported version now
+      follows the pom (a test fails on drift). Moves to 0.18.0 with the other MCP follow-ups (the 0.18.0 row above).
 - [ ] **Not in 0.17.0, to say so in the notes** *(small)*: several `MATCH` clauses, `WITH`, `OPTIONAL MATCH` (F39 to F41, Q35:
       a knn query is one `MATCH`); ordering multi-hop results by the knn score (F34.4b) and hybrid text-plus-vector
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
