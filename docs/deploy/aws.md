@@ -329,6 +329,8 @@ Then save one query's results and read them back (`cursorType=projection`, then 
 Check the engine's log for `403` or `security_exception`: each one names a permission the role is missing. That is
 also how to confirm that the service allows every call the engine makes on your domain version.
 
+The smoke test's `scale=large` input (not yet run) sizes its domain as one `m6g.large.search` data node with 100 GB of gp3 and loads 1,000,000 generated rows; per the AWS quotas page that instance takes gp3 from 10 GiB to 1 TiB and 10 MiB per HTTP request, and the engine's load chunks (10,000 rows / 5 MB) stay under that. Use it as the measuring stick for your own sizing once a run exists.
+
 A ready-made version of this test, against a real domain it creates and deletes for you, is in
 [aws/smoke/README.md](aws/smoke/README.md): a manual GitHub workflow that runs the engine with
 `opensearch.auth.type = sigv4`, loads the Dragons data, compares the engine's counts with the domain's `_count`, and

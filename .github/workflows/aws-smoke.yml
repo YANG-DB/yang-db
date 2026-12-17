@@ -22,6 +22,18 @@ on:
         required: false
         type: boolean
         default: true
+      scale:
+        description: "off: the usual one-node t3.small.search domain, 10 GB, 100,000-row load. large: one m6g.large.search node, 100 GB gp3, 1,000,000-row load and projections of 100,000 and 1,000,000 rows (longer, costs more; AWS cost not measured)"
+        required: false
+        type: choice
+        options:
+          - "off"
+          - large
+        default: "off"
+      scale_rows:
+        description: "scale=large only: rows of the bulk load (at least 100000; empty = 1000000)"
+        required: false
+        default: ""
 
 permissions:
   id-token: write
@@ -40,6 +52,9 @@ jobs:
     env:
       AWS_REGION: us-east-2
       OPENSEARCH_VERSION: ${{ github.event.inputs.opensearch_version }}
+      # domain size and load size, one table in smoke.sh (off = the usual run)
+      SMOKE_SCALE: ${{ github.event.inputs.scale || 'off' }}
+      SMOKE_BULK_ROWS: ${{ github.event.inputs.scale_rows }}
       DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
       # same value as in ci.yml; mvn_retry.sh runs $MVN
       MVN: mvn -B -ntp
@@ -96,8 +111,13 @@ jobs:
           AWS_SESSION_TOKEN: ${{ env.ENGINE_AWS_SESSION_TOKEN }}
         run: |
           set -o pipefail
+          # --bulk-rows N --projection-sizes ...: the bulk load runs first, then the projection test on it, then the
+          # latency, concurrency and traversal-budget checks read the loaded data
+          SCALE_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh scale-args)"
+          echo "scale=$SMOKE_SCALE: $SCALE_ARGS"
+          # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --feature-checks --bulk-rows 100000 --projection-sizes 1000,10000,100000 --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --feature-checks $SCALE_ARGS --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
       # check); the teardown stays `always()`. A cancelled run skips them.
