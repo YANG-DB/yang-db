@@ -181,19 +181,30 @@ def test_aggregate_and_delete_projection(kind):
     assert run(db, "delete_projection", "rec-proj") is None
 
 
-def test_unknown_query_projection_and_aggregate_are_empty(kind):
-    # recorded: the engine answers 200 with nothing for a query it does not know
+def test_unknown_query_projection_and_aggregate_are_not_found(kind):
+    # recorded: the engine answers 404 for a query it does not know (the error is under error.error)
     eng = engine("projection_read_unknown_query", "aggregate_unknown_query")
     db = client(kind, eng)
-    assert run(db, "projection", "no-such-query") == []
-    assert run(db, "aggregate", "no-such-query", tag="t", field="f")["groups"] == []
+    with pytest.raises(e.NotFound) as info:
+        run(db, "projection", "no-such-query")
+    assert info.value.status == 404 and "no-such-query not found" in info.value.description
+    with pytest.raises(e.NotFound):
+        run(db, "aggregate", "no-such-query", tag="t", field="f")
 
 
 def test_delete_query_known_and_unknown(kind):
     eng = engine("delete_query", "delete_query_unknown")
     db = client(kind, eng)
     assert run(db, "delete_query", "rec-pages") is None
-    assert run(db, "delete_query", "no-such-query") is None  # recorded: 202 with data false
+    with pytest.raises(e.NotFound):  # recorded: 404, an empty envelope
+        run(db, "delete_query", "no-such-query")
+
+
+def test_delete_query_with_a_read_key_is_forbidden(kind):
+    eng = engine("forbidden_delete_query")
+    with pytest.raises(e.Forbidden) as info:
+        run(client(kind, eng), "delete_query", "no-such-query")
+    assert info.value.status == 403 and "'admin' role" in info.value.description
 
 
 # ---- errors ----------------------------------------------------------------------------------------------------
@@ -208,17 +219,21 @@ ERRORS = [
     ("aggregate_bad_tag", e.BadRequest, 400, "No element tagged 'nope'"),
     ("rank_decay_refused", e.BadRequest, 400, "rank.decay"),
     ("next_page_unknown_query", e.NotFound, 404, "not found in store"),
-    ("next_page_unknown_cursor", e.ServerError, 500, "failed fetching next page"),
+    ("next_page_unknown_cursor", e.NotFound, 404, "Cursor with id[99]"),
     ("cursor_create_unknown_query", e.NotFound, 404, "post the query again"),
-    ("cypher_unknown_type", e.ServerError, 500, "Wyvern"),
-    ("cypher_syntax_error", e.ServerError, 500, "Invalid input"),
+    ("cypher_unknown_type", e.BadRequest, 400, "Wyvern"),
+    ("cypher_syntax_error", e.BadRequest, 400, "Invalid input"),
     ("unauthorized", e.Unauthorized, 401, "credentials required"),
     ("unauthorized_version", e.Unauthorized, 401, "credentials required"),
     ("unauthorized_wrong_key", e.Unauthorized, 401, "credentials required"),
     ("forbidden", e.Forbidden, 403, "'admin' role"),
-    ("next_page_restored_cursor", e.ServerError, 500, "failed fetching next page"),
+    ("next_page_restored_cursor", e.Conflict, 409, "can't return mor"),
     ("cursor_create_restored_query", e.Conflict, 409, "not available after a restart"),
-    ("page_create_restored_cursor", e.ServerError, 500, ""),
+    ("page_create_restored_cursor", e.Conflict, 409, ""),
+    ("forbidden_delete_query", e.Forbidden, 403, "'admin' role"),
+    ("delete_query_unknown", e.NotFound, 404, ""),
+    ("projection_read_unknown_query", e.NotFound, 404, "no-such-query not found"),
+    ("aggregate_unknown_query", e.NotFound, 404, "not found"),
     ("cypher_wrong_content_type", e.UnsupportedMediaType, 415, "Unsupported Media Type"),
 ]
 

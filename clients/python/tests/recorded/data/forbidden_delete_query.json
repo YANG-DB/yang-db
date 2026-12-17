@@ -8,13 +8,10 @@
   "body": null,
   "credentials": "apikey"
  },
- "status": 202,
+ "status": 403,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921265546572595200",
-  "elapsed": "00000002",
-  "renderElapsed": "00000000",
-  "totalElapsed": "00000002",
-  "data": false
+  "errorCode": "Forbidden",
+  "errorDescription": "this route needs the 'admin' role"
  }
 }

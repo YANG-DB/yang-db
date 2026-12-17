@@ -21,13 +21,13 @@
   },
   "credentials": "none"
  },
- "status": 500,
+ "status": 400,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264442728054784",
-  "elapsed": "00000014",
+  "requestId": "FR921441831214972928",
+  "elapsed": "00000002",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000014",
+  "totalElapsed": "00000002",
   "data": {
    "resourceUrl": null,
    "resourceId": null,
@@ -37,7 +37,7 @@
    "asgUrl": "null/asg",
    "type": "concrete",
    "error": {
-    "errorCode": "Query",
+    "errorCode": "Cypher syntax error",
     "errorDescription": "Invalid input 'R': expected whitespace, comment, NodeLabel, MapLiteral, a parameter, ')' or a relationship pattern (line 1, column 17 (offset: 16))"
    },
    "innerUrlResourceInfos": [],

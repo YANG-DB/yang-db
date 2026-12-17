@@ -427,7 +427,7 @@
   "name": "next_page_unknown_cursor",
   "method": "GET",
   "path": "/fuse/query/rec-v1-cursorless/cursor/99/nextPageData",
-  "status": 500,
+  "status": 404,
   "note": "",
   "phase": "main"
  },
@@ -443,7 +443,7 @@
   "name": "delete_query_unknown",
   "method": "DELETE",
   "path": "/fuse/query/no-such-query",
-  "status": 202,
+  "status": 404,
   "note": "",
   "phase": "main"
  },
@@ -451,7 +451,7 @@
   "name": "cypher_unknown_type",
   "method": "POST",
   "path": "/fuse/query/cypher",
-  "status": 500,
+  "status": 400,
   "note": "",
   "phase": "main"
  },
@@ -459,7 +459,7 @@
   "name": "cypher_syntax_error",
   "method": "POST",
   "path": "/fuse/query/cypher",
-  "status": 500,
+  "status": 400,
   "note": "",
   "phase": "main"
  },
@@ -467,7 +467,7 @@
   "name": "projection_read_unknown_query",
   "method": "GET",
   "path": "/fuse/query/no-such-query/projection",
-  "status": 200,
+  "status": 404,
   "note": "",
   "phase": "main"
  },
@@ -475,7 +475,7 @@
   "name": "aggregate_unknown_query",
   "method": "GET",
   "path": "/fuse/query/no-such-query/projection/aggregate",
-  "status": 200,
+  "status": 404,
   "note": "",
   "phase": "main"
  },
@@ -531,7 +531,7 @@
   "name": "forbidden_delete_query",
   "method": "DELETE",
   "path": "/fuse/query/no-such-query",
-  "status": 202,
+  "status": 403,
   "note": "auth on, a read key",
   "phase": "auth"
  },
@@ -547,7 +547,7 @@
   "name": "next_page_restored_cursor",
   "method": "GET",
   "path": "/fuse/query/rec-restore/cursor/1/nextPageData",
-  "status": 500,
+  "status": 409,
   "note": "a cursor created before the engine restarted (its query is kept, the cursor is not)",
   "phase": "auth"
  },
@@ -563,7 +563,7 @@
   "name": "page_create_restored_cursor",
   "method": "POST",
   "path": "/fuse/query/rec-restore/cursor/1/page",
-  "status": 500,
+  "status": 409,
   "note": "a cursor read back after the restart (its iterator is not)",
   "phase": "auth"
  }

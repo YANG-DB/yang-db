@@ -53,10 +53,10 @@
  "status": 201,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264438282092544",
-  "elapsed": "00000058",
+  "requestId": "FR921441827976970240",
+  "elapsed": "00000046",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000058",
+  "totalElapsed": "00000046",
   "data": {
    "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-v1",
    "resourceId": "rec-v1",
@@ -95,7 +95,7 @@
        "data": {
         "queryId": "rec-v1",
         "cursorId": "1",
-        "timestamp": 1797483358353,
+        "timestamp": 1797525651351,
         "pattern": {
          "ont": "Dragons",
          "name": "owners",

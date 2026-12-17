@@ -57,10 +57,10 @@
  "status": 201,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264441281019904",
-  "elapsed": "00000017",
+  "requestId": "FR921441830040567808",
+  "elapsed": "00000021",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000017",
+  "totalElapsed": "00000021",
   "data": {
    "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut",
    "resourceId": "rec-budget-cut",
@@ -103,7 +103,7 @@
        "data": {
         "queryId": "rec-budget-cut",
         "cursorId": "1",
-        "timestamp": 1797483359067,
+        "timestamp": 1797525651843,
         "truncated": {
          "budget": "maxNodes",
          "limit": 3,

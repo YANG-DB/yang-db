@@ -10,12 +10,591 @@
   },
   "credentials": "basic"
  },
- "status": 500,
+ "status": 409,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921265547386290176",
-  "elapsed": "00000008",
-  "renderElapsed": "00000000",
-  "totalElapsed": "00000008"
+  "requestId": "FR921442954319757312",
+  "elapsed": "00000012",
+  "renderElapsed": "00000010",
+  "totalElapsed": "00000022",
+  "error": {
+   "cause": null,
+   "stackTrace": [
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "create",
+     "fileName": "PageDriverBase.java",
+     "lineNumber": 81,
+     "className": "com.yangdb.fuse.dispatcher.driver.PageDriverBase",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "create",
+     "fileName": "StandardPageController.java",
+     "lineNumber": 53,
+     "className": "com.yangdb.fuse.services.controllers.StandardPageController",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "lambda$create$0",
+     "fileName": "LoggingPageController.java",
+     "lineNumber": 74,
+     "className": "com.yangdb.fuse.services.controllers.logging.LoggingPageController",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "decorate",
+     "fileName": "LoggingSyncMethodDecorator.java",
+     "lineNumber": 92,
+     "className": "com.yangdb.fuse.dispatcher.logging.LoggingSyncMethodDecorator",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "create",
+     "fileName": "LoggingPageController.java",
+     "lineNumber": 74,
+     "className": "com.yangdb.fuse.services.controllers.logging.LoggingPageController",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "lambda$register$1",
+     "fileName": "PageControllerRegistrar.java",
+     "lineNumber": 93,
+     "className": "com.yangdb.fuse.services.appRegistrars.PageControllerRegistrar",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 1818,
+     "className": "org.jooby.Route$OneArgHandler",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 2126,
+     "className": "org.jooby.Route$Complete",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 1925,
+     "className": "org.jooby.Route$Before",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 1762,
+     "className": "org.jooby.Route$Handler",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 2003,
+     "className": "org.jooby.Route$After",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 2003,
+     "className": "org.jooby.Route$After",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 1925,
+     "className": "org.jooby.Route$Before",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 1925,
+     "className": "org.jooby.Route$Before",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "AuthFilter.java",
+     "lineNumber": 105,
+     "className": "com.yangdb.fuse.services.auth.AuthFilter",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "Route.java",
+     "lineNumber": 1762,
+     "className": "org.jooby.Route$Handler",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "RouteImpl.java",
+     "lineNumber": 280,
+     "className": "org.jooby.internal.RouteImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "RouteChain.java",
+     "lineNumber": 262,
+     "className": "org.jooby.internal.RouteChain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "next",
+     "fileName": "Route.java",
+     "lineNumber": 2164,
+     "className": "org.jooby.Route$Chain",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "handle",
+     "fileName": "HttpHandlerImpl.java",
+     "lineNumber": 496,
+     "className": "org.jooby.internal.HttpHandlerImpl",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "channelRead0",
+     "fileName": "NettyHandler.java",
+     "lineNumber": 274,
+     "className": "org.jooby.internal.netty.NettyHandler",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "channelRead",
+     "fileName": "SimpleChannelInboundHandler.java",
+     "lineNumber": 99,
+     "className": "io.netty.channel.SimpleChannelInboundHandler",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "fireChannelRead",
+     "fileName": "AbstractChannelHandlerContext.java",
+     "lineNumber": 357,
+     "className": "io.netty.channel.AbstractChannelHandlerContext",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "lambda$fireChannelRead$2",
+     "fileName": "AbstractChannelHandlerContext.java",
+     "lineNumber": 366,
+     "className": "io.netty.channel.AbstractChannelHandlerContext",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "runTask",
+     "fileName": "AbstractEventExecutor.java",
+     "lineNumber": 148,
+     "className": "io.netty.util.concurrent.AbstractEventExecutor",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "run",
+     "fileName": "DefaultEventExecutor.java",
+     "lineNumber": 66,
+     "className": "io.netty.util.concurrent.DefaultEventExecutor",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "run",
+     "fileName": "SingleThreadEventExecutor.java",
+     "lineNumber": 1214,
+     "className": "io.netty.util.concurrent.SingleThreadEventExecutor$5",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "run",
+     "fileName": "ThreadExecutorMap.java",
+     "lineNumber": 74,
+     "className": "io.netty.util.internal.ThreadExecutorMap$2",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": "app",
+     "moduleName": null,
+     "moduleVersion": null,
+     "methodName": "run",
+     "fileName": "FastThreadLocalRunnable.java",
+     "lineNumber": 30,
+     "className": "io.netty.util.concurrent.FastThreadLocalRunnable",
+     "nativeMethod": false
+    },
+    {
+     "classLoaderName": null,
+     "moduleName": "java.base",
+     "moduleVersion": "21.0.13.1",
+     "methodName": "run",
+     "fileName": "Thread.java",
+     "lineNumber": 1583,
+     "className": "java.lang.Thread",
+     "nativeMethod": false
+    }
+   ],
+   "state": "interrupted",
+   "message": "cursor rec-restore/1 can't return more pages here (interrupted): the engine task that ran it restarted or stopped before its last page. The pages it already returned can still be read; post the query again to run it from the start.",
+   "suppressed": [],
+   "localizedMessage": "cursor rec-restore/1 can't return more pages here (interrupted): the engine task that ran it restarted or stopped before its last page. The pages it already returned can still be read; post the query again to run it from the start."
+  }
  }
 }

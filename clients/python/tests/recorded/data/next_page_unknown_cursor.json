@@ -10,13 +10,13 @@
   "body": null,
   "credentials": "none"
  },
- "status": 500,
+ "status": 404,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264442631585792",
-  "elapsed": "00000000",
+  "requestId": "FR921441831114309632",
+  "elapsed": "00000011",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000000",
+  "totalElapsed": "00000011",
   "data": {
    "resourceUrl": null,
    "resourceId": null,
@@ -27,7 +27,7 @@
    "type": "concrete",
    "error": {
     "errorCode": "Query",
-    "errorDescription": "failed fetching next page for query rec-v1-cursorless"
+    "errorDescription": "Cursor with id[99] of query[rec-v1-cursorless] not found in store"
    },
    "innerUrlResourceInfos": [],
    "cursorResourceInfos": []

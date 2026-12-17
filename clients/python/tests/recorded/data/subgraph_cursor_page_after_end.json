@@ -14,15 +14,15 @@
  "status": 200,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264440450547712",
-  "elapsed": "00000027",
+  "requestId": "FR921441829419810816",
+  "elapsed": "00000008",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000027",
+  "totalElapsed": "00000008",
   "data": {
    "resultType": "subgraph",
    "queryId": "rec-sub",
    "cursorId": "1",
-   "timestamp": 1797483358736,
+   "timestamp": 1797525651584,
    "rows": 0,
    "nodes": [],
    "edges": []

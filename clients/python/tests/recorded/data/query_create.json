@@ -17,10 +17,10 @@
  "status": 201,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264437229322240",
-  "elapsed": "00000006",
+  "requestId": "FR921441827188441088",
+  "elapsed": "00000005",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000006",
+  "totalElapsed": "00000005",
   "data": {
    "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-cursor",
    "resourceId": "rec-cursor",

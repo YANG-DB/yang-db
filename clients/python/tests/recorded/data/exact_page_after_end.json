@@ -14,14 +14,14 @@
  "status": 200,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921264438231760896",
-  "elapsed": "00000008",
+  "requestId": "FR921441827930832896",
+  "elapsed": "00000007",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000008",
+  "totalElapsed": "00000007",
   "data": {
    "queryId": "rec-exact",
    "cursorId": "1",
-   "timestamp": 1797483358240,
+   "timestamp": 1797525651265,
    "pattern": {
     "ont": "Dragons",
     "name": "rec-exact"
