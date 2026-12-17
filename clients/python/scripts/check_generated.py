@@ -33,7 +33,7 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "_generated"
         env = dict(os.environ, YANGDB_GENERATED_OUT=str(out))
-        rc = subprocess.run([str(HERE / "generate.sh"), *spec], check=False, env=env, stdout=subprocess.DEVNULL).returncode
+        rc = subprocess.run(["bash", str(HERE / "generate.sh"), *spec], check=False, env=env, stdout=subprocess.DEVNULL).returncode
         if rc != 0:
             print("generate.sh failed", file=sys.stderr)
             return 2
