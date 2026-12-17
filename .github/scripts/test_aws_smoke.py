@@ -371,7 +371,10 @@ class ProductionChecks(unittest.TestCase):
         self.assertEqual("pass", v["a new query with a cursor after the restart"])
         self.assertEqual("pass", v["the cursor made before the restart, next page: refused with 409"])
         self.assertEqual("pass", v["the cursor made before the restart, new page: refused with 409"])
-        self.assertEqual([("GET", "nextPageData"), ("POST", "page")], asked)
+        # the fresh cursor made before the restart, then the tutorial query's (info rows)
+        self.assertEqual([("GET", "nextPageData"), ("POST", "page")] * 2, asked)
+        self.assertEqual("pass", v["a query with a cursor made just before the restart"])
+        self.assertEqual("info", v["the tutorial query's cursor after the restart, next page (info)"])
 
     def test_restart_old_cursor_answering_500_fails(self):
         sc = self.sc()
@@ -385,13 +388,122 @@ class ProductionChecks(unittest.TestCase):
         sc.engine_http = http
         sc.check_restart("f", self.FakeDomain(), "true")
         old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")]
-        self.assertEqual([("HTTP 500", "FAIL")] * 2, [(r[2], r[3]) for r in old])
+        self.assertEqual(["FAIL"] * 2, [r[3] for r in old])
+        self.assertTrue(all(r[2].startswith("HTTP 500") for r in old), old)
 
     def test_restart_that_never_comes_back_fails_and_stops(self):
         sc = self.sc()
         sc.engine_healthy = lambda fuse, timeout=300: None
+        sc.engine_http = lambda m, u, b=None, t=0: {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
         sc.check_restart("f", self.FakeDomain(), "true", timeout=1)
-        self.assertEqual(["FAIL"], [r[3] for r in sc.rows])
+        self.assertEqual(["pass", "FAIL"], [r[3] for r in sc.rows])
+        self.assertEqual("restart the engine: it is healthy again after", sc.rows[-1][0])
+
+    def _restart_run(self, answer_old_cursor, hits=None):
+        """check_restart on fakes: the engine answers the old-cursor routes with answer_old_cursor(method, url); the
+        domain's fuse_system search answers `hits`. Returns (sc, domain, printed)."""
+        sc = self.sc()
+        self.addCleanup(setattr, sc, "engine_http", sc.engine_http)
+        sc.engine_healthy = lambda fuse, timeout=300: 6
+        sc.engine_run = lambda *a, **k: ({"Dragon": 3}, 0, {})
+        made = []
+
+        def http(m, u, b=None, t=0):
+            if "/cursor/" in u:
+                return answer_old_cursor(m, u)
+            made.append(b)
+            return {"data": {"resourceId": b["id"], "cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.engine_http = http
+        search = json.dumps({"hits": {"hits": hits or []}})
+        domain = self.FakeDomain(lambda m, p, b: (200, search if p.endswith("_search") else "{}"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            sc.check_restart("f", domain, "true")
+        return sc, domain, made, out.getvalue()
+
+    def test_restart_asks_for_a_cursor_made_just_before_it_with_a_long_ttl_and_refreshes_fuse_system_first(self):
+        # the AWS 500k run: the tutorial query (_volatile, ttl 5 minutes) had expired by the restart: 404 and 500, not 409
+        asked = []
+        sc, domain, made, printed = self._restart_run(
+            lambda m, u: asked.append(u) or (_ for _ in ()).throw(urllib.error.HTTPError(u, 409, "c", {}, io.BytesIO(b'{"error": "interrupted"}'))))
+        fresh = made[0]
+        self.assertTrue(fresh["id"].startswith("smoke-restart-"))
+        self.assertEqual(sc.RESTART_QUERY_TTL_MS, fresh["ttl"])
+        self.assertGreater(fresh["ttl"], 300000)
+        self.assertTrue(asked[0].startswith(f"f/query/{fresh['id']}/cursor/1/"), asked)
+        self.assertIn(("POST", "/fuse_system/_refresh"), domain.calls)
+        self.assertRegex(printed, r"RESTART_AT=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+        old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")]
+        self.assertEqual(["pass", "pass"], [r[3] for r in old])
+        self.assertTrue(all("interrupted" in r[2] for r in old), old)
+
+    def test_restart_row_shows_the_engine_answer_and_what_fuse_system_holds(self):
+        now = int(__import__("time").time() * 1000)
+        hits = [{"_source": {"kind": "query", "storageType": "_volatile", "ttl": 300000, "creationTime": now - 1200000}},
+                {"_source": {"kind": "cursor", "state": "open", "heartbeat": now - 1100000}}]
+        body = b'{"data": {"error": {"errorCode": "NotFound", "errorDescription": "Query with id[x] not found in store"}}}'
+        sc, _, _, _ = self._restart_run(lambda m, u: (_ for _ in ()).throw(urllib.error.HTTPError(u, 404, "Not Found", {}, io.BytesIO(body))), hits)
+        row = [r for r in sc.rows if r[0] == "the cursor made before the restart, next page: refused with 409"][0]
+        self.assertEqual("FAIL", row[3])
+        self.assertIn("HTTP 404", row[2])
+        self.assertIn("not found in store", row[2])
+        self.assertIn("query: _volatile, 1200 s old, ttl 300 s, expired", row[2])
+        self.assertIn("cursor: state open, last heartbeat 1100 s ago", row[2])
+
+    def test_stored_view_says_when_neither_document_is_there_and_when_the_search_is_refused(self):
+        sc = self.sc()
+        empty = self.FakeDomain(lambda m, p, b: (200, '{"hits": {"hits": []}}'))
+        self.assertEqual("neither the query nor the cursor document is there", sc.stored_view(empty, "q", "1"))
+        self.assertEqual("fuse_system search: HTTP 403", sc.stored_view(self.FakeDomain(lambda m, p, b: (403, "")), "q", "1"))
+        stored = self.FakeDomain(lambda m, p, b: (200, json.dumps({"hits": {"hits": [{"_source": {
+            "kind": "query", "storageType": "_stored", "ttl": 1, "creationTime": 0}}]}})))
+        self.assertNotIn("expired", sc.stored_view(stored, "q", "1", now_ms=10 ** 9))
+
+    def test_error_text_shows_the_status_and_the_start_of_the_body_without_identifying_words(self):
+        sc = self.sc()
+        e = urllib.error.HTTPError("u", 500, "Internal Server Error", {}, io.BytesIO(
+            b'{"error": "failed on search-abc.us-east-2.es.amazonaws.com for 123456789012"}' + b"x" * 1000))
+        text = sc.error_text(e)
+        self.assertTrue(text.startswith('HTTP 500: {"error": "failed on [removed] for [removed]'), text)
+        self.assertLessEqual(len(text), len("HTTP 500: ") + 300)
+        self.assertEqual("HTTP 409", sc.error_text(urllib.error.HTTPError("u", 409, "c", {}, None)))
+        self.assertEqual("EngineError: cut", sc.error_text(sc.EngineError("cut")))
+
+    def test_scale_reads_count_in_pages_never_one_page_of_every_row(self):
+        # the AWS 500k run: GET /query/cypher/run with pageSize 100000 over 500,500 Horses answered HTTP 500
+        sc = self.sc()
+        for n in ("engine_run", "engine_run_paged", "check_latency", "check_concurrency", "check_budgets"):
+            self.addCleanup(setattr, sc, n, getattr(sc, n))
+        sizes, paged = [], []
+        sc.engine_run = lambda fuse, q, page_size=100000, **k: (sizes.append(page_size), ({}, 0, {}))[1]
+        sc.engine_run_paged = lambda fuse, q, page_size=sc.RUN_PAGE_SIZE, **k: (paged.append(page_size), ({"Horse": 7}, 1))[1]
+        for n in ("check_latency", "check_concurrency", "check_budgets"):
+            setattr(sc, n, lambda *a, **k: None)
+        sc.check_scale_reads("f", self.FakeDomain(counts={"horse": 7}), runs=3)
+        self.assertEqual([sc.RUN_PAGE_SIZE] * sc.SCALE_COUNT_RUNS, paged)
+        self.assertEqual(2, sc.SCALE_COUNT_RUNS)
+        self.assertTrue(sizes and max(sizes) <= 10, sizes)
+        self.assertEqual("pass", self.verdicts(sc)["count of Horse (bulk rows), in pages of 10000"])
+
+    def test_scale_reads_count_that_differs_or_fails_is_a_fail_row_with_the_engine_answer(self):
+        sc = self.sc()
+        for n in ("engine_run", "engine_run_paged", "check_latency", "check_concurrency", "check_budgets"):
+            self.addCleanup(setattr, sc, n, getattr(sc, n))
+        sc.engine_run = lambda *a, **k: ({}, 0, {})
+        for n in ("check_latency", "check_concurrency", "check_budgets"):
+            setattr(sc, n, lambda *a, **k: None)
+        sc.engine_run_paged = lambda *a, **k: ({"Horse": 6}, 1)
+        sc.check_scale_reads("f", self.FakeDomain(counts={"horse": 7}), runs=1)
+        self.assertEqual("FAIL", self.verdicts(sc)["count of Horse (bulk rows), in pages of 10000"])
+        sc.rows.clear()
+
+        def broken(*a, **k):
+            raise urllib.error.HTTPError("u", 500, "Internal Server Error", {}, io.BytesIO(b'{"error": "heap"}'))
+        sc.engine_run_paged = broken
+        sc.check_scale_reads("f", self.FakeDomain(counts={"horse": 7}), runs=1)
+        row = [r for r in sc.rows if r[0] == "count of Horse (bulk rows), in pages of 10000"][0]
+        self.assertEqual(("FAIL", 'HTTP 500: {"error": "heap"}'), (row[3], row[2]))
+        self.assertIn("first page of 10 Horses", " ".join(r[0] for r in sc.rows))   # the other reads still ran
 
     def test_service_probe_reports_a_refused_codec_without_failing_and_deletes_every_probe_index(self):
         sc = self.sc()
@@ -1232,8 +1344,9 @@ esac
         sc = HopExpectations().load()
         ran = []
         names = ("check_latency", "check_concurrency", "check_budgets")
-        orig = {n: getattr(sc, n) for n in names + ("engine_run",)}
+        orig = {n: getattr(sc, n) for n in names + ("engine_run", "engine_run_paged")}
         sc.engine_run = lambda fuse, q, **k: ran.append(q)
+        sc.engine_run_paged = lambda fuse, q, **k: (ran.append(q), ({"Horse": 1000000}, 100))[1]
         for n in names:
             setattr(sc, n, (lambda n: lambda *a, **k: ran.append(n))(n))
 
@@ -1246,11 +1359,54 @@ esac
         finally:
             for n, f in orig.items():
                 setattr(sc, n, f)
-        self.assertEqual(4, len([q for q in ran if q.startswith("MATCH (a:Horse)")]))  # 2 runs of each of two Horse queries
+        self.assertEqual(4, len([q for q in ran if q.startswith("MATCH (a:Horse)")]))  # 2 paged counts, 2 first pages
         self.assertEqual(["check_latency", "check_concurrency", "check_budgets"], ran[-3:])
         self.assertTrue(any("count of Horse" in r[0] for r in sc.rows))
         self.assertTrue(any("1000000" in r[2] for r in sc.rows))
         sc.rows.clear()
+
+
+class EngineLogAfterTheRestart(unittest.TestCase):
+    """The run page shows the engine log from the restart on (the 500k run's excerpt stopped before any reason for its
+    404 and 500), with nothing that names the domain or the account."""
+    def load(self):
+        sys.path.insert(0, SMOKE)
+        try:
+            import log_tail
+        finally:
+            sys.path.remove(SMOKE)
+        return log_tail
+
+    def test_log_tail_lists_errors_then_the_last_lines_masked_and_cut(self):
+        lt = self.load()
+        log = ["INFO started", "", "ERROR failed on search-abc.us-east-2.es.amazonaws.com for 123456789012",
+               "java.lang.IllegalStateException: boom", "INFO from 10.0.0.1 by a@b.c " + "x" * 400, "INFO done"]
+        problems, last = lt.tail(log, last=3, errors=5, width=120, extra=("my-domain-host",))
+        self.assertEqual(["ERROR failed on [removed] for [removed]", "java.lang.IllegalStateException: boom"], problems)
+        self.assertEqual(3, len(last))
+        self.assertTrue(last[1].startswith("INFO from [removed] by [removed] xxx"))
+        self.assertTrue(all(len(l) <= 120 for l in last))
+        self.assertEqual("at [removed] now", lt.masked("at https://my-domain-host/x now", extra=("my-domain-host", None)))
+
+    def test_log_tail_masks_at_least_what_the_results_file_must_never_hold(self):
+        lt, sc = self.load(), HopExpectations().load()
+        self.assertLessEqual(set(sc.RESULTS_FORBIDDEN), set(lt.FORBIDDEN))
+
+    def test_log_tail_reads_stdin_and_masks_the_endpoint_of_the_run(self):
+        env = dict(os.environ, SMOKE_ENDPOINT="vpc-thing.example")
+        out = subprocess.run([sys.executable, os.path.join(SMOKE, "log_tail.py"), "--last", "2"], input="WARN to vpc-thing.example\nINFO ok\n",
+                             capture_output=True, text=True, env=env, check=True).stdout
+        self.assertNotIn("vpc-thing.example", out)
+        self.assertIn("WARN to [removed]", out)
+        self.assertIn("-- the last 2 lines --", out)
+
+    def test_the_workflow_prints_the_engine_log_since_the_restart_through_log_tail(self):
+        wf = open(WORKFLOW).read()
+        step = wf[wf.index("- name: Engine log after the restart"):wf.index("- name: Collect the engine log")]
+        self.assertIn("if: always()", step)
+        self.assertIn("RESTART_AT=", step)
+        self.assertIn('docker logs --since "$since" yangdb-smoke 2>&1 | python3 docs/deploy/aws/smoke/log_tail.py', step)
+        self.assertIn('>> "$GITHUB_STEP_SUMMARY"', step)
 
 
 try:
@@ -1403,12 +1559,14 @@ class ResultsJson(unittest.TestCase):
     def test_reads_after_the_bulk_load_go_to_their_own_sections(self):
         sc = self.sc()
         sc.engine_run = lambda *a, **k: ({}, 0, {})
+        self.addCleanup(setattr, sc, "engine_run_paged", sc.engine_run_paged)
+        sc.engine_run_paged = lambda *a, **k: ({"Horse": 3}, 1)
         sc.check_latency = lambda f, d: sc.latency_row("count of Dragon", [5, 6])
         sc.check_concurrency = lambda f, d: None
         sc.check_budgets = lambda f, d: None
         sc.check_scale_reads("f", ProductionChecks.FakeDomain(), runs=2)
         self.assertIn("count of Dragon", sc.results["latency_ms_with_bulk_rows"])
-        self.assertIn("count of Horse (bulk rows)", sc.results["latency_ms_with_bulk_rows"])
+        self.assertIn("count of Horse (bulk rows, pages of 10000)", sc.results["latency_ms_with_bulk_rows"])
         self.assertEqual({}, sc.results["latency_ms"])
         self.assertEqual("", sc.results_ctx)
 

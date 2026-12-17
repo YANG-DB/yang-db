@@ -177,6 +177,24 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The engine log from the restart on (smoke_checks.py prints RESTART_AT): its errors and warnings, then its last
+      # lines, with every word that could name the domain or the account removed (log_tail.py). The 500k run's excerpt
+      # ended at the first requests after the restart and showed no reason for its 404 and 500
+      - name: Engine log after the restart
+        if: always()
+        run: |
+          since="$(grep -o 'RESTART_AT=[0-9TZ:-]*' smoke.log 2>/dev/null | tail -1 | cut -d= -f2)"
+          {
+            echo "### Engine log after the restart (identifying words removed)"
+            echo '```'
+            if [ -n "$since" ]; then
+              docker logs --since "$since" yangdb-smoke 2>&1 | python3 docs/deploy/aws/smoke/log_tail.py --last 80 --errors 40 || true
+            else
+              echo "no restart in this run"
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Collect the engine log
         if: always()
         run: docker logs yangdb-smoke > engine.log 2>&1 || true
