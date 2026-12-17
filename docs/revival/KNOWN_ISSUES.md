@@ -359,6 +359,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q57 — `GET /query/{id}/cursor/{cursorId}/page` (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents no 404 · **open** (flagged, not fixed)
+- **Found by** the Q56 fix (2026-12-17), which added the 404 to the page-create route and its spec entry and saw that the
+  list route already answered 404 for an unknown cursor without the spec saying so.
+- **Effect:** a client generated from the spec treats the 404 as an undocumented status. The answer itself is right.
+- **Fix to decide:** add 404 to that route's responses in the spec (and `OpenApiStatusesTest`), then regenerate the Python
+  client; a spec-only change, no engine answer changes.
+
 ### Q56 — A new page of an unknown or expired query answers 500; its next page answers 404 · **open** (flagged, not fixed)
 - **Found by** the AWS smoke run at scale `large` (2026-12-17): after the restart, the cursor of a query made more than 5
   minutes before (a `_volatile` query, default ttl 5 minutes) answered 404 on `nextPageData` and 500 on
