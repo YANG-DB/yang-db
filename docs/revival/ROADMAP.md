@@ -545,6 +545,14 @@ What the plan above does not cover, from a review of main after #373. Checked ag
 - [x] **The MCP server and budgets** *(moved to 0.18.0, decided 2026-12-14: MCP is a large scope, F28 itself stays in 0.17.0)*: checked: the server has no budget parameter (F26 caps apply as the
       engine's configured caps only), and the docs have no note on data returned to an agent being untrusted text. Add the
       note, and decide whether a tool call may lower the caps. Moves to 0.18.0 with the other MCP follow-ups (the 0.18.0 row above).
+      **Budget parameter in a PR (2026-12-17, branch `feat/mcp-budget-param`):** `run_cypher` takes an optional `budget`
+      (`maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `timeoutMs`, `onBreach`), sent in the cursor request of
+      `POST /fuse/query/cypher` (the GET run route takes none); no budget keeps the GET call unchanged. The owner decided
+      (2026-12-17) a call may raise as well as lower a limit; the engine's caps stay the ceiling, as today: the engine
+      takes the lower of its cap and the value asked (`TraversalBudget.effective`), so a value above a cap runs at the cap,
+      without telling the caller (flagged, engine unchanged). Zero, negative, fractional and unknown limits are refused
+      before a call; a 422 breach is a tool error. The read tools (`explain_cypher`, the projection tools) run no
+      traversal, so they take no budget. [mcp.md](../info/mcp.md#traversal-budgets).
 - [ ] **Not in 0.17.0, to say so in the notes** *(small)*: several `MATCH` clauses, `WITH`, `OPTIONAL MATCH` (F39 to F41, Q35:
       a knn query is one `MATCH`); ordering multi-hop results by the knn score (F34.4b) and hybrid text-plus-vector
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
