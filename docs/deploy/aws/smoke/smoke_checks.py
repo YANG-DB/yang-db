@@ -332,16 +332,71 @@ def projection_where(target_rows, bulk_rows):
     return f"h.distance < {k}"
 
 
+RUN_PAGE_SIZE = 10000   # rows asked per page when a normal run is counted: pages, never one page of everything
+
+
+def page_problem(p):
+    """What a page says about itself when it is not a page of rows: its keys and any truncated / error value."""
+    if not isinstance(p, dict):
+        return f"a {type(p).__name__}, not an object"
+    return f"keys {sorted(p)}, truncated={p.get('truncated')}, error={answer_error(p)}"
+
+
+def walk_entities(o, ids):
+    if isinstance(o, dict):
+        if "eType" in o:
+            ids.setdefault(o["eType"], set()).add(o.get("id") or o.get("eID"))
+        for v in o.values():
+            walk_entities(v, ids)
+    elif isinstance(o, list):
+        for x in o:
+            walk_entities(x, ids)
+
+
+def engine_run_paged(fuse, cypher, page_size=RUN_PAGE_SIZE, max_pages=100000):
+    """Distinct entity ids per type of one run, read page by page: POST /query/cypher (first page), then
+    nextPageData until a page without rows (the documented end, docs/info/python-client.md). A truncated page or an
+    error is an EngineError (a cut run is not a count). Returns ({type: count}, pages)."""
+    body = {"id": f"smoke-{time.time_ns()}", "name": "smoke run", "type": "cypher", "query": cypher, "ontology": "Dragons",
+            "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": page_size, "fetch": True}}}
+    created = engine_http("POST", f"{fuse}/query/cypher", body)
+    data = (created or {}).get("data") or {}
+    qid = data.get("resourceId")
+    cursors = data.get("cursorResourceInfos") or []
+    cid = cursors[0].get("resourceId") if cursors else None
+    page = ((cursors[0].get("pageResourceInfos") or [{}])[0].get("data") if cursors else None) or {}
+    ids, pages = {}, 0
+    while True:
+        err = answer_error(created if pages == 0 else {"data": page}) or answer_error(page)
+        if err:
+            raise EngineError(str(err)[:200])
+        if page.get("truncated"):
+            raise EngineError(f"the run was truncated: {page['truncated']}")
+        rows = (page.get("results") if isinstance(page.get("results"), dict) else page).get("assignments") or []
+        pages += 1
+        for r in rows:
+            walk_entities(r, ids)
+        if not rows or not cid or pages >= max_pages:
+            return {k: len(v) for k, v in ids.items()}, pages
+        page = (engine_http("GET", f"{fuse}/query/{qid}/cursor/{cid}/nextPageData?pageSize={page_size}") or {}).get("data")
+        if not isinstance(page, dict):
+            raise EngineError(f"a page without data: {page_problem(page)}")
+
+
 def read_back_all(fuse, qid, page_size):
-    """Pages through GET /query/{id}/projection with `after`; returns (rows, pages)."""
+    """Pages through GET /query/{id}/projection with `after`; returns (rows, pages). A page of no rows is the end (the
+    Python client does the same); a page that is no page at all (no `results`, an error, a truncation) is an EngineError
+    that names the page's keys."""
     rows, pages, after = 0, 0, None
     while True:
         params = {"pageSize": page_size}
         if after is not None:
             params["after"] = after
-        p = engine_http("GET", f"{fuse}/query/{qid}/projection?" + urllib.parse.urlencode(params))["data"]
+        p = engine_http("GET", f"{fuse}/query/{qid}/projection?" + urllib.parse.urlencode(params)).get("data")
+        if not isinstance(p, dict) or not isinstance(p.get("results"), dict) or answer_error(p) or p.get("truncated"):
+            raise EngineError(f"page {pages + 1} of the read-back is not a page of rows: {page_problem(p)}")
         pages += 1
-        rows += len(p["results"]["assignments"])
+        rows += len(p["results"].get("assignments") or [])
         after = p.get("next")
         if after is None or pages > 100000:
             return rows, pages
@@ -359,12 +414,13 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
         results.setdefault("projection", []).append(entry)
         try:
             t = time.perf_counter()
-            ents, _, _ = engine_run(fuse, q, page_size=max(target * 2, 1000))
+            ents, _ = engine_run_paged(fuse, q)
             t_run = (time.perf_counter() - t) * 1000
             entry["normal_run_ms"] = round(t_run)
             rows = ents.get("Horse", 0)
             t = time.perf_counter()
-            _, _, proj = engine_run(fuse, q, cursor="projection", page_size=max(target * 2, 1000))
+            # the projection cursor drains the whole query itself, page_size rows per bulk write: never one batch of everything
+            _, _, proj = engine_run(fuse, q, cursor="projection", page_size=RUN_PAGE_SIZE)
             t_write = (time.perf_counter() - t) * 1000
             entry["write_ms"] = round(t_write)
             qid = (proj.get("data") or {}).get("resourceId")
