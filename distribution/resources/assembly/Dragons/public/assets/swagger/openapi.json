@@ -4028,7 +4028,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns <code>200</code> with the page; <code>total</code> is 0 when nothing was saved for the query."
+            "description": "Returns <code>200</code> with the page; <code>total</code> is 0 when the query is known but nothing was saved for it."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest",
@@ -4036,6 +4036,10 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound",
+            "description": "Unknown query: it has no saved rows, and the engine has no query and no projection with this id."
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -4124,7 +4128,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns <code>200</code> with the groups; <code>total</code> is 0 when nothing was saved."
+            "description": "Returns <code>200</code> with the groups; <code>total</code> is 0 when the query is known but nothing was saved for it."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest",
@@ -4132,6 +4136,10 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound",
+            "description": "Unknown query: it has no saved rows, and the engine has no query and no projection with this id."
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

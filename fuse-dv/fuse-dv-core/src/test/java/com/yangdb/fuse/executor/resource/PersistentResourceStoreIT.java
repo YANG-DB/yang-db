@@ -428,6 +428,43 @@ public class PersistentResourceStoreIT implements BaseITMarker {
     }
 
     @Test
+    public void testCursorOfAQueryWithAHyphenatedIdIsReadBackAfterARestart() {
+        //the ids the clients use (rec-restore, smoke-persons): the restarted engine finds the saved cursor and refuses
+        //its next page as interrupted, instead of not finding it (a 500 on the page and nextPageData routes). The
+        //first write creates the index with its mapping (before: OpenSearch's dynamic one, where ids are text)
+        assertHyphenatedCursorIsReadBackInterrupted();
+        Map<?, ?> properties = (Map<?, ?>) client.admin().indices().prepareGetMappings(PersistentResourceStore.SYSTEM).get()
+                .mappings().get(PersistentResourceStore.SYSTEM).sourceAsMap().get("properties");
+        Assert.assertEquals("keyword", ((Map<?, ?>) properties.get(PersistentResourceStore.QUERY_ID)).get("type"));
+    }
+
+    @Test
+    public void testCursorOfAQueryWithAHyphenatedIdIsReadBackFromADynamicallyMappedIndex() {
+        //a fuse_system an older engine let OpenSearch create with a dynamic mapping: its ids are text, matched through
+        //their .keyword sub-field
+        Map<String, Object> other = new HashMap<>();
+        other.put(SystemResourceKind.FIELD, "other");
+        other.put(PersistentResourceStore.QUERY_ID, "an-older-document");
+        client.prepareIndex(PersistentResourceStore.SYSTEM).setId("older").setSource(other).get();
+        assertHyphenatedCursorIsReadBackInterrupted();
+    }
+
+    private void assertHyphenatedCursorIsReadBackInterrupted() {
+        Engine a = new Engine(store);
+        a.query("rec-restore", StorageType._volatile, 100000L);
+        a.pages.create("rec-restore", "1", 1);
+        refresh();
+        Engine b = restartedEngine();
+        Assert.assertTrue(b.store.getQueryResource("rec-restore").get().getCursorResource("1").isPresent());
+        try {
+            b.pages.create("rec-restore", "1", 1);
+            Assert.fail("the iterator of cursor 1 was lost with engine a");
+        } catch (CursorInterruptedException e) {
+            Assert.assertEquals(CursorResource.INTERRUPTED, e.getState());
+        }
+    }
+
+    @Test
     public void testCursorOnAnUnknownQueryIsNotFoundNotAnException() {
         CursorResourceInfo missing = new Engine(store).cursors
                 .create("nope", new CreatePathsCursorRequest(new CreatePageRequest(5))).get();

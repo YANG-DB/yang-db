@@ -229,6 +229,16 @@ public class OpenApiStatusesTest {
     }
 
     @Test
+    public void testProjectionReadAndAggregateDocumentTheUnknownQuery() {
+        int notFound = com.yangdb.fuse.services.appRegistrars.QueryControllerRegistrar.API.projectionNotFound("q")
+                .status().get().value();
+        Assert.assertEquals(404, notFound);
+        for (String path : new String[]{"/query/{queryId}/projection", "/query/{queryId}/projection/aggregate"}) {
+            Assert.assertTrue("get " + path + " does not document " + notFound, documented("get", path).contains(notFound));
+        }
+    }
+
+    @Test
     public void testDeletesDocument202AndNotFound() {
         QueryDriver queries = mock(QueryDriver.class);
         CursorDriver cursors = mock(CursorDriver.class);

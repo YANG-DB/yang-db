@@ -11,6 +11,7 @@ from ... import errors
 from ...models.error import Error
 from ...models.get_projection_response_400_type_1 import GetProjectionResponse400Type1
 from ...models.get_projection_response_401_type_1 import GetProjectionResponse401Type1
+from ...models.get_projection_response_404_type_1 import GetProjectionResponse404Type1
 from ...models.get_projection_response_500_type_1 import GetProjectionResponse500Type1
 from ...types import UNSET, Unset
 from typing import cast
@@ -52,7 +53,7 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1 | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1 | None:
     if response.status_code == 200:
         response_200 = cast(Any, None)
         return response_200
@@ -105,6 +106,30 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
 
         return response_401
 
+    if response.status_code == 404:
+        def _parse_response_404(data: object) -> Error | GetProjectionResponse404Type1:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_404_type_0 = Error.from_dict(data)
+
+
+
+                return response_404_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_404_type_1 = GetProjectionResponse404Type1.from_dict(data)
+
+
+
+            return response_404_type_1
+
+        response_404 = _parse_response_404(response.json())
+
+        return response_404
+
     if response.status_code == 500:
         def _parse_response_500(data: object) -> Error | GetProjectionResponse500Type1:
             try:
@@ -135,7 +160,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -152,7 +177,7 @@ def sync_detailed(
     after: int | Unset = UNSET,
     page: int | Unset = UNSET,
 
-) -> Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1]:
+) -> Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1]:
     """ Read back a query's saved (projected) results
 
      Returns the rows a query saved with `cursorType=projection`, in result order, from the `projection`
@@ -173,7 +198,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1]
+        Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1]
      """
 
 
@@ -199,7 +224,7 @@ def sync(
     after: int | Unset = UNSET,
     page: int | Unset = UNSET,
 
-) -> Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1 | None:
+) -> Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1 | None:
     """ Read back a query's saved (projected) results
 
      Returns the rows a query saved with `cursorType=projection`, in result order, from the `projection`
@@ -220,7 +245,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1
+        Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1
      """
 
 
@@ -241,7 +266,7 @@ async def asyncio_detailed(
     after: int | Unset = UNSET,
     page: int | Unset = UNSET,
 
-) -> Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1]:
+) -> Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1]:
     """ Read back a query's saved (projected) results
 
      Returns the rows a query saved with `cursorType=projection`, in result order, from the `projection`
@@ -262,7 +287,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1]
+        Response[Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1]
      """
 
 
@@ -288,7 +313,7 @@ async def asyncio(
     after: int | Unset = UNSET,
     page: int | Unset = UNSET,
 
-) -> Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1 | None:
+) -> Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1 | None:
     """ Read back a query's saved (projected) results
 
      Returns the rows a query saved with `cursorType=projection`, in result order, from the `projection`
@@ -309,7 +334,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse500Type1
+        Any | Error | GetProjectionResponse400Type1 | Error | GetProjectionResponse401Type1 | Error | GetProjectionResponse404Type1 | Error | GetProjectionResponse500Type1
      """
 
 

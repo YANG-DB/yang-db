@@ -200,7 +200,25 @@ def projection_check(fuse, os_url):
     print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
     return ((0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
-            + projection_progress_check(fuse, qid, stored) + projection_async_check(fuse))
+            + projection_progress_check(fuse, qid, stored) + projection_async_check(fuse)
+            + projection_unknown_query_check(fuse))
+
+
+def projection_unknown_query_check(fuse, qid="e2e-no-such-query"):
+    """The projection read and aggregate of a query id the engine doesn't know answer 404 with the error (they
+    answered 200 with nothing, found by the Python client's recordings). Returns 0 or 1."""
+    got = {}
+    for route in ("projection?pageSize=10", "projection/aggregate"):
+        try:
+            http("GET", f"{fuse}/query/{qid}/{route}")
+            got[route] = "200"
+        except urllib.error.HTTPError as e:
+            body = json.loads(e.read() or b"{}")
+            text = ((body.get("error") or {}).get("error") or {}).get("errorDescription") or ""
+            got[route] = f"{e.code} {text[:60]}" if e.code != 404 or not text.startswith(f"query {qid} not found") else "404"
+    ok = all(v == "404" for v in got.values())
+    print(f"  {'PASS' if ok else 'FAIL':5} projection of an unknown query: 404  {got}")
+    return 0 if ok else 1
 
 
 def projection_progress_check(fuse, qid, stored):

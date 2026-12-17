@@ -1248,6 +1248,25 @@ settled than the items above: a direction to consider, with no plan yet. Where o
               `ResourceStoreFactoryTest`, `StandardPageControllerInterruptedTest`.
             - Not done: a new cursor on a restored query (refused with 409 in F35.4, Q46; replay is F35.3b);
               documents written before F35.3a have no `expiresAt` (handled in F35.4).
+            - **Fixed 2026-12-17 (branch `fix/engine-cursor-409-projection-404`, found by the F12 P4 recordings):**
+              the 409 above never reached a client whose query id has a hyphen (`rec-restore`, `smoke-persons`):
+              when the engine's first write created `fuse_system`, OpenSearch gave it a dynamic mapping where the
+              ids are analysed text, so the term query for the query's cursors found none after a restart, and
+              `nextPageData` and `POST .../page` answered 500 (the page route with an empty body). Now
+              `PersistentResourceStore` creates the index with its mapping before its first write, and matches ids
+              on the field or its `.keyword` sub-field, so an index already created that way keeps working (no
+              reindex). Both routes answer 409. Also: `GET .../projection` and `.../projection/aggregate` on a query
+              id the engine doesn't know (no saved rows, no query, no projection here) answer 404 (error under
+              `error.error`, as their 400s), not 200 with nothing; OpenAPI documents the 404. Tests:
+              `PersistentResourceStoreIT` (hyphenated id, index made by the first write and a dynamically mapped
+              one), `ProjectionRoutesTest`, `OpenApiStatusesTest`; e2e: `projection_unknown_query_check`
+              (doc_queries.py) and the restart rows of the AWS smoke checks, now judged (409 on both routes; run in
+              the CI rehearsal). The Python client recordings are not re-recorded here (`next_page_restored_cursor`,
+              `page_create_restored_cursor`, `projection_read_unknown_query`, `aggregate_unknown_query` will change).
+              **Release-notes line (0.18.0):** "A cursor read back after a restart now answers 409 on
+              `nextPageData` and on `POST .../page` for every query id (it answered 500 for ids with a hyphen when
+              the engine had created `fuse_system` itself), and reading or aggregating the saved results of an
+              unknown query answers 404 instead of 200 with nothing." No flag; compatible as 0.17.1.
       - [ ] F35.3b *(moved to 0.17.0, decided 2026-12-09; with the showcase datasets to 0.18.0, 2026-12-10)* A cursor continues mid-stream after a restart: replay the saved plan on the same Point in Time and
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
