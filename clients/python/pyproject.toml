@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yangdb"
+version = "0.18.0.dev0"
+description = "Python client for the YANG-DB graph query engine"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "httpx>=0.23,<1",
+    "attrs>=22.2",
+    "python-dateutil>=2.8.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "ruff>=0.6",
+]
+# Pinned on purpose: regenerating with another version changes the committed code (scripts/generate.sh).
+generate = [
+    "openapi-python-client==0.30.0",
+]
+
+[project.urls]
+Repository = "https://github.com/YANG-DB/yang-db"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/yangdb"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["yangdb"]
+omit = ["*/_generated/*"]
+
+[tool.coverage.report]
+omit = ["*/_generated/*"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["src/yangdb/_generated"]

@@ -1,0 +1,4 @@
+.coverage
+*.egg-info/
+.pytest_cache/
+dist/

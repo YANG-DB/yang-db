@@ -1,0 +1,5 @@
+# Config for scripts/generate.sh (openapi-python-client 0.30.0). No post hooks: the output must not depend on
+# the ruff version installed on the machine that regenerates it.
+project_name_override: yangdb
+package_name_override: _generated
+post_hooks: []

@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, TypeVar, BinaryIO, TextIO, TYPE_CHECKING, Generator
+
+from attrs import define as _attrs_define
+from attrs import field as _attrs_field
+
+from ..types import UNSET, Unset
+
+from ..types import UNSET, Unset
+
+
+
+
+
+
+T = TypeVar("T", bound="RunSparqlQueryTextResponse500Type1Error")
+
+
+
+@_attrs_define
+class RunSparqlQueryTextResponse500Type1Error:
+    """ 
+        Attributes:
+            message (str | Unset):
+            budget (str | Unset):
+            limit (int | Unset):
+            hop (str | Unset):
+     """
+
+    message: str | Unset = UNSET
+    budget: str | Unset = UNSET
+    limit: int | Unset = UNSET
+    hop: str | Unset = UNSET
+    additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
+
+
+
+
+
+    def to_dict(self) -> dict[str, Any]:
+        message = self.message
+
+        budget = self.budget
+
+        limit = self.limit
+
+        hop = self.hop
+
+
+        field_dict: dict[str, Any] = {}
+        field_dict.update(self.additional_properties)
+        field_dict.update({
+        })
+        if message is not UNSET:
+            field_dict["message"] = message
+        if budget is not UNSET:
+            field_dict["budget"] = budget
+        if limit is not UNSET:
+            field_dict["limit"] = limit
+        if hop is not UNSET:
+            field_dict["hop"] = hop
+
+        return field_dict
+
+
+
+    @classmethod
+    def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        d = dict(src_dict)
+        message = d.pop("message", UNSET)
+
+        budget = d.pop("budget", UNSET)
+
+        limit = d.pop("limit", UNSET)
+
+        hop = d.pop("hop", UNSET)
+
+        run_sparql_query_text_response_500_type_1_error = cls(
+            message=message,
+            budget=budget,
+            limit=limit,
+            hop=hop,
+        )
+
+
+        run_sparql_query_text_response_500_type_1_error.additional_properties = d
+        return run_sparql_query_text_response_500_type_1_error
+
+    @property
+    def additional_keys(self) -> list[str]:
+        return list(self.additional_properties.keys())
+
+    def __getitem__(self, key: str) -> Any:
+        return self.additional_properties[key]
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.additional_properties[key] = value
+
+    def __delitem__(self, key: str) -> None:
+        del self.additional_properties[key]
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.additional_properties
