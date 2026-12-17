@@ -319,6 +319,7 @@ public class PersistentResourceStore implements ResourceStore {
     @Override
     public boolean addQueryResource(QueryResource queryResource) {
         try {
+            ensureSystemIndex();
             IndexResponse response = client.prepareIndex(SYSTEM).setId(queryResource.getQueryMetadata().getId())
                     .setSource(withOwner(jsonBuilder()
                             .startObject())
@@ -375,7 +376,7 @@ public class PersistentResourceStore implements ResourceStore {
             return false;
         final DeleteResponse response = client.prepareDelete(SYSTEM, queryId).get();
         //its cursors and pages too (F35.3a: cursors, so none is listed again)
-        deleteDocuments(termQuery(QUERY_ID, queryId), SystemResourceKind.PAGE, SystemResourceKind.CURSOR);
+        deleteDocuments(idQuery(QUERY_ID, queryId), SystemResourceKind.PAGE, SystemResourceKind.CURSOR);
         return response.status() == RestStatus.OK;
     }
 
@@ -442,9 +443,13 @@ public class PersistentResourceStore implements ResourceStore {
      * create {@code fuse_system} with the current mapping (also used by the API key store)
      */
     static CreateIndexResponse createSystemIndex(Client client) {
+        return createSystemIndex(client, ActiveShardCount.ALL);
+    }
+
+    static CreateIndexResponse createSystemIndex(Client client, ActiveShardCount waitFor) {
         return client.admin().indices()
                 .create(new CreateIndexRequest()
-                        .waitForActiveShards(ActiveShardCount.ALL)
+                        .waitForActiveShards(waitFor)
                         .index(SYSTEM)
                         .mapping(SystemResourceKind.mapping())).actionGet();
     }
@@ -455,6 +460,36 @@ public class PersistentResourceStore implements ResourceStore {
     private static org.opensearch.core.xcontent.XContentBuilder withOwner(org.opensearch.core.xcontent.XContentBuilder builder) throws IOException {
         final String owner = com.yangdb.fuse.dispatcher.resource.store.ResourceOwner.current();
         return owner == null ? builder : builder.field(SystemResourceKind.OWNER, owner);
+    }
+
+    /**
+     * create {@code fuse_system} with its mapping before the first write, if it is missing: an index write on a
+     * missing index makes OpenSearch create it with a dynamic mapping, where the ids are analysed text and an id
+     * with a hyphen ({@code rec-restore}) never matches a term query, so the query's cursors are not found again
+     * after a restart (a 500 on the page routes, not the 409 of F35.3a)
+     */
+    private void ensureSystemIndex() {
+        if (systemIndexChecked) return;
+        try {
+            //the primary is enough to write: waiting for every copy stalls the write on a single node with replicas
+            if (!client.admin().indices().prepareExists(SYSTEM).get().isExists())
+                createSystemIndex(client, ActiveShardCount.DEFAULT);
+        } catch (org.opensearch.ResourceAlreadyExistsException e) {
+            //another engine task created it
+        }
+        systemIndexChecked = true;
+    }
+
+    private volatile boolean systemIndexChecked;
+
+    /**
+     * an id field matched exactly, also in a {@code fuse_system} index created with a dynamic mapping (its ids are
+     * text, with the exact value in the {@code .keyword} sub-field), so a deployment that has one keeps working
+     */
+    static org.opensearch.index.query.QueryBuilder idQuery(String field, String value) {
+        return boolQuery().minimumShouldMatch(1)
+                .should(termQuery(field, value))
+                .should(termQuery(field + ".keyword", value));
     }
 
     private static String cursorDocId(String queryId, String cursorId) {
@@ -524,7 +559,7 @@ public class PersistentResourceStore implements ResourceStore {
             final SearchResponse response = client.prepareSearch(SYSTEM)
                     .setQuery(boolQuery()
                             .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.CURSOR))
-                            .filter(termQuery(QUERY_ID, queryId)))
+                            .filter(idQuery(QUERY_ID, queryId)))
                     .setSize(1000).get();
             final List<Map<String, Object>> result = new ArrayList<>();
             for (org.opensearch.search.SearchHit hit : response.getHits().getHits())
@@ -552,6 +587,7 @@ public class PersistentResourceStore implements ResourceStore {
     @Override
     public boolean addCursorResource(String queryId, CursorResource cursorResource, QueryMetadata query) {
         try {
+            ensureSystemIndex();
             final long created = cursorResource.getTimeCreated().getTime();
             IndexResponse response = client.prepareIndex(SYSTEM)
                     .setId(cursorDocId(queryId, cursorResource.getCursorId()))
@@ -585,7 +621,7 @@ public class PersistentResourceStore implements ResourceStore {
             if (!cursor.isExists() || !SystemResourceKind.isExactly(cursor.getSource(), SystemResourceKind.CURSOR))
                 return false;
             final boolean deleted = client.prepareDelete(SYSTEM, cursorDocId(queryId, cursorId)).get().status() == RestStatus.OK;
-            deletePages(boolQuery().filter(termQuery(QUERY_ID, queryId)).filter(termQuery(CURSOR_ID, cursorId)));
+            deletePages(boolQuery().filter(idQuery(QUERY_ID, queryId)).filter(idQuery(CURSOR_ID, cursorId)));
             return deleted;
         } catch (IndexNotFoundException e) {
             return false;
@@ -627,8 +663,8 @@ public class PersistentResourceStore implements ResourceStore {
             final SearchResponse response = client.prepareSearch(SYSTEM)
                     .setQuery(boolQuery()
                             .filter(termQuery(SystemResourceKind.FIELD, SystemResourceKind.PAGE))
-                            .filter(termQuery(QUERY_ID, queryId))
-                            .filter(termQuery(CURSOR_ID, cursorId)))
+                            .filter(idQuery(QUERY_ID, queryId))
+                            .filter(idQuery(CURSOR_ID, cursorId)))
                     .setFetchSource(null, new String[]{DATA})
                     .setSize(1000).get();
             final long now = System.currentTimeMillis();
@@ -736,6 +772,7 @@ public class PersistentResourceStore implements ResourceStore {
             final String pageKey = pageDocId(queryId, cursorId, pageResource.getPageId());
             final Optional<String> json = data == null ? Optional.empty() : pageJson(pageKey, data);
             if (data != null && !json.isPresent()) return false;
+            ensureSystemIndex();
             IndexResponse response = client.prepareIndex(SYSTEM)
                     .setId(pageDocId(queryId, cursorId, pageResource.getPageId()))
                     .setSource(jsonBuilder()
@@ -814,7 +851,7 @@ public class PersistentResourceStore implements ResourceStore {
             }
             for (String queryId : expired) {
                 //its cursors and pages first: a query gone but its cursors left would be listed as orphans
-                deleted += deleteDocuments(termQuery(QUERY_ID, queryId), SystemResourceKind.PAGE, SystemResourceKind.CURSOR);
+                deleted += deleteDocuments(idQuery(QUERY_ID, queryId), SystemResourceKind.PAGE, SystemResourceKind.CURSOR);
                 if (client.prepareDelete(SYSTEM, queryId).get().status() == RestStatus.OK) deleted++;
             }
         } catch (IndexNotFoundException e) {
