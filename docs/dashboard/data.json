@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-17T05:16:23Z",
+ "generated_at": "2026-12-17T06:19:25Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -4247,7 +4247,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 7960.4,
+    "age_min": 8023.5,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -4267,7 +4267,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 7965.0,
+    "age_min": 8028.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -4287,7 +4287,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 7965.3,
+    "age_min": 8028.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -4307,7 +4307,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 7991.1,
+    "age_min": 8054.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -4327,7 +4327,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 13366.3,
+    "age_min": 13429.3,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -4347,7 +4347,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 13565.7,
+    "age_min": 13628.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -4367,7 +4367,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 13567.1,
+    "age_min": 13630.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -4387,7 +4387,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 13626.1,
+    "age_min": 13689.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -4407,7 +4407,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 13631.4,
+    "age_min": 13694.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -4427,7 +4427,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 13631.9,
+    "age_min": 13694.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -4447,7 +4447,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 13705.2,
+    "age_min": 13768.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -4467,7 +4467,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 13727.9,
+    "age_min": 13790.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -4487,7 +4487,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 14551.8,
+    "age_min": 14614.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -4507,7 +4507,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 14563.1,
+    "age_min": 14626.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -4527,7 +4527,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 14858.4,
+    "age_min": 14921.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -4547,7 +4547,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 14873.8,
+    "age_min": 14936.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -4567,7 +4567,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 14880.1,
+    "age_min": 14943.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -4578,13 +4578,26 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 46.88,
-    "active_min": 1383,
+    "cost": 47.48,
+    "active_min": 1400,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-17T05:16:23Z",
+    "last": "2026-12-17T06:19:24Z",
     "last_write_min": 0.0,
     "branch": "fix/smoke-next-page-error",
     "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a90beac699d17f5ea",
+    "kind": "subagent",
+    "task": "P5 Sonnet: Python client documentation",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.13,
+    "active_min": 24,
+    "first": "2026-12-17T04:46:05Z",
+    "last": "2026-12-17T05:31:43Z",
+    "last_write_min": 47.7,
+    "branch": "fix/smoke-next-page-error",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acaece132e7e52d1a",
@@ -4595,9 +4608,9 @@
     "active_min": 47,
     "first": "2026-12-17T02:30:04Z",
     "last": "2026-12-17T05:14:38Z",
-    "last_write_min": 1.8,
+    "last_write_min": 64.8,
     "branch": "fix/smoke-next-page-error",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a5e31ce520af4a313",
@@ -4608,7 +4621,7 @@
     "active_min": 27,
     "first": "2026-12-17T04:01:17Z",
     "last": "2026-12-17T04:28:25Z",
-    "last_write_min": 48.0,
+    "last_write_min": 111.0,
     "branch": "feat/python-client-layer",
     "writing": false
    },
@@ -4621,7 +4634,7 @@
     "active_min": 6,
     "first": "2026-12-17T02:19:25Z",
     "last": "2026-12-17T02:25:12Z",
-    "last_write_min": 171.2,
+    "last_write_min": 234.2,
     "branch": "feat/python-client-skeleton",
     "writing": false
    },
@@ -4634,7 +4647,7 @@
     "active_min": 12,
     "first": "2026-12-17T00:04:51Z",
     "last": "2026-12-17T00:16:57Z",
-    "last_write_min": 299.4,
+    "last_write_min": 362.5,
     "branch": "HEAD",
     "writing": false
    },
@@ -4647,7 +4660,7 @@
     "active_min": 8,
     "first": "2026-12-08T19:01:10Z",
     "last": "2026-12-17T00:12:14Z",
-    "last_write_min": 304.1,
+    "last_write_min": 367.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -4660,7 +4673,7 @@
     "active_min": 2,
     "first": "2026-12-17T00:04:51Z",
     "last": "2026-12-17T00:06:36Z",
-    "last_write_min": 309.8,
+    "last_write_min": 372.8,
     "branch": "HEAD",
     "writing": false
    },
@@ -4673,7 +4686,7 @@
     "active_min": 11,
     "first": "2026-12-16T18:32:06Z",
     "last": "2026-12-16T18:42:50Z",
-    "last_write_min": 633.6,
+    "last_write_min": 696.6,
     "branch": "fix/q54-conc-diag-pr",
     "writing": false
    },
@@ -4686,7 +4699,7 @@
     "active_min": 4,
     "first": "2026-12-16T18:32:06Z",
     "last": "2026-12-16T18:36:27Z",
-    "last_write_min": 639.9,
+    "last_write_min": 703.0,
     "branch": "fix/q54-conc-diag-pr",
     "writing": false
    },
@@ -4699,7 +4712,7 @@
     "active_min": 4,
     "first": "2026-12-16T06:21:45Z",
     "last": "2026-12-16T06:25:43Z",
-    "last_write_min": 1370.7,
+    "last_write_min": 1433.7,
     "branch": "docs/018-python-client",
     "writing": false
    },
@@ -4712,21 +4725,8 @@
     "active_min": 7,
     "first": "2026-12-16T06:14:09Z",
     "last": "2026-12-16T06:21:28Z",
-    "last_write_min": 1374.9,
+    "last_write_min": 1437.9,
     "branch": "docs/018-python-client",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a346e9742253e9685",
-    "kind": "subagent",
-    "task": "0.17.1 post-release PR",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.25,
-    "active_min": 1,
-    "first": "2026-12-16T05:59:52Z",
-    "last": "2026-12-16T06:00:51Z",
-    "last_write_min": 1395.5,
-    "branch": "release-date-0.17.1",
     "writing": false
    }
   ]
@@ -4823,7 +4823,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-17T05:16:23Z",
+ "snapshot_at": "2026-12-17T06:19:25Z",
  "merged_prs": [
   1,
   89,
@@ -5068,6 +5068,7 @@
   407,
   408,
   409,
-  410
+  410,
+  411
  ]
 }

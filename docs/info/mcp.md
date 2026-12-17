@@ -35,6 +35,9 @@ security boundary: give the server's API key the `read` role so the service enfo
 the agent's context. The `subgraph` cursor (the distinct nodes and edges a query matched, a compact context for
 an LLM; F27) exists in the REST API, but the MCP tools cannot request it yet: they save and read `projection` results only.
 
+For a program rather than an agent, the [Python client](python-client.md) reads the same REST API and can also run
+saved-result and cursor calls the tools do not offer (a `subgraph` cursor with a rank, a budget).
+
 ## Build it
 
 ```

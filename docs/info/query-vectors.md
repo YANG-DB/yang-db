@@ -47,6 +47,7 @@ agent never sees the numbers. Letting the MCP tool embed text itself is not plan
 
 ## Sketch of a client
 
+<!-- docs-test: skip -->
 ```python
 vec = embed(question)                      # the same model and version as the stored vectors
 assert len(vec) == ontology_dim            # from the ontology's knn_vector(dim, ...)
@@ -59,3 +60,20 @@ body = {
 
 The request fields beyond `query` and `parameters` are in the tutorial and the API reference; this sketch shows only
 the vector's part.
+
+## The same with the Python client
+
+The [Python client](python-client.md) does the dimension check and sends the vector as a parameter:
+
+<!-- docs-test: papers_ontology cypher_run cypher_next_page_1 cypher_next_page_2 -->
+```python
+from yangdb import YangDB
+
+db = YangDB("http://localhost:8888")
+vec = embed(question := "graph databases")           # the same model and version as the stored vectors
+assert len(vec) == db.knn_dimension("Papers", "Paper", "embedding")   # from knn_vector(dim, ...)
+res = db.cypher("MATCH (p:Paper)<-[:authored]-(a:Author) WHERE knn(p.embedding, $v, 5) RETURN *",
+                ontology="Papers", parameters={"v": vec})
+for row in res.rows():
+    ...
+```
