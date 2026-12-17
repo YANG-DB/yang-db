@@ -20,8 +20,10 @@ guessing a schema.
 | `list_projections` | Queries whose results were saved (`resultFormat: projection`). |
 | `read_projection` | A page of a query's saved rows; pass the previous page's `next` as `after`. |
 | `aggregate_projection` | Per-tag counts, and with `field` its most frequent values, over saved rows. |
+| `search_by_text` | Only when an [embedding provider](#search-by-text-amazon-bedrock) is configured. Embeds `text` on the server and runs a read-only Cypher query whose `knn(<var>.<field>, $v, <k>)` gets that vector as `$v`. Arguments: `ontology`, `text`, `query`, `pageSize`, `resultFormat`. The vector is never returned to the agent. |
 
-**Query vectors.** `run_cypher` has no `parameters` argument and the server does not embed text; see [query vectors](query-vectors.md) for what a client does.
+**Query vectors.** `run_cypher` has no `parameters` argument. To search by meaning, use `search_by_text` (below); the
+engine itself never embeds text. See [query vectors](query-vectors.md) for what any client does.
 
 **Read-only guard.** `run_cypher` and `explain_cypher` refuse a query containing `CREATE`, `MERGE`, `DELETE`,
 `DETACH`, `SET`, `REMOVE`, `DROP`, `FOREACH` or `LOAD` before anything is sent (words inside string literals, quoted
@@ -57,6 +59,10 @@ Settings are environment variables:
 | `YANGDB_API_KEY` | An API key (`ydb_...`) sent as `Authorization: ApiKey ...`, when [authentication](auth.md) is on | none |
 | `YANGDB_USER`, `YANGDB_PASSWORD` | Basic auth instead of a key | none |
 | `YANGDB_MCP_MAX_PAGE_SIZE` | The largest page a tool may ask for | `100` |
+| `YANGDB_EMBED_PROVIDER` | `bedrock` turns on `search_by_text`; unset, the tool is not offered | none |
+| `YANGDB_EMBED_MODEL` | The Bedrock model id | `amazon.titan-embed-text-v2:0` |
+| `YANGDB_EMBED_DIMENSIONS` | The vector length to ask for (Titan v2: 256, 512 or 1024; Titan v1: 1536) | `1024` |
+| `YANGDB_EMBED_REGION` | The Bedrock region; else `AWS_REGION` | none |
 
 ### Claude Code
 
@@ -107,6 +113,59 @@ The server talks to YANG-DB, never to OpenSearch, so nothing changes for an
 [Amazon OpenSearch domain](../deploy/aws.md): point `YANGDB_URL` at the engine's load balancer (use HTTPS, the engine
 serves plain HTTP) and give it a `read` API key. The engine's own credentials towards the domain (SigV4 or basic) stay
 on the engine.
+
+## Search by text (Amazon Bedrock)
+
+`search_by_text` turns a question into a vector next to the server, so the agent never handles hundreds of numbers
+and the engine still never embeds. The agent writes the query; the tool does the rest:
+
+```
+search_by_text  ontology: Papers
+                text:     "graph neural networks for drug discovery"
+                query:    MATCH (p:Paper)<-[:authored]-(a:Author) WHERE knn(p.embedding, $v, 5) RETURN p.title, a.name
+```
+
+1. It refuses empty text, text over 8,000 characters and a write query (the same guard as `run_cypher`).
+2. The query must hold exactly one `knn(<var>.<field>, $v, <k>)`, and `<var>` must have its label in the pattern
+   (`(p:Paper)`), so the tool can read the field's `knn_vector(dim, ...)` from the ontology.
+3. It embeds the text with the configured model and **refuses a vector whose length is not the field's dimension**,
+   before anything is sent to the engine.
+4. It sends the query to `POST /fuse/query/cypher` with the vector as the parameter `v` and the first page requested
+   (stored for 5 minutes, then it expires), and answers the engine's page with `embeddedWith` (the model),
+   `knnField` and `dimensions`. `resultFormat: projection` saves the rows as with `run_cypher`.
+5. A provider failure (no credentials, access denied, throttled, unreachable) is a tool error. ARNs, account ids and
+   access key ids are removed from the message.
+
+**The model.** Amazon Titan Text Embeddings V2 (`amazon.titan-embed-text-v2:0`), normalised, 1024 dimensions by
+default (256 or 512 on request); Titan V1 (`amazon.titan-embed-text-v1`, 1536) also works. Other Bedrock models (for
+example Cohere Embed) take another request body and are refused.
+
+**It does not match the OpenAlex sample.** The [S7 sample](../tutorial/openalex-graphrag.md) stores
+`all-MiniLM-L6-v2` vectors, `knn_vector(384, cosinesimil, lucene)`. No Titan model makes 384 numbers, and a vector
+from another model lands in another space even at the same length, so on that sample the tool refuses with a
+dimension mismatch. To use it, embed the documents with the same Titan model and dimension and declare the field as
+`knn_vector(1024, ...)` (or 256 or 512); this repository does not ship such a sample yet.
+
+**Credentials** come only from the AWS SDK's default chain: environment variables, the shared profile file, an ECS
+task role or an EC2 instance profile. The server never logs or returns them. Only the SDK's auth modules are bundled,
+not its SSO or STS clients, so a profile that needs SSO or assumes a role does not resolve: export the credentials to
+the environment, or run where a task role or instance profile applies. The role needs `bedrock:InvokeModel` on the
+model (see the [AWS guide](../deploy/aws.md)), and the model must be enabled in the account's Bedrock console.
+
+```json
+"env": {
+  "YANGDB_URL": "http://localhost:8888",
+  "YANGDB_EMBED_PROVIDER": "bedrock",
+  "AWS_REGION": "us-east-1"
+}
+```
+
+Not tested against Bedrock itself: the tests use a fake provider, and the request, its signing and the answer
+parsing follow AWS's documented `InvokeModel` format for Titan.
+
+**Another provider.** `EmbeddingClient` (in `fuse-mcp`) is the extension point: a provider is one class with
+`model()` and `embed(text)`, plus one `case` in `EmbeddingClients.fromEnvironment`. The tool, its checks and its
+tests stay as they are. Only Bedrock is built.
 
 ## AI context on the ontology
 

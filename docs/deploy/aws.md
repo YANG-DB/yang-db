@@ -378,6 +378,25 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan; from 0.18.0 the delete needs `admin`, so with a
   `read` key it is refused and the query expires on its own after a minute). Its
   Cypher guard refuses writes before they are sent, and the key's `read` role refuses them again at the engine.
+  **`search_by_text` (0.18.0)** embeds text with Amazon Bedrock next to the server (`YANGDB_EMBED_PROVIDER=bedrock`,
+  [guide](../info/mcp.md#search-by-text-amazon-bedrock)). It is the only part of `fuse-mcp` that calls AWS. The
+  credentials come from the SDK's default chain of the machine running `fuse-mcp`, not the engine's task role, and
+  need one action on the model, in a placeholder policy like this one (replace the region and keep the model you
+  configure):
+
+  ```json
+  {
+    "Version": "2012-10-17",
+    "Statement": [{
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:<region>::foundation-model/amazon.titan-embed-text-v2:0"
+    }]
+  }
+  ```
+
+  The model must also be enabled in the account's Bedrock console. The stored vectors must come from the same
+  model and dimension (1024 by default); the OpenAlex sample's 384-dimension vectors do not match. Not run on AWS yet.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
   starting points that fit every row of the table, **not measured limits for each instance type**. The table

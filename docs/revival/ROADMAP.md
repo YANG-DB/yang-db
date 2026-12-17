@@ -1004,6 +1004,16 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         `read_projection`, `aggregate_projection`; write clauses refused before sending, page size capped. Guide:
         [mcp.md](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md). Hook for the F27 `subgraph` result
         format: `YangDbTools.FORMATS`. Streamable HTTP is not done.
+      - Follow-up (d), a tool next to the server that embeds text for a `knn` query (PR 2026-12-17, branch
+        `feat/mcp-embed-tool`; owner decision 2026-12-17: Amazon Bedrock first, behind a pluggable interface):
+        `search_by_text` (offered only with `YANGDB_EMBED_PROVIDER=bedrock`) embeds the text with Titan Text
+        Embeddings V2 (1024 dims by default; 256/512; V1 1536), reads the field's `knn_vector(dim, ...)` from the
+        ontology, refuses empty text, a write query, a query without exactly one `knn(<var>.<field>, $v, k)` and a
+        dimension mismatch, and sends the vector as the parameter `v` on `POST /fuse/query/cypher`; the vector never
+        reaches the agent. Credentials from the AWS default chain only (SigV4 with the SDK's signer, no Bedrock client
+        jar); provider errors are tool errors with ARNs, account ids and key ids removed. Extension point:
+        `EmbeddingClient` + `EmbeddingClients.fromEnvironment`. Tests use a fake provider only; not run against
+        Bedrock. Does not match the S7 sample (MiniLM, 384 dims): it needs documents embedded with the same Titan model.
 - [x] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
       nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
       this account").
