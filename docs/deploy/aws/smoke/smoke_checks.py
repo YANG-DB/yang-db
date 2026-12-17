@@ -26,7 +26,7 @@ Production questions (every figure is measured in the run, no threshold is assum
   latency      p50 / p95 / max of a count, a one-hop query and a first page, 20 runs each
   concurrency  10 workers at once: one-hop queries (answers must equal the single-run answer) and query creations
   restart      with --restart-cmd: restart the engine, time its way back, check what survived (fuse_system documents,
-               a fresh query, the counts), and say whether the old cursor continues (F35.3b is not built: info)
+               a fresh query, the counts), and that the old cursor's next page and a new page are refused with 409
   settings     the shards, replicas and codec the engine gave its indices (read as the engine role)
   --phase probe   as the master user (the deployer role): which index.codec values, shard and replica settings and a
                force-merge the service accepts, on throw-away indices that are deleted at the end
@@ -520,13 +520,17 @@ def check_restart(fuse, domain, restart_cmd, timeout=300):
                           "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": 5}}})
     add("a new query with a cursor after the restart", "-", "created" if (created.get("data") or {}).get("cursorResourceInfos") else created,
         bool((created.get("data") or {}).get("cursorResourceInfos")))
-    # the cursor made before the restart: continuing it is the planned F35.3b, so what happens is reported, not judged
-    try:
-        page = engine_http("GET", f"{fuse}/query/smoke-persons/cursor/1/nextPageData?pageSize=5")
-        outcome = "answered" if page and not answer_error(page) else f"error {str(answer_error(page) or page)[:80]}"
-    except urllib.error.HTTPError as e:
-        outcome = f"HTTP {e.code}"
-    add("the cursor made before the restart, next page (F35.3b: not built, so not judged)", "-", outcome, None)
+    # the cursor made before the restart has no iterator here (continuing it is the planned F35.3b): its next page and
+    # a new page are refused with 409 (F35.3a, Q55), not a 500
+    for what, method, url, body in (
+            ("next page", "GET", f"{fuse}/query/smoke-persons/cursor/1/nextPageData?pageSize=5", None),
+            ("new page", "POST", f"{fuse}/query/smoke-persons/cursor/1/page", {"pageSize": 5})):
+        try:
+            page = engine_http(method, url, body)
+            outcome = "answered" if page and not answer_error(page) else f"error {str(answer_error(page) or page)[:80]}"
+        except urllib.error.HTTPError as e:
+            outcome = f"HTTP {e.code}"
+        add(f"the cursor made before the restart, {what}: refused with 409", "HTTP 409", outcome, outcome == "HTTP 409")
 
 
 DEFAULT_LOAD_ACTIONS = ('["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put",'

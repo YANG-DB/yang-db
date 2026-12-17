@@ -10,6 +10,7 @@ from ... import errors
 
 from ...models.aggregate_projection_response_400_type_1 import AggregateProjectionResponse400Type1
 from ...models.aggregate_projection_response_401_type_1 import AggregateProjectionResponse401Type1
+from ...models.aggregate_projection_response_404_type_1 import AggregateProjectionResponse404Type1
 from ...models.aggregate_projection_response_500_type_1 import AggregateProjectionResponse500Type1
 from ...models.error import Error
 from ...types import UNSET, Unset
@@ -52,7 +53,7 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any | None:
     if response.status_code == 200:
         response_200 = cast(Any, None)
         return response_200
@@ -105,6 +106,30 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
 
         return response_401
 
+    if response.status_code == 404:
+        def _parse_response_404(data: object) -> AggregateProjectionResponse404Type1 | Error:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_404_type_0 = Error.from_dict(data)
+
+
+
+                return response_404_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_404_type_1 = AggregateProjectionResponse404Type1.from_dict(data)
+
+
+
+            return response_404_type_1
+
+        response_404 = _parse_response_404(response.json())
+
+        return response_404
+
     if response.status_code == 500:
         def _parse_response_500(data: object) -> AggregateProjectionResponse500Type1 | Error:
             try:
@@ -135,7 +160,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -152,7 +177,7 @@ def sync_detailed(
     field: str | Unset = UNSET,
     size: int | Unset = UNSET,
 
-) -> Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]:
+) -> Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]:
     """ Aggregate a query's saved (projected) results
 
      Summarises the rows a query saved with `cursorType=projection`, inside OpenSearch: one group per tag
@@ -171,7 +196,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]
+        Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]
      """
 
 
@@ -197,7 +222,7 @@ def sync(
     field: str | Unset = UNSET,
     size: int | Unset = UNSET,
 
-) -> AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any | None:
+) -> AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any | None:
     """ Aggregate a query's saved (projected) results
 
      Summarises the rows a query saved with `cursorType=projection`, inside OpenSearch: one group per tag
@@ -216,7 +241,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any
+        AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any
      """
 
 
@@ -237,7 +262,7 @@ async def asyncio_detailed(
     field: str | Unset = UNSET,
     size: int | Unset = UNSET,
 
-) -> Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]:
+) -> Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]:
     """ Aggregate a query's saved (projected) results
 
      Summarises the rows a query saved with `cursorType=projection`, inside OpenSearch: one group per tag
@@ -256,7 +281,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]
+        Response[AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any]
      """
 
 
@@ -282,7 +307,7 @@ async def asyncio(
     field: str | Unset = UNSET,
     size: int | Unset = UNSET,
 
-) -> AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any | None:
+) -> AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any | None:
     """ Aggregate a query's saved (projected) results
 
      Summarises the rows a query saved with `cursorType=projection`, inside OpenSearch: one group per tag
@@ -301,7 +326,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any
+        AggregateProjectionResponse400Type1 | Error | AggregateProjectionResponse401Type1 | Error | AggregateProjectionResponse404Type1 | Error | AggregateProjectionResponse500Type1 | Error | Any
      """
 
 
