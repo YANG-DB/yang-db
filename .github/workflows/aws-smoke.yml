@@ -35,6 +35,15 @@ on:
         description: "scale=medium or large only: rows of the bulk load (at least 100000; empty = 250000 for medium, 1000000 for large)"
         required: false
         default: ""
+      engine_tasks:
+        description: "Engine containers on this one runner. 1: one engine, as always. 2 or 3: that many behind an nginx balancer (least_conn, the closest local match to the AWS load balancer's least outstanding requests; no stickiness), plus the multi-task rows. They share the runner's CPU: this measures balancing and load, not scale-out"
+        required: false
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+        default: "1"
 
 permissions:
   id-token: write
@@ -56,6 +65,8 @@ jobs:
       # domain size and load size, one table in smoke.sh (off = the usual run)
       SMOKE_SCALE: ${{ github.event.inputs.scale || 'off' }}
       SMOKE_BULK_ROWS: ${{ github.event.inputs.scale_rows }}
+      # engine containers on the runner, behind docs/deploy/aws/smoke/balancer.sh when more than one (1 = the usual run)
+      SMOKE_ENGINE_TASKS: ${{ github.event.inputs.engine_tasks || '1' }}
       DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
       # same value as in ci.yml; mvn_retry.sh runs $MVN
       MVN: mvn -B -ntp
@@ -102,7 +113,7 @@ jobs:
       - name: Assume the engine role
         run: bash docs/deploy/aws/smoke/smoke.sh assume
 
-      - name: Start the engine (sigv4)
+      - name: Start the engine (sigv4; with engine_tasks 2 or 3, that many and the balancer)
         run: bash docs/deploy/aws/smoke/smoke.sh engine
 
       - name: Smoke queries and fuse_system calls as the engine role
@@ -119,9 +130,15 @@ jobs:
           # the scale's name, instance type and volume size go into results.json (measured numbers only, no ids; see the
           # upload step below: the file is not printed here)
           SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta)"
+          # engine_tasks 2 or 3: the multi-task rows use the balancer and each task directly (--balancer, --tasks); the other
+          # checks stay on task 1. 1 prints nothing. The restart restarts every task, then the balancer (1: docker restart
+          # yangdb-smoke, as always)
+          TASK_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh task-args)"
+          RESTART_CMD="$(bash docs/deploy/aws/smoke/smoke.sh restart-cmd)"
+          echo "engine_tasks=$SMOKE_ENGINE_TASKS: $TASK_ARGS"
           # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --feature-checks $SCALE_ARGS $SCALE_META --results-json results.json --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --feature-checks $SCALE_ARGS $SCALE_META $TASK_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
       # check); the teardown stays `always()`. A cancelled run skips them.
@@ -165,7 +182,9 @@ jobs:
           {
             echo "### Engine log: 403 / security_exception / AccessDenied"
             echo '```'
-            docker logs yangdb-smoke 2>&1 | grep -Ei '403|security_exception|AccessDenied' | head -40 || true
+            for t in $(bash docs/deploy/aws/smoke/smoke.sh task-names); do
+              docker logs "$t" 2>&1 | grep -Ei '403|security_exception|AccessDenied' | head -40 || true
+            done
             echo '```'
             echo "### Engine log: 429 / rejected (bulk or search pressure)"
             echo '```'
@@ -197,7 +216,13 @@ jobs:
 
       - name: Collect the engine log
         if: always()
-        run: docker logs yangdb-smoke > engine.log 2>&1 || true
+        run: |
+          docker logs yangdb-smoke > engine.log 2>&1 || true
+          # engine_tasks 2 or 3: the other tasks' logs and the balancer's
+          for t in $(bash docs/deploy/aws/smoke/smoke.sh task-names | tail -n +2); do
+            docker logs "$t" > "engine-${t##*-}.log" 2>&1 || true
+          done
+          if [ "$SMOKE_ENGINE_TASKS" != "1" ]; then docker logs yangdb-smoke-lb > balancer.log 2>&1 || true; fi
 
       - name: Upload the logs
         if: always()
@@ -210,6 +235,8 @@ jobs:
             minimize.log
             refresh.log
             engine.log
+            engine-task*.log
+            balancer.log
           retention-days: 7
           if-no-files-found: ignore
 

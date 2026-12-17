@@ -119,6 +119,40 @@ def measure_rows(d):
     return r
 
 
+def multi_task_table(m):
+    """The "Several engine tasks on one runner" table of a run with engine_tasks 2 or 3 (results.json multi_task), or "".
+    Two columns side by side: the same load on task 1 alone and through the balancer. Measured only: no scaling claim."""
+    if not m:
+        return ""
+    n = m.get("engine_tasks")
+    one, bal = get(m, "throughput", "one_task") or {}, get(m, "throughput", "balanced") or {}
+
+    def right(r):
+        return None if r.get("right") is None else f"{num(r['right'])} of {num(r.get('queries')) or 'n/a'} ({num(r.get('workers')) or 'n/a'} workers)"
+    rows = [("One-hop queries answered right", right(one), right(bal)),
+            ("Queries per second", num(one.get("queries_per_second")), num(bal.get("queries_per_second"))),
+            ("Query time p50", num(one.get("p50_ms"), "ms"), num(bal.get("p50_ms"), "ms")),
+            ("Query time p95", num(one.get("p95_ms"), "ms"), num(bal.get("p95_ms"), "ms"))]
+    spread = m.get("balancer_spread")
+    rows.append(("Requests each engine answered (balancer header)", None, " / ".join(num(x) for x in spread) if spread else None))
+    for t in m.get("per_task") or []:
+        share = t.get("share")
+        rows.append((f"Task {t.get('task')}: queries of the balanced load", None,
+                     None if t.get("queries") is None else num(t["queries"]) + ("" if share is None else f" ({share:.0%})")))
+    nxt = m.get("next_page_other_task") or {}
+    lb = m.get("next_pages_through_balancer")
+    rows += [("Saved page made on task 1, read on task 2", None, m.get("saved_page_other_task")),
+             ("Next page of task 1's cursor, asked on task 2", None, None if nxt.get("next_page") is None else f"HTTP {nxt['next_page']}"),
+             ("Next pages through the balancer (no stickiness)", None, None if not lb else
+              f"{num(lb.get('answered'))} answered, {num(lb.get('refused_409'))} refused with 409, {num(lb.get('other'))} other, of {num(lb.get('asked'))}")]
+    body = "".join(f'<tr><th scope="row">{html.escape(l)}</th><td>{cell(a)}</td><td>{cell(b)}</td></tr>\n' for l, a, b in rows)
+    return (f'<h4>Several engine tasks on one runner</h4>\n<p class="small">{num(n) or "n/a"} engine containers on one GitHub runner, sharing '
+            'its CPU, behind nginx <code>least_conn</code> (the closest local match to the AWS load balancer\'s least outstanding '
+            'requests). It shows balancing and load behaviour, not scale-out.</p>\n<div class="tbl"><table>\n'
+            f'<thead><tr><th>Measure</th><th>Task 1 alone</th><th>Through the balancer, {num(n) or "n/a"} tasks</th></tr></thead>\n'
+            f'<tbody>\n{body}</tbody></table></div>')
+
+
 def cell(v):
     return '<span class="notm">not measured</span>' if v is None else html.escape(v)
 
@@ -132,7 +166,7 @@ def section(name, title, d):
     body = "".join(f'<tr><th scope="row">{html.escape(l)}</th><td>{cell(v)}</td></tr>\n' for l, v in measure_rows(d))
     return (f'<h3 id="{name}">{html.escape(title)}</h3>\n<div class="fact">{facts_html}</div>\n<div class="tbl"><table>\n'
             '<thead><tr><th>Measure</th><th>Value</th></tr></thead>\n'
-            f'<tbody>\n{body}</tbody></table></div>')
+            f'<tbody>\n{body}</tbody></table></div>' + ("\n" + multi_task_table(d.get("multi_task")) if d.get("multi_task") else ""))
 
 
 def render(results):

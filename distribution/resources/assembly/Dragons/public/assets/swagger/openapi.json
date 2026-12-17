@@ -2983,6 +2983,10 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound",
+            "description": "Not Found"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },

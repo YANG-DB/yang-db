@@ -324,6 +324,9 @@ def main_phase(r, opensearch, state_path):
     r.call("POST", "/query", v1_body("rec-v1-cursorless"))
     r.rec("next_page_unknown_cursor", "GET", "/query/rec-v1-cursorless/cursor/99/nextPageData", {"pageSize": 10})
     r.rec("cursor_create_unknown_query", "POST", "/query/no-such-query/cursor", {"cursorType": "paths"})
+    # Q56: a new page of an unknown query or cursor is 404, as its nextPageData
+    r.rec("page_create_unknown_cursor", "POST", "/query/rec-v1-cursorless/cursor/99/page", {"pageSize": 10})
+    r.rec("page_create_unknown_query", "POST", "/query/no-such-query/cursor/1/page", {"pageSize": 10})
     r.rec("delete_query_unknown", "DELETE", "/query/no-such-query")
     r.rec("cypher_unknown_type", "POST", "/query/cypher",
           cypher_body("rec-unknown-type", "MATCH (x:Wyvern) RETURN x", {"cursorType": "paths"}, 10))

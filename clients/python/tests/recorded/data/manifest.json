@@ -440,6 +440,22 @@
   "phase": "main"
  },
  {
+  "name": "page_create_unknown_cursor",
+  "method": "POST",
+  "path": "/fuse/query/rec-v1-cursorless/cursor/99/page",
+  "status": 404,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "page_create_unknown_query",
+  "method": "POST",
+  "path": "/fuse/query/no-such-query/cursor/1/page",
+  "status": 404,
+  "note": "",
+  "phase": "main"
+ },
+ {
   "name": "delete_query_unknown",
   "method": "DELETE",
   "path": "/fuse/query/no-such-query",

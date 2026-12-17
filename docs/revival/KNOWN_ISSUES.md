@@ -359,6 +359,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+<<<<<<< HEAD
 ### Q57 — `GET /query/{id}/cursor/{cursorId}/page` (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents no 404 · **open** (flagged, not fixed)
 - **Found by** the Q56 fix (2026-12-17), which added the 404 to the page-create route and its spec entry and saw that the
   list route already answered 404 for an unknown cursor without the spec saying so.
@@ -367,6 +368,21 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   client; a spec-only change, no engine answer changes.
 
 ### Q56 — A new page of an unknown or expired query answers 500; its next page answers 404 · **open** (flagged, not fixed)
+=======
+### Q58 — `fuse_query_latency_seconds` does not count `GET /fuse/query/cypher/run` · **open** (flagged, not fixed)
+- **Found by** the CI rehearsal of the smoke test's two-engine flow (PR #423, 2026-12-17): after 100 one-hop Cypher runs
+  through the balancer, neither engine's `GET /fuse/metrics` had `fuse_query_latency_seconds_count` at all.
+- **Cause** (code reading, not confirmed by a test): the F15 timer (`MetricsAppRegistrar`) records only requests whose
+  route pattern has `/:lang`. `FuseApp` registers the generic `/query/:lang` routes last, and
+  `QueryControllerRegistrar` has its own fixed `/fuse/query/cypher/run` (GET and POST), which serves the request, so
+  the timer never sees it. `MetricsAppRegistrarTest.testScrapeAfterQueryShowsTheLanguageTimer` passes because its
+  app has only the `:lang` route.
+- **Effect:** the per-language query timer misses Cypher runs (likely other fixed query routes too, not checked), so
+  `/fuse/metrics` cannot show a node's query count or latency. The smoke test's per-task share row says so and uses
+  the balancer's `X-Upstream-Addr` header instead. Fold into the 0.19.0 engine load report (ROADMAP).
+
+### Q56 — A new page of an unknown or expired query answered 500; its next page answers 404 · **fixed** (for 0.18.0)
+>>>>>>> origin/main
 - **Found by** the AWS smoke run at scale `large` (2026-12-17): after the restart, the cursor of a query made more than 5
   minutes before (a `_volatile` query, default ttl 5 minutes) answered 404 on `nextPageData` and 500 on
   `POST /query/{id}/cursor/{cursorId}/page`. The run kept no answer body; the cause is read from the code.
@@ -375,8 +391,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   answers 404 (Q55, F12 P4). The page route has no such case: `PageDriverBase.create` returns nothing for an unknown
   query or cursor, and `StandardPageController.create` answers that with 500
   (`StandardPageControllerInterruptedTest.testPageOfAnUnknownCursorIsStillAnError` pins it).
-- **Fix to decide:** 404 on the page route too, which adds 404 to the OpenAPI spec of that route
-  (`OpenApiStatusesTest`) and is a client-visible status change; not done in the smoke PR.
+- **Fix:** `StandardPageController.create` answers 404 with a `FuseError.NotFound` naming the query and cursor
+  when `PageDriverBase.create` returns nothing and the page store of that query and cursor is not there either
+  (`PageDriver.getInfo`), as `nextPageData` does (Q55, F12 P4); `createAndFetch` passes the 404 through. No page on
+  a cursor that is there stays 500, and a thrown failure is unchanged (409 interrupted, 422 budget, else 500). The
+  OpenAPI spec documents 404 on `POST /query/{id}/cursor/{cursorId}/page` (`OpenApiStatusesTest`), and the
+  generated Python client has its 404 model. Tests: `StandardPageControllerInterruptedTest`
+  (`testPageOfAnUnknownCursorIsNotFound`, was `testPageOfAnUnknownCursorIsStillAnError` pinning 500;
+  `testPageOfAnExpiredQueryIsNotFound`; `testPageThatFailsOnAKnownCursorIsStillAServerError`), e2e
+  `error_status_check` (doc_queries.py, unknown cursor and unknown query), Python client recordings
+  `page_create_unknown_cursor` and `page_create_unknown_query`. Client-visible: 500 becomes 404.
 
 ### Q55 — `POST /query/v1/run` answered 201 for an error; `nextPageData` answered 200 for every error, a budget refusal included · **fixed** (for 0.17.1)
 - **Found by** the Q53 fix (2026-12-15), which flagged both and left them: a 2xx error answer reads as a success to a
