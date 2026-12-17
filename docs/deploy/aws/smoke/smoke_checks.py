@@ -747,6 +747,7 @@ def check_restart(fuse, domain, restart_cmd, timeout=300, tutorial_query="smoke-
 MULTI_TASK_WORKERS = 10     # the load of the throughput rows: the same on one task and through the balancer
 MULTI_TASK_QUERIES = 100
 MULTI_TASK_NEXT_PAGES = 6   # next pages asked through the balancer of one cursor made through it
+LOAD_NOT_RIGHT_KEPT = 5     # the wrong answers of a load run kept in results.json (each is said, error_text)
 
 
 def fetch_text(url, timeout=30):
@@ -800,30 +801,43 @@ def engine_run_seen(fuse, cypher):
 
 def load_run(fuse, workers=MULTI_TASK_WORKERS, queries=MULTI_TASK_QUERIES, served=None):
     """`queries` one-hop queries from `workers` threads against one URL: how many answered right, queries per second,
-    p50 and p95 of each query's time. A failed or wrong answer counts as not right. With `served` (a dict), each request
-    goes through engine_run_seen and served[engine address] counts the requests each engine answered."""
+    p50 and p95 of each query's time. A failed or wrong answer counts as not right, and not_right says what each was (in
+    order, the first LOAD_NOT_RIGHT_KEPT): the status and body (error_text), the relationship count, or the exception.
+    With `served` (a dict), each request goes through engine_run_seen and served[engine address] counts the requests
+    each engine answered."""
     want = edges_with_both_ends(*HOPS[0][5:])
 
     def one(_):
         t = time.perf_counter()
         try:
             if served is None:
-                ok = engine_run(fuse, HOPS[0][1])[1] == want
+                got = engine_run(fuse, HOPS[0][1])[1]
             else:
                 got, addr = engine_run_seen(fuse, HOPS[0][1])
                 served[addr] = served.get(addr, 0) + 1   # dict updates are atomic enough under the GIL for a count
-                ok = got == want
-        except Exception:  # noqa: BLE001 - counted as not right
-            ok = False
-        return (time.perf_counter() - t) * 1000, ok
+            wrong = None if got == want else f"{got} relationships, not {want}"
+        except Exception as e:  # noqa: BLE001 - counted as not right, and said
+            wrong = error_text(e)
+        return (time.perf_counter() - t) * 1000, wrong
     t = time.perf_counter()
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         done = list(pool.map(one, range(queries)))
     secs = time.perf_counter() - t
     ms = [d[0] for d in done]
-    return {"workers": workers, "queries": queries, "right": sum(d[1] for d in done),
+    return {"workers": workers, "queries": queries, "right": sum(d[1] is None for d in done),
+            "not_right": [d[1] for d in done if d[1] is not None][:LOAD_NOT_RIGHT_KEPT],
             "queries_per_second": round(queries / max(secs, 0.001), 1),
             "p50_ms": round(percentile(ms, 50)), "p95_ms": round(percentile(ms, 95))}
+
+
+def load_row(r):
+    """The text of a load_run row: right of asked, the rate and the times; and what the first two wrong answers were."""
+    said = f"{r['right']} of {r['queries']} right, {r['queries_per_second']} queries/s, p50 {r['p50_ms']} ms, p95 {r['p95_ms']} ms"
+    wrong = r["queries"] - r["right"]
+    if wrong:
+        shown = r.get("not_right", [])[:2]
+        said += "; not right: " + "; ".join(shown) + (f"; and {wrong - len(shown)} more" if wrong > len(shown) else "")
+    return said
 
 
 def task_query(fuse, name):
@@ -905,8 +919,7 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
     after = task_metrics(tasks)
     mt["throughput"]["balanced"] = balanced
     for label, r in (("task 1 directly", one), (f"the balancer, {n} tasks", balanced)):
-        add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-",
-            f"{r['right']} of {r['queries']} right, {r['queries_per_second']} queries/s, p50 {r['p50_ms']} ms, p95 {r['p95_ms']} ms",
+        add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-", load_row(r),
             None if r["right"] == r["queries"] else False)
     # the spread as the balancer saw it (its X-Upstream-Addr header): requests per engine, most first, no address kept
     spread = sorted((n for a, n in served.items() if a), reverse=True)

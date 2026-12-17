@@ -1572,7 +1572,8 @@ class MultiTask(unittest.TestCase):
         self.assertEqual({"asked": 6, "answered": 3, "refused_409": 3, "other": 0}, m["next_pages_through_balancer"])
         self.assertEqual([5, 5], m["balancer_spread"])
         self.assertEqual(("info", "5 / 5 of 10"), v["multi-task: requests each engine answered through the balancer (its X-Upstream-Addr header)"])
-        self.assertEqual({"workers", "queries", "right", "queries_per_second", "p50_ms", "p95_ms"}, set(m["throughput"]["one_task"]))
+        self.assertEqual({"workers", "queries", "right", "not_right", "queries_per_second", "p50_ms", "p95_ms"}, set(m["throughput"]["one_task"]))
+        self.assertEqual([], m["throughput"]["one_task"]["not_right"])
         self.assertEqual(10, m["throughput"]["balanced"]["right"])
         self.assertEqual([{"task": 1, "queries": 5, "share": 0.5, "cursors_open_before": 2, "cursors_open_after": 2},
                           {"task": 2, "queries": 5, "share": 0.5, "cursors_open_before": 2, "cursors_open_after": 2}], m["per_task"])
@@ -1624,6 +1625,48 @@ class MultiTask(unittest.TestCase):
         sc.engine_run = sc.engine_run_seen = lambda *a, **k: (_ for _ in ()).throw(sc.EngineError("boom"))
         sc.check_multi_task(self.LB, ProductionChecks.FakeDomain(), self.TASKS, workers=1, queries=2)
         self.assertEqual("FAIL", self.verdicts(sc)["multi-task: 2 one-hop queries from 1 workers, task 1 directly"][0])
+
+    def test_a_load_answer_that_is_not_right_says_what_it_was(self):
+        # CI 2026-12-17 (runs 50151722241, 50158248464, 50158334074): "99 of 100 right" and nothing else; the row now
+        # says what the wrong answer was: the status and body, the relationship count, or the exception
+        sc = self.sc()
+        self.fake(sc)
+        want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
+        answers = iter([sc.urllib.error.HTTPError("u", 502, "x", {}, io.BytesIO(b"<html>502 Bad Gateway</html>")),
+                        ({}, want - 1, {}), sc.EngineError("Query: boom"), ConnectionResetError(104, "Connection reset by peer")]
+                       + [({}, want, {})] * 6)
+
+        def run(fuse, cypher, **k):
+            a = next(answers)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        sc.engine_run = run
+        r = sc.load_run("http://t1/fuse", workers=1, queries=10)
+        self.assertEqual(6, r["right"])
+        self.assertEqual(["HTTP 502: <html>502 Bad Gateway</html>", f"{want - 1} relationships, not {want}",
+                          "EngineError: Query: boom", "ConnectionResetError: [Errno 104] Connection reset by peer"], r["not_right"])
+        # the row: the first two shown, the count of the rest
+        domain = self.fake(sc)
+        answers = iter([sc.urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b"engine said no")) for _ in range(3)])
+        sc.engine_run = run
+        sc.check_multi_task(self.LB, domain, self.TASKS, workers=1, queries=3)
+        verdict, said = self.verdicts(sc)["multi-task: 3 one-hop queries from 1 workers, task 1 directly"]
+        self.assertEqual("FAIL", verdict)
+        self.assertIn("0 of 3 right", said)
+        self.assertIn("not right: HTTP 500: engine said no; HTTP 500: engine said no; and 1 more", said)
+
+    def test_a_balanced_load_answer_that_is_not_right_says_what_it_was(self):
+        sc = self.sc()
+        domain = self.fake(sc)
+        want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
+        seen = iter([(want, "10.0.0.1:8888"), (want - 2, "10.0.0.2:8888")])
+        sc.engine_run_seen = lambda fuse, cypher: next(seen)
+        sc.check_multi_task(self.LB, domain, self.TASKS, workers=1, queries=2)
+        verdict, said = self.verdicts(sc)["multi-task: 2 one-hop queries from 1 workers, the balancer, 2 tasks"]
+        self.assertEqual("FAIL", verdict)
+        self.assertIn(f"not right: {want - 2} relationships, not {want}", said)
+        self.assertEqual([f"{want - 2} relationships, not {want}"], sc.results["multi_task"]["throughput"]["balanced"]["not_right"])
 
     def test_other_answers_through_the_balancer_are_shown_with_their_status_and_body(self):
         sc = self.sc()
