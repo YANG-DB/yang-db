@@ -221,6 +221,8 @@ ERRORS = [
     ("next_page_unknown_query", e.NotFound, 404, "not found in store"),
     ("next_page_unknown_cursor", e.NotFound, 404, "Cursor with id[99]"),
     ("cursor_create_unknown_query", e.NotFound, 404, "post the query again"),
+    ("page_create_unknown_cursor", e.NotFound, 404, "Cursor with id[99]"),  # Q56: was 500
+    ("page_create_unknown_query", e.NotFound, 404, "query[no-such-query]"),
     ("cypher_unknown_type", e.BadRequest, 400, "Wyvern"),
     ("cypher_syntax_error", e.BadRequest, 400, "Invalid input"),
     ("unauthorized", e.Unauthorized, 401, "credentials required"),

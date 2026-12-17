@@ -83,5 +83,5 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border:1px solid
 <tr><td>Engine to sidecar</td><td>plain HTTP, localhost:8080</td><td>none (same task)</td></tr>
 <tr><td>Sidecar to domain</td><td>HTTPS, SigV4 with the task role</td><td>read on your indices; write only on fuse_system, projection*, .idgenerator</td></tr>
 <tr><td>Engine to domain, without sidecar</td><td>in-engine SigV4 (<code>opensearch.auth.type = sigv4</code>), the setup the smoke test uses</td><td>same role grants</td></tr></table>
-<p class="note">The smoke test runs the engine as a container on a CI runner with in-engine SigV4 against a temporary domain, not the Fargate layout. The Fargate sidecar layout is the blueprint and is not yet verified in an ECS task.</p>
+<p class="note">The smoke test runs the engine as a container on a CI runner with in-engine SigV4 against a temporary domain, not the Fargate layout. With its <code>engine_tasks</code> input at 2 or 3 it runs that many engine containers on the same runner behind nginx <code>least_conn</code> (an approximation of the load balancer's least outstanding requests, no stickiness): they share the runner's CPU, so it measures balancing, not scale-out. The Fargate sidecar layout is the blueprint and is not yet verified in an ECS task.</p>
 </body></html>

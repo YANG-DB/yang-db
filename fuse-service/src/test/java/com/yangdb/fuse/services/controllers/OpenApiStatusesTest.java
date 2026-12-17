@@ -33,6 +33,7 @@ import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
+import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
@@ -49,6 +50,7 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -219,6 +221,13 @@ public class OpenApiStatusesTest {
         when(driver.create(anyString(), anyString(), anyInt())).thenReturn(Optional.of(new PageResourceInfo()));
         assertSuccess(controller.create("q", "1", request).status(), "post", PAGE);
         when(driver.create(anyString(), anyString(), anyInt())).thenReturn(Optional.empty());
+        // Q56: an unknown or expired query or cursor is 404
+        when(driver.getInfo(anyString(), anyString())).thenReturn(Optional.empty());
+        Assert.assertEquals(404, controller.create("q", "1", request).status().getStatus());
+        assertDocuments(controller.create("q", "1", request).status(), "post", PAGE);
+        // no page on a cursor that is there: 500
+        when(driver.getInfo(anyString(), anyString())).thenReturn(Optional.of(new StoreResourceInfo("/page", null, Collections.emptyList())));
+        Assert.assertEquals(500, controller.create("q", "1", request).status().getStatus());
         assertDocuments(controller.create("q", "1", request).status(), "post", PAGE);
         when(driver.create(anyString(), anyString(), anyInt())).thenThrow(new CursorInterruptedException("q", "1", "lost"));
         assertDocuments(controller.create("q", "1", request).status(), "post", PAGE);

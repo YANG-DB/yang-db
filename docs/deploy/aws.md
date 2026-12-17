@@ -79,7 +79,9 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 5 since 0.16: 3 adds the pages, 4 the API keys and
   owners, 5 a cursor's `engine` and `heartbeat`). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
-  saving them. Expired non-`_stored` query documents are not served. From F35.3a, query and cursor documents carry
+  saving them. Expired non-`_stored` query documents are not served: a next page (`nextPageData`) or a new page
+  (`POST .../page`) of such a query answers 404, as for an unknown query (the new page answered 500 before 0.18,
+  Q56). From F35.3a, query and cursor documents carry
   `expiresAt` and the saved-results clean-up deletes them with their pages. From 0.18 the engine checks that
   `fuse_system` exists and creates it with its mapping before its first write (`indices_all` on `fuse_system*` covers
   both); before, a first write could let OpenSearch create it with a dynamic mapping, where a query id with a hyphen
@@ -482,6 +484,16 @@ How big a domain you need depends on your data and your queries, and this guide 
 medium (one `m6g.large.search` node, 50 GB) and large (the same node, 100 GB), each with the rows it loaded, the time to load them,
 saving results and reading them back, query latency, concurrent queries and an engine restart. Read it as one sample per size, taken
 in one region on one day, on a single node with one engine in front of it.
+
+**Scaling out (more engine tasks).** The smoke test's `engine_tasks` input (2 or 3, built 2026-12-17, not yet run on AWS)
+runs that many engine containers behind nginx `least_conn`, the closest local match to the load balancer's "least
+outstanding requests" algorithm (an approximation), without stickiness. All of them run on **one GitHub runner and share its
+CPU**, so it measures how load is spread and what a cursor does on another task (a saved page is served, a next page is
+refused with 409, F35.3a), not how throughput grows with tasks: the same load on one task and through the balancer is shown
+side by side, with no scaling claim. Each task's share is counted from a header the balancer adds; `GET /fuse/metrics` is scraped too, but
+its query timer misses `GET /query/cypher/run` (KNOWN_ISSUES Q58) and it has no in-flight, CPU or heap gauge yet
+(planned for 0.19.0). Separate Fargate
+tasks are a later run. Until then, keep sticky sessions (Step 6, "More tasks").
 
 What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains, UltraWarm
 or other storage tiers, your own mappings and query mix, and anything bigger than large (a huge size is planned). Until a run is
