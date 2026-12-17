@@ -1508,10 +1508,14 @@ class MultiTask(unittest.TestCase):
         turn = [0]
 
         def run(fuse, cypher, **k):
-            if fuse == self.LB:
-                served[self.TASKS[turn[0] % 2]] += 1
-                turn[0] += 1
+            assert fuse != self.LB, "the balanced load goes through engine_run_seen"
             return {}, want, {}
+
+        def run_seen(fuse, cypher):
+            task = self.TASKS[turn[0] % 2]
+            served[task] += 1
+            turn[0] += 1
+            return want, "10.0.0.%d:8888" % (turn[0] % 2 + 1)
 
         def http(m, u, b=None, t=0):
             if m == "POST" and u.endswith("/query"):
@@ -1536,7 +1540,7 @@ class MultiTask(unittest.TestCase):
                 return scrape(url)
             base = url[:-len("/metrics")]
             return PROM.format(cursors=2, cypher=100 + served[base], v1=5)
-        sc.engine_run, sc.engine_http, sc.fetch_text = run, http, fetch
+        sc.engine_run, sc.engine_run_seen, sc.engine_http, sc.fetch_text = run, run_seen, http, fetch
         return ProductionChecks.FakeDomain()
 
     def test_parse_metrics_sums_every_language_and_reads_the_open_cursors(self):
@@ -1566,6 +1570,8 @@ class MultiTask(unittest.TestCase):
         self.assertEqual("answered", m["saved_page_other_task"])
         self.assertEqual({"next_page": 409, "new_page": 409}, m["next_page_other_task"])
         self.assertEqual({"asked": 6, "answered": 3, "refused_409": 3, "other": 0}, m["next_pages_through_balancer"])
+        self.assertEqual([5, 5], m["balancer_spread"])
+        self.assertEqual(("info", "5 / 5 of 10"), v["multi-task: requests each engine answered through the balancer (its X-Upstream-Addr header)"])
         self.assertEqual({"workers", "queries", "right", "queries_per_second", "p50_ms", "p95_ms"}, set(m["throughput"]["one_task"]))
         self.assertEqual(10, m["throughput"]["balanced"]["right"])
         self.assertEqual([{"task": 1, "queries": 5, "share": 0.5, "cursors_open_before": 2, "cursors_open_after": 2},
@@ -1615,9 +1621,62 @@ class MultiTask(unittest.TestCase):
         self.assertEqual(0, r["right"])
         sc.check_multi_task(self.LB, self.fake(sc), self.TASKS, workers=1, queries=2)
         sc.rows.clear()
-        sc.engine_run = lambda *a, **k: (_ for _ in ()).throw(sc.EngineError("boom"))
+        sc.engine_run = sc.engine_run_seen = lambda *a, **k: (_ for _ in ()).throw(sc.EngineError("boom"))
         sc.check_multi_task(self.LB, ProductionChecks.FakeDomain(), self.TASKS, workers=1, queries=2)
         self.assertEqual("FAIL", self.verdicts(sc)["multi-task: 2 one-hop queries from 1 workers, task 1 directly"][0])
+
+    def test_other_answers_through_the_balancer_are_shown_with_their_status_and_body(self):
+        sc = self.sc()
+        domain = self.fake(sc, lb_pages=(None, 500, None, None, None, None))
+        http = sc.engine_http
+
+        def with_500_body(m, u, b=None, t=0):
+            if u.startswith(self.LB) and "nextPageData" in u:
+                try:
+                    return http(m, u, b, t)
+                except sc.urllib.error.HTTPError as e:
+                    raise sc.urllib.error.HTTPError(u, e.code, "x", {}, io.BytesIO(b"cursor iterator lost"))
+            return http(m, u, b, t)
+        sc.engine_http = with_500_body
+        sc.check_multi_task(self.LB, domain, self.TASKS, workers=1, queries=2)
+        said = self.verdicts(sc)["multi-task: 6 next pages of one cursor through the balancer (no stickiness)"][1]
+        self.assertEqual("5 answered, 0 refused with 409, 1 other (HTTP 500: cursor iterator lost)", said)
+
+    def test_no_upstream_header_is_said_and_the_spread_stays_null(self):
+        sc = self.sc()
+        domain = self.fake(sc)
+        sc.engine_run_seen = lambda fuse, cypher: (sc.edges_with_both_ends(*sc.HOPS[0][5:]), None)
+        sc.check_multi_task(self.LB, domain, self.TASKS, workers=1, queries=2)
+        self.assertEqual(("info", "no X-Upstream-Addr header seen"),
+                         self.verdicts(sc)["multi-task: requests each engine answered through the balancer (its X-Upstream-Addr header)"])
+        self.assertIsNone(sc.results["multi_task"]["balancer_spread"])
+
+    def test_metrics_without_the_query_timer_name_the_known_issue(self):
+        sc = self.sc()
+        domain = self.fake(sc, scrape=lambda url: "fuse_cursors_open 1.0\n")
+        sc.check_multi_task(self.LB, domain, self.TASKS, workers=1, queries=2)
+        said = self.verdicts(sc)["multi-task: task 1's share of the balanced load (its /fuse/metrics)"][1]
+        self.assertIn("does not time GET /query/cypher/run (Q57)", said)
+
+    def test_engine_run_seen_reads_the_answer_and_the_upstream_header(self):
+        sc = self.sc()
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b'{"data": {"rType": "MemberOf", "rID": "r1"}}'
+                self.send_response(200)
+                self.send_header("X-Upstream-Addr", "172.18.0.3:8888")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.assertEqual((1, "172.18.0.3:8888"), sc.engine_run_seen(f"http://127.0.0.1:{srv.server_address[1]}/fuse", "MATCH (a) RETURN *"))
 
     def test_restart_with_tasks_waits_until_every_task_answers(self):
         sc = self.sc()
@@ -1731,6 +1790,7 @@ class MultiTask(unittest.TestCase):
         for sticky in ("ip_hash", "hash ", "sticky", "cookie"):
             self.assertNotIn(sticky, r.stdout)
         self.assertIn("proxy_next_upstream off;", r.stdout)
+        self.assertIn("add_header X-Upstream-Addr $upstream_addr always;", r.stdout)
         self.assertEqual(3, r.stdout.count("max_fails=0"))
         r = subprocess.run(["bash", BALANCER_SH, "up", "net", "only-one"], capture_output=True, text=True)
         self.assertEqual(2, r.returncode)   # one engine needs no balancer

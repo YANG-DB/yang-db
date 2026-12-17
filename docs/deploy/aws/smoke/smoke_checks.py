@@ -56,7 +56,8 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
   cursors_created}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
   projection_index_bytes}, multi_task (with --tasks: engine_tasks, balancer, saved_page_other_task, next_page_other_task
-  {next_page, new_page}, next_pages_through_balancer {asked, answered, refused_409, other}, throughput {one_task, balanced:
+  {next_page, new_page}, next_pages_through_balancer {asked, answered, refused_409, other}, balancer_spread [requests per
+  engine, most first], throughput {one_task, balanced:
   {workers, queries, right, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
   cursors_open_after}]), checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
   endpoint, domain name, account, role, user, ARN, e-mail, IP or host name: the writer replaces any string that looks like one.
@@ -196,13 +197,13 @@ class EngineError(Exception):
     """An answer that carries an engine error: it is an error, never an empty result (KNOWN_ISSUES Q48)."""
 
 
-def engine_run(fuse, cypher, cursor=None, page_size=100000):
+def engine_run(fuse, cypher, cursor=None, page_size=100000, http=None):
     """Distinct entity ids per type and distinct relationship ids of one run, like docker/e2e/doc_queries.run.
     Raises EngineError when the answer holds an error, even with a 2xx status (Q48 sent some that way)."""
     params = {"cypher": cypher, "ontology": "Dragons", "pageSize": str(page_size)}
     if cursor:
         params["cursorType"] = cursor
-    d = engine_http("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(params))
+    d = (http or engine_http)("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(params))
     ents, rels = {}, set()
 
     def walk(o):
@@ -783,15 +784,35 @@ def task_metrics(tasks):
     return out
 
 
-def load_run(fuse, workers=MULTI_TASK_WORKERS, queries=MULTI_TASK_QUERIES):
+def engine_run_seen(fuse, cypher):
+    """engine_run's relationship count, and which engine served the request: the X-Upstream-Addr header balancer.sh adds
+    (an address, only counted, never stored or printed). None without the header."""
+    seen = {}
+
+    def http(method, url, body=None, timeout=600):
+        req = urllib.request.Request(url, method=method, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            seen["addr"] = r.headers.get("X-Upstream-Addr")
+            raw = r.read()
+        return json.loads(raw) if raw else None
+    return engine_run(fuse, cypher, http=http)[1], seen.get("addr")
+
+
+def load_run(fuse, workers=MULTI_TASK_WORKERS, queries=MULTI_TASK_QUERIES, served=None):
     """`queries` one-hop queries from `workers` threads against one URL: how many answered right, queries per second,
-    p50 and p95 of each query's time. A failed or wrong answer counts as not right."""
+    p50 and p95 of each query's time. A failed or wrong answer counts as not right. With `served` (a dict), each request
+    goes through engine_run_seen and served[engine address] counts the requests each engine answered."""
     want = edges_with_both_ends(*HOPS[0][5:])
 
     def one(_):
         t = time.perf_counter()
         try:
-            ok = engine_run(fuse, HOPS[0][1])[1] == want
+            if served is None:
+                ok = engine_run(fuse, HOPS[0][1])[1] == want
+            else:
+                got, addr = engine_run_seen(fuse, HOPS[0][1])
+                served[addr] = served.get(addr, 0) + 1   # dict updates are atomic enough under the GIL for a count
+                ok = got == want
         except Exception:  # noqa: BLE001 - counted as not right
             ok = False
         return (time.perf_counter() - t) * 1000, ok
@@ -823,7 +844,7 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
     """--tasks: several engine tasks behind a balancer, each also reached directly. Every task is on this runner."""
     n = len(tasks)
     mt = {"engine_tasks": n, "balancer": "nginx least_conn", "saved_page_other_task": None, "next_page_other_task": None,
-          "next_pages_through_balancer": None, "throughput": {"one_task": None, "balanced": None}, "per_task": []}
+          "next_pages_through_balancer": None, "balancer_spread": None, "throughput": {"one_task": None, "balanced": None}, "per_task": []}
     results["multi_task"] = mt
     # (1) and (2): what one task made, asked of another
     qid = cid = pid = None
@@ -856,15 +877,22 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
     try:
         bq, bc, _ = task_query(balancer, f"smoke-multi-lb-{time.time_ns()}")
         tally = {"asked": next_pages, "answered": 0, "refused_409": 0, "other": 0}
+        others = []   # what the "other" answers were: the first two, status and the start of the body
         for _ in range(next_pages if bc else 0):
             try:
                 page = engine_http("GET", f"{balancer}/query/{bq}/cursor/{bc}/nextPageData?pageSize=5")
-                tally["other" if answer_error(page) else "answered"] += 1
+                err = answer_error(page)
+                tally["other" if err else "answered"] += 1
+                if err:
+                    others.append(f"2xx with an error: {masked(str(err))[:150]}")
             except urllib.error.HTTPError as e:
                 tally["refused_409" if e.code == 409 else "other"] += 1
+                if e.code != 409:
+                    others.append(error_text(e, limit=150))
         mt["next_pages_through_balancer"] = tally if bc else None
         add(f"multi-task: {next_pages} next pages of one cursor through the balancer (no stickiness)", "-",
-            f"{tally['answered']} answered, {tally['refused_409']} refused with 409, {tally['other']} other" if bc else "no cursor made",
+            (f"{tally['answered']} answered, {tally['refused_409']} refused with 409, {tally['other']} other"
+             + (f" ({'; '.join(others[:2])})" if others else "")) if bc else "no cursor made",
             None if bc else False)
     except Exception as e:  # noqa: BLE001
         add(f"multi-task: {next_pages} next pages of one cursor through the balancer (no stickiness)", "-", error_text(e), False)
@@ -872,13 +900,21 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
     one = load_run(tasks[0], workers, queries)
     mt["throughput"]["one_task"] = one
     before = task_metrics(tasks)
-    balanced = load_run(balancer, workers, queries)
+    served = {}
+    balanced = load_run(balancer, workers, queries, served=served)
     after = task_metrics(tasks)
     mt["throughput"]["balanced"] = balanced
     for label, r in (("task 1 directly", one), (f"the balancer, {n} tasks", balanced)):
         add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-",
             f"{r['right']} of {r['queries']} right, {r['queries_per_second']} queries/s, p50 {r['p50_ms']} ms, p95 {r['p95_ms']} ms",
             None if r["right"] == r["queries"] else False)
+    # the spread as the balancer saw it (its X-Upstream-Addr header): requests per engine, most first, no address kept
+    spread = sorted((n for a, n in served.items() if a), reverse=True)
+    mt["balancer_spread"] = spread or None
+    unseen = served.get(None, 0)
+    add("multi-task: requests each engine answered through the balancer (its X-Upstream-Addr header)", "-",
+        (" / ".join(str(n) for n in spread) + f" of {queries}" + (f", {unseen} without the header" if unseen else ""))
+        if spread else "no X-Upstream-Addr header seen", None)
     deltas = [None if b["queries"] is None or a["queries"] is None else a["queries"] - b["queries"] for b, a in zip(before, after)]
     total = sum(d for d in deltas if d is not None)
     for i, (b, a, d) in enumerate(zip(before, after, deltas), 1):
@@ -886,7 +922,11 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
         mt["per_task"].append({"task": i, "queries": d, "share": share,
                                "cursors_open_before": b["cursors_open"], "cursors_open_after": a["cursors_open"]})
         if d is None:
-            said = a.get("error") or b.get("error") or "fuse_query_latency_seconds_count is not in /fuse/metrics"
+            # the first CI rehearsal (2026-12-17): the timer is not there after the load. The engine registers
+            # /fuse/query/cypher/run as its own route (QueryControllerRegistrar), which the per-language timer of
+            # /fuse/query/:lang/run does not see (KNOWN_ISSUES Q57); the balancer_spread row counts instead
+            said = a.get("error") or b.get("error") or ("fuse_query_latency_seconds_count is not in /fuse/metrics: the engine does not "
+                                                         "time GET /query/cypher/run (Q57)")
         else:
             said = (f"{d} queries ({share:.0%} of {total})" if share is not None else f"{d} queries") + \
                 f", open cursors {b['cursors_open']} before, {a['cursors_open']} after"

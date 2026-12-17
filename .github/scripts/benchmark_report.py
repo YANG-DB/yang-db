@@ -133,6 +133,8 @@ def multi_task_table(m):
             ("Queries per second", num(one.get("queries_per_second")), num(bal.get("queries_per_second"))),
             ("Query time p50", num(one.get("p50_ms"), "ms"), num(bal.get("p50_ms"), "ms")),
             ("Query time p95", num(one.get("p95_ms"), "ms"), num(bal.get("p95_ms"), "ms"))]
+    spread = m.get("balancer_spread")
+    rows.append(("Requests each engine answered (balancer header)", None, " / ".join(num(x) for x in spread) if spread else None))
     for t in m.get("per_task") or []:
         share = t.get("share")
         rows.append((f"Task {t.get('task')}: queries of the balanced load", None,

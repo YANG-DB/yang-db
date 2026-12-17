@@ -149,7 +149,7 @@ class BenchmarkReport(unittest.TestCase):
 
     MULTI = {"engine_tasks": 2, "balancer": "nginx least_conn", "saved_page_other_task": "answered",
              "next_page_other_task": {"next_page": 409, "new_page": 409},
-             "next_pages_through_balancer": {"asked": 6, "answered": 3, "refused_409": 3, "other": 0},
+             "next_pages_through_balancer": {"asked": 6, "answered": 3, "refused_409": 3, "other": 0}, "balancer_spread": [52, 48],
              "throughput": {"one_task": {"workers": 10, "queries": 100, "right": 100, "queries_per_second": 14.2, "p50_ms": 610, "p95_ms": 900},
                             "balanced": {"workers": 10, "queries": 100, "right": 99, "queries_per_second": 15.1, "p50_ms": 580, "p95_ms": 1200}},
              "per_task": [{"task": 1, "queries": 51, "share": 0.51, "cursors_open_before": 3, "cursors_open_after": 3},
@@ -172,6 +172,7 @@ class BenchmarkReport(unittest.TestCase):
         self.assertIn('Task 1: queries of the balanced load</th><td><span class="notm">not measured</span></td><td>51 (51%)</td>', page)
         self.assertIn('Task 2: queries of the balanced load</th><td><span class="notm">not measured</span></td><td><span class="notm">not measured</span>', page)
         self.assertIn("<td>HTTP 409</td>", page)
+        self.assertIn("Requests each engine answered (balancer header)</th><td><span class=\"notm\">not measured</span></td><td>52 / 48</td>", page)
         self.assertIn("3 answered, 3 refused with 409, 0 other, of 6", page)
 
     def test_multi_task_with_nothing_measured_is_all_not_measured(self):
