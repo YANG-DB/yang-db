@@ -364,6 +364,18 @@ def latency_row(label, ms):
         f"p50 {percentile(ms, 50):.0f} ms, p95 {percentile(ms, 95):.0f} ms, max {max(ms):.0f} ms", None)
 
 
+def check_scale_reads(fuse, domain, runs=10):
+    """--rerun-after-bulk: the read checks again with the bulk-loaded Horse rows in the domain, and the latency of reading them."""
+    add("reads with the bulk rows loaded", "-", f"horse documents in the domain: {domain.count('horse')}", None)
+    latency_row("count of Horse (bulk rows)", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *"), runs))
+    latency_row("first page of 10 Horses", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *", page_size=10), runs))
+    for step in (check_latency, check_concurrency, check_budgets):
+        try:
+            step(fuse, domain)
+        except Exception as e:  # noqa: BLE001
+            add(step.__name__ + " (bulk rows loaded)", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+
+
 def check_latency(fuse, domain, runs=20):
     latency_row("count of Dragon", timed(lambda: engine_run(fuse, "MATCH (a:Dragon) RETURN *"), runs))
     latency_row("one hop MemberOf", timed(lambda: engine_run(fuse, HOPS[0][1]), runs))
@@ -897,6 +909,7 @@ def main(argv=None):
                         "and the engine routes fuse-mcp calls (the MCP process itself is not run)")
     p.add_argument("--bulk-rows", type=int, default=0, help="checks phase: also load this many generated Horse rows in one request")
     p.add_argument("--projection-sizes", default="", help="checks phase, with --bulk-rows: comma-separated target row counts for the projection write/read test")
+    p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
     p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
     p.add_argument("--renew-cmd", help="refresh phase: the command that writes renewed credentials")
@@ -952,6 +965,11 @@ def main(argv=None):
             add("check_bulk_load", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
         if a.projection_sizes:   # on the generated rows, so before the rehearsal puts the tutorial data back
             check_projection_scale(a.fuse, domain, a.bulk_rows, [int(x) for x in a.projection_sizes.split(",")])
+        if a.rerun_after_bulk:   # the data is large now: latency, concurrency and the traversal budgets once more
+            try:
+                check_scale_reads(a.fuse, domain)
+            except Exception as e:  # noqa: BLE001
+                add("check_scale_reads", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
         if a.restore_after_bulk:
             try:
                 restore_tutorial(a.fuse, domain)

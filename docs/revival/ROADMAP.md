@@ -1750,6 +1750,9 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   The engine role's index list gained `smoke_knn`.
             - [x] **Workflow** (built 2026-12-14, not yet run on AWS): make the probe, minimize and renewal steps run after a failed checks step (`!cancelled()`-style;
                   teardown stays `always()`), with a wiring test. Run 8 lost them to one failing check.
+            - [x] **Large scale input** (built 2026-12-16, not yet run on AWS): the workflow takes `scale` (off | large). Large is one `m6g.large.search` node
+                  with 100 GB gp3, a 1,000,000-row bulk load and projections of 100,000 and 1,000,000 rows, then the latency, concurrency and budget checks again
+                  (`--rerun-after-bulk`). Off is unchanged (tests pin the cluster config and the arguments). Timeout stays 120 minutes. AWS cost not measured.
             - [x] **The next-page check read the wrong place** (fixed 2026-12-17, PR `fix/smoke-next-page-error`): the engine puts a page's error at `data.error`;
                   the smoke check read only the top level, so a failed page could pass. One helper, `answer_error`, now looks at both places for the
                   fuse_system next-page check and the check after a restart; 5 tests. The same top-level-only reads remain on the projection,

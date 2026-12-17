@@ -56,6 +56,37 @@ Then: **GitHub Actions > AWS smoke test > Run workflow**, choose the branch and 
 `2.19`; the domain's engine version is `OpenSearch_<it>`, so `3.x` needs a version the service offers, which this page
 does not claim), and approve the environment. Read the job summary.
 
+### The large run (`scale` input)
+
+The workflow has a **`scale`** input: `off` (default, what every earlier run did) or `large`. All the numbers are in one
+place, the constants at the top of `smoke.sh`; `scale_rows` (optional, `large` only, at least 100,000) changes the load size.
+
+| | `off` | `large` |
+|---|---|---|
+| Domain | one `t3.small.search` data node, 10 GB gp3 | one `m6g.large.search` data node, 100 GB gp3 |
+| Bulk load (`--bulk-rows`) | 100,000 Horse rows | 1,000,000 Horse rows (`scale_rows` overrides) |
+| Projection test (`--projection-sizes`) | 1,000, 10,000, 100,000 | 100,000 and 1,000,000 |
+| After the load (`--rerun-after-bulk`) | not run | latency, concurrency and the traversal-budget checks again, plus latency of a count and a first page of the bulk Horse rows |
+
+Order in a large run: the tutorial checks, latency and the feature checks on the small data first, then the bulk load
+(rows per second is the load's `bulk load speed` row), the projection test on the bulk rows, then the read checks again
+with the bulk rows in the domain, then the restart check; the probe, minimize and renewal steps follow as usual. Compare
+the two latency rows of each kind to see the effect of size. The reruns repeat the Dragon and Person queries, so the
+Horse rows are measured by the two added `Horse` rows; the traversal budget check still runs on the tutorial graph.
+
+Why this instance and size: the [AWS quotas page](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html)
+lists `m6g.large.search` with EBS gp3 from 10 GiB to 1 TiB (100 GB is inside it) and a 10 MiB limit on one HTTP request
+payload; the engine sends a load in chunks of 10,000 rows or 5 MB by default, under that limit. Not verified: that
+the engine's own memory (the runner's Docker container) holds a 1,000,000-row request body of about 47 MB, and that
+`m6g.large.search` offers the OpenSearch version you pick (check the console for 3.x).
+
+Time (the job stops at 120 minutes, not raised): the create step waits at most 45 minutes and the delete at most 30,
+which leaves 45 for the build and every check, whatever the scale. The bulk load of 1,000,000 rows is 10 times
+the 100,000-row load that took 14 s, so seconds to minutes if it scales linearly (derived, not measured); the projection
+test at 1,000,000 rows is the unknown. No large run has happened: if the job nears the limit, lower `scale_rows`. A job
+that times out or is cancelled still runs the `always()` steps, which delete the domain (`teardown.sh` deletes every
+`yangdb-smoke-*` domain whatever its size, and its volume goes with it); check the console after any large run.
+
 If a run is cancelled or its delete step failed, delete by hand (credentials of the deployer role, or any identity
 allowed `es:DeleteDomain`):
 
@@ -65,7 +96,8 @@ AWS_REGION=us-east-2 docs/deploy/aws/smoke/teardown.sh
 
 ## What it costs
 
-Nothing was measured. The cost is the domain's hours (one `t3.small.search` node and 10 GB of gp3 storage while it
+Nothing was measured. With `scale=large` the domain is an `m6g.large.search` node with 100 GB of gp3 instead of the
+`t3.small.search` node with 10 GB, so it costs more per hour and may run longer: **AWS cost not measured**. The cost is the domain's hours (one `t3.small.search` node and 10 GB of gp3 storage while it
 exists, from creation until the delete finishes, in practice an hour or two per run) plus GitHub-hosted runner minutes.
 List prices change by region and over time and are **not verified here**: check the
 [AWS pricing calculator](https://calculator.aws/) for Amazon OpenSearch Service in us-east-2 before the first run. A
