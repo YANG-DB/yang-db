@@ -117,7 +117,12 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   Its saved pages are listed and served. Asking it for a *next* page answers **409** with the reason: the iterator
   lives only in the task that made it until F35.3b, so **keep sticky sessions** (and F35.4 removes them). A task
   replaced by ECS loses its open cursors; their clients get the 409 and re-post the query. Within the lease time after
-  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone;
+  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone. Since 0.18.0 (F35.3b, the
+  plan read back) a query document also carries its chosen plan in a compact form (field `plan`, `"version":2`, and
+  `maxRows`), so a **new** cursor on a query read back after a restart, or on another task, is created there instead
+  of answering 409; that task then holds the new cursor. Queries saved by an earlier version, plans with a join and
+  queries with inner queries still answer 409. Nothing changes in the permissions: the same `index` and `read` on
+  `fuse_system`;
 - since 0.16 (F1a) `fuse_system` also holds the API keys (`kind: api_key`, document id `api_key:<id>`): name, role,
   creator, times, and only the SHA-256 of the key's secret, never the secret. They are kept there even with
   `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor

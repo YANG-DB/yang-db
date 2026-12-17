@@ -76,6 +76,14 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
     }
 
     /**
+     * keep in this engine task a query read back from the system index with its plan (F35.3b), so a cursor built on it
+     * is found again with its iterator; stores that already hold their queries in memory do nothing
+     */
+    default boolean keepQueryResource(QueryResource queryResource) {
+        return false;
+    }
+
+    /**
      * the saved pages of a cursor, oldest first, without their rows (F35.3a: the page list of a cursor this engine
      * task doesn't hold)
      */

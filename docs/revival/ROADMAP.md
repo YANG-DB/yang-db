@@ -1304,6 +1304,31 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.
+            - [x] **PR A, the plan read back (branch `feat/f35-3b-plan-codec`, 2026-12-17):** the chosen plan is saved in
+              `fuse_system` in a compact form (`PlanCodec`, field `plan`, `"version":2`): each op as its class and the
+              `eNum` of the ASG node it wraps, composite ops (optional, count, union, nested plans) with their inner
+              ops; a node the planner made outside the ASG (a reversed relation, a filter with redundant properties)
+              is written whole. Read back, each op is attached to **the same node** of the ASG read back (its parent
+              links restored), with the global cost and the F2.1 row cap (`maxRows`). So a query read back after a
+              restart, or on another engine task, gets its plan, and a **new cursor on it is created** instead of the
+              Q46 409; the engine task keeps the query in memory with the cursor, so its pages are served there. Still
+              409 ("post the query again"): queries saved before this change (no version), plans with a join
+              (`EntityJoinOp`: its translation needs the per-step costs, not saved), any op the codec doesn't know,
+              and queries with inner queries. Not in this PR: continuing a cursor that was open before the restart
+              (the replay on the same Point in Time, PR B), so sticky sessions stay. Tests: `PlanCodecTest` (each op
+              class, nodes outside the ASG, refusals, old and other versions), `PlanCodecPlannerTest` (the plans the
+              rule-based redundant DFS planner chooses for a chain, a redundant filter, a quantifier and an optional
+              read back on the same nodes), `PlanCodecTranslationTest` (the Gremlin translation of the plan read back
+              equals the original's), `PersistentResourceStorePlanTest`, `CursorDriverBaseTest`,
+              `ResourceStoreFactoryTest`, `StandardCursorControllerStatusTest`, and `PersistentResourceStoreIT` (CI
+              only: a new cursor after a restart; a plan saved before still 409). Coverage delta: not measured.
+              Flagged, not fixed: an ASG holding an `Agg` element can't be read back at all (Q60).
+              **Release-notes line (0.18.0):** "A query read back after a restart, or on another engine task, now
+              gets its saved plan back: a new cursor on it is created instead of answering 409. Queries saved by an
+              earlier version, plans with a join, and queries with inner queries still answer 409 ('post the query
+              again'). A cursor that was open before the restart still answers 409 on its next page, so keep sticky
+              sessions." No flag; the `plan` field of `fuse_system` query documents changes format, older documents
+              are still read.
       - [x] F35.4 Expired queries, cursors and pages are deleted by a background sweep *(small)*. Done on
             `feat/f35-4-expiry-cleanup`: each engine task runs a sweep every `fuse.resources.sweepMinutes` (default
             60, 0 = off) that deletes the `fuse_system` documents past `expiresAt` (the same search and bulk delete as
