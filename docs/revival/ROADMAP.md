@@ -417,6 +417,13 @@ Follow-ups (open):
       refusal, now 500 (400/422 for refusals); `GET .../nextPageData` answered 200 for every error, now 404 (unknown
       query), 409 (interrupted cursor), 422 (a later page over its traversal budget, as the first page, Q53), 400, 500.
       Client-visible; the body is unchanged (KNOWN_ISSUES Q55)
+- [x] Q56, a new page of an unknown or expired query or cursor (2026-12-17): `POST /query/{id}/cursor/{cursorId}/page`
+      answered 500 where `nextPageData` answers 404; now 404 with a `FuseError.NotFound` naming the query and cursor
+      (`StandardPageController`, also through `createAndFetch`). No page on a cursor that is there stays 500. OpenAPI
+      404 on the route, generated Python client regenerated, e2e `error_status_check` rows, Python client recordings
+      `page_create_unknown_cursor` and `page_create_unknown_query` (KNOWN_ISSUES Q56). **Release-notes line
+      (0.18.0):** "A new page (`POST .../cursor/{cursorId}/page`) of an unknown, deleted or expired query or cursor
+      answers 404 instead of 500, as `nextPageData` does." Client-visible; no flag
 - [x] `VectorMappingTest` failed when run after `TestSuiteIndexProviderSuite` in one JVM (2026-12-13; local, alphabetical
       order: `expected:<zstd_no_dict> but was:<null>`; CI's order hid it). Cause: the suite configures an empty codec for the
       embedded node (`IndexSettings.configure`, a static global) and never reset it. Fixed in both places: the suite resets in
@@ -1813,7 +1820,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                     Most likely cause, from the code: the check asked for the cursor of `smoke-persons`, the query of the `fuse_system` check made
                     at the start of the run. It is `_volatile` with the default ttl of 5 minutes, and at scale the restart comes far later, so the
                     engine read the query back as expired and answered as for an unknown query (404 on nextPageData; 500 on the page route,
-                    whose unknown-query answer is still 500, see KNOWN_ISSUES Q56). The rehearsal restarts within the 5 minutes. Not proven: the
+                    whose unknown-query answer was then still 500; 404 since KNOWN_ISSUES Q56). The rehearsal restarts within the 5 minutes. Not proven: the
                     run kept no answer body. Now the check makes its own query, with a ttl of an hour, just before the restart and refreshes
                     `fuse_system` first; each row shows the status, the start of the engine's answer and what `fuse_system` holds for the query
                     and cursor (storage type, age against ttl, cursor state); the tutorial query's two answers are info rows (expected 404 at

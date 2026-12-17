@@ -99,6 +99,9 @@ from .create_page_request import CreatePageRequest
 from .create_page_response_401_type_1 import CreatePageResponse401Type1
 from .create_page_response_401_type_1_data_type_1 import CreatePageResponse401Type1DataType1
 from .create_page_response_401_type_1_error import CreatePageResponse401Type1Error
+from .create_page_response_404_type_1 import CreatePageResponse404Type1
+from .create_page_response_404_type_1_data_type_1 import CreatePageResponse404Type1DataType1
+from .create_page_response_404_type_1_error import CreatePageResponse404Type1Error
 from .create_page_response_409_type_1 import CreatePageResponse409Type1
 from .create_page_response_409_type_1_data_type_1 import CreatePageResponse409Type1DataType1
 from .create_page_response_409_type_1_error import CreatePageResponse409Type1Error
@@ -1153,6 +1156,9 @@ __all__ = (
     "CreatePageResponse401Type1",
     "CreatePageResponse401Type1DataType1",
     "CreatePageResponse401Type1Error",
+    "CreatePageResponse404Type1",
+    "CreatePageResponse404Type1DataType1",
+    "CreatePageResponse404Type1Error",
     "CreatePageResponse409Type1",
     "CreatePageResponse409Type1DataType1",
     "CreatePageResponse409Type1Error",
