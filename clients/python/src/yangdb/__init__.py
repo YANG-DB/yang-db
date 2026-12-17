@@ -1,8 +1,53 @@
 """Python client for the YANG-DB graph query engine.
 
-The public API (YangDB, AsyncYangDB, Cursor, errors) is added in later steps; see docs/revival/PYTHON_CLIENT_DESIGN.md.
+Sync :class:`YangDB` and async :class:`AsyncYangDB` over one engine; see docs/revival/PYTHON_CLIENT_DESIGN.md.
 """
 
-__version__ = "0.18.0.dev0"
+from ._version import __version__
+from .aio import AsyncYangDB
+from .client import YangDB
+from .cursors import Budget, Cursor, CursorRef, Knn, Rank
+from .errors import (
+    BadRequest,
+    BudgetExceeded,
+    Conflict,
+    Forbidden,
+    NeighbourhoodTooLarge,
+    NotFound,
+    ServerError,
+    TransportError,
+    Unauthorized,
+    Unprocessable,
+    VersionMismatchError,
+    VersionMismatchWarning,
+    YangDBError,
+)
+from .results import AsyncResult, Ontology, Page, Result
 
-__all__: list[str] = []
+__all__ = [
+    "AsyncResult",
+    "AsyncYangDB",
+    "BadRequest",
+    "Budget",
+    "BudgetExceeded",
+    "Conflict",
+    "Cursor",
+    "CursorRef",
+    "Forbidden",
+    "Knn",
+    "NeighbourhoodTooLarge",
+    "NotFound",
+    "Ontology",
+    "Page",
+    "Rank",
+    "Result",
+    "ServerError",
+    "TransportError",
+    "Unauthorized",
+    "Unprocessable",
+    "VersionMismatchError",
+    "VersionMismatchWarning",
+    "YangDB",
+    "YangDBError",
+    "__version__",
+]

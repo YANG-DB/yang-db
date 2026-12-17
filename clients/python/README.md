@@ -1,7 +1,7 @@
 # yangdb (Python client for YANG-DB)
 
-Work in progress: this package is a skeleton (generated request/response code under `src/yangdb/_generated/`, no
-hand-written client yet). It is **not on PyPI yet**; install from the repository:
+Work in progress: the client is hand-written (`yangdb.YangDB`, `yangdb.AsyncYangDB`) over generated code under `src/yangdb/_generated/`; the
+guide is still to come. It is **not on PyPI yet**; install from the repository:
 
 ```
 pip install "git+https://github.com/YANG-DB/yang-db#subdirectory=clients/python"
