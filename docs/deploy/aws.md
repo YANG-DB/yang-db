@@ -79,7 +79,9 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   versioned (`_meta.fuse_system_mapping_version`: 2 in 0.15, 5 since 0.16: 3 adds the pages, 4 the API keys and
   owners, 5 a cursor's `engine` and `heartbeat`). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
-  saving them. Expired non-`_stored` query documents are not served. From F35.3a, query and cursor documents carry
+  saving them. Expired non-`_stored` query documents are not served: a next page (`nextPageData`) or a new page
+  (`POST .../page`) of such a query answers 404, as for an unknown query (the new page answered 500 before 0.18,
+  Q56). From F35.3a, query and cursor documents carry
   `expiresAt` and the saved-results clean-up deletes them with their pages. From 0.18 the engine checks that
   `fuse_system` exists and creates it with its mapping before its first write (`indices_all` on `fuse_system*` covers
   both); before, a first write could let OpenSearch create it with a dynamic mapping, where a query id with a hyphen

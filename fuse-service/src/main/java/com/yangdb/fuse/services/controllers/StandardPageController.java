@@ -22,6 +22,8 @@ package com.yangdb.fuse.services.controllers;
 
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.driver.PageDriver;
+import com.yangdb.fuse.model.query.Query;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
 import com.yangdb.fuse.model.transport.ContentResponse;
@@ -49,8 +51,17 @@ public class StandardPageController implements PageController<PageController,Pag
     @Override
     public ContentResponse<PageResourceInfo> create(String queryId, String cursorId, CreatePageRequest createPageRequest) {
         try {
+            final Optional<PageResourceInfo> page = driver().create(queryId, cursorId, createPageRequest.getPageSize());
+            if (!page.isPresent() && !driver().getInfo(queryId, cursorId).isPresent()) {
+                //Q56: no page because the query or its cursor is not there (never was, deleted or expired): 404, as
+                //nextPageData answers (Q55, F12 P4); a page that fails on a cursor that is there stays 500
+                return Builder.<PageResourceInfo>builder(NOT_FOUND, NOT_FOUND)
+                        .data(Optional.empty())
+                        .error(new FuseError.FuseErrorException(notFound(queryId, cursorId)))
+                        .compose();
+            }
             return Builder.<PageResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
-                    .data(driver().create(queryId, cursorId, createPageRequest.getPageSize()))
+                    .data(page)
                     .compose();
         } catch (com.yangdb.fuse.dispatcher.resource.CursorInterruptedException e) {
             //F35.3a: a cursor read back after a restart has no iterator: 409 with the reason, not an empty page
@@ -72,15 +83,22 @@ public class StandardPageController implements PageController<PageController,Pag
         }
     }
 
+    /** Q56: the error of a page asked of a query or cursor that is not there */
+    static FuseError.NotFound notFound(String queryId, String cursorId) {
+        return new FuseError.NotFound(Query.class.getSimpleName(), "Cursor with id[" + cursorId + "] of query[" + queryId
+                + "] not found in store: it never existed, was deleted or has expired; post the query again");
+    }
+
     @Override
     public ContentResponse<PageResourceInfo> createAndFetch(String queryId, String cursorId, CreatePageRequest createPageRequest) {
         ContentResponse<PageResourceInfo> pageResourceInfoResponse = this.create(queryId, cursorId, createPageRequest);
-        if (pageResourceInfoResponse.status() == CONFLICT || pageResourceInfoResponse.status() == UNPROCESSABLE_ENTITY) {
+        if (pageResourceInfoResponse.status() == CONFLICT || pageResourceInfoResponse.status() == UNPROCESSABLE_ENTITY
+                || pageResourceInfoResponse.status() == NOT_FOUND) {
             return pageResourceInfoResponse;
         }
         if (pageResourceInfoResponse.status() == INTERNAL_SERVER_ERROR) {
             return Builder.<PageResourceInfo>builder(CREATED, INTERNAL_SERVER_ERROR)
-                    .data(Optional.of(pageResourceInfoResponse.getData()))
+                    .data(Optional.ofNullable(pageResourceInfoResponse.getData()))
                     .successPredicate(response -> false)
                     .compose();
         }

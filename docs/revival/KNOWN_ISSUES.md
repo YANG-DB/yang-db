@@ -359,7 +359,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
-### Q56 — A new page of an unknown or expired query answers 500; its next page answers 404 · **open** (flagged, not fixed)
+### Q56 — A new page of an unknown or expired query answered 500; its next page answers 404 · **fixed** (for 0.18.0)
 - **Found by** the AWS smoke run at scale `large` (2026-12-17): after the restart, the cursor of a query made more than 5
   minutes before (a `_volatile` query, default ttl 5 minutes) answered 404 on `nextPageData` and 500 on
   `POST /query/{id}/cursor/{cursorId}/page`. The run kept no answer body; the cause is read from the code.
@@ -368,8 +368,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   answers 404 (Q55, F12 P4). The page route has no such case: `PageDriverBase.create` returns nothing for an unknown
   query or cursor, and `StandardPageController.create` answers that with 500
   (`StandardPageControllerInterruptedTest.testPageOfAnUnknownCursorIsStillAnError` pins it).
-- **Fix to decide:** 404 on the page route too, which adds 404 to the OpenAPI spec of that route
-  (`OpenApiStatusesTest`) and is a client-visible status change; not done in the smoke PR.
+- **Fix:** `StandardPageController.create` answers 404 with a `FuseError.NotFound` naming the query and cursor
+  when `PageDriverBase.create` returns nothing and the page store of that query and cursor is not there either
+  (`PageDriver.getInfo`), as `nextPageData` does (Q55, F12 P4); `createAndFetch` passes the 404 through. No page on
+  a cursor that is there stays 500, and a thrown failure is unchanged (409 interrupted, 422 budget, else 500). The
+  OpenAPI spec documents 404 on `POST /query/{id}/cursor/{cursorId}/page` (`OpenApiStatusesTest`), and the
+  generated Python client has its 404 model. Tests: `StandardPageControllerInterruptedTest`
+  (`testPageOfAnUnknownCursorIsNotFound`, was `testPageOfAnUnknownCursorIsStillAnError` pinning 500;
+  `testPageOfAnExpiredQueryIsNotFound`; `testPageThatFailsOnAKnownCursorIsStillAServerError`), e2e
+  `error_status_check` (doc_queries.py, unknown cursor and unknown query), Python client recordings
+  `page_create_unknown_cursor` and `page_create_unknown_query`. Client-visible: 500 becomes 404.
 
 ### Q55 — `POST /query/v1/run` answered 201 for an error; `nextPageData` answered 200 for every error, a budget refusal included · **fixed** (for 0.17.1)
 - **Found by** the Q53 fix (2026-12-15), which flagged both and left them: a 2xx error answer reads as a success to a
