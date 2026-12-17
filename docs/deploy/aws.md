@@ -471,6 +471,20 @@ The search is an ordinary read of the tag's index, covered by the `read` action 
 Recommended: keep the default for interactive and agent traffic. Not measured on a domain. Details:
 [neighbourhood-search.md](../tutorial/sample/dragons/neighbourhood-search.md).
 
+## Sizing
+
+How big a domain you need depends on your data and your queries, and this guide does not give a rule. What we have is a
+[benchmark report](../benchmarks/aws.html): the AWS smoke test at three domain sizes, small (one `t3.small.search` node, 10 GB),
+medium (one `m6g.large.search` node, 50 GB) and large (the same node, 100 GB), each with the rows it loaded, the time to load them,
+saving results and reading them back, query latency, concurrent queries and an engine restart. Read it as one sample per size, taken
+in one region on one day, on a single node with one engine in front of it.
+
+What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains, UltraWarm
+or other storage tiers, your own mappings and query mix, and anything bigger than large (a huge size is planned). Until a run is
+recorded the page says so and shows no numbers. Check the domain's real price in the
+[AWS pricing calculator](https://calculator.aws/) for your region. The smoke test's own runbook, including how a result is
+produced and committed: [smoke/README.md](aws/smoke/README.md).
+
 ## Keeping this guide current
 
 AWS is a long-term target, so this guide changes with the engine. A change that touches any of the following
@@ -485,7 +499,7 @@ updates this guide, and the files in `docs/deploy/aws/`, in the same pull reques
 | Mappings onto existing indices (F20, F21) | Step 2 |
 | The REST API: authentication (F1), multi-tenancy (F14), cursors and their state | Step 4's authentication note, step 6's "More tasks" |
 | Saved results and their lifecycle (F22) | The status table, step 6 |
-| Limits, metrics, scaling (F15, F26, F31) | Step 6; F31.2's AWS runners (EMR Serverless, Step Functions with Lambda) get their own section |
+| Limits, metrics, scaling (F15, F26, F31), or the smoke test's scales | Step 6, "Sizing"; F31.2's AWS runners (EMR Serverless, Step Functions with Lambda) get their own section |
 | A release, or a supported OpenSearch version | Step 0, step 3's `BASE`, the status table |
 
 The status table at the top is the summary: move a line from "not yet" to "works" when the feature ships.

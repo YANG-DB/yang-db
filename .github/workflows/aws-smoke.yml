@@ -23,15 +23,16 @@ on:
         type: boolean
         default: true
       scale:
-        description: "off: the usual one-node t3.small.search domain, 10 GB, 100,000-row load. large: one m6g.large.search node, 100 GB gp3, 1,000,000-row load and projections of 100,000 and 1,000,000 rows (longer, costs more; AWS cost not measured)"
+        description: "off (reported as small): the usual one-node t3.small.search domain, 10 GB, 100,000-row load. medium: one m6g.large.search node, 50 GB gp3, 250,000-row load. large: the same node with 100 GB gp3 and a 1,000,000-row load. medium and large project 100,000 rows and the load size (longer, costs more; AWS cost not measured)"
         required: false
         type: choice
         options:
           - "off"
+          - medium
           - large
         default: "off"
       scale_rows:
-        description: "scale=large only: rows of the bulk load (at least 100000; empty = 1000000)"
+        description: "scale=medium or large only: rows of the bulk load (at least 100000; empty = 250000 for medium, 1000000 for large)"
         required: false
         default: ""
 
@@ -115,9 +116,12 @@ jobs:
           # latency, concurrency and traversal-budget checks read the loaded data
           SCALE_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh scale-args)"
           echo "scale=$SMOKE_SCALE: $SCALE_ARGS"
+          # the scale's name, instance type and volume size go into results.json (measured numbers only, no ids; see the
+          # upload step below: the file is not printed here)
+          SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta)"
           # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --feature-checks $SCALE_ARGS --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --feature-checks $SCALE_ARGS $SCALE_META --results-json results.json --restart-cmd "docker restart yangdb-smoke" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
       # check); the teardown stays `always()`. A cancelled run skips them.
@@ -127,7 +131,7 @@ jobs:
         run: |
           set -o pipefail
           python3 docs/deploy/aws/smoke/smoke_checks.py --phase probe --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --summary "$GITHUB_STEP_SUMMARY" | tee probe.log
+            --results-json results.json --summary "$GITHUB_STEP_SUMMARY" | tee probe.log
 
       # As the master user: each permission of the engine role away in turn, the suite rerun as the engine role, the role restored
       - name: Minimal role (one permission at a time)
@@ -189,6 +193,18 @@ jobs:
             refresh.log
             engine.log
           retention-days: 7
+          if-no-files-found: ignore
+
+      # The benchmark numbers of this run (docs/benchmarks/aws): measured values only, no run id, endpoint, account or role
+      # (smoke_checks.py removes any string that looks like one). Never printed or echoed in this run: this page is public.
+      # A person downloads it, checks it, and commits it as docs/benchmarks/aws/<scale>.json (smoke/README.md).
+      - name: Upload the benchmark numbers (results.json)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-smoke-results
+          path: results.json
+          retention-days: 14
           if-no-files-found: ignore
 
       # The first credentials last an hour, and creating the domain can take most of it: get fresh ones for the delete

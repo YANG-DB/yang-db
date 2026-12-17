@@ -510,6 +510,13 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       only in the Docker rehearsal; the smoke test has not checked them on a managed domain, and run 8's projection at scale
       did not finish. The 0.16.0 release also shipped without the smoke test. Needs the role-and-workflow PR first
       (Run 9 above), then a run (the owner's fresh word and an estimate card). Run 9 checks the REST routes the MCP tools call; the `fuse-mcp` process itself moves to 0.18.0.
+- [ ] **AWS benchmark report at three scales** *(must, built, waiting for real runs)*: the smoke test has scales `off` (reported as small),
+      `medium` (one `m6g.large.search` node, 50 GB gp3, 250,000 rows) and `large` (same node, 100 GB, 1,000,000 rows); `huge` later is one
+      more block in `smoke.sh` and one entry in `benchmark_report.py`. `smoke_checks.py --results-json` writes measured numbers only (no run
+      id, endpoint, account, role or address; a test scans for them), the workflow uploads it as an artifact for 14 days and never prints
+      it, a person commits it as `docs/benchmarks/aws/<scale>.json`, and `.github/scripts/benchmark_report.py` renders
+      [docs/benchmarks/aws.html](../benchmarks/aws.html) (CI `--check`). Open: no run is committed yet, so the page says "no run recorded
+      yet"; the AWS cost of a run is not measured; huge.
 - [x] **How an agent gets a query vector** *(decided 2026-12-14: out of scope for the engine; best practice for clients written, [query-vectors.md](../info/query-vectors.md))*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
       and no mention of `knn` or vectors, so an agent that wants a similarity start must bring a vector from elsewhere.
       Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.

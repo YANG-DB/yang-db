@@ -7,7 +7,7 @@ fake `aws` command and a local stub server.
 
     python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
 """
-import contextlib, http.server, io, os, re, urllib.error, shutil, stat, subprocess, sys, tempfile, threading, unittest
+import contextlib, http.server, importlib, io, json, os, re, urllib.error, shutil, stat, subprocess, sys, tempfile, threading, unittest
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
@@ -1161,18 +1161,37 @@ esac
         r = self.sh("scale-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="")
         self.assertIn("--bulk-rows 1000000", r.stdout)
 
+    def test_medium_is_one_m6g_large_node_with_50_gb_gp3_and_250000_rows(self):
+        c = self.create_call(SMOKE_SCALE="medium")
+        self.assertIn("InstanceType=m6g.large.search,InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false", c)
+        self.assertIn("EBSEnabled=true,VolumeType=gp3,VolumeSize=50 ", c)
+        r = self.sh("scale-args", SMOKE_SCALE="medium")
+        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --rerun-after-bulk\n", r.stdout)
+        r = self.sh("scale-args", SMOKE_SCALE="medium", SMOKE_BULK_ROWS="400000")
+        self.assertIn("--bulk-rows 400000 --projection-sizes 100000,400000", r.stdout)
+
+    def test_scale_meta_names_the_run_for_the_report_and_off_is_small(self):
+        want = {"off": "--scale small --instance-type t3.small.search --volume-gb 10\n",
+                "medium": "--scale medium --instance-type m6g.large.search --volume-gb 50\n",
+                "large": "--scale large --instance-type m6g.large.search --volume-gb 100\n"}
+        for scale, line in want.items():
+            self.assertEqual(line, self.sh("scale-meta", SMOKE_SCALE=scale).stdout, scale)
+
     def test_bad_scale_or_rows_are_refused_before_any_aws_call(self):
         for env in ({"SMOKE_SCALE": "huge"}, {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "abc"},
-                    {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "99999"}, {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "1; echo x"}):
+                    {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "99999"}, {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "1; echo x"},
+                    {"SMOKE_SCALE": "medium", "SMOKE_BULK_ROWS": "99999"}, {"SMOKE_SCALE": "Medium"}, {"SMOKE_SCALE": "small"}):
             r = self.sh("create", **env)
             self.assertEqual(2, r.returncode, env)
             self.assertFalse(os.path.exists(self.log), env)
 
     def test_workflow_scale_input_is_a_choice_defaulting_to_off_and_the_checks_use_it(self):
         w = workflow_text()
-        self.assertRegex(w, r'(?m)^      scale:\n(        .*\n)*?        type: choice\n        options:\n          - "off"\n          - large\n        default: "off"')
+        self.assertRegex(w, r'(?m)^      scale:\n(        .*\n)*?        type: choice\n        options:\n          - "off"\n          - medium\n          - large\n        default: "off"')
         self.assertIn("SMOKE_SCALE: ${{ github.event.inputs.scale || 'off' }}", w)
         self.assertIn("SMOKE_BULK_ROWS: ${{ github.event.inputs.scale_rows }}", w)
+        self.assertIn("--results-json results.json", w)
+        self.assertIn("smoke.sh scale-meta", w)
         self.assertNotIn("--bulk-rows 100000", w)  # one place for the numbers: smoke.sh
         self.assertRegex(w, r"(?m)^    timeout-minutes: 120$")  # not raised: see the smoke README, 'The large run'
 
@@ -1291,3 +1310,154 @@ class SignedCall(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResultsJson(unittest.TestCase):
+    """--results-json: the measured numbers of a run, and nothing that identifies it."""
+    PATTERNS = [r"\b\d{12}\b", "arn:", "amazonaws", "@", "search-", "yangdb-smoke-"]
+
+    def sc(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)   # earlier tests replace engine_http and engine_run on the shared module
+        sc.new_results("medium", "m6g.large.search", 50, 250000, "2.19", "2026-12-17")
+        return sc
+
+    def fake_run(self, sc):
+        """A run whose engine answers, domain name, ARN, account and mail address are all in the texts the checks see."""
+        sc.add("check_load", "-", "arn:aws:iam::123456789012:role/x search-abc.us-east-2.es.amazonaws.com a@b.c", False)
+        sc.add("count of Dragon", 3, 3, True)
+        sc.add("latency probe", "-", "x", None)
+        sc.latency_row("count of Dragon", [10, 20, 30, 40])
+        sc.results["bulk_load"] = {"seconds": 12.5, "rows_per_second": 20000}
+        sc.results["restart_healthy_seconds"] = 14
+        sc.rec("concurrency", {"workers": 10, "queries": 50, "right": 50, "queries_per_second": 12.5, "cursors_created": 10}, ctx=True)
+        sc.results["probe"]["write_rejected"] = 0
+        sc.tally_checks()
+
+    def test_a_fake_run_writes_every_measure_and_no_identifier(self):
+        sc = self.sc()
+        self.fake_run(sc)
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        text = open(path).read()
+        for pat in self.PATTERNS:
+            self.assertIsNone(re.search(pat, text), pat)
+        r = json.loads(text)
+        self.assertEqual(("medium", "m6g.large.search", 50, 250000, "2.19", "2026-12-17"),
+                         tuple(r[k] for k in ("scale", "instance_type", "volume_gb", "bulk_rows", "opensearch_version", "date")))
+        self.assertEqual({"p50": 20, "p95": 40, "max": 40, "runs": 4}, r["latency_ms"]["count of Dragon"])
+        self.assertEqual(20000, r["bulk_load"]["rows_per_second"])
+        self.assertEqual(14, r["restart_healthy_seconds"])
+        self.assertEqual({"passed": 1, "failed": 1, "info": 2, "failed_names": ["check_load"]}, r["checks"])
+        self.assertEqual([], r["projection"])
+        self.assertIsNone(r["concurrency_with_bulk_rows"])
+
+    def test_the_writer_removes_a_string_that_looks_like_an_identifier_even_in_a_failed_check_name(self):
+        sc = self.sc()
+        sc.add("call to search-abc.us-east-2.es.amazonaws.com for 123456789012 from 10.0.0.1 by a@b.c yangdb-smoke-2-19 arn:x", "-", "-", False)
+        sc.tally_checks()
+        path = os.path.join(tempfile.mkdtemp(), "r.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        self.assertEqual(["[removed]"], json.load(open(path))["checks"]["failed_names"])
+
+    def test_nothing_measured_is_null_or_empty_not_zero(self):
+        sc = self.sc()
+        r = sc.results
+        self.assertIsNone(r["restart_healthy_seconds"])
+        self.assertEqual({"seconds": None, "rows_per_second": None}, r["bulk_load"])
+        self.assertEqual({"write_rejected": None, "search_rejected": None, "projection_index_bytes": None}, r["probe"])
+        self.assertEqual({}, r["latency_ms"])
+        sc.new_results()
+        self.assertIsNone(sc.results["scale"])
+        self.assertIsNone(sc.results["bulk_rows"])
+
+    def test_the_date_is_a_utc_day_and_nothing_else(self):
+        sc = self.sc()
+        sc.new_results()
+        self.assertRegex(sc.results["date"], r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_projection_numbers_are_recorded_per_target_and_stay_null_when_the_step_fails(self):
+        sc = self.sc()
+        calls = []
+
+        def http(m, u, b=None, t=0):
+            calls.append(u)
+            raise urllib.error.HTTPError(u, 500, "boom", {}, None)
+        sc.engine_http = http
+        sc.check_projection_scale("f", ProductionChecks.FakeDomain(), 20000, [1000], page_size=10)
+        e = sc.results["projection"][0]
+        self.assertEqual(1000, e["target_rows"])
+        self.assertTrue(all(v is None for k, v in e.items() if k != "target_rows"), e)
+
+    def test_projection_numbers_of_a_good_run(self):
+        sc = self.sc()
+        BulkAndMinimalRole("_projection_fake")._projection_fake(sc, 40)
+        sc.check_projection_scale("f", ProductionChecks.FakeDomain(counts={"projection_dragons": 40}), 20000, [1000], page_size=10)
+        e = sc.results["projection"][0]
+        self.assertEqual((40, 4), (e["saved_rows"], e["read_back_pages"]))
+        for k in ("normal_run_ms", "write_ms", "read_back_ms", "aggregate_p50_ms", "rerun_first_page_p50_ms", "read_first_page_p50_ms"):
+            self.assertIsInstance(e[k], int, k)
+
+    def test_reads_after_the_bulk_load_go_to_their_own_sections(self):
+        sc = self.sc()
+        sc.engine_run = lambda *a, **k: ({}, 0, {})
+        sc.check_latency = lambda f, d: sc.latency_row("count of Dragon", [5, 6])
+        sc.check_concurrency = lambda f, d: None
+        sc.check_budgets = lambda f, d: None
+        sc.check_scale_reads("f", ProductionChecks.FakeDomain(), runs=2)
+        self.assertIn("count of Dragon", sc.results["latency_ms_with_bulk_rows"])
+        self.assertIn("count of Horse (bulk rows)", sc.results["latency_ms_with_bulk_rows"])
+        self.assertEqual({}, sc.results["latency_ms"])
+        self.assertEqual("", sc.results_ctx)
+
+    def test_the_probe_phase_adds_to_the_file_and_keeps_the_checks_numbers(self):
+        sc = self.sc()
+        self.fake_run(sc)
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        sc.rows.clear()
+        sc.new_results(None, None, None, None, "2.19")
+        sc.results["probe"]["write_rejected"] = 3
+        sc.add("probe check", "-", "-", True)
+        sc.tally_checks()
+        sc.write_results(path)
+        r = json.load(open(path))
+        self.assertEqual(3, r["probe"]["write_rejected"])
+        self.assertEqual(20000, r["bulk_load"]["rows_per_second"])
+        self.assertEqual("medium", r["scale"])
+        self.assertEqual(2, r["checks"]["passed"])
+        self.assertEqual(["check_load"], r["checks"]["failed_names"])
+
+    def test_main_writes_the_file_only_when_asked_and_after_a_failed_run(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        names = ("check_load", "check_counts", "check_hops", "check_fuse_system", "check_index_settings", "check_latency",
+                 "check_concurrency", "check_projection_and_delete", "write_summary")
+        orig = {n: getattr(sc, n) for n in names}
+        for n in names:
+            setattr(sc, n, lambda *a, **k: None)
+        sc.check_load = lambda *a, **k: sc.add("load", "-", "-", False)
+        out = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(out))
+        try:
+            base = ["--local-opensearch", "http://127.0.0.1:1"]
+            self.assertEqual(1, sc.main(base))
+            self.assertFalse(os.path.exists(out))
+            sc.rows.clear()
+            self.assertEqual(1, sc.main(base + ["--results-json", out, "--scale", "small", "--instance-type", "t3.small.search", "--volume-gb", "10"]))
+        finally:
+            for n, f in orig.items():
+                setattr(sc, n, f)
+        r = json.load(open(out))
+        self.assertEqual(("small", "t3.small.search", 10, 1), (r["scale"], r["instance_type"], r["volume_gb"], r["checks"]["failed"]))
+        self.assertEqual(["load"], r["checks"]["failed_names"])
+
+    def test_the_workflow_uploads_the_file_for_14_days_and_never_prints_it(self):
+        w = workflow_text()
+        self.assertRegex(w, r"name: aws-smoke-results\n          path: results.json\n          retention-days: 14")
+        code = "\n".join(l for l in w.splitlines() if not l.lstrip().startswith("#"))
+        self.assertIsNone(re.search(r"\b(cat|echo|jq|head|tail|print)\b[^\n]*results\.json", code), "results.json is printed")
+        self.assertEqual(2, code.count("--results-json results.json"))  # the checks step and the probe step

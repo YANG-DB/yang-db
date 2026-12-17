@@ -56,19 +56,21 @@ Then: **GitHub Actions > AWS smoke test > Run workflow**, choose the branch and 
 `2.19`; the domain's engine version is `OpenSearch_<it>`, so `3.x` needs a version the service offers, which this page
 does not claim), and approve the environment. Read the job summary.
 
-### The large run (`scale` input)
+### The medium and large runs (`scale` input)
 
-The workflow has a **`scale`** input: `off` (default, what every earlier run did) or `large`. All the numbers are in one
-place, the constants at the top of `smoke.sh`; `scale_rows` (optional, `large` only, at least 100,000) changes the load size.
+The workflow has a **`scale`** input: `off` (default, what every earlier run did; the benchmark report calls it **small**),
+`medium` or `large`. All the numbers are in one place, one block per scale at the top of `smoke.sh` (a later `huge` is one
+more block there, its name in `SCALES`, and one entry in `.github/scripts/benchmark_report.py`); `scale_rows` (optional, `medium`
+and `large` only, at least 100,000) changes the load size.
 
-| | `off` | `large` |
-|---|---|---|
-| Domain | one `t3.small.search` data node, 10 GB gp3 | one `m6g.large.search` data node, 100 GB gp3 |
-| Bulk load (`--bulk-rows`) | 100,000 Horse rows | 1,000,000 Horse rows (`scale_rows` overrides) |
-| Projection test (`--projection-sizes`) | 1,000, 10,000, 100,000 | 100,000 and 1,000,000 |
-| After the load (`--rerun-after-bulk`) | not run | latency, concurrency and the traversal-budget checks again, plus latency of a count and a first page of the bulk Horse rows |
+| | `off` (small) | `medium` | `large` |
+|---|---|---|---|
+| Domain | one `t3.small.search` data node, 10 GB gp3 | one `m6g.large.search` data node, 50 GB gp3 | one `m6g.large.search` data node, 100 GB gp3 |
+| Bulk load (`--bulk-rows`) | 100,000 Horse rows | 250,000 Horse rows (`scale_rows` overrides) | 1,000,000 Horse rows (`scale_rows` overrides) |
+| Projection test (`--projection-sizes`) | 1,000, 10,000, 100,000 | 100,000 and 250,000 | 100,000 and 1,000,000 |
+| After the load (`--rerun-after-bulk`) | not run | latency, concurrency and the traversal-budget checks again, plus latency of a count and a first page of the bulk Horse rows | the same |
 
-Order in a large run: the tutorial checks, latency and the feature checks on the small data first, then the bulk load
+Order in a medium or large run: the tutorial checks, latency and the feature checks on the small data first, then the bulk load
 (rows per second is the load's `bulk load speed` row), the projection test on the bulk rows, then the read checks again
 with the bulk rows in the domain, then the restart check; the probe, minimize and renewal steps follow as usual. Compare
 the two latency rows of each kind to see the effect of size. The reruns repeat the Dragon and Person queries, so the
@@ -94,9 +96,30 @@ allowed `es:DeleteDomain`):
 AWS_REGION=us-east-2 docs/deploy/aws/smoke/teardown.sh
 ```
 
+### The benchmark report: producing and committing a result
+
+Every run writes **`results.json`** (`--results-json`): only measured numbers (scale name, instance type, volume GB, bulk rows,
+OpenSearch version, the UTC day, bulk load seconds and rows per second, each projection size, latency p50, p95 and max, concurrency,
+restart seconds, the domain's rejections, check counts and the names of failed checks); anything the run did not produce is `null`.
+It holds no run id, endpoint, domain name, account, role, user, ARN, e-mail, IP or host name (the writer replaces any string that
+looks like one, and a test scans a fake run for them). The workflow uploads it as the artifact `aws-smoke-results` for 14 days and
+never prints it: the run page is public and run logs are deleted after each run, so the file is the only record of the numbers.
+
+To put a run on the page:
+
+1. Download the `aws-smoke-results` artifact of the run you want to record (the same day: it expires).
+2. Read the file. Check by eye that it has no run id, endpoint, account or name (`benchmark_report.py --check` also refuses one).
+3. Save it as `docs/benchmarks/aws/<scale>.json` with `<scale>` the `scale` inside it (`small`, `medium` or `large`), replacing
+   the older run of that scale.
+4. `python3 .github/scripts/benchmark_report.py --write` regenerates `docs/benchmarks/aws.html`; commit both in a pull request
+   (CI runs `--check`).
+
+A failed or partial run still writes the file: its failed checks are listed and the measures it did not reach stay `null`
+("not measured" on the page). Commit it only if you want the page to show that run. The AWS cost of a run is not in the file.
+
 ## What it costs
 
-Nothing was measured. With `scale=large` the domain is an `m6g.large.search` node with 100 GB of gp3 instead of the
+Nothing was measured. With `scale=medium` or `large` the domain is an `m6g.large.search` node with 50 or 100 GB of gp3 instead of the
 `t3.small.search` node with 10 GB, so it costs more per hour and may run longer: **AWS cost not measured**. The cost is the domain's hours (one `t3.small.search` node and 10 GB of gp3 storage while it
 exists, from creation until the delete finishes, in practice an hour or two per run) plus GitHub-hosted runner minutes.
 List prices change by region and over time and are **not verified here**: check the
@@ -206,8 +229,8 @@ For each 403 the run lists (the call, and the action in the error text, e.g. `in
 
 | File | What |
 |---|---|
-| [smoke.sh](smoke.sh) | `create`, `fgac`, `assume`, `engine` |
-| [smoke_checks.py](smoke_checks.py) | the engine and `_count` checks, the result table |
+| [smoke.sh](smoke.sh) | `create`, `fgac`, `assume`, `engine`, `scale-args`, `scale-meta` (the scale table) |
+| [smoke_checks.py](smoke_checks.py) | the engine and `_count` checks, the result table, `results.json` |
 | [sigv4_call.py](sigv4_call.py) | one SigV4-signed call to the domain (needs `botocore==1.44.22`) |
 | [teardown.sh](teardown.sh) | delete and verify |
 

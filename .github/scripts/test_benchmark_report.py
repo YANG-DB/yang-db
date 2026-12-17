@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Tests for benchmark_report.py (docs/benchmarks/aws.html from docs/benchmarks/aws/*.json). None needs AWS.
+
+    python3 -m unittest discover -s .github/scripts -p 'test_benchmark_report.py'
+"""
+import glob, importlib, json, os, pathlib, re, shutil, sys, tempfile, unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import benchmark_report as br  # noqa: E402
+
+SMOKE = HERE.parent.parent / "docs" / "deploy" / "aws" / "smoke"
+
+FAKE = {
+    "schema_version": 1, "scale": "medium", "instance_type": "m6g.large.search", "volume_gb": 50, "bulk_rows": 250000,
+    "opensearch_version": "2.19", "date": "2026-01-02",
+    "bulk_load": {"seconds": 12.5, "rows_per_second": 20000},
+    "projection": [{"target_rows": 100000, "saved_rows": 99999, "normal_run_ms": 1200, "write_ms": 3400, "read_back_ms": 800,
+                    "read_back_pages": 100, "aggregate_p50_ms": 40, "rerun_first_page_p50_ms": 90, "read_first_page_p50_ms": 7}],
+    "latency_ms": {"count of Dragon": {"p50": 11, "p95": 20, "max": 33, "runs": 20}},
+    "latency_ms_with_bulk_rows": {},
+    "concurrency": {"workers": 10, "queries": 50, "right": 49, "queries_per_second": 12.5, "cursors_created": 10},
+    "concurrency_with_bulk_rows": None,
+    "restart_healthy_seconds": None,
+    "probe": {"write_rejected": 0, "search_rejected": None, "projection_index_bytes": None},
+    "checks": {"passed": 70, "failed": 1, "info": 30, "failed_names": ["some check"]},
+}
+
+
+class BenchmarkReport(unittest.TestCase):
+    def data_dir(self, **files):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        for name, obj in files.items():
+            with open(os.path.join(d, name + ".json"), "w") as f:
+                json.dump(obj, f)
+        return d
+
+    def test_committed_page_is_what_the_committed_data_generates(self):
+        self.assertEqual(0, br.main(["--check"]))
+
+    def test_no_result_recorded_yet_renders_every_scale_as_empty_and_invents_nothing(self):
+        page = br.render({})
+        self.assertIn("No run recorded yet.", page)
+        for scale in ("Small", "Medium", "Large"):
+            self.assertIn(f">{scale}</h3>", page)
+        self.assertNotRegex(page, r"\d+ ms|rows/s")
+        self.assertNotIn("<table>", page)
+
+    def test_the_repository_holds_no_results_until_a_real_run_is_committed(self):
+        # a real run's file is added by a person after sanitation; if one is there, it must pass the same checks
+        for path in glob.glob(str(br.DATA + "/*.json")):
+            self.assertEqual(os.path.basename(path)[:-5], json.load(open(path))["scale"])
+
+    def test_a_result_renders_its_numbers_and_says_not_measured_for_the_nulls(self):
+        d = self.data_dir(medium=FAKE)
+        page = br.render(br.load(d))
+        for want in ("m6g.large.search", "50 GB", "250,000", "2.19", "2026-01-02", "20,000 rows/s", "12.5 s",
+                     "99,999", "800 ms in 100 pages", "90 / 7 ms", "11 / 20 / 33 ms", "49 of 50 (10 workers)", "70 / 1 / 30", "some check"):
+            self.assertIn(want, page)
+        self.assertIn('<tr><th scope="row">Engine restart: healthy again after</th><td><span class="notm">not measured</span></td></tr>', page)
+        self.assertIn('Domain search thread pool: requests rejected</th><td><span class="notm">not measured</span>', page)
+        self.assertIn('Concurrency with the bulk rows loaded</th><td><span class="notm">not measured</span>', page)
+        self.assertIn('Latency, one hop MemberOf (p50 / p95 / max)</th><td><span class="notm">not measured</span>', page)
+        self.assertIn("AWS cost of the run</th><td><span class=\"notm\">not measured", page)
+        # the other scales have no file: their own empty note, one table only
+        self.assertEqual(1, page.count("<table>"))
+        self.assertEqual(2, page.count("No run recorded yet."))
+
+    def test_a_result_with_every_measure_missing_is_all_not_measured(self):
+        empty = {"scale": "large"}
+        page = br.render(br.load(self.data_dir(large=empty)))
+        rows = re.findall(r"<tr><th scope=\"row\">[^<]*</th><td>(.*?)</td></tr>", page)
+        self.assertGreater(len(rows), 10)
+        self.assertTrue(all("not measured" in r for r in rows), rows)
+
+    def test_one_table_per_scale_in_the_fixed_order_and_an_unknown_scale_follows_them(self):
+        d = self.data_dir(small=dict(FAKE, scale="small"), large=dict(FAKE, scale="large"), huge=dict(FAKE, scale="huge"))
+        page = br.render(br.load(d))
+        self.assertEqual(3, page.count("<table>"))
+        self.assertLess(page.index('id="small"'), page.index('id="medium"'))
+        self.assertLess(page.index('id="medium"'), page.index('id="large"'))
+        self.assertLess(page.index('id="large"'), page.index('id="huge"'))
+        self.assertEqual(1, page.count("No run recorded yet."))
+
+    def test_adding_huge_is_one_entry_in_scales(self):
+        d = self.data_dir(huge=dict(FAKE, scale="huge"))
+        old = br.SCALES
+        br.SCALES = old + [("huge", "Huge")]
+        try:
+            page = br.render(br.load(d))
+        finally:
+            br.SCALES = old
+        self.assertEqual(1, page.count('id="huge"'))
+        self.assertIn(">Huge</h3>", page)
+
+    def test_a_file_that_looks_like_an_identifier_is_refused(self):
+        for bad in ("123456789012", "arn:aws:iam::1:role/x", "search-x.es.amazonaws.com", "a@b.c", "yangdb-smoke-2-19", "10.1.2.3"):
+            d = self.data_dir(medium=dict(FAKE, instance_type=bad))
+            with self.assertRaises(ValueError, msg=bad):
+                br.load(d)
+        d = self.data_dir(medium=dict(FAKE, checks={"passed": 1, "failed": 1, "info": 0, "failed_names": ["call to search-abc"]}))
+        with self.assertRaises(ValueError):
+            br.load(d)
+
+    def test_a_file_whose_scale_disagrees_with_its_name_is_refused(self):
+        with self.assertRaises(ValueError):
+            br.load(self.data_dir(medium=dict(FAKE, scale="large")))
+
+    def test_check_mode_fails_on_a_stale_page_and_on_a_bad_file(self):
+        d = self.data_dir(medium=FAKE)
+        out = os.path.join(d, "aws.html")
+        old = (br.DATA, br.OUT)
+        br.DATA, br.OUT = d, out
+        try:
+            open(out, "w").write("stale")
+            self.assertEqual(1, br.main(["--check"]))
+            self.assertEqual(0, br.main(["--write"]))
+            self.assertEqual(0, br.main(["--check"]))
+            with open(os.path.join(d, "medium.json"), "w") as f:
+                json.dump(dict(FAKE, date="a@b.c"), f)
+            self.assertEqual(1, br.main(["--check"]))
+            os.remove(os.path.join(d, "medium.json"))
+            self.assertEqual(2, br.main([]))  # no mode given
+        finally:
+            br.DATA, br.OUT = old
+
+    def test_forbidden_patterns_are_the_ones_the_smoke_script_scrubs(self):
+        sys.path.insert(0, str(SMOKE))
+        sys.path.insert(0, str(HERE.parent.parent / "docker" / "e2e"))
+        try:
+            import smoke_checks
+        finally:
+            del sys.path[:2]
+        self.assertEqual(smoke_checks.RESULTS_FORBIDDEN, br.FORBIDDEN)
+
+    def test_the_page_prints_no_tck_figures_and_links_only_inside_docs_or_to_github(self):
+        page = br.render(br.load(self.data_dir(medium=FAKE)))
+        self.assertNotIn("TCK", page)
+        for href in re.findall(r'href="([^"#]+)"', page):
+            self.assertTrue(href.startswith(("https://", "../")), href)
+
+    def test_the_rendered_page_has_no_identifier_either(self):
+        page = br.render(br.load(self.data_dir(medium=FAKE)))
+        text = re.sub(r"<style>.*?</style>", "", page, flags=re.S)   # the CSS has --warn:
+        text = re.sub(r"https://[^\"' <]+", "", text)   # the links to GitHub and the site
+        for pat in (r"\b\d{12}\b", r"arn:", r"amazonaws", r"yangdb-smoke-", r"search-"):
+            self.assertIsNone(re.search(pat, text), pat)
+
+
+if __name__ == "__main__":
+    unittest.main()
