@@ -9,9 +9,9 @@ from ...types import Response, UNSET
 from ... import errors
 
 from ...models.error import Error
-from ...models.query_info import QueryInfo
 from ...models.query_info_response_401_type_1 import QueryInfoResponse401Type1
 from ...models.query_info_response_500_type_1 import QueryInfoResponse500Type1
+from ...models.store_resource_info_response import StoreResourceInfoResponse
 from typing import cast
 
 
@@ -35,16 +35,11 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo] | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse | None:
     if response.status_code == 200:
-        response_200 = []
-        _response_200 = response.json()
-        for response_200_item_data in (_response_200):
-            response_200_item = QueryInfo.from_dict(response_200_item_data)
+        response_200 = StoreResourceInfoResponse.from_dict(response.json())
 
 
-
-            response_200.append(response_200_item)
 
         return response_200
 
@@ -102,7 +97,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo]]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -115,7 +110,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo]]:
+) -> Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse]:
     """ Basic general query Info
 
      Basic query Info
@@ -125,7 +120,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo]]
+        Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse]
      """
 
 
@@ -143,7 +138,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo] | None:
+) -> Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse | None:
     """ Basic general query Info
 
      Basic query Info
@@ -153,7 +148,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo]
+        Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse
      """
 
 
@@ -166,7 +161,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo]]:
+) -> Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse]:
     """ Basic general query Info
 
      Basic query Info
@@ -176,7 +171,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo]]
+        Response[Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse]
      """
 
 
@@ -194,7 +189,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo] | None:
+) -> Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse | None:
     """ Basic general query Info
 
      Basic query Info
@@ -204,7 +199,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | list[QueryInfo]
+        Error | QueryInfoResponse401Type1 | Error | QueryInfoResponse500Type1 | StoreResourceInfoResponse
      """
 
 

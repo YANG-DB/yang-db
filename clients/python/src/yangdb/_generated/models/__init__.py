@@ -18,12 +18,19 @@ from .aggregate_projection_response_401_type_1_error import AggregateProjectionR
 from .aggregate_projection_response_500_type_1 import AggregateProjectionResponse500Type1
 from .aggregate_projection_response_500_type_1_data_type_1 import AggregateProjectionResponse500Type1DataType1
 from .aggregate_projection_response_500_type_1_error import AggregateProjectionResponse500Type1Error
+from .ai_context import AiContext
+from .basic_cursor_request import BasicCursorRequest
+from .basic_cursor_request_cursor_type import BasicCursorRequestCursorType
+from .boolean_response import BooleanResponse
 from .call_stored_query_response_401_type_1 import CallStoredQueryResponse401Type1
 from .call_stored_query_response_401_type_1_data_type_1 import CallStoredQueryResponse401Type1DataType1
 from .call_stored_query_response_401_type_1_error import CallStoredQueryResponse401Type1Error
 from .call_stored_query_response_500_type_1 import CallStoredQueryResponse500Type1
 from .call_stored_query_response_500_type_1_data_type_1 import CallStoredQueryResponse500Type1DataType1
 from .call_stored_query_response_500_type_1_error import CallStoredQueryResponse500Type1Error
+from .content_response import ContentResponse
+from .content_response_error import ContentResponseError
+from .content_response_external import ContentResponseExternal
 from .create_api_key_body import CreateApiKeyBody
 from .create_api_key_body_role import CreateApiKeyBodyRole
 from .create_api_key_response_201 import CreateApiKeyResponse201
@@ -46,13 +53,6 @@ from .create_api_key_response_409_type_1_error import CreateApiKeyResponse409Typ
 from .create_api_key_response_500_type_1 import CreateApiKeyResponse500Type1
 from .create_api_key_response_500_type_1_data_type_1 import CreateApiKeyResponse500Type1DataType1
 from .create_api_key_response_500_type_1_error import CreateApiKeyResponse500Type1Error
-from .create_cursor_cursor_type import CreateCursorCursorType
-from .create_cursor_request import CreateCursorRequest
-from .create_cursor_request_aggregate import CreateCursorRequestAggregate
-from .create_cursor_request_cursor_type import CreateCursorRequestCursorType
-from .create_cursor_request_include import CreateCursorRequestInclude
-from .create_cursor_request_knn import CreateCursorRequestKnn
-from .create_cursor_request_text import CreateCursorRequestText
 from .create_cursor_response_400_type_1 import CreateCursorResponse400Type1
 from .create_cursor_response_400_type_1_data_type_1 import CreateCursorResponse400Type1DataType1
 from .create_cursor_response_400_type_1_error import CreateCursorResponse400Type1Error
@@ -156,6 +156,17 @@ from .create_v1_query_response_422_type_1_error import CreateV1QueryResponse422T
 from .create_v1_query_response_500_type_1 import CreateV1QueryResponse500Type1
 from .create_v1_query_response_500_type_1_data_type_1 import CreateV1QueryResponse500Type1DataType1
 from .create_v1_query_response_500_type_1_error import CreateV1QueryResponse500Type1Error
+from .csv_cursor_request import CsvCursorRequest
+from .csv_cursor_request_cursor_type import CsvCursorRequestCursorType
+from .csv_element import CsvElement
+from .csv_element_element_type_type_1 import CsvElementElementTypeType1
+from .csv_element_element_type_type_2_type_1 import CsvElementElementTypeType2Type1
+from .csv_element_element_type_type_3_type_1 import CsvElementElementTypeType3Type1
+from .cursor_request_base import CursorRequestBase
+from .cursor_request_base_include import CursorRequestBaseInclude
+from .cursor_resource_info import CursorResourceInfo
+from .cursor_resource_info_response import CursorResourceInfoResponse
+from .cursor_type import CursorType
 from .cypher_query_request import CypherQueryRequest
 from .cypher_query_request_parameters import CypherQueryRequestParameters
 from .cypher_query_request_plan_trace_options import CypherQueryRequestPlanTraceOptions
@@ -221,6 +232,8 @@ from .find_path_response_401_type_1_error import FindPathResponse401Type1Error
 from .find_path_response_500_type_1 import FindPathResponse500Type1
 from .find_path_response_500_type_1_data_type_1 import FindPathResponse500Type1DataType1
 from .find_path_response_500_type_1_error import FindPathResponse500Type1Error
+from .find_paths_cursor_request import FindPathsCursorRequest
+from .find_paths_cursor_request_cursor_type import FindPathsCursorRequestCursorType
 from .get_cursor_response_401_type_1 import GetCursorResponse401Type1
 from .get_cursor_response_401_type_1_data_type_1 import GetCursorResponse401Type1DataType1
 from .get_cursor_response_401_type_1_error import GetCursorResponse401Type1Error
@@ -528,6 +541,12 @@ from .get_vertex_response_401_type_1_error import GetVertexResponse401Type1Error
 from .get_vertex_response_500_type_1 import GetVertexResponse500Type1
 from .get_vertex_response_500_type_1_data_type_1 import GetVertexResponse500Type1DataType1
 from .get_vertex_response_500_type_1_error import GetVertexResponse500Type1Error
+from .graph_cursor_request import GraphCursorRequest
+from .graph_cursor_request_cursor_type import GraphCursorRequestCursorType
+from .graph_cursor_request_format import GraphCursorRequestFormat
+from .graph_hierarchy_cursor_request import GraphHierarchyCursorRequest
+from .graph_hierarchy_cursor_request_cursor_type import GraphHierarchyCursorRequestCursorType
+from .graph_hierarchy_cursor_request_format import GraphHierarchyCursorRequestFormat
 from .graph_ql_query_request import GraphQLQueryRequest
 from .graph_ql_query_request_plan_trace_options import GraphQLQueryRequestPlanTraceOptions
 from .graph_ql_query_request_plan_trace_options_level import GraphQLQueryRequestPlanTraceOptionsLevel
@@ -545,6 +564,8 @@ from .graph_ql_to_ontology_response_500_type_1_error import GraphQlToOntologyRes
 from .health_response_500_type_1 import HealthResponse500Type1
 from .health_response_500_type_1_data_type_1 import HealthResponse500Type1DataType1
 from .health_response_500_type_1_error import HealthResponse500Type1Error
+from .inner_cursor_request import InnerCursorRequest
+from .inner_cursor_request_cursor_type import InnerCursorRequestCursorType
 from .list_api_keys_response_200_item import ListApiKeysResponse200Item
 from .list_api_keys_response_200_item_role import ListApiKeysResponse200ItemRole
 from .list_api_keys_response_401_type_1 import ListApiKeysResponse401Type1
@@ -596,6 +617,11 @@ from .logical_edge import LogicalEdge
 from .logical_graph import LogicalGraph
 from .logical_node import LogicalNode
 from .metadata import Metadata
+from .neighbourhood_cursor_request import NeighbourhoodCursorRequest
+from .neighbourhood_cursor_request_aggregate import NeighbourhoodCursorRequestAggregate
+from .neighbourhood_cursor_request_cursor_type import NeighbourhoodCursorRequestCursorType
+from .neighbourhood_cursor_request_knn import NeighbourhoodCursorRequestKnn
+from .neighbourhood_cursor_request_text import NeighbourhoodCursorRequestText
 from .next_page_data_response_400_type_1 import NextPageDataResponse400Type1
 from .next_page_data_response_400_type_1_data_type_1 import NextPageDataResponse400Type1DataType1
 from .next_page_data_response_400_type_1_error import NextPageDataResponse400Type1Error
@@ -615,7 +641,21 @@ from .next_page_data_response_500_type_1 import NextPageDataResponse500Type1
 from .next_page_data_response_500_type_1_data_type_1 import NextPageDataResponse500Type1DataType1
 from .next_page_data_response_500_type_1_error import NextPageDataResponse500Type1Error
 from .ontology import Ontology
+from .ontology_composite_type import OntologyCompositeType
+from .ontology_directive import OntologyDirective
+from .ontology_directive_type_type_1 import OntologyDirectiveTypeType1
+from .ontology_directive_type_type_2_type_1 import OntologyDirectiveTypeType2Type1
+from .ontology_directive_type_type_3_type_1 import OntologyDirectiveTypeType3Type1
+from .ontology_e_pair import OntologyEPair
+from .ontology_entity_type import OntologyEntityType
+from .ontology_enumerated_type import OntologyEnumeratedType
+from .ontology_list_response import OntologyListResponse
 from .ontology_physical_provider import OntologyPhysicalProvider
+from .ontology_property import OntologyProperty
+from .ontology_property_search_type_item import OntologyPropertySearchTypeItem
+from .ontology_relationship_type import OntologyRelationshipType
+from .ontology_response import OntologyResponse
+from .ontology_value import OntologyValue
 from .owl_to_ontology_response_401_type_1 import OwlToOntologyResponse401Type1
 from .owl_to_ontology_response_401_type_1_data_type_1 import OwlToOntologyResponse401Type1DataType1
 from .owl_to_ontology_response_401_type_1_error import OwlToOntologyResponse401Type1Error
@@ -625,6 +665,8 @@ from .owl_to_ontology_response_403_type_1_error import OwlToOntologyResponse403T
 from .owl_to_ontology_response_500_type_1 import OwlToOntologyResponse500Type1
 from .owl_to_ontology_response_500_type_1_data_type_1 import OwlToOntologyResponse500Type1DataType1
 from .owl_to_ontology_response_500_type_1_error import OwlToOntologyResponse500Type1Error
+from .page_resource_info import PageResourceInfo
+from .page_resource_info_response import PageResourceInfoResponse
 from .plan_info import PlanInfo
 from .plan_v1_query_response_401_type_1 import PlanV1QueryResponse401Type1
 from .plan_v1_query_response_401_type_1_data_type_1 import PlanV1QueryResponse401Type1DataType1
@@ -706,6 +748,8 @@ from .print_v1_query_response_401_type_1_error import PrintV1QueryResponse401Typ
 from .print_v1_query_response_500_type_1 import PrintV1QueryResponse500Type1
 from .print_v1_query_response_500_type_1_data_type_1 import PrintV1QueryResponse500Type1DataType1
 from .print_v1_query_response_500_type_1_error import PrintV1QueryResponse500Type1Error
+from .projection_cursor_request import ProjectionCursorRequest
+from .projection_cursor_request_cursor_type import ProjectionCursorRequestCursorType
 from .properties import Properties
 from .property_ import Property
 from .put_internal_statistics_provider_refresh_response_401_type_1 import PutInternalStatisticsProviderRefreshResponse401Type1
@@ -727,11 +771,17 @@ from .query_info_response_500_type_1_error import QueryInfoResponse500Type1Error
 from .query_profile_requests import QueryProfileRequests
 from .query_profile_step import QueryProfileStep
 from .query_profile_step_asg import QueryProfileStepAsg
+from .query_profile_step_info import QueryProfileStepInfo
 from .query_request import QueryRequest
 from .query_request_plan_trace_options import QueryRequestPlanTraceOptions
 from .query_request_plan_trace_options_level import QueryRequestPlanTraceOptionsLevel
 from .query_request_query_type import QueryRequestQueryType
 from .query_request_storage_type import QueryRequestStorageType
+from .query_resource_info import QueryResourceInfo
+from .query_resource_info_response import QueryResourceInfoResponse
+from .query_resource_info_type_type_1 import QueryResourceInfoTypeType1
+from .query_resource_info_type_type_2_type_1 import QueryResourceInfoTypeType2Type1
+from .query_resource_info_type_type_3_type_1 import QueryResourceInfoTypeType3Type1
 from .query_validation import QueryValidation
 from .revoke_api_key_response_401_type_1 import RevokeApiKeyResponse401Type1
 from .revoke_api_key_response_401_type_1_data_type_1 import RevokeApiKeyResponse401Type1DataType1
@@ -745,7 +795,6 @@ from .revoke_api_key_response_404_type_1_error import RevokeApiKeyResponse404Typ
 from .revoke_api_key_response_500_type_1 import RevokeApiKeyResponse500Type1
 from .revoke_api_key_response_500_type_1_data_type_1 import RevokeApiKeyResponse500Type1DataType1
 from .revoke_api_key_response_500_type_1_error import RevokeApiKeyResponse500Type1Error
-from .run_cypher_query_get_cursor_type import RunCypherQueryGetCursorType
 from .run_cypher_query_get_response_400_type_1 import RunCypherQueryGetResponse400Type1
 from .run_cypher_query_get_response_400_type_1_data_type_1 import RunCypherQueryGetResponse400Type1DataType1
 from .run_cypher_query_get_response_400_type_1_error import RunCypherQueryGetResponse400Type1Error
@@ -758,7 +807,6 @@ from .run_cypher_query_get_response_422_type_1_error import RunCypherQueryGetRes
 from .run_cypher_query_get_response_500_type_1 import RunCypherQueryGetResponse500Type1
 from .run_cypher_query_get_response_500_type_1_data_type_1 import RunCypherQueryGetResponse500Type1DataType1
 from .run_cypher_query_get_response_500_type_1_error import RunCypherQueryGetResponse500Type1Error
-from .run_cypher_query_text_cursor_type import RunCypherQueryTextCursorType
 from .run_cypher_query_text_response_400_type_1 import RunCypherQueryTextResponse400Type1
 from .run_cypher_query_text_response_400_type_1_data_type_1 import RunCypherQueryTextResponse400Type1DataType1
 from .run_cypher_query_text_response_400_type_1_error import RunCypherQueryTextResponse400Type1Error
@@ -771,7 +819,6 @@ from .run_cypher_query_text_response_422_type_1_error import RunCypherQueryTextR
 from .run_cypher_query_text_response_500_type_1 import RunCypherQueryTextResponse500Type1
 from .run_cypher_query_text_response_500_type_1_data_type_1 import RunCypherQueryTextResponse500Type1DataType1
 from .run_cypher_query_text_response_500_type_1_error import RunCypherQueryTextResponse500Type1Error
-from .run_graph_ql_query_get_cursor_type import RunGraphQlQueryGetCursorType
 from .run_graph_ql_query_get_response_400_type_1 import RunGraphQlQueryGetResponse400Type1
 from .run_graph_ql_query_get_response_400_type_1_data_type_1 import RunGraphQlQueryGetResponse400Type1DataType1
 from .run_graph_ql_query_get_response_400_type_1_error import RunGraphQlQueryGetResponse400Type1Error
@@ -784,7 +831,6 @@ from .run_graph_ql_query_get_response_422_type_1_error import RunGraphQlQueryGet
 from .run_graph_ql_query_get_response_500_type_1 import RunGraphQlQueryGetResponse500Type1
 from .run_graph_ql_query_get_response_500_type_1_data_type_1 import RunGraphQlQueryGetResponse500Type1DataType1
 from .run_graph_ql_query_get_response_500_type_1_error import RunGraphQlQueryGetResponse500Type1Error
-from .run_graph_ql_query_text_cursor_type import RunGraphQlQueryTextCursorType
 from .run_graph_ql_query_text_response_400_type_1 import RunGraphQlQueryTextResponse400Type1
 from .run_graph_ql_query_text_response_400_type_1_data_type_1 import RunGraphQlQueryTextResponse400Type1DataType1
 from .run_graph_ql_query_text_response_400_type_1_error import RunGraphQlQueryTextResponse400Type1Error
@@ -797,8 +843,6 @@ from .run_graph_ql_query_text_response_422_type_1_error import RunGraphQlQueryTe
 from .run_graph_ql_query_text_response_500_type_1 import RunGraphQlQueryTextResponse500Type1
 from .run_graph_ql_query_text_response_500_type_1_data_type_1 import RunGraphQlQueryTextResponse500Type1DataType1
 from .run_graph_ql_query_text_response_500_type_1_error import RunGraphQlQueryTextResponse500Type1Error
-from .run_query_in_language_cursor_type import RunQueryInLanguageCursorType
-from .run_query_in_language_get_cursor_type import RunQueryInLanguageGetCursorType
 from .run_query_in_language_get_response_400_type_1 import RunQueryInLanguageGetResponse400Type1
 from .run_query_in_language_get_response_400_type_1_data_type_1 import RunQueryInLanguageGetResponse400Type1DataType1
 from .run_query_in_language_get_response_400_type_1_error import RunQueryInLanguageGetResponse400Type1Error
@@ -829,7 +873,6 @@ from .run_query_in_language_response_422_type_1_error import RunQueryInLanguageR
 from .run_query_in_language_response_500_type_1 import RunQueryInLanguageResponse500Type1
 from .run_query_in_language_response_500_type_1_data_type_1 import RunQueryInLanguageResponse500Type1DataType1
 from .run_query_in_language_response_500_type_1_error import RunQueryInLanguageResponse500Type1Error
-from .run_sparql_query_get_cursor_type import RunSparqlQueryGetCursorType
 from .run_sparql_query_get_response_400_type_1 import RunSparqlQueryGetResponse400Type1
 from .run_sparql_query_get_response_400_type_1_data_type_1 import RunSparqlQueryGetResponse400Type1DataType1
 from .run_sparql_query_get_response_400_type_1_error import RunSparqlQueryGetResponse400Type1Error
@@ -842,7 +885,6 @@ from .run_sparql_query_get_response_422_type_1_error import RunSparqlQueryGetRes
 from .run_sparql_query_get_response_500_type_1 import RunSparqlQueryGetResponse500Type1
 from .run_sparql_query_get_response_500_type_1_data_type_1 import RunSparqlQueryGetResponse500Type1DataType1
 from .run_sparql_query_get_response_500_type_1_error import RunSparqlQueryGetResponse500Type1Error
-from .run_sparql_query_text_cursor_type import RunSparqlQueryTextCursorType
 from .run_sparql_query_text_response_400_type_1 import RunSparqlQueryTextResponse400Type1
 from .run_sparql_query_text_response_400_type_1_data_type_1 import RunSparqlQueryTextResponse400Type1DataType1
 from .run_sparql_query_text_response_400_type_1_error import RunSparqlQueryTextResponse400Type1Error
@@ -855,7 +897,6 @@ from .run_sparql_query_text_response_422_type_1_error import RunSparqlQueryTextR
 from .run_sparql_query_text_response_500_type_1 import RunSparqlQueryTextResponse500Type1
 from .run_sparql_query_text_response_500_type_1_data_type_1 import RunSparqlQueryTextResponse500Type1DataType1
 from .run_sparql_query_text_response_500_type_1_error import RunSparqlQueryTextResponse500Type1Error
-from .run_v1_query_cursor_type import RunV1QueryCursorType
 from .run_v1_query_response_400_type_1 import RunV1QueryResponse400Type1
 from .run_v1_query_response_400_type_1_data_type_1 import RunV1QueryResponse400Type1DataType1
 from .run_v1_query_response_400_type_1_error import RunV1QueryResponse400Type1Error
@@ -882,6 +923,12 @@ from .sql_to_ontology_response_403_type_1_error import SqlToOntologyResponse403T
 from .sql_to_ontology_response_500_type_1 import SqlToOntologyResponse500Type1
 from .sql_to_ontology_response_500_type_1_data_type_1 import SqlToOntologyResponse500Type1DataType1
 from .sql_to_ontology_response_500_type_1_error import SqlToOntologyResponse500Type1Error
+from .store_resource_info import StoreResourceInfo
+from .store_resource_info_response import StoreResourceInfoResponse
+from .string_list_response import StringListResponse
+from .string_response import StringResponse
+from .subgraph_cursor_request import SubgraphCursorRequest
+from .subgraph_cursor_request_cursor_type import SubgraphCursorRequestCursorType
 from .subgraph_rank import SubgraphRank
 from .traversal_budget import TraversalBudget
 from .traversal_budget_on_breach import TraversalBudgetOnBreach
@@ -1010,12 +1057,19 @@ __all__ = (
     "AggregateProjectionResponse500Type1",
     "AggregateProjectionResponse500Type1DataType1",
     "AggregateProjectionResponse500Type1Error",
+    "AiContext",
+    "BasicCursorRequest",
+    "BasicCursorRequestCursorType",
+    "BooleanResponse",
     "CallStoredQueryResponse401Type1",
     "CallStoredQueryResponse401Type1DataType1",
     "CallStoredQueryResponse401Type1Error",
     "CallStoredQueryResponse500Type1",
     "CallStoredQueryResponse500Type1DataType1",
     "CallStoredQueryResponse500Type1Error",
+    "ContentResponse",
+    "ContentResponseError",
+    "ContentResponseExternal",
     "CreateApiKeyBody",
     "CreateApiKeyBodyRole",
     "CreateApiKeyResponse201",
@@ -1038,13 +1092,6 @@ __all__ = (
     "CreateApiKeyResponse500Type1",
     "CreateApiKeyResponse500Type1DataType1",
     "CreateApiKeyResponse500Type1Error",
-    "CreateCursorCursorType",
-    "CreateCursorRequest",
-    "CreateCursorRequestAggregate",
-    "CreateCursorRequestCursorType",
-    "CreateCursorRequestInclude",
-    "CreateCursorRequestKnn",
-    "CreateCursorRequestText",
     "CreateCursorResponse400Type1",
     "CreateCursorResponse400Type1DataType1",
     "CreateCursorResponse400Type1Error",
@@ -1148,6 +1195,17 @@ __all__ = (
     "CreateV1QueryResponse500Type1",
     "CreateV1QueryResponse500Type1DataType1",
     "CreateV1QueryResponse500Type1Error",
+    "CsvCursorRequest",
+    "CsvCursorRequestCursorType",
+    "CsvElement",
+    "CsvElementElementTypeType1",
+    "CsvElementElementTypeType2Type1",
+    "CsvElementElementTypeType3Type1",
+    "CursorRequestBase",
+    "CursorRequestBaseInclude",
+    "CursorResourceInfo",
+    "CursorResourceInfoResponse",
+    "CursorType",
     "CypherQueryRequest",
     "CypherQueryRequestParameters",
     "CypherQueryRequestPlanTraceOptions",
@@ -1213,6 +1271,8 @@ __all__ = (
     "FindPathResponse500Type1",
     "FindPathResponse500Type1DataType1",
     "FindPathResponse500Type1Error",
+    "FindPathsCursorRequest",
+    "FindPathsCursorRequestCursorType",
     "GetCursorResponse401Type1",
     "GetCursorResponse401Type1DataType1",
     "GetCursorResponse401Type1Error",
@@ -1520,6 +1580,12 @@ __all__ = (
     "GetVertexResponse500Type1",
     "GetVertexResponse500Type1DataType1",
     "GetVertexResponse500Type1Error",
+    "GraphCursorRequest",
+    "GraphCursorRequestCursorType",
+    "GraphCursorRequestFormat",
+    "GraphHierarchyCursorRequest",
+    "GraphHierarchyCursorRequestCursorType",
+    "GraphHierarchyCursorRequestFormat",
     "GraphQLQueryRequest",
     "GraphQLQueryRequestPlanTraceOptions",
     "GraphQLQueryRequestPlanTraceOptionsLevel",
@@ -1537,6 +1603,8 @@ __all__ = (
     "HealthResponse500Type1",
     "HealthResponse500Type1DataType1",
     "HealthResponse500Type1Error",
+    "InnerCursorRequest",
+    "InnerCursorRequestCursorType",
     "ListApiKeysResponse200Item",
     "ListApiKeysResponse200ItemRole",
     "ListApiKeysResponse401Type1",
@@ -1588,6 +1656,11 @@ __all__ = (
     "LogicalGraph",
     "LogicalNode",
     "Metadata",
+    "NeighbourhoodCursorRequest",
+    "NeighbourhoodCursorRequestAggregate",
+    "NeighbourhoodCursorRequestCursorType",
+    "NeighbourhoodCursorRequestKnn",
+    "NeighbourhoodCursorRequestText",
     "NextPageDataResponse400Type1",
     "NextPageDataResponse400Type1DataType1",
     "NextPageDataResponse400Type1Error",
@@ -1607,7 +1680,21 @@ __all__ = (
     "NextPageDataResponse500Type1DataType1",
     "NextPageDataResponse500Type1Error",
     "Ontology",
+    "OntologyCompositeType",
+    "OntologyDirective",
+    "OntologyDirectiveTypeType1",
+    "OntologyDirectiveTypeType2Type1",
+    "OntologyDirectiveTypeType3Type1",
+    "OntologyEntityType",
+    "OntologyEnumeratedType",
+    "OntologyEPair",
+    "OntologyListResponse",
     "OntologyPhysicalProvider",
+    "OntologyProperty",
+    "OntologyPropertySearchTypeItem",
+    "OntologyRelationshipType",
+    "OntologyResponse",
+    "OntologyValue",
     "OwlToOntologyResponse401Type1",
     "OwlToOntologyResponse401Type1DataType1",
     "OwlToOntologyResponse401Type1Error",
@@ -1617,6 +1704,8 @@ __all__ = (
     "OwlToOntologyResponse500Type1",
     "OwlToOntologyResponse500Type1DataType1",
     "OwlToOntologyResponse500Type1Error",
+    "PageResourceInfo",
+    "PageResourceInfoResponse",
     "PlanInfo",
     "PlanV1QueryResponse401Type1",
     "PlanV1QueryResponse401Type1DataType1",
@@ -1698,6 +1787,8 @@ __all__ = (
     "PrintV1QueryResponse500Type1",
     "PrintV1QueryResponse500Type1DataType1",
     "PrintV1QueryResponse500Type1Error",
+    "ProjectionCursorRequest",
+    "ProjectionCursorRequestCursorType",
     "Properties",
     "Property",
     "PutInternalStatisticsProviderRefreshResponse401Type1",
@@ -1719,11 +1810,17 @@ __all__ = (
     "QueryProfileRequests",
     "QueryProfileStep",
     "QueryProfileStepAsg",
+    "QueryProfileStepInfo",
     "QueryRequest",
     "QueryRequestPlanTraceOptions",
     "QueryRequestPlanTraceOptionsLevel",
     "QueryRequestQueryType",
     "QueryRequestStorageType",
+    "QueryResourceInfo",
+    "QueryResourceInfoResponse",
+    "QueryResourceInfoTypeType1",
+    "QueryResourceInfoTypeType2Type1",
+    "QueryResourceInfoTypeType3Type1",
     "QueryValidation",
     "RevokeApiKeyResponse401Type1",
     "RevokeApiKeyResponse401Type1DataType1",
@@ -1737,7 +1834,6 @@ __all__ = (
     "RevokeApiKeyResponse500Type1",
     "RevokeApiKeyResponse500Type1DataType1",
     "RevokeApiKeyResponse500Type1Error",
-    "RunCypherQueryGetCursorType",
     "RunCypherQueryGetResponse400Type1",
     "RunCypherQueryGetResponse400Type1DataType1",
     "RunCypherQueryGetResponse400Type1Error",
@@ -1750,7 +1846,6 @@ __all__ = (
     "RunCypherQueryGetResponse500Type1",
     "RunCypherQueryGetResponse500Type1DataType1",
     "RunCypherQueryGetResponse500Type1Error",
-    "RunCypherQueryTextCursorType",
     "RunCypherQueryTextResponse400Type1",
     "RunCypherQueryTextResponse400Type1DataType1",
     "RunCypherQueryTextResponse400Type1Error",
@@ -1763,7 +1858,6 @@ __all__ = (
     "RunCypherQueryTextResponse500Type1",
     "RunCypherQueryTextResponse500Type1DataType1",
     "RunCypherQueryTextResponse500Type1Error",
-    "RunGraphQlQueryGetCursorType",
     "RunGraphQlQueryGetResponse400Type1",
     "RunGraphQlQueryGetResponse400Type1DataType1",
     "RunGraphQlQueryGetResponse400Type1Error",
@@ -1776,7 +1870,6 @@ __all__ = (
     "RunGraphQlQueryGetResponse500Type1",
     "RunGraphQlQueryGetResponse500Type1DataType1",
     "RunGraphQlQueryGetResponse500Type1Error",
-    "RunGraphQlQueryTextCursorType",
     "RunGraphQlQueryTextResponse400Type1",
     "RunGraphQlQueryTextResponse400Type1DataType1",
     "RunGraphQlQueryTextResponse400Type1Error",
@@ -1789,8 +1882,6 @@ __all__ = (
     "RunGraphQlQueryTextResponse500Type1",
     "RunGraphQlQueryTextResponse500Type1DataType1",
     "RunGraphQlQueryTextResponse500Type1Error",
-    "RunQueryInLanguageCursorType",
-    "RunQueryInLanguageGetCursorType",
     "RunQueryInLanguageGetResponse400Type1",
     "RunQueryInLanguageGetResponse400Type1DataType1",
     "RunQueryInLanguageGetResponse400Type1Error",
@@ -1821,7 +1912,6 @@ __all__ = (
     "RunQueryInLanguageResponse500Type1",
     "RunQueryInLanguageResponse500Type1DataType1",
     "RunQueryInLanguageResponse500Type1Error",
-    "RunSparqlQueryGetCursorType",
     "RunSparqlQueryGetResponse400Type1",
     "RunSparqlQueryGetResponse400Type1DataType1",
     "RunSparqlQueryGetResponse400Type1Error",
@@ -1834,7 +1924,6 @@ __all__ = (
     "RunSparqlQueryGetResponse500Type1",
     "RunSparqlQueryGetResponse500Type1DataType1",
     "RunSparqlQueryGetResponse500Type1Error",
-    "RunSparqlQueryTextCursorType",
     "RunSparqlQueryTextResponse400Type1",
     "RunSparqlQueryTextResponse400Type1DataType1",
     "RunSparqlQueryTextResponse400Type1Error",
@@ -1847,7 +1936,6 @@ __all__ = (
     "RunSparqlQueryTextResponse500Type1",
     "RunSparqlQueryTextResponse500Type1DataType1",
     "RunSparqlQueryTextResponse500Type1Error",
-    "RunV1QueryCursorType",
     "RunV1QueryResponse400Type1",
     "RunV1QueryResponse400Type1DataType1",
     "RunV1QueryResponse400Type1Error",
@@ -1874,6 +1962,12 @@ __all__ = (
     "SqlToOntologyResponse500Type1",
     "SqlToOntologyResponse500Type1DataType1",
     "SqlToOntologyResponse500Type1Error",
+    "StoreResourceInfo",
+    "StoreResourceInfoResponse",
+    "StringListResponse",
+    "StringResponse",
+    "SubgraphCursorRequest",
+    "SubgraphCursorRequestCursorType",
     "SubgraphRank",
     "TraversalBudget",
     "TraversalBudgetOnBreach",

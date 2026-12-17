@@ -11,6 +11,7 @@ from ... import errors
 from ...models.error import Error
 from ...models.list_pages_response_401_type_1 import ListPagesResponse401Type1
 from ...models.list_pages_response_500_type_1 import ListPagesResponse500Type1
+from ...models.store_resource_info_response import StoreResourceInfoResponse
 from typing import cast
 
 
@@ -36,9 +37,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
     if response.status_code == 200:
-        response_200 = response.json()
+        response_200 = StoreResourceInfoResponse.from_dict(response.json())
+
+
+
         return response_200
 
     if response.status_code == 401:
@@ -95,7 +99,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -110,7 +114,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1]:
+) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
     """ The cursor's pages
 
     Args:
@@ -122,7 +126,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1]
+        Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]
      """
 
 
@@ -144,7 +148,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | None:
+) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
     """ The cursor's pages
 
     Args:
@@ -156,7 +160,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1
+        Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse
      """
 
 
@@ -173,7 +177,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1]:
+) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
     """ The cursor's pages
 
     Args:
@@ -185,7 +189,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1]
+        Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]
      """
 
 
@@ -207,7 +211,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | None:
+) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
     """ The cursor's pages
 
     Args:
@@ -219,7 +223,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1
+        Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse
      """
 
 

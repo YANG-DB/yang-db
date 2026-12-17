@@ -11,6 +11,7 @@ from ... import errors
 from ...models.error import Error
 from ...models.list_ontologies_response_401_type_1 import ListOntologiesResponse401Type1
 from ...models.list_ontologies_response_500_type_1 import ListOntologiesResponse500Type1
+from ...models.ontology_list_response import OntologyListResponse
 from typing import cast
 
 
@@ -34,9 +35,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse | None:
     if response.status_code == 200:
-        response_200 = cast(Any, None)
+        response_200 = OntologyListResponse.from_dict(response.json())
+
+
+
         return response_200
 
     if response.status_code == 401:
@@ -93,7 +97,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -106,7 +110,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1]:
+) -> Response[Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse]:
     """ Get all Ontology catalog resources
 
      Ontology catalog resources
@@ -116,7 +120,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1]
+        Response[Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse]
      """
 
 
@@ -134,7 +138,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | None:
+) -> Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse | None:
     """ Get all Ontology catalog resources
 
      Ontology catalog resources
@@ -144,7 +148,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1
+        Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse
      """
 
 
@@ -157,7 +161,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1]:
+) -> Response[Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse]:
     """ Get all Ontology catalog resources
 
      Ontology catalog resources
@@ -167,7 +171,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1]
+        Response[Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse]
      """
 
 
@@ -185,7 +189,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | None:
+) -> Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse | None:
     """ Get all Ontology catalog resources
 
      Ontology catalog resources
@@ -195,7 +199,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1
+        Error | ListOntologiesResponse401Type1 | Error | ListOntologiesResponse500Type1 | OntologyListResponse
      """
 
 

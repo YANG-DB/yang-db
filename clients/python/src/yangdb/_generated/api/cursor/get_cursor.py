@@ -8,11 +8,11 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.cursor_resource_info_response import CursorResourceInfoResponse
 from ...models.error import Error
 from ...models.get_cursor_response_401_type_1 import GetCursorResponse401Type1
 from ...models.get_cursor_response_404_type_1 import GetCursorResponse404Type1
 from ...models.get_cursor_response_500_type_1 import GetCursorResponse500Type1
-from ...models.query_info import QueryInfo
 from typing import cast
 
 
@@ -38,9 +38,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | None:
     if response.status_code == 200:
-        response_200 = QueryInfo.from_dict(response.json())
+        response_200 = CursorResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -124,7 +124,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -139,7 +139,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo]:
+) -> Response[CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1]:
     """ Fetch cursor info by ID
 
      Fetch cursor info by ID
@@ -153,7 +153,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo]
+        Response[CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1]
      """
 
 
@@ -175,7 +175,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo | None:
+) -> CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | None:
     """ Fetch cursor info by ID
 
      Fetch cursor info by ID
@@ -189,7 +189,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo
+        CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1
      """
 
 
@@ -206,7 +206,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo]:
+) -> Response[CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1]:
     """ Fetch cursor info by ID
 
      Fetch cursor info by ID
@@ -220,7 +220,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo]
+        Response[CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1]
      """
 
 
@@ -242,7 +242,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo | None:
+) -> CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | None:
     """ Fetch cursor info by ID
 
      Fetch cursor info by ID
@@ -256,7 +256,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1 | QueryInfo
+        CursorResourceInfoResponse | Error | GetCursorResponse401Type1 | Error | GetCursorResponse404Type1 | Error | GetCursorResponse500Type1
      """
 
 

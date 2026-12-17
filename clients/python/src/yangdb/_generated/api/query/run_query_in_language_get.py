@@ -8,9 +8,9 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.cursor_type import CursorType
 from ...models.error import Error
-from ...models.query_info import QueryInfo
-from ...models.run_query_in_language_get_cursor_type import RunQueryInLanguageGetCursorType
+from ...models.query_resource_info_response import QueryResourceInfoResponse
 from ...models.run_query_in_language_get_response_400_type_1 import RunQueryInLanguageGetResponse400Type1
 from ...models.run_query_in_language_get_response_401_type_1 import RunQueryInLanguageGetResponse401Type1
 from ...models.run_query_in_language_get_response_404_type_1 import RunQueryInLanguageGetResponse404Type1
@@ -27,7 +27,7 @@ def _get_kwargs(
     query: str | Unset = UNSET,
     ontology: str,
     page_size: int | Unset = UNSET,
-    cursor_type: RunQueryInLanguageGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
 ) -> dict[str, Any]:
@@ -66,9 +66,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -200,7 +200,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -216,10 +216,10 @@ def sync_detailed(
     query: str | Unset = UNSET,
     ontology: str,
     page_size: int | Unset = UNSET,
-    cursor_type: RunQueryInLanguageGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse]:
     """ Run a query in any registered language
 
      Any registered language: v1, cypher, graphQL, sparql; an unknown one answers 404 with the list. The
@@ -230,7 +230,14 @@ def sync_detailed(
         query (str | Unset):
         ontology (str):
         page_size (int | Unset):
-        cursor_type (RunQueryInLanguageGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
 
     Raises:
@@ -238,7 +245,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo]
+        Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -265,10 +272,10 @@ def sync(
     query: str | Unset = UNSET,
     ontology: str,
     page_size: int | Unset = UNSET,
-    cursor_type: RunQueryInLanguageGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ Run a query in any registered language
 
      Any registered language: v1, cypher, graphQL, sparql; an unknown one answers 404 with the list. The
@@ -279,7 +286,14 @@ def sync(
         query (str | Unset):
         ontology (str):
         page_size (int | Unset):
-        cursor_type (RunQueryInLanguageGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
 
     Raises:
@@ -287,7 +301,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo
+        Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 
@@ -309,10 +323,10 @@ async def asyncio_detailed(
     query: str | Unset = UNSET,
     ontology: str,
     page_size: int | Unset = UNSET,
-    cursor_type: RunQueryInLanguageGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse]:
     """ Run a query in any registered language
 
      Any registered language: v1, cypher, graphQL, sparql; an unknown one answers 404 with the list. The
@@ -323,7 +337,14 @@ async def asyncio_detailed(
         query (str | Unset):
         ontology (str):
         page_size (int | Unset):
-        cursor_type (RunQueryInLanguageGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
 
     Raises:
@@ -331,7 +352,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo]
+        Response[Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -358,10 +379,10 @@ async def asyncio(
     query: str | Unset = UNSET,
     ontology: str,
     page_size: int | Unset = UNSET,
-    cursor_type: RunQueryInLanguageGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ Run a query in any registered language
 
      Any registered language: v1, cypher, graphQL, sparql; an unknown one answers 404 with the list. The
@@ -372,7 +393,14 @@ async def asyncio(
         query (str | Unset):
         ontology (str):
         page_size (int | Unset):
-        cursor_type (RunQueryInLanguageGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
 
     Raises:
@@ -380,7 +408,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryInfo
+        Error | RunQueryInLanguageGetResponse400Type1 | Error | RunQueryInLanguageGetResponse401Type1 | Error | RunQueryInLanguageGetResponse404Type1 | Error | RunQueryInLanguageGetResponse422Type1 | Error | RunQueryInLanguageGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 

@@ -8,6 +8,7 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.content_response import ContentResponse
 from ...models.error import Error
 from ...models.get_page_data_formatted_response_401_type_1 import GetPageDataFormattedResponse401Type1
 from ...models.get_page_data_formatted_response_404_type_1 import GetPageDataFormattedResponse404Type1
@@ -39,9 +40,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1 | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1 | None:
     if response.status_code == 200:
-        response_200 = cast(Any, None)
+        response_200 = ContentResponse.from_dict(response.json())
+
+
+
         return response_200
 
     if response.status_code == 401:
@@ -122,7 +126,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -139,7 +143,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]:
+) -> Response[ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]:
     """ Fetch Page data with format
 
      Fetch Page data with format
@@ -155,7 +159,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]
+        Response[ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]
      """
 
 
@@ -181,7 +185,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1 | None:
+) -> ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1 | None:
     """ Fetch Page data with format
 
      Fetch Page data with format
@@ -197,7 +201,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1
+        ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1
      """
 
 
@@ -218,7 +222,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]:
+) -> Response[ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]:
     """ Fetch Page data with format
 
      Fetch Page data with format
@@ -234,7 +238,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]
+        Response[ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1]
      """
 
 
@@ -260,7 +264,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1 | None:
+) -> ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1 | None:
     """ Fetch Page data with format
 
      Fetch Page data with format
@@ -276,7 +280,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1
+        ContentResponse | Error | GetPageDataFormattedResponse401Type1 | Error | GetPageDataFormattedResponse404Type1 | Error | GetPageDataFormattedResponse500Type1
      """
 
 

@@ -12,7 +12,7 @@ from ...models.error import Error
 from ...models.get_page_response_401_type_1 import GetPageResponse401Type1
 from ...models.get_page_response_404_type_1 import GetPageResponse404Type1
 from ...models.get_page_response_500_type_1 import GetPageResponse500Type1
-from ...models.query_info import QueryInfo
+from ...models.page_resource_info_response import PageResourceInfoResponse
 from typing import cast
 
 
@@ -39,9 +39,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse | None:
     if response.status_code == 200:
-        response_200 = QueryInfo.from_dict(response.json())
+        response_200 = PageResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -125,7 +125,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -141,7 +141,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo]:
+) -> Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse]:
     """ Fetch page info by ID
 
      Fetch page info by ID
@@ -156,7 +156,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo]
+        Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse]
      """
 
 
@@ -180,7 +180,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo | None:
+) -> Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse | None:
     """ Fetch page info by ID
 
      Fetch page info by ID
@@ -195,7 +195,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo
+        Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse
      """
 
 
@@ -214,7 +214,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo]:
+) -> Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse]:
     """ Fetch page info by ID
 
      Fetch page info by ID
@@ -229,7 +229,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo]
+        Response[Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse]
      """
 
 
@@ -253,7 +253,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo | None:
+) -> Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse | None:
     """ Fetch page info by ID
 
      Fetch page info by ID
@@ -268,7 +268,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | QueryInfo
+        Error | GetPageResponse401Type1 | Error | GetPageResponse404Type1 | Error | GetPageResponse500Type1 | PageResourceInfoResponse
      """
 
 

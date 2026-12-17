@@ -8,9 +8,9 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.cursor_type import CursorType
 from ...models.error import Error
-from ...models.query_info import QueryInfo
-from ...models.run_graph_ql_query_get_cursor_type import RunGraphQlQueryGetCursorType
+from ...models.query_resource_info_response import QueryResourceInfoResponse
 from ...models.run_graph_ql_query_get_response_400_type_1 import RunGraphQlQueryGetResponse400Type1
 from ...models.run_graph_ql_query_get_response_401_type_1 import RunGraphQlQueryGetResponse401Type1
 from ...models.run_graph_ql_query_get_response_422_type_1 import RunGraphQlQueryGetResponse422Type1
@@ -23,7 +23,7 @@ from typing import cast
 def _get_kwargs(
     *,
     page_size: int | Unset = UNSET,
-    cursor_type: RunGraphQlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     graph_ql: str = '{\n    human {\n        name,\n        friends {\n            name\n        },\n        owns {\n            name,\n            appearsIn,\n            friends {\n                name,\n                description\n            }\n        }\n    }\n}',
     ontology: str,
     profile: bool | Unset = False,
@@ -64,9 +64,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -174,7 +174,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -187,19 +187,26 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunGraphQlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     graph_ql: str = '{\n    human {\n        name,\n        friends {\n            name\n        },\n        owns {\n            name,\n            appearsIn,\n            friends {\n                name,\n                description\n            }\n        }\n    }\n}',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run graphQL query directly
 
      submit & run a graphQL query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunGraphQlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         graph_ql (str):  Default: '{\\n    human {\\n        name,\\n        friends {\\n
             name\\n        },\\n        owns {\\n            name,\\n            appearsIn,\\n
             friends {\\n                name,\\n                description\\n            }\\n
@@ -212,7 +219,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo]
+        Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -235,19 +242,26 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunGraphQlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     graph_ql: str = '{\n    human {\n        name,\n        friends {\n            name\n        },\n        owns {\n            name,\n            appearsIn,\n            friends {\n                name,\n                description\n            }\n        }\n    }\n}',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run graphQL query directly
 
      submit & run a graphQL query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunGraphQlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         graph_ql (str):  Default: '{\\n    human {\\n        name,\\n        friends {\\n
             name\\n        },\\n        owns {\\n            name,\\n            appearsIn,\\n
             friends {\\n                name,\\n                description\\n            }\\n
@@ -260,7 +274,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo
+        Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 
@@ -278,19 +292,26 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunGraphQlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     graph_ql: str = '{\n    human {\n        name,\n        friends {\n            name\n        },\n        owns {\n            name,\n            appearsIn,\n            friends {\n                name,\n                description\n            }\n        }\n    }\n}',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run graphQL query directly
 
      submit & run a graphQL query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunGraphQlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         graph_ql (str):  Default: '{\\n    human {\\n        name,\\n        friends {\\n
             name\\n        },\\n        owns {\\n            name,\\n            appearsIn,\\n
             friends {\\n                name,\\n                description\\n            }\\n
@@ -303,7 +324,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo]
+        Response[Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -326,19 +347,26 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunGraphQlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     graph_ql: str = '{\n    human {\n        name,\n        friends {\n            name\n        },\n        owns {\n            name,\n            appearsIn,\n            friends {\n                name,\n                description\n            }\n        }\n    }\n}',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run graphQL query directly
 
      submit & run a graphQL query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunGraphQlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         graph_ql (str):  Default: '{\\n    human {\\n        name,\\n        friends {\\n
             name\\n        },\\n        owns {\\n            name,\\n            appearsIn,\\n
             friends {\\n                name,\\n                description\\n            }\\n
@@ -351,7 +379,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryInfo
+        Error | RunGraphQlQueryGetResponse400Type1 | Error | RunGraphQlQueryGetResponse401Type1 | Error | RunGraphQlQueryGetResponse422Type1 | Error | RunGraphQlQueryGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 

@@ -8,6 +8,7 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.content_response import ContentResponse
 from ...models.error import Error
 from ...models.next_page_data_response_400_type_1 import NextPageDataResponse400Type1
 from ...models.next_page_data_response_401_type_1 import NextPageDataResponse401Type1
@@ -56,9 +57,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1 | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1 | None:
     if response.status_code == 200:
-        response_200 = cast(Any, None)
+        response_200 = ContentResponse.from_dict(response.json())
+
+
+
         return response_200
 
     if response.status_code == 400:
@@ -211,7 +215,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -229,7 +233,7 @@ def sync_detailed(
     delete_page: bool,
     profile: bool | Unset = False,
 
-) -> Response[Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]:
+) -> Response[ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]:
     """ Fetch Next Page data
 
      Fetch Next Page data with given size
@@ -246,7 +250,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]
+        Response[ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]
      """
 
 
@@ -274,7 +278,7 @@ def sync(
     delete_page: bool,
     profile: bool | Unset = False,
 
-) -> Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1 | None:
+) -> ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1 | None:
     """ Fetch Next Page data
 
      Fetch Next Page data with given size
@@ -291,7 +295,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1
+        ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1
      """
 
 
@@ -314,7 +318,7 @@ async def asyncio_detailed(
     delete_page: bool,
     profile: bool | Unset = False,
 
-) -> Response[Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]:
+) -> Response[ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]:
     """ Fetch Next Page data
 
      Fetch Next Page data with given size
@@ -331,7 +335,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]
+        Response[ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1]
      """
 
 
@@ -359,7 +363,7 @@ async def asyncio(
     delete_page: bool,
     profile: bool | Unset = False,
 
-) -> Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1 | None:
+) -> ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1 | None:
     """ Fetch Next Page data
 
      Fetch Next Page data with given size
@@ -376,7 +380,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1
+        ContentResponse | Error | NextPageDataResponse400Type1 | Error | NextPageDataResponse401Type1 | Error | NextPageDataResponse404Type1 | Error | NextPageDataResponse409Type1 | Error | NextPageDataResponse422Type1 | Error | NextPageDataResponse500Type1
      """
 
 

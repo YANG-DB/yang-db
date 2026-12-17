@@ -13,7 +13,7 @@ from ...models.add_ontology_response_403_type_1 import AddOntologyResponse403Typ
 from ...models.add_ontology_response_500_type_1 import AddOntologyResponse500Type1
 from ...models.error import Error
 from ...models.ontology import Ontology
-from ...models.query_info import QueryInfo
+from ...models.ontology_response import OntologyResponse
 from typing import cast
 
 
@@ -44,9 +44,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
     if response.status_code == 200:
-        response_200 = QueryInfo.from_dict(response.json())
+        response_200 = OntologyResponse.from_dict(response.json())
 
 
 
@@ -130,7 +130,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -144,18 +144,19 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo]:
+) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
     """ add an ontology to catalog
 
      add an ontology to catalog
 
     Args:
-        body (Ontology):  Example: {'ont': 'LesMiserables', 'entityTypes': [{'eType': 'Person',
-            'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName', 'lastName', 'gender',
-            'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType': 'Know', 'name':
-            'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB': 'Person'}],
-            'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType': 'id',
-            'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
+        body (Ontology): An ontology: the entity and relationship types and their properties.
+            Empty and unset fields are left out. Example: {'ont': 'LesMiserables', 'entityTypes':
+            [{'eType': 'Person', 'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName',
+            'lastName', 'gender', 'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType':
+            'Know', 'name': 'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB':
+            'Person'}], 'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType':
+            'id', 'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
             'string'}, {'pType': 'lastName', 'name': 'lastName', 'type': 'string'}, {'pType':
             'gender', 'name': 'gender', 'type': 'string'}, {'pType': 'birthDate', 'name': 'birthDate',
             'type': 'date'}, {'pType': 'startDate', 'name': 'startDate', 'type': 'date'}, {'pType':
@@ -167,7 +168,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo]
+        Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]
      """
 
 
@@ -187,18 +188,19 @@ def sync(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo | None:
+) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
     """ add an ontology to catalog
 
      add an ontology to catalog
 
     Args:
-        body (Ontology):  Example: {'ont': 'LesMiserables', 'entityTypes': [{'eType': 'Person',
-            'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName', 'lastName', 'gender',
-            'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType': 'Know', 'name':
-            'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB': 'Person'}],
-            'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType': 'id',
-            'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
+        body (Ontology): An ontology: the entity and relationship types and their properties.
+            Empty and unset fields are left out. Example: {'ont': 'LesMiserables', 'entityTypes':
+            [{'eType': 'Person', 'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName',
+            'lastName', 'gender', 'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType':
+            'Know', 'name': 'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB':
+            'Person'}], 'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType':
+            'id', 'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
             'string'}, {'pType': 'lastName', 'name': 'lastName', 'type': 'string'}, {'pType':
             'gender', 'name': 'gender', 'type': 'string'}, {'pType': 'birthDate', 'name': 'birthDate',
             'type': 'date'}, {'pType': 'startDate', 'name': 'startDate', 'type': 'date'}, {'pType':
@@ -210,7 +212,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo
+        AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse
      """
 
 
@@ -225,18 +227,19 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo]:
+) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
     """ add an ontology to catalog
 
      add an ontology to catalog
 
     Args:
-        body (Ontology):  Example: {'ont': 'LesMiserables', 'entityTypes': [{'eType': 'Person',
-            'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName', 'lastName', 'gender',
-            'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType': 'Know', 'name':
-            'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB': 'Person'}],
-            'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType': 'id',
-            'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
+        body (Ontology): An ontology: the entity and relationship types and their properties.
+            Empty and unset fields are left out. Example: {'ont': 'LesMiserables', 'entityTypes':
+            [{'eType': 'Person', 'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName',
+            'lastName', 'gender', 'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType':
+            'Know', 'name': 'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB':
+            'Person'}], 'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType':
+            'id', 'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
             'string'}, {'pType': 'lastName', 'name': 'lastName', 'type': 'string'}, {'pType':
             'gender', 'name': 'gender', 'type': 'string'}, {'pType': 'birthDate', 'name': 'birthDate',
             'type': 'date'}, {'pType': 'startDate', 'name': 'startDate', 'type': 'date'}, {'pType':
@@ -248,7 +251,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo]
+        Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]
      """
 
 
@@ -268,18 +271,19 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo | None:
+) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
     """ add an ontology to catalog
 
      add an ontology to catalog
 
     Args:
-        body (Ontology):  Example: {'ont': 'LesMiserables', 'entityTypes': [{'eType': 'Person',
-            'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName', 'lastName', 'gender',
-            'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType': 'Know', 'name':
-            'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB': 'Person'}],
-            'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType': 'id',
-            'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
+        body (Ontology): An ontology: the entity and relationship types and their properties.
+            Empty and unset fields are left out. Example: {'ont': 'LesMiserables', 'entityTypes':
+            [{'eType': 'Person', 'name': 'Person', 'metadata': [], 'properties': ['id', 'firstName',
+            'lastName', 'gender', 'birthDate', 'deathDate', 'name']}], 'relationshipTypes': [{'rType':
+            'Know', 'name': 'Know', 'directional': True, 'ePairs': [{'eTypeA': 'Person', 'eTypeB':
+            'Person'}], 'metadata': [], 'properties': ['id', 'startDate']}], 'properties': [{'pType':
+            'id', 'name': 'id', 'type': 'string'}, {'pType': 'firstName', 'name': 'firstName', 'type':
             'string'}, {'pType': 'lastName', 'name': 'lastName', 'type': 'string'}, {'pType':
             'gender', 'name': 'gender', 'type': 'string'}, {'pType': 'birthDate', 'name': 'birthDate',
             'type': 'date'}, {'pType': 'startDate', 'name': 'startDate', 'type': 'date'}, {'pType':
@@ -291,7 +295,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | QueryInfo
+        AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse
      """
 
 

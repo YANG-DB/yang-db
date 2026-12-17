@@ -16,8 +16,8 @@ from ...models.create_query_in_language_response_500_type_1 import CreateQueryIn
 from ...models.cypher_query_request import CypherQueryRequest
 from ...models.error import Error
 from ...models.graph_ql_query_request import GraphQLQueryRequest
-from ...models.query_info import QueryInfo
 from ...models.query_request import QueryRequest
+from ...models.query_resource_info_response import QueryResourceInfoResponse
 from ...models.sparql_query_request import SparqlQueryRequest
 from typing import cast
 
@@ -59,9 +59,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -193,7 +193,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -208,7 +208,7 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest | GraphQLQueryRequest | QueryRequest | SparqlQueryRequest,
 
-) -> Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo]:
+) -> Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ Create a query in any registered language
 
      Here `id` is the language name. Any registered language: v1, cypher, graphQL, sparql; an unknown one
@@ -223,7 +223,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo]
+        Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -245,7 +245,7 @@ def sync(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest | GraphQLQueryRequest | QueryRequest | SparqlQueryRequest,
 
-) -> CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo | None:
+) -> CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ Create a query in any registered language
 
      Here `id` is the language name. Any registered language: v1, cypher, graphQL, sparql; an unknown one
@@ -260,7 +260,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo
+        CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 
@@ -277,7 +277,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest | GraphQLQueryRequest | QueryRequest | SparqlQueryRequest,
 
-) -> Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo]:
+) -> Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ Create a query in any registered language
 
      Here `id` is the language name. Any registered language: v1, cypher, graphQL, sparql; an unknown one
@@ -292,7 +292,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo]
+        Response[CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -314,7 +314,7 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest | GraphQLQueryRequest | QueryRequest | SparqlQueryRequest,
 
-) -> CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo | None:
+) -> CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ Create a query in any registered language
 
      Here `id` is the language name. Any registered language: v1, cypher, graphQL, sparql; an unknown one
@@ -329,7 +329,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryInfo
+        CreateQueryInLanguageResponse400Type1 | Error | CreateQueryInLanguageResponse401Type1 | Error | CreateQueryInLanguageResponse404Type1 | Error | CreateQueryInLanguageResponse422Type1 | Error | CreateQueryInLanguageResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 

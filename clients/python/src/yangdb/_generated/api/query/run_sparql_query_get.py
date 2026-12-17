@@ -8,9 +8,9 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.cursor_type import CursorType
 from ...models.error import Error
-from ...models.query_info import QueryInfo
-from ...models.run_sparql_query_get_cursor_type import RunSparqlQueryGetCursorType
+from ...models.query_resource_info_response import QueryResourceInfoResponse
 from ...models.run_sparql_query_get_response_400_type_1 import RunSparqlQueryGetResponse400Type1
 from ...models.run_sparql_query_get_response_401_type_1 import RunSparqlQueryGetResponse401Type1
 from ...models.run_sparql_query_get_response_422_type_1 import RunSparqlQueryGetResponse422Type1
@@ -23,7 +23,7 @@ from typing import cast
 def _get_kwargs(
     *,
     page_size: int | Unset = UNSET,
-    cursor_type: RunSparqlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     sparql: str = '\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\n\\" +\n \\"SELECT ?name\\\\n\\" +\n \\"WHERE {\\\\n\\" +\n \\"    ?person foaf:firstName ?name .\\\\n\\" +\n \\"    ?person rdf:type foaf:Person .\\\\n\\" +\n \\"}\\"',
     ontology: str,
     profile: bool | Unset = False,
@@ -64,9 +64,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -174,7 +174,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -187,19 +187,26 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunSparqlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     sparql: str = '\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\n\\" +\n \\"SELECT ?name\\\\n\\" +\n \\"WHERE {\\\\n\\" +\n \\"    ?person foaf:firstName ?name .\\\\n\\" +\n \\"    ?person rdf:type foaf:Person .\\\\n\\" +\n \\"}\\"',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run sparql query directly
 
      submit & run a sparql query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunSparqlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         sparql (str):  Default: '\\\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\\\\\n\\\\"
             +\\n \\\\"SELECT ?name\\\\\\\\n\\\\" +\\n \\\\"WHERE {\\\\\\\\n\\\\" +\\n \\\\"    ?person
             foaf:firstName ?name .\\\\\\\\n\\\\" +\\n \\\\"    ?person rdf:type foaf:Person
@@ -212,7 +219,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo]
+        Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -235,19 +242,26 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunSparqlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     sparql: str = '\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\n\\" +\n \\"SELECT ?name\\\\n\\" +\n \\"WHERE {\\\\n\\" +\n \\"    ?person foaf:firstName ?name .\\\\n\\" +\n \\"    ?person rdf:type foaf:Person .\\\\n\\" +\n \\"}\\"',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run sparql query directly
 
      submit & run a sparql query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunSparqlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         sparql (str):  Default: '\\\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\\\\\n\\\\"
             +\\n \\\\"SELECT ?name\\\\\\\\n\\\\" +\\n \\\\"WHERE {\\\\\\\\n\\\\" +\\n \\\\"    ?person
             foaf:firstName ?name .\\\\\\\\n\\\\" +\\n \\\\"    ?person rdf:type foaf:Person
@@ -260,7 +274,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo
+        Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 
@@ -278,19 +292,26 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunSparqlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     sparql: str = '\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\n\\" +\n \\"SELECT ?name\\\\n\\" +\n \\"WHERE {\\\\n\\" +\n \\"    ?person foaf:firstName ?name .\\\\n\\" +\n \\"    ?person rdf:type foaf:Person .\\\\n\\" +\n \\"}\\"',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run sparql query directly
 
      submit & run a sparql query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunSparqlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         sparql (str):  Default: '\\\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\\\\\n\\\\"
             +\\n \\\\"SELECT ?name\\\\\\\\n\\\\" +\\n \\\\"WHERE {\\\\\\\\n\\\\" +\\n \\\\"    ?person
             foaf:firstName ?name .\\\\\\\\n\\\\" +\\n \\\\"    ?person rdf:type foaf:Person
@@ -303,7 +324,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo]
+        Response[Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -326,19 +347,26 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunSparqlQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     sparql: str = '\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\n\\" +\n \\"SELECT ?name\\\\n\\" +\n \\"WHERE {\\\\n\\" +\n \\"    ?person foaf:firstName ?name .\\\\n\\" +\n \\"    ?person rdf:type foaf:Person .\\\\n\\" +\n \\"}\\"',
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run sparql query directly
 
      submit & run a sparql query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunSparqlQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         sparql (str):  Default: '\\\\"PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\\\\\\\\n\\\\"
             +\\n \\\\"SELECT ?name\\\\\\\\n\\\\" +\\n \\\\"WHERE {\\\\\\\\n\\\\" +\\n \\\\"    ?person
             foaf:firstName ?name .\\\\\\\\n\\\\" +\\n \\\\"    ?person rdf:type foaf:Person
@@ -351,7 +379,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryInfo
+        Error | RunSparqlQueryGetResponse400Type1 | Error | RunSparqlQueryGetResponse401Type1 | Error | RunSparqlQueryGetResponse422Type1 | Error | RunSparqlQueryGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 

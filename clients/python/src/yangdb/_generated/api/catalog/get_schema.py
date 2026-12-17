@@ -11,6 +11,7 @@ from ... import errors
 from ...models.error import Error
 from ...models.get_schema_response_401_type_1 import GetSchemaResponse401Type1
 from ...models.get_schema_response_500_type_1 import GetSchemaResponse500Type1
+from ...models.string_response import StringResponse
 from typing import cast
 
 
@@ -35,9 +36,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse | None:
     if response.status_code == 200:
-        response_200 = cast(Any, None)
+        response_200 = StringResponse.from_dict(response.json())
+
+
+
         return response_200
 
     if response.status_code == 401:
@@ -94,7 +98,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -108,7 +112,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1]:
+) -> Response[Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse]:
     """ Get schemas by Id
 
      Get Ontology schema resource
@@ -121,7 +125,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1]
+        Response[Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse]
      """
 
 
@@ -141,7 +145,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | None:
+) -> Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse | None:
     """ Get schemas by Id
 
      Get Ontology schema resource
@@ -154,7 +158,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1
+        Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse
      """
 
 
@@ -169,7 +173,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1]:
+) -> Response[Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse]:
     """ Get schemas by Id
 
      Get Ontology schema resource
@@ -182,7 +186,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1]
+        Response[Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse]
      """
 
 
@@ -202,7 +206,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | None:
+) -> Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse | None:
     """ Get schemas by Id
 
      Get Ontology schema resource
@@ -215,7 +219,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1
+        Error | GetSchemaResponse401Type1 | Error | GetSchemaResponse500Type1 | StringResponse
      """
 
 

@@ -11,6 +11,7 @@ from ... import errors
 from ...models.error import Error
 from ...models.list_schemas_response_401_type_1 import ListSchemasResponse401Type1
 from ...models.list_schemas_response_500_type_1 import ListSchemasResponse500Type1
+from ...models.string_list_response import StringListResponse
 from typing import cast
 
 
@@ -34,9 +35,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse | None:
     if response.status_code == 200:
-        response_200 = cast(Any, None)
+        response_200 = StringListResponse.from_dict(response.json())
+
+
+
         return response_200
 
     if response.status_code == 401:
@@ -93,7 +97,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -106,7 +110,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1]:
+) -> Response[Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse]:
     """ Get available schemas
 
      Ontology schema resource
@@ -116,7 +120,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1]
+        Response[Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse]
      """
 
 
@@ -134,7 +138,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | None:
+) -> Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse | None:
     """ Get available schemas
 
      Ontology schema resource
@@ -144,7 +148,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1
+        Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse
      """
 
 
@@ -157,7 +161,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1]:
+) -> Response[Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse]:
     """ Get available schemas
 
      Ontology schema resource
@@ -167,7 +171,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1]
+        Response[Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse]
      """
 
 
@@ -185,7 +189,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | None:
+) -> Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse | None:
     """ Get available schemas
 
      Ontology schema resource
@@ -195,7 +199,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1
+        Error | ListSchemasResponse401Type1 | Error | ListSchemasResponse500Type1 | StringListResponse
      """
 
 

@@ -8,6 +8,7 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.boolean_response import BooleanResponse
 from ...models.delete_query_response_401_type_1 import DeleteQueryResponse401Type1
 from ...models.delete_query_response_404_type_1 import DeleteQueryResponse404Type1
 from ...models.delete_query_response_500_type_1 import DeleteQueryResponse500Type1
@@ -36,9 +37,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error | None:
     if response.status_code == 202:
-        response_202 = cast(Any, None)
+        response_202 = BooleanResponse.from_dict(response.json())
+
+
+
         return response_202
 
     if response.status_code == 401:
@@ -119,7 +123,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -133,7 +137,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]:
+) -> Response[BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]:
     """ Deletes a query by ID
 
      Deletes a query by ID.
@@ -146,7 +150,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]
+        Response[BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]
      """
 
 
@@ -166,7 +170,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error | None:
+) -> BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error | None:
     """ Deletes a query by ID
 
      Deletes a query by ID.
@@ -179,7 +183,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error
+        BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error
      """
 
 
@@ -194,7 +198,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]:
+) -> Response[BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]:
     """ Deletes a query by ID
 
      Deletes a query by ID.
@@ -207,7 +211,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]
+        Response[BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error]
      """
 
 
@@ -227,7 +231,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error | None:
+) -> BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error | None:
     """ Deletes a query by ID
 
      Deletes a query by ID.
@@ -240,7 +244,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error
+        BooleanResponse | DeleteQueryResponse401Type1 | Error | DeleteQueryResponse404Type1 | Error | DeleteQueryResponse500Type1 | Error
      """
 
 

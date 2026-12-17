@@ -8,6 +8,7 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.boolean_response import BooleanResponse
 from ...models.delete_cursor_response_401_type_1 import DeleteCursorResponse401Type1
 from ...models.delete_cursor_response_404_type_1 import DeleteCursorResponse404Type1
 from ...models.delete_cursor_response_500_type_1 import DeleteCursorResponse500Type1
@@ -37,9 +38,12 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error | None:
     if response.status_code == 202:
-        response_202 = cast(Any, None)
+        response_202 = BooleanResponse.from_dict(response.json())
+
+
+
         return response_202
 
     if response.status_code == 401:
@@ -120,7 +124,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -135,7 +139,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]:
+) -> Response[BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]:
     """ Deletes a cursor by ID
 
      Deletes a cursor by ID.
@@ -149,7 +153,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]
+        Response[BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]
      """
 
 
@@ -171,7 +175,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error | None:
+) -> BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error | None:
     """ Deletes a cursor by ID
 
      Deletes a cursor by ID.
@@ -185,7 +189,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error
+        BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error
      """
 
 
@@ -202,7 +206,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]:
+) -> Response[BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]:
     """ Deletes a cursor by ID
 
      Deletes a cursor by ID.
@@ -216,7 +220,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]
+        Response[BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error]
      """
 
 
@@ -238,7 +242,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error | None:
+) -> BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error | None:
     """ Deletes a cursor by ID
 
      Deletes a cursor by ID.
@@ -252,7 +256,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error
+        BooleanResponse | DeleteCursorResponse401Type1 | Error | DeleteCursorResponse404Type1 | Error | DeleteCursorResponse500Type1 | Error
      """
 
 

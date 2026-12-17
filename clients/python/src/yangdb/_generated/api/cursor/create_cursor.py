@@ -8,16 +8,22 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
-from ...models.create_cursor_cursor_type import CreateCursorCursorType
-from ...models.create_cursor_request import CreateCursorRequest
+from ...models.basic_cursor_request import BasicCursorRequest
 from ...models.create_cursor_response_400_type_1 import CreateCursorResponse400Type1
 from ...models.create_cursor_response_401_type_1 import CreateCursorResponse401Type1
 from ...models.create_cursor_response_404_type_1 import CreateCursorResponse404Type1
 from ...models.create_cursor_response_409_type_1 import CreateCursorResponse409Type1
 from ...models.create_cursor_response_500_type_1 import CreateCursorResponse500Type1
+from ...models.csv_cursor_request import CsvCursorRequest
+from ...models.cursor_resource_info_response import CursorResourceInfoResponse
 from ...models.error import Error
-from ...models.query_info import QueryInfo
-from ...types import UNSET, Unset
+from ...models.find_paths_cursor_request import FindPathsCursorRequest
+from ...models.graph_cursor_request import GraphCursorRequest
+from ...models.graph_hierarchy_cursor_request import GraphHierarchyCursorRequest
+from ...models.inner_cursor_request import InnerCursorRequest
+from ...models.neighbourhood_cursor_request import NeighbourhoodCursorRequest
+from ...models.projection_cursor_request import ProjectionCursorRequest
+from ...models.subgraph_cursor_request import SubgraphCursorRequest
 from typing import cast
 
 
@@ -25,9 +31,7 @@ from typing import cast
 def _get_kwargs(
     id: str,
     *,
-    body: CreateCursorRequest,
-    page_size: int | Unset = UNSET,
-    cursor_type: CreateCursorCursorType | Unset = UNSET,
+    body: BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest | ProjectionCursorRequest | SubgraphCursorRequest,
 
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
@@ -35,27 +39,33 @@ def _get_kwargs(
 
     
 
-    params: dict[str, Any] = {}
-
-    params["pageSize"] = page_size
-
-    json_cursor_type: str | Unset = UNSET
-    if not isinstance(cursor_type, Unset):
-        json_cursor_type = cursor_type.value
-
-    params["cursorType"] = json_cursor_type
-
-
-    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
-
+    
 
     _kwargs: dict[str, Any] = {
         "method": "post",
         "url": "/query/{id}/cursor".format(id=quote(str(id), safe=""),),
-        "params": params,
     }
 
-    _kwargs["json"] = body.to_dict()
+    
+    if isinstance(body, BasicCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    elif isinstance(body, GraphCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    elif isinstance(body, GraphHierarchyCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    elif isinstance(body, SubgraphCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    elif isinstance(body, NeighbourhoodCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    elif isinstance(body, FindPathsCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    elif isinstance(body, CsvCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    elif isinstance(body, ProjectionCursorRequest):
+        _kwargs["json"] = body.to_dict()
+    else:
+        _kwargs["json"] = body.to_dict()
+
 
     headers["Content-Type"] = "application/json"
 
@@ -64,9 +74,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = CursorResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -198,7 +208,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -211,35 +221,32 @@ def sync_detailed(
     id: str,
     *,
     client: AuthenticatedClient | Client,
-    body: CreateCursorRequest,
-    page_size: int | Unset = UNSET,
-    cursor_type: CreateCursorCursorType | Unset = UNSET,
+    body: BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest | ProjectionCursorRequest | SubgraphCursorRequest,
 
-) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo]:
+) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse]:
     """ Create cursor
 
      Create cursor for query Id
 
     Args:
         id (str):
-        page_size (int | Unset):
-        cursor_type (CreateCursorCursorType | Unset):
-        body (CreateCursorRequest):
+        body (BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest
+            | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest |
+            ProjectionCursorRequest | SubgraphCursorRequest): A cursor request: `cursorType` picks the
+            cursor and the fields it takes (CursorType lists them).
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo]
+        Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse]
      """
 
 
     kwargs = _get_kwargs(
         id=id,
 body=body,
-page_size=page_size,
-cursor_type=cursor_type,
 
     )
 
@@ -253,27 +260,26 @@ def sync(
     id: str,
     *,
     client: AuthenticatedClient | Client,
-    body: CreateCursorRequest,
-    page_size: int | Unset = UNSET,
-    cursor_type: CreateCursorCursorType | Unset = UNSET,
+    body: BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest | ProjectionCursorRequest | SubgraphCursorRequest,
 
-) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo | None:
+) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse | None:
     """ Create cursor
 
      Create cursor for query Id
 
     Args:
         id (str):
-        page_size (int | Unset):
-        cursor_type (CreateCursorCursorType | Unset):
-        body (CreateCursorRequest):
+        body (BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest
+            | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest |
+            ProjectionCursorRequest | SubgraphCursorRequest): A cursor request: `cursorType` picks the
+            cursor and the fields it takes (CursorType lists them).
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo
+        CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse
      """
 
 
@@ -281,8 +287,6 @@ def sync(
         id=id,
 client=client,
 body=body,
-page_size=page_size,
-cursor_type=cursor_type,
 
     ).parsed
 
@@ -290,35 +294,32 @@ async def asyncio_detailed(
     id: str,
     *,
     client: AuthenticatedClient | Client,
-    body: CreateCursorRequest,
-    page_size: int | Unset = UNSET,
-    cursor_type: CreateCursorCursorType | Unset = UNSET,
+    body: BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest | ProjectionCursorRequest | SubgraphCursorRequest,
 
-) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo]:
+) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse]:
     """ Create cursor
 
      Create cursor for query Id
 
     Args:
         id (str):
-        page_size (int | Unset):
-        cursor_type (CreateCursorCursorType | Unset):
-        body (CreateCursorRequest):
+        body (BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest
+            | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest |
+            ProjectionCursorRequest | SubgraphCursorRequest): A cursor request: `cursorType` picks the
+            cursor and the fields it takes (CursorType lists them).
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo]
+        Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse]
      """
 
 
     kwargs = _get_kwargs(
         id=id,
 body=body,
-page_size=page_size,
-cursor_type=cursor_type,
 
     )
 
@@ -332,27 +333,26 @@ async def asyncio(
     id: str,
     *,
     client: AuthenticatedClient | Client,
-    body: CreateCursorRequest,
-    page_size: int | Unset = UNSET,
-    cursor_type: CreateCursorCursorType | Unset = UNSET,
+    body: BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest | ProjectionCursorRequest | SubgraphCursorRequest,
 
-) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo | None:
+) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse | None:
     """ Create cursor
 
      Create cursor for query Id
 
     Args:
         id (str):
-        page_size (int | Unset):
-        cursor_type (CreateCursorCursorType | Unset):
-        body (CreateCursorRequest):
+        body (BasicCursorRequest | CsvCursorRequest | FindPathsCursorRequest | GraphCursorRequest
+            | GraphHierarchyCursorRequest | InnerCursorRequest | NeighbourhoodCursorRequest |
+            ProjectionCursorRequest | SubgraphCursorRequest): A cursor request: `cursorType` picks the
+            cursor and the fields it takes (CursorType lists them).
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | QueryInfo
+        CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse
      """
 
 
@@ -360,7 +360,5 @@ async def asyncio(
         id=id,
 client=client,
 body=body,
-page_size=page_size,
-cursor_type=cursor_type,
 
     )).parsed

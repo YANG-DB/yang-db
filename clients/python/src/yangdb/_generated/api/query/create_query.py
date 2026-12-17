@@ -13,8 +13,8 @@ from ...models.create_query_response_401_type_1 import CreateQueryResponse401Typ
 from ...models.create_query_response_422_type_1 import CreateQueryResponse422Type1
 from ...models.create_query_response_500_type_1 import CreateQueryResponse500Type1
 from ...models.error import Error
-from ...models.query_info import QueryInfo
 from ...models.query_request import QueryRequest
+from ...models.query_resource_info_response import QueryResourceInfoResponse
 from typing import cast
 
 
@@ -45,9 +45,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -155,7 +155,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -169,7 +169,7 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: QueryRequest,
 
-) -> Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo]:
+) -> Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ Create a V1 query (same as POST /query/v1)
 
     Args:
@@ -188,7 +188,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo]
+        Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -208,7 +208,7 @@ def sync(
     client: AuthenticatedClient | Client,
     body: QueryRequest,
 
-) -> CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo | None:
+) -> CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ Create a V1 query (same as POST /query/v1)
 
     Args:
@@ -227,7 +227,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo
+        CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 
@@ -242,7 +242,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: QueryRequest,
 
-) -> Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo]:
+) -> Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ Create a V1 query (same as POST /query/v1)
 
     Args:
@@ -261,7 +261,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo]
+        Response[CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -281,7 +281,7 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: QueryRequest,
 
-) -> CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo | None:
+) -> CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ Create a V1 query (same as POST /query/v1)
 
     Args:
@@ -300,7 +300,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryInfo
+        CreateQueryResponse400Type1 | Error | CreateQueryResponse401Type1 | Error | CreateQueryResponse422Type1 | Error | CreateQueryResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 

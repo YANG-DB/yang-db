@@ -8,9 +8,9 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.cursor_type import CursorType
 from ...models.error import Error
-from ...models.query_info import QueryInfo
-from ...models.run_v1_query_cursor_type import RunV1QueryCursorType
+from ...models.query_resource_info_response import QueryResourceInfoResponse
 from ...models.run_v1_query_response_400_type_1 import RunV1QueryResponse400Type1
 from ...models.run_v1_query_response_401_type_1 import RunV1QueryResponse401Type1
 from ...models.run_v1_query_response_422_type_1 import RunV1QueryResponse422Type1
@@ -25,7 +25,7 @@ def _get_kwargs(
     *,
     body: YangDBV1Query,
     page_size: int | Unset = UNSET,
-    cursor_type: RunV1QueryCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
 ) -> dict[str, Any]:
@@ -65,9 +65,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -175,7 +175,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -189,17 +189,24 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: YangDBV1Query,
     page_size: int | Unset = UNSET,
-    cursor_type: RunV1QueryCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run V1 query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunV1QueryCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
         body (YangDBV1Query): A V1 query: the body of POST /query/v1 (JSON Schema also served at
             `GET /query/v1/schema`, docs/spec/v1 in the repository). Wire format of a V1 query, the
@@ -215,7 +222,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo]
+        Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -238,17 +245,24 @@ def sync(
     client: AuthenticatedClient | Client,
     body: YangDBV1Query,
     page_size: int | Unset = UNSET,
-    cursor_type: RunV1QueryCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo | None:
+) -> Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run V1 query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunV1QueryCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
         body (YangDBV1Query): A V1 query: the body of POST /query/v1 (JSON Schema also served at
             `GET /query/v1/schema`, docs/spec/v1 in the repository). Wire format of a V1 query, the
@@ -264,7 +278,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo
+        Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse
      """
 
 
@@ -282,17 +296,24 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: YangDBV1Query,
     page_size: int | Unset = UNSET,
-    cursor_type: RunV1QueryCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run V1 query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunV1QueryCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
         body (YangDBV1Query): A V1 query: the body of POST /query/v1 (JSON Schema also served at
             `GET /query/v1/schema`, docs/spec/v1 in the repository). Wire format of a V1 query, the
@@ -308,7 +329,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo]
+        Response[Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -331,17 +352,24 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: YangDBV1Query,
     page_size: int | Unset = UNSET,
-    cursor_type: RunV1QueryCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     profile: bool | Unset = False,
 
-) -> Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo | None:
+) -> Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run V1 query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunV1QueryCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         profile (bool | Unset):  Default: False.
         body (YangDBV1Query): A V1 query: the body of POST /query/v1 (JSON Schema also served at
             `GET /query/v1/schema`, docs/spec/v1 in the repository). Wire format of a V1 query, the
@@ -357,7 +385,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryInfo
+        Error | RunV1QueryResponse400Type1 | Error | RunV1QueryResponse401Type1 | Error | RunV1QueryResponse422Type1 | Error | RunV1QueryResponse500Type1 | QueryResourceInfoResponse
      """
 
 

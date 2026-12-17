@@ -8,9 +8,9 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.cursor_type import CursorType
 from ...models.error import Error
-from ...models.query_info import QueryInfo
-from ...models.run_cypher_query_get_cursor_type import RunCypherQueryGetCursorType
+from ...models.query_resource_info_response import QueryResourceInfoResponse
 from ...models.run_cypher_query_get_response_400_type_1 import RunCypherQueryGetResponse400Type1
 from ...models.run_cypher_query_get_response_401_type_1 import RunCypherQueryGetResponse401Type1
 from ...models.run_cypher_query_get_response_422_type_1 import RunCypherQueryGetResponse422Type1
@@ -23,7 +23,7 @@ from typing import cast
 def _get_kwargs(
     *,
     page_size: int | Unset = UNSET,
-    cursor_type: RunCypherQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     cypher: str = "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})  return *",
     ontology: str,
     profile: bool | Unset = False,
@@ -64,9 +64,9 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     if response.status_code == 201:
-        response_201 = QueryInfo.from_dict(response.json())
+        response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
 
 
@@ -174,7 +174,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -187,19 +187,26 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunCypherQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     cypher: str = "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})  return *",
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run cypher query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunCypherQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         cypher (str):  Default: "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})
             return *".
         ontology (str):
@@ -210,7 +217,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo]
+        Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -233,19 +240,26 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunCypherQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     cypher: str = "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})  return *",
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run cypher query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunCypherQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         cypher (str):  Default: "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})
             return *".
         ontology (str):
@@ -256,7 +270,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo
+        Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 
@@ -274,19 +288,26 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunCypherQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     cypher: str = "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})  return *",
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo]:
+) -> Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse]:
     """ submit & run cypher query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunCypherQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         cypher (str):  Default: "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})
             return *".
         ontology (str):
@@ -297,7 +318,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo]
+        Response[Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse]
      """
 
 
@@ -320,19 +341,26 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
     page_size: int | Unset = UNSET,
-    cursor_type: RunCypherQueryGetCursorType | Unset = UNSET,
+    cursor_type: CursorType | Unset = UNSET,
     cypher: str = "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})  return *",
     ontology: str,
     profile: bool | Unset = False,
 
-) -> Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo | None:
+) -> Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse | None:
     """ submit & run cypher query directly
 
      submit & run a query to the engine
 
     Args:
         page_size (int | Unset):
-        cursor_type (RunCypherQueryGetCursorType | Unset):
+        cursor_type (CursorType | Unset): The cursor types the engine knows. `forwardPaths` (the
+            default of the `/run` routes), `paths`: the query's paths; `count`: counts;
+            `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`:
+            the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked;
+            `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`);
+            `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection
+            index; `inner`: used by the engine for a query with inner queries. With the GraphQL
+            extension a cursor request body may also say `graphQL`.
         cypher (str):  Default: "Match (p1:Person)-[know:Know]->(p2:Person {name:'Myriel'})
             return *".
         ontology (str):
@@ -343,7 +371,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryInfo
+        Error | RunCypherQueryGetResponse400Type1 | Error | RunCypherQueryGetResponse401Type1 | Error | RunCypherQueryGetResponse422Type1 | Error | RunCypherQueryGetResponse500Type1 | QueryResourceInfoResponse
      """
 
 

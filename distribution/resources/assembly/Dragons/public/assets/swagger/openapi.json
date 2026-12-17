@@ -62,7 +62,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/OntologyResponse"
                 }
               }
             }
@@ -87,7 +87,14 @@
         "description": "Ontology catalog resources",
         "responses": {
           "200": {
-            "description": "All Ontology "
+            "description": "All Ontology ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OntologyListResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -119,7 +126,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Ontology Json"
+            "description": "Ontology Json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OntologyResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -183,7 +197,14 @@
         "description": "Ontology schema resource",
         "responses": {
           "200": {
-            "description": "Schema Json array"
+            "description": "Schema Json array",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringListResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -215,7 +236,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Schema Json"
+            "description": "Schema Json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1108,10 +1136,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/QueryInfo"
-                  }
+                  "$ref": "#/components/schemas/StoreResourceInfoResponse"
                 }
               }
             }
@@ -1146,7 +1171,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1189,7 +1214,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1228,7 +1253,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1268,17 +1293,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursorType",
+            "description": "the cursor to open (default `forwardPaths`); an unknown name opens a LogicalGraphCursorRequest cursor. `neighbourhood` needs `tag`, which only a cursor request body carries: create the query, then `POST /query/{id}/cursor`",
             "schema": {
-              "enum": [
-                "graph",
-                "subgraph",
-                "csv",
-                "forwardPaths",
-                "projection",
-                "count"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -1317,7 +1334,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1364,23 +1381,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursor type",
+            "description": "the cursor to open (default `forwardPaths`); an unknown name opens a LogicalGraphCursorRequest cursor. `neighbourhood` needs `tag`, which only a cursor request body carries: create the query, then `POST /query/{id}/cursor`",
             "schema": {
-              "type": "string",
-              "enum": [
-                "forwardPaths",
-                "graph",
-                "subgraph",
-                "paths",
-                "findPaths",
-                "csv",
-                "projection",
-                "count",
-                "graphHierarchy",
-                "hierarchyFlatten",
-                "inner",
-                "LogicalGraphCursorRequest"
-              ]
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -1410,7 +1413,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1660,7 +1663,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1700,15 +1703,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursorType",
+            "description": "the cursor to open (default `forwardPaths`); an unknown name opens a LogicalGraphCursorRequest cursor. `neighbourhood` needs `tag`, which only a cursor request body carries: create the query, then `POST /query/{id}/cursor`",
             "schema": {
-              "enum": [
-                "graph",
-                "subgraph",
-                "csv",
-                "forwardPaths"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -1747,7 +1744,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1794,23 +1791,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursor type",
+            "description": "the cursor to open (default `forwardPaths`); an unknown name opens a LogicalGraphCursorRequest cursor. `neighbourhood` needs `tag`, which only a cursor request body carries: create the query, then `POST /query/{id}/cursor`",
             "schema": {
-              "type": "string",
-              "enum": [
-                "forwardPaths",
-                "graph",
-                "subgraph",
-                "paths",
-                "findPaths",
-                "csv",
-                "projection",
-                "count",
-                "graphHierarchy",
-                "hierarchyFlatten",
-                "inner",
-                "LogicalGraphCursorRequest"
-              ]
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -1840,7 +1823,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1886,7 +1869,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -1926,15 +1909,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursorType",
+            "description": "ignored: a SPARQL run always opens a LogicalGraphCursorRequest cursor",
             "schema": {
-              "enum": [
-                "graph",
-                "subgraph",
-                "csv",
-                "forwardPaths"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -1973,7 +1950,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -2020,23 +1997,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursor type",
+            "description": "ignored: a SPARQL run always opens a LogicalGraphCursorRequest cursor",
             "schema": {
-              "type": "string",
-              "enum": [
-                "forwardPaths",
-                "graph",
-                "subgraph",
-                "paths",
-                "findPaths",
-                "csv",
-                "projection",
-                "count",
-                "graphHierarchy",
-                "hierarchyFlatten",
-                "inner",
-                "LogicalGraphCursorRequest"
-              ]
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -2066,7 +2029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -2112,7 +2075,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -2240,15 +2203,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursorType",
+            "description": "the cursor to open (default `forwardPaths`); an unknown name opens a LogicalGraphCursorRequest cursor. `neighbourhood` needs `tag`, which only a cursor request body carries: create the query, then `POST /query/{id}/cursor`",
             "schema": {
-              "enum": [
-                "graph",
-                "subgraph",
-                "csv",
-                "forwardPaths"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -2284,7 +2241,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -2446,7 +2403,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -2483,7 +2440,14 @@
         ],
         "responses": {
           "202": {
-            "description": "Accepted: the resource is deleted"
+            "description": "Accepted: the resource is deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -2543,7 +2507,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -2737,29 +2701,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "description": "page size",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "cursorType",
-            "in": "query",
-            "description": "cursorType",
-            "schema": {
-              "enum": [
-                "graph",
-                "subgraph",
-                "csv",
-                "forwardPaths",
-                "projection"
-              ],
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -2779,7 +2720,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/CursorResourceInfoResponse"
                 }
               }
             }
@@ -2824,7 +2765,9 @@
             "description": "OK",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StoreResourceInfoResponse"
+                }
               }
             }
           },
@@ -2871,7 +2814,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/CursorResourceInfoResponse"
                 }
               }
             }
@@ -2917,7 +2860,14 @@
         ],
         "responses": {
           "202": {
-            "description": "Accepted: the resource is deleted"
+            "description": "Accepted: the resource is deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -2963,7 +2913,9 @@
             "description": "OK",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StoreResourceInfoResponse"
+                }
               }
             }
           },
@@ -3016,7 +2968,9 @@
             "description": "OK",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PageResourceInfoResponse"
+                }
               }
             }
           },
@@ -3078,7 +3032,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/PageResourceInfoResponse"
                 }
               }
             }
@@ -3133,7 +3087,14 @@
         ],
         "responses": {
           "202": {
-            "description": "Accepted: the resource is deleted"
+            "description": "Accepted: the resource is deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3186,7 +3147,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns <code>200</code> with first page of data or <code>404</code>"
+            "description": "Returns <code>200</code> with first page of data or <code>404</code>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3249,7 +3217,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns <code>200</code> with first page of data or <code>404</code>"
+            "description": "Returns <code>200</code> with first page of data or <code>404</code>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3768,23 +3743,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursor type",
+            "description": "the cursor to open (default `forwardPaths`); an unknown name opens a LogicalGraphCursorRequest cursor. `neighbourhood` needs `tag`, which only a cursor request body carries: create the query, then `POST /query/{id}/cursor`",
             "schema": {
-              "type": "string",
-              "enum": [
-                "forwardPaths",
-                "graph",
-                "subgraph",
-                "paths",
-                "findPaths",
-                "csv",
-                "projection",
-                "count",
-                "graphHierarchy",
-                "hierarchyFlatten",
-                "inner",
-                "LogicalGraphCursorRequest"
-              ]
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -3804,7 +3765,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -3873,23 +3834,9 @@
           {
             "name": "cursorType",
             "in": "query",
-            "description": "cursor type",
+            "description": "the cursor to open (default `forwardPaths`); an unknown name opens a LogicalGraphCursorRequest cursor. `neighbourhood` needs `tag`, which only a cursor request body carries: create the query, then `POST /query/{id}/cursor`",
             "schema": {
-              "type": "string",
-              "enum": [
-                "forwardPaths",
-                "graph",
-                "subgraph",
-                "paths",
-                "findPaths",
-                "csv",
-                "projection",
-                "count",
-                "graphHierarchy",
-                "hierarchyFlatten",
-                "inner",
-                "LogicalGraphCursorRequest"
-              ]
+              "$ref": "#/components/schemas/CursorType"
             }
           },
           {
@@ -3909,7 +3856,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueryInfo"
+                  "$ref": "#/components/schemas/QueryResourceInfoResponse"
                 }
               }
             }
@@ -3992,7 +3939,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns <code>200</code> with first page of data or <code>404</code>"
+            "description": "Returns <code>200</code> with first page of data or <code>404</code>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequest",
@@ -4724,16 +4678,50 @@
       },
       "Ontology": {
         "type": "object",
+        "description": "An ontology: the entity and relationship types and their properties. Empty and unset fields are left out.",
+        "required": [
+          "ont"
+        ],
         "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int32"
+          "ont": {
+            "type": "string",
+            "description": "the ontology's name"
           },
-          "name": {
-            "type": "string"
+          "directives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyDirective"
+            }
           },
-          "query": {
-            "type": "string"
+          "entityTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyEntityType"
+            }
+          },
+          "relationshipTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyRelationshipType"
+            }
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyProperty"
+            }
+          },
+          "enumeratedTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyEnumeratedType"
+            }
+          },
+          "compositeTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyCompositeType"
+            }
           }
         },
         "example": {
@@ -5186,116 +5174,52 @@
         }
       },
       "CreateCursorRequest": {
-        "type": "object",
-        "required": [
-          "cursorType"
+        "description": "A cursor request: `cursorType` picks the cursor and the fields it takes (CursorType lists them).",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BasicCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/GraphCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/GraphHierarchyCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/SubgraphCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/NeighbourhoodCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/FindPathsCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/CsvCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/ProjectionCursorRequest"
+          },
+          {
+            "$ref": "#/components/schemas/InnerCursorRequest"
+          }
         ],
-        "properties": {
-          "cursorType": {
-            "type": "string",
-            "enum": [
-              "forwardPaths",
-              "graph",
-              "subgraph",
-              "neighbourhood",
-              "paths",
-              "findPaths",
-              "csv",
-              "projection",
-              "count",
-              "graphHierarchy",
-              "hierarchyFlatten",
-              "inner",
-              "LogicalGraphCursorRequest"
-            ],
-            "description": "Picks the cursor; some types take more fields (e.g. `format` for graph cursors)"
-          },
-          "maxExecutionTime": {
-            "type": "integer",
-            "format": "int64",
-            "default": 600000,
-            "description": "Milliseconds"
-          },
-          "profile": {
-            "type": "boolean",
-            "default": false
-          },
-          "ontology": {
-            "type": "string"
-          },
-          "include": {
-            "type": "string",
-            "enum": [
-              "all",
-              "entities",
-              "relationships"
-            ],
-            "default": "all"
-          },
-          "budget": {
-            "$ref": "#/components/schemas/TraversalBudget"
-          },
-          "tag": {
-            "type": "string",
-            "description": "F29, cursorType neighbourhood: the pattern variable whose reached nodes are the neighbourhood (a typed node the query returns)"
-          },
-          "text": {
-            "type": "object",
-            "description": "F29, neighbourhood: a match on field (or a query_string over every field when field is left out), inside the neighbourhood",
-            "properties": {
-              "field": {
-                "type": "string"
-              },
-              "query": {
-                "type": "string"
-              }
-            }
-          },
-          "knn": {
-            "type": "object",
-            "description": "F29, neighbourhood: the k nearest of a knn_vector field among the neighbourhood; not with text or aggregate",
-            "properties": {
-              "field": {
-                "type": "string"
-              },
-              "vector": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                }
-              },
-              "k": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10000
-              }
-            }
-          },
-          "aggregate": {
-            "type": "object",
-            "description": "F29, neighbourhood: the most frequent values of field over the neighbourhood's matches, and stats for a number",
-            "properties": {
-              "field": {
-                "type": "string"
-              },
-              "size": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000,
-                "default": 10
-              }
-            }
-          },
-          "maxIds": {
-            "type": "integer",
-            "format": "int64",
-            "description": "F29, neighbourhood: lowers the engine's cap (fuse.neighbourhood.maxIds, default 10000) on the distinct ids in the filter; past it, budget.onBreach applies"
-          },
-          "rank": {
-            "$ref": "#/components/schemas/SubgraphRank"
-          },
-          "createPageRequest": {
-            "$ref": "#/components/schemas/CreatePageRequest"
+        "discriminator": {
+          "propertyName": "cursorType",
+          "mapping": {
+            "forwardPaths": "#/components/schemas/BasicCursorRequest",
+            "paths": "#/components/schemas/BasicCursorRequest",
+            "count": "#/components/schemas/BasicCursorRequest",
+            "hierarchyFlatten": "#/components/schemas/BasicCursorRequest",
+            "graph": "#/components/schemas/GraphCursorRequest",
+            "graphHierarchy": "#/components/schemas/GraphHierarchyCursorRequest",
+            "LogicalGraphCursorRequest": "#/components/schemas/GraphHierarchyCursorRequest",
+            "subgraph": "#/components/schemas/SubgraphCursorRequest",
+            "neighbourhood": "#/components/schemas/NeighbourhoodCursorRequest",
+            "findPaths": "#/components/schemas/FindPathsCursorRequest",
+            "csv": "#/components/schemas/CsvCursorRequest",
+            "projection": "#/components/schemas/ProjectionCursorRequest",
+            "inner": "#/components/schemas/InnerCursorRequest"
           }
         }
       },
@@ -10114,6 +10038,1053 @@
           }
         },
         "additionalProperties": true
+      },
+      "ContentResponse": {
+        "type": "object",
+        "description": "The envelope of every answer of the query, cursor, page and catalog routes: the answer itself is `data`. Fields that are not set are left out, except the three times.",
+        "required": [
+          "elapsed",
+          "renderElapsed",
+          "totalElapsed"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "elapsed": {
+            "type": "string",
+            "pattern": "^[0-9]{8,}$",
+            "description": "milliseconds the call took, zero-padded to at least 8 digits"
+          },
+          "renderElapsed": {
+            "type": "string",
+            "pattern": "^[0-9]{8,}$",
+            "description": "milliseconds spent writing the body, zero-padded"
+          },
+          "totalElapsed": {
+            "type": "string",
+            "pattern": "^[0-9]{8,}$",
+            "description": "elapsed plus renderElapsed, zero-padded"
+          },
+          "external": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "the caller's external id and operation, when the request gave them"
+          },
+          "data": {
+            "description": "the answer; its type depends on the route"
+          },
+          "error": {
+            "type": "object",
+            "description": "on an engine failure only: the Java exception as written by Jackson (`message`, `stackTrace`, `cause`...). See the error responses for where each route puts its error."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/QueryProfile"
+          }
+        }
+      },
+      "QueryResourceInfoResponse": {
+        "description": "A ContentResponse whose data is a QueryResourceInfo.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/QueryResourceInfo"
+              }
+            }
+          }
+        ]
+      },
+      "CursorResourceInfoResponse": {
+        "description": "A ContentResponse whose data is a CursorResourceInfo.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CursorResourceInfo"
+              }
+            }
+          }
+        ]
+      },
+      "PageResourceInfoResponse": {
+        "description": "A ContentResponse whose data is a PageResourceInfo.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PageResourceInfo"
+              }
+            }
+          }
+        ]
+      },
+      "StoreResourceInfoResponse": {
+        "description": "A ContentResponse whose data lists a store's resources.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/StoreResourceInfo"
+              }
+            }
+          }
+        ]
+      },
+      "OntologyResponse": {
+        "description": "A ContentResponse whose data is an Ontology.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Ontology"
+              }
+            }
+          }
+        ]
+      },
+      "OntologyListResponse": {
+        "description": "A ContentResponse whose data is the catalog's ontologies.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Ontology"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "StringResponse": {
+        "description": "A ContentResponse whose data is a string.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "StringListResponse": {
+        "description": "A ContentResponse whose data is a list of strings.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "BooleanResponse": {
+        "description": "A ContentResponse whose data is true when the resource was deleted.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "QueryResourceInfo": {
+        "type": "object",
+        "description": "A query resource: its id, its URLs, and its cursors (with their pages) when the call created them.",
+        "properties": {
+          "resourceUrl": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "cursorStoreUrl": {
+            "type": "string"
+          },
+          "explainPlanUrl": {
+            "type": "string"
+          },
+          "v1QueryUrl": {
+            "type": "string"
+          },
+          "asgUrl": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "concrete",
+              "parameterized",
+              null
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Error"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "innerUrlResourceInfos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueryResourceInfo"
+            },
+            "description": "the query's inner queries (a query that calls another)"
+          },
+          "cursorResourceInfos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CursorResourceInfo"
+            }
+          }
+        }
+      },
+      "CursorResourceInfo": {
+        "type": "object",
+        "properties": {
+          "resourceUrl": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Error"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "description": "set while a cursor is being created or after it failed"
+          },
+          "cursorRequest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreateCursorRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pageStoreUrl": {
+            "type": "string"
+          },
+          "profileInfo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueryProfileStepInfo"
+            }
+          },
+          "pageResourceInfos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageResourceInfo"
+            }
+          }
+        }
+      },
+      "QueryProfileStepInfo": {
+        "type": "object",
+        "description": "A traversal step of the cursor's profile. Zero and empty fields are left out.",
+        "properties": {
+          "stepName": {
+            "type": "string"
+          },
+          "stepCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "batchSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stepQuery": {
+            "type": "string"
+          }
+        }
+      },
+      "PageResourceInfo": {
+        "type": "object",
+        "properties": {
+          "resourceUrl": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "executionTime": {
+            "type": "integer",
+            "format": "int64",
+            "description": "milliseconds"
+          },
+          "dataUrl": {
+            "type": "string"
+          },
+          "requestedPageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "actualPageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "description": "the page's rows, when they were fetched with the page (`fetch`, or a `/run` route); their shape depends on the cursor type"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StoreResourceInfo": {
+        "type": "object",
+        "properties": {
+          "resourceUrl": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resourceUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OntologyEntityType": {
+        "type": "object",
+        "properties": {
+          "idField": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mandatory": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "display": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "parentType": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aiContext": {
+            "$ref": "#/components/schemas/AiContext"
+          }
+        }
+      },
+      "OntologyRelationshipType": {
+        "type": "object",
+        "properties": {
+          "idField": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "directional": {
+            "type": "boolean"
+          },
+          "mandatory": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ePairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyEPair"
+            }
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aiContext": {
+            "$ref": "#/components/schemas/AiContext"
+          },
+          "DBrName": {
+            "type": "string"
+          }
+        }
+      },
+      "OntologyEPair": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "eTypeA": {
+            "type": "string"
+          },
+          "sideAIdField": {
+            "type": "string"
+          },
+          "eTypeB": {
+            "type": "string"
+          },
+          "sideBIdField": {
+            "type": "string"
+          }
+        }
+      },
+      "OntologyProperty": {
+        "type": "object",
+        "properties": {
+          "pType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "searchType": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ngram",
+                "prefix",
+                "suffix",
+                "full",
+                "exact",
+                "range",
+                "none"
+              ]
+            }
+          },
+          "aiContext": {
+            "$ref": "#/components/schemas/AiContext"
+          }
+        }
+      },
+      "OntologyDirective": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PROPERTY",
+              "CLASS",
+              "DATATYPE",
+              "RESOURCE",
+              "LITERAL",
+              null
+            ]
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "OntologyEnumeratedType": {
+        "type": "object",
+        "properties": {
+          "eType": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OntologyValue"
+            }
+          }
+        }
+      },
+      "OntologyValue": {
+        "type": "object",
+        "properties": {
+          "val": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "OntologyCompositeType": {
+        "type": "object",
+        "properties": {
+          "cType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "properties": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OntologyProperty"
+            }
+          }
+        }
+      },
+      "AiContext": {
+        "type": "object",
+        "description": "F46: optional hints for AI callers. Empty fields are left out.",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "synonyms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "exampleQuestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CursorType": {
+        "type": "string",
+        "enum": [
+          "forwardPaths",
+          "paths",
+          "count",
+          "hierarchyFlatten",
+          "graph",
+          "graphHierarchy",
+          "LogicalGraphCursorRequest",
+          "subgraph",
+          "neighbourhood",
+          "findPaths",
+          "csv",
+          "projection",
+          "inner"
+        ],
+        "description": "The cursor types the engine knows. `forwardPaths` (the default of the `/run` routes), `paths`: the query's paths; `count`: counts; `hierarchyFlatten`, `graphHierarchy`, `LogicalGraphCursorRequest`: graph shapes; `graph`: the matched nodes and edges; `subgraph`: the matched subgraph, optionally ranked; `neighbourhood`: search inside the nodes a pattern variable reached (needs `tag`); `findPaths`: shortest paths; `csv`: rows; `projection`: rows saved to the projection index; `inner`: used by the engine for a query with inner queries. With the GraphQL extension a cursor request body may also say `graphQL`."
+      },
+      "CursorRequestBase": {
+        "type": "object",
+        "description": "The fields every cursor request takes.",
+        "properties": {
+          "maxExecutionTime": {
+            "type": "integer",
+            "format": "int64",
+            "default": 600000,
+            "description": "Milliseconds"
+          },
+          "profile": {
+            "type": "boolean",
+            "default": false
+          },
+          "ontology": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "include": {
+            "type": "string",
+            "enum": [
+              "all",
+              "entities",
+              "relationships"
+            ],
+            "default": "all"
+          },
+          "createPageRequest": {
+            "$ref": "#/components/schemas/CreatePageRequest"
+          },
+          "consistent": {
+            "type": "boolean",
+            "description": "read one consistent snapshot of the index for the whole cursor (an OpenSearch point in time); left out, the engine's `opensearch.paging.mode` decides"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/TraversalBudget"
+          }
+        }
+      },
+      "BasicCursorRequest": {
+        "description": "Cursor types with no fields of their own.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "forwardPaths",
+                  "paths",
+                  "count",
+                  "hierarchyFlatten"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "GraphCursorRequest": {
+        "description": "The matched nodes and edges.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "graph"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "JSON",
+                  "XML"
+                ],
+                "default": "JSON"
+              }
+            }
+          }
+        ]
+      },
+      "GraphHierarchyCursorRequest": {
+        "description": "A graph with counts by tag.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "graphHierarchy",
+                  "LogicalGraphCursorRequest"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "JSON",
+                  "XML"
+                ],
+                "default": "JSON"
+              },
+              "countTags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "SubgraphCursorRequest": {
+        "description": "The matched subgraph, optionally ranked.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "subgraph"
+                ]
+              },
+              "rank": {
+                "$ref": "#/components/schemas/SubgraphRank"
+              }
+            }
+          }
+        ]
+      },
+      "NeighbourhoodCursorRequest": {
+        "description": "F29: a search inside the nodes a pattern variable reached.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "neighbourhood"
+                ]
+              },
+              "tag": {
+                "type": "string",
+                "description": "F29, cursorType neighbourhood: the pattern variable whose reached nodes are the neighbourhood (a typed node the query returns)"
+              },
+              "text": {
+                "type": "object",
+                "description": "F29, neighbourhood: a match on field (or a query_string over every field when field is left out), inside the neighbourhood",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "query": {
+                    "type": "string"
+                  }
+                }
+              },
+              "knn": {
+                "type": "object",
+                "description": "F29, neighbourhood: the k nearest of a knn_vector field among the neighbourhood; not with text or aggregate",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "vector": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "k": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  }
+                }
+              },
+              "aggregate": {
+                "type": "object",
+                "description": "F29, neighbourhood: the most frequent values of field over the neighbourhood's matches, and stats for a number",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "default": 10
+                  }
+                }
+              },
+              "maxIds": {
+                "type": "integer",
+                "format": "int64",
+                "description": "F29, neighbourhood: lowers the engine's cap (fuse.neighbourhood.maxIds, default 10000) on the distinct ids in the filter; past it, budget.onBreach applies"
+              }
+            }
+          }
+        ]
+      },
+      "FindPathsCursorRequest": {
+        "description": "Shortest paths.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "findPaths"
+                ]
+              },
+              "amount": {
+                "type": "integer",
+                "format": "int32",
+                "description": "how many paths"
+              }
+            }
+          }
+        ]
+      },
+      "CsvCursorRequest": {
+        "description": "Rows, one column per element; with no elements, the query's RETURN decides the columns.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "csv"
+                ]
+              },
+              "csvElements": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/CsvElement"
+                }
+              },
+              "withHeaders": {
+                "type": "boolean",
+                "default": true
+              }
+            }
+          }
+        ]
+      },
+      "ProjectionCursorRequest": {
+        "description": "F22: save the rows to the projection index.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "projection"
+                ]
+              },
+              "async": {
+                "type": "boolean",
+                "default": false,
+                "description": "save on a background thread and answer at once; poll `GET /query/{queryId}/projection/progress`"
+              }
+            }
+          }
+        ]
+      },
+      "InnerCursorRequest": {
+        "description": "Used by the engine for a query with inner queries: wraps the outer cursor request.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CursorRequestBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cursorType"
+            ],
+            "properties": {
+              "cursorType": {
+                "type": "string",
+                "enum": [
+                  "inner"
+                ]
+              },
+              "cursorRequest": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateCursorRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "CsvElement": {
+        "type": "object",
+        "properties": {
+          "tag1": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tag2": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "property": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "elementType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Entity",
+              "Rel",
+              "Prop",
+              null
+            ]
+          }
+        }
       }
     },
     "examples": {
