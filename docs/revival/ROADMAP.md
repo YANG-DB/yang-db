@@ -1818,6 +1818,9 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             - [ ] **To look at:** the bulk load took 29 s in run 8 against 14 s in run 7 for the same rows (not investigated);
                   runs 6 to 8 leave logs to delete (`gh api -X DELETE repos/YANG-DB/yang-db/actions/runs/<id>/logs`) and the run
                   pages to check in a browser.
+      - [x] AWS topology page (2026-12-17, docs only): `docs/deploy/aws-topology.html` draws the Fargate and OpenSearch layout and the call sequence of a
+            query and its next page, with who calls what; linked from the guide's "More tasks" bullet, which now says scaling is by `DesiredCount`
+            only, with no autoscaling policy and no per-task throughput measured.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
             Dragon), 584 / 807 ms (one hop), 347 / 382 ms (first page of 10), a restart healthy after 6 s with the `fuse_system` documents
