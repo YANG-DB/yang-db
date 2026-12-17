@@ -1754,8 +1754,8 @@ class MultiTask(unittest.TestCase):
             with open(os.path.join(tmp, name), "w") as f:
                 f.write("#!/usr/bin/env bash\n" + body + "\n")
             os.chmod(os.path.join(tmp, name), 0o755)
-        env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], ENGINE_AWS_ACCESS_KEY_ID="AK", ENGINE_AWS_SECRET_ACCESS_KEY="SK",
-                   ENGINE_AWS_SESSION_TOKEN="TK")
+        env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], ENGINE_AWS_ACCESS_KEY_ID="AKFAKE-KEY-VALUE", ENGINE_AWS_SECRET_ACCESS_KEY="SKFAKE-SECRET-VALUE",
+                   ENGINE_AWS_SESSION_TOKEN="TKFAKE-TOKEN-VALUE")
         return tmp, log, env
 
     def test_engine_with_one_task_starts_exactly_the_usual_container_and_no_balancer(self):
@@ -1767,7 +1767,7 @@ class MultiTask(unittest.TestCase):
         self.assertTrue(runs[0].startswith("run -d --name yangdb-smoke -p 8888:8888 -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY "
                                            "-e AWS_SESSION_TOKEN -e AWS_REGION -v "), runs[0])
         self.assertNotIn("network", open(log).read())
-        self.assertNotIn("AK", open(log).read())   # the key is passed through the environment, never on the command line
+        self.assertNotIn("AKFAKE-KEY-VALUE", open(log).read())   # a short value such as "AK" matches the random temp dir name; the key is passed through the environment, never on the command line
 
     def test_engine_with_two_tasks_starts_both_on_one_network_and_nginx_least_conn_in_front(self):
         tmp, log, env = self.fake_tools()
