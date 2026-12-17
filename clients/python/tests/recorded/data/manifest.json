@@ -480,6 +480,14 @@
   "phase": "main"
  },
  {
+  "name": "cypher_wrong_content_type",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 415,
+  "note": "the JSON body sent as text/plain",
+  "phase": "main"
+ },
+ {
   "name": "unauthorized",
   "method": "POST",
   "path": "/fuse/query/cypher",
@@ -541,6 +549,22 @@
   "path": "/fuse/query/rec-restore/cursor/1/nextPageData",
   "status": 500,
   "note": "a cursor created before the engine restarted (its query is kept, the cursor is not)",
+  "phase": "auth"
+ },
+ {
+  "name": "cursor_create_restored_query",
+  "method": "POST",
+  "path": "/fuse/query/rec-restore/cursor",
+  "status": 409,
+  "note": "a query read back after the restart (its plan is not)",
+  "phase": "auth"
+ },
+ {
+  "name": "page_create_restored_cursor",
+  "method": "POST",
+  "path": "/fuse/query/rec-restore/cursor/1/page",
+  "status": 500,
+  "note": "a cursor read back after the restart (its iterator is not)",
   "phase": "auth"
  }
 ]

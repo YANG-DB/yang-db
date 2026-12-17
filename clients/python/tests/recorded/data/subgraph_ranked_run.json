@@ -29,10 +29,10 @@
  "status": 201,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921258351680094208",
-  "elapsed": "00000047",
+  "requestId": "FR921264439292919808",
+  "elapsed": "00000076",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000047",
+  "totalElapsed": "00000076",
   "data": {
    "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked",
    "resourceId": "rec-ranked",
@@ -77,7 +77,7 @@
         "resultType": "subgraph",
         "queryId": "rec-ranked",
         "cursorId": "1",
-        "timestamp": 1797481907193,
+        "timestamp": 1797483358593,
         "rows": 100,
         "nodes": [
          {

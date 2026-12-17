@@ -1,0 +1,18 @@
+{
+ "name": "cypher_wrong_content_type",
+ "note": "the JSON body sent as text/plain",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": "{\"id\": \"rec-ctype\", \"name\": \"rec-ctype\", \"type\": \"cypher\", \"query\": \"MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *\", \"ontology\": \"Dragons\", \"createCursorRequest\": {\"cursorType\": \"paths\", \"createPageRequest\": {\"pageSize\": 2, \"fetch\": true}}}",
+  "credentials": "none"
+ },
+ "status": 415,
+ "content_type": "application/json",
+ "body": {
+  "message": "Unsupported Media Type(415): Failed to parse body to &#39;com.yangdb.fuse.model.transport.CreateJsonQueryRequest&#39;",
+  "status": 415,
+  "reason": "Unsupported Media Type"
+ }
+}

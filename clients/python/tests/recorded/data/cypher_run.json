@@ -24,10 +24,10 @@
  "status": 201,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921258348567920640",
-  "elapsed": "00000215",
+  "requestId": "FR921264436856029184",
+  "elapsed": "00000034",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000215",
+  "totalElapsed": "00000034",
   "data": {
    "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-pages",
    "resourceId": "rec-pages",
@@ -66,7 +66,7 @@
        "data": {
         "queryId": "rec-pages",
         "cursorId": "1",
-        "timestamp": 1797481906451,
+        "timestamp": 1797483358012,
         "pattern": {
          "ont": "Dragons",
          "name": "rec-pages"

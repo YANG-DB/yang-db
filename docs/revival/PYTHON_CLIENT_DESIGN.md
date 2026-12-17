@@ -168,6 +168,7 @@ envelope's `error.errorDescription`, `data.errorDescription`, `data.error.errorD
 | `Unauthorized` / `Forbidden` | 401 / 403 (any route when `fuse.auth.enabled`) |
 | `NotFound` | 404 (Q55: unknown query or cursor on `nextPageData`) |
 | `Conflict` | 409 (Q55: page create or `nextPageData` on a cursor in a state that refuses it) |
+| `UnsupportedMediaType` | 415: the body could not be read (the web server's `message`/`status`/`reason` body; added in P4 from the recording) |
 | `ServerError` | 5xx: the engine failed |
 | `TransportError` | connect/read failures and timeouts from httpx, wrapped |
 

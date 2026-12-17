@@ -14,14 +14,14 @@
  "status": 200,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921258353143906304",
-  "elapsed": "00000009",
+  "requestId": "FR921264441369100288",
+  "elapsed": "00000006",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000009",
+  "totalElapsed": "00000006",
   "data": {
    "queryId": "rec-budget-cut",
    "cursorId": "2",
-   "timestamp": 1797481907516,
+   "timestamp": 1797483359067,
    "truncated": {
     "budget": "maxNodes",
     "limit": 3,
@@ -51,8 +51,8 @@
       "dir": "R",
       "wrapper": "Rel[2]",
       "next": 3,
-      "typed": "Own",
-      "eTag": "Rel[2]"
+      "eTag": "Rel[2]",
+      "typed": "Own"
      },
      {
       "type": "ETyped",

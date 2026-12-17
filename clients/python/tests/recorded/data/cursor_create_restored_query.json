@@ -1,0 +1,32 @@
+{
+ "name": "cursor_create_restored_query",
+ "note": "a query read back after the restart (its plan is not)",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/rec-restore/cursor",
+  "params": {},
+  "body": {
+   "cursorType": "paths"
+  },
+  "credentials": "basic"
+ },
+ "status": 409,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921265547172380672",
+  "elapsed": "00000034",
+  "renderElapsed": "00000006",
+  "totalElapsed": "00000040",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "error": {
+    "errorCode": "Query",
+    "errorDescription": "the plan of query rec-restore is not available after a restart or on another engine task; post the query again to run it"
+   },
+   "cursorRequest": null,
+   "pageStoreUrl": null,
+   "pageResourceInfos": []
+  }
+ }
+}

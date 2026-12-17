@@ -14,8 +14,8 @@
  "content_type": "application/json",
  "body": {
   "elapsed": "00000000",
-  "renderElapsed": "00000002",
-  "totalElapsed": "00000002",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
   "error": {
    "cause": null,
    "stackTrace": [

@@ -26,10 +26,10 @@
  "status": 201,
  "content_type": "application/json",
  "body": {
-  "requestId": "FR921258351533293568",
-  "elapsed": "00000027",
+  "requestId": "FR921264438953181184",
+  "elapsed": "00000076",
   "renderElapsed": "00000000",
-  "totalElapsed": "00000027",
+  "totalElapsed": "00000076",
   "data": {
    "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-profile-param",
    "resourceId": "rec-profile-param",
@@ -68,7 +68,7 @@
        "data": {
         "queryId": "rec-profile-param",
         "cursorId": "1",
-        "timestamp": 1797481907159,
+        "timestamp": 1797483358512,
         "pattern": {
          "ont": "Dragons",
          "name": "rec-profile-param"

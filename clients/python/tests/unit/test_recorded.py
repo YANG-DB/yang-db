@@ -217,6 +217,9 @@ ERRORS = [
     ("unauthorized_wrong_key", e.Unauthorized, 401, "credentials required"),
     ("forbidden", e.Forbidden, 403, "'admin' role"),
     ("next_page_restored_cursor", e.ServerError, 500, "failed fetching next page"),
+    ("cursor_create_restored_query", e.Conflict, 409, "not available after a restart"),
+    ("page_create_restored_cursor", e.ServerError, 500, ""),
+    ("cypher_wrong_content_type", e.UnsupportedMediaType, 415, "Unsupported Media Type"),
 ]
 
 
@@ -260,6 +263,13 @@ def test_unknown_query_on_next_page_and_cursor(kind):
         run(db, "pages", "no-such-query", "1")
     with pytest.raises(e.NotFound):
         run(db, "cursor", "no-such-query", yangdb.Cursor.paths())
+
+
+def test_cursor_on_a_restored_query_is_a_conflict(kind):
+    eng = engine("cursor_create_restored_query")
+    with pytest.raises(e.Conflict) as info:
+        run(client(kind, eng), "cursor", "rec-restore", yangdb.Cursor.paths())
+    assert info.value.error_code == "Query"
 
 
 def test_missing_ontology_is_not_found(kind):
