@@ -646,7 +646,7 @@ class BulkAndMinimalRole(unittest.TestCase):
 
     def test_workflow_bulk_and_minimize_are_wired_and_minimize_is_off_by_default(self):
         w = workflow_text()
-        self.assertIn("--bulk-rows 100000", w)
+        self.assertIn("smoke.sh scale-args", w)  # the load arguments come from smoke.sh (ScaleInput pins them)
         self.assertRegex(w, r"minimize_permissions:\n\s+description:.*\n\s+required: false\n\s+type: boolean\n\s+default: false")
         self.assertLess(w.index("--phase probe"), w.index("--phase minimize"))
         self.assertLess(w.index("--phase minimize"), w.index("--phase refresh"))
@@ -1022,6 +1022,143 @@ esac
         r = subprocess.run(["bash", SCRIPTS[1], "production-search"], env=self.env, capture_output=True, text=True)
         self.assertEqual(2, r.returncode)
         self.assertFalse(os.path.exists(self.log), "no aws call at all")
+
+
+class ScaleInput(unittest.TestCase):
+    """The `scale` input: off must stay exactly what the smoke test always did; large is a bigger domain and load."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.log = os.path.join(self.tmp, "calls.log")
+        fake = os.path.join(self.tmp, "aws")
+        with open(fake, "w") as f:
+            f.write(f"""#!/usr/bin/env bash
+echo "$*" >> "{self.log}"
+case "$*" in
+  *list-domain-names*) ;;
+  *DomainStatus.Processing*) echo False ;;
+  *DomainStatus.Endpoint*) echo search-x.us-east-2.es.amazonaws.com ;;
+  *"sts get-caller-identity"*) echo 123456789012 ;;
+  *create-domain*) echo yangdb-smoke-2-19 ;;
+esac
+""")
+        os.chmod(fake, 0o755)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("SMOKE_")}
+        self.env.update(PATH=self.tmp + os.pathsep + os.environ["PATH"], AWS_REGION="us-east-2",
+                        DEPLOYER_ROLE_ARN="arn:aws:iam::123456789012:role/deployer")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def sh(self, sub, **env):
+        e = dict(self.env, **env)
+        return subprocess.run(["bash", SMOKE_SH, sub], env=e, capture_output=True, text=True)
+
+    def create_call(self, **env):
+        r = self.sh("create", **env)
+        self.assertEqual(0, r.returncode, r.stderr)
+        with open(self.log) as f:
+            return [l for l in f.read().splitlines() if l.startswith("opensearch create-domain")][0]
+
+    def test_off_is_the_default_and_the_cluster_config_is_unchanged(self):
+        want = ("--cluster-config InstanceType=t3.small.search,InstanceCount=1,DedicatedMasterEnabled=false,"
+                "ZoneAwarenessEnabled=false --ebs-options EBSEnabled=true,VolumeType=gp3,VolumeSize=10 ")
+        self.assertIn(want, self.create_call())
+        os.remove(self.log)
+        self.assertIn(want, self.create_call(SMOKE_SCALE="off"))
+        os.remove(self.log)
+        self.assertIn(want, self.create_call(SMOKE_SCALE=""))  # an unset workflow input
+
+    def test_off_check_arguments_are_the_ones_the_workflow_always_passed(self):
+        for env in ({}, {"SMOKE_SCALE": "off"}, {"SMOKE_SCALE": "off", "SMOKE_BULK_ROWS": "5000000"}):
+            r = self.sh("scale-args", **env)
+            self.assertEqual("--bulk-rows 100000 --projection-sizes 1000,10000,100000\n", r.stdout, env)
+
+    def test_large_is_one_m6g_large_node_with_100_gb_gp3(self):
+        c = self.create_call(SMOKE_SCALE="large")
+        self.assertIn("InstanceType=m6g.large.search,InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false", c)
+        self.assertIn("EBSEnabled=true,VolumeType=gp3,VolumeSize=100 ", c)
+        self.assertEqual(1, c.count("create-domain"))
+
+    def test_large_check_arguments_and_the_rows_override(self):
+        r = self.sh("scale-args", SMOKE_SCALE="large")
+        self.assertEqual("--bulk-rows 1000000 --projection-sizes 100000,1000000 --rerun-after-bulk\n", r.stdout)
+        r = self.sh("scale-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="250000")
+        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --rerun-after-bulk\n", r.stdout)
+        r = self.sh("scale-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="")
+        self.assertIn("--bulk-rows 1000000", r.stdout)
+
+    def test_bad_scale_or_rows_are_refused_before_any_aws_call(self):
+        for env in ({"SMOKE_SCALE": "huge"}, {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "abc"},
+                    {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "99999"}, {"SMOKE_SCALE": "large", "SMOKE_BULK_ROWS": "1; echo x"}):
+            r = self.sh("create", **env)
+            self.assertEqual(2, r.returncode, env)
+            self.assertFalse(os.path.exists(self.log), env)
+
+    def test_workflow_scale_input_is_a_choice_defaulting_to_off_and_the_checks_use_it(self):
+        w = workflow_text()
+        self.assertRegex(w, r'(?m)^      scale:\n(        .*\n)*?        type: choice\n        options:\n          - "off"\n          - large\n        default: "off"')
+        self.assertIn("SMOKE_SCALE: ${{ github.event.inputs.scale || 'off' }}", w)
+        self.assertIn("SMOKE_BULK_ROWS: ${{ github.event.inputs.scale_rows }}", w)
+        self.assertNotIn("--bulk-rows 100000", w)  # one place for the numbers: smoke.sh
+        self.assertRegex(w, r"(?m)^    timeout-minutes: 120$")  # not raised: see the smoke README, 'The large run'
+
+    def test_teardown_still_always_deletes_and_does_not_depend_on_the_size(self):
+        t = open(SCRIPTS[1]).read()
+        self.assertNotIn("t3.small", t)
+        self.assertNotIn("m6g", t)
+        self.assertNotIn("SMOKE_SCALE", t)  # it deletes every yangdb-smoke-* domain, whatever its size
+        self.assertIn("if: always()", workflow_text().split("\n      - ")[-1])
+
+    def run_main(self, argv):
+        sc = HopExpectations().load()
+        calls = []
+        names = ("check_load", "check_counts", "check_hops", "check_fuse_system", "check_index_settings", "check_latency",
+                 "check_concurrency", "check_projection_and_delete", "check_bulk_load", "check_projection_scale",
+                 "check_scale_reads", "check_restart", "restore_tutorial", "write_summary")
+        orig = {n: getattr(sc, n) for n in names}
+        for n in names:
+            setattr(sc, n, (lambda n: lambda *a, **k: calls.append(n))(n))
+        sc.FEATURE_CHECKS, feature = (), sc.FEATURE_CHECKS
+        try:
+            sc.main(["--local-opensearch", "http://127.0.0.1:1"] + argv)
+        finally:
+            for n, f in orig.items():
+                setattr(sc, n, f)
+            sc.FEATURE_CHECKS = feature
+        return calls
+
+    def test_rerun_after_bulk_runs_after_the_projection_and_only_on_request(self):
+        calls = self.run_main(["--bulk-rows", "10", "--projection-sizes", "5"])
+        self.assertNotIn("check_scale_reads", calls)
+        calls = self.run_main(["--bulk-rows", "10", "--projection-sizes", "5", "--rerun-after-bulk"])
+        self.assertLess(calls.index("check_bulk_load"), calls.index("check_projection_scale"))
+        self.assertLess(calls.index("check_projection_scale"), calls.index("check_scale_reads"))
+        self.assertNotIn("check_scale_reads", self.run_main(["--rerun-after-bulk"]))  # nothing was loaded
+
+    def test_scale_reads_time_the_bulk_rows_and_rerun_latency_concurrency_and_budgets(self):
+        sc = HopExpectations().load()
+        ran = []
+        names = ("check_latency", "check_concurrency", "check_budgets")
+        orig = {n: getattr(sc, n) for n in names + ("engine_run",)}
+        sc.engine_run = lambda fuse, q, **k: ran.append(q)
+        for n in names:
+            setattr(sc, n, (lambda n: lambda *a, **k: ran.append(n))(n))
+
+        class D:
+            def count(self, index, query=None):
+                return 1000000
+        sc.rows.clear()
+        try:
+            sc.check_scale_reads("f", D(), runs=2)
+        finally:
+            for n, f in orig.items():
+                setattr(sc, n, f)
+        self.assertEqual(4, len([q for q in ran if q.startswith("MATCH (a:Horse)")]))  # 2 runs of each of two Horse queries
+        self.assertEqual(["check_latency", "check_concurrency", "check_budgets"], ran[-3:])
+        self.assertTrue(any("count of Horse" in r[0] for r in sc.rows))
+        self.assertTrue(any("1000000" in r[2] for r in sc.rows))
+        sc.rows.clear()
 
 
 try:
