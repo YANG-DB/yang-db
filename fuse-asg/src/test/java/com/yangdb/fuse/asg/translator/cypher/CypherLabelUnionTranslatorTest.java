@@ -82,8 +82,18 @@ public class CypherLabelUnionTranslatorTest {
         }
     }
 
-    @Test(expected = SyntaxException.class)
-    public void otherSyntaxErrorsAreUnchanged() {
-        translate("match (p:Person return *");
+    /** F12 P4: any other syntax error is the caller's error too (400, was 500), with the parser's message unchanged */
+    @Test
+    public void testOtherSyntaxErrorIsARefusalWithTheParserMessage() {
+        try {
+            translate("match (p:Person return *");
+            fail("expected a syntax error");
+        } catch (FuseError.FuseErrorException e) {
+            assertTrue("a refusal (HTTP 400): " + e.getError(), e.getError() instanceof FuseError.Refusal);
+            assertEquals("Cypher syntax error", e.getError().getErrorCode());
+            assertTrue(e.getCause() instanceof SyntaxException);
+            assertEquals(e.getCause().getMessage(), e.getError().getErrorDescription());
+            assertFalse(e.getError().getErrorDescription(), e.getError().getErrorDescription().contains("label union"));
+        }
     }
 }

@@ -84,6 +84,8 @@ public final class RouteRoles {
             new Rule(WRITES, "/fuse/catalog(/.*)?", Access.ADMIN),
             new Rule(set("DELETE"), "/fuse/projection", Access.ADMIN),
             new Rule(set("DELETE"), "/fuse/query/[^/]+/projection", Access.ADMIN),
+            // F12 P4: deleting a query, a cursor or a page changes what other callers see: not for a read key
+            new Rule(set("DELETE"), "/fuse/query(/.*)?", Access.ADMIN),
             // read: queries, cursors, pages, projections, the catalog, the dashboard, metrics
             new Rule(ANY, "/fuse/query(/.*)?", Access.READ),
             new Rule(READS, "/fuse/catalog(/.*)?", Access.READ),

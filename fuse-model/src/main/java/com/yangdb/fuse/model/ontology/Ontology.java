@@ -405,9 +405,10 @@ public class Ontology {
                     .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology $directive$ for value ", "No Ontology $directive$ for value[" + name + "]")));
         }
 
+        // F12 P4: an entity or relationship type the ontology doesn't have is the caller's error: a Refusal (400, was 500)
         public EntityType $entity$(String eType) {
             return $entity(eType)
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology entity for value ", "No Ontology entity for value[" + eType + "]")));
+                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError.Refusal("No Ontology entity for value ", "No Ontology entity for value[" + eType + "]")));
         }
 
         public Optional<EntityType> entity(String entityName) {
@@ -416,7 +417,7 @@ public class Ontology {
 
         public EntityType entity$(String entityName) {
             return entity(entityName)
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology entityType for value ", "No Ontology entityType for value[" + entityName + "]")));
+                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError.Refusal("No Ontology entityType for value ", "No Ontology entityType for value[" + entityName + "]")));
         }
 
         public Optional<String> eType(String entityName) {
@@ -426,7 +427,7 @@ public class Ontology {
 
         public String eType$(String entityName) {
             return eType(entityName)
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology entityType for value ", "No Ontology entityType for value[" + entityName + "]")));
+                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError.Refusal("No Ontology entityType for value ", "No Ontology entityType for value[" + entityName + "]")));
         }
 
         public Optional<RelationshipType> $relation(String rType) {
@@ -435,7 +436,7 @@ public class Ontology {
 
         public RelationshipType $relation$(String rType) {
             return $relation(rType)
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology Relation for value ", "No Ontology Relation for value[" + rType + "]")));
+                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError.Refusal("No Ontology Relation for value ", "No Ontology Relation for value[" + rType + "]")));
         }
 
         public Optional<RelationshipType> relation(String relationName) {
@@ -444,7 +445,7 @@ public class Ontology {
 
         public RelationshipType relation$(String relationName) {
             return relation(relationName)
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology relationName for value ", "No Ontology relationName for value[" + relationName + "]")));
+                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError.Refusal("No Ontology relationName for value ", "No Ontology relationName for value[" + relationName + "]")));
         }
 
         public Optional<String> rType(String relationName) {
@@ -454,7 +455,7 @@ public class Ontology {
 
         public String rType$(String relationName) {
             return rType(relationName)
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No Ontology relationName for value ", "No Ontology relationName for value[" + relationName + "]")));
+                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError.Refusal("No Ontology relationName for value ", "No Ontology relationName for value[" + relationName + "]")));
         }
 
         public Optional<Property> $property(String pType) {
