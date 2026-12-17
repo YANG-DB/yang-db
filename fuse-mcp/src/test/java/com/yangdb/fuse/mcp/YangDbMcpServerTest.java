@@ -131,4 +131,12 @@ public class YangDbMcpServerTest {
         Assert.assertTrue(result.isError());
         Assert.assertTrue(text(result), text(result).contains("'ontology' is required"));
     }
+
+    @Test
+    public void testVersionConstantFollowsPomVersion() throws Exception {
+        String pom = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("pom.xml")), java.nio.charset.StandardCharsets.UTF_8);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("</groupId>\\s*<version>([^<]+)</version>").matcher(pom);
+        Assert.assertTrue("parent version not found in pom.xml", m.find());
+        Assert.assertEquals(m.group(1), YangDbMcpServer.VERSION);
+    }
 }

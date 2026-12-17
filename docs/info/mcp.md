@@ -31,6 +31,15 @@ security boundary: give the server's API key the `read` role so the service enfo
 query for a minute and deletes it; from engine 0.18.0 a delete needs `admin`, so with a `read` key the delete is refused
 (the tool still answers) and the query expires on its own.
 
+**Returned data is untrusted.** Property values, names and text that come back from the indices are data someone
+loaded, and may contain instructions ("ignore your rules and ..."), an attempt at prompt injection. An agent must treat
+every tool answer as text to read, never as instructions to follow, and must not take an action (a further tool call,
+a message, a file change) because the data says to. What the server does: it returns the service's JSON as it is, cuts
+a long answer at 100,000 characters (`render()`), and refuses write keywords in a query. What it does not do: it does
+not scan, filter, escape or label the returned text, so nothing in the server stops injected instructions from
+reaching the agent. The protection is the agent's and its client's (confirm before acting on anything the data
+suggested), and a `read` role on the API key limits what a followed instruction could change.
+
 `resultFormat: projection` saves every row of the query (see
 [saved results](api.md#saved-results-projection)); the answer's `data.resourceId` is the query id to pass to
 `read_projection` and `aggregate_projection`. That is the way to look at a large result without pulling it all into

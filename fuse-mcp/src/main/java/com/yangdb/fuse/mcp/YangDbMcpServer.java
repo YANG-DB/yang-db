@@ -41,7 +41,7 @@ import java.util.Map;
  * (default 100).
  */
 public final class YangDbMcpServer {
-    public static final String VERSION = "0.17.0";
+    public static final String VERSION = "0.18.0-SNAPSHOT";
 
     private YangDbMcpServer() {
     }
