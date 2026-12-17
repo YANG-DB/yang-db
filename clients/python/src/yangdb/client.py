@@ -95,20 +95,23 @@ class YangDB:
         return True
 
     def version(self, *, timeout: float | httpx.Timeout | None = None) -> str:
-        """The engine's version (``GET /fuse/version``, plain text)."""
+        """The engine's version (``GET /fuse/version``; the engine sends it as a JSON string, e.g. ``"0.18.0"``)."""
         return str(self._send(c.get("/version"), timeout)).strip()
 
     # ---- queries ----
 
     def cypher(self, query: str, *, ontology: str, parameters: dict | None = None, cursor: Cursor | None = None,
                page_size: int = 1000, profile: bool = False, timeout: float | httpx.Timeout | None = None) -> Result:
-        body = self._call(c.cypher_req(query, ontology, parameters, cursor, page_size, profile), timeout)
-        return Result(self, body)
+        """Runs a Cypher query and answers its first page (``Result.first``). ``profile=True`` profiles the later
+        pages ``Result.pages()`` reads (``Page.profile``); the first page has none: the engine's POST run routes do
+        not profile."""
+        body = self._call(c.cypher_req(query, ontology, parameters, cursor, page_size), timeout)
+        return Result(self, body, profile=profile)
 
     def v1(self, query: Any, *, cursor: Cursor | None = None, page_size: int = 1000, profile: bool = False,
            timeout: float | httpx.Timeout | None = None) -> Result:
-        body = self._call(c.v1_req(query, cursor, page_size, profile), timeout)
-        return Result(self, body)
+        body = self._call(c.v1_req(query, cursor, page_size), timeout)
+        return Result(self, body, profile=profile)
 
     def delete_query(self, query_id: str, *, timeout: float | httpx.Timeout | None = None) -> None:
         self._call(c.Req("DELETE", f"/query/{query_id}"), timeout)
@@ -119,11 +122,13 @@ class YangDB:
         return c.as_cursor_ref(self._call(c.cursor_req(query_id, cursor), timeout))
 
     def pages(self, query_id: str, cursor_id: str, *, page_size: int = 1000, delete_page: bool = True,
-              timeout: float | httpx.Timeout | None = None) -> Iterator[Page]:
-        """``nextPageData`` until the cursor runs dry: the engine's end signal is an empty page, which is not
-        yielded; a truncated page is the last. Never retried (``delete_page`` deletes the previous page)."""
+              profile: bool = False, timeout: float | httpx.Timeout | None = None) -> Iterator[Page]:
+        """``nextPageData`` until the cursor runs dry. The end signal (recorded) is a page without rows: no
+        ``assignments`` for a paths cursor, empty ``nodes``/``edges``/``hits`` for subgraph and neighbourhood; it is
+        not yielded, and a truncated page is the last. ``profile=True`` asks each page for its profile
+        (``Page.profile``). Never retried (``delete_page`` deletes the previous page)."""
         while True:
-            body = self._call(c.next_page_req(query_id, cursor_id, page_size, delete_page), timeout)
+            body = self._call(c.next_page_req(query_id, cursor_id, page_size, delete_page, profile), timeout)
             page = Page.from_envelope(body)
             if not page.rows:
                 return

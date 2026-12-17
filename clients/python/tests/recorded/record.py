@@ -28,7 +28,7 @@ KEY_TEXT = re.compile(r"ydb_[A-Za-z0-9]+_[A-Za-z0-9_\-]+")
 SECRET_FIELDS = {"secretHash", "password", "passwordHash", "secret"}
 OWN_N = "MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *"
 RANKED = "MATCH (p:Person)-[o:Own]->(d:Dragon)-[f:Fire]->(t:Dragon) WHERE p.name STARTS WITH 'N' RETURN *"
-KNOW = "Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) return *"
+KNOW = "Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) WHERE p1.name STARTS WITH 'N' return *"
 OWNERS_V1 = {"ont": "Dragons", "name": "owners", "elements": [
     {"eNum": 0, "type": "Start", "next": 1},
     {"eNum": 1, "type": "ETyped", "eTag": "A", "eType": "Person", "next": 2},
@@ -232,17 +232,17 @@ def main_phase(r, opensearch, state_path):
     r.rec("delete_query", "DELETE", "/query/rec-pages")
 
     # a query, then a cursor on it, then its pages: one page holding every row, then the end
-    r.rec("query_create", "POST", "/query", v1_body("rec-cursor"))
+    r.rec("query_create", "POST", "/query/cypher", cypher_body("rec-cursor", OWN_N))
     _, body = r.rec("cursor_create", "POST", "/query/rec-cursor/cursor", {"cursorType": "paths"})
     walk_pages(r, "cursor_page", "rec-cursor", cursor_id(body), 100000, cap=3)
     # the same with a page size that divides the rows exactly: the last full page, then the end
-    r.call("POST", "/query", v1_body("rec-exact"))
+    r.call("POST", "/query/cypher", cypher_body("rec-exact", OWN_N))
     _, body = r.call("POST", "/query/rec-exact/cursor", {"cursorType": "paths"})
     cid = cursor_id(body)
     _, full = r.call("GET", f"/query/rec-exact/cursor/{cid}/nextPageData", {"pageSize": 100000, "deletePage": "false"})
     total = len(rows_of(data(full)))
     r.call("DELETE", "/query/rec-exact")
-    r.call("POST", "/query", v1_body("rec-exact"))
+    r.call("POST", "/query/cypher", cypher_body("rec-exact", OWN_N))
     _, body = r.call("POST", "/query/rec-exact/cursor", {"cursorType": "paths"})
     exact = next((d for d in (5, 4, 3, 2) if total and total % d == 0), 1)
     walk_pages(r, "exact_page", "rec-exact", cursor_id(body), max(1, total // exact), cap=exact + 2)
@@ -271,8 +271,9 @@ def main_phase(r, opensearch, state_path):
     walk_pages(r, "subgraph_cursor_page", "rec-sub", cursor_id(body), 100, cap=3)
 
     # neighbourhood: the hits, too large (422), no tag (400)
-    r.rec("neighbourhood_run", "POST", "/query/cypher",
-          cypher_body("rec-hood", OWN_N, {"cursorType": "neighbourhood", "tag": "d"}, 10))
+    _, body = r.rec("neighbourhood_run", "POST", "/query/cypher",
+                    cypher_body("rec-hood", OWN_N, {"cursorType": "neighbourhood", "tag": "d"}, 10))
+    walk_pages(r, "neighbourhood_next_page", "rec-hood", cursor_id(body), 10, cap=2)
     r.rec("neighbourhood_too_large", "POST", "/query/cypher",
           cypher_body("rec-hood-big", "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *",
                       {"cursorType": "neighbourhood", "tag": "d", "maxIds": 1}, 10))
@@ -296,9 +297,9 @@ def main_phase(r, opensearch, state_path):
     r.rec("projection_run", "POST", "/query/cypher",
           cypher_body("rec-proj", KNOW, {"cursorType": "projection"}, 1000))
     refresh(opensearch, "projection_dragons")
-    _, everything = r.call("GET", "/query/rec-proj/projection", {"pageSize": 100000})
+    _, everything = r.call("GET", "/query/rec-proj/projection", {"pageSize": 1})
     stored = (data(everything) or {}).get("total") or 0
-    size = max(1, -(-stored // 3)) if stored > 2 else 1
+    size = max(1, -(-stored // 3))
     after, n = None, 0
     while n < 8:
         n += 1
@@ -330,7 +331,7 @@ def main_phase(r, opensearch, state_path):
     r.rec("projection_read_unknown_query", "GET", "/query/no-such-query/projection", {"pageSize": 10})
     r.rec("aggregate_unknown_query", "GET", "/query/no-such-query/projection/aggregate")
 
-    # a cursor with pages left, read again after the restart in the auth phase (409 if it comes back restored)
+    # a cursor with pages left, read again after the restart in the auth phase
     _, body = r.call("POST", "/query/cypher", cypher_body("rec-restore", OWN_N, {"cursorType": "paths"}, 1))
     with open(state_path, "w") as f:
         json.dump({"restore": {"query": "rec-restore", "cursor": cursor_id(body)}}, f)
@@ -359,7 +360,7 @@ def auth_phase(r, user, password, state_path):
             restore = json.load(f)["restore"]
         r.rec("next_page_restored_cursor", "GET",
               f"/query/{restore['query']}/cursor/{restore['cursor']}/nextPageData", {"pageSize": 1}, auth=admin,
-              note="a cursor created before the engine restarted")
+              note="a cursor created before the engine restarted (its query is kept, the cursor is not)")
     except (OSError, ValueError, KeyError) as e:
         print(f"  no cursor from the main phase ({e}): 409 not recorded")
 
