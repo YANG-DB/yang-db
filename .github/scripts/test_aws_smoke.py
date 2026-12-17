@@ -528,9 +528,18 @@ class BulkAndMinimalRole(unittest.TestCase):
                 page = [{"x": i} for i in range(after, min(after + 10, rows))]
                 nxt = after + 10 if after + 10 < rows else None
                 return {"data": {"results": {"assignments": page}, "next": nxt}}
-            cursor = "projection" in url
+            if method == "POST":   # a normal run, paged: the first page comes with the answer, 10 rows a page
+                return {"data": {"resourceId": "q1", "cursorResourceInfos": [{"resourceId": "c1", "pageResourceInfos": [
+                    {"data": {"assignments": horses(0)}}]}]}}
+            if "/nextPageData" in url:
+                self_calls[0] += 1
+                return {"data": {"assignments": horses(self_calls[0] * 10)}}
             ents = [{"eType": "Horse", "id": str(i)} for i in range(rows)]
-            return {"data": {"resourceId": "q1", "results": ents}} if cursor else {"data": ents}
+            return {"data": {"resourceId": "q1", "results": ents}}   # the projection run (one page, as before)
+
+        def horses(start):
+            return [{"h": {"eType": "Horse", "id": str(i)}} for i in range(start, min(start + 10, rows))]
+        self_calls = [0]
         sc.engine_http = http
 
     def test_projection_scale_passes_when_saved_rows_equal_the_run_and_reads_back_every_row(self):
@@ -543,6 +552,41 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertTrue(any("read back in pages of 10" in r[0] and "40 rows in 4 pages" in str(r[2]) for r in sc.rows))
         self.assertTrue(any("the write pays off" in str(r[2]) or "not faster" in str(r[2]) for r in sc.rows))
         self.assertTrue(any("aggregate over the saved rows" in r[0] for r in sc.rows))
+
+    def test_normal_run_is_counted_over_several_pages_and_ends_on_a_page_without_rows(self):
+        sc = self.sc()
+        self._projection_fake(sc, 25, rows=25)
+        ents, pages = sc.engine_run_paged("f", "MATCH (h:Horse) RETURN *", page_size=10)
+        self.assertEqual({"Horse": 25}, ents)
+        self.assertEqual(4, pages)   # 10 + 10 + 5 rows, then a page without rows
+
+    def test_normal_run_that_is_truncated_without_rows_is_an_error_not_a_count(self):
+        sc = self.sc()
+        cut = {"budget": "maxNodes", "limit": 3, "hop": "A"}
+        sc.engine_http = lambda *a, **k: {"data": {"resourceId": "q", "cursorResourceInfos": [
+            {"resourceId": "c", "pageResourceInfos": [{"data": {"truncated": cut}}]}]}}
+        with self.assertRaises(sc.EngineError) as e:
+            sc.engine_run_paged("f", "MATCH (h:Horse) RETURN *")
+        self.assertIn("maxNodes", str(e.exception))
+
+    def test_read_back_stops_on_a_last_page_without_assignments(self):
+        sc = self.sc()
+        pages = iter([{"data": {"results": {"assignments": [{}, {}]}, "next": 2}}, {"data": {"results": {}}}])
+        sc.engine_http = lambda *a, **k: next(pages)
+        self.assertEqual((2, 2), sc.read_back_all("f", "q", 2))
+
+    def test_read_back_of_a_page_that_is_no_page_is_a_fail_row_naming_its_keys_not_a_key_error(self):
+        sc = self.sc()
+        self._projection_fake(sc, 40)
+        inner = sc.engine_http
+        sc.engine_http = lambda m, u, b=None, t=0: ({"data": {"truncated": {"budget": "maxNodes"}, "other": 1}}
+                                                    if "/projection?" in u else inner(m, u, b, t))
+        sc.check_projection_scale("f", ProductionChecks.FakeDomain(counts={"projection_dragons": 40}), 20000, [1000], page_size=10)
+        fail = [r for r in sc.rows if r[3] == "FAIL"]
+        self.assertEqual(1, len(fail), sc.rows)
+        self.assertNotIn("KeyError", str(fail[0][2]))
+        self.assertIn("truncated", str(fail[0][2]))
+        self.assertIn("EngineError", str(fail[0][2]))
 
     def test_projection_scale_fails_when_fewer_rows_were_saved_than_the_run_returned(self):
         sc = self.sc()

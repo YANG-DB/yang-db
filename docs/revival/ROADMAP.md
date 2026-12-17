@@ -1738,9 +1738,24 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   the smoke check read only the top level, so a failed page could pass. One helper, `answer_error`, now looks at both places for the
                   fuse_system next-page check and the check after a restart; 5 tests. The same top-level-only reads remain on the projection,
                   delete and bulk-load checks (flagged, not changed: no known failing answer there yet).
-            - [ ] **Run 9 on 3.9** with `minimize_permissions` on: expected to give the first measured projection at 10,000 and 100,000
-                  rows, the thread-pool rejections under the bulk load, the probe-index count, the projection index size, and the
-                  minimal permission list. Also check that Q49/Q50 (bulk profile on the REST bridge) now apply on AWS.
+            - [x] **Run 9 on 3.9** (2026-12-17, owner's word; `minimize_permissions` on, renewal off): 51 checks, 50 passed, 1 failed (the projection
+                  at 100,000 rows, a flaw in the check, see the next item). The MCP routes passed (`get_ontology` with `aiContext`, `run_cypher`,
+                  `explain_cypher`, list, read and aggregate of a projection). Bulk load of 100,000 Horse rows (4.7 MB): all loaded, 0 failed, 55 s,
+                  1,829 rows/s. Projection of about 1,000 rows: saved rows equal the normal run (1,010), read back in 2 pages in 532 ms, the write
+                  1,326 ms against 1,261 ms for the normal run, pays off after 0.1 reuse; of about 10,000 rows: 10,500 rows, 11 pages in 3,957 ms, write
+                  3,448 ms against 5,188 ms, pays off after 0.0 reuse; the aggregate over saved rows took p50 308 ms and 235 ms against 1,261 and
+                  5,188 ms to run the query again. Latency on the tutorial data, p50: count of Dragon 530 ms, one hop MemberOf 479 ms, first page of
+                  10 Persons 395 ms. The 3 knn queries, the budgets and the subgraph passed. After an engine restart: healthy again after 6 s,
+                  `fuse_system` documents unchanged (query 154, cursor 168, page 150), Dragon count 1,000; the cursor made before the restart answers
+                  HTTP 500 (the 409 answer is in PR #415, not merged). Minimal-role scan: without `indices_all` the suite stops at a saved projection
+                  with HTTP 500 (guess: the projection index needs it; not confirmed); every other single-permission removal listed still passed.
+                  The run's teardown started deleting the domain; the owner checks in the console that it finished. AWS cost not measured.
+            - [ ] **Projection check at 100,000 rows** (fails in run 9: the normal run counted 0 rows, 100,500 were stored, and the read-back
+                  stopped on a page without `assignments`): the cause was not confirmed (no raw answer kept). Most likely the one page of 200,000 rows
+                  asked for the normal run. Fix in PR `fix/smoke-projection-100k`: the normal run is read in pages of 10,000 until a page without
+                  rows, a page without rows ends the read-back, and a page that is not a page of rows (error, truncated, no `results`) is a fail row
+                  that names its keys; 4 tests. The scale `large` targets (100,000 and 1,000,000) use the same code. Not run on AWS since; the projection
+                  write still asks for one large page.
             - [ ] **Fold the measured permission list into `fgac-role.json`** once a minimize run has executed (blocked on run 9).
             - [ ] **Request-size limit and in-place upgrade:** the ~10 MB request limit of small instance types against the bulk
                   size, and an in-place upgrade 2.19 to 3.9 with the checks run before and after (about 4 units, own PR).
