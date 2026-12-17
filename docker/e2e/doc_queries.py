@@ -467,8 +467,8 @@ def budget_check(fuse):
 
 def error_status_check(fuse):
     """F12 P4: the caller's mistakes are 4xx, not 500 or 202: a cursor id the query doesn't have is 404 on nextPageData,
-    an entity type the ontology doesn't have and a Cypher syntax error are 400, deleting an unknown query is 404 (it
-    answered 202 with false). Returns the number of failing checks."""
+    and on a new page (Q56, an unknown query too), an entity type the ontology doesn't have and a Cypher syntax error
+    are 400, deleting an unknown query is 404 (it answered 202 with false). Returns the number of failing checks."""
     def send(method, url, body=None):
         """(status, text) whatever the status, the 2xx ones told apart"""
         data = json.dumps(body).encode() if body is not None else None
@@ -491,6 +491,12 @@ def error_status_check(fuse):
         status, text = send("GET", f"{fuse}/query/status-bare/cursor/99/nextPageData?pageSize=10")
         checks.append(("an unknown cursor on nextPageData: 404 naming the cursor", status == 404 and "99" in text,
                        f"HTTP {status}: {text[:200]}"))
+        # Q56: a new page of an unknown cursor or query is 404 too (it answered 500)
+        status, text = send("POST", f"{fuse}/query/status-bare/cursor/99/page", {"pageSize": 10})
+        checks.append(("an unknown cursor on POST .../page: 404 naming the cursor", status == 404 and "99" in text,
+                       f"HTTP {status}: {text[:200]}"))
+        status, text = send("POST", f"{fuse}/query/no-such-query/cursor/1/page", {"pageSize": 10})
+        checks.append(("an unknown query on POST .../page: 404", status == 404, f"HTTP {status}: {text[:200]}"))
         status, text = cypher("wyvern", "MATCH (x:Wyvern) RETURN x")
         checks.append(("an unknown entity type in Cypher: 400 naming it", status == 400 and "Wyvern" in text,
                        f"HTTP {status}: {text[:200]}"))
