@@ -269,6 +269,13 @@ jobs:
           python3 docker/e2e/doc_queries.py --load --reset | tee e2e.log
           echo "### Docker e2e: $(grep -E 'ALL PASS|not passing' e2e.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
 
+      # F12 P4: the engine's real answers to every route family the Python client calls, for the client's unit tests
+      # to replay (clients/python/tests/recorded). Uploaded as the python-client-recordings artifact; a recording
+      # problem never fails the job.
+      - name: Record the engine's answers for the Python client
+        continue-on-error: true
+        run: python3 clients/python/tests/recorded/record.py --url http://localhost:8888
+
       # 7.15 / 7.20: the indices the load created have the quickstart settings (zstd_no_dict, 1 shard, 0 replicas),
       # so the codec exists in the pinned OpenSearch image, and the single-node cluster is green.
       - name: Index settings (codec, shards, replicas, cluster health)
@@ -424,6 +431,24 @@ jobs:
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8888/fuse/health && break; sleep 5; done
           python3 e2e/auth_e2e.py | tee ../auth-e2e.log
           echo "### API authentication (F1a): $(grep -E 'ALL PASS|not passing' ../auth-e2e.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
+
+      # F12 P4: the 401, 403 and restored-cursor answers, with authentication on (the admin password is the job's)
+      - name: Record the engine's answers for the Python client, auth on
+        if: always()
+        continue-on-error: true
+        env:
+          YANGDB_E2E_ADMIN_PASSWORD: e2e-admin-password
+        run: python3 clients/python/tests/recorded/record.py --url http://localhost:8888 --phase auth
+
+      - name: Upload the Python client recordings
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-client-recordings
+          path: clients/python/tests/recorded/data/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: OpenSearch and engine state (Q54, after F1a)
         if: always()
