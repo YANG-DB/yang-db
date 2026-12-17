@@ -10,6 +10,9 @@
 #   smoke.sh engine     start the engine image against the domain with opensearch.auth.type = sigv4
 #   smoke.sh scale-args print the --bulk-rows / --projection-sizes arguments of smoke_checks.py for $SMOKE_SCALE
 #   smoke.sh scale-meta print the --scale / --instance-type / --volume-gb arguments (they name the run in results.json)
+#   smoke.sh task-args  print the --balancer / --tasks arguments of smoke_checks.py for $SMOKE_ENGINE_TASKS (nothing for 1)
+#   smoke.sh task-names print the engine containers' names, one per task
+#   smoke.sh restart-cmd print the command that restarts the engine (every task, then the balancer)
 #
 # Needs: aws CLI, jq, python3 with botocore (sigv4_call.py), docker (engine). Credentials of the deployer role in the
 # environment (the workflow gets them from OIDC). Every command is echoed; no credential is ever an argument.
@@ -22,6 +25,8 @@
 #   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
 #   SMOKE_SCALE            off (default), medium or large: the domain size and the load size (see the constants below)
 #   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
+#   SMOKE_ENGINE_TASKS     1 (default, one engine as always), 2 or 3: that many engine containers on this runner behind
+#                          balancer.sh (nginx least_conn). They share the runner's CPU: balancing, not scale-out
 # the scale constants are read through _scale_var (indirect expansion), which shellcheck cannot follow
 # shellcheck disable=SC2034
 set -euo pipefail
@@ -82,6 +87,20 @@ else
     fi
     PROJECTION_SIZES="$BIGGER_PROJECTION_FIXED,$BULK_ROWS"
 fi
+
+# Engine tasks: task 1 is the container yangdb-smoke on port 8888 (what every run had), task k is yangdb-smoke-task<k> on
+# port 8888+k (8889 is the renewal engine's). With 2 or more they share the network yangdb-smoke-net with the balancer,
+# published on BALANCER_PORT. The checks stay on task 1; the multi-task rows use the balancer and each task directly.
+TASKS="${SMOKE_ENGINE_TASKS:-1}"
+TASK_NETWORK=yangdb-smoke-net
+BALANCER_PORT=8880
+if ! [[ "$TASKS" =~ ^[1-3]$ ]]; then
+    echo "SMOKE_ENGINE_TASKS must be 1, 2 or 3, not '$TASKS'" >&2
+    exit 2
+fi
+task_name() { if [ "$1" = 1 ]; then echo yangdb-smoke; else echo "yangdb-smoke-task$1"; fi; }
+task_port() { echo $((8888 + ($1 > 1 ? $1 : 0))); }
+task_names() { local t; for t in $(seq 1 "$TASKS"); do task_name "$t"; done; }
 
 # Index patterns of the Dragons tutorial data (docker/e2e/load_tutorial.py FILES), the indices the engine loads and reads,
 # and smoke_knn, the generated knn_vector documents of the feature checks (smoke_checks.py --feature-checks).
@@ -239,25 +258,50 @@ fuse.resources.sweepMinutes = 1
 EOF
     echo "extra engine config:"; cat "$conf"
     chmod 644 "$conf"
-    run docker rm -f yangdb-smoke >/dev/null 2>&1 || true
+    local t net=()
+    if [ "$TASKS" -gt 1 ]; then
+        run docker network create "$TASK_NETWORK" >/dev/null 2>&1 || true
+        net=(--network "$TASK_NETWORK")
+    fi
+    for t in $(seq 1 "$TASKS"); do
+        start_engine "$(task_name "$t")" "$(task_port "$t")" "$conf" ${net[@]+"${net[@]}"}
+    done
+    for t in $(seq 1 "$TASKS"); do
+        wait_engine "$(task_name "$t")" "$(task_port "$t")" || return 1
+    done
+    if [ "$TASKS" -gt 1 ]; then
+        # shellcheck disable=SC2046 # one word per container name
+        BALANCER_PORT="$BALANCER_PORT" run bash "$HERE/balancer.sh" up "$TASK_NETWORK" $(task_names)
+    fi
+}
+
+# One engine container (name, host port, extra config file, docker run options): the engine role's credentials from the
+# environment, the extra config appended to the image's.
+start_engine() {
+    local name="$1" port="$2" conf="$3"
+    shift 3
+    run docker rm -f "$name" >/dev/null 2>&1 || true
     # -e NAME without a value passes the runner's variable on without writing it into this command line
     AWS_ACCESS_KEY_ID="$ENGINE_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$ENGINE_AWS_SECRET_ACCESS_KEY" \
     AWS_SESSION_TOKEN="$ENGINE_AWS_SESSION_TOKEN" AWS_REGION="$REGION" \
-        run docker run -d --name yangdb-smoke -p 8888:8888 \
+        run docker run -d --name "$name" -p "$port:8888" "$@" \
             -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION \
             -v "$conf:/tmp/smoke-extra.conf:ro" \
             --entrypoint bash "$ENGINE_IMAGE" \
             -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh'
-    local i
+}
+
+wait_engine() {
+    local name="$1" port="$2" i
     for i in $(seq 1 60); do
-        if curl -sf -o /dev/null http://localhost:8888/fuse/health; then
-            echo "engine is up after about $((i * 5)) seconds"
+        if curl -sf -o /dev/null "http://localhost:$port/fuse/health"; then
+            echo "engine $name is up after about $((i * 5)) seconds"
             return 0
         fi
         sleep 5
     done
-    echo "the engine did not become healthy in 5 minutes; its log:" >&2
-    docker logs yangdb-smoke 2>&1 | tail -60 >&2
+    echo "the engine $name did not become healthy in 5 minutes; its log:" >&2
+    docker logs "$name" 2>&1 | tail -60 >&2
     return 1
 }
 
@@ -338,14 +382,33 @@ cmd_scale_meta() {
     echo "--scale $REPORT_NAME --instance-type $INSTANCE_TYPE --volume-gb $VOLUME_GB"
 }
 
+cmd_task_args() {
+    [ "$TASKS" -gt 1 ] || return 0   # one task prints nothing: the checks run exactly as before
+    local t urls=""
+    for t in $(seq 1 "$TASKS"); do urls="${urls:+$urls,}http://localhost:$(task_port "$t")/fuse"; done
+    echo "--balancer http://localhost:$BALANCER_PORT/fuse --tasks $urls"
+}
+
+cmd_restart_cmd() {
+    if [ "$TASKS" -gt 1 ]; then
+        # nginx resolves the engines' names when it starts: restart it after them
+        echo "docker restart $(task_names | tr '\n' ' ')&& docker restart yangdb-smoke-lb"
+    else
+        echo "docker restart yangdb-smoke"
+    fi
+}
+
 case "${1:-}" in
     scale-args) cmd_scale_args ;;
     scale-meta) cmd_scale_meta ;;
+    task-args) cmd_task_args ;;
+    task-names) task_names ;;
+    restart-cmd) cmd_restart_cmd ;;
     refresh) cmd_refresh ;;
     renew) cmd_renew ;;
     create) cmd_create ;;
     fgac) cmd_fgac ;;
     assume) cmd_assume ;;
     engine) cmd_engine ;;
-    *) sed -n '2,10p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    *) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

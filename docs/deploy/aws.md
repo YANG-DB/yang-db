@@ -479,6 +479,15 @@ medium (one `m6g.large.search` node, 50 GB) and large (the same node, 100 GB), e
 saving results and reading them back, query latency, concurrent queries and an engine restart. Read it as one sample per size, taken
 in one region on one day, on a single node with one engine in front of it.
 
+**Scaling out (more engine tasks).** The smoke test's `engine_tasks` input (2 or 3, built 2026-12-17, not yet run on AWS)
+runs that many engine containers behind nginx `least_conn`, the closest local match to the load balancer's "least
+outstanding requests" algorithm (an approximation), without stickiness. All of them run on **one GitHub runner and share its
+CPU**, so it measures how load is spread and what a cursor does on another task (a saved page is served, a next page is
+refused with 409, F35.3a), not how throughput grows with tasks: the same load on one task and through the balancer is shown
+side by side, with no scaling claim. Each task's share comes from its `GET /fuse/metrics` (`fuse_query_latency_seconds`
+count, `fuse_cursors_open`); the metrics have no in-flight, CPU or heap gauge yet (planned for 0.19.0). Separate Fargate
+tasks are a later run. Until then, keep sticky sessions (Step 6, "More tasks").
+
 What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains, UltraWarm
 or other storage tiers, your own mappings and query mix, and anything bigger than large (a huge size is planned). Until a run is
 recorded the page says so and shows no numbers. Check the domain's real price in the

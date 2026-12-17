@@ -37,6 +37,14 @@ Production questions (every figure is measured in the run, no threshold is assum
   --phase minimize  as the master user: take each permission of the engine role away, one at a time, rerun a small
                suite as the engine role, put the role back. Reports which removals broke the suite
   --results-json PATH   writes the measured numbers (and only those) to a JSON file: see "results.json" below
+  multi-task   with --tasks URL,URL[,URL] (each engine task's own /fuse) and --balancer URL (the balancer in front of them;
+               smoke.sh task-args, workflow input engine_tasks). The other checks stay on --fuse (task 1): without
+               stickiness their cursor follow-ups would meet the 409 at random. Rows: a saved page made on task 1 read on task 2; the next page and a new
+               page of that cursor asked on task 2 (refused with 409, F35.3a); next pages through the balancer, which has
+               no stickiness (info: how many answered, how many 409); the same one-hop load against task 1 alone and
+               through the balancer (queries per second, p50, p95: measured, info); each task's share of the balanced
+               load from its GET /fuse/metrics before and after (fuse_query_latency count, fuse_cursors_open). Every
+               task runs on the same runner, so this measures balancing, not scale-out
   --phase refresh with --renew-cmd: the engine runs on renewable credentials (credential_process, see smoke.sh refresh);
                the first credentials expire during the loop, a renewal is written part-way through, queries must go on
                answering after the first credentials' expiry
@@ -47,7 +55,10 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms}], latency_ms {probe: {p50, p95, max, runs}},
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
   cursors_created}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
-  projection_index_bytes}, checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
+  projection_index_bytes}, multi_task (with --tasks: engine_tasks, balancer, saved_page_other_task, next_page_other_task
+  {next_page, new_page}, next_pages_through_balancer {asked, answered, refused_409, other}, throughput {one_task, balanced:
+  {workers, queries, right, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
+  cursors_open_after}]), checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
   endpoint, domain name, account, role, user, ARN, e-mail, IP or host name: the writer replaces any string that looks like one.
 """
 import argparse, concurrent.futures, datetime, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -123,7 +134,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "bulk_load": {"seconds": None, "rows_per_second": None}, "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
         "concurrency": None, "concurrency_with_bulk_rows": None,
-        "restart_healthy_seconds": None,
+        "restart_healthy_seconds": None, "multi_task": None,
         "probe": {"write_rejected": None, "search_rejected": None, "projection_index_bytes": None},
         "checks": {"passed": 0, "failed": 0, "info": 0, "failed_names": []}})
 
@@ -669,7 +680,16 @@ def old_cursor_requests(fuse, qid, cid):
     return out
 
 
-def check_restart(fuse, domain, restart_cmd, timeout=300, tutorial_query="smoke-persons"):
+def all_healthy(urls, timeout=300):
+    """Seconds until every one of these engines answers /health (one after the other), or None."""
+    t = time.time()
+    for u in urls:
+        if engine_healthy(u, max(1, timeout - (time.time() - t))) is None:
+            return None
+    return round(time.time() - t)
+
+
+def check_restart(fuse, domain, restart_cmd, timeout=300, tutorial_query="smoke-persons", tasks=None):
     # The cursor asked for after the restart is made here, just before it, with a ttl of an hour. The tutorial query of
     # check_fuse_system is _volatile with the default ttl of 5 minutes: on a long run (scale=large, 500k rows) it had
     # expired by the restart, and the engine answered as for a query it does not know (404, and 500 on the page route)
@@ -692,7 +712,9 @@ def check_restart(fuse, domain, restart_cmd, timeout=300, tutorial_query="smoke-
     # one line the workflow reads (`docker logs --since`) to put the engine log after the restart on the run page
     print(f"RESTART_AT={datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}", flush=True)
     subprocess.run(restart_cmd, shell=True, check=True)
-    back = engine_healthy(fuse, timeout)
+    # several tasks (--tasks): the restart command restarts each and then the balancer; wait until each task answers,
+    # so the multi-task setup is whole again for any later step
+    back = all_healthy(tasks, timeout) if tasks else engine_healthy(fuse, timeout)
     results["restart_healthy_seconds"] = back
     add("restart the engine: it is healthy again after", "-", f"{back} s" if back is not None else "not in %d s" % timeout, back is not None)
     if back is None:
@@ -719,6 +741,156 @@ def check_restart(fuse, domain, restart_cmd, timeout=300, tutorial_query="smoke-
     for what, code, said in old_cursor_requests(fuse, tutorial_query, "1"):
         add(f"the tutorial query's cursor after the restart, {what} (info)", "-",
             f"{said} (store: {stored_view(domain, tutorial_query, '1')})", None)
+
+
+MULTI_TASK_WORKERS = 10     # the load of the throughput rows: the same on one task and through the balancer
+MULTI_TASK_QUERIES = 100
+MULTI_TASK_NEXT_PAGES = 6   # next pages asked through the balancer of one cursor made through it
+
+
+def fetch_text(url, timeout=30):
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def parse_metrics(text):
+    """From GET /fuse/metrics (Prometheus text, F15): the queries the engine timed so far (the count of
+    fuse_query_latency_seconds, every language) and its open cursors (fuse_cursors_open). Not there: None."""
+    queries = cursors = None
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name = re.split(r"[{\s]", line, maxsplit=1)[0]
+        try:
+            value = float(line.rsplit(None, 1)[1])
+        except (IndexError, ValueError):
+            continue
+        if name == "fuse_query_latency_seconds_count":
+            queries = (queries or 0) + value
+        elif name == "fuse_cursors_open":
+            cursors = value
+    return {"queries": None if queries is None else int(queries), "cursors_open": None if cursors is None else int(cursors)}
+
+
+def task_metrics(tasks):
+    """parse_metrics of each task, in order; a task whose /metrics fails has None values and the error."""
+    out = []
+    for t in tasks:
+        try:
+            out.append(parse_metrics(fetch_text(t + "/metrics")))
+        except Exception as e:  # noqa: BLE001 - a failed scrape is a measure too
+            out.append({"queries": None, "cursors_open": None, "error": error_text(e)})
+    return out
+
+
+def load_run(fuse, workers=MULTI_TASK_WORKERS, queries=MULTI_TASK_QUERIES):
+    """`queries` one-hop queries from `workers` threads against one URL: how many answered right, queries per second,
+    p50 and p95 of each query's time. A failed or wrong answer counts as not right."""
+    want = edges_with_both_ends(*HOPS[0][5:])
+
+    def one(_):
+        t = time.perf_counter()
+        try:
+            ok = engine_run(fuse, HOPS[0][1])[1] == want
+        except Exception:  # noqa: BLE001 - counted as not right
+            ok = False
+        return (time.perf_counter() - t) * 1000, ok
+    t = time.perf_counter()
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        done = list(pool.map(one, range(queries)))
+    secs = time.perf_counter() - t
+    ms = [d[0] for d in done]
+    return {"workers": workers, "queries": queries, "right": sum(d[1] for d in done),
+            "queries_per_second": round(queries / max(secs, 0.001), 1),
+            "p50_ms": round(percentile(ms, 50)), "p95_ms": round(percentile(ms, 95))}
+
+
+def task_query(fuse, name):
+    """A query (ttl an hour) with a cursor and its first page, made on one engine: (query id, cursor id, page id)."""
+    made = engine_http("POST", f"{fuse}/query", {
+        "id": name, "name": name, "ontology": "Dragons", "ttl": RESTART_QUERY_TTL_MS,
+        "query": {"ont": "Dragons", "name": "all persons", "elements": [
+            {"type": "Start", "eNum": 0, "next": 1}, {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Person"}]},
+        "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": 5}}})
+    data = (made or {}).get("data") or {}
+    cursors = data.get("cursorResourceInfos") or []
+    pages = (cursors[0].get("pageResourceInfos") or []) if cursors else []
+    return (data.get("resourceId") or name, cursors[0].get("resourceId") if cursors else None,
+            pages[0].get("resourceId") if pages else None)
+
+
+def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, queries=MULTI_TASK_QUERIES, next_pages=MULTI_TASK_NEXT_PAGES):
+    """--tasks: several engine tasks behind a balancer, each also reached directly. Every task is on this runner."""
+    n = len(tasks)
+    mt = {"engine_tasks": n, "balancer": "nginx least_conn", "saved_page_other_task": None, "next_page_other_task": None,
+          "next_pages_through_balancer": None, "throughput": {"one_task": None, "balanced": None}, "per_task": []}
+    results["multi_task"] = mt
+    # (1) and (2): what one task made, asked of another
+    qid = cid = pid = None
+    try:
+        qid, cid, pid = task_query(tasks[0], f"smoke-multi-{time.time_ns()}")
+        add("multi-task: a query, a cursor and its first page made on task 1", "-", f"cursor {cid}, page {pid}", bool(cid and pid))
+    except Exception as e:  # noqa: BLE001
+        add("multi-task: a query, a cursor and its first page made on task 1", "-", error_text(e), False)
+    if cid:
+        domain.call("POST", "/fuse_system/_refresh")   # the other task finds the documents by a search
+        if pid:
+            try:
+                page = engine_http("GET", f"{tasks[1]}/query/{qid}/cursor/{cid}/page/{pid}/data")
+                err = answer_error(page)
+                ok = bool(page) and not err
+                mt["saved_page_other_task"] = "answered" if ok else "error"
+                add("multi-task: the saved first page read on task 2", "-",
+                    "answered" if ok else f"error {masked(str(err or page))[:300]}", ok)
+            except urllib.error.HTTPError as e:
+                mt["saved_page_other_task"] = f"HTTP {e.code}"
+                add("multi-task: the saved first page read on task 2", "-", error_text(e), False)
+        held = stored_view(domain, qid, cid)
+        answers = {}
+        for what, code, said in old_cursor_requests(tasks[1], qid, cid):
+            answers[what.replace(" ", "_")] = code if code is not None else (200 if said == "answered" else None)
+            add(f"multi-task: the cursor made on task 1, {what} asked on task 2: refused with 409 (F35.3a)", "HTTP 409",
+                f"{said} (store: {held})", code == 409)
+        mt["next_page_other_task"] = answers
+    # through the balancer, no stickiness: the next pages of one cursor go to whichever task least_conn picks
+    try:
+        bq, bc, _ = task_query(balancer, f"smoke-multi-lb-{time.time_ns()}")
+        tally = {"asked": next_pages, "answered": 0, "refused_409": 0, "other": 0}
+        for _ in range(next_pages if bc else 0):
+            try:
+                page = engine_http("GET", f"{balancer}/query/{bq}/cursor/{bc}/nextPageData?pageSize=5")
+                tally["other" if answer_error(page) else "answered"] += 1
+            except urllib.error.HTTPError as e:
+                tally["refused_409" if e.code == 409 else "other"] += 1
+        mt["next_pages_through_balancer"] = tally if bc else None
+        add(f"multi-task: {next_pages} next pages of one cursor through the balancer (no stickiness)", "-",
+            f"{tally['answered']} answered, {tally['refused_409']} refused with 409, {tally['other']} other" if bc else "no cursor made",
+            None if bc else False)
+    except Exception as e:  # noqa: BLE001
+        add(f"multi-task: {next_pages} next pages of one cursor through the balancer (no stickiness)", "-", error_text(e), False)
+    # (3) the same load on task 1 alone, then through the balancer; (4) each task's share of the balanced load
+    one = load_run(tasks[0], workers, queries)
+    mt["throughput"]["one_task"] = one
+    before = task_metrics(tasks)
+    balanced = load_run(balancer, workers, queries)
+    after = task_metrics(tasks)
+    mt["throughput"]["balanced"] = balanced
+    for label, r in (("task 1 directly", one), (f"the balancer, {n} tasks", balanced)):
+        add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-",
+            f"{r['right']} of {r['queries']} right, {r['queries_per_second']} queries/s, p50 {r['p50_ms']} ms, p95 {r['p95_ms']} ms",
+            None if r["right"] == r["queries"] else False)
+    deltas = [None if b["queries"] is None or a["queries"] is None else a["queries"] - b["queries"] for b, a in zip(before, after)]
+    total = sum(d for d in deltas if d is not None)
+    for i, (b, a, d) in enumerate(zip(before, after, deltas), 1):
+        share = round(d / total, 2) if d is not None and total else None
+        mt["per_task"].append({"task": i, "queries": d, "share": share,
+                               "cursors_open_before": b["cursors_open"], "cursors_open_after": a["cursors_open"]})
+        if d is None:
+            said = a.get("error") or b.get("error") or "fuse_query_latency_seconds_count is not in /fuse/metrics"
+        else:
+            said = (f"{d} queries ({share:.0%} of {total})" if share is not None else f"{d} queries") + \
+                f", open cursors {b['cursors_open']} before, {a['cursors_open']} after"
+        add(f"multi-task: task {i}'s share of the balanced load (its /fuse/metrics)", "-", said, None)
 
 
 DEFAULT_LOAD_ACTIONS = ('["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put",'
@@ -1165,12 +1337,20 @@ def main(argv=None):
     p.add_argument("--scale", help="the scale's name in the benchmark report (small, medium, large), from smoke.sh scale-meta")
     p.add_argument("--instance-type", help="the domain's instance type, from smoke.sh scale-meta")
     p.add_argument("--volume-gb", type=int, help="the domain's volume size in GB, from smoke.sh scale-meta")
+    p.add_argument("--tasks", default="", help="checks phase: comma-separated /fuse URLs of each engine task, 2 or more, the first "
+                   "the same as --fuse (smoke.sh task-args): adds the multi-task rows")
+    p.add_argument("--balancer", help="with --tasks: the /fuse URL of the balancer in front of the tasks")
     p.add_argument("--delete-wait", type=int, default=70, help="seconds to wait before the olderThan=1m delete")
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
         p.error("give exactly one of --endpoint and --local-opensearch")
     if not a.local_opensearch and not a.region:
         p.error("--region or AWS_REGION is needed with --endpoint")
+    tasks = [t.strip().rstrip("/") for t in a.tasks.split(",") if t.strip()]
+    if len(tasks) == 1:
+        p.error("--tasks needs the URLs of two or more engine tasks (one task needs no balancer)")
+    if bool(tasks) != bool(a.balancer):
+        p.error("--tasks and --balancer go together")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
     new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version)
     if a.phase != "checks":
@@ -1204,6 +1384,11 @@ def main(argv=None):
         check_projection_and_delete(a.fuse, domain, a.delete_wait)
     except Exception as e:  # noqa: BLE001
         add("check_projection_and_delete", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+    if tasks:   # on the tutorial data, before the feature checks and the bulk load
+        try:
+            check_multi_task(a.balancer, domain, tasks)
+        except Exception as e:  # noqa: BLE001
+            add("check_multi_task", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.feature_checks:
         for step in FEATURE_CHECKS:   # before the bulk load: the rehearsal's restore reloads the tutorial data afterwards
             try:
@@ -1229,7 +1414,7 @@ def main(argv=None):
                 add("restore_tutorial", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.restart_cmd:
         try:
-            check_restart(a.fuse, domain, a.restart_cmd)
+            check_restart(a.fuse, domain, a.restart_cmd, tasks=tasks or None)
         except Exception as e:  # noqa: BLE001
             add("check_restart", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.local_opensearch:

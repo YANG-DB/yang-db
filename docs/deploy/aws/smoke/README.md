@@ -96,6 +96,45 @@ allowed `es:DeleteDomain`):
 AWS_REGION=us-east-2 docs/deploy/aws/smoke/teardown.sh
 ```
 
+### Several engine tasks on one runner (`engine_tasks` input, built 2026-12-17, not yet run on AWS)
+
+The workflow has an **`engine_tasks`** input: `1` (default: one engine, exactly what every earlier run did), `2` or `3`.
+With 2 or 3, `smoke.sh engine` starts that many engine containers (`yangdb-smoke` on port 8888, `yangdb-smoke-task2` on
+8890, `yangdb-smoke-task3` on 8891; each draws its own engine id when it starts, so each writes its own heartbeat) on one
+Docker network, and [balancer.sh](balancer.sh) starts nginx in front of them on port 8880.
+
+- **The balancer is an approximation.** nginx `least_conn` sends each request to the engine with the fewest open
+  connections from nginx. It is the closest local match to the AWS Application Load Balancer's "least outstanding requests"
+  algorithm, not the same code. **No stickiness** is configured, on purpose: the run shows what a next page asked on another
+  task answers. No retry on another engine and no passive health marking either, so a failure is seen as it happens.
+- **One runner, shared CPU.** Every engine container runs on the same GitHub runner and shares its CPU and memory. This
+  measures balancing and load behaviour, **not scale-out**: the throughput rows are measured side by side and no scaling
+  is claimed from them. Real separate Fargate tasks are a later run that needs its own go-ahead.
+- **The other checks stay on task 1** (`--fuse`, port 8888), so their rows compare with earlier runs: without stickiness,
+  their cursor follow-ups (a next page, the page route, a projection read-back) would meet the 409 at random. The restart
+  check restarts every task and then the balancer (`smoke.sh restart-cmd`), and waits until every task answers.
+
+The added rows (`check_multi_task`, `--tasks` and `--balancer` from `smoke.sh task-args`), on the tutorial data before the
+feature checks:
+
+| Row | What is checked or measured |
+|---|---|
+| saved page on another task | a query with a cursor and its first page made on task 1 (ttl one hour); task 2 reads that page (`GET .../page/{id}/data`, served from `fuse_system`, F35.2). A `FAIL` with the status and the start of the answer if it can't |
+| next page on another task | the next page and a new page of that cursor asked on task 2: refused with **409** (F35.3a, [aws.md](../../aws.md) "the iterator lives only in the task that made it"). The row shows the engine's answer and what `fuse_system` holds; any other answer is a `FAIL` with its status and body |
+| next pages through the balancer | 6 next pages of one cursor made through the balancer, asked through it (`info`): how many answered, how many were refused with 409. What a client without sticky sessions sees |
+| throughput | the same load, 100 one-hop queries from 10 workers, on task 1 directly and then through the balancer: right answers, queries per second, p50 and p95 (`info`; a wrong or failed answer makes the row `FAIL`) |
+| each task's share | each task's `GET /fuse/metrics` before and after the balanced load: the change of `fuse_query_latency_seconds_count` (every language) is that task's queries, and its share of the total; `fuse_cursors_open` before and after (`info`). A scrape that fails is shown with its status |
+
+What `/fuse/metrics` has today (F15): `fuse_query_latency_seconds` (a timer per `language`), `fuse_cursors_open`, and the
+planner cache. It has no in-flight requests, queue depth, CPU or heap: that per-node load report is planned for 0.19.0
+([ROADMAP](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md)), and a load-aware router only if these measurements show that
+least outstanding requests is not enough.
+
+`results.json` gets the numbers under `multi_task` (`null` in a one-task run); the benchmark report shows them in a small
+"Several engine tasks on one runner" table under that scale's table. The CI Docker e2e job rehearses the two-engine flow on
+every pull request (a second engine on the compose network, the balancer, the checks with `--tasks`, the restart of both),
+then removes the second engine and the balancer.
+
 ### The benchmark report: producing and committing a result
 
 Every run writes **`results.json`** (`--results-json`): only measured numbers (scale name, instance type, volume GB, bulk rows,
@@ -229,7 +268,8 @@ For each 403 the run lists (the call, and the action in the error text, e.g. `in
 
 | File | What |
 |---|---|
-| [smoke.sh](smoke.sh) | `create`, `fgac`, `assume`, `engine`, `scale-args`, `scale-meta` (the scale table) |
+| [smoke.sh](smoke.sh) | `create`, `fgac`, `assume`, `engine`, `scale-args`, `scale-meta` (the scale table), `task-args`, `task-names`, `restart-cmd` (the engine tasks) |
+| [balancer.sh](balancer.sh) | nginx `least_conn` in front of several engine containers (`conf`, `up`, `down`); no AWS |
 | [smoke_checks.py](smoke_checks.py) | the engine and `_count` checks, the result table, `results.json` |
 | [sigv4_call.py](sigv4_call.py) | one SigV4-signed call to the domain (needs `botocore==1.44.22`) |
 | [teardown.sh](teardown.sh) | delete and verify |
