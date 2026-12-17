@@ -276,6 +276,18 @@ jobs:
         continue-on-error: true
         run: python3 clients/python/tests/recorded/record.py --url http://localhost:8888
 
+      # F12 P4: the Python client against the same engine and data: ports of budget_check, ranked_subgraph_check and
+      # the projection read-back and aggregate checks; each test also runs the doc_queries.py check it ports. The
+      # client goes in its own virtualenv (the runner's Python refuses a system-wide pip install); the F1a step
+      # below uses it for its API-key checks.
+      - name: Python client e2e
+        env:
+          YANGDB_URL: http://localhost:8888
+        run: |
+          python3 -m venv "$RUNNER_TEMP/client-venv"
+          "$RUNNER_TEMP/client-venv/bin/pip" install -q clients/python pytest
+          "$RUNNER_TEMP/client-venv/bin/pytest" clients/python/tests/e2e -v -p no:cacheprovider
+
       # 7.15 / 7.20: the indices the load created have the quickstart settings (zstd_no_dict, 1 shard, 0 replicas),
       # so the codec exists in the pinned OpenSearch image, and the single-node cluster is green.
       - name: Index settings (codec, shards, replicas, cluster health)
@@ -429,7 +441,7 @@ jobs:
           docker exec -i dragons-graph sh -c 'cat >> /opt/engine/config/application.conf' < e2e/auth_on.conf
           docker restart dragons-graph
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8888/fuse/health && break; sleep 5; done
-          python3 e2e/auth_e2e.py | tee ../auth-e2e.log
+          "$RUNNER_TEMP/client-venv/bin/python" e2e/auth_e2e.py | tee ../auth-e2e.log
           echo "### API authentication (F1a): $(grep -E 'ALL PASS|not passing' ../auth-e2e.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
 
       # F12 P4: the 401, 403 and restored-cursor answers, with authentication on (the admin password is the job's)

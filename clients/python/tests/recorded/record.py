@@ -54,6 +54,13 @@ def scrub(obj):
     return obj
 
 
+def split(method, data, params):
+    """(JSON body, query parameters)"""
+    if method in ("GET", "DELETE") and params is None:
+        return None, data
+    return data, params
+
+
 class Recorder:
     def __init__(self, url, out, auth=None):
         self.fuse = url.rstrip("/") + "/fuse"
@@ -62,8 +69,10 @@ class Recorder:
         self.manifest = []
         os.makedirs(out, exist_ok=True)
 
-    def call(self, method, path, params=None, body=None, auth="default"):
-        """(status, decoded body), not written; never raises on an HTTP status"""
+    def call(self, method, path, data=None, params=None, auth="default"):
+        """(status, decoded body), not written; never raises on an HTTP status. ``data`` is the JSON body of a POST,
+        the query parameters of a GET or DELETE."""
+        body, params = split(method, data, params)
         status, decoded, _ = self.send(method, path, params, body, auth)
         return status, decoded
 
@@ -90,8 +99,9 @@ class Recorder:
             decoded = text
         return status, decoded, ctype
 
-    def rec(self, name, method, path, params=None, body=None, auth="default", note=""):
-        """call and write data/<name>.json; returns (status, body)"""
+    def rec(self, name, method, path, data=None, params=None, auth="default", note=""):
+        """call and write data/<name>.json; returns (status, body); ``data`` as in call()"""
+        body, params = split(method, data, params)
         sent = self.auth if auth == "default" else auth
         kind = sent[0] if sent else None
         try:
