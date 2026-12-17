@@ -88,7 +88,6 @@ public class RouteRolesTest {
         assertAccess(Access.READ, "POST", "/fuse/query");
         assertAccess(Access.READ, "GET", "/fuse/query/cypher/run");
         assertAccess(Access.READ, "POST", "/fuse/query/q1/cursor/c1/page");
-        assertAccess(Access.READ, "DELETE", "/fuse/query/q1");
         assertAccess(Access.READ, "GET", "/fuse/query/q1/projection/aggregate");
         assertAccess(Access.READ, "GET", "/fuse/catalog/ontology/Dragons");
         assertAccess(Access.READ, "GET", "/fuse/dashboard/count");
@@ -116,6 +115,10 @@ public class RouteRolesTest {
         assertAccess(Access.ADMIN, "DELETE", "/fuse/auth/keys/abc");
         assertAccess(Access.ADMIN, "DELETE", "/fuse/projection");
         assertAccess(Access.ADMIN, "DELETE", "/fuse/query/q1/projection");
+        // F12 P4: deletes need the admin role; a read key gets 403 (it got 202 before)
+        assertAccess(Access.ADMIN, "DELETE", "/fuse/query/q1");
+        assertAccess(Access.ADMIN, "DELETE", "/fuse/query/q1/cursor/1");
+        assertAccess(Access.ADMIN, "DELETE", "/fuse/query/q1/cursor/1/page/1");
         assertAccess(Access.ADMIN, "POST", "/fuse/sql/ontology/x");
     }
 

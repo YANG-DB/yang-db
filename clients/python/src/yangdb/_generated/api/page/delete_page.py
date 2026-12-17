@@ -10,6 +10,7 @@ from ... import errors
 
 from ...models.boolean_response import BooleanResponse
 from ...models.delete_page_response_401_type_1 import DeletePageResponse401Type1
+from ...models.delete_page_response_403_type_1 import DeletePageResponse403Type1
 from ...models.delete_page_response_404_type_1 import DeletePageResponse404Type1
 from ...models.delete_page_response_500_type_1 import DeletePageResponse500Type1
 from ...models.error import Error
@@ -39,7 +40,7 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error | None:
     if response.status_code == 202:
         response_202 = BooleanResponse.from_dict(response.json())
 
@@ -70,6 +71,30 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         response_401 = _parse_response_401(response.json())
 
         return response_401
+
+    if response.status_code == 403:
+        def _parse_response_403(data: object) -> DeletePageResponse403Type1 | Error:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_403_type_0 = Error.from_dict(data)
+
+
+
+                return response_403_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_403_type_1 = DeletePageResponse403Type1.from_dict(data)
+
+
+
+            return response_403_type_1
+
+        response_403 = _parse_response_403(response.json())
+
+        return response_403
 
     if response.status_code == 404:
         def _parse_response_404(data: object) -> DeletePageResponse404Type1 | Error:
@@ -125,7 +150,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -141,10 +166,10 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]:
+) -> Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]:
     """ Deletes a page by ID
 
-     Deletes a page by ID.
+     Deletes a page by ID. Needs the `admin` role: a `read` key gets 403 (0.18.0). An unknown id is 404.
 
     Args:
         id (str):
@@ -156,7 +181,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]
+        Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]
      """
 
 
@@ -180,10 +205,10 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error | None:
+) -> BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error | None:
     """ Deletes a page by ID
 
-     Deletes a page by ID.
+     Deletes a page by ID. Needs the `admin` role: a `read` key gets 403 (0.18.0). An unknown id is 404.
 
     Args:
         id (str):
@@ -195,7 +220,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error
+        BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error
      """
 
 
@@ -214,10 +239,10 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]:
+) -> Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]:
     """ Deletes a page by ID
 
-     Deletes a page by ID.
+     Deletes a page by ID. Needs the `admin` role: a `read` key gets 403 (0.18.0). An unknown id is 404.
 
     Args:
         id (str):
@@ -229,7 +254,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]
+        Response[BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error]
      """
 
 
@@ -253,10 +278,10 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error | None:
+) -> BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error | None:
     """ Deletes a page by ID
 
-     Deletes a page by ID.
+     Deletes a page by ID. Needs the `admin` role: a `read` key gets 403 (0.18.0). An unknown id is 404.
 
     Args:
         id (str):
@@ -268,7 +293,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error
+        BooleanResponse | DeletePageResponse401Type1 | Error | DeletePageResponse403Type1 | Error | DeletePageResponse404Type1 | Error | DeletePageResponse500Type1 | Error
      """
 
 

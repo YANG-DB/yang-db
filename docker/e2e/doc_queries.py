@@ -447,6 +447,52 @@ def budget_check(fuse):
     return sum(not ok for _, ok, _ in checks)
 
 
+def error_status_check(fuse):
+    """F12 P4: the caller's mistakes are 4xx, not 500 or 202: a cursor id the query doesn't have is 404 on nextPageData,
+    an entity type the ontology doesn't have and a Cypher syntax error are 400, deleting an unknown query is 404 (it
+    answered 202 with false). Returns the number of failing checks."""
+    def send(method, url, body=None):
+        """(status, text) whatever the status, the 2xx ones told apart"""
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(url, data=data, method=method,
+                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.status, r.read().decode(errors="replace")
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode(errors="replace")
+
+    def cypher(name, query):
+        return send("POST", f"{fuse}/query/cypher", {"id": f"status-{name}", "name": name, "type": "cypher",
+                                                     "ontology": "Dragons", "query": query})
+
+    checks = []
+    try:
+        status, text = cypher("bare", "MATCH (d:Dragon) RETURN d")
+        checks.append(("a query without a cursor is created: 201", status == 201, f"HTTP {status}: {text[:150]}"))
+        status, text = send("GET", f"{fuse}/query/status-bare/cursor/99/nextPageData?pageSize=10")
+        checks.append(("an unknown cursor on nextPageData: 404 naming the cursor", status == 404 and "99" in text,
+                       f"HTTP {status}: {text[:200]}"))
+        status, text = cypher("wyvern", "MATCH (x:Wyvern) RETURN x")
+        checks.append(("an unknown entity type in Cypher: 400 naming it", status == 400 and "Wyvern" in text,
+                       f"HTTP {status}: {text[:200]}"))
+        status, text = cypher("syntax", "MATCH (p:Person RETURN p")
+        checks.append(("a Cypher syntax error: 400 with the parser's message", status == 400 and "Invalid input" in text,
+                       f"HTTP {status}: {text[:200]}"))
+        status, text = send("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(
+            {"cypher": "MATCH (x:Wyvern) RETURN x", "ontology": "Dragons"}))
+        checks.append(("an unknown entity type on /query/cypher/run: 400", status == 400, f"HTTP {status}: {text[:200]}"))
+        status, text = send("DELETE", f"{fuse}/query/no-such-query")
+        checks.append(("deleting an unknown query: 404, not 202", status == 404, f"HTTP {status}: {text[:150]}"))
+        status, text = send("DELETE", f"{fuse}/query/status-bare")
+        checks.append(("deleting a query: 202", status == 202, f"HTTP {status}: {text[:150]}"))
+    except Exception as e:  # noqa: BLE001
+        checks.append(("error statuses", False, f"{type(e).__name__}: {str(e)[:300]}"))
+    for name, ok, got in checks:
+        print(f"  {'PASS' if ok else 'FAIL':5} status  {name}  ({got})")
+    return sum(not ok for _, ok, _ in checks)
+
+
 def neighbourhood_check(fuse, os_url):
     """F29 (neighbourhood-search.md): the neighbourhood cursor runs a pattern, keeps the distinct ids under one tag and
     searches that type's index with them as a filter. On the Dragons data: the dragons owned by the people one person
@@ -2680,6 +2726,7 @@ def main(argv=None):
     failed += projection_check(a.fuse, a.opensearch)
     failed += subgraph_check(a.fuse)
     failed += budget_check(a.fuse)
+    failed += error_status_check(a.fuse)
     failed += ranked_subgraph_check(a.fuse)
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)

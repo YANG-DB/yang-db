@@ -64,7 +64,7 @@ public class CypherTranslator implements AsgTranslator<QueryInfo<String>, AsgQue
     /**
      * Parses with the openCypher 9 front end. That grammar has no node-label union ({@code (n:A|B)}, Cypher 5 / GQL),
      * so such queries are rejected with an explicit unsupported-syntax error naming the supported alternatives
-     * instead of the bare parser message. Every other syntax error is rethrown unchanged.
+     * instead of the bare parser message. Every other syntax error is a refusal with the parser's message.
      */
     static Statement parse(String cypher) {
         try {
@@ -76,7 +76,9 @@ public class CypherTranslator implements AsgTranslator<QueryInfo<String>, AsgQue
                                 "Node label union such as (n:A|B) is not supported. Use WHERE n:A OR n:B, " +
                                         "or (n:A:B), which matches nodes of any of the listed labels. Parser said: " + e.getMessage()));
             }
-            throw e;
+            // F12 P4: any other syntax error is the caller's error too (400, was 500), with the parser's message
+            throw new FuseError.FuseErrorException("Cypher syntax error", e,
+                    new FuseError.Refusal("Cypher syntax error", e.getMessage()));
         }
     }
 

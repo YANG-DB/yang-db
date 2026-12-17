@@ -293,7 +293,8 @@ answers anyone who reaches it until you do). Reference: [API authentication](../
    (60 by default). Rotate by creating a new key, moving the client, then revoking the old one. The
    [Python client](../info/python-client.md) takes the key as `YangDB("https://<load balancer>", api_key="ydb_...")`
    through the load balancer's HTTPS; a `read` key covers every call the client makes (queries, cursors, saved
-   results, catalog and the version check).
+   results, catalog and the version check) except deletes: from 0.18.0, deleting a query, a cursor or a page
+   (`DELETE /fuse/query/*`) needs an `admin` key, as deleting saved results always did; a `read` key gets 403.
 
 `GET /fuse/health` stays open, so the load balancer's health check needs no change. `GET /fuse/version` (the engine's
 project version, a plain string; the Python client reads it to check it matches) needs the `read` role, so it takes a key
@@ -363,7 +364,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 - **MCP server for agents** (0.17, [guide](../info/mcp.md)). `fuse-mcp` runs next to the agent (a laptop, Claude Desktop)
   and calls the engine's REST API only; it never talks to the domain. Point `YANGDB_URL` at the engine's load balancer
   over HTTPS and give it a `read` API key (`YANGDB_API_KEY`; with authentication on it needs that role for
-  `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan). Its
+  `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan; from 0.18.0 the delete needs `admin`, so with a
+  `read` key it is refused and the query expires on its own after a minute). Its
   Cypher guard refuses writes before they are sent, and the key's `read` role refuses them again at the engine.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are

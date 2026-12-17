@@ -2426,7 +2426,7 @@
           "query"
         ],
         "summary": "Deletes a query by ID",
-        "description": "Deletes a query by ID.",
+        "description": "Deletes a query by ID. Needs the `admin` role: a `read` key gets 403 (0.18.0). An unknown id is 404.",
         "parameters": [
           {
             "name": "id",
@@ -2451,6 +2451,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -2837,7 +2840,7 @@
           "cursor"
         ],
         "summary": "Deletes a cursor by ID",
-        "description": "Deletes a cursor by ID.",
+        "description": "Deletes a cursor by ID. Needs the `admin` role: a `read` key gets 403 (0.18.0). An unknown id is 404.",
         "parameters": [
           {
             "name": "id",
@@ -2871,6 +2874,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -3055,7 +3061,7 @@
           "page"
         ],
         "summary": "Deletes a page by ID",
-        "description": "Deletes a page by ID.",
+        "description": "Deletes a page by ID. Needs the `admin` role: a `read` key gets 403 (0.18.0). An unknown id is 404.",
         "parameters": [
           {
             "name": "id",
@@ -3098,6 +3104,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"

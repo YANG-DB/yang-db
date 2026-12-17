@@ -76,7 +76,8 @@ print(len(res.first.rows))
 
 The first page is fetched in the same call (the default cursor is `paths`, page size 1000). `profile=True` asks for the
 profile of the pages `pages()` reads later (`Page.profile`); the first page has none, because the engine's POST run
-routes do not profile. `db.delete_query(query_id)` deletes a stored query.
+routes do not profile. `db.delete_query(query_id)` deletes a stored query; from engine 0.18.0 it needs an `admin` key (a `read` key raises
+`Forbidden`) and an unknown id raises `NotFound`.
 
 ## Cursors and pages
 

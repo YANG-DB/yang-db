@@ -27,7 +27,9 @@ guessing a schema.
 `DETACH`, `SET`, `REMOVE`, `DROP`, `FOREACH` or `LOAD` before anything is sent (words inside string literals, quoted
 names, comments and after a `.` don't count). The tool answers with an error the agent can read. The page size is
 capped, and a long answer is cut at 100,000 characters with a note. The guard is a convenience for agents, not a
-security boundary: give the server's API key the `read` role so the service enforces it too.
+security boundary: give the server's API key the `read` role so the service enforces it too. `explain_cypher` stores the
+query for a minute and deletes it; from engine 0.18.0 a delete needs `admin`, so with a `read` key the delete is refused
+(the tool still answers) and the query expires on its own.
 
 `resultFormat: projection` saves every row of the query (see
 [saved results](api.md#saved-results-projection)); the answer's `data.resourceId` is the query id to pass to
