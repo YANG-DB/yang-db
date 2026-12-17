@@ -76,14 +76,15 @@ class Recorder:
         status, decoded, _ = self.send(method, path, params, body, auth)
         return status, decoded
 
-    def send(self, method, path, params=None, body=None, auth="default", timeout=300):
+    def send(self, method, path, params=None, body=None, auth="default", timeout=300, content_type=None):
         auth = self.auth if auth == "default" else auth
         url = self.fuse + path + ("?" + urllib.parse.urlencode(params) if params else "")
         headers = {"Accept": "application/json"}
         data = None
         if body is not None:
-            data = json.dumps(body).encode()
-            headers["Content-Type"] = "application/json"
+            # a str body is sent as it is, with ``content_type``: to record the answer to a wrong content type
+            data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+            headers["Content-Type"] = content_type or "application/json"
         if auth:
             headers["Authorization"] = auth[1]
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
@@ -99,13 +100,13 @@ class Recorder:
             decoded = text
         return status, decoded, ctype
 
-    def rec(self, name, method, path, data=None, params=None, auth="default", note=""):
+    def rec(self, name, method, path, data=None, params=None, auth="default", note="", content_type=None):
         """call and write data/<name>.json; returns (status, body); ``data`` as in call()"""
         body, params = split(method, data, params)
         sent = self.auth if auth == "default" else auth
         kind = sent[0] if sent else None
         try:
-            status, decoded, ctype = self.send(method, path, params, body, auth)
+            status, decoded, ctype = self.send(method, path, params, body, auth, content_type=content_type)
         except Exception as e:  # noqa: BLE001 - a dropped connection is recorded, not fatal
             status, decoded, ctype = None, f"{type(e).__name__}: {e}", ""
         doc = {"name": name, "note": note,
@@ -210,7 +211,7 @@ def main_phase(r, opensearch, state_path):
     for qid in ("rec-count", "rec-pages", "rec-cursor", "rec-v1", "rec-profile", "rec-profile-param", "rec-ranked",
                 "rec-sub", "rec-hood", "rec-hood-big", "rec-hood-notag", "rec-budget-fail", "rec-budget-cut",
                 "rec-budget-next", "rec-proj", "rec-decay", "rec-unknown-type", "rec-syntax", "rec-restore",
-                "rec-exact", "rec-v1-cursorless"):
+                "rec-exact", "rec-v1-cursorless", "rec-ctype"):
         r.call("DELETE", f"/query/{qid}")
 
     # engine and catalog
@@ -330,6 +331,9 @@ def main_phase(r, opensearch, state_path):
           cypher_body("rec-syntax", "MATCH (p:Person RETURN p", {"cursorType": "paths"}, 10))
     r.rec("projection_read_unknown_query", "GET", "/query/no-such-query/projection", {"pageSize": 10})
     r.rec("aggregate_unknown_query", "GET", "/query/no-such-query/projection/aggregate")
+    r.rec("cypher_wrong_content_type", "POST", "/query/cypher",
+          json.dumps(cypher_body("rec-ctype", OWN_N, {"cursorType": "paths"}, 2)), content_type="text/plain",
+          note="the JSON body sent as text/plain")
 
     # a cursor with pages left, read again after the restart in the auth phase
     _, body = r.call("POST", "/query/cypher", cypher_body("rec-restore", OWN_N, {"cursorType": "paths"}, 1))
@@ -363,6 +367,12 @@ def auth_phase(r, user, password, state_path):
               note="a cursor created before the engine restarted (its query is kept, the cursor is not)")
     except (OSError, ValueError, KeyError) as e:
         print(f"  no cursor from the main phase ({e}): 409 not recorded")
+        return
+    # Q46 and F35.3a: a cursor on a restored query, and a page of a restored cursor, are refused with 409
+    r.rec("cursor_create_restored_query", "POST", f"/query/{restore['query']}/cursor", {"cursorType": "paths"},
+          auth=admin, note="a query read back after the restart (its plan is not)")
+    r.rec("page_create_restored_cursor", "POST", f"/query/{restore['query']}/cursor/{restore['cursor']}/page",
+          {"pageSize": 1}, auth=admin, note="a cursor read back after the restart (its iterator is not)")
 
 
 def main(argv=None):
