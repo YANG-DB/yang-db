@@ -54,15 +54,15 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   bulk_load {seconds, rows_per_second}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
   read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms}], latency_ms {probe: {p50, p95, max, runs}},
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
-  cursors_created}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
+  cursors_created, asked_again}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
   projection_index_bytes}, multi_task (with --tasks: engine_tasks, balancer, saved_page_other_task, next_page_other_task
   {next_page, new_page}, next_pages_through_balancer {asked, answered, refused_409, other}, balancer_spread [requests per
   engine, most first], throughput {one_task, balanced:
-  {workers, queries, right, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
+  {workers, queries, right, not_right, asked_again, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
   cursors_open_after}]), checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
   endpoint, domain name, account, role, user, ARN, e-mail, IP or host name: the writer replaces any string that looks like one.
 """
-import argparse, concurrent.futures, datetime, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures, datetime, http.client, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -538,6 +538,37 @@ def error_text(e, limit=300):
     return f"{type(e).__name__}: {masked(str(e))[:limit]}"
 
 
+NO_ANSWER = (ConnectionResetError, ConnectionRefusedError, BrokenPipeError, http.client.RemoteDisconnected)
+
+
+def no_answer(e):
+    """True when a call got no HTTP answer at all: the connection was refused, or closed before any status line
+    (http.client.RemoteDisconnected), bare or wrapped in a URLError. An HTTP status, an engine error and a timeout are answers."""
+    if isinstance(e, urllib.error.HTTPError):
+        return False
+    return isinstance(e, NO_ANSWER) or (isinstance(e, urllib.error.URLError) and isinstance(e.reason, NO_ANSWER))
+
+
+def once_more(call, asked_again):
+    """call(), and once more when it got no HTTP answer (no_answer): appends what the first try said to asked_again.
+    Q59: under a burst of 10 concurrent new connections, one now and then is closed with no answer and never reaches
+    the engine (its log has no line for it; CI runs 50158248464 and 50164137254). A second failure is raised."""
+    try:
+        return call()
+    except Exception as e:  # noqa: BLE001 - only a connection with no answer is asked again
+        if not no_answer(e):
+            raise
+        asked_again.append(error_text(e))   # list.append is atomic under the GIL
+        return call()
+
+
+def asked_again_text(asked_again):
+    """The words a row adds for the requests asked again (Q59), or nothing."""
+    if not asked_again:
+        return ""
+    return f"; {len(asked_again)} asked again after the connection closed with no answer (Q59): {asked_again[0]}"
+
+
 SCALE_COUNT_RUNS = 2   # the paged count of every Horse at scale: each run reads all the rows (about 35 s at 500,500)
 
 
@@ -576,9 +607,10 @@ def check_concurrency(fuse, domain, workers=10, per_worker=5):
     t = time.perf_counter()
     started = datetime.datetime.now(datetime.timezone.utc)
     failed_at = []  # Q54: when each failure happened (UTC), to read the engine log of that moment
+    asked_again = []   # Q59: requests that got no HTTP answer, asked once more (once_more)
     def one(_):
         try:
-            return engine_run(fuse, HOPS[0][1])[1]
+            return once_more(lambda: engine_run(fuse, HOPS[0][1]), asked_again)[1]
         except Exception as e:  # noqa: BLE001 - an error is an answer too: counted and named
             failed_at.append(datetime.datetime.now(datetime.timezone.utc))
             return f"{type(e).__name__}: {str(e)[:60]}"
@@ -597,19 +629,22 @@ def check_concurrency(fuse, domain, workers=10, per_worker=5):
                         "queries_per_second": round(len(answers) / secs, 1), "cursors_created": None}, ctx=True)
     add(f"{workers} workers, {workers * per_worker} one-hop queries, each answers {want}", f"CSV {want}",
         f"{len(answers) - sum(wrong.values())} of {len(answers)} right, {len(answers) / secs:.1f} queries/s"
-        + (f"; the others answered {wrong}" if wrong else ""), not wrong)
+        + (f"; the others answered {wrong}" if wrong else "") + asked_again_text(asked_again), not wrong)
+    run_again = len(asked_again)
 
     def create(i):
         body = {"id": f"smoke-conc-{i}", "name": f"smoke concurrent {i}", "ontology": "Dragons",
                 "query": {"ont": "Dragons", "name": "all kingdoms", "elements": [
                     {"type": "Start", "eNum": 0, "next": 1}, {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Kingdom"}]},
                 "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": 5}}}
-        res = engine_http("POST", f"{fuse}/query", body)
+        res = once_more(lambda: engine_http("POST", f"{fuse}/query", body), asked_again)
         return bool((res.get("data") or {}).get("cursorResourceInfos"))
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         made = list(pool.map(create, range(workers)))
     results["concurrency" + results_ctx]["cursors_created"] = sum(made)
-    add(f"{workers} queries with a cursor created at once", "-", f"{sum(made)} of {workers} created", all(made))
+    results["concurrency" + results_ctx]["asked_again"] = len(asked_again)
+    add(f"{workers} queries with a cursor created at once", "-",
+        f"{sum(made)} of {workers} created" + asked_again_text(asked_again[run_again:]), all(made))
 
 
 def check_index_settings(fuse, domain):
@@ -747,6 +782,7 @@ def check_restart(fuse, domain, restart_cmd, timeout=300, tutorial_query="smoke-
 MULTI_TASK_WORKERS = 10     # the load of the throughput rows: the same on one task and through the balancer
 MULTI_TASK_QUERIES = 100
 MULTI_TASK_NEXT_PAGES = 6   # next pages asked through the balancer of one cursor made through it
+LOAD_NOT_RIGHT_KEPT = 5     # the wrong answers of a load run kept in results.json (each is said, error_text)
 
 
 def fetch_text(url, timeout=30):
@@ -800,30 +836,47 @@ def engine_run_seen(fuse, cypher):
 
 def load_run(fuse, workers=MULTI_TASK_WORKERS, queries=MULTI_TASK_QUERIES, served=None):
     """`queries` one-hop queries from `workers` threads against one URL: how many answered right, queries per second,
-    p50 and p95 of each query's time. A failed or wrong answer counts as not right. With `served` (a dict), each request
-    goes through engine_run_seen and served[engine address] counts the requests each engine answered."""
+    p50 and p95 of each query's time. A failed or wrong answer counts as not right, and not_right says what each was (in
+    order, the first LOAD_NOT_RIGHT_KEPT): the status and body (error_text), the relationship count, or the exception.
+    A request that got no HTTP answer is asked once more (once_more, Q59) and asked_again says what the first try got.
+    With `served` (a dict), each request goes through engine_run_seen and served[engine address] counts the requests
+    each engine answered."""
     want = edges_with_both_ends(*HOPS[0][5:])
+    asked_again = []
 
     def one(_):
         t = time.perf_counter()
         try:
             if served is None:
-                ok = engine_run(fuse, HOPS[0][1])[1] == want
+                got = once_more(lambda: engine_run(fuse, HOPS[0][1]), asked_again)[1]
             else:
-                got, addr = engine_run_seen(fuse, HOPS[0][1])
+                got, addr = once_more(lambda: engine_run_seen(fuse, HOPS[0][1]), asked_again)
                 served[addr] = served.get(addr, 0) + 1   # dict updates are atomic enough under the GIL for a count
-                ok = got == want
-        except Exception:  # noqa: BLE001 - counted as not right
-            ok = False
-        return (time.perf_counter() - t) * 1000, ok
+            wrong = None if got == want else f"{got} relationships, not {want}"
+        except Exception as e:  # noqa: BLE001 - counted as not right, and said
+            wrong = error_text(e)
+        return (time.perf_counter() - t) * 1000, wrong
     t = time.perf_counter()
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         done = list(pool.map(one, range(queries)))
     secs = time.perf_counter() - t
     ms = [d[0] for d in done]
-    return {"workers": workers, "queries": queries, "right": sum(d[1] for d in done),
+    return {"workers": workers, "queries": queries, "right": sum(d[1] is None for d in done),
+            "not_right": [d[1] for d in done if d[1] is not None][:LOAD_NOT_RIGHT_KEPT],
+            "asked_again": asked_again[:LOAD_NOT_RIGHT_KEPT],
             "queries_per_second": round(queries / max(secs, 0.001), 1),
             "p50_ms": round(percentile(ms, 50)), "p95_ms": round(percentile(ms, 95))}
+
+
+def load_row(r):
+    """The text of a load_run row: right of asked, the rate and the times; what the first two wrong answers were; and the
+    requests asked again (Q59)."""
+    said = f"{r['right']} of {r['queries']} right, {r['queries_per_second']} queries/s, p50 {r['p50_ms']} ms, p95 {r['p95_ms']} ms"
+    wrong = r["queries"] - r["right"]
+    if wrong:
+        shown = r.get("not_right", [])[:2]
+        said += "; not right: " + "; ".join(shown) + (f"; and {wrong - len(shown)} more" if wrong > len(shown) else "")
+    return said + asked_again_text(r.get("asked_again"))
 
 
 def task_query(fuse, name):
@@ -905,8 +958,7 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
     after = task_metrics(tasks)
     mt["throughput"]["balanced"] = balanced
     for label, r in (("task 1 directly", one), (f"the balancer, {n} tasks", balanced)):
-        add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-",
-            f"{r['right']} of {r['queries']} right, {r['queries_per_second']} queries/s, p50 {r['p50_ms']} ms, p95 {r['p95_ms']} ms",
+        add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-", load_row(r),
             None if r["right"] == r["queries"] else False)
     # the spread as the balancer saw it (its X-Upstream-Addr header): requests per engine, most first, no address kept
     spread = sorted((n for a, n in served.items() if a), reverse=True)
