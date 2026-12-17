@@ -359,7 +359,6 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
-<<<<<<< HEAD
 ### Q57 — `GET /query/{id}/cursor/{cursorId}/page` (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents no 404 · **open** (flagged, not fixed)
 - **Found by** the Q56 fix (2026-12-17), which added the 404 to the page-create route and its spec entry and saw that the
   list route already answered 404 for an unknown cursor without the spec saying so.
@@ -367,8 +366,6 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix to decide:** add 404 to that route's responses in the spec (and `OpenApiStatusesTest`), then regenerate the Python
   client; a spec-only change, no engine answer changes.
 
-### Q56 — A new page of an unknown or expired query answers 500; its next page answers 404 · **open** (flagged, not fixed)
-=======
 ### Q58 — `fuse_query_latency_seconds` does not count `GET /fuse/query/cypher/run` · **open** (flagged, not fixed)
 - **Found by** the CI rehearsal of the smoke test's two-engine flow (PR #423, 2026-12-17): after 100 one-hop Cypher runs
   through the balancer, neither engine's `GET /fuse/metrics` had `fuse_query_latency_seconds_count` at all.
@@ -382,7 +379,6 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   the balancer's `X-Upstream-Addr` header instead. Fold into the 0.19.0 engine load report (ROADMAP).
 
 ### Q56 — A new page of an unknown or expired query answered 500; its next page answers 404 · **fixed** (for 0.18.0)
->>>>>>> origin/main
 - **Found by** the AWS smoke run at scale `large` (2026-12-17): after the restart, the cursor of a query made more than 5
   minutes before (a `_volatile` query, default ttl 5 minutes) answered 404 on `nextPageData` and 500 on
   `POST /query/{id}/cursor/{cursorId}/page`. The run kept no answer body; the cause is read from the code.
