@@ -543,8 +543,9 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       and no mention of `knn` or vectors, so an agent that wants a similarity start must bring a vector from elsewhere.
       Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.
 - [x] **The MCP server and budgets** *(moved to 0.18.0, decided 2026-12-14: MCP is a large scope, F28 itself stays in 0.17.0)*: checked: the server has no budget parameter (F26 caps apply as the
-      engine's configured caps only), and the docs have no note on data returned to an agent being untrusted text. Add the
-      note, and decide whether a tool call may lower the caps. Moves to 0.18.0 with the other MCP follow-ups (the 0.18.0 row above).
+      engine's configured caps only), and the docs now carry a note that data returned to an agent is untrusted text (done 2026-12-17; the server
+      does not filter it). Still to decide: whether a tool call may lower the caps. The server's reported version now
+      follows the pom (a test fails on drift). Moves to 0.18.0 with the other MCP follow-ups (the 0.18.0 row above).
 - [ ] **Not in 0.17.0, to say so in the notes** *(small)*: several `MATCH` clauses, `WITH`, `OPTIONAL MATCH` (F39 to F41, Q35:
       a knn query is one `MATCH`); ordering multi-hop results by the knn score (F34.4b) and hybrid text-plus-vector
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
@@ -724,7 +725,11 @@ ideas below should give it up.
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
             page, PROJECT.md limitations; refusals reach `/run` as HTTP 400 (Q39, fixed for 0.16.0); the V1 plan route validated before rewriting (Q40, fixed for 0.16.0).
       - [ ] F2.2 **Variable-length paths** *(0.18.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
-            undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
+            undirected variants, as a bounded breadth-first search with a visited set. Design note
+            [F2_2_VARIABLE_PATHS.md](F2_2_VARIABLE_PATHS.md) (draft 2026-12-17, **decisions pending**): recommended
+            a bounded `repeat()` plan op over the existing hop (gated by a spike), Cypher relationship uniqueness
+            (all paths), upper bound required (`query.variableLength.maxHops` default 5), F26 budgets plus a new
+            `maxPaths`, one anchored end; about 8-9 u, an estimate.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
       Design note: [F3_PROFILE.md](F3_PROFILE.md) (A2 of the [week plan](agents/WEEK_PLAN.md); **agreed**
@@ -1839,6 +1844,12 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   `GET /query/cypher/run`; flagged, not fixed). All
                   containers share the runner's CPU: balancing, not scale-out. The other checks stay on task 1. `results.json` key `multi_task`,
                   a small table in the benchmark report; the CI Docker e2e job rehearses the two-engine flow. No engine code changed.
+            - [x] **The two-engine rehearsal's "99 of 100 right"** (PR `fix/smoke-rehearsal-99-of-100`, 2026-12-17): the load rows
+                  now say what each wrong answer was (status and body, relationship count, or exception; `not_right` in
+                  `results.json`). The one wrong answer was a connection closed with no HTTP answer that never reached the
+                  engine (its log has one request fewer, no error), not wrong rows: KNOWN_ISSUES Q59, cause not found (Docker's
+                  port proxy or the engine's Jooby/Netty server). The concurrency and load checks now ask such a request once
+                  more and say so in the row (`asked_again`); anything with an answer is never asked again. 5 tests.
             - [ ] **Fold the measured permission list into `fgac-role.json`** once a minimize run has executed (blocked on run 9).
             - [ ] **Request-size limit and in-place upgrade:** the ~10 MB request limit of small instance types against the bulk
                   size, and an in-place upgrade 2.19 to 3.9 with the checks run before and after (about 4 units, own PR).
