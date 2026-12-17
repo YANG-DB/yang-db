@@ -724,7 +724,11 @@ ideas below should give it up.
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
             page, PROJECT.md limitations; refusals reach `/run` as HTTP 400 (Q39, fixed for 0.16.0); the V1 plan route validated before rewriting (Q40, fixed for 0.16.0).
       - [ ] F2.2 **Variable-length paths** *(0.18.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
-            undirected variants, as a bounded breadth-first search with a visited set; no design note yet.
+            undirected variants, as a bounded breadth-first search with a visited set. Design note
+            [F2_2_VARIABLE_PATHS.md](F2_2_VARIABLE_PATHS.md) (draft 2026-12-17, **decisions pending**): recommended
+            a bounded `repeat()` plan op over the existing hop (gated by a spike), Cypher relationship uniqueness
+            (all paths), upper bound required (`query.variableLength.maxHops` default 5), F26 budgets plus a new
+            `maxPaths`, one anchored end; about 8-9 u, an estimate.
 - [ ] F3 **Query profiling**: `?profile=true` returns, per step, the searches, hits, time and the planner's estimate
       against the actual count (like Gremlin's `profile()`). Turns the Phase 7 slow-log analysis into a feature. *(small–medium)*
       Design note: [F3_PROFILE.md](F3_PROFILE.md) (A2 of the [week plan](agents/WEEK_PLAN.md); **agreed**
