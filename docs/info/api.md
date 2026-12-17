@@ -10,6 +10,14 @@ Once the engine has started, open the API reference (OpenAPI 3.1, the spec file 
 V1 query bodies are specified by a JSON Schema, served at `GET /fuse/query/v1/schema`; see
 [docs/spec/v1](../spec/v1/README.md).
 
+### Clients
+
+- **Python:** [the Python client](python-client.md) (`pip install` from the repository, not on PyPI yet) wraps these
+  routes in a synchronous and an asynchronous client: Cypher and V1 runs, cursors and pages, budgets, saved results,
+  the catalog, and one exception per error status.
+- **Agents:** the [MCP server](mcp.md) (read-only).
+- Anything else: the routes below, or a generated client from the OpenAPI spec.
+
 
 YangDb has multiple API endpoints that serve different purposes:
 

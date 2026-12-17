@@ -290,7 +290,10 @@ answers anyone who reaches it until you do). Reference: [API authentication](../
 4. Create API keys for programs with the admin user: `POST /fuse/auth/keys {"name": "etl", "role": "read"}` answers
    the key (`ydb_<id>_<secret>`) once. Send it as `Authorization: ApiKey ydb_...`. `GET /fuse/auth/keys` lists them,
    `DELETE /fuse/auth/keys/{id}` revokes one; a revocation reaches every task within `fuse.auth.keys.cacheSeconds`
-   (60 by default). Rotate by creating a new key, moving the client, then revoking the old one.
+   (60 by default). Rotate by creating a new key, moving the client, then revoking the old one. The
+   [Python client](../info/python-client.md) takes the key as `YangDB("https://<load balancer>", api_key="ydb_...")`
+   through the load balancer's HTTPS; a `read` key covers every call the client makes (queries, cursors, saved
+   results, catalog and the version check).
 
 `GET /fuse/health` stays open, so the load balancer's health check needs no change. `GET /fuse/version` (the engine's
 project version, a plain string; the Python client reads it to check it matches) needs the `read` role, so it takes a key

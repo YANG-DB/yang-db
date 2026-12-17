@@ -27,8 +27,8 @@ db = YangDB("https://yangdb.example.com", auth=("operator", "secret"))  # HTTP b
 ```
 
 Pass `api_key` or `auth`, not both (a `ValueError`). With [authentication](auth.md) on, an API key with the `read`
-role is enough for everything here except deleting queries and saved results, which need `admin`. `GET /fuse/health`
-stays open.
+role is enough for every call the client makes (queries, cursors, pages, saved results, catalog, version). A route that
+needs `admin` (loading data, writing the catalog) is not offered by the client. `GET /fuse/health` stays open.
 
 `YangDB` is a context manager and has `close()`; `AsyncYangDB` uses `async with` and `await db.close()`.
 
@@ -236,7 +236,7 @@ decoded body).
 |---|---|---|
 | `BadRequest` | 400: an invalid query, a bad page request, a Cypher the translator refuses | |
 | `Unauthorized` | 401: no key, or a wrong one, with authentication on | |
-| `Forbidden` | 403: the key's role is too low (a `read` key deleting a query) | |
+| `Forbidden` | 403: the key's role is too low for the route | |
 | `NotFound` | 404: an unknown query, cursor or ontology | |
 | `Conflict` | 409: a cursor in a state that refuses the call (for example a cursor on a query restored after a restart) | |
 | `UnsupportedMediaType` | 415: the engine could not read the body; the answer is the web server's own `message`, `status`, `reason` | |

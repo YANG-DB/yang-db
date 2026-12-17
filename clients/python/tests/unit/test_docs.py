@@ -25,6 +25,7 @@ import yangdb.client
 
 ROOT = Path(__file__).resolve().parents[4]
 DOC_FILES = [
+    "clients/python/README.md",
     "docs/info/python-client.md",
     "docs/info/query-vectors.md",
     "docs/tutorial/sample/dragons/traversal-budgets.md",
