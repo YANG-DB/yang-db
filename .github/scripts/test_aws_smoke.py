@@ -13,7 +13,8 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
 SMOKE = os.path.join(ROOT, "docs", "deploy", "aws", "smoke")
 SMOKE_SH = os.path.join(SMOKE, "smoke.sh")
-SCRIPTS = [os.path.join(SMOKE, "smoke.sh"), os.path.join(SMOKE, "teardown.sh")]
+SCRIPTS = [os.path.join(SMOKE, "smoke.sh"), os.path.join(SMOKE, "teardown.sh"), os.path.join(SMOKE, "balancer.sh")]
+BALANCER_SH = os.path.join(SMOKE, "balancer.sh")
 
 
 def workflow_text():
@@ -570,7 +571,10 @@ class ProductionChecks(unittest.TestCase):
 
     def test_workflow_runs_the_production_checks_in_the_right_order(self):
         w = workflow_text()
-        self.assertIn('--restart-cmd "docker restart yangdb-smoke"', w)
+        # the restart command comes from smoke.sh restart-cmd: with one task it is `docker restart yangdb-smoke`, as
+        # always (MultiTask.test_one_task_prints_no_task_arguments_and_the_usual_restart pins it)
+        self.assertIn('RESTART_CMD="$(bash docs/deploy/aws/smoke/smoke.sh restart-cmd)"', w)
+        self.assertIn('--restart-cmd "$RESTART_CMD"', w)
         order = [w.index(x) for x in ("smoke_checks.py --endpoint", "--phase probe", "--phase refresh", "teardown.sh")]
         self.assertEqual(sorted(order), order)
         self.assertIn("credential_renewal:", w)
@@ -1314,12 +1318,12 @@ esac
         self.assertNotIn("SMOKE_SCALE", t)  # it deletes every yangdb-smoke-* domain, whatever its size
         self.assertIn("if: always()", workflow_text().split("\n      - ")[-1])
 
-    def run_main(self, argv):
+    def run_main(self, argv, extra=()):
         sc = HopExpectations().load()
         calls = []
         names = ("check_load", "check_counts", "check_hops", "check_fuse_system", "check_index_settings", "check_latency",
                  "check_concurrency", "check_projection_and_delete", "check_bulk_load", "check_projection_scale",
-                 "check_scale_reads", "check_restart", "restore_tutorial", "write_summary")
+                 "check_scale_reads", "check_restart", "restore_tutorial", "write_summary") + tuple(extra)
         orig = {n: getattr(sc, n) for n in names}
         for n in names:
             setattr(sc, n, (lambda n: lambda *a, **k: calls.append(n))(n))
@@ -1462,6 +1466,296 @@ class SignedCall(unittest.TestCase):
         self.assertEqual("tok", seen["headers"]["X-Amz-Security-Token"])
         self.assertEqual(b'{"cluster_permissions": []}', seen["body"])
         self.assertNotIn("secret-example", str(seen["headers"]))
+
+
+PROM = """# HELP fuse_cursors_open Cursors currently open in the resource store
+# TYPE fuse_cursors_open gauge
+fuse_cursors_open {cursors}.0
+# HELP fuse_query_latency_seconds Query request latency per language
+# TYPE fuse_query_latency_seconds histogram
+fuse_query_latency_seconds_bucket{{language="cypher",le="0.001",}} 0.0
+fuse_query_latency_seconds_count{{language="cypher",}} {cypher}.0
+fuse_query_latency_seconds_sum{{language="cypher",}} 12.5
+fuse_query_latency_seconds_count{{language="v1",}} {v1}.0
+fuse_planner_cache_size 4.0
+"""
+
+
+class MultiTask(unittest.TestCase):
+    """engine_tasks 2 or 3: several engines behind balancer.sh, the multi-task rows (--tasks, --balancer), the shell side,
+    and that one task (the default) is unchanged."""
+    TASKS = ["http://t1/fuse", "http://t2/fuse"]
+    LB = "http://lb/fuse"
+
+    def sc(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)   # other tests replace functions on the shared module
+        self.addCleanup(importlib.reload, sc)   # and the tests after these find it as it was
+        sc.rows.clear(); sc.forbidden.clear()
+        sc.new_results()
+        return sc
+
+    def verdicts(self, sc):
+        return {r[0]: (r[3], r[2]) for r in sc.rows}
+
+    def fake(self, sc, next_on_t2=409, page_on_t2=None, lb_pages=(None, 409, None, 409, None, 409), scrape=None):
+        """task 1 makes the query; task 2 serves the saved page and answers next_on_t2 for the next and new page; the
+        balancer's next pages answer lb_pages in turn (None = a page). The one-hop load answers right. Each task's
+        /metrics counts the queries the fake sent to it through the balancer (alternating)."""
+        want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
+        served = {"http://t1/fuse": 0, "http://t2/fuse": 0}
+        lb = iter(lb_pages)
+        turn = [0]
+
+        def run(fuse, cypher, **k):
+            if fuse == self.LB:
+                served[self.TASKS[turn[0] % 2]] += 1
+                turn[0] += 1
+            return {}, want, {}
+
+        def http(m, u, b=None, t=0):
+            if m == "POST" and u.endswith("/query"):
+                return {"data": {"resourceId": b["id"], "cursorResourceInfos": [{"resourceId": "1", "pageResourceInfos": [{"resourceId": "1"}]}]}}
+            if u.startswith("http://t2/") and u.endswith("/page/1/data"):
+                if page_on_t2:
+                    raise sc.urllib.error.HTTPError(u, page_on_t2, "x", {}, io.BytesIO(b'{"error": "no page"}'))
+                return {"data": {"assignments": [{"entities": []}]}}
+            if u.startswith("http://t2/"):
+                if next_on_t2 == 200:
+                    return {"data": {"assignments": []}}
+                raise sc.urllib.error.HTTPError(u, next_on_t2, "x", {}, io.BytesIO(b'{"errorDescription": "the iterator is on another task"}'))
+            if u.startswith(self.LB) and "nextPageData" in u:
+                code = next(lb)
+                if code:
+                    raise sc.urllib.error.HTTPError(u, code, "x", {}, io.BytesIO(b"{}"))
+                return {"data": {"assignments": []}}
+            raise AssertionError(f"unexpected call {m} {u}")
+
+        def fetch(url, timeout=30):
+            if scrape:
+                return scrape(url)
+            base = url[:-len("/metrics")]
+            return PROM.format(cursors=2, cypher=100 + served[base], v1=5)
+        sc.engine_run, sc.engine_http, sc.fetch_text = run, http, fetch
+        return ProductionChecks.FakeDomain()
+
+    def test_parse_metrics_sums_every_language_and_reads_the_open_cursors(self):
+        sc = self.sc()
+        self.assertEqual({"queries": 47, "cursors_open": 3}, sc.parse_metrics(PROM.format(cursors=3, cypher=40, v1=7)))
+        self.assertEqual({"queries": None, "cursors_open": None}, sc.parse_metrics("# nothing yet\nother_metric 1.0\n"))
+
+    def test_saved_page_and_next_page_across_tasks_balancer_tally_throughput_and_shares(self):
+        sc = self.sc()
+        domain = self.fake(sc)
+        sc.check_multi_task(self.LB, domain, self.TASKS, workers=2, queries=10, next_pages=6)
+        v = self.verdicts(sc)
+        self.assertEqual("pass", v["multi-task: a query, a cursor and its first page made on task 1"][0])
+        self.assertEqual("pass", v["multi-task: the saved first page read on task 2"][0])
+        self.assertEqual("pass", v["multi-task: the cursor made on task 1, next page asked on task 2: refused with 409 (F35.3a)"][0])
+        self.assertEqual("pass", v["multi-task: the cursor made on task 1, new page asked on task 2: refused with 409 (F35.3a)"][0])
+        self.assertEqual(("info", "3 answered, 3 refused with 409, 0 other"),
+                         v["multi-task: 6 next pages of one cursor through the balancer (no stickiness)"])
+        self.assertEqual("info", v["multi-task: 10 one-hop queries from 2 workers, task 1 directly"][0])
+        self.assertEqual("info", v["multi-task: 10 one-hop queries from 2 workers, the balancer, 2 tasks"][0])
+        self.assertIn("10 of 10 right", v["multi-task: 10 one-hop queries from 2 workers, the balancer, 2 tasks"][1])
+        self.assertIn("5 queries (50% of 10), open cursors 2 before, 2 after", v["multi-task: task 1's share of the balanced load (its /fuse/metrics)"][1])
+        self.assertIn(("POST", "/fuse_system/_refresh"), domain.calls)   # before another task searches for the documents
+        m = sc.results["multi_task"]
+        self.assertEqual(2, m["engine_tasks"])
+        self.assertEqual("nginx least_conn", m["balancer"])
+        self.assertEqual("answered", m["saved_page_other_task"])
+        self.assertEqual({"next_page": 409, "new_page": 409}, m["next_page_other_task"])
+        self.assertEqual({"asked": 6, "answered": 3, "refused_409": 3, "other": 0}, m["next_pages_through_balancer"])
+        self.assertEqual({"workers", "queries", "right", "queries_per_second", "p50_ms", "p95_ms"}, set(m["throughput"]["one_task"]))
+        self.assertEqual(10, m["throughput"]["balanced"]["right"])
+        self.assertEqual([{"task": 1, "queries": 5, "share": 0.5, "cursors_open_before": 2, "cursors_open_after": 2},
+                          {"task": 2, "queries": 5, "share": 0.5, "cursors_open_before": 2, "cursors_open_after": 2}], m["per_task"])
+        self.assertFalse([r for r in sc.rows if r[3] == "FAIL"])
+
+    def test_a_next_page_on_another_task_that_is_not_a_409_fails_with_the_status_and_body(self):
+        sc = self.sc()
+        sc.check_multi_task(self.LB, self.fake(sc, next_on_t2=500), self.TASKS, workers=1, queries=2)
+        verdict, said = self.verdicts(sc)["multi-task: the cursor made on task 1, next page asked on task 2: refused with 409 (F35.3a)"]
+        self.assertEqual("FAIL", verdict)
+        self.assertIn("HTTP 500: ", said)
+        self.assertIn("the iterator is on another task", said)
+        self.assertEqual(500, sc.results["multi_task"]["next_page_other_task"]["next_page"])
+
+    def test_a_next_page_on_another_task_that_answers_is_recorded_as_200_and_fails(self):
+        # the docs (aws.md, F35.3a) say 409: a page from the wrong task would be news, so it is a FAIL row, not hidden
+        sc = self.sc()
+        sc.check_multi_task(self.LB, self.fake(sc, next_on_t2=200), self.TASKS, workers=1, queries=2)
+        self.assertEqual("FAIL", self.verdicts(sc)["multi-task: the cursor made on task 1, next page asked on task 2: refused with 409 (F35.3a)"][0])
+        self.assertEqual(200, sc.results["multi_task"]["next_page_other_task"]["next_page"])
+
+    def test_a_saved_page_that_another_task_cannot_read_is_a_fail_row_with_the_status(self):
+        sc = self.sc()
+        sc.check_multi_task(self.LB, self.fake(sc, page_on_t2=404), self.TASKS, workers=1, queries=2)
+        verdict, said = self.verdicts(sc)["multi-task: the saved first page read on task 2"]
+        self.assertEqual("FAIL", verdict)
+        self.assertIn("HTTP 404", said)
+        self.assertEqual("HTTP 404", sc.results["multi_task"]["saved_page_other_task"])
+
+    def test_a_failed_metrics_scrape_is_an_info_row_with_the_error_and_null_numbers(self):
+        sc = self.sc()
+
+        def scrape(url):
+            raise sc.urllib.error.HTTPError(url, 401, "x", {}, io.BytesIO(b"unauthorized"))
+        sc.check_multi_task(self.LB, self.fake(sc, scrape=scrape), self.TASKS, workers=1, queries=2)
+        verdict, said = self.verdicts(sc)["multi-task: task 2's share of the balanced load (its /fuse/metrics)"]
+        self.assertEqual(("info", "HTTP 401: unauthorized"), (verdict, said))
+        self.assertEqual({"task": 2, "queries": None, "share": None, "cursors_open_before": None, "cursors_open_after": None},
+                         sc.results["multi_task"]["per_task"][1])
+
+    def test_wrong_answers_under_load_are_a_fail_row(self):
+        sc = self.sc()
+        self.fake(sc)
+        sc.engine_run = lambda *a, **k: ({}, 0, {})
+        r = sc.load_run("http://t1/fuse", workers=2, queries=4)
+        self.assertEqual(0, r["right"])
+        sc.check_multi_task(self.LB, self.fake(sc), self.TASKS, workers=1, queries=2)
+        sc.rows.clear()
+        sc.engine_run = lambda *a, **k: (_ for _ in ()).throw(sc.EngineError("boom"))
+        sc.check_multi_task(self.LB, ProductionChecks.FakeDomain(), self.TASKS, workers=1, queries=2)
+        self.assertEqual("FAIL", self.verdicts(sc)["multi-task: 2 one-hop queries from 1 workers, task 1 directly"][0])
+
+    def test_restart_with_tasks_waits_until_every_task_answers(self):
+        sc = self.sc()
+        waited = []
+        sc.engine_healthy = lambda fuse, timeout=300: waited.append(fuse) or 1
+        sc.engine_run = lambda *a, **k: ({"Dragon": 3}, 0, {})
+        sc.engine_http = lambda m, u, b=None, t=0: {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.old_cursor_requests = lambda fuse, q, c: []
+        sc.check_restart("http://t1/fuse", ProductionChecks.FakeDomain(), "true", tasks=self.TASKS)
+        self.assertEqual(self.TASKS, waited)
+        self.assertEqual("pass", self.verdicts(sc)["restart the engine: it is healthy again after"][0])
+        waited.clear()
+        sc.check_restart("http://t1/fuse", ProductionChecks.FakeDomain(), "true")
+        self.assertEqual(["http://t1/fuse"], waited)   # one task: as always
+
+    def test_main_runs_the_multi_task_rows_only_with_tasks_and_a_balancer(self):
+        calls = ScaleInput().run_main([], extra=("check_multi_task",))
+        self.assertNotIn("check_multi_task", calls)
+        calls = ScaleInput().run_main(["--tasks", ",".join(self.TASKS), "--balancer", self.LB], extra=("check_multi_task",))
+        self.assertLess(calls.index("check_projection_and_delete"), calls.index("check_multi_task"))
+        sc = HopExpectations().load()
+        for argv in (["--tasks", "http://t1/fuse"], ["--tasks", ",".join(self.TASKS)], ["--balancer", self.LB]):
+            with self.assertRaises(SystemExit) as c, contextlib.redirect_stderr(io.StringIO()):
+                sc.main(["--local-opensearch", "http://127.0.0.1:1"] + argv)
+            self.assertEqual(2, c.exception.code, argv)
+
+    def test_new_results_has_no_multi_task_numbers_until_measured(self):
+        self.assertIsNone(self.sc().results["multi_task"])
+
+    def test_multi_task_numbers_in_results_json_carry_no_identifier(self):
+        sc = self.sc()
+        sc.check_multi_task(self.LB, self.fake(sc, next_on_t2=500), self.TASKS, workers=1, queries=2)
+        sc.results["multi_task"]["saved_page_other_task"] = "search-abc.us-east-2.es.amazonaws.com"
+        sc.tally_checks()
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        r = json.load(open(path))
+        self.assertEqual("[removed]", r["multi_task"]["saved_page_other_task"])
+        self.assertEqual(2, r["multi_task"]["engine_tasks"])
+
+    # the shell side
+
+    def sh(self, sub, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith("SMOKE_")}
+        e.update(AWS_REGION="us-east-2", **env)
+        return subprocess.run(["bash", SMOKE_SH, sub], env=e, capture_output=True, text=True)
+
+    def test_one_task_prints_no_task_arguments_and_the_usual_restart(self):
+        for env in ({}, {"SMOKE_ENGINE_TASKS": "1"}):
+            self.assertEqual("", self.sh("task-args", **env).stdout, env)
+            self.assertEqual("docker restart yangdb-smoke\n", self.sh("restart-cmd", **env).stdout, env)
+            self.assertEqual("yangdb-smoke\n", self.sh("task-names", **env).stdout, env)
+
+    def test_two_and_three_tasks_name_each_task_its_port_and_the_balancer(self):
+        self.assertEqual("--balancer http://localhost:8880/fuse --tasks http://localhost:8888/fuse,http://localhost:8890/fuse\n",
+                         self.sh("task-args", SMOKE_ENGINE_TASKS="2").stdout)
+        self.assertEqual("--balancer http://localhost:8880/fuse --tasks http://localhost:8888/fuse,http://localhost:8890/fuse,"
+                         "http://localhost:8891/fuse\n", self.sh("task-args", SMOKE_ENGINE_TASKS="3").stdout)
+        self.assertEqual("docker restart yangdb-smoke yangdb-smoke-task2 yangdb-smoke-task3 && docker restart yangdb-smoke-lb\n",
+                         self.sh("restart-cmd", SMOKE_ENGINE_TASKS="3").stdout)
+        for bad in ("0", "4", "two", "1 2"):
+            r = self.sh("task-args", SMOKE_ENGINE_TASKS=bad)
+            self.assertEqual(2, r.returncode, bad)
+            self.assertIn("SMOKE_ENGINE_TASKS must be 1, 2 or 3", r.stderr)
+
+    def fake_tools(self):
+        """A fake aws (the endpoint), docker (records its calls) and curl (every engine is healthy) on PATH."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        log = os.path.join(tmp, "docker.log")
+        for name, body in (("aws", 'case "$*" in *DomainStatus.Endpoint*) echo search-x.us-east-2.es.amazonaws.com ;; esac'),
+                           ("docker", f'echo "$*" >> "{log}"; if [ "$1 $2" = "run -d" ]; then for a in "$@"; do case "$a" in *:/etc/nginx/conf.d/default.conf:ro) cp "${{a%%:*}}" "{tmp}/nginx.conf" ;; esac; done; fi'),
+                           ("curl", "exit 0")):
+            with open(os.path.join(tmp, name), "w") as f:
+                f.write("#!/usr/bin/env bash\n" + body + "\n")
+            os.chmod(os.path.join(tmp, name), 0o755)
+        env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], ENGINE_AWS_ACCESS_KEY_ID="AK", ENGINE_AWS_SECRET_ACCESS_KEY="SK",
+                   ENGINE_AWS_SESSION_TOKEN="TK")
+        return tmp, log, env
+
+    def test_engine_with_one_task_starts_exactly_the_usual_container_and_no_balancer(self):
+        tmp, log, env = self.fake_tools()
+        r = self.sh("engine", **env)
+        self.assertEqual(0, r.returncode, r.stderr)
+        runs = [l for l in open(log).read().splitlines() if l.startswith("run ")]
+        self.assertEqual(1, len(runs), runs)
+        self.assertTrue(runs[0].startswith("run -d --name yangdb-smoke -p 8888:8888 -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY "
+                                           "-e AWS_SESSION_TOKEN -e AWS_REGION -v "), runs[0])
+        self.assertNotIn("network", open(log).read())
+        self.assertNotIn("AK", open(log).read())   # the key is passed through the environment, never on the command line
+
+    def test_engine_with_two_tasks_starts_both_on_one_network_and_nginx_least_conn_in_front(self):
+        tmp, log, env = self.fake_tools()
+        r = self.sh("engine", SMOKE_ENGINE_TASKS="2", **env)
+        self.assertEqual(0, r.returncode, r.stderr)
+        calls = open(log).read().splitlines()
+        self.assertIn("network create yangdb-smoke-net", calls)
+        runs = [l for l in calls if l.startswith("run ")]
+        self.assertTrue(runs[0].startswith("run -d --name yangdb-smoke -p 8888:8888 --network yangdb-smoke-net "), runs[0])
+        self.assertTrue(runs[1].startswith("run -d --name yangdb-smoke-task2 -p 8890:8888 --network yangdb-smoke-net "), runs[1])
+        self.assertTrue(runs[2].startswith("run -d --name yangdb-smoke-lb --network yangdb-smoke-net -p 8880:80 "), runs[2])
+        conf = open(os.path.join(tmp, "nginx.conf")).read()
+        self.assertIn("least_conn;", conf)
+        self.assertIn("server yangdb-smoke:8888 max_fails=0;", conf)
+        self.assertIn("server yangdb-smoke-task2:8888 max_fails=0;", conf)
+
+    def test_the_balancer_has_no_stickiness_and_no_retry(self):
+        r = subprocess.run(["bash", BALANCER_SH, "conf", "a", "b", "c"], capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+        for sticky in ("ip_hash", "hash ", "sticky", "cookie"):
+            self.assertNotIn(sticky, r.stdout)
+        self.assertIn("proxy_next_upstream off;", r.stdout)
+        self.assertEqual(3, r.stdout.count("max_fails=0"))
+        r = subprocess.run(["bash", BALANCER_SH, "up", "net", "only-one"], capture_output=True, text=True)
+        self.assertEqual(2, r.returncode)   # one engine needs no balancer
+
+    def test_workflow_input_is_a_choice_defaulting_to_1_and_the_checks_use_it(self):
+        w = workflow_text()
+        self.assertRegex(w, r'(?m)^      engine_tasks:\n(        .*\n)*?        type: choice\n        options:\n          - "1"\n          - "2"\n          - "3"\n        default: "1"')
+        self.assertIn("SMOKE_ENGINE_TASKS: ${{ github.event.inputs.engine_tasks || '1' }}", w)
+        self.assertIn('TASK_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh task-args)"', w)
+        self.assertIn("$SCALE_ARGS $SCALE_META $TASK_ARGS", w)
+        description = w.split("      engine_tasks:\n")[1].split("\n")[0]
+        self.assertIn("this one runner", description)
+        self.assertIn("share the runner's CPU", description)
+        self.assertIn("not scale-out", description)
+        self.assertIn("no stickiness", description)
+
+    def test_ci_rehearses_two_engines_behind_the_balancer_and_removes_them_before_the_auth_restart(self):
+        ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
+        self.assertIn("balancer.sh up opensearch-graphdb-dragons-demo dragons-graph dragons-graph-2", ci)
+        self.assertIn("--balancer http://localhost:8880/fuse --tasks http://localhost:8888/fuse,http://localhost:8890/fuse", ci)
+        start, cleanup = ci.index("two-engine rehearsal"), ci.index("Remove the second engine and the balancer")
+        self.assertLess(ci.index("smoke_checks.py --local-opensearch"), start)
+        self.assertLess(start, cleanup)
+        self.assertLess(cleanup, ci.index("auth_e2e.py"))
+        self.assertIn("if: always()", ci[cleanup:cleanup + 200])
 
 
 if __name__ == "__main__":

@@ -502,8 +502,22 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 | Release | Theme | Items |
 |---|---|---|
 | **0.18.0** | Showcase datasets, and a Python client | F12 (Python client, first: generated from the OpenAPI 3.1 spec plus a small hand-written layer for cursors and paging, used by our own e2e scripts as its first test; added 2026-12-16; about $15-30, Sonnet, an estimate not a measurement), F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools, a note that returned data is untrusted text, streamable HTTP, a tool next to the server that embeds text for a `knn` query, the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test |
-| **0.19.0** | Business entities and semantic layer | F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
+| **0.19.0** | Business entities and semantic layer; engine load and routing | Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), a load-aware router only if least outstanding requests proves not enough, and a smoke run on separate Fargate tasks (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
+
+### 0.19.0 (planned): engine load and routing (added 2026-12-17, owner's decision)
+
+Load-aware routing between engine tasks, in steps; each step only if the one before shows it is needed. Step 1, least
+outstanding requests measured in the smoke test (several engine containers on one runner), is built (see "Several engine
+tasks on one runner" under the AWS smoke test).
+
+- [ ] **Engine load report:** per-node load gauges in `GET /fuse/metrics` and in the node heartbeat `fuse_node_info`: requests
+      in flight, open cursors, queue depth, CPU, heap, query latency p50. Today `/fuse/metrics` has the query timer per
+      language, open cursors and the planner cache, and no in-flight, CPU or heap gauge.
+- [ ] **Load-aware router:** a router that weights engine nodes by that heartbeat, built only if measurements show that the
+      load balancer's least outstanding requests is not enough.
+- [ ] **AWS smoke run on separate Fargate tasks** (several engine tasks behind the real load balancer), a separate go-ahead from
+      the owner; the one-runner run measures balancing, not scale-out.
 
 ### 0.17.0 gaps (reviewed 2026-12-14; 0.17.0 was released 2026-12-15 with the items below still open as noted)
 What the plan above does not cover, from a review of main after #373. Checked against the ROADMAP and the code where stated.
@@ -1812,6 +1826,16 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                     and cursor (storage type, age against ttl, cursor state); the tutorial query's two answers are info rows (expected 404 at
                     scale). The run page also shows the engine log from the restart on (errors and warnings, then the last 80 lines, words that
                     could name the domain or account removed, `log_tail.py`). 12 tests. Needs an AWS run to confirm (the owner decides).
+            - [x] **Several engine tasks on one runner** (built 2026-12-17, PR `feat/smoke-multi-task`, not yet run on AWS; owner's decision:
+                  least outstanding requests, option A, smoke only): workflow input `engine_tasks` (1, 2 or 3, default 1; 1 is the usual run,
+                  unchanged, tests pin its docker command and arguments). With 2 or 3, that many engine containers on one Docker network and
+                  nginx `least_conn` in front (`docs/deploy/aws/smoke/balancer.sh`, the closest local match to the load balancer's least
+                  outstanding requests, an approximation; no stickiness, no retry). New rows: a saved page made on task 1 read on task 2; the
+                  next page and a new page of that cursor asked on task 2 (409 expected, F35.3a; the row shows the real answer); next pages
+                  through the balancer (answered against 409, info); the same 100-query load on task 1 and through the balancer, side by side
+                  (queries/s, p50, p95; measured, no scaling claim); each task's share from its `/fuse/metrics` before and after. All
+                  containers share the runner's CPU: balancing, not scale-out. The other checks stay on task 1. `results.json` key `multi_task`,
+                  a small table in the benchmark report; the CI Docker e2e job rehearses the two-engine flow. No engine code changed.
             - [ ] **Fold the measured permission list into `fgac-role.json`** once a minimize run has executed (blocked on run 9).
             - [ ] **Request-size limit and in-place upgrade:** the ~10 MB request limit of small instance types against the bulk
                   size, and an in-place upgrade 2.19 to 3.9 with the checks run before and after (about 4 units, own PR).

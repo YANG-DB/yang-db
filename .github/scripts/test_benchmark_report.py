@@ -147,6 +147,43 @@ class BenchmarkReport(unittest.TestCase):
         for pat in (r"\b\d{12}\b", r"arn:", r"amazonaws", r"yangdb-smoke-", r"search-"):
             self.assertIsNone(re.search(pat, text), pat)
 
+    MULTI = {"engine_tasks": 2, "balancer": "nginx least_conn", "saved_page_other_task": "answered",
+             "next_page_other_task": {"next_page": 409, "new_page": 409},
+             "next_pages_through_balancer": {"asked": 6, "answered": 3, "refused_409": 3, "other": 0},
+             "throughput": {"one_task": {"workers": 10, "queries": 100, "right": 100, "queries_per_second": 14.2, "p50_ms": 610, "p95_ms": 900},
+                            "balanced": {"workers": 10, "queries": 100, "right": 99, "queries_per_second": 15.1, "p50_ms": 580, "p95_ms": 1200}},
+             "per_task": [{"task": 1, "queries": 51, "share": 0.51, "cursors_open_before": 3, "cursors_open_after": 3},
+                          {"task": 2, "queries": None, "share": None, "cursors_open_before": None, "cursors_open_after": None}]}
+
+    def test_a_run_without_multi_task_numbers_has_no_several_tasks_table(self):
+        page = br.render(br.load(self.data_dir(medium=dict(FAKE, multi_task=None))))
+        self.assertNotIn("Several engine tasks on one runner", page)
+        self.assertEqual(1, page.count("<table>"))
+
+    def test_multi_task_numbers_render_side_by_side_and_say_one_runner_not_scale_out(self):
+        page = br.render(br.load(self.data_dir(medium=dict(FAKE, multi_task=self.MULTI))))
+        self.assertEqual(2, page.count("<table>"))
+        self.assertIn("<h4>Several engine tasks on one runner</h4>", page)
+        self.assertIn("not scale-out", page)
+        self.assertIn("<th>Through the balancer, 2 tasks</th>", page)
+        self.assertIn('Queries per second</th><td>14.2</td><td>15.1</td>', page)
+        self.assertIn('Query time p50</th><td>610 ms</td><td>580 ms</td>', page)
+        self.assertIn('answered right</th><td>100 of 100 (10 workers)</td><td>99 of 100 (10 workers)</td>', page)
+        self.assertIn('Task 1: queries of the balanced load</th><td><span class="notm">not measured</span></td><td>51 (51%)</td>', page)
+        self.assertIn('Task 2: queries of the balanced load</th><td><span class="notm">not measured</span></td><td><span class="notm">not measured</span>', page)
+        self.assertIn("<td>HTTP 409</td>", page)
+        self.assertIn("3 answered, 3 refused with 409, 0 other, of 6", page)
+
+    def test_multi_task_with_nothing_measured_is_all_not_measured(self):
+        page = br.render(br.load(self.data_dir(medium=dict(FAKE, multi_task={"engine_tasks": 3}))))
+        table = page[page.index("Several engine tasks"):]
+        cells = re.findall(r"<td>(.*?)</td>", table)
+        self.assertTrue(cells)
+        self.assertTrue(all("not measured" in c for c in cells), cells)
+
+    def test_the_committed_page_has_no_several_tasks_table_until_a_run_is_recorded(self):
+        self.assertNotIn("Several engine tasks", open(br.OUT).read())
+
 
 if __name__ == "__main__":
     unittest.main()
