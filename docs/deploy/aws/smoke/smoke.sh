@@ -160,8 +160,8 @@ EOF
 
     run aws opensearch create-domain --region "$REGION" --domain-name "$DOMAIN" \
         --engine-version "OpenSearch_${VERSION}" \
-        --cluster-config InstanceType=${INSTANCE_TYPE},InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false \
-        --ebs-options EBSEnabled=true,VolumeType=gp3,VolumeSize=${VOLUME_GB} \
+        --cluster-config InstanceType="${INSTANCE_TYPE}",InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false \
+        --ebs-options EBSEnabled=true,VolumeType=gp3,VolumeSize="${VOLUME_GB}" \
         --node-to-node-encryption-options Enabled=true \
         --encryption-at-rest-options Enabled=true \
         --domain-endpoint-options EnforceHTTPS=true,TLSSecurityPolicy=Policy-Min-TLS-1-2-2019-07 \

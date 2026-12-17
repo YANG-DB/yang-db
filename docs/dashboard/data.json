@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-17T16:42:08Z",
+ "generated_at": "2026-12-17T16:44:06Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -272,7 +272,17 @@
      "title": "A Gremlin-level count of a hop ignores the vertices it starts from"
     }
    ],
-   "failing_prs": [],
+   "failing_prs": [
+    {
+     "number": 417,
+     "title": "AWS benchmark report: medium scale, results.json, docs/benchmarks/aws.html",
+     "branch": "feat/aws-benchmark-report",
+     "url": "https://github.com/YANG-DB/yang-db/pull/417",
+     "failing": [
+      "Build & test"
+     ]
+    }
+   ],
    "agents": []
   }
  },
@@ -4247,7 +4257,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 8646.2,
+    "age_min": 8648.2,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -4267,7 +4277,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 8650.7,
+    "age_min": 8652.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -4287,7 +4297,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 8651.1,
+    "age_min": 8653.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -4307,7 +4317,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 8676.8,
+    "age_min": 8678.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -4327,7 +4337,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 14052.0,
+    "age_min": 14054.0,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -4347,7 +4357,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 14251.4,
+    "age_min": 14253.4,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -4367,7 +4377,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 14252.8,
+    "age_min": 14254.8,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -4387,7 +4397,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 14311.8,
+    "age_min": 14313.8,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -4407,7 +4417,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 14317.1,
+    "age_min": 14319.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -4427,7 +4437,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 14317.6,
+    "age_min": 14319.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -4447,7 +4457,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 14391.0,
+    "age_min": 14393.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -4467,7 +4477,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 14413.6,
+    "age_min": 14415.6,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -4487,7 +4497,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 15237.5,
+    "age_min": 15239.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -4507,7 +4517,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 15248.9,
+    "age_min": 15250.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -4527,7 +4537,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 15544.2,
+    "age_min": 15546.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -4547,7 +4557,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 15559.5,
+    "age_min": 15561.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -4567,35 +4577,35 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 15565.8,
+    "age_min": 15567.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1935af92113b19fb",
+    "kind": "subagent",
+    "task": "AWS benchmark report (3 scales)",
     "model": "claude-sonnet-5-5",
-    "cost": 49.63,
-    "active_min": 1519,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-17T16:42:08Z",
+    "cost": 1.63,
+    "active_min": 30,
+    "first": "2026-12-17T15:59:51Z",
+    "last": "2026-12-17T16:44:04Z",
     "last_write_min": 0.0,
     "branch": "fix/smoke-projection-100k",
     "writing": true
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1935af92113b19fb",
-    "kind": "subagent",
-    "task": "AWS benchmark report (3 scales)",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 1.56,
-    "active_min": 28,
-    "first": "2026-12-17T15:59:51Z",
-    "last": "2026-12-17T16:42:08Z",
-    "last_write_min": 0.0,
+    "cost": 49.63,
+    "active_min": 1521,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-17T16:43:55Z",
+    "last_write_min": 0.2,
     "branch": "fix/smoke-projection-100k",
     "writing": true
    },
@@ -4604,11 +4614,11 @@
     "kind": "subagent",
     "task": "Python client re-record",
     "model": "claude-sonnet-5-5",
-    "cost": 0.1,
-    "active_min": 20,
+    "cost": 0.13,
+    "active_min": 24,
     "first": "2026-12-17T16:05:01Z",
-    "last": "2026-12-17T16:40:00Z",
-    "last_write_min": 2.1,
+    "last": "2026-12-17T16:43:05Z",
+    "last_write_min": 1.0,
     "branch": "fix/smoke-projection-100k",
     "writing": true
    },
@@ -4621,7 +4631,7 @@
     "active_min": 37,
     "first": "2026-12-17T06:19:28Z",
     "last": "2026-12-17T16:08:47Z",
-    "last_write_min": 33.3,
+    "last_write_min": 35.3,
     "branch": "ci/aws-smoke-scale",
     "writing": false
    },
@@ -4634,7 +4644,7 @@
     "active_min": 71,
     "first": "2026-12-17T05:32:41Z",
     "last": "2026-12-17T10:28:55Z",
-    "last_write_min": 373.2,
+    "last_write_min": 375.2,
     "branch": "docs/python-client",
     "writing": false
    },
@@ -4647,7 +4657,7 @@
     "active_min": 32,
     "first": "2026-12-17T05:32:41Z",
     "last": "2026-12-17T07:57:26Z",
-    "last_write_min": 524.7,
+    "last_write_min": 526.7,
     "branch": "docs/python-client",
     "writing": false
    },
@@ -4660,7 +4670,7 @@
     "active_min": 18,
     "first": "2026-12-17T05:32:41Z",
     "last": "2026-12-17T06:54:30Z",
-    "last_write_min": 587.6,
+    "last_write_min": 589.6,
     "branch": "docs/python-client",
     "writing": false
    },
@@ -4673,7 +4683,7 @@
     "active_min": 24,
     "first": "2026-12-17T04:46:05Z",
     "last": "2026-12-17T05:31:43Z",
-    "last_write_min": 670.4,
+    "last_write_min": 672.4,
     "branch": "fix/smoke-next-page-error",
     "writing": false
    },
@@ -4686,7 +4696,7 @@
     "active_min": 47,
     "first": "2026-12-17T02:30:04Z",
     "last": "2026-12-17T05:14:38Z",
-    "last_write_min": 687.5,
+    "last_write_min": 689.5,
     "branch": "fix/smoke-next-page-error",
     "writing": false
    },
@@ -4699,7 +4709,7 @@
     "active_min": 27,
     "first": "2026-12-17T04:01:17Z",
     "last": "2026-12-17T04:28:25Z",
-    "last_write_min": 733.7,
+    "last_write_min": 735.7,
     "branch": "feat/python-client-layer",
     "writing": false
    },
@@ -4712,7 +4722,7 @@
     "active_min": 6,
     "first": "2026-12-17T02:19:25Z",
     "last": "2026-12-17T02:25:12Z",
-    "last_write_min": 856.9,
+    "last_write_min": 858.9,
     "branch": "feat/python-client-skeleton",
     "writing": false
    },
@@ -4725,7 +4735,7 @@
     "active_min": 12,
     "first": "2026-12-17T00:04:51Z",
     "last": "2026-12-17T00:16:57Z",
-    "last_write_min": 985.2,
+    "last_write_min": 987.2,
     "branch": "HEAD",
     "writing": false
    },
@@ -4738,7 +4748,7 @@
     "active_min": 8,
     "first": "2026-12-08T19:01:10Z",
     "last": "2026-12-17T00:12:14Z",
-    "last_write_min": 989.9,
+    "last_write_min": 991.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -4751,7 +4761,7 @@
     "active_min": 2,
     "first": "2026-12-17T00:04:51Z",
     "last": "2026-12-17T00:06:36Z",
-    "last_write_min": 995.5,
+    "last_write_min": 997.5,
     "branch": "HEAD",
     "writing": false
    },
@@ -4764,7 +4774,7 @@
     "active_min": 11,
     "first": "2026-12-16T18:32:06Z",
     "last": "2026-12-16T18:42:50Z",
-    "last_write_min": 1319.3,
+    "last_write_min": 1321.3,
     "branch": "fix/q54-conc-diag-pr",
     "writing": false
    },
@@ -4777,7 +4787,7 @@
     "active_min": 4,
     "first": "2026-12-16T18:32:06Z",
     "last": "2026-12-16T18:36:27Z",
-    "last_write_min": 1325.7,
+    "last_write_min": 1327.7,
     "branch": "fix/q54-conc-diag-pr",
     "writing": false
    }
@@ -4875,7 +4885,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-17T16:42:08Z",
+ "snapshot_at": "2026-12-17T16:44:06Z",
  "merged_prs": [
   1,
   89,
