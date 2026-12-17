@@ -1,0 +1,36 @@
+{
+ "name": "next_page_unknown_query",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/no-such-query/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 10
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 404,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264442568671232",
+  "elapsed": "00000001",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000001",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "Query",
+    "errorDescription": "Query with id[no-such-query] not found in store"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

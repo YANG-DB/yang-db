@@ -1,0 +1,51 @@
+{
+ "name": "neighbourhood_too_large",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-hood-big",
+   "name": "rec-hood-big",
+   "type": "cypher",
+   "query": "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "neighbourhood",
+    "tag": "d",
+    "maxIds": 1,
+    "createPageRequest": {
+     "pageSize": 10,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 422,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264440979030016",
+  "elapsed": "00000033",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000033",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "traversal budget",
+    "errorDescription": "neighbourhood too large: more than maxIds=1 distinct nodes reached under 'd'. Narrow the pattern, raise createCursorRequest.maxIds up to the engine's cap (fuse.neighbourhood.maxIds), or search the first maxIds nodes with createCursorRequest.budget.onBreach=truncate",
+    "limit": 1,
+    "hop": "d"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

@@ -1,0 +1,516 @@
+{
+ "name": "projection_read_3",
+ "note": "17 rows stored, pageSize 6",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection",
+  "params": {
+   "pageSize": 6,
+   "after": 11
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "queryId": "rec-proj",
+   "total": 17,
+   "pageSize": 6,
+   "after": 11,
+   "returned": 5,
+   "results": {
+    "resultType": "assignments",
+    "queryId": "rec-proj",
+    "cursorId": "1",
+    "timestamp": 1797483359129,
+    "assignments": [
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nicholas"
+         },
+         {
+          "pType": "lastName",
+          "value": "Miller"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "3088080109600"
+         },
+         {
+          "pType": "name",
+          "value": "Nicholas Miller"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1992-11-09 16:01:49.600"
+         },
+         {
+          "pType": "height",
+          "value": "180"
+         }
+        ],
+        "id": "37",
+        "label": "Person",
+        "tag": "p1"
+       },
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Llewellyn"
+         },
+         {
+          "pType": "lastName",
+          "value": "Hintz"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "271441905875"
+         },
+         {
+          "pType": "name",
+          "value": "Llewellyn Hintz"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1905-08-08 16:11:05.875"
+         },
+         {
+          "pType": "height",
+          "value": "203"
+         }
+        ],
+        "id": "71",
+        "label": "Person",
+        "tag": "p2"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:37_71",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "37",
+        "eID2": "71",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": -6513860325129826422
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Elyssa"
+         },
+         {
+          "pType": "lastName",
+          "value": "Mitchell"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "2430300621788"
+         },
+         {
+          "pType": "name",
+          "value": "Elyssa Mitchell"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1958-01-05 11:30:21.788"
+         },
+         {
+          "pType": "height",
+          "value": "158"
+         }
+        ],
+        "id": "87",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_87",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "87",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": 1074980618164447836
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nedra"
+         },
+         {
+          "pType": "lastName",
+          "value": "Christiansen"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "1880789221146"
+         },
+         {
+          "pType": "name",
+          "value": "Nedra Christiansen"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1949-08-07 09:27:01.146"
+         },
+         {
+          "pType": "height",
+          "value": "182"
+         }
+        ],
+        "id": "91",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_91",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "91",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": -1474383466134123870
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Fatima"
+         },
+         {
+          "pType": "lastName",
+          "value": "Zemlak"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "959284410883"
+         },
+         {
+          "pType": "name",
+          "value": "Fatima Zemlak"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1937-05-25 20:53:30.883"
+         },
+         {
+          "pType": "height",
+          "value": "182"
+         }
+        ],
+        "id": "95",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_95",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "95",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": -6646151425492073369
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Milton"
+         },
+         {
+          "pType": "lastName",
+          "value": "Moen"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "3302540773331"
+         },
+         {
+          "pType": "name",
+          "value": "Milton Moen"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1994-08-26 20:26:13.331"
+         },
+         {
+          "pType": "height",
+          "value": "167"
+         }
+        ],
+        "id": "97",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_97",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "97",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": 50226729742741211
+     }
+    ]
+   }
+  }
+ }
+}

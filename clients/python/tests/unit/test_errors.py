@@ -23,7 +23,8 @@ def test_status_maps_to_exception(status, cls):
 
 def test_all_errors_are_yangdb_errors():
     for cls in (e.BadRequest, e.BudgetExceeded, e.NeighbourhoodTooLarge, e.Unprocessable, e.Unauthorized, e.Forbidden,
-                e.NotFound, e.Conflict, e.ServerError, e.TransportError, e.VersionMismatchError):
+                e.NotFound, e.Conflict, e.UnsupportedMediaType, e.ServerError, e.TransportError,
+                e.VersionMismatchError):
         assert issubclass(cls, e.YangDBError)
     assert issubclass(e.BudgetExceeded, e.Unprocessable) and issubclass(e.NeighbourhoodTooLarge, e.Unprocessable)
     assert str(e.YangDBError("no status")) == "no status"

@@ -1,0 +1,355 @@
+{
+ "name": "cursor_page_1",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-cursor/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 100000,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264437296431104",
+  "elapsed": "00000015",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000015",
+  "data": {
+   "queryId": "rec-cursor",
+   "cursorId": "1",
+   "timestamp": 1797483358101,
+   "pattern": {
+    "ont": "Dragons",
+    "name": "rec-cursor"
+   },
+   "assignments": [
+    {
+     "entities": [
+      {
+       "eTag": [
+        "d"
+       ],
+       "eType": "Dragon",
+       "properties": [
+        {
+         "pType": "color",
+         "agg": "raw",
+         "value": "WHITE"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "power",
+         "agg": "raw",
+         "value": "58"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1969-05-23 19:07:37.000"
+        }
+       ],
+       "id": "51",
+       "label": "Dragon",
+       "tag": "d"
+      },
+      {
+       "eTag": [
+        "p"
+       ],
+       "eType": "Person",
+       "properties": [
+        {
+         "pType": "firstName",
+         "agg": "raw",
+         "value": "Nedra"
+        },
+        {
+         "pType": "lastName",
+         "agg": "raw",
+         "value": "Christiansen"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "deathDate",
+         "agg": "raw",
+         "value": "1880789221146"
+        },
+        {
+         "pType": "name",
+         "agg": "raw",
+         "value": "Nedra Christiansen"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1949-08-07 09:27:01.146"
+        },
+        {
+         "pType": "height",
+         "agg": "raw",
+         "value": "182"
+        }
+       ],
+       "id": "91",
+       "label": "Person",
+       "tag": "p"
+      }
+     ],
+     "relationships": [
+      {
+       "rID": "Own:dragon_51_91",
+       "agg": false,
+       "rType": "Own",
+       "directional": false,
+       "eID1": "91",
+       "eID2": "51",
+       "rTag": "o",
+       "eTag1": "p",
+       "eTag2": "d",
+       "properties": [
+        {
+         "pType": "endDate",
+         "agg": "raw",
+         "value": "1985-01-31 10:19:06.774"
+        },
+        {
+         "pType": "startDate",
+         "agg": "raw",
+         "value": "1973-08-21 20:15:23.236"
+        }
+       ]
+      }
+     ],
+     "id": 4717645124388746260
+    },
+    {
+     "entities": [
+      {
+       "eTag": [
+        "d"
+       ],
+       "eType": "Dragon",
+       "properties": [
+        {
+         "pType": "color",
+         "agg": "raw",
+         "value": "BLUE"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "MALE"
+        },
+        {
+         "pType": "power",
+         "agg": "raw",
+         "value": "34"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1968-08-09 18:10:25.000"
+        }
+       ],
+       "id": "84",
+       "label": "Dragon",
+       "tag": "d"
+      },
+      {
+       "eTag": [
+        "p"
+       ],
+       "eType": "Person",
+       "properties": [
+        {
+         "pType": "firstName",
+         "agg": "raw",
+         "value": "Nicholas"
+        },
+        {
+         "pType": "lastName",
+         "agg": "raw",
+         "value": "Miller"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "deathDate",
+         "agg": "raw",
+         "value": "3088080109600"
+        },
+        {
+         "pType": "name",
+         "agg": "raw",
+         "value": "Nicholas Miller"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1992-11-09 16:01:49.600"
+        },
+        {
+         "pType": "height",
+         "agg": "raw",
+         "value": "180"
+        }
+       ],
+       "id": "37",
+       "label": "Person",
+       "tag": "p"
+      }
+     ],
+     "relationships": [
+      {
+       "rID": "Own:dragon_84_37",
+       "agg": false,
+       "rType": "Own",
+       "directional": false,
+       "eID1": "37",
+       "eID2": "84",
+       "rTag": "o",
+       "eTag1": "p",
+       "eTag2": "d",
+       "properties": [
+        {
+         "pType": "endDate",
+         "agg": "raw",
+         "value": "1925-08-26 13:05:46.854"
+        },
+        {
+         "pType": "startDate",
+         "agg": "raw",
+         "value": "1924-07-27 06:19:53.993"
+        }
+       ]
+      }
+     ],
+     "id": 6172001526404907349
+    },
+    {
+     "entities": [
+      {
+       "eTag": [
+        "d"
+       ],
+       "eType": "Dragon",
+       "properties": [
+        {
+         "pType": "color",
+         "agg": "raw",
+         "value": "GRAY"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "power",
+         "agg": "raw",
+         "value": "38"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1968-12-19 06:26:11.000"
+        }
+       ],
+       "id": "90",
+       "label": "Dragon",
+       "tag": "d"
+      },
+      {
+       "eTag": [
+        "p"
+       ],
+       "eType": "Person",
+       "properties": [
+        {
+         "pType": "firstName",
+         "agg": "raw",
+         "value": "Nikita"
+        },
+        {
+         "pType": "lastName",
+         "agg": "raw",
+         "value": "VonRueden"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "deathDate",
+         "agg": "raw",
+         "value": "485894527849"
+        },
+        {
+         "pType": "name",
+         "agg": "raw",
+         "value": "Nikita VonRueden"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1911-05-25 19:21:27.849"
+        },
+        {
+         "pType": "height",
+         "agg": "raw",
+         "value": "172"
+        }
+       ],
+       "id": "5",
+       "label": "Person",
+       "tag": "p"
+      }
+     ],
+     "relationships": [
+      {
+       "rID": "Own:dragon_90_5",
+       "agg": false,
+       "rType": "Own",
+       "directional": false,
+       "eID1": "5",
+       "eID2": "90",
+       "rTag": "o",
+       "eTag1": "p",
+       "eTag2": "d",
+       "properties": [
+        {
+         "pType": "endDate",
+         "agg": "raw",
+         "value": "1969-11-12 18:27:48.039"
+        },
+        {
+         "pType": "startDate",
+         "agg": "raw",
+         "value": "1963-10-06 16:18:57.408"
+        }
+       ]
+      }
+     ],
+     "id": 2170207188090486137
+    }
+   ],
+   "resultType": "assignments"
+  }
+ }
+}

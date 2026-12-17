@@ -15,16 +15,20 @@ def _rows_of(data: Any) -> list:
         data = data["results"]
     if data.get("assignments"):
         return list(data["assignments"])
-    if data.get("nodes") or data.get("edges"):  # subgraph and neighbourhood cursors
+    if data.get("nodes") or data.get("edges"):  # subgraph cursor
         return list(data.get("nodes") or []) + list(data.get("edges") or [])
+    if data.get("hits"):  # neighbourhood cursor
+        return list(data["hits"])
     return []
 
 
 @dataclass
 class Page:
-    """One page: ``rows`` (assignments, or nodes then edges), ``truncated`` (a budget cut it short, with
-    ``onBreach: truncate``), the profile when asked for, ``data`` (the page's data as sent) and ``raw`` (the whole
-    envelope)."""
+    """One page: ``rows`` (assignments; nodes then edges; or neighbourhood hits), ``truncated`` (a budget cut it short, with
+    ``onBreach: truncate``; the engine sends ``data["truncated"]`` as an object naming the ``budget``, ``limit`` and
+    ``hop``, and a truncated page can have no rows), the profile when asked for (``nextPageData?profile=true`` sends
+    it beside ``data``), ``data`` (the page's data as sent; a subgraph page's ``data["rows"]`` is a count, not the
+    rows) and ``raw`` (the whole envelope)."""
 
     rows: list
     truncated: bool
@@ -50,19 +54,21 @@ def first_cursor(body: dict) -> dict:
 
 
 def first_page_of(body: dict) -> Page | None:
-    """The first page a run answered (``cursorResourceInfos[0].pageResourceInfos[0].data``), or None."""
+    """The first page a run answered (``cursorResourceInfos[0].pageResourceInfos[0].data``), or None. Its profile is
+    the envelope's ``profile`` if any: the POST run routes send none (recorded)."""
     cursor = first_cursor(body)
     pages = cursor.get("pageResourceInfos") or []
     if not pages or not isinstance(pages[0], dict) or pages[0].get("data") is None:
         return None
-    return Page.from_data(pages[0]["data"], body, body.get("profile") or cursor.get("profileInfo") or None)
+    return Page.from_data(pages[0]["data"], body, body.get("profile"))
 
 
 class _ResultBase:
     """One run: the query, its cursor and the first page."""
 
-    def __init__(self, client: Any, raw: dict) -> None:
+    def __init__(self, client: Any, raw: dict, profile: bool = False) -> None:
         self._client = client
+        self._profile = profile
         self.raw = raw
         data = raw.get("data") if isinstance(raw, dict) else None
         data = data if isinstance(data, dict) else {}
@@ -77,13 +83,16 @@ class _ResultBase:
 
 class Result(_ResultBase):
     def pages(self, page_size: int | None = None) -> Iterator[Page]:
-        """The first page, then ``nextPageData`` until the cursor runs dry (an empty page) or was truncated."""
+        """The first page, then ``nextPageData`` until the cursor runs dry (a page without rows) or was truncated;
+        profiled when the run asked for ``profile``."""
         if self.first is not None:
             yield self.first
             if not self.first.rows:
                 return
         if self._more():
-            kwargs = {"page_size": page_size} if page_size else {}
+            kwargs: dict[str, Any] = {"page_size": page_size} if page_size else {}
+            if self._profile:
+                kwargs["profile"] = True
             yield from self._client.pages(self.query_id, self.cursor_id, **kwargs)
 
     def rows(self) -> Iterator[dict]:
@@ -98,7 +107,9 @@ class AsyncResult(_ResultBase):
             if not self.first.rows:
                 return
         if self._more():
-            kwargs = {"page_size": page_size} if page_size else {}
+            kwargs: dict[str, Any] = {"page_size": page_size} if page_size else {}
+            if self._profile:
+                kwargs["profile"] = True
             async for page in self._client.pages(self.query_id, self.cursor_id, **kwargs):
                 yield page
 

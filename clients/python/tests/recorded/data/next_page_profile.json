@@ -1,0 +1,217 @@
+{
+ "name": "next_page_profile",
+ "note": "?profile=true on nextPageData",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-profile/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 2,
+   "deletePage": "true",
+   "profile": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264438806380544",
+  "elapsed": "00000026",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000026",
+  "data": {
+   "queryId": "rec-profile",
+   "cursorId": "2",
+   "timestamp": 1797483358417,
+   "pattern": {
+    "ont": "Dragons",
+    "name": "rec-profile"
+   },
+   "assignments": [
+    {
+     "entities": [
+      {
+       "eTag": [
+        "d"
+       ],
+       "eType": "Dragon",
+       "properties": [
+        {
+         "pType": "color",
+         "agg": "raw",
+         "value": "GRAY"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "power",
+         "agg": "raw",
+         "value": "38"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1968-12-19 06:26:11.000"
+        }
+       ],
+       "id": "90",
+       "label": "Dragon",
+       "tag": "d"
+      },
+      {
+       "eTag": [
+        "p"
+       ],
+       "eType": "Person",
+       "properties": [
+        {
+         "pType": "firstName",
+         "agg": "raw",
+         "value": "Nikita"
+        },
+        {
+         "pType": "lastName",
+         "agg": "raw",
+         "value": "VonRueden"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "deathDate",
+         "agg": "raw",
+         "value": "485894527849"
+        },
+        {
+         "pType": "name",
+         "agg": "raw",
+         "value": "Nikita VonRueden"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1911-05-25 19:21:27.849"
+        },
+        {
+         "pType": "height",
+         "agg": "raw",
+         "value": "172"
+        }
+       ],
+       "id": "5",
+       "label": "Person",
+       "tag": "p"
+      }
+     ],
+     "relationships": [
+      {
+       "rID": "Own:dragon_90_5",
+       "agg": false,
+       "rType": "Own",
+       "directional": false,
+       "eID1": "5",
+       "eID2": "90",
+       "rTag": "o",
+       "eTag1": "p",
+       "eTag2": "d",
+       "properties": [
+        {
+         "pType": "endDate",
+         "agg": "raw",
+         "value": "1969-11-12 18:27:48.039"
+        },
+        {
+         "pType": "startDate",
+         "agg": "raw",
+         "value": "1963-10-06 16:18:57.408"
+        }
+       ]
+      }
+     ],
+     "id": 2170207188090486137
+    }
+   ],
+   "resultType": "assignments"
+  },
+  "profile": {
+   "version": 1,
+   "call": "page",
+   "queryId": "rec-profile",
+   "cursorId": "1",
+   "pageId": "2",
+   "executeMs": 11.75,
+   "rowsMs": 0.01,
+   "steps": [
+    {
+     "step": 1,
+     "asg": {
+      "eNum": 1,
+      "tag": "p",
+      "kind": "ETyped",
+      "label": "Person"
+     },
+     "planOp": "EntityOp(Asg(ETyped(1)))",
+     "requests": {},
+     "hits": 0,
+     "totalHits": 0,
+     "ms": 0.0,
+     "opensearchMs": 0,
+     "estimate": null,
+     "actual": 0,
+     "ratio": null
+    },
+    {
+     "step": 2,
+     "asg": {
+      "eNum": 2,
+      "tag": "o",
+      "kind": "Rel",
+      "label": "Own"
+     },
+     "planOp": "RelationOp(Asg(Rel(2)))",
+     "requests": {},
+     "hits": 0,
+     "totalHits": 0,
+     "ms": 0.0,
+     "opensearchMs": 0,
+     "estimate": null,
+     "actual": 0,
+     "ratio": null
+    },
+    {
+     "step": 3,
+     "asg": {
+      "eNum": 3,
+      "tag": "d",
+      "kind": "ETyped",
+      "label": "Dragon"
+     },
+     "planOp": "EntityOp(Asg(ETyped(3)))",
+     "requests": {},
+     "hits": 0,
+     "totalHits": 0,
+     "ms": 0.0,
+     "opensearchMs": 0,
+     "estimate": null,
+     "actual": 0,
+     "ratio": null
+    }
+   ],
+   "unattributed": {
+    "requests": {},
+    "ms": 0.0
+   },
+   "totals": {
+    "requests": 0,
+    "hits": 0,
+    "ms": 0.0,
+    "opensearchMs": 0
+   }
+  }
+ }
+}

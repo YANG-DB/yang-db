@@ -1,0 +1,158 @@
+{
+ "name": "budget_truncated_run",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query",
+  "params": {},
+  "body": {
+   "id": "rec-budget-cut",
+   "name": "owners",
+   "query": {
+    "ont": "Dragons",
+    "name": "owners",
+    "elements": [
+     {
+      "eNum": 0,
+      "type": "Start",
+      "next": 1
+     },
+     {
+      "eNum": 1,
+      "type": "ETyped",
+      "eTag": "A",
+      "eType": "Person",
+      "next": 2
+     },
+     {
+      "eNum": 2,
+      "type": "Rel",
+      "rType": "Own",
+      "dir": "R",
+      "next": 3
+     },
+     {
+      "eNum": 3,
+      "type": "ETyped",
+      "eTag": "B",
+      "eType": "Dragon"
+     }
+    ]
+   },
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "paths",
+    "budget": {
+     "maxNodes": 3,
+     "onBreach": "truncate"
+    },
+    "createPageRequest": {
+     "pageSize": 100000,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 201,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264441281019904",
+  "elapsed": "00000017",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000017",
+  "data": {
+   "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut",
+   "resourceId": "rec-budget-cut",
+   "cursorStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/cursor/1/page",
+   "explainPlanUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/plan",
+   "v1QueryUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/v1",
+   "asgUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/asg",
+   "type": "concrete",
+   "error": null,
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": [
+    {
+     "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/cursor/1",
+     "resourceId": "1",
+     "error": null,
+     "cursorRequest": {
+      "maxExecutionTime": 600000,
+      "profile": false,
+      "budget": {
+       "maxNodes": 3,
+       "onBreach": "truncate"
+      },
+      "cursorType": "paths",
+      "ontology": null,
+      "createPageRequest": {
+       "pageSize": 100000,
+       "fetch": true
+      },
+      "include": "all"
+     },
+     "pageStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/cursor/1/page",
+     "pageResourceInfos": [
+      {
+       "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/cursor/1/page/1",
+       "resourceId": "1",
+       "executionTime": 0,
+       "dataUrl": "http://172.18.0.3:8888/fuse/query/rec-budget-cut/cursor/1/page/1/data",
+       "requestedPageSize": 100000,
+       "actualPageSize": 0,
+       "data": {
+        "queryId": "rec-budget-cut",
+        "cursorId": "1",
+        "timestamp": 1797483359067,
+        "truncated": {
+         "budget": "maxNodes",
+         "limit": 3,
+         "hop": "A"
+        },
+        "pattern": {
+         "ont": "Dragons",
+         "name": "owners",
+         "elements": [
+          {
+           "type": "Start",
+           "eNum": 0,
+           "next": 1
+          },
+          {
+           "type": "ETyped",
+           "eNum": 1,
+           "eTag": "A",
+           "next": 2,
+           "eType": "Person",
+           "typed": "Person"
+          },
+          {
+           "type": "Rel",
+           "eNum": 2,
+           "rType": "Own",
+           "dir": "R",
+           "wrapper": "Rel[2]",
+           "next": 3,
+           "eTag": "Rel[2]",
+           "typed": "Own"
+          },
+          {
+           "type": "ETyped",
+           "eNum": 3,
+           "eTag": "B",
+           "next": -1,
+           "eType": "Dragon",
+           "typed": "Dragon"
+          }
+         ]
+        },
+        "resultType": "assignments"
+       },
+       "available": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

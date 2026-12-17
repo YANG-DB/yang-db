@@ -126,14 +126,13 @@ def new_query_id() -> str:
     return "yangdb-" + uuid.uuid4().hex[:12]
 
 
-def run_body(query: Any, ontology: str | None, cursor: Cursor | None, page_size: int, profile: bool,
+def run_body(query: Any, ontology: str | None, cursor: Cursor | None, page_size: int,
              parameters: dict | None = None) -> dict[str, Any]:
     """The body of POST /query (V1) and POST /query/cypher: the query with a ``createCursorRequest`` that asks for
-    the first page in the same call."""
+    the first page in the same call. No profile: these routes never send one (recorded: neither
+    ``createCursorRequest.profile`` nor ``?profile=true`` adds it), only ``nextPageData?profile=true`` does."""
     cursor_body = (cursor or Cursor.paths()).to_dict()
     cursor_body["createPageRequest"] = {"pageSize": page_size, "fetch": True}
-    if profile:
-        cursor_body["profile"] = True
     body: dict[str, Any] = {"id": new_query_id(), "query": query, "createCursorRequest": cursor_body}
     if ontology is not None:
         body["ontology"] = ontology
@@ -142,17 +141,16 @@ def run_body(query: Any, ontology: str | None, cursor: Cursor | None, page_size:
     return body
 
 
-def cypher_req(query: str, ontology: str, parameters: dict | None, cursor: Cursor | None, page_size: int,
-               profile: bool) -> Req:
-    body = run_body(query, ontology, cursor, page_size, profile, parameters)
+def cypher_req(query: str, ontology: str, parameters: dict | None, cursor: Cursor | None, page_size: int) -> Req:
+    body = run_body(query, ontology, cursor, page_size, parameters)
     body["name"] = body["id"]
     body["type"] = "cypher"
     return Req("POST", "/query/cypher", json=body)
 
 
-def v1_req(query: Any, cursor: Cursor | None, page_size: int, profile: bool) -> Req:
+def v1_req(query: Any, cursor: Cursor | None, page_size: int) -> Req:
     q = query.to_dict() if hasattr(query, "to_dict") else dict(query)
-    body = run_body(q, q.get("ont"), cursor, page_size, profile)
+    body = run_body(q, q.get("ont"), cursor, page_size)
     body["name"] = q.get("name") or body["id"]
     return Req("POST", "/query", json=body)
 
@@ -161,9 +159,11 @@ def cursor_req(query_id: str, cursor: Cursor) -> Req:
     return Req("POST", f"/query/{query_id}/cursor", json=cursor.to_dict())
 
 
-def next_page_req(query_id: str, cursor_id: str, page_size: int, delete_page: bool) -> Req:
+def next_page_req(query_id: str, cursor_id: str, page_size: int, delete_page: bool, profile: bool = False) -> Req:
     # never retried: it deletes the previous page by default, so a retry could skip one
     params = {"pageSize": page_size, "deletePage": str(delete_page).lower()}
+    if profile:
+        params["profile"] = "true"
     return Req("GET", f"/query/{query_id}/cursor/{cursor_id}/nextPageData", params=params)
 
 

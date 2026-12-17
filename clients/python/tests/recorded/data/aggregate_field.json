@@ -1,0 +1,43 @@
+{
+ "name": "aggregate_field",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection/aggregate",
+  "params": {
+   "tag": "p2",
+   "field": "gender",
+   "size": 5
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "queryId": "rec-proj",
+   "total": 17,
+   "field": "gender",
+   "groups": [
+    {
+     "tag": "p2",
+     "type": "Person",
+     "relationship": false,
+     "rows": 17,
+     "distinct": 16,
+     "values": [
+      {
+       "value": "FEMALE",
+       "rows": 17,
+       "distinct": 16
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

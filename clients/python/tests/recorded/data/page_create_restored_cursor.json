@@ -1,0 +1,21 @@
+{
+ "name": "page_create_restored_cursor",
+ "note": "a cursor read back after the restart (its iterator is not)",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/rec-restore/cursor/1/page",
+  "params": {},
+  "body": {
+   "pageSize": 1
+  },
+  "credentials": "basic"
+ },
+ "status": 500,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921265547386290176",
+  "elapsed": "00000008",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000008"
+ }
+}

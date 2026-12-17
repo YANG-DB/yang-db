@@ -1,0 +1,83 @@
+{
+ "name": "budget_refused_run",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query",
+  "params": {},
+  "body": {
+   "id": "rec-budget-fail",
+   "name": "owners",
+   "query": {
+    "ont": "Dragons",
+    "name": "owners",
+    "elements": [
+     {
+      "eNum": 0,
+      "type": "Start",
+      "next": 1
+     },
+     {
+      "eNum": 1,
+      "type": "ETyped",
+      "eTag": "A",
+      "eType": "Person",
+      "next": 2
+     },
+     {
+      "eNum": 2,
+      "type": "Rel",
+      "rType": "Own",
+      "dir": "R",
+      "next": 3
+     },
+     {
+      "eNum": 3,
+      "type": "ETyped",
+      "eTag": "B",
+      "eType": "Dragon"
+     }
+    ]
+   },
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "paths",
+    "budget": {
+     "maxNodes": 3,
+     "onBreach": "fail"
+    },
+    "createPageRequest": {
+     "pageSize": 100000,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 422,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264441188745216",
+  "elapsed": "00000018",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000018",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "traversal budget",
+    "errorDescription": "traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern, raise the budget up to the engine's cap (fuse.traversal.budget.maxNodes), or ask for a truncated result with createCursorRequest.budget.onBreach=truncate",
+    "budget": "maxNodes",
+    "limit": 3,
+    "hop": "A"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

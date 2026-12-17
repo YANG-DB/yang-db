@@ -1,0 +1,43 @@
+{
+ "name": "cursor_create_subgraph",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/rec-sub/cursor",
+  "params": {},
+  "body": {
+   "cursorType": "subgraph",
+   "rank": {
+    "decay": 0.5,
+    "weightProperty": "temperature"
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 201,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264439930454016",
+  "elapsed": "00000008",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000008",
+  "data": {
+   "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-sub/cursor/1",
+   "resourceId": "1",
+   "error": null,
+   "cursorRequest": {
+    "maxExecutionTime": 600000,
+    "profile": false,
+    "cursorType": "subgraph",
+    "ontology": null,
+    "include": "all",
+    "rank": {
+     "decay": 0.5,
+     "weightProperty": "temperature"
+    }
+   },
+   "pageStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-sub/cursor/1/page",
+   "pageResourceInfos": []
+  }
+ }
+}

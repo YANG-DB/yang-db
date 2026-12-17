@@ -70,6 +70,11 @@ class Conflict(YangDBError):
     """409: a cursor in a state that refuses the call."""
 
 
+class UnsupportedMediaType(YangDBError):
+    """415: the engine could not read the request body (recorded: the web server's own ``message``/``status``/``reason``
+    body, not the engine's ``errorCode``/``errorDescription``)."""
+
+
 class ServerError(YangDBError):
     """5xx: the engine failed."""
 
@@ -87,7 +92,8 @@ class VersionMismatchWarning(UserWarning):
 
 
 _BY_STATUS: dict[int, type[YangDBError]] = {
-    400: BadRequest, 401: Unauthorized, 403: Forbidden, 404: NotFound, 409: Conflict, 422: Unprocessable,
+    400: BadRequest, 401: Unauthorized, 403: Forbidden, 404: NotFound, 409: Conflict, 415: UnsupportedMediaType,
+    422: Unprocessable,
 }
 
 
@@ -106,13 +112,16 @@ def _error_dict(obj: Any, allow_message: bool) -> dict | None:
 
 
 def find_error(body: Any, allow_message: bool = True) -> dict | None:
-    """The error object of an answer: the first of the places the engine puts it (body, ``error``, ``data``,
-    ``data.error``, then the first cursor or page ``error`` of a query resource), or None. ``allow_message`` accepts
+    """The error object of an answer: the first of the places the engine puts it (body, ``error``, ``error.error``,
+    ``data``, ``data.error``, then the first cursor or page ``error`` of a query resource), or None. ``allow_message`` accepts
     an exception-style object (``message`` instead of ``errorDescription``); off for a 2xx answer."""
     if not isinstance(body, dict):
         return None
     data = body.get("data")
     candidates = [body, body.get("error"), data]
+    err = body.get("error")
+    if isinstance(err, dict):
+        candidates.append(err.get("error"))  # a serialized exception wrapping the engine's error (projection routes)
     if isinstance(data, dict):
         candidates.append(data.get("error"))
         for cursor in data.get("cursorResourceInfos") or []:

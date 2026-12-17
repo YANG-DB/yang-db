@@ -1,0 +1,17 @@
+{
+ "name": "forbidden",
+ "note": "auth on, a read key on an admin route",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/internal/config",
+  "params": {},
+  "body": null,
+  "credentials": "apikey"
+ },
+ "status": 403,
+ "content_type": "application/json",
+ "body": {
+  "errorCode": "Forbidden",
+  "errorDescription": "this route needs the 'admin' role"
+ }
+}

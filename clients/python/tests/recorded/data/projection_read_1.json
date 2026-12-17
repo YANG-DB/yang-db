@@ -1,0 +1,611 @@
+{
+ "name": "projection_read_1",
+ "note": "17 rows stored, pageSize 6",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection",
+  "params": {
+   "pageSize": 6
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "queryId": "rec-proj",
+   "total": 17,
+   "pageSize": 6,
+   "next": 5,
+   "returned": 6,
+   "results": {
+    "resultType": "assignments",
+    "queryId": "rec-proj",
+    "cursorId": "1",
+    "timestamp": 1797483359129,
+    "assignments": [
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Ezequiel"
+         },
+         {
+          "pType": "lastName",
+          "value": "Johnston"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "2426250549602"
+         },
+         {
+          "pType": "name",
+          "value": "Ezequiel Johnston"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1976-11-19 14:29:09.602"
+         },
+         {
+          "pType": "height",
+          "value": "175"
+         }
+        ],
+        "id": "7",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_7",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "7",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": -2049995575918341767
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Pierce"
+         },
+         {
+          "pType": "lastName",
+          "value": "Wiza"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "3483777915400"
+         },
+         {
+          "pType": "name",
+          "value": "Pierce Wiza"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1992-05-24 12:05:15.400"
+         },
+         {
+          "pType": "height",
+          "value": "183"
+         }
+        ],
+        "id": "15",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_15",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "15",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": -939540697110888785
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Hailey"
+         },
+         {
+          "pType": "lastName",
+          "value": "Bauch"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "1949733128458"
+         },
+         {
+          "pType": "name",
+          "value": "Hailey Bauch"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1936-10-14 09:32:08.458"
+         },
+         {
+          "pType": "height",
+          "value": "180"
+         }
+        ],
+        "id": "16",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_16",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "16",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": -4953283121573169706
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Samantha"
+         },
+         {
+          "pType": "lastName",
+          "value": "Schumm"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "1461339940648"
+         },
+         {
+          "pType": "name",
+          "value": "Samantha Schumm"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1930-04-22 16:45:40.648"
+         },
+         {
+          "pType": "height",
+          "value": "178"
+         }
+        ],
+        "id": "24",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_24",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "24",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": 6968460696009689870
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Roscoe"
+         },
+         {
+          "pType": "lastName",
+          "value": "Monahan"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "972881061986"
+         },
+         {
+          "pType": "name",
+          "value": "Roscoe Monahan"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1920-10-30 04:44:21.986"
+         },
+         {
+          "pType": "height",
+          "value": "173"
+         }
+        ],
+        "id": "29",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_29",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "29",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": 3615656334891275245
+     },
+     {
+      "entities": [
+       {
+        "eTag": [
+         "p2"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Bridie"
+         },
+         {
+          "pType": "lastName",
+          "value": "Reilly"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "1617361484262"
+         },
+         {
+          "pType": "name",
+          "value": "Bridie Reilly"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1915-04-02 11:44:04.262"
+         },
+         {
+          "pType": "height",
+          "value": "182"
+         }
+        ],
+        "id": "35",
+        "label": "Person",
+        "tag": "p2"
+       },
+       {
+        "eTag": [
+         "p1"
+        ],
+        "eType": "Person",
+        "properties": [
+         {
+          "pType": "firstName",
+          "value": "Nikita"
+         },
+         {
+          "pType": "lastName",
+          "value": "VonRueden"
+         },
+         {
+          "pType": "gender",
+          "value": "FEMALE"
+         },
+         {
+          "pType": "deathDate",
+          "value": "485894527849"
+         },
+         {
+          "pType": "name",
+          "value": "Nikita VonRueden"
+         },
+         {
+          "pType": "birthDate",
+          "value": "1911-05-25 19:21:27.849"
+         },
+         {
+          "pType": "height",
+          "value": "172"
+         }
+        ],
+        "id": "5",
+        "label": "Person",
+        "tag": "p1"
+       }
+      ],
+      "relationships": [
+       {
+        "rID": "Know:5_35",
+        "agg": false,
+        "rType": "Know",
+        "directional": true,
+        "eID1": "5",
+        "eID2": "35",
+        "rTag": "k",
+        "eTag1": "p1",
+        "eTag2": "p2"
+       }
+      ],
+      "id": -2996289506511712887
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "name": "aggregate_unknown_query",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/no-such-query/projection/aggregate",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "queryId": "no-such-query",
+   "total": 0,
+   "groups": []
+  }
+ }
+}

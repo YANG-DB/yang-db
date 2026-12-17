@@ -1,0 +1,20 @@
+{
+ "name": "delete_query",
+ "note": "",
+ "request": {
+  "method": "DELETE",
+  "path": "/fuse/query/rec-pages",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 202,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264437149630464",
+  "elapsed": "00000015",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000015",
+  "data": true
+ }
+}

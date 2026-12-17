@@ -1,0 +1,32 @@
+{
+ "name": "cursor_page_after_end",
+ "note": "one call after the page without rows",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-cursor/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 100000,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264437447426048",
+  "elapsed": "00000006",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000006",
+  "data": {
+   "queryId": "rec-cursor",
+   "cursorId": "1",
+   "timestamp": 1797483358101,
+   "pattern": {
+    "ont": "Dragons",
+    "name": "rec-cursor"
+   },
+   "resultType": "assignments"
+  }
+ }
+}

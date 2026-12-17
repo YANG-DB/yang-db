@@ -121,10 +121,11 @@ def test_cypher_body_and_first_page(kind):
     assert body["query"] == "MATCH (p:Person) RETURN p" and body["ontology"] == "Dragons" and body["type"] == "cypher"
     assert body["parameters"] == {"v": [0.1]} and body["id"].startswith("yangdb-")
     cr = body["createCursorRequest"]
-    assert cr["cursorType"] == "paths" and cr["budget"]["maxNodes"] == 9 and cr["profile"] is True
+    # no createCursorRequest.profile: it only turns on the engine's Gremlin profiler, whose output no route sends
+    assert cr["cursorType"] == "paths" and cr["budget"]["maxNodes"] == 9 and "profile" not in cr
     assert cr["createPageRequest"] == {"pageSize": 50, "fetch": True}
     assert (res.query_id, res.cursor_id) == ("q1", "7")
-    assert res.first.rows == [{"n": 1}, {"n": 2}] and res.first.profile == [{"step": 1}]
+    assert res.first.rows == [{"n": 1}, {"n": 2}] and res.first.profile is None
     assert res.raw["data"]["resourceId"] == "q1"
 
 

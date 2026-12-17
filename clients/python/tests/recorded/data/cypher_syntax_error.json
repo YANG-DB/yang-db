@@ -1,0 +1,47 @@
+{
+ "name": "cypher_syntax_error",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-syntax",
+   "name": "rec-syntax",
+   "type": "cypher",
+   "query": "MATCH (p:Person RETURN p",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "paths",
+    "createPageRequest": {
+     "pageSize": 10,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 500,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264442728054784",
+  "elapsed": "00000014",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000014",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "Query",
+    "errorDescription": "Invalid input 'R': expected whitespace, comment, NodeLabel, MapLiteral, a parameter, ')' or a relationship pattern (line 1, column 17 (offset: 16))"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

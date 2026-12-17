@@ -1,0 +1,47 @@
+{
+ "name": "neighbourhood_no_tag",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-hood-notag",
+   "name": "rec-hood-notag",
+   "type": "cypher",
+   "query": "MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "neighbourhood",
+    "createPageRequest": {
+     "pageSize": 10,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 400,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264441138413568",
+  "elapsed": "00000007",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000007",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "neighbourhood",
+    "errorDescription": "neighbourhood cursor: createCursorRequest.tag is required: the pattern variable whose nodes are the neighbourhood"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "name": "delete_query_unknown",
+ "note": "",
+ "request": {
+  "method": "DELETE",
+  "path": "/fuse/query/no-such-query",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 202,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264442681917440",
+  "elapsed": "00000002",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000002",
+  "data": false
+ }
+}

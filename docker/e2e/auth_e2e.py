@@ -8,9 +8,10 @@ admin's password hash in YANGDB_ADMIN_PASSWORD_HASH (the hash comes from the env
     python3 docker/e2e/auth_e2e.py
 
 Checks: health stays open; 401 without or with wrong credentials; 401 on /sys/* and /fuse/metrics without
-credentials; an admin creates a read key; the key works (whoami, documented queries through YANGDB_AUTH); 403 for the
-read key on admin routes; /fuse/internal/config is redacted; a revoked key is refused. Exits non-zero on any failure.
-Python 3 standard library only.
+credentials; an admin creates a read key; the key works (whoami, the Python client's health() and cypher(), documented
+queries through YANGDB_AUTH); 403 for the read key on admin routes; /fuse/internal/config is redacted; a revoked key is refused. Exits non-zero on any failure.
+Python 3 standard library only, but for the Python client check (clients/python installed, or httpx and attrs for its
+source tree).
 """
 import argparse, base64, json, os, sys, urllib.error, urllib.request
 
@@ -42,6 +43,29 @@ def check(ok, what, detail=""):
     global failed
     failed += not ok
     print(f"  {'PASS' if ok else 'FAIL':4} {what}" + (f"  ({detail})" if detail and not ok else ""))
+
+
+def client_checks(root, key):
+    """F12: the same key through the Python client (clients/python): health() and one cypher() with its first page.
+    The CI step runs this file with the client installed; elsewhere the client's source tree is used if httpx is."""
+    try:
+        import yangdb
+    except ImportError:
+        sys.path.insert(0, os.path.join(HERE, "..", "..", "clients", "python", "src"))
+        try:
+            import yangdb
+        except ImportError as e:
+            check(False, "the Python client is importable", e)
+            return
+    try:
+        with yangdb.YangDB(root, api_key=key, timeout=120) as db:
+            check(db.health(), "the Python client with the key: health()")
+            res = db.cypher("MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *", ontology="Dragons", page_size=5)
+            rows = res.first.rows if res.first else []
+            check(len(rows) == 5 and bool(res.query_id), "the Python client with the key: cypher() answers a first page",
+                  f"{len(rows)} rows, query {res.query_id!r}")
+    except Exception as e:  # noqa: BLE001
+        check(False, "the Python client with the key", f"{type(e).__name__}: {str(e)[:300]}")
 
 
 def main(argv=None):
@@ -85,6 +109,7 @@ def main(argv=None):
     reader = "ApiKey " + key
     s, body, _ = call(f, "GET", "/fuse/auth/whoami", reader)
     check(s == 200 and body.get("name") == "e2e-reader" and body.get("role") == "read", "the key works: whoami", body)
+    client_checks(f, key)
     s, _, _ = call(f, "GET", "/fuse/internal/config", reader)
     check(s == 403, "the read key on /fuse/internal/config: 403", s)
     s, _, _ = call(f, "GET", "/fuse/load/ontology/Dragons/indices", reader)

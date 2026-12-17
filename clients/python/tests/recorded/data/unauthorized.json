@@ -1,0 +1,30 @@
+{
+ "name": "unauthorized",
+ "note": "auth on, no credentials",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-auth",
+   "name": "rec-auth",
+   "type": "cypher",
+   "query": "MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "paths",
+    "createPageRequest": {
+     "pageSize": 2,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 401,
+ "content_type": "application/json",
+ "body": {
+  "errorCode": "Unauthorized",
+  "errorDescription": "credentials required: Authorization: Basic <user:password> or Authorization: ApiKey <key>"
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "name": "rank_decay_refused",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-decay",
+   "name": "rec-decay",
+   "type": "cypher",
+   "query": "MATCH (p:Person)-[o:Own]->(d:Dragon)-[f:Fire]->(t:Dragon) WHERE p.name STARTS WITH 'N' RETURN *",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "subgraph",
+    "rank": {
+     "decay": 2
+    },
+    "createPageRequest": {
+     "pageSize": 10,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 400,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264442556088320",
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "Invalid cursor request",
+    "errorDescription": "rank.decay is a number above 0 and at most 1, not 2.0"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

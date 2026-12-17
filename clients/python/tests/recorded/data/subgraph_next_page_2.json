@@ -1,0 +1,31 @@
+{
+ "name": "subgraph_next_page_2",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-ranked/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 100,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264439699767296",
+  "elapsed": "00000027",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000027",
+  "data": {
+   "resultType": "subgraph",
+   "queryId": "rec-ranked",
+   "cursorId": "2",
+   "timestamp": 1797483358593,
+   "rows": 0,
+   "nodes": [],
+   "edges": []
+  }
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "name": "cursor_create_unknown_query",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/no-such-query/cursor",
+  "params": {},
+  "body": {
+   "cursorType": "paths"
+  },
+  "credentials": "none"
+ },
+ "status": 404,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264442656751616",
+  "elapsed": "00000003",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000003",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "error": {
+    "errorCode": "Query",
+    "errorDescription": "query no-such-query not found: it never existed, was deleted or has expired; post the query again"
+   },
+   "cursorRequest": null,
+   "pageStoreUrl": null,
+   "pageResourceInfos": []
+  }
+ }
+}

@@ -1,0 +1,682 @@
+{
+ "name": "v1_run",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query",
+  "params": {},
+  "body": {
+   "id": "rec-v1",
+   "name": "owners",
+   "query": {
+    "ont": "Dragons",
+    "name": "owners",
+    "elements": [
+     {
+      "eNum": 0,
+      "type": "Start",
+      "next": 1
+     },
+     {
+      "eNum": 1,
+      "type": "ETyped",
+      "eTag": "A",
+      "eType": "Person",
+      "next": 2
+     },
+     {
+      "eNum": 2,
+      "type": "Rel",
+      "rType": "Own",
+      "dir": "R",
+      "next": 3
+     },
+     {
+      "eNum": 3,
+      "type": "ETyped",
+      "eTag": "B",
+      "eType": "Dragon"
+     }
+    ]
+   },
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "paths",
+    "createPageRequest": {
+     "pageSize": 5,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 201,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264438282092544",
+  "elapsed": "00000058",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000058",
+  "data": {
+   "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-v1",
+   "resourceId": "rec-v1",
+   "cursorStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/cursor/1/page",
+   "explainPlanUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/plan",
+   "v1QueryUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/v1",
+   "asgUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/asg",
+   "type": "concrete",
+   "error": null,
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": [
+    {
+     "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/cursor/1",
+     "resourceId": "1",
+     "error": null,
+     "cursorRequest": {
+      "maxExecutionTime": 600000,
+      "profile": false,
+      "cursorType": "paths",
+      "ontology": null,
+      "createPageRequest": {
+       "pageSize": 5,
+       "fetch": true
+      },
+      "include": "all"
+     },
+     "pageStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/cursor/1/page",
+     "pageResourceInfos": [
+      {
+       "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/cursor/1/page/1",
+       "resourceId": "1",
+       "executionTime": 0,
+       "dataUrl": "http://172.18.0.3:8888/fuse/query/rec-v1/cursor/1/page/1/data",
+       "requestedPageSize": 5,
+       "actualPageSize": 5,
+       "data": {
+        "queryId": "rec-v1",
+        "cursorId": "1",
+        "timestamp": 1797483358353,
+        "pattern": {
+         "ont": "Dragons",
+         "name": "owners",
+         "elements": [
+          {
+           "type": "Start",
+           "eNum": 0,
+           "next": 1
+          },
+          {
+           "type": "ETyped",
+           "eNum": 1,
+           "eTag": "A",
+           "next": 2,
+           "eType": "Person",
+           "typed": "Person"
+          },
+          {
+           "type": "Rel",
+           "eNum": 2,
+           "rType": "Own",
+           "dir": "R",
+           "wrapper": "Rel[2]",
+           "next": 3,
+           "eTag": "Rel[2]",
+           "typed": "Own"
+          },
+          {
+           "type": "ETyped",
+           "eNum": 3,
+           "eTag": "B",
+           "next": -1,
+           "eType": "Dragon",
+           "typed": "Dragon"
+          }
+         ]
+        },
+        "assignments": [
+         {
+          "entities": [
+           {
+            "eTag": [
+             "B"
+            ],
+            "eType": "Dragon",
+            "properties": [
+             {
+              "pType": "color",
+              "agg": "raw",
+              "value": "BLUE"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "MALE"
+             },
+             {
+              "pType": "power",
+              "agg": "raw",
+              "value": "12"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1969-05-31 14:16:47.000"
+             }
+            ],
+            "id": "1",
+            "label": "Dragon",
+            "tag": "B"
+           },
+           {
+            "eTag": [
+             "A"
+            ],
+            "eType": "Person",
+            "properties": [
+             {
+              "pType": "firstName",
+              "agg": "raw",
+              "value": "Pattie"
+             },
+             {
+              "pType": "lastName",
+              "agg": "raw",
+              "value": "Luettgen"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "FEMALE"
+             },
+             {
+              "pType": "deathDate",
+              "agg": "raw",
+              "value": "207077741077"
+             },
+             {
+              "pType": "name",
+              "agg": "raw",
+              "value": "Pattie Luettgen"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1911-07-24 17:15:01.077"
+             },
+             {
+              "pType": "height",
+              "agg": "raw",
+              "value": "167"
+             }
+            ],
+            "id": "69",
+            "label": "Person",
+            "tag": "A"
+           }
+          ],
+          "relationships": [
+           {
+            "rID": "Own:dragon_1_69",
+            "agg": false,
+            "rType": "Own",
+            "directional": false,
+            "eID1": "69",
+            "eID2": "1",
+            "rTag": "Rel[2]",
+            "eTag1": "A",
+            "eTag2": "B",
+            "properties": [
+             {
+              "pType": "endDate",
+              "agg": "raw",
+              "value": "1993-06-24 10:32:57.798"
+             },
+             {
+              "pType": "startDate",
+              "agg": "raw",
+              "value": "1965-06-05 00:30:38.862"
+             }
+            ]
+           }
+          ],
+          "id": 7909823994967727450
+         },
+         {
+          "entities": [
+           {
+            "eTag": [
+             "B"
+            ],
+            "eType": "Dragon",
+            "properties": [
+             {
+              "pType": "color",
+              "agg": "raw",
+              "value": "YELLOW"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "FEMALE"
+             },
+             {
+              "pType": "power",
+              "agg": "raw",
+              "value": "76"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1969-02-25 06:07:07.000"
+             }
+            ],
+            "id": "11",
+            "label": "Dragon",
+            "tag": "B"
+           },
+           {
+            "eTag": [
+             "A"
+            ],
+            "eType": "Person",
+            "properties": [
+             {
+              "pType": "firstName",
+              "agg": "raw",
+              "value": "Christiana"
+             },
+             {
+              "pType": "lastName",
+              "agg": "raw",
+              "value": "Friesen"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "MALE"
+             },
+             {
+              "pType": "deathDate",
+              "agg": "raw",
+              "value": "2576969711945"
+             },
+             {
+              "pType": "name",
+              "agg": "raw",
+              "value": "Christiana Friesen"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1954-08-30 00:55:11.945"
+             },
+             {
+              "pType": "height",
+              "agg": "raw",
+              "value": "175"
+             }
+            ],
+            "id": "52",
+            "label": "Person",
+            "tag": "A"
+           }
+          ],
+          "relationships": [
+           {
+            "rID": "Own:dragon_11_52",
+            "agg": false,
+            "rType": "Own",
+            "directional": false,
+            "eID1": "52",
+            "eID2": "11",
+            "rTag": "Rel[2]",
+            "eTag1": "A",
+            "eTag2": "B",
+            "properties": [
+             {
+              "pType": "endDate",
+              "agg": "raw",
+              "value": "1960-03-19 06:46:16.908"
+             },
+             {
+              "pType": "startDate",
+              "agg": "raw",
+              "value": "1915-02-06 13:45:34.884"
+             }
+            ]
+           }
+          ],
+          "id": 3274954032625149169
+         },
+         {
+          "entities": [
+           {
+            "eTag": [
+             "B"
+            ],
+            "eType": "Dragon",
+            "properties": [
+             {
+              "pType": "color",
+              "agg": "raw",
+              "value": "BLUE"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "FEMALE"
+             },
+             {
+              "pType": "power",
+              "agg": "raw",
+              "value": "74"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1968-07-16 04:07:58.000"
+             }
+            ],
+            "id": "12",
+            "label": "Dragon",
+            "tag": "B"
+           },
+           {
+            "eTag": [
+             "A"
+            ],
+            "eType": "Person",
+            "properties": [
+             {
+              "pType": "firstName",
+              "agg": "raw",
+              "value": "Wendell"
+             },
+             {
+              "pType": "lastName",
+              "agg": "raw",
+              "value": "Rutherford"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "MALE"
+             },
+             {
+              "pType": "deathDate",
+              "agg": "raw",
+              "value": "824902852105"
+             },
+             {
+              "pType": "name",
+              "agg": "raw",
+              "value": "Wendell Rutherford"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1943-02-21 11:40:52.105"
+             },
+             {
+              "pType": "height",
+              "agg": "raw",
+              "value": "181"
+             }
+            ],
+            "id": "65",
+            "label": "Person",
+            "tag": "A"
+           }
+          ],
+          "relationships": [
+           {
+            "rID": "Own:dragon_12_65",
+            "agg": false,
+            "rType": "Own",
+            "directional": false,
+            "eID1": "65",
+            "eID2": "12",
+            "rTag": "Rel[2]",
+            "eTag1": "A",
+            "eTag2": "B",
+            "properties": [
+             {
+              "pType": "endDate",
+              "agg": "raw",
+              "value": "1963-12-17 23:43:57.087"
+             },
+             {
+              "pType": "startDate",
+              "agg": "raw",
+              "value": "1958-03-28 00:25:28.098"
+             }
+            ]
+           }
+          ],
+          "id": -4043116652454970498
+         },
+         {
+          "entities": [
+           {
+            "eTag": [
+             "B"
+            ],
+            "eType": "Dragon",
+            "properties": [
+             {
+              "pType": "color",
+              "agg": "raw",
+              "value": "GRAY"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "MALE"
+             },
+             {
+              "pType": "power",
+              "agg": "raw",
+              "value": "75"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1968-09-21 13:56:55.000"
+             }
+            ],
+            "id": "13",
+            "label": "Dragon",
+            "tag": "B"
+           },
+           {
+            "eTag": [
+             "A"
+            ],
+            "eType": "Person",
+            "properties": [
+             {
+              "pType": "firstName",
+              "agg": "raw",
+              "value": "Reuben"
+             },
+             {
+              "pType": "lastName",
+              "agg": "raw",
+              "value": "Corkery"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "MALE"
+             },
+             {
+              "pType": "deathDate",
+              "agg": "raw",
+              "value": "1606864116370"
+             },
+             {
+              "pType": "name",
+              "agg": "raw",
+              "value": "Reuben Corkery"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1945-12-01 23:08:36.370"
+             },
+             {
+              "pType": "height",
+              "agg": "raw",
+              "value": "166"
+             }
+            ],
+            "id": "23",
+            "label": "Person",
+            "tag": "A"
+           }
+          ],
+          "relationships": [
+           {
+            "rID": "Own:dragon_13_23",
+            "agg": false,
+            "rType": "Own",
+            "directional": false,
+            "eID1": "23",
+            "eID2": "13",
+            "rTag": "Rel[2]",
+            "eTag1": "A",
+            "eTag2": "B",
+            "properties": [
+             {
+              "pType": "endDate",
+              "agg": "raw",
+              "value": "1997-09-18 13:04:02.777"
+             },
+             {
+              "pType": "startDate",
+              "agg": "raw",
+              "value": "1942-03-01 20:31:14.381"
+             }
+            ]
+           }
+          ],
+          "id": -5422287683008057939
+         },
+         {
+          "entities": [
+           {
+            "eTag": [
+             "B"
+            ],
+            "eType": "Dragon",
+            "properties": [
+             {
+              "pType": "color",
+              "agg": "raw",
+              "value": "GRAY"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "MALE"
+             },
+             {
+              "pType": "power",
+              "agg": "raw",
+              "value": "75"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1968-09-21 13:56:55.000"
+             }
+            ],
+            "id": "13",
+            "label": "Dragon",
+            "tag": "B"
+           },
+           {
+            "eTag": [
+             "A"
+            ],
+            "eType": "Person",
+            "properties": [
+             {
+              "pType": "firstName",
+              "agg": "raw",
+              "value": "Leonora"
+             },
+             {
+              "pType": "lastName",
+              "agg": "raw",
+              "value": "Schowalter"
+             },
+             {
+              "pType": "gender",
+              "agg": "raw",
+              "value": "FEMALE"
+             },
+             {
+              "pType": "deathDate",
+              "agg": "raw",
+              "value": "1783271316142"
+             },
+             {
+              "pType": "name",
+              "agg": "raw",
+              "value": "Leonora Schowalter"
+             },
+             {
+              "pType": "birthDate",
+              "agg": "raw",
+              "value": "1956-07-05 17:08:36.142"
+             },
+             {
+              "pType": "height",
+              "agg": "raw",
+              "value": "177"
+             }
+            ],
+            "id": "49",
+            "label": "Person",
+            "tag": "A"
+           }
+          ],
+          "relationships": [
+           {
+            "rID": "Own:dragon_13_49",
+            "agg": false,
+            "rType": "Own",
+            "directional": false,
+            "eID1": "49",
+            "eID2": "13",
+            "rTag": "Rel[2]",
+            "eTag1": "A",
+            "eTag2": "B",
+            "properties": [
+             {
+              "pType": "endDate",
+              "agg": "raw",
+              "value": "1976-11-16 11:02:47.230"
+             },
+             {
+              "pType": "startDate",
+              "agg": "raw",
+              "value": "1914-06-14 09:55:39.500"
+             }
+            ]
+           }
+          ],
+          "id": 4916507247209382968
+         }
+        ],
+        "resultType": "assignments"
+       },
+       "available": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

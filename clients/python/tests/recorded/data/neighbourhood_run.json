@@ -1,0 +1,125 @@
+{
+ "name": "neighbourhood_run",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-hood",
+   "name": "rec-hood",
+   "type": "cypher",
+   "query": "MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "neighbourhood",
+    "tag": "d",
+    "createPageRequest": {
+     "pageSize": 10,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 201,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264440580571136",
+  "elapsed": "00000030",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000030",
+  "data": {
+   "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-hood",
+   "resourceId": "rec-hood",
+   "cursorStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/cursor/1/page",
+   "explainPlanUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/plan",
+   "v1QueryUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/v1",
+   "asgUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/asg",
+   "type": "concrete",
+   "error": null,
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": [
+    {
+     "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/cursor/1",
+     "resourceId": "1",
+     "error": null,
+     "cursorRequest": {
+      "maxExecutionTime": 600000,
+      "profile": false,
+      "cursorType": "neighbourhood",
+      "createPageRequest": {
+       "pageSize": 10,
+       "fetch": true
+      },
+      "include": "all",
+      "tag": "d"
+     },
+     "pageStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/cursor/1/page",
+     "pageResourceInfos": [
+      {
+       "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/cursor/1/page/1",
+       "resourceId": "1",
+       "executionTime": 0,
+       "dataUrl": "http://172.18.0.3:8888/fuse/query/rec-hood/cursor/1/page/1/data",
+       "requestedPageSize": 10,
+       "actualPageSize": 3,
+       "data": {
+        "resultType": "neighbourhood",
+        "queryId": "rec-hood",
+        "cursorId": "1",
+        "timestamp": 1797483358900,
+        "tag": "d",
+        "type": "Dragon",
+        "reached": 3,
+        "total": 3,
+        "hits": [
+         {
+          "id": "51",
+          "score": null,
+          "properties": {
+           "color": "WHITE",
+           "gender": "FEMALE",
+           "name": "Kaleigh Meraxes",
+           "id": "51",
+           "power": "58",
+           "type": "Dragon",
+           "birthDate": "1969-05-23 19:07:37.000"
+          }
+         },
+         {
+          "id": "84",
+          "score": null,
+          "properties": {
+           "color": "BLUE",
+           "gender": "MALE",
+           "name": "Lilyan Drogon",
+           "id": "84",
+           "power": "34",
+           "type": "Dragon",
+           "birthDate": "1968-08-09 18:10:25.000"
+          }
+         },
+         {
+          "id": "90",
+          "score": null,
+          "properties": {
+           "color": "GRAY",
+           "gender": "FEMALE",
+           "name": "Rosalyn Archonei",
+           "id": "90",
+           "power": "38",
+           "type": "Dragon",
+           "birthDate": "1968-12-19 06:26:11.000"
+          }
+         }
+        ]
+       },
+       "available": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "name": "catalog_ontology_missing",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/catalog/ontology/NoSuchOntology",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 404,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921264436470153216",
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000"
+ }
+}
