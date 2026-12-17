@@ -26,7 +26,8 @@ Production questions (every figure is measured in the run, no threshold is assum
   latency      p50 / p95 / max of a count, a one-hop query and a first page, 20 runs each
   concurrency  10 workers at once: one-hop queries (answers must equal the single-run answer) and query creations
   restart      with --restart-cmd: restart the engine, time its way back, check what survived (fuse_system documents,
-               a fresh query, the counts), and that the old cursor's next page and a new page are refused with 409
+               a fresh query, the counts), and that the next page and a new page of a cursor made just before the
+               restart are refused with 409 (each row shows the engine's answer and what fuse_system holds)
   settings     the shards, replicas and codec the engine gave its indices (read as the engine role)
   --phase probe   as the master user (the deployer role): which index.codec values, shard and replica settings and a
                force-merge the service accepts, on throw-away indices that are deleted at the end
@@ -56,6 +57,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "docker", "e2e")))
 
 import load_tutorial  # noqa: E402  (docker/e2e)
+from log_tail import masked  # noqa: E402  (this folder)
 
 PATTERNS = ["dragon", "person", "horse", "kingdom", "guild", "idx_fire_*", "idx_freeze_*", "know", "memberof",
             "originatedin", "own", "registeredin", "subjectof"]
@@ -510,10 +512,40 @@ def check_scale_reads(fuse, domain, runs=10):
         results_ctx = ""
 
 
-def _scale_reads(fuse, domain, runs):
-    add("reads with the bulk rows loaded", "-", f"horse documents in the domain: {domain.count('horse')}", None)
-    latency_row("count of Horse (bulk rows)", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *"), runs))
-    latency_row("first page of 10 Horses", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *", page_size=10), runs))
+def error_text(e, limit=300):
+    """What a failed call says, for a row: the HTTP status and the start of the answer's body (the engine's own error
+    text, which `HTTP Error 500: Internal Server Error` alone hides), or the exception. Words that could name the
+    domain or the account are removed (log_tail.masked)."""
+    if isinstance(e, urllib.error.HTTPError):
+        try:
+            body = e.read().decode("utf-8", "replace") if e.fp is not None else ""
+        except Exception:  # noqa: BLE001 - a body that can't be read is no body
+            body = ""
+        body = masked(body)[:limit]
+        return f"HTTP {e.code}" + (f": {body}" if body else "")
+    return f"{type(e).__name__}: {masked(str(e))[:limit]}"
+
+
+SCALE_COUNT_RUNS = 2   # the paged count of every Horse at scale: each run reads all the rows (about 35 s at 500,500)
+
+
+def _scale_reads(fuse, domain, runs, count_runs=SCALE_COUNT_RUNS):
+    want = domain.count("horse")
+    add("reads with the bulk rows loaded", "-", f"horse documents in the domain: {want}", None)
+    # the count reads every Horse in pages of RUN_PAGE_SIZE: one page of all of them answered 500 at 500,500 rows
+    try:
+        counted = []
+        ms = timed(lambda: counted.append(engine_run_paged(fuse, "MATCH (a:Horse) RETURN *")), count_runs)
+        (ents, pages) = counted[-1]
+        add(f"count of Horse (bulk rows), in pages of {RUN_PAGE_SIZE}", want, f"{ents.get('Horse')} in {pages} pages",
+            all(c[0].get("Horse") == want for c in counted))
+        latency_row(f"count of Horse (bulk rows, pages of {RUN_PAGE_SIZE})", ms)
+    except Exception as e:  # noqa: BLE001
+        add(f"count of Horse (bulk rows), in pages of {RUN_PAGE_SIZE}", want, error_text(e), False)
+    try:
+        latency_row("first page of 10 Horses", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *", page_size=10), runs))
+    except Exception as e:  # noqa: BLE001
+        add("first page of 10 Horses", "-", error_text(e), False)
     for step in (check_latency, check_concurrency, check_budgets):
         try:
             step(fuse, domain)
@@ -593,8 +625,72 @@ def engine_healthy(fuse, timeout=300):
     return None
 
 
-def check_restart(fuse, domain, restart_cmd, timeout=300):
+RESTART_QUERY_TTL_MS = 3600000   # the query made before the restart lives an hour; the default (_volatile) is 5 minutes
+
+
+def stored_view(domain, qid, cid, now_ms=None):
+    """What fuse_system holds for a query and its cursor, in words for a row: kind, storage type, age against ttl, and
+    the cursor's state. No ids (the query id is the smoke's own name)."""
+    now_ms = now_ms or int(time.time() * 1000)
+    status, text = domain.call("POST", "/fuse_system/_search", {
+        "query": {"ids": {"values": [qid, f"{qid}/{cid}"]}},
+        "_source": ["kind", "storageType", "ttl", "creationTime", "state", "heartbeat"]})
+    if status != 200:
+        return f"fuse_system search: HTTP {status}"
+    parts = []
+    for hit in (json.loads(text or "{}").get("hits") or {}).get("hits") or []:
+        s = hit.get("_source") or {}
+        try:
+            if s.get("kind") == "query":
+                age, ttl = (now_ms - int(s["creationTime"])) / 1000, int(s["ttl"]) / 1000
+                parts.append(f"query: {s.get('storageType')}, {age:.0f} s old, ttl {ttl:.0f} s"
+                             + (", expired" if s.get("storageType") != "_stored" and age > ttl else ""))
+            elif s.get("kind") == "cursor":
+                beat = s.get("heartbeat")
+                parts.append(f"cursor: state {s.get('state')}"
+                             + (f", last heartbeat {(now_ms - int(beat)) / 1000:.0f} s ago" if beat is not None else ""))
+        except (KeyError, TypeError, ValueError) as e:
+            parts.append(f"{s.get('kind')}: unreadable ({type(e).__name__})")
+    return "; ".join(sorted(parts)) or "neither the query nor the cursor document is there"
+
+
+def old_cursor_requests(fuse, qid, cid):
+    """The next page and a new page of a cursor: (what, HTTP status or None, what the engine said)."""
+    out = []
+    for what, method, url, body in (
+            ("next page", "GET", f"{fuse}/query/{qid}/cursor/{cid}/nextPageData?pageSize=5", None),
+            ("new page", "POST", f"{fuse}/query/{qid}/cursor/{cid}/page", {"pageSize": 5})):
+        try:
+            page = engine_http(method, url, body)
+            out.append((what, None, "answered" if page and not answer_error(page) else
+                        f"error {masked(str(answer_error(page) or page))[:300]}"))
+        except urllib.error.HTTPError as e:
+            out.append((what, e.code, error_text(e)))
+    return out
+
+
+def check_restart(fuse, domain, restart_cmd, timeout=300, tutorial_query="smoke-persons"):
+    # The cursor asked for after the restart is made here, just before it, with a ttl of an hour. The tutorial query of
+    # check_fuse_system is _volatile with the default ttl of 5 minutes: on a long run (scale=large, 500k rows) it had
+    # expired by the restart, and the engine answered as for a query it does not know (404, and 500 on the page route)
+    qid, cid = f"smoke-restart-{time.time_ns()}", None
+    try:
+        made = engine_http("POST", f"{fuse}/query", {
+            "id": qid, "name": "before restart", "ontology": "Dragons", "ttl": RESTART_QUERY_TTL_MS,
+            "query": {"ont": "Dragons", "name": "all persons", "elements": [
+                {"type": "Start", "eNum": 0, "next": 1}, {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Person"}]},
+            "createCursorRequest": {"cursorType": "paths", "createPageRequest": {"pageSize": 5}}})
+        data = (made or {}).get("data") or {}
+        qid = data.get("resourceId") or qid
+        cursors = data.get("cursorResourceInfos") or []
+        cid = cursors[0].get("resourceId") if cursors else None
+        add("a query with a cursor made just before the restart", "-", f"cursor {cid}", bool(cid))
+    except Exception as e:  # noqa: BLE001
+        add("a query with a cursor made just before the restart", "-", error_text(e), False)
+    domain.call("POST", "/fuse_system/_refresh")   # the engine finds a query's cursors by a search: make them searchable
     before = {k: domain.count("fuse_system", {"query": {"match": {"kind": k}}}) for k in ("query", "cursor", "page")}
+    # one line the workflow reads (`docker logs --since`) to put the engine log after the restart on the run page
+    print(f"RESTART_AT={datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}", flush=True)
     subprocess.run(restart_cmd, shell=True, check=True)
     back = engine_healthy(fuse, timeout)
     results["restart_healthy_seconds"] = back
@@ -614,16 +710,15 @@ def check_restart(fuse, domain, restart_cmd, timeout=300):
     add("a new query with a cursor after the restart", "-", "created" if (created.get("data") or {}).get("cursorResourceInfos") else created,
         bool((created.get("data") or {}).get("cursorResourceInfos")))
     # the cursor made before the restart has no iterator here (continuing it is the planned F35.3b): its next page and
-    # a new page are refused with 409 (F35.3a, Q55), not a 500
-    for what, method, url, body in (
-            ("next page", "GET", f"{fuse}/query/smoke-persons/cursor/1/nextPageData?pageSize=5", None),
-            ("new page", "POST", f"{fuse}/query/smoke-persons/cursor/1/page", {"pageSize": 5})):
-        try:
-            page = engine_http(method, url, body)
-            outcome = "answered" if page and not answer_error(page) else f"error {str(answer_error(page) or page)[:80]}"
-        except urllib.error.HTTPError as e:
-            outcome = f"HTTP {e.code}"
-        add(f"the cursor made before the restart, {what}: refused with 409", "HTTP 409", outcome, outcome == "HTTP 409")
+    # a new page are refused with 409 (F35.3a, Q55), not a 500. The row shows what the engine said and what the store holds
+    if cid:
+        held = stored_view(domain, qid, cid)
+        for what, code, said in old_cursor_requests(fuse, qid, cid):
+            add(f"the cursor made before the restart, {what}: refused with 409", "HTTP 409", f"{said} (store: {held})", code == 409)
+    # the tutorial query of check_fuse_system, as it is now (info): past its ttl the engine no longer serves it
+    for what, code, said in old_cursor_requests(fuse, tutorial_query, "1"):
+        add(f"the tutorial query's cursor after the restart, {what} (info)", "-",
+            f"{said} (store: {stored_view(domain, tutorial_query, '1')})", None)
 
 
 DEFAULT_LOAD_ACTIONS = ('["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put",'

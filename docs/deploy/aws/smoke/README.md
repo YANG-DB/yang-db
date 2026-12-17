@@ -136,7 +136,7 @@ no threshold is assumed, so most rows are `info` (a row is `FAIL` only when the 
 |---|---|---|
 | How fast? | `check_latency` | p50, p95 and max of 20 runs each: a count, a one-hop query, a first page |
 | Does it hold under concurrent use? | `check_concurrency` | 10 workers, 50 one-hop queries (each must equal the single-run answer), queries per second, 10 query creations at once |
-| What survives a restart? | `--restart-cmd` | time to healthy; `fuse_system` documents; a count and a new query afterwards; the old cursor's next page and a new page are refused with 409 (continuing it is F35.3b, not built) |
+| What survives a restart? | `--restart-cmd` | time to healthy; `fuse_system` documents; a count and a new query afterwards; the next page and a new page of a cursor made just before the restart (ttl one hour) are refused with 409 (continuing it is F35.3b, not built); each row shows the engine's answer and what `fuse_system` holds; the run page shows the engine log after the restart (`log_tail.py`, identifying words removed) |
 | What did the engine give its indices? | `check_index_settings` | shards, replicas, codec of two indices, read back as the engine role |
 | What does the service accept? | `--phase probe`, as the master user | `index.codec` zstd, zstd_no_dict, best_compression, default; 2 shards; force-merge; on throw-away indices, deleted at the end |
 | Does the engine renew its credentials? | `--phase refresh` (workflow input `credential_renewal`, default on, about 18 minutes) | a second engine reads credentials through `credential_process`; the first set expires after 15 minutes, a new one is written at minute 5, and a query every minute must keep answering past minute 15 |

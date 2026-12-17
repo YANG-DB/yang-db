@@ -359,6 +359,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q56 — A new page of an unknown or expired query answers 500; its next page answers 404 · **open** (flagged, not fixed)
+- **Found by** the AWS smoke run at scale `large` (2026-12-17): after the restart, the cursor of a query made more than 5
+  minutes before (a `_volatile` query, default ttl 5 minutes) answered 404 on `nextPageData` and 500 on
+  `POST /query/{id}/cursor/{cursorId}/page`. The run kept no answer body; the cause is read from the code.
+- **Root cause** (code reading): `PersistentResourceStore.getQueryResource` does not serve an expired `_volatile` query
+  (by design, `PersistentResourceStoreIT.testExpiredQueryAndItsCursorAreNotServedAfterARestart`). `nextPageData` then
+  answers 404 (Q55, F12 P4). The page route has no such case: `PageDriverBase.create` returns nothing for an unknown
+  query or cursor, and `StandardPageController.create` answers that with 500
+  (`StandardPageControllerInterruptedTest.testPageOfAnUnknownCursorIsStillAnError` pins it).
+- **Fix to decide:** 404 on the page route too, which adds 404 to the OpenAPI spec of that route
+  (`OpenApiStatusesTest`) and is a client-visible status change; not done in the smoke PR.
+
 ### Q55 — `POST /query/v1/run` answered 201 for an error; `nextPageData` answered 200 for every error, a budget refusal included · **fixed** (for 0.17.1)
 - **Found by** the Q53 fix (2026-12-15), which flagged both and left them: a 2xx error answer reads as a success to a
   client that checks the status, not the body.

@@ -1783,6 +1783,28 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   rows, a page without rows ends the read-back, and a page that is not a page of rows (error, truncated, no `results`) is a fail row
                   that names its keys; 4 tests. The scale `large` targets (100,000 and 1,000,000) use the same code. Not run on AWS since; the projection
                   write still asks for one large page.
+            - [x] **Run at scale `large` with 500,000 bulk rows on 3.9** (2026-12-17, owner's word; one `m6g.large.search` node, `--bulk-rows 500000`,
+                  main with #414, #415 and #416): every check passed but 3. Bulk load of 500,000 Horse rows (23.8 MB) in 44 s, 11,338 rows/s, 0 failed.
+                  Projection of about 100,000 rows: 100,500 saved, read back in 101 pages in 25.2 s, the write 19.3 s against 10.9 s for the normal
+                  run. Of about 500,000 rows: 500,500 saved, 501 pages in 124.1 s, the write 82.0 s against 34.7 s, the aggregate p50 298 ms against
+                  34.7 s to run the query again, the first page read p50 198 ms against 516 ms to re-run it. The projection index: 75,549,637 bytes,
+                  1,204,000 documents (nested ones included). No write or search rejections. Latency on the tutorial data, p50: count of Dragon
+                  600 ms, one hop MemberOf 566 ms, first page of 10 Persons 356 ms; 10 workers, 50 queries all right at 13.9 queries/s. After the
+                  restart: healthy after 6 s, the `fuse_system` counts equal before and after. The teardown deleted the domain (the owner checks the
+                  console). Not measured: AWS cost, engine memory. The 3 failures and their fixes (PR `fix/smoke-scale-reads-restart-aws`):
+                  - `check_scale_reads`: HTTP 500 (no body kept). It counted the 500,500 Horses with one page of 100,000 rows asked of
+                    `/query/cypher/run`, the mistake #416 fixed in the projection check. Now the count reads pages of 10,000 (2 runs, the count must
+                    equal the domain's), and a failed read is a fail row with the status and the start of the engine's answer.
+                  - The cursor made before the restart answered 404 (next page) and 500 (new page), where the Docker rehearsal answers 409.
+                    Most likely cause, from the code: the check asked for the cursor of `smoke-persons`, the query of the `fuse_system` check made
+                    at the start of the run. It is `_volatile` with the default ttl of 5 minutes, and at scale the restart comes far later, so the
+                    engine read the query back as expired and answered as for an unknown query (404 on nextPageData; 500 on the page route,
+                    whose unknown-query answer is still 500, see KNOWN_ISSUES Q56). The rehearsal restarts within the 5 minutes. Not proven: the
+                    run kept no answer body. Now the check makes its own query, with a ttl of an hour, just before the restart and refreshes
+                    `fuse_system` first; each row shows the status, the start of the engine's answer and what `fuse_system` holds for the query
+                    and cursor (storage type, age against ttl, cursor state); the tutorial query's two answers are info rows (expected 404 at
+                    scale). The run page also shows the engine log from the restart on (errors and warnings, then the last 80 lines, words that
+                    could name the domain or account removed, `log_tail.py`). 12 tests. Needs an AWS run to confirm (the owner decides).
             - [ ] **Fold the measured permission list into `fgac-role.json`** once a minimize run has executed (blocked on run 9).
             - [ ] **Request-size limit and in-place upgrade:** the ~10 MB request limit of small instance types against the bulk
                   size, and an in-place upgrade 2.19 to 3.9 with the checks run before and after (about 4 units, own PR).
