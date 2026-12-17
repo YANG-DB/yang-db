@@ -58,6 +58,23 @@ curl -s -XPOST localhost:8888/fuse/query -H 'Content-Type: application/json' -d 
 Every cursor type takes a budget: `paths`, `forwardPaths`, `graph`, `count`, `csv`, `projection` and
 the others.
 
+With the [Python client](../../../info/python-client.md) the same request is a `Budget` on a `Cursor`:
+
+<!-- docs-test: budget_truncated_run -->
+```python
+from yangdb import Budget, Cursor, YangDB
+
+db = YangDB("http://localhost:8888")
+owners = {"ont": "Dragons", "name": "owners", "elements": [
+    {"eNum": 0, "type": "Start", "next": 1},
+    {"eNum": 1, "type": "ETyped", "eTag": "A", "eType": "Person", "next": 2},
+    {"eNum": 2, "type": "Rel", "rType": "Own", "dir": "R", "next": 3},
+    {"eNum": 3, "type": "ETyped", "eTag": "B", "eType": "Dragon"}]}
+cursor = Cursor.paths(budget=Budget(max_nodes=3, max_edges_per_node=100, timeout_ms=5000, on_breach="truncate"))
+res = db.v1(owners, cursor=cursor, page_size=100)
+print(res.first.truncated, res.first.data.get("truncated"))
+```
+
 ## When a budget runs out
 
 With `onBreach: fail` the call is refused with HTTP **422** (Unprocessable Entity) on every route that reads a page,
@@ -78,6 +95,19 @@ answered 200 with the error in its body.)
 ```
 traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern, raise the budget up to the engine's cap
 (fuse.traversal.budget.maxNodes), or ask for a truncated result with createCursorRequest.budget.onBreach=truncate
+```
+
+With the Python client a refused budget is a `BudgetExceeded` with `budget`, `limit` and `hop` (read from the fields on
+engine 0.18.0 and later, from the text before):
+
+<!-- docs-test: budget_refused_run -->
+```python
+from yangdb import BudgetExceeded
+
+try:
+    db.v1(owners, cursor=Cursor.paths(budget=Budget(max_nodes=3, on_breach="fail")), page_size=100)
+except BudgetExceeded as exc:
+    print(exc.budget, exc.limit, exc.hop)       # maxNodes 3 A
 ```
 
 The hop is the pattern tag of the step that ran out: the relationship's tag for a hop, the node's tag for the
