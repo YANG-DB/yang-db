@@ -49,6 +49,27 @@ jobs:
           fetch-depth: 0
       - run: python3 .github/scripts/check_snapshot.py || true
 
+  # Python client skeleton (F12 P2): the generated code under clients/python/src/yangdb/_generated must be what the
+  # pinned generator writes from the distribution's OpenAPI spec. After a spec change run
+  # clients/python/scripts/generate.sh and commit the result.
+  python-client:
+    name: Python client
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the client and the pinned generator
+        run: pip install -e "clients/python[dev,generate]"
+      - name: Generated code is up to date with the spec
+        run: python3 clients/python/scripts/check_generated.py
+      - name: Python client tests (coverage excludes the generated code)
+        run: pytest clients/python --cov --cov-report=term
+      - name: Lint the hand-written code
+        run: ruff check clients/python
+
   # JDK 21: OpenSearch 3.x's client is compiled for Java 21 (Phase 6), and so is the engine. The test JVMs need the
   # --add-opens in test.jvm.opens (root pom).
   build-test:
