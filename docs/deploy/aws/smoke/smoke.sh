@@ -22,6 +22,8 @@
 #   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
 #   SMOKE_SCALE            off (default), medium or large: the domain size and the load size (see the constants below)
 #   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
+# the scale constants are read through _scale_var (indirect expansion), which shellcheck cannot follow
+# shellcheck disable=SC2034
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
