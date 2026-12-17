@@ -80,7 +80,10 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   owners, 5 a cursor's `engine` and `heartbeat`). They are written when a query or cursor is created, so the
   role needs `index` and `delete` on `fuse_system` (it already does). Set `fuse.resources.durable = false` to stop
   saving them. Expired non-`_stored` query documents are not served. From F35.3a, query and cursor documents carry
-  `expiresAt` and the saved-results clean-up deletes them with their pages;
+  `expiresAt` and the saved-results clean-up deletes them with their pages. From 0.18 the engine checks that
+  `fuse_system` exists and creates it with its mapping before its first write (`indices_all` on `fuse_system*` covers
+  both); before, a first write could let OpenSearch create it with a dynamic mapping, where a query id with a hyphen
+  was not matched, so its cursors were not found after a restart. An index created that way keeps working, no reindex;
 - since 0.16 (F35.4) every engine task also sweeps `fuse_system` itself, every `fuse.resources.sweepMinutes` minutes
   (default 60; 0 switches the sweep off, and then only `DELETE /fuse/projection?olderThan=` deletes). It deletes the
   query, cursor and page documents whose `expiresAt` has passed, with the same search and bulk delete as the

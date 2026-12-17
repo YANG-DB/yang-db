@@ -434,6 +434,9 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                 Long after = req.param("after").toOptional(Long.class).orElse(null);
                 Integer page = req.param("page").toOptional(Integer.class).orElse(null);
                 ProjectionPage data = app.require(ProjectionReader.class).read(queryId, pageSize, after, page);
+                if (data.getTotal() == 0 && unknownQuery(app, queryId)) {
+                    return projectionNotFound(queryId);
+                }
                 ContentResponse<ProjectionPage> response = ContentResponse.Builder.<ProjectionPage>builder(OK, NOT_FOUND)
                         .data(Optional.of(data))
                         .compose();
@@ -458,6 +461,9 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                 String field = req.param("field").toOptional().orElse(null);
                 int size = req.param("size").toOptional(Integer.class).orElse(ProjectionAggregator.DEFAULT_SIZE);
                 ProjectionAggregation data = app.require(ProjectionAggregator.class).aggregate(queryId, tag, field, size);
+                if (data.getTotal() == 0 && unknownQuery(app, queryId)) {
+                    return projectionNotFound(queryId);
+                }
                 ContentResponse<ProjectionAggregation> response = ContentResponse.Builder.<ProjectionAggregation>builder(OK, NOT_FOUND)
                         .data(Optional.of(data))
                         .compose();
@@ -468,6 +474,24 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                         .compose();
                 return Results.with(response, BAD_REQUEST.getStatus());
             }
+        }
+
+        /**
+         * a query id with no saved rows that the engine doesn't know (no query, saved or in memory, and no projection
+         * running or done here): it never existed, was deleted or has expired
+         */
+        static boolean unknownQuery(Jooby app, String queryId) {
+            return !app.require(com.yangdb.fuse.dispatcher.resource.store.ResourceStore.class).getQueryResource(queryId).isPresent()
+                    && !app.require(ProjectionProgressRegistry.class).get(queryId).isPresent();
+        }
+
+        /** 404 on the projection read and aggregate routes, with the error where their 400s carry it */
+        public static Result projectionNotFound(String queryId) {
+            ContentResponse<Object> response = ContentResponse.Builder.builder(NOT_FOUND, NOT_FOUND)
+                    .error(new FuseError.FuseErrorException(new FuseError.NotFound("Query", "query " + queryId
+                            + " not found: it never existed, was deleted or has expired, and has no saved rows")))
+                    .compose();
+            return Results.with(response, NOT_FOUND.getStatus());
         }
 
         /** GET /fuse/query/{queryId}/projection/progress : state, rows, pages and errors of the query's projection; 404 when this engine has none */

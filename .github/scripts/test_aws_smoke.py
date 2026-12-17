@@ -335,30 +335,33 @@ class ProductionChecks(unittest.TestCase):
         self.assertEqual("e", sc.answer_error({"error": "e"}))
         self.assertEqual("e", sc.answer_error({"data": {"error": "e"}}))
 
-    def test_restart_old_cursor_page_with_the_error_under_data_is_reported_not_answered(self):
+    def test_restart_old_cursor_answered_with_an_error_under_data_and_status_200_fails(self):
         sc = self.sc()
         sc.engine_healthy = lambda fuse, timeout=300: 12
         sc.engine_run = lambda *a, **k: ({"Dragon": 3}, 0, {})
 
         def http(m, u, b=None, t=0):
-            if "nextPageData" in u:
+            if "/cursor/1/" in u:
                 return {"data": {"error": {"errorDescription": "cursor interrupted"}}}
             return {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
         sc.engine_http = http
         sc.check_restart("f", self.FakeDomain(), "true")
-        old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")][0]
-        self.assertEqual("info", old[3])
-        self.assertIn("cursor interrupted", old[2])
-        self.assertNotEqual("answered", old[2])
+        old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")]
+        self.assertEqual(2, len(old))
+        for row in old:
+            self.assertEqual("FAIL", row[3])
+            self.assertIn("cursor interrupted", row[2])
 
-    def test_restart_waits_for_health_checks_what_survived_and_does_not_judge_the_old_cursor(self):
+    def test_restart_waits_for_health_checks_what_survived_and_the_old_cursor_is_refused_with_409(self):
         sc = self.sc()
         sc.engine_healthy = lambda fuse, timeout=300: 12
         sc.engine_run = lambda *a, **k: ({"Dragon": 3}, 0, {})
+        asked = []
 
         def http(m, u, b=None, t=0):
-            if "nextPageData" in u:
-                raise sc.urllib.error.HTTPError(u, 404, "no cursor", {}, None)
+            if "/cursor/1/" in u:
+                asked.append((m, u.split("/cursor/1/")[1].split("?")[0]))
+                raise sc.urllib.error.HTTPError(u, 409, "interrupted", {}, None)
             return {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
         sc.engine_http = http
         sc.check_restart("f", self.FakeDomain(), "true")
@@ -366,8 +369,23 @@ class ProductionChecks(unittest.TestCase):
         self.assertEqual("pass", v["restart the engine: it is healthy again after"])
         self.assertEqual("pass", v["count of Dragon after the restart"])
         self.assertEqual("pass", v["a new query with a cursor after the restart"])
-        old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")][0]
-        self.assertEqual(("info", "HTTP 404"), (old[3], old[2]))
+        self.assertEqual("pass", v["the cursor made before the restart, next page: refused with 409"])
+        self.assertEqual("pass", v["the cursor made before the restart, new page: refused with 409"])
+        self.assertEqual([("GET", "nextPageData"), ("POST", "page")], asked)
+
+    def test_restart_old_cursor_answering_500_fails(self):
+        sc = self.sc()
+        sc.engine_healthy = lambda fuse, timeout=300: 12
+        sc.engine_run = lambda *a, **k: ({"Dragon": 3}, 0, {})
+
+        def http(m, u, b=None, t=0):
+            if "/cursor/1/" in u:
+                raise sc.urllib.error.HTTPError(u, 500, "lost", {}, None)
+            return {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.engine_http = http
+        sc.check_restart("f", self.FakeDomain(), "true")
+        old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")]
+        self.assertEqual([("HTTP 500", "FAIL")] * 2, [(r[2], r[3]) for r in old])
 
     def test_restart_that_never_comes_back_fails_and_stops(self):
         sc = self.sc()

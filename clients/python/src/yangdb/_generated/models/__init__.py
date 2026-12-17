@@ -15,6 +15,9 @@ from .aggregate_projection_response_400_type_1_error import AggregateProjectionR
 from .aggregate_projection_response_401_type_1 import AggregateProjectionResponse401Type1
 from .aggregate_projection_response_401_type_1_data_type_1 import AggregateProjectionResponse401Type1DataType1
 from .aggregate_projection_response_401_type_1_error import AggregateProjectionResponse401Type1Error
+from .aggregate_projection_response_404_type_1 import AggregateProjectionResponse404Type1
+from .aggregate_projection_response_404_type_1_data_type_1 import AggregateProjectionResponse404Type1DataType1
+from .aggregate_projection_response_404_type_1_error import AggregateProjectionResponse404Type1Error
 from .aggregate_projection_response_500_type_1 import AggregateProjectionResponse500Type1
 from .aggregate_projection_response_500_type_1_data_type_1 import AggregateProjectionResponse500Type1DataType1
 from .aggregate_projection_response_500_type_1_error import AggregateProjectionResponse500Type1Error
@@ -444,6 +447,9 @@ from .get_projection_response_400_type_1_error import GetProjectionResponse400Ty
 from .get_projection_response_401_type_1 import GetProjectionResponse401Type1
 from .get_projection_response_401_type_1_data_type_1 import GetProjectionResponse401Type1DataType1
 from .get_projection_response_401_type_1_error import GetProjectionResponse401Type1Error
+from .get_projection_response_404_type_1 import GetProjectionResponse404Type1
+from .get_projection_response_404_type_1_data_type_1 import GetProjectionResponse404Type1DataType1
+from .get_projection_response_404_type_1_error import GetProjectionResponse404Type1Error
 from .get_projection_response_500_type_1 import GetProjectionResponse500Type1
 from .get_projection_response_500_type_1_data_type_1 import GetProjectionResponse500Type1DataType1
 from .get_projection_response_500_type_1_error import GetProjectionResponse500Type1Error
@@ -1054,6 +1060,9 @@ __all__ = (
     "AggregateProjectionResponse401Type1",
     "AggregateProjectionResponse401Type1DataType1",
     "AggregateProjectionResponse401Type1Error",
+    "AggregateProjectionResponse404Type1",
+    "AggregateProjectionResponse404Type1DataType1",
+    "AggregateProjectionResponse404Type1Error",
     "AggregateProjectionResponse500Type1",
     "AggregateProjectionResponse500Type1DataType1",
     "AggregateProjectionResponse500Type1Error",
@@ -1483,6 +1492,9 @@ __all__ = (
     "GetProjectionResponse401Type1",
     "GetProjectionResponse401Type1DataType1",
     "GetProjectionResponse401Type1Error",
+    "GetProjectionResponse404Type1",
+    "GetProjectionResponse404Type1DataType1",
+    "GetProjectionResponse404Type1Error",
     "GetProjectionResponse500Type1",
     "GetProjectionResponse500Type1DataType1",
     "GetProjectionResponse500Type1Error",
