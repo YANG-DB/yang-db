@@ -513,7 +513,7 @@ tasks on one runner" under the AWS smoke test).
 
 - [ ] **Engine load report:** per-node load gauges in `GET /fuse/metrics` and in the node heartbeat `fuse_node_info`: requests
       in flight, open cursors, queue depth, CPU, heap, query latency p50. Today `/fuse/metrics` has the query timer per
-      language (which misses `GET /query/cypher/run`, KNOWN_ISSUES Q57), open cursors and the planner cache, and no
+      language (which misses `GET /query/cypher/run`, KNOWN_ISSUES Q58), open cursors and the planner cache, and no
       in-flight, CPU or heap gauge.
 - [ ] **Load-aware router:** a router that weights engine nodes by that heartbeat, built only if measurements show that the
       load balancer's least outstanding requests is not enough.
@@ -1835,7 +1835,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
                   next page and a new page of that cursor asked on task 2 (409 expected, F35.3a; the row shows the real answer); next pages
                   through the balancer (answered against 409, info); the same 100-query load on task 1 and through the balancer, side by side
                   (queries/s, p50, p95; measured, no scaling claim); requests per engine from the balancer's `X-Upstream-Addr` header; each task's
-                  `/fuse/metrics` before and after (the first CI rehearsal found the query timer absent: Q57, the engine does not time
+                  `/fuse/metrics` before and after (the first CI rehearsal found the query timer absent: Q58, the engine does not time
                   `GET /query/cypher/run`; flagged, not fixed). All
                   containers share the runner's CPU: balancing, not scale-out. The other checks stay on task 1. `results.json` key `multi_task`,
                   a small table in the benchmark report; the CI Docker e2e job rehearses the two-engine flow. No engine code changed.

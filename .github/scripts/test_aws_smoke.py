@@ -1656,7 +1656,7 @@ class MultiTask(unittest.TestCase):
         domain = self.fake(sc, scrape=lambda url: "fuse_cursors_open 1.0\n")
         sc.check_multi_task(self.LB, domain, self.TASKS, workers=1, queries=2)
         said = self.verdicts(sc)["multi-task: task 1's share of the balanced load (its /fuse/metrics)"][1]
-        self.assertIn("does not time GET /query/cypher/run (Q57)", said)
+        self.assertIn("does not time GET /query/cypher/run (Q58)", said)
 
     def test_engine_run_seen_reads_the_answer_and_the_upstream_header(self):
         sc = self.sc()

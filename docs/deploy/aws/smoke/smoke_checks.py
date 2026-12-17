@@ -924,9 +924,9 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
         if d is None:
             # the first CI rehearsal (2026-12-17): the timer is not there after the load. The engine registers
             # /fuse/query/cypher/run as its own route (QueryControllerRegistrar), which the per-language timer of
-            # /fuse/query/:lang/run does not see (KNOWN_ISSUES Q57); the balancer_spread row counts instead
+            # /fuse/query/:lang/run does not see (KNOWN_ISSUES Q58); the balancer_spread row counts instead
             said = a.get("error") or b.get("error") or ("fuse_query_latency_seconds_count is not in /fuse/metrics: the engine does not "
-                                                         "time GET /query/cypher/run (Q57)")
+                                                         "time GET /query/cypher/run (Q58)")
         else:
             said = (f"{d} queries ({share:.0%} of {total})" if share is not None else f"{d} queries") + \
                 f", open cursors {b['cursors_open']} before, {a['cursors_open']} after"

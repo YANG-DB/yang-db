@@ -359,7 +359,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
-### Q57 — `fuse_query_latency_seconds` does not count `GET /fuse/query/cypher/run` · **open** (flagged, not fixed)
+### Q58 — `fuse_query_latency_seconds` does not count `GET /fuse/query/cypher/run` · **open** (flagged, not fixed)
 - **Found by** the CI rehearsal of the smoke test's two-engine flow (PR #423, 2026-12-17): after 100 one-hop Cypher runs
   through the balancer, neither engine's `GET /fuse/metrics` had `fuse_query_latency_seconds_count` at all.
 - **Cause** (code reading, not confirmed by a test): the F15 timer (`MetricsAppRegistrar`) records only requests whose
