@@ -58,15 +58,18 @@ import static org.junit.Assert.assertTrue;
 public class QueryDriverBaseNextPageErrorTest {
     private RuntimeException pageFailure;
     private QueryDriverBase driver;
+    private InMemoryResourceStore store;
 
     @Before
     public void setUp() {
         PageDriver pages = (PageDriver) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class[]{PageDriver.class}, (proxy, method, args) -> {
+                    if (pageFailure == null) return Optional.empty();
                     throw pageFailure;
                 });
         // the query is translated and stored as on the real path; the page is a stand-in
-        driver = new QueryDriverBase(null, pages, null, null, query -> ValidationResult.OK, new InMemoryResourceStore(),
+        store = new InMemoryResourceStore();
+        driver = new QueryDriverBase(null, pages, null, null, query -> ValidationResult.OK, store,
                 new DefaultAppUrlSupplier("/fuse")) {
             @Override
             protected Optional<QueryResourceInfo> create(CreateJsonQueryRequest request, QueryMetadata metadata) {
@@ -136,5 +139,41 @@ public class QueryDriverBaseNextPageErrorTest {
         assertFalse("500, not a refusal: " + error, error instanceof FuseError.Refusal);
         assertFalse(error instanceof FuseError.NotFound || error instanceof FuseError.Conflict);
         assertEquals("boom", error.getErrorDescription());
+    }
+
+    /** F12 P4: a cursor id the query doesn't have answered 500 ("failed fetching next page"); now 404 */
+    @Test
+    public void testNextPageOfAnUnknownCursorIsNotFound() {
+        Object page = driver.getNextPageData("q", Optional.of("99"), 10, false).get();
+        FuseError error = ((QueryResourceInfo) page).getError();
+        assertTrue("404: " + error, error instanceof FuseError.NotFound);
+        assertTrue(error.getErrorDescription(), error.getErrorDescription().contains("99"));
+    }
+
+    /** F12 P4: a query with no cursor, and no cursor named: 404, not 500 */
+    @Test
+    public void testNextPageOfAQueryWithoutACursorIsNotFound() {
+        Query query = Query.Builder.instance().withName("bare").withOnt("Dragons").build();
+        assertEquals(null, driver.create(new CreateQueryRequest("bare", "bare", query)).get().getError());
+        Object page = driver.getNextPageData("bare", Optional.empty(), 10, false).get();
+        assertTrue(page.toString(), ((QueryResourceInfo) page).getError() instanceof FuseError.NotFound);
+    }
+
+    /** no page for a cursor the query has: still a plain error (500) */
+    @Test
+    public void testNoPageForAKnownCursorStaysAPlainError() {
+        store.getQueryResource("q").get().addCursorResource("1", new com.yangdb.fuse.dispatcher.resource.CursorResource("1", null, null, null));
+        FuseError error = nextPageError();
+        assertFalse("500: " + error, error instanceof FuseError.NotFound || error instanceof FuseError.Refusal);
+        assertTrue(error.getErrorDescription(), error.getErrorDescription().startsWith("failed fetching next page"));
+    }
+
+    /** F12 P4: deleting an unknown query answered 202 with false; now nothing (404), as an unknown cursor or page */
+    @Test
+    public void testDeleteOfAnUnknownQueryIsNotFound() {
+        assertFalse(driver.delete("nope").isPresent());
+        assertEquals(Optional.of(true), driver.delete("q"));
+        assertFalse(store.getQueryResource("q").isPresent());
+        assertFalse("deleted already", driver.delete("q").isPresent());
     }
 }
