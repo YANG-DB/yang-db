@@ -359,6 +359,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q58 — `fuse_query_latency_seconds` does not count `GET /fuse/query/cypher/run` · **open** (flagged, not fixed)
+- **Found by** the CI rehearsal of the smoke test's two-engine flow (PR #423, 2026-12-17): after 100 one-hop Cypher runs
+  through the balancer, neither engine's `GET /fuse/metrics` had `fuse_query_latency_seconds_count` at all.
+- **Cause** (code reading, not confirmed by a test): the F15 timer (`MetricsAppRegistrar`) records only requests whose
+  route pattern has `/:lang`. `FuseApp` registers the generic `/query/:lang` routes last, and
+  `QueryControllerRegistrar` has its own fixed `/fuse/query/cypher/run` (GET and POST), which serves the request, so
+  the timer never sees it. `MetricsAppRegistrarTest.testScrapeAfterQueryShowsTheLanguageTimer` passes because its
+  app has only the `:lang` route.
+- **Effect:** the per-language query timer misses Cypher runs (likely other fixed query routes too, not checked), so
+  `/fuse/metrics` cannot show a node's query count or latency. The smoke test's per-task share row says so and uses
+  the balancer's `X-Upstream-Addr` header instead. Fold into the 0.19.0 engine load report (ROADMAP).
+
 ### Q56 — A new page of an unknown or expired query answered 500; its next page answers 404 · **fixed** (for 0.18.0)
 - **Found by** the AWS smoke run at scale `large` (2026-12-17): after the restart, the cursor of a query made more than 5
   minutes before (a `_volatile` query, default ttl 5 minutes) answered 404 on `nextPageData` and 500 on

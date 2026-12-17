@@ -41,6 +41,8 @@ server {
         proxy_set_header Connection "";
         proxy_set_header Host $host;
         proxy_next_upstream off;
+        # which engine answered (an address): the smoke checks count requests per engine from it, never store it
+        add_header X-Upstream-Addr $upstream_addr always;
         proxy_connect_timeout 10s;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;

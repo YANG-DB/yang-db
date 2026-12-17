@@ -490,8 +490,9 @@ runs that many engine containers behind nginx `least_conn`, the closest local ma
 outstanding requests" algorithm (an approximation), without stickiness. All of them run on **one GitHub runner and share its
 CPU**, so it measures how load is spread and what a cursor does on another task (a saved page is served, a next page is
 refused with 409, F35.3a), not how throughput grows with tasks: the same load on one task and through the balancer is shown
-side by side, with no scaling claim. Each task's share comes from its `GET /fuse/metrics` (`fuse_query_latency_seconds`
-count, `fuse_cursors_open`); the metrics have no in-flight, CPU or heap gauge yet (planned for 0.19.0). Separate Fargate
+side by side, with no scaling claim. Each task's share is counted from a header the balancer adds; `GET /fuse/metrics` is scraped too, but
+its query timer misses `GET /query/cypher/run` (KNOWN_ISSUES Q58) and it has no in-flight, CPU or heap gauge yet
+(planned for 0.19.0). Separate Fargate
 tasks are a later run. Until then, keep sticky sessions (Step 6, "More tasks").
 
 What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains, UltraWarm
