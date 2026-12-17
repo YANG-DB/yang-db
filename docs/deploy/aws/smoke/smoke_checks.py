@@ -347,7 +347,8 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
             t_run = (time.perf_counter() - t) * 1000
             rows = ents.get("Horse", 0)
             t = time.perf_counter()
-            _, _, proj = engine_run(fuse, q, cursor="projection", page_size=max(target * 2, 1000))
+            # the projection cursor drains the whole query itself, page_size rows per bulk write: never one batch of everything
+            _, _, proj = engine_run(fuse, q, cursor="projection", page_size=RUN_PAGE_SIZE)
             t_write = (time.perf_counter() - t) * 1000
             qid = (proj.get("data") or {}).get("resourceId")
             domain.call("POST", "/projection_dragons/_refresh")

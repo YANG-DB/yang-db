@@ -588,6 +588,17 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertIn("truncated", str(fail[0][2]))
         self.assertIn("EngineError", str(fail[0][2]))
 
+    def test_projection_write_asks_for_pages_of_the_run_page_size_never_one_page_of_everything(self):
+        sc = self.sc()
+        self._projection_fake(sc, 40)
+        seen = []
+        http = sc.engine_http
+        sc.engine_http = lambda m, u, b=None, t=0: (seen.append(u), http(m, u, b, t))[1]
+        sc.check_projection_scale("f", ProductionChecks.FakeDomain(counts={"projection_dragons": 40}), 1000000, [1000000], page_size=10)
+        writes = [u for u in seen if "cursorType=projection" in u]
+        self.assertEqual(1, len(writes))
+        self.assertIn(f"pageSize={sc.RUN_PAGE_SIZE}", writes[0])
+
     def test_projection_scale_fails_when_fewer_rows_were_saved_than_the_run_returned(self):
         sc = self.sc()
         self._projection_fake(sc, 40)
