@@ -139,6 +139,13 @@
             <type>test-jar</type>
             <scope>test</scope>
         </dependency>
+        <!-- validates serialized answers against the OpenAPI spec's schemas (OpenApiSchemasTest); same version as fuse-model -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>1.5.6</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
