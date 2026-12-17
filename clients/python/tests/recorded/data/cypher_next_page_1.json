@@ -1,0 +1,141 @@
+{
+ "name": "cypher_next_page_1",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-pages/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 2,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258349486473216",
+  "elapsed": "00000005",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000005",
+  "data": {
+   "queryId": "rec-pages",
+   "cursorId": "2",
+   "timestamp": 1797481906451,
+   "pattern": {
+    "ont": "Dragons",
+    "name": "rec-pages"
+   },
+   "assignments": [
+    {
+     "entities": [
+      {
+       "eTag": [
+        "d"
+       ],
+       "eType": "Dragon",
+       "properties": [
+        {
+         "pType": "color",
+         "agg": "raw",
+         "value": "GRAY"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "power",
+         "agg": "raw",
+         "value": "38"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1968-12-19 06:26:11.000"
+        }
+       ],
+       "id": "90",
+       "label": "Dragon",
+       "tag": "d"
+      },
+      {
+       "eTag": [
+        "p"
+       ],
+       "eType": "Person",
+       "properties": [
+        {
+         "pType": "firstName",
+         "agg": "raw",
+         "value": "Nikita"
+        },
+        {
+         "pType": "lastName",
+         "agg": "raw",
+         "value": "VonRueden"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "deathDate",
+         "agg": "raw",
+         "value": "485894527849"
+        },
+        {
+         "pType": "name",
+         "agg": "raw",
+         "value": "Nikita VonRueden"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1911-05-25 19:21:27.849"
+        },
+        {
+         "pType": "height",
+         "agg": "raw",
+         "value": "172"
+        }
+       ],
+       "id": "5",
+       "label": "Person",
+       "tag": "p"
+      }
+     ],
+     "relationships": [
+      {
+       "rID": "Own:dragon_90_5",
+       "agg": false,
+       "rType": "Own",
+       "directional": false,
+       "eID1": "5",
+       "eID2": "90",
+       "rTag": "o",
+       "eTag1": "p",
+       "eTag2": "d",
+       "properties": [
+        {
+         "pType": "endDate",
+         "agg": "raw",
+         "value": "1969-11-12 18:27:48.039"
+        },
+        {
+         "pType": "startDate",
+         "agg": "raw",
+         "value": "1963-10-06 16:18:57.408"
+        }
+       ]
+      }
+     ],
+     "id": 2170207188090486137
+    }
+   ],
+   "resultType": "assignments"
+  }
+ }
+}

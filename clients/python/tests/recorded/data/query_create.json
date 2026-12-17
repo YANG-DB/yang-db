@@ -1,0 +1,37 @@
+{
+ "name": "query_create",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-cursor",
+   "name": "rec-cursor",
+   "type": "cypher",
+   "query": "MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE p.name STARTS WITH 'N' RETURN *",
+   "ontology": "Dragons"
+  },
+  "credentials": "none"
+ },
+ "status": 201,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258349645856768",
+  "elapsed": "00000180",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000180",
+  "data": {
+   "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-cursor",
+   "resourceId": "rec-cursor",
+   "cursorStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-cursor/cursor",
+   "explainPlanUrl": "http://172.18.0.3:8888/fuse/query/rec-cursor/plan",
+   "v1QueryUrl": "http://172.18.0.3:8888/fuse/query/rec-cursor/v1",
+   "asgUrl": "http://172.18.0.3:8888/fuse/query/rec-cursor/asg",
+   "type": "concrete",
+   "error": null,
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

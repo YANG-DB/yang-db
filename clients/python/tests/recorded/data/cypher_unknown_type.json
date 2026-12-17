@@ -1,0 +1,47 @@
+{
+ "name": "cypher_unknown_type",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-unknown-type",
+   "name": "rec-unknown-type",
+   "type": "cypher",
+   "query": "MATCH (x:Wyvern) RETURN x",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "paths",
+    "createPageRequest": {
+     "pageSize": 10,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 500,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258354205065216",
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "No Ontology entity for value ",
+    "errorDescription": "No Ontology entity for value[Wyvern]"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

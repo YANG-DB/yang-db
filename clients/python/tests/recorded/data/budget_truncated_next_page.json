@@ -1,0 +1,70 @@
+{
+ "name": "budget_truncated_next_page",
+ "note": "after a truncated first page",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-budget-cut/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 100000,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258353143906304",
+  "elapsed": "00000009",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000009",
+  "data": {
+   "queryId": "rec-budget-cut",
+   "cursorId": "2",
+   "timestamp": 1797481907516,
+   "truncated": {
+    "budget": "maxNodes",
+    "limit": 3,
+    "hop": "A"
+   },
+   "pattern": {
+    "ont": "Dragons",
+    "name": "owners",
+    "elements": [
+     {
+      "type": "Start",
+      "eNum": 0,
+      "next": 1
+     },
+     {
+      "type": "ETyped",
+      "eNum": 1,
+      "eTag": "A",
+      "next": 2,
+      "eType": "Person",
+      "typed": "Person"
+     },
+     {
+      "type": "Rel",
+      "eNum": 2,
+      "rType": "Own",
+      "dir": "R",
+      "wrapper": "Rel[2]",
+      "next": 3,
+      "typed": "Own",
+      "eTag": "Rel[2]"
+     },
+     {
+      "type": "ETyped",
+      "eNum": 3,
+      "eTag": "B",
+      "next": -1,
+      "eType": "Dragon",
+      "typed": "Dragon"
+     }
+    ]
+   },
+   "resultType": "assignments"
+  }
+ }
+}

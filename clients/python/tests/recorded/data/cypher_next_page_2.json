@@ -1,0 +1,32 @@
+{
+ "name": "cypher_next_page_2",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-pages/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 2,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258349520027648",
+  "elapsed": "00000004",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000004",
+  "data": {
+   "queryId": "rec-pages",
+   "cursorId": "2",
+   "timestamp": 1797481906451,
+   "pattern": {
+    "ont": "Dragons",
+    "name": "rec-pages"
+   },
+   "resultType": "assignments"
+  }
+ }
+}

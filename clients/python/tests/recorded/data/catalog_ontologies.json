@@ -1,0 +1,3080 @@
+{
+ "name": "catalog_ontologies",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/catalog/ontology",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258348131713024",
+  "elapsed": "00000000",
+  "renderElapsed": "00000002",
+  "totalElapsed": "00000002",
+  "data": [
+   {
+    "directives": [],
+    "entityTypes": [],
+    "relationshipTypes": [],
+    "properties": [],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "directives": [],
+    "entityTypes": [],
+    "relationshipTypes": [],
+    "properties": [],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "GoldenTraces",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Log",
+      "name": "Log",
+      "properties": [
+       "body",
+       "logId",
+       "serviceName",
+       "severityText",
+       "spanId",
+       "traceId"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "ServiceMap",
+      "name": "ServiceMap",
+      "properties": [
+       "destination_domain",
+       "destination_resource",
+       "hashId",
+       "kind",
+       "serviceName",
+       "target_domain",
+       "target_resource",
+       "traceGroupName"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Span",
+      "name": "Span",
+      "properties": [
+       "durationInNanos",
+       "kind",
+       "name",
+       "parentSpanId",
+       "serviceName",
+       "spanId",
+       "startTime",
+       "traceId"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Service",
+      "name": "Service",
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Trace",
+      "name": "Trace",
+      "properties": [
+       "traceGroup"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasSpan",
+      "name": "HasSpan",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Log",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Span",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "ParentSpan",
+      "name": "ParentSpan",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Span",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasService",
+      "name": "HasService",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Log",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Service",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "ServiceMap",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Service",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Service",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "LogHasTrace",
+      "name": "LogHasTrace",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Log",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Trace",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "SpanHasTrace",
+      "name": "SpanHasTrace",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Trace",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "DestinationService",
+      "name": "DestinationService",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "ServiceMap",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Service",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "TargetService",
+      "name": "TargetService",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "ServiceMap",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Service",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "traceGroupName",
+      "name": "traceGroupName",
+      "type": "string"
+     },
+     {
+      "pType": "traceId",
+      "name": "traceId",
+      "type": "string"
+     },
+     {
+      "pType": "destination_resource",
+      "name": "destination_resource",
+      "type": "string"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "kind",
+      "name": "kind",
+      "type": "string"
+     },
+     {
+      "pType": "target_domain",
+      "name": "target_domain",
+      "type": "string"
+     },
+     {
+      "pType": "severityText",
+      "name": "severityText",
+      "type": "string"
+     },
+     {
+      "pType": "spanId",
+      "name": "spanId",
+      "type": "string"
+     },
+     {
+      "pType": "target_resource",
+      "name": "target_resource",
+      "type": "string"
+     },
+     {
+      "pType": "durationInNanos",
+      "name": "durationInNanos",
+      "type": "long"
+     },
+     {
+      "pType": "traceGroup",
+      "name": "traceGroup",
+      "type": "string"
+     },
+     {
+      "pType": "logId",
+      "name": "logId",
+      "type": "string"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "string"
+     },
+     {
+      "pType": "parentSpanId",
+      "name": "parentSpanId",
+      "type": "string"
+     },
+     {
+      "pType": "startTime",
+      "name": "startTime",
+      "type": "date"
+     },
+     {
+      "pType": "serviceName",
+      "name": "serviceName",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     },
+     {
+      "pType": "hashId",
+      "name": "hashId",
+      "type": "string"
+     },
+     {
+      "pType": "body",
+      "name": "body",
+      "type": "text"
+     },
+     {
+      "pType": "destination_domain",
+      "name": "destination_domain",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "SuggestedTraces",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Span",
+      "name": "Span",
+      "properties": [
+       "durationInNanos",
+       "kind",
+       "name",
+       "parentSpanId",
+       "serviceName",
+       "spanId",
+       "startTime",
+       "traceId"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Service",
+      "name": "Service",
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Trace",
+      "name": "Trace",
+      "properties": [
+       "traceGroup"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "ParentSpan",
+      "name": "ParentSpan",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Span",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasService",
+      "name": "HasService",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Service",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasTrace",
+      "name": "HasTrace",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Trace",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "spanId",
+      "name": "spanId",
+      "type": "string"
+     },
+     {
+      "pType": "durationInNanos",
+      "name": "durationInNanos",
+      "type": "long"
+     },
+     {
+      "pType": "traceId",
+      "name": "traceId",
+      "type": "string"
+     },
+     {
+      "pType": "traceGroup",
+      "name": "traceGroup",
+      "type": "string"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "string"
+     },
+     {
+      "pType": "parentSpanId",
+      "name": "parentSpanId",
+      "type": "string"
+     },
+     {
+      "pType": "startTime",
+      "name": "startTime",
+      "type": "date"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "kind",
+      "name": "kind",
+      "type": "string"
+     },
+     {
+      "pType": "serviceName",
+      "name": "serviceName",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "Flights",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Airport",
+      "name": "Airport",
+      "properties": [
+       "name",
+       "city",
+       "country",
+       "region",
+       "location"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Carrier",
+      "name": "Carrier",
+      "properties": [
+       "name"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Flight",
+      "name": "Flight",
+      "properties": [
+       "flightNum",
+       "timestamp",
+       "dayOfWeek",
+       "price",
+       "distanceKm",
+       "durationMin",
+       "delayMin",
+       "delayed",
+       "delayType",
+       "cancelled",
+       "originWeather",
+       "destWeather"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "DepartsFrom",
+      "name": "DepartsFrom",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Airport",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "ArrivesAt",
+      "name": "ArrivesAt",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Airport",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "OperatedBy",
+      "name": "OperatedBy",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Carrier",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Route",
+      "name": "Route",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Airport",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Airport",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "flights",
+       "minPrice",
+       "avgPrice",
+       "distanceKm"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "flights",
+      "name": "flights",
+      "type": "int"
+     },
+     {
+      "pType": "minPrice",
+      "name": "minPrice",
+      "type": "float"
+     },
+     {
+      "pType": "destWeather",
+      "name": "destWeather",
+      "type": "string"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "delayed",
+      "name": "delayed",
+      "type": "string"
+     },
+     {
+      "pType": "flightNum",
+      "name": "flightNum",
+      "type": "string"
+     },
+     {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+     },
+     {
+      "pType": "dayOfWeek",
+      "name": "dayOfWeek",
+      "type": "int"
+     },
+     {
+      "pType": "avgPrice",
+      "name": "avgPrice",
+      "type": "float"
+     },
+     {
+      "pType": "distanceKm",
+      "name": "distanceKm",
+      "type": "float"
+     },
+     {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+     },
+     {
+      "pType": "delayType",
+      "name": "delayType",
+      "type": "string"
+     },
+     {
+      "pType": "city",
+      "name": "city",
+      "type": "string"
+     },
+     {
+      "pType": "price",
+      "name": "price",
+      "type": "float"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+     },
+     {
+      "pType": "cancelled",
+      "name": "cancelled",
+      "type": "string"
+     },
+     {
+      "pType": "durationMin",
+      "name": "durationMin",
+      "type": "float"
+     },
+     {
+      "pType": "delayMin",
+      "name": "delayMin",
+      "type": "int"
+     },
+     {
+      "pType": "originWeather",
+      "name": "originWeather",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     },
+     {
+      "pType": "region",
+      "name": "region",
+      "type": "string"
+     },
+     {
+      "pType": "location",
+      "name": "location",
+      "type": "geo"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "OtelTraces",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Span",
+      "name": "Span",
+      "properties": [
+       "spanId",
+       "traceId",
+       "parentSpanId",
+       "serviceName",
+       "name",
+       "kind",
+       "durationInNanos",
+       "startTime"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Service",
+      "name": "Service",
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Trace",
+      "name": "Trace",
+      "properties": [
+       "traceGroup"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "ChildOf",
+      "name": "ChildOf",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Span",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Of",
+      "name": "Of",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Service",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "In",
+      "name": "In",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Span",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Trace",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "spanId",
+      "name": "spanId",
+      "type": "string"
+     },
+     {
+      "pType": "traceId",
+      "name": "traceId",
+      "type": "string"
+     },
+     {
+      "pType": "durationInNanos",
+      "name": "durationInNanos",
+      "type": "long"
+     },
+     {
+      "pType": "traceGroup",
+      "name": "traceGroup",
+      "type": "string"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "string"
+     },
+     {
+      "pType": "parentSpanId",
+      "name": "parentSpanId",
+      "type": "string"
+     },
+     {
+      "pType": "startTime",
+      "name": "startTime",
+      "type": "date"
+     },
+     {
+      "pType": "kind",
+      "name": "kind",
+      "type": "string"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "serviceName",
+      "name": "serviceName",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "OpenAlex",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Paper",
+      "name": "Paper",
+      "properties": [
+       "title",
+       "abstract",
+       "year",
+       "citedByCount",
+       "doi",
+       "embedding"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Author",
+      "name": "Author",
+      "properties": [
+       "name"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Institution",
+      "name": "Institution",
+      "properties": [
+       "name",
+       "country"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Topic",
+      "name": "Topic",
+      "properties": [
+       "name",
+       "field"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "authored",
+      "name": "authored",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Author",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Paper",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "affiliated_with",
+      "name": "affiliated_with",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Author",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Institution",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "has_topic",
+      "name": "has_topic",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Paper",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Topic",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "cites",
+      "name": "cites",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Paper",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Paper",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "embedding",
+      "name": "embedding",
+      "type": "knn_vector(384, cosinesimil, lucene)"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     },
+     {
+      "pType": "title",
+      "name": "title",
+      "type": "text"
+     },
+     {
+      "pType": "abstract",
+      "name": "abstract",
+      "type": "text"
+     },
+     {
+      "pType": "doi",
+      "name": "doi",
+      "type": "string"
+     },
+     {
+      "pType": "citedByCount",
+      "name": "citedByCount",
+      "type": "int"
+     },
+     {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+     },
+     {
+      "pType": "year",
+      "name": "year",
+      "type": "int"
+     },
+     {
+      "pType": "field",
+      "name": "field",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "GoldenDragons",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Dragon",
+      "name": "Dragon",
+      "properties": [
+       "birthDate",
+       "color",
+       "gender",
+       "name",
+       "power"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Guild",
+      "name": "Guild",
+      "properties": [
+       "description",
+       "establishDate",
+       "iconId",
+       "name",
+       "url"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Horse",
+      "name": "Horse",
+      "properties": [
+       "distance",
+       "maxSpeed",
+       "name",
+       "weight"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Kingdom",
+      "name": "Kingdom",
+      "properties": [
+       "funds",
+       "independenceDay",
+       "king",
+       "name",
+       "queen"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Person",
+      "name": "Person",
+      "properties": [
+       "birthDate",
+       "deathDate",
+       "firstName",
+       "gender",
+       "height",
+       "lastName",
+       "name"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Profession",
+      "name": "Profession",
+      "properties": [
+       "certification",
+       "experience",
+       "name",
+       "salary"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Fire",
+      "name": "Fire",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Dragon",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Dragon",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "date",
+       "temperature"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Freeze",
+      "name": "Freeze",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Dragon",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Dragon",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "date",
+       "temperature"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Know",
+      "name": "Know",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Person",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "MemberOf",
+      "name": "MemberOf",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Guild",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "endDate",
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "OriginatedIn",
+      "name": "OriginatedIn",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Dragon",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "Horse",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Own",
+      "name": "Own",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Dragon",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Horse",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "endDate",
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasProfession",
+      "name": "HasProfession",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Profession",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "RegisteredIn",
+      "name": "RegisteredIn",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Guild",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "SubjectOf",
+      "name": "SubjectOf",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "lastName",
+      "name": "lastName",
+      "type": "text"
+     },
+     {
+      "pType": "king",
+      "name": "king",
+      "type": "text"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "height",
+      "name": "height",
+      "type": "int"
+     },
+     {
+      "pType": "experience",
+      "name": "experience",
+      "type": "string"
+     },
+     {
+      "pType": "maxSpeed",
+      "name": "maxSpeed",
+      "type": "int"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+     },
+     {
+      "pType": "iconId",
+      "name": "iconId",
+      "type": "string"
+     },
+     {
+      "pType": "temperature",
+      "name": "temperature",
+      "type": "int"
+     },
+     {
+      "pType": "independenceDay",
+      "name": "independenceDay",
+      "type": "string"
+     },
+     {
+      "pType": "certification",
+      "name": "certification",
+      "type": "string"
+     },
+     {
+      "pType": "url",
+      "name": "url",
+      "type": "string"
+     },
+     {
+      "pType": "distance",
+      "name": "distance",
+      "type": "int"
+     },
+     {
+      "pType": "power",
+      "name": "power",
+      "type": "int"
+     },
+     {
+      "pType": "description",
+      "name": "description",
+      "type": "text"
+     },
+     {
+      "pType": "funds",
+      "name": "funds",
+      "type": "float"
+     },
+     {
+      "pType": "gender",
+      "name": "gender",
+      "type": "string"
+     },
+     {
+      "pType": "salary",
+      "name": "salary",
+      "type": "int"
+     },
+     {
+      "pType": "date",
+      "name": "date",
+      "type": "date"
+     },
+     {
+      "pType": "weight",
+      "name": "weight",
+      "type": "int"
+     },
+     {
+      "pType": "establishDate",
+      "name": "establishDate",
+      "type": "date"
+     },
+     {
+      "pType": "deathDate",
+      "name": "deathDate",
+      "type": "string"
+     },
+     {
+      "pType": "queen",
+      "name": "queen",
+      "type": "text"
+     },
+     {
+      "pType": "endDate",
+      "name": "endDate",
+      "type": "date"
+     },
+     {
+      "pType": "color",
+      "name": "color",
+      "type": "string"
+     },
+     {
+      "pType": "birthDate",
+      "name": "birthDate",
+      "type": "date"
+     },
+     {
+      "pType": "startDate",
+      "name": "startDate",
+      "type": "date"
+     },
+     {
+      "pType": "firstName",
+      "name": "firstName",
+      "type": "text"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "Dragons",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Person",
+      "name": "Person",
+      "properties": [
+       "firstName",
+       "lastName",
+       "gender",
+       "birthDate",
+       "deathDate",
+       "height",
+       "name",
+       "profession"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Profession",
+      "name": "Profession",
+      "properties": [
+       "name",
+       "experience",
+       "certification",
+       "salary"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Horse",
+      "name": "Horse",
+      "properties": [
+       "name",
+       "weight",
+       "maxSpeed",
+       "distance"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Dragon",
+      "name": "Dragon",
+      "properties": [
+       "name",
+       "birthDate",
+       "power",
+       "gender",
+       "color"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ],
+      "aiContext": {
+       "description": "A dragon of the kingdoms: it can be owned, can breathe fire or ice at other dragons, and originated in a kingdom.",
+       "synonyms": [
+        "wyrm",
+        "drake"
+       ],
+       "instructions": "Match on name for a specific dragon; color and power are good filters.",
+       "exampleQuestions": [
+        "Which dragons are red?",
+        "Which dragons did Drogon fire at?"
+       ]
+      }
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Kingdom",
+      "name": "Kingdom",
+      "properties": [
+       "name",
+       "king",
+       "queen",
+       "independenceDay",
+       "funds"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Guild",
+      "name": "Guild",
+      "properties": [
+       "name",
+       "description",
+       "iconId",
+       "url",
+       "establishDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Own",
+      "name": "Own",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Dragon",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Horse",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate",
+       "endDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Know",
+      "name": "Know",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Person",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "MemberOf",
+      "name": "MemberOf",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Guild",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate",
+       "endDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Fire",
+      "name": "Fire",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Dragon",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Dragon",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "date",
+       "temperature"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ],
+      "aiContext": {
+       "description": "A dragon breathing fire at another dragon, with the date and the temperature of the flame.",
+       "synonyms": [
+        "burn",
+        "attack with fire"
+       ],
+       "instructions": "Directed edge Dragon to Dragon: the source is the dragon that breathed fire.",
+       "exampleQuestions": [
+        "Which dragons burned each other?"
+       ]
+      }
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "Freeze",
+      "name": "Freeze",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Dragon",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Dragon",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "date",
+       "temperature"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "OriginatedIn",
+      "name": "OriginatedIn",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Dragon",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "Horse",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "SubjectOf",
+      "name": "SubjectOf",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasProfession",
+      "name": "HasProfession",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Person",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Profession",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "type"
+      ],
+      "metadata": [
+       "id"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "RegisteredIn",
+      "name": "RegisteredIn",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Guild",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       },
+       {
+        "eTypeA": "Horse",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Kingdom",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "properties": [
+       "startDate"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "lastName",
+      "name": "lastName",
+      "type": "text"
+     },
+     {
+      "pType": "king",
+      "name": "king",
+      "type": "text"
+     },
+     {
+      "pType": "height",
+      "name": "height",
+      "type": "int"
+     },
+     {
+      "pType": "experience",
+      "name": "experience",
+      "type": "string"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "maxSpeed",
+      "name": "maxSpeed",
+      "type": "int"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+     },
+     {
+      "pType": "iconId",
+      "name": "iconId",
+      "type": "string"
+     },
+     {
+      "pType": "temperature",
+      "name": "temperature",
+      "type": "int"
+     },
+     {
+      "pType": "independenceDay",
+      "name": "independenceDay",
+      "type": "string"
+     },
+     {
+      "pType": "certification",
+      "name": "certification",
+      "type": "string"
+     },
+     {
+      "pType": "distance",
+      "name": "distance",
+      "type": "int"
+     },
+     {
+      "pType": "url",
+      "name": "url",
+      "type": "string"
+     },
+     {
+      "pType": "power",
+      "name": "power",
+      "type": "int"
+     },
+     {
+      "pType": "description",
+      "name": "description",
+      "type": "text"
+     },
+     {
+      "pType": "funds",
+      "name": "funds",
+      "type": "float"
+     },
+     {
+      "pType": "gender",
+      "name": "gender",
+      "type": "string"
+     },
+     {
+      "pType": "salary",
+      "name": "salary",
+      "type": "int"
+     },
+     {
+      "pType": "date",
+      "name": "date",
+      "type": "date"
+     },
+     {
+      "pType": "weight",
+      "name": "weight",
+      "type": "int"
+     },
+     {
+      "pType": "deathDate",
+      "name": "deathDate",
+      "type": "string"
+     },
+     {
+      "pType": "establishDate",
+      "name": "establishDate",
+      "type": "date"
+     },
+     {
+      "pType": "queen",
+      "name": "queen",
+      "type": "text"
+     },
+     {
+      "pType": "endDate",
+      "name": "endDate",
+      "type": "date"
+     },
+     {
+      "pType": "profession",
+      "name": "profession",
+      "type": "Profession"
+     },
+     {
+      "pType": "color",
+      "name": "color",
+      "type": "string",
+      "aiContext": {
+       "description": "The colour of a dragon, e.g. red, green or black.",
+       "synonyms": [
+        "colour",
+        "hue"
+       ],
+       "exampleQuestions": [
+        "Show me the black dragons"
+       ]
+      }
+     },
+     {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+     },
+     {
+      "pType": "birthDate",
+      "name": "birthDate",
+      "type": "date"
+     },
+     {
+      "pType": "startDate",
+      "name": "startDate",
+      "type": "date"
+     },
+     {
+      "pType": "firstName",
+      "name": "firstName",
+      "type": "text"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "KnnPapers",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Paper",
+      "name": "Paper",
+      "properties": [
+       "paperId",
+       "title",
+       "topic",
+       "embedding"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Topic",
+      "name": "Topic",
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "About",
+      "name": "About",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Paper",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Topic",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "title",
+      "name": "title",
+      "type": "string"
+     },
+     {
+      "pType": "embedding",
+      "name": "embedding",
+      "type": "knn_vector(4)"
+     },
+     {
+      "pType": "paperId",
+      "name": "paperId",
+      "type": "string"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     },
+     {
+      "pType": "topic",
+      "name": "topic",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "GoldenShop",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Customer",
+      "name": "Customer",
+      "properties": [
+       "country",
+       "customerId",
+       "name"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Order",
+      "name": "Order",
+      "properties": [
+       "customerId",
+       "orderId",
+       "placed",
+       "productIds",
+       "total"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Product",
+      "name": "Product",
+      "properties": [
+       "category",
+       "price",
+       "productId",
+       "title"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasCustomer",
+      "name": "HasCustomer",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Order",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Customer",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasProduct",
+      "name": "HasProduct",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Order",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Product",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "productId",
+      "name": "productId",
+      "type": "string"
+     },
+     {
+      "pType": "category",
+      "name": "category",
+      "type": "string"
+     },
+     {
+      "pType": "price",
+      "name": "price",
+      "type": "double"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+     },
+     {
+      "pType": "productIds",
+      "name": "productIds",
+      "type": "string"
+     },
+     {
+      "pType": "orderId",
+      "name": "orderId",
+      "type": "string"
+     },
+     {
+      "pType": "title",
+      "name": "title",
+      "type": "string"
+     },
+     {
+      "pType": "customerId",
+      "name": "customerId",
+      "type": "string"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "string"
+     },
+     {
+      "pType": "placed",
+      "name": "placed",
+      "type": "date"
+     },
+     {
+      "pType": "total",
+      "name": "total",
+      "type": "double"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "FlightEvents",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Airport",
+      "name": "Airport",
+      "properties": [
+       "name",
+       "city",
+       "country",
+       "region",
+       "location"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Carrier",
+      "name": "Carrier",
+      "properties": [
+       "name"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Flight",
+      "name": "Flight",
+      "properties": [
+       "flightNum",
+       "timestamp",
+       "dayOfWeek",
+       "price",
+       "distanceKm",
+       "durationMin",
+       "delayMin",
+       "delayed",
+       "delayType",
+       "cancelled",
+       "originWeather",
+       "destWeather"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "DepartsFrom",
+      "name": "DepartsFrom",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Airport",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "ArrivesAt",
+      "name": "ArrivesAt",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Airport",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "OperatedBy",
+      "name": "OperatedBy",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Carrier",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "destWeather",
+      "name": "destWeather",
+      "type": "string"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "delayed",
+      "name": "delayed",
+      "type": "string"
+     },
+     {
+      "pType": "flightNum",
+      "name": "flightNum",
+      "type": "string"
+     },
+     {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+     },
+     {
+      "pType": "dayOfWeek",
+      "name": "dayOfWeek",
+      "type": "int"
+     },
+     {
+      "pType": "distanceKm",
+      "name": "distanceKm",
+      "type": "float"
+     },
+     {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+     },
+     {
+      "pType": "delayType",
+      "name": "delayType",
+      "type": "string"
+     },
+     {
+      "pType": "city",
+      "name": "city",
+      "type": "string"
+     },
+     {
+      "pType": "price",
+      "name": "price",
+      "type": "float"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+     },
+     {
+      "pType": "cancelled",
+      "name": "cancelled",
+      "type": "string"
+     },
+     {
+      "pType": "durationMin",
+      "name": "durationMin",
+      "type": "float"
+     },
+     {
+      "pType": "delayMin",
+      "name": "delayMin",
+      "type": "int"
+     },
+     {
+      "pType": "originWeather",
+      "name": "originWeather",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     },
+     {
+      "pType": "region",
+      "name": "region",
+      "type": "string"
+     },
+     {
+      "pType": "location",
+      "name": "location",
+      "type": "geo"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "GoldenFlights",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Flight",
+      "name": "Flight",
+      "properties": [
+       "AvgTicketPrice",
+       "Cancelled",
+       "Carrier",
+       "DestAirportID",
+       "DestLocation",
+       "DestWeather",
+       "DistanceKilometers",
+       "DistanceMiles",
+       "FlightDelay",
+       "FlightDelayMin",
+       "FlightDelayType",
+       "FlightNum",
+       "FlightTimeHour",
+       "FlightTimeMin",
+       "OriginAirportID",
+       "OriginLocation",
+       "OriginWeather",
+       "dayOfWeek",
+       "timestamp"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Carrier",
+      "name": "Carrier",
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Airport",
+      "name": "Airport",
+      "properties": [
+       "name",
+       "cityName",
+       "country",
+       "region"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasCarrier",
+      "name": "HasCarrier",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Carrier",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "DestAirport",
+      "name": "DestAirport",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Airport",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "OriginAirport",
+      "name": "OriginAirport",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Flight",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "Airport",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "FlightTimeMin",
+      "name": "FlightTimeMin",
+      "type": "float"
+     },
+     {
+      "pType": "FlightNum",
+      "name": "FlightNum",
+      "type": "string"
+     },
+     {
+      "pType": "AvgTicketPrice",
+      "name": "AvgTicketPrice",
+      "type": "float"
+     },
+     {
+      "pType": "DestLocation",
+      "name": "DestLocation",
+      "type": "geo"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "DestWeather",
+      "name": "DestWeather",
+      "type": "string"
+     },
+     {
+      "pType": "FlightDelayMin",
+      "name": "FlightDelayMin",
+      "type": "int"
+     },
+     {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+     },
+     {
+      "pType": "Cancelled",
+      "name": "Cancelled",
+      "type": "string"
+     },
+     {
+      "pType": "dayOfWeek",
+      "name": "dayOfWeek",
+      "type": "int"
+     },
+     {
+      "pType": "OriginWeather",
+      "name": "OriginWeather",
+      "type": "string"
+     },
+     {
+      "pType": "Carrier",
+      "name": "Carrier",
+      "type": "string"
+     },
+     {
+      "pType": "DistanceMiles",
+      "name": "DistanceMiles",
+      "type": "float"
+     },
+     {
+      "pType": "DestAirportID",
+      "name": "DestAirportID",
+      "type": "string"
+     },
+     {
+      "pType": "OriginAirportID",
+      "name": "OriginAirportID",
+      "type": "string"
+     },
+     {
+      "pType": "cityName",
+      "name": "cityName",
+      "type": "string"
+     },
+     {
+      "pType": "FlightDelay",
+      "name": "FlightDelay",
+      "type": "string"
+     },
+     {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+     },
+     {
+      "pType": "OriginLocation",
+      "name": "OriginLocation",
+      "type": "geo"
+     },
+     {
+      "pType": "DistanceKilometers",
+      "name": "DistanceKilometers",
+      "type": "float"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "string"
+     },
+     {
+      "pType": "FlightTimeHour",
+      "name": "FlightTimeHour",
+      "type": "string"
+     },
+     {
+      "pType": "FlightDelayType",
+      "name": "FlightDelayType",
+      "type": "string"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     },
+     {
+      "pType": "region",
+      "name": "region",
+      "type": "string"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   },
+   {
+    "ont": "GoldenDynamic",
+    "directives": [],
+    "entityTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "Event",
+      "name": "Event",
+      "properties": [
+       "action",
+       "eventId",
+       "ts",
+       "userId"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     },
+     {
+      "idField": [
+       "id"
+      ],
+      "eType": "User",
+      "name": "User",
+      "properties": [
+       "name",
+       "plan",
+       "userId"
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "relationshipTypes": [
+     {
+      "idField": [
+       "id"
+      ],
+      "rType": "HasUser",
+      "name": "HasUser",
+      "directional": true,
+      "ePairs": [
+       {
+        "eTypeA": "Event",
+        "sideAIdField": "entityA.id",
+        "eTypeB": "User",
+        "sideBIdField": "entityB.id"
+       }
+      ],
+      "metadata": [
+       "id",
+       "type"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "pType": "eventId",
+      "name": "eventId",
+      "type": "text"
+     },
+     {
+      "pType": "userId",
+      "name": "userId",
+      "type": "text"
+     },
+     {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+     },
+     {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+     },
+     {
+      "pType": "plan",
+      "name": "plan",
+      "type": "text"
+     },
+     {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+     },
+     {
+      "pType": "action",
+      "name": "action",
+      "type": "text"
+     },
+     {
+      "pType": "ts",
+      "name": "ts",
+      "type": "date"
+     }
+    ],
+    "enumeratedTypes": [],
+    "compositeTypes": []
+   }
+  ]
+ }
+}

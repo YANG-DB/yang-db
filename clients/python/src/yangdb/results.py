@@ -25,8 +25,10 @@ def _rows_of(data: Any) -> list:
 @dataclass
 class Page:
     """One page: ``rows`` (assignments; nodes then edges; or neighbourhood hits), ``truncated`` (a budget cut it short, with
-    ``onBreach: truncate``), the profile when asked for, ``data`` (the page's data as sent) and ``raw`` (the whole
-    envelope)."""
+    ``onBreach: truncate``; the engine sends ``data["truncated"]`` as an object naming the ``budget``, ``limit`` and
+    ``hop``, and a truncated page can have no rows), the profile when asked for (``nextPageData?profile=true`` sends
+    it beside ``data``), ``data`` (the page's data as sent; a subgraph page's ``data["rows"]`` is a count, not the
+    rows) and ``raw`` (the whole envelope)."""
 
     rows: list
     truncated: bool

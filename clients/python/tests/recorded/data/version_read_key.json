@@ -1,0 +1,14 @@
+{
+ "name": "version_read_key",
+ "note": "auth on, a read key",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/version",
+  "params": {},
+  "body": null,
+  "credentials": "apikey"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": "0.18.0-SNAPSHOT"
+}

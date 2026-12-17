@@ -1,0 +1,163 @@
+{
+ "name": "subgraph_ranked_run",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-ranked",
+   "name": "rec-ranked",
+   "type": "cypher",
+   "query": "MATCH (p:Person)-[o:Own]->(d:Dragon)-[f:Fire]->(t:Dragon) WHERE p.name STARTS WITH 'N' RETURN *",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "subgraph",
+    "rank": {
+     "decay": 0.5,
+     "weightProperty": "temperature",
+     "topK": 5
+    },
+    "createPageRequest": {
+     "pageSize": 100,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 201,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258351680094208",
+  "elapsed": "00000047",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000047",
+  "data": {
+   "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked",
+   "resourceId": "rec-ranked",
+   "cursorStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/cursor/1/page",
+   "explainPlanUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/plan",
+   "v1QueryUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/v1",
+   "asgUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/asg",
+   "type": "concrete",
+   "error": null,
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": [
+    {
+     "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/cursor/1",
+     "resourceId": "1",
+     "error": null,
+     "cursorRequest": {
+      "maxExecutionTime": 600000,
+      "profile": false,
+      "cursorType": "subgraph",
+      "ontology": null,
+      "createPageRequest": {
+       "pageSize": 100,
+       "fetch": true
+      },
+      "include": "all",
+      "rank": {
+       "decay": 0.5,
+       "weightProperty": "temperature",
+       "topK": 5
+      }
+     },
+     "pageStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/cursor/1/page",
+     "pageResourceInfos": [
+      {
+       "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/cursor/1/page/1",
+       "resourceId": "1",
+       "executionTime": 0,
+       "dataUrl": "http://172.18.0.3:8888/fuse/query/rec-ranked/cursor/1/page/1/data",
+       "requestedPageSize": 100,
+       "actualPageSize": 100,
+       "data": {
+        "resultType": "subgraph",
+        "queryId": "rec-ranked",
+        "cursorId": "1",
+        "timestamp": 1797481907193,
+        "rows": 100,
+        "nodes": [
+         {
+          "id": "187",
+          "type": "Dragon",
+          "hop": 2,
+          "score": 673.25,
+          "tags": [
+           "t"
+          ],
+          "properties": {
+           "gender": "FEMALE",
+           "power": "55",
+           "birthDate": "1969-04-28 06:56:55.000"
+          }
+         },
+         {
+          "id": "633",
+          "type": "Dragon",
+          "hop": 2,
+          "score": 588.5,
+          "tags": [
+           "t"
+          ],
+          "properties": {
+           "gender": "FEMALE",
+           "power": "77",
+           "birthDate": "1968-09-06 23:10:38.000"
+          }
+         },
+         {
+          "id": "211",
+          "type": "Dragon",
+          "hop": 2,
+          "score": 585.0,
+          "tags": [
+           "t"
+          ],
+          "properties": {
+           "gender": "MALE",
+           "power": "29",
+           "birthDate": "1968-10-29 19:00:29.000"
+          }
+         },
+         {
+          "id": "109",
+          "type": "Dragon",
+          "hop": 2,
+          "score": 563.0,
+          "tags": [
+           "t"
+          ],
+          "properties": {
+           "gender": "MALE",
+           "power": "53",
+           "birthDate": "1968-09-25 07:14:41.000"
+          }
+         },
+         {
+          "id": "767",
+          "type": "Dragon",
+          "hop": 2,
+          "score": 473.5,
+          "tags": [
+           "t"
+          ],
+          "properties": {
+           "gender": "MALE",
+           "power": "27",
+           "birthDate": "1969-02-01 22:34:52.000"
+          }
+         }
+        ],
+        "edges": []
+       },
+       "available": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

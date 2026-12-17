@@ -1,0 +1,2420 @@
+{
+ "name": "subgraph_cursor_page_1",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-sub/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 100,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258352288268288",
+  "elapsed": "00000027",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000027",
+  "data": {
+   "resultType": "subgraph",
+   "queryId": "rec-sub",
+   "cursorId": "1",
+   "timestamp": 1797481907321,
+   "rows": 100,
+   "nodes": [
+    {
+     "id": "187",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 673.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "55",
+      "birthDate": "1969-04-28 06:56:55.000"
+     }
+    },
+    {
+     "id": "633",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 588.5,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "77",
+      "birthDate": "1968-09-06 23:10:38.000"
+     }
+    },
+    {
+     "id": "211",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 585.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "29",
+      "birthDate": "1968-10-29 19:00:29.000"
+     }
+    },
+    {
+     "id": "109",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 563.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "53",
+      "birthDate": "1968-09-25 07:14:41.000"
+     }
+    },
+    {
+     "id": "767",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 473.5,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "27",
+      "birthDate": "1969-02-01 22:34:52.000"
+     }
+    },
+    {
+     "id": "230",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 451.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "15",
+      "birthDate": "1969-06-25 13:35:11.000"
+     }
+    },
+    {
+     "id": "68",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 403.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "29",
+      "birthDate": "1969-03-08 06:44:13.000"
+     }
+    },
+    {
+     "id": "149",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 399.5,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "47",
+      "birthDate": "1968-10-27 14:08:07.000"
+     }
+    },
+    {
+     "id": "721",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 397.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "61",
+      "birthDate": "1969-04-15 03:39:21.000"
+     }
+    },
+    {
+     "id": "766",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 384.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "31",
+      "birthDate": "1969-01-22 19:18:06.000"
+     }
+    },
+    {
+     "id": "672",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 362.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "18",
+      "birthDate": "1968-12-04 18:59:45.000"
+     }
+    },
+    {
+     "id": "761",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 357.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "31",
+      "birthDate": "1968-08-09 15:04:45.000"
+     }
+    },
+    {
+     "id": "552",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 354.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "52",
+      "birthDate": "1968-11-28 19:28:40.000"
+     }
+    },
+    {
+     "id": "200",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 336.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "62",
+      "birthDate": "1969-05-21 19:49:24.000"
+     }
+    },
+    {
+     "id": "104",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 319.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "37",
+      "birthDate": "1968-11-30 01:28:45.000"
+     }
+    },
+    {
+     "id": "362",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 310.5,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "69",
+      "birthDate": "1969-01-07 02:10:14.000"
+     }
+    },
+    {
+     "id": "174",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 308.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "20",
+      "birthDate": "1969-01-19 11:09:27.000"
+     }
+    },
+    {
+     "id": "699",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 296.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "37",
+      "birthDate": "1969-05-07 18:02:39.000"
+     }
+    },
+    {
+     "id": "625",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 260.5,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "81",
+      "birthDate": "1969-02-02 09:24:01.000"
+     }
+    },
+    {
+     "id": "115",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 253.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "82",
+      "birthDate": "1968-08-27 15:11:43.000"
+     }
+    },
+    {
+     "id": "429",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 247.5,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "15",
+      "birthDate": "1969-01-13 13:22:10.000"
+     }
+    },
+    {
+     "id": "582",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 233.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "52",
+      "birthDate": "1968-08-17 21:42:00.000"
+     }
+    },
+    {
+     "id": "474",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 221.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "59",
+      "birthDate": "1969-05-18 14:15:20.000"
+     }
+    },
+    {
+     "id": "674",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 215.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "67",
+      "birthDate": "1968-10-07 14:43:35.000"
+     }
+    },
+    {
+     "id": "355",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 193.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "63",
+      "birthDate": "1969-01-06 19:02:08.000"
+     }
+    },
+    {
+     "id": "206",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 176.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "50",
+      "birthDate": "1969-05-08 23:43:01.000"
+     }
+    },
+    {
+     "id": "603",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 136.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "47",
+      "birthDate": "1969-07-09 08:44:10.000"
+     }
+    },
+    {
+     "id": "226",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 99.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "18",
+      "birthDate": "1968-07-20 07:41:30.000"
+     }
+    },
+    {
+     "id": "215",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 80.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "62",
+      "birthDate": "1969-06-24 09:02:56.000"
+     }
+    },
+    {
+     "id": "214",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 42.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "17",
+      "birthDate": "1968-11-09 03:38:24.000"
+     }
+    },
+    {
+     "id": "54",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 29.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "69",
+      "birthDate": "1968-12-31 12:55:35.000"
+     }
+    },
+    {
+     "id": "37",
+     "type": "Person",
+     "hop": 0,
+     "score": 1.0,
+     "tags": [
+      "p"
+     ],
+     "properties": {
+      "firstName": "Nicholas",
+      "lastName": "Miller",
+      "gender": "FEMALE",
+      "deathDate": "3088080109600",
+      "name": "Nicholas Miller",
+      "birthDate": "1992-11-09 16:01:49.600",
+      "height": "180"
+     }
+    },
+    {
+     "id": "5",
+     "type": "Person",
+     "hop": 0,
+     "score": 1.0,
+     "tags": [
+      "p"
+     ],
+     "properties": {
+      "firstName": "Nikita",
+      "lastName": "VonRueden",
+      "gender": "FEMALE",
+      "deathDate": "485894527849",
+      "name": "Nikita VonRueden",
+      "birthDate": "1911-05-25 19:21:27.849",
+      "height": "172"
+     }
+    },
+    {
+     "id": "91",
+     "type": "Person",
+     "hop": 0,
+     "score": 1.0,
+     "tags": [
+      "p"
+     ],
+     "properties": {
+      "firstName": "Nedra",
+      "lastName": "Christiansen",
+      "gender": "FEMALE",
+      "deathDate": "1880789221146",
+      "name": "Nedra Christiansen",
+      "birthDate": "1949-08-07 09:27:01.146",
+      "height": "182"
+     }
+    },
+    {
+     "id": "51",
+     "type": "Dragon",
+     "hop": 1,
+     "score": 0.5,
+     "tags": [
+      "d"
+     ],
+     "properties": {
+      "color": "WHITE",
+      "gender": "FEMALE",
+      "power": "58",
+      "birthDate": "1969-05-23 19:07:37.000"
+     }
+    },
+    {
+     "id": "84",
+     "type": "Dragon",
+     "hop": 1,
+     "score": 0.5,
+     "tags": [
+      "d"
+     ],
+     "properties": {
+      "color": "BLUE",
+      "gender": "MALE",
+      "power": "34",
+      "birthDate": "1968-08-09 18:10:25.000"
+     }
+    },
+    {
+     "id": "90",
+     "type": "Dragon",
+     "hop": 1,
+     "score": 0.5,
+     "tags": [
+      "d"
+     ],
+     "properties": {
+      "color": "GRAY",
+      "gender": "FEMALE",
+      "power": "38",
+      "birthDate": "1968-12-19 06:26:11.000"
+     }
+    }
+   ],
+   "edges": [
+    {
+     "id": "Own:dragon_51_91",
+     "type": "Own",
+     "hop": 1,
+     "tag": "o",
+     "source": {
+      "id": "91",
+      "type": "Person"
+     },
+     "target": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "properties": {
+      "endDate": "1985-01-31 10:19:06.774",
+      "startDate": "1973-08-21 20:15:23.236"
+     }
+    },
+    {
+     "id": "Own:dragon_84_37",
+     "type": "Own",
+     "hop": 1,
+     "tag": "o",
+     "source": {
+      "id": "37",
+      "type": "Person"
+     },
+     "target": {
+      "id": "84",
+      "type": "Dragon"
+     },
+     "properties": {
+      "endDate": "1925-08-26 13:05:46.854",
+      "startDate": "1924-07-27 06:19:53.993"
+     }
+    },
+    {
+     "id": "Own:dragon_90_5",
+     "type": "Own",
+     "hop": 1,
+     "tag": "o",
+     "source": {
+      "id": "5",
+      "type": "Person"
+     },
+     "target": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "properties": {
+      "endDate": "1969-11-12 18:27:48.039",
+      "startDate": "1963-10-06 16:18:57.408"
+     }
+    },
+    {
+     "id": "Fire:51_109_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "109",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1977-12-29 12:22:30.751",
+      "temperature": "256"
+     }
+    },
+    {
+     "id": "Fire:51_109_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "109",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1967-05-15 09:38:53.249",
+      "temperature": "274"
+     }
+    },
+    {
+     "id": "Fire:51_109_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "109",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1913-07-18 21:05:05.335",
+      "temperature": "122"
+     }
+    },
+    {
+     "id": "Fire:51_109_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "109",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1967-11-13 22:21:43.201",
+      "temperature": "228"
+     }
+    },
+    {
+     "id": "Fire:51_109_5",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "109",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1979-09-16 04:30:44.559",
+      "temperature": "694"
+     }
+    },
+    {
+     "id": "Fire:51_109_6",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "109",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1977-09-10 19:23:06.458",
+      "temperature": "678"
+     }
+    },
+    {
+     "id": "Fire:51_149_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "149",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1942-12-19 08:03:20.217",
+      "temperature": "512"
+     }
+    },
+    {
+     "id": "Fire:51_149_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "149",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1933-12-30 21:07:11.441",
+      "temperature": "187"
+     }
+    },
+    {
+     "id": "Fire:51_149_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "149",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1989-08-22 10:14:39.243",
+      "temperature": "497"
+     }
+    },
+    {
+     "id": "Fire:51_149_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "149",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1998-03-23 14:34:28.155",
+      "temperature": "402"
+     }
+    },
+    {
+     "id": "Fire:51_174_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "174",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1956-06-25 06:34:12.446",
+      "temperature": "352"
+     }
+    },
+    {
+     "id": "Fire:51_174_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "174",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1960-05-27 03:19:20.941",
+      "temperature": "545"
+     }
+    },
+    {
+     "id": "Fire:51_174_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "174",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1949-01-18 00:38:17.170",
+      "temperature": "338"
+     }
+    },
+    {
+     "id": "Fire:51_187_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "187",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1990-05-27 18:24:40.172",
+      "temperature": "367"
+     }
+    },
+    {
+     "id": "Fire:51_187_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "187",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1967-08-03 02:00:36.751",
+      "temperature": "578"
+     }
+    },
+    {
+     "id": "Fire:51_187_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "187",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1971-08-16 10:34:45.105",
+      "temperature": "152"
+     }
+    },
+    {
+     "id": "Fire:51_187_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "187",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1989-12-15 10:20:17.024",
+      "temperature": "135"
+     }
+    },
+    {
+     "id": "Fire:51_187_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "187",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1978-10-26 21:20:44.537",
+      "temperature": "670"
+     }
+    },
+    {
+     "id": "Fire:51_187_5",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "187",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1976-07-25 20:34:09.771",
+      "temperature": "151"
+     }
+    },
+    {
+     "id": "Fire:51_187_7",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "187",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1949-01-06 16:47:36.863",
+      "temperature": "640"
+     }
+    },
+    {
+     "id": "Fire:51_200_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "200",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1975-09-24 22:42:14.929",
+      "temperature": "310"
+     }
+    },
+    {
+     "id": "Fire:51_200_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "200",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1929-09-18 09:43:49.366",
+      "temperature": "531"
+     }
+    },
+    {
+     "id": "Fire:51_200_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "200",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1953-11-25 21:11:21.220",
+      "temperature": "503"
+     }
+    },
+    {
+     "id": "Fire:51_206_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "206",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1957-01-27 01:42:52.510",
+      "temperature": "322"
+     }
+    },
+    {
+     "id": "Fire:51_206_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "206",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1929-01-23 20:23:48.656",
+      "temperature": "383"
+     }
+    },
+    {
+     "id": "Fire:51_211_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1915-05-19 00:44:50.308",
+      "temperature": "240"
+     }
+    },
+    {
+     "id": "Fire:51_211_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1929-10-25 02:16:22.311",
+      "temperature": "213"
+     }
+    },
+    {
+     "id": "Fire:51_211_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1903-05-11 05:15:00.863",
+      "temperature": "309"
+     }
+    },
+    {
+     "id": "Fire:51_211_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1951-09-26 07:29:46.758",
+      "temperature": "162"
+     }
+    },
+    {
+     "id": "Fire:51_211_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1989-08-01 05:56:21.256",
+      "temperature": "649"
+     }
+    },
+    {
+     "id": "Fire:51_211_5",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1983-07-26 11:26:06.615",
+      "temperature": "173"
+     }
+    },
+    {
+     "id": "Fire:51_211_6",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1989-10-30 02:15:36.708",
+      "temperature": "387"
+     }
+    },
+    {
+     "id": "Fire:51_211_7",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "211",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1946-05-02 16:52:42.762",
+      "temperature": "207"
+     }
+    },
+    {
+     "id": "Fire:51_214_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "214",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1924-12-13 19:32:56.927",
+      "temperature": "169"
+     }
+    },
+    {
+     "id": "Fire:51_215_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "215",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1970-06-16 11:50:44.963",
+      "temperature": "323"
+     }
+    },
+    {
+     "id": "Fire:51_226_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "226",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1918-09-28 23:36:55.349",
+      "temperature": "396"
+     }
+    },
+    {
+     "id": "Fire:51_230_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "230",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1979-12-13 17:50:18.211",
+      "temperature": "580"
+     }
+    },
+    {
+     "id": "Fire:51_230_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "230",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1957-11-12 23:56:56.721",
+      "temperature": "409"
+     }
+    },
+    {
+     "id": "Fire:51_230_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "230",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1921-09-03 12:10:34.828",
+      "temperature": "460"
+     }
+    },
+    {
+     "id": "Fire:51_230_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "230",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1907-10-14 06:36:31.471",
+      "temperature": "356"
+     }
+    },
+    {
+     "id": "Fire:51_54_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "54",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1969-01-10 01:23:17.580",
+      "temperature": "119"
+     }
+    },
+    {
+     "id": "Fire:51_582_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "582",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1977-08-03 05:17:05.767",
+      "temperature": "695"
+     }
+    },
+    {
+     "id": "Fire:51_582_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "582",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1945-01-02 14:43:46.232",
+      "temperature": "238"
+     }
+    },
+    {
+     "id": "Fire:51_603_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "603",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1914-11-04 01:40:27.073",
+      "temperature": "544"
+     }
+    },
+    {
+     "id": "Fire:51_674_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "674",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1943-05-08 15:03:54.819",
+      "temperature": "300"
+     }
+    },
+    {
+     "id": "Fire:51_674_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "674",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1935-06-06 16:34:25.308",
+      "temperature": "560"
+     }
+    },
+    {
+     "id": "Fire:51_68_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "68",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1986-10-19 13:19:57.433",
+      "temperature": "670"
+     }
+    },
+    {
+     "id": "Fire:51_68_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "68",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1995-01-26 07:12:05.237",
+      "temperature": "311"
+     }
+    },
+    {
+     "id": "Fire:51_68_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "68",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1971-04-03 04:50:12.888",
+      "temperature": "304"
+     }
+    },
+    {
+     "id": "Fire:51_68_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "68",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1903-07-01 04:38:06.005",
+      "temperature": "328"
+     }
+    },
+    {
+     "id": "Fire:51_699_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "699",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1962-06-14 08:25:22.777",
+      "temperature": "485"
+     }
+    },
+    {
+     "id": "Fire:51_699_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "699",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1956-10-30 14:51:43.454",
+      "temperature": "148"
+     }
+    },
+    {
+     "id": "Fire:51_699_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "699",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1960-09-09 06:44:14.066",
+      "temperature": "554"
+     }
+    },
+    {
+     "id": "Fire:51_761_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "761",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1927-04-07 10:29:18.587",
+      "temperature": "504"
+     }
+    },
+    {
+     "id": "Fire:51_761_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "761",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1987-11-07 13:00:21.070",
+      "temperature": "311"
+     }
+    },
+    {
+     "id": "Fire:51_761_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "51",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "761",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1966-06-23 22:51:01.372",
+      "temperature": "614"
+     }
+    },
+    {
+     "id": "Fire:84_672_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "84",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "672",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1951-03-19 03:40:55.336",
+      "temperature": "350"
+     }
+    },
+    {
+     "id": "Fire:84_672_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "84",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "672",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1982-12-29 04:57:36.409",
+      "temperature": "487"
+     }
+    },
+    {
+     "id": "Fire:84_672_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "84",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "672",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1987-04-20 20:36:42.979",
+      "temperature": "614"
+     }
+    },
+    {
+     "id": "Fire:90_104_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "104",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1922-12-16 18:09:47.076",
+      "temperature": "539"
+     }
+    },
+    {
+     "id": "Fire:90_104_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "104",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1981-03-26 03:31:53.023",
+      "temperature": "225"
+     }
+    },
+    {
+     "id": "Fire:90_104_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "104",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1960-08-22 02:52:57.907",
+      "temperature": "512"
+     }
+    },
+    {
+     "id": "Fire:90_115_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "115",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1983-09-06 01:48:07.884",
+      "temperature": "667"
+     }
+    },
+    {
+     "id": "Fire:90_115_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "115",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1971-08-01 05:37:35.008",
+      "temperature": "346"
+     }
+    },
+    {
+     "id": "Fire:90_355_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "355",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1936-04-29 21:55:04.737",
+      "temperature": "318"
+     }
+    },
+    {
+     "id": "Fire:90_355_6",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "355",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1954-06-08 18:20:27.663",
+      "temperature": "454"
+     }
+    },
+    {
+     "id": "Fire:90_362_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "362",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1988-10-23 06:48:53.503",
+      "temperature": "308"
+     }
+    },
+    {
+     "id": "Fire:90_362_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "362",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1902-06-05 21:46:45.919",
+      "temperature": "331"
+     }
+    },
+    {
+     "id": "Fire:90_362_5",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "362",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1916-04-23 07:02:18.391",
+      "temperature": "603"
+     }
+    },
+    {
+     "id": "Fire:90_429_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "429",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1972-03-16 23:43:45.962",
+      "temperature": "105"
+     }
+    },
+    {
+     "id": "Fire:90_429_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "429",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1986-09-18 12:35:11.466",
+      "temperature": "583"
+     }
+    },
+    {
+     "id": "Fire:90_429_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "429",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1959-03-03 18:18:56.621",
+      "temperature": "302"
+     }
+    },
+    {
+     "id": "Fire:90_474_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "474",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1963-03-31 10:17:31.203",
+      "temperature": "176"
+     }
+    },
+    {
+     "id": "Fire:90_474_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "474",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1937-12-25 21:01:16.823",
+      "temperature": "294"
+     }
+    },
+    {
+     "id": "Fire:90_474_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "474",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1926-05-27 13:54:56.777",
+      "temperature": "417"
+     }
+    },
+    {
+     "id": "Fire:90_552_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "552",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1971-06-20 02:17:24.982",
+      "temperature": "401"
+     }
+    },
+    {
+     "id": "Fire:90_552_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "552",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1932-03-12 22:08:56.577",
+      "temperature": "290"
+     }
+    },
+    {
+     "id": "Fire:90_552_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "552",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1967-08-22 23:39:37.522",
+      "temperature": "320"
+     }
+    },
+    {
+     "id": "Fire:90_552_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "552",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1914-01-16 10:06:46.451",
+      "temperature": "248"
+     }
+    },
+    {
+     "id": "Fire:90_552_5",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "552",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1978-10-22 05:28:11.090",
+      "temperature": "160"
+     }
+    },
+    {
+     "id": "Fire:90_625_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "625",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1958-10-05 15:15:50.375",
+      "temperature": "344"
+     }
+    },
+    {
+     "id": "Fire:90_625_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "625",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1906-12-01 16:06:27.166",
+      "temperature": "427"
+     }
+    },
+    {
+     "id": "Fire:90_625_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "625",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1958-07-25 07:34:02.953",
+      "temperature": "271"
+     }
+    },
+    {
+     "id": "Fire:90_633_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "633",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1985-11-11 23:35:31.451",
+      "temperature": "487"
+     }
+    },
+    {
+     "id": "Fire:90_633_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "633",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1932-11-17 19:02:14.878",
+      "temperature": "289"
+     }
+    },
+    {
+     "id": "Fire:90_633_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "633",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1992-12-27 21:08:37.661",
+      "temperature": "301"
+     }
+    },
+    {
+     "id": "Fire:90_633_4",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "633",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1958-05-17 14:00:29.102",
+      "temperature": "627"
+     }
+    },
+    {
+     "id": "Fire:90_633_5",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "633",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1927-07-27 13:26:17.863",
+      "temperature": "650"
+     }
+    },
+    {
+     "id": "Fire:90_721_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "721",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1984-04-13 03:10:22.460",
+      "temperature": "293"
+     }
+    },
+    {
+     "id": "Fire:90_721_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "721",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1919-07-19 07:32:02.553",
+      "temperature": "201"
+     }
+    },
+    {
+     "id": "Fire:90_721_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "721",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1919-10-14 03:52:17.037",
+      "temperature": "360"
+     }
+    },
+    {
+     "id": "Fire:90_721_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "721",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1939-03-30 02:11:49.260",
+      "temperature": "112"
+     }
+    },
+    {
+     "id": "Fire:90_721_5",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "721",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1943-07-23 11:46:44.768",
+      "temperature": "622"
+     }
+    },
+    {
+     "id": "Fire:90_766_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "766",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1946-10-10 16:12:38.353",
+      "temperature": "629"
+     }
+    },
+    {
+     "id": "Fire:90_766_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "766",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1983-12-09 14:22:19.634",
+      "temperature": "532"
+     }
+    },
+    {
+     "id": "Fire:90_766_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "766",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1976-07-27 06:43:24.391",
+      "temperature": "378"
+     }
+    },
+    {
+     "id": "Fire:90_767_0",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "767",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1973-05-31 12:30:41.916",
+      "temperature": "436"
+     }
+    },
+    {
+     "id": "Fire:90_767_1",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "767",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1989-06-27 06:41:58.885",
+      "temperature": "463"
+     }
+    },
+    {
+     "id": "Fire:90_767_2",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "767",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1926-10-22 02:13:49.142",
+      "temperature": "459"
+     }
+    },
+    {
+     "id": "Fire:90_767_3",
+     "type": "Fire",
+     "hop": 2,
+     "tag": "f",
+     "source": {
+      "id": "90",
+      "type": "Dragon"
+     },
+     "target": {
+      "id": "767",
+      "type": "Dragon"
+     },
+     "properties": {
+      "date": "1941-05-22 14:04:23.866",
+      "temperature": "536"
+     }
+    }
+   ]
+  }
+ }
+}

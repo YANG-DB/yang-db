@@ -1,0 +1,562 @@
+{
+ "name": "catalog_ontology",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/catalog/ontology/Dragons",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258348165267456",
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "ont": "Dragons",
+   "directives": [],
+   "entityTypes": [
+    {
+     "idField": [
+      "id"
+     ],
+     "eType": "Person",
+     "name": "Person",
+     "properties": [
+      "firstName",
+      "lastName",
+      "gender",
+      "birthDate",
+      "deathDate",
+      "height",
+      "name",
+      "profession"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "eType": "Profession",
+     "name": "Profession",
+     "properties": [
+      "name",
+      "experience",
+      "certification",
+      "salary"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "eType": "Horse",
+     "name": "Horse",
+     "properties": [
+      "name",
+      "weight",
+      "maxSpeed",
+      "distance"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "eType": "Dragon",
+     "name": "Dragon",
+     "properties": [
+      "name",
+      "birthDate",
+      "power",
+      "gender",
+      "color"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ],
+     "aiContext": {
+      "description": "A dragon of the kingdoms: it can be owned, can breathe fire or ice at other dragons, and originated in a kingdom.",
+      "synonyms": [
+       "wyrm",
+       "drake"
+      ],
+      "instructions": "Match on name for a specific dragon; color and power are good filters.",
+      "exampleQuestions": [
+       "Which dragons are red?",
+       "Which dragons did Drogon fire at?"
+      ]
+     }
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "eType": "Kingdom",
+     "name": "Kingdom",
+     "properties": [
+      "name",
+      "king",
+      "queen",
+      "independenceDay",
+      "funds"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "eType": "Guild",
+     "name": "Guild",
+     "properties": [
+      "name",
+      "description",
+      "iconId",
+      "url",
+      "establishDate"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    }
+   ],
+   "relationshipTypes": [
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "Own",
+     "name": "Own",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Person",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Dragon",
+       "sideBIdField": "entityB.id"
+      },
+      {
+       "eTypeA": "Person",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Horse",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "startDate",
+      "endDate"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "Know",
+     "name": "Know",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Person",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Person",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "startDate"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "MemberOf",
+     "name": "MemberOf",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Person",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Guild",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "startDate",
+      "endDate"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "Fire",
+     "name": "Fire",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Dragon",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Dragon",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "date",
+      "temperature"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ],
+     "aiContext": {
+      "description": "A dragon breathing fire at another dragon, with the date and the temperature of the flame.",
+      "synonyms": [
+       "burn",
+       "attack with fire"
+      ],
+      "instructions": "Directed edge Dragon to Dragon: the source is the dragon that breathed fire.",
+      "exampleQuestions": [
+       "Which dragons burned each other?"
+      ]
+     }
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "Freeze",
+     "name": "Freeze",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Dragon",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Dragon",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "date",
+      "temperature"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "OriginatedIn",
+     "name": "OriginatedIn",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Dragon",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Kingdom",
+       "sideBIdField": "entityB.id"
+      },
+      {
+       "eTypeA": "Horse",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Kingdom",
+       "sideBIdField": "entityB.id"
+      },
+      {
+       "eTypeA": "Person",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Kingdom",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "startDate"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "SubjectOf",
+     "name": "SubjectOf",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Person",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Kingdom",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "startDate"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "HasProfession",
+     "name": "HasProfession",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Person",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Profession",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "type"
+     ],
+     "metadata": [
+      "id"
+     ]
+    },
+    {
+     "idField": [
+      "id"
+     ],
+     "rType": "RegisteredIn",
+     "name": "RegisteredIn",
+     "directional": true,
+     "ePairs": [
+      {
+       "eTypeA": "Guild",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Kingdom",
+       "sideBIdField": "entityB.id"
+      },
+      {
+       "eTypeA": "Horse",
+       "sideAIdField": "entityA.id",
+       "eTypeB": "Kingdom",
+       "sideBIdField": "entityB.id"
+      }
+     ],
+     "properties": [
+      "startDate"
+     ],
+     "metadata": [
+      "id",
+      "type"
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "pType": "lastName",
+     "name": "lastName",
+     "type": "text"
+    },
+    {
+     "pType": "king",
+     "name": "king",
+     "type": "text"
+    },
+    {
+     "pType": "height",
+     "name": "height",
+     "type": "int"
+    },
+    {
+     "pType": "experience",
+     "name": "experience",
+     "type": "string"
+    },
+    {
+     "pType": "type",
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "pType": "maxSpeed",
+     "name": "maxSpeed",
+     "type": "int"
+    },
+    {
+     "pType": "name",
+     "name": "name",
+     "type": "text"
+    },
+    {
+     "pType": "iconId",
+     "name": "iconId",
+     "type": "string"
+    },
+    {
+     "pType": "temperature",
+     "name": "temperature",
+     "type": "int"
+    },
+    {
+     "pType": "independenceDay",
+     "name": "independenceDay",
+     "type": "string"
+    },
+    {
+     "pType": "certification",
+     "name": "certification",
+     "type": "string"
+    },
+    {
+     "pType": "distance",
+     "name": "distance",
+     "type": "int"
+    },
+    {
+     "pType": "url",
+     "name": "url",
+     "type": "string"
+    },
+    {
+     "pType": "power",
+     "name": "power",
+     "type": "int"
+    },
+    {
+     "pType": "description",
+     "name": "description",
+     "type": "text"
+    },
+    {
+     "pType": "funds",
+     "name": "funds",
+     "type": "float"
+    },
+    {
+     "pType": "gender",
+     "name": "gender",
+     "type": "string"
+    },
+    {
+     "pType": "salary",
+     "name": "salary",
+     "type": "int"
+    },
+    {
+     "pType": "date",
+     "name": "date",
+     "type": "date"
+    },
+    {
+     "pType": "weight",
+     "name": "weight",
+     "type": "int"
+    },
+    {
+     "pType": "deathDate",
+     "name": "deathDate",
+     "type": "string"
+    },
+    {
+     "pType": "establishDate",
+     "name": "establishDate",
+     "type": "date"
+    },
+    {
+     "pType": "queen",
+     "name": "queen",
+     "type": "text"
+    },
+    {
+     "pType": "endDate",
+     "name": "endDate",
+     "type": "date"
+    },
+    {
+     "pType": "profession",
+     "name": "profession",
+     "type": "Profession"
+    },
+    {
+     "pType": "color",
+     "name": "color",
+     "type": "string",
+     "aiContext": {
+      "description": "The colour of a dragon, e.g. red, green or black.",
+      "synonyms": [
+       "colour",
+       "hue"
+      ],
+      "exampleQuestions": [
+       "Show me the black dragons"
+      ]
+     }
+    },
+    {
+     "pType": "timestamp",
+     "name": "timestamp",
+     "type": "date"
+    },
+    {
+     "pType": "birthDate",
+     "name": "birthDate",
+     "type": "date"
+    },
+    {
+     "pType": "startDate",
+     "name": "startDate",
+     "type": "date"
+    },
+    {
+     "pType": "firstName",
+     "name": "firstName",
+     "type": "text"
+    },
+    {
+     "pType": "id",
+     "name": "id",
+     "type": "string"
+    }
+   ],
+   "enumeratedTypes": [],
+   "compositeTypes": []
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "name": "unauthorized_wrong_key",
+ "note": "auth on, a key the engine does not know",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/catalog/ontology",
+  "params": {},
+  "body": null,
+  "credentials": "apikey"
+ },
+ "status": 401,
+ "content_type": "application/json",
+ "body": {
+  "errorCode": "Unauthorized",
+  "errorDescription": "credentials required: Authorization: Basic <user:password> or Authorization: ApiKey <key>"
+ }
+}

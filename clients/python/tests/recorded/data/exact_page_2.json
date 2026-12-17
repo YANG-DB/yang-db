@@ -1,0 +1,141 @@
+{
+ "name": "exact_page_2",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-exact/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 1,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258350996422656",
+  "elapsed": "00000006",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000006",
+  "data": {
+   "queryId": "rec-exact",
+   "cursorId": "1",
+   "timestamp": 1797481906984,
+   "pattern": {
+    "ont": "Dragons",
+    "name": "rec-exact"
+   },
+   "assignments": [
+    {
+     "entities": [
+      {
+       "eTag": [
+        "d"
+       ],
+       "eType": "Dragon",
+       "properties": [
+        {
+         "pType": "color",
+         "agg": "raw",
+         "value": "BLUE"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "MALE"
+        },
+        {
+         "pType": "power",
+         "agg": "raw",
+         "value": "34"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1968-08-09 18:10:25.000"
+        }
+       ],
+       "id": "84",
+       "label": "Dragon",
+       "tag": "d"
+      },
+      {
+       "eTag": [
+        "p"
+       ],
+       "eType": "Person",
+       "properties": [
+        {
+         "pType": "firstName",
+         "agg": "raw",
+         "value": "Nicholas"
+        },
+        {
+         "pType": "lastName",
+         "agg": "raw",
+         "value": "Miller"
+        },
+        {
+         "pType": "gender",
+         "agg": "raw",
+         "value": "FEMALE"
+        },
+        {
+         "pType": "deathDate",
+         "agg": "raw",
+         "value": "3088080109600"
+        },
+        {
+         "pType": "name",
+         "agg": "raw",
+         "value": "Nicholas Miller"
+        },
+        {
+         "pType": "birthDate",
+         "agg": "raw",
+         "value": "1992-11-09 16:01:49.600"
+        },
+        {
+         "pType": "height",
+         "agg": "raw",
+         "value": "180"
+        }
+       ],
+       "id": "37",
+       "label": "Person",
+       "tag": "p"
+      }
+     ],
+     "relationships": [
+      {
+       "rID": "Own:dragon_84_37",
+       "agg": false,
+       "rType": "Own",
+       "directional": false,
+       "eID1": "37",
+       "eID2": "84",
+       "rTag": "o",
+       "eTag1": "p",
+       "eTag2": "d",
+       "properties": [
+        {
+         "pType": "endDate",
+         "agg": "raw",
+         "value": "1925-08-26 13:05:46.854"
+        },
+        {
+         "pType": "startDate",
+         "agg": "raw",
+         "value": "1924-07-27 06:19:53.993"
+        }
+       ]
+      }
+     ],
+     "id": 6172001526404907349
+    }
+   ],
+   "resultType": "assignments"
+  }
+ }
+}

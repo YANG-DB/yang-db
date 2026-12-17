@@ -125,12 +125,13 @@ class YangDB:
               profile: bool = False, timeout: float | httpx.Timeout | None = None) -> Iterator[Page]:
         """``nextPageData`` until the cursor runs dry. The end signal (recorded) is a page without rows: no
         ``assignments`` for a paths cursor, empty ``nodes``/``edges``/``hits`` for subgraph and neighbourhood; it is
-        not yielded, and a truncated page is the last. ``profile=True`` asks each page for its profile
-        (``Page.profile``). Never retried (``delete_page`` deletes the previous page)."""
+        not yielded. A truncated page is the last and is yielded even without rows (recorded: the page after a
+        truncated one says ``truncated`` again and has none), so the cut is never lost. ``profile=True`` asks each
+        page for its profile (``Page.profile``). Never retried (``delete_page`` deletes the previous page)."""
         while True:
             body = self._call(c.next_page_req(query_id, cursor_id, page_size, delete_page, profile), timeout)
             page = Page.from_envelope(body)
-            if not page.rows:
+            if not page.rows and not page.truncated:
                 return
             yield page
             if page.truncated:

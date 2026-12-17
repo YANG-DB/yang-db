@@ -1,0 +1,22 @@
+{
+ "name": "projection_delete",
+ "note": "",
+ "request": {
+  "method": "DELETE",
+  "path": "/fuse/query/rec-proj/projection",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "elapsed": "00000000",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000000",
+  "data": {
+   "deleted": 17,
+   "queryId": "rec-proj"
+  }
+ }
+}

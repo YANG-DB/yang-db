@@ -1,0 +1,14 @@
+{
+ "name": "health_auth_on",
+ "note": "auth on, no credentials: health stays open",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/health",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": "Alive And Well..."
+}

@@ -1,0 +1,83 @@
+{
+ "name": "projection_run",
+ "note": "",
+ "request": {
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "params": {},
+  "body": {
+   "id": "rec-proj",
+   "name": "rec-proj",
+   "type": "cypher",
+   "query": "Match (p1:Person)-[k:Know]->(p2:Person {gender: 'FEMALE'}) WHERE p1.name STARTS WITH 'N' return *",
+   "ontology": "Dragons",
+   "createCursorRequest": {
+    "cursorType": "projection",
+    "createPageRequest": {
+     "pageSize": 1000,
+     "fetch": true
+    }
+   }
+  },
+  "credentials": "none"
+ },
+ "status": 201,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258353294901248",
+  "elapsed": "00000056",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000056",
+  "data": {
+   "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-proj",
+   "resourceId": "rec-proj",
+   "cursorStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/cursor/1/page",
+   "explainPlanUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/plan",
+   "v1QueryUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/v1",
+   "asgUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/asg",
+   "type": "concrete",
+   "error": null,
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": [
+    {
+     "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/cursor/1",
+     "resourceId": "1",
+     "error": null,
+     "cursorRequest": {
+      "maxExecutionTime": 600000,
+      "profile": false,
+      "cursorType": "projection",
+      "ontology": null,
+      "createPageRequest": {
+       "pageSize": 1000,
+       "fetch": true
+      },
+      "include": "all"
+     },
+     "pageStoreUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/cursor/1/page",
+     "pageResourceInfos": [
+      {
+       "resourceUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/cursor/1/page/1",
+       "resourceId": "1",
+       "executionTime": 0,
+       "dataUrl": "http://172.18.0.3:8888/fuse/query/rec-proj/cursor/1/page/1/data",
+       "requestedPageSize": 1000,
+       "actualPageSize": 0,
+       "data": {
+        "queryId": "rec-proj",
+        "cursorId": "1",
+        "timestamp": 1797481907578,
+        "pattern": {
+         "ont": "Dragons",
+         "name": "rec-proj"
+        },
+        "resultType": "assignments"
+       },
+       "available": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

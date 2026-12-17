@@ -1,0 +1,102 @@
+{
+ "name": "subgraph_next_page_1",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-ranked/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 100,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258351910780928",
+  "elapsed": "00000056",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000056",
+  "data": {
+   "resultType": "subgraph",
+   "queryId": "rec-ranked",
+   "cursorId": "2",
+   "timestamp": 1797481907193,
+   "rows": 51,
+   "nodes": [
+    {
+     "id": "826",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 622.5,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "55",
+      "birthDate": "1968-11-01 16:37:43.000"
+     }
+    },
+    {
+     "id": "78",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 569.75,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "86",
+      "birthDate": "1968-09-19 02:24:30.000"
+     }
+    },
+    {
+     "id": "984",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 521.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "32",
+      "birthDate": "1969-02-20 05:22:47.000"
+     }
+    },
+    {
+     "id": "920",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 495.25,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "MALE",
+      "power": "59",
+      "birthDate": "1968-12-05 12:34:45.000"
+     }
+    },
+    {
+     "id": "791",
+     "type": "Dragon",
+     "hop": 2,
+     "score": 472.0,
+     "tags": [
+      "t"
+     ],
+     "properties": {
+      "gender": "FEMALE",
+      "power": "53",
+      "birthDate": "1968-08-28 03:53:30.000"
+     }
+    }
+   ],
+   "edges": []
+  }
+ }
+}

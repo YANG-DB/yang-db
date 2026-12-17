@@ -1,0 +1,32 @@
+{
+ "name": "exact_page_after_end",
+ "note": "one call after the page without rows",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-exact/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 1,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258351113863168",
+  "elapsed": "00000006",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000006",
+  "data": {
+   "queryId": "rec-exact",
+   "cursorId": "1",
+   "timestamp": 1797481906984,
+   "pattern": {
+    "ont": "Dragons",
+    "name": "rec-exact"
+   },
+   "resultType": "assignments"
+  }
+ }
+}

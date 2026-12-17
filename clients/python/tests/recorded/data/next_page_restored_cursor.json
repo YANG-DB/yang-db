@@ -1,0 +1,36 @@
+{
+ "name": "next_page_restored_cursor",
+ "note": "a cursor created before the engine restarted (its query is kept, the cursor is not)",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-restore/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 1
+  },
+  "body": null,
+  "credentials": "basic"
+ },
+ "status": 500,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921259587569713152",
+  "elapsed": "00000065",
+  "renderElapsed": "00000001",
+  "totalElapsed": "00000066",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "Query",
+    "errorDescription": "failed fetching next page for query rec-restore"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

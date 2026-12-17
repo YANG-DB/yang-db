@@ -1,0 +1,40 @@
+{
+ "name": "budget_refused_next_page",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-budget-next/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 100000,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 422,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258353252958208",
+  "elapsed": "00000005",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000005",
+  "data": {
+   "resourceUrl": null,
+   "resourceId": null,
+   "cursorStoreUrl": null,
+   "explainPlanUrl": "null/plan",
+   "v1QueryUrl": "null/v1",
+   "asgUrl": "null/asg",
+   "type": "concrete",
+   "error": {
+    "errorCode": "traversal budget",
+    "errorDescription": "traversal budget exceeded: maxNodes=3 at hop 'A'. Narrow the pattern, raise the budget up to the engine's cap (fuse.traversal.budget.maxNodes), or ask for a truncated result with createCursorRequest.budget.onBreach=truncate",
+    "budget": "maxNodes",
+    "limit": 3,
+    "hop": "A"
+   },
+   "innerUrlResourceInfos": [],
+   "cursorResourceInfos": []
+  }
+ }
+}

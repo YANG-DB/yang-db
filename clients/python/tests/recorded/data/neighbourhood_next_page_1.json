@@ -1,0 +1,33 @@
+{
+ "name": "neighbourhood_next_page_1",
+ "note": "",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/query/rec-hood/cursor/1/nextPageData",
+  "params": {
+   "pageSize": 10,
+   "deletePage": "true"
+  },
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 200,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921258352716087296",
+  "elapsed": "00000004",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000004",
+  "data": {
+   "resultType": "neighbourhood",
+   "queryId": "rec-hood",
+   "cursorId": "1",
+   "timestamp": 1797481907411,
+   "tag": "d",
+   "type": "Dragon",
+   "reached": 3,
+   "total": 3,
+   "hits": []
+  }
+ }
+}

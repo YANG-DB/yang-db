@@ -1,0 +1,17 @@
+{
+ "name": "unauthorized_version",
+ "note": "auth on, no credentials",
+ "request": {
+  "method": "GET",
+  "path": "/fuse/version",
+  "params": {},
+  "body": null,
+  "credentials": "none"
+ },
+ "status": 401,
+ "content_type": "application/json",
+ "body": {
+  "errorCode": "Unauthorized",
+  "errorDescription": "credentials required: Authorization: Basic <user:password> or Authorization: ApiKey <key>"
+ }
+}

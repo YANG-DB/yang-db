@@ -1,0 +1,546 @@
+[
+ {
+  "name": "health",
+  "method": "GET",
+  "path": "/fuse/health",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "version",
+  "method": "GET",
+  "path": "/fuse/version",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "catalog_ontologies",
+  "method": "GET",
+  "path": "/fuse/catalog/ontology",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "catalog_ontology",
+  "method": "GET",
+  "path": "/fuse/catalog/ontology/Dragons",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "catalog_ontology_missing",
+  "method": "GET",
+  "path": "/fuse/catalog/ontology/NoSuchOntology",
+  "status": 404,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "catalog_schema",
+  "method": "GET",
+  "path": "/fuse/catalog/schema/Dragons",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_run",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 201,
+  "note": "3 rows in all, pageSize 2",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_next_page_1",
+  "method": "GET",
+  "path": "/fuse/query/rec-pages/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_next_page_2",
+  "method": "GET",
+  "path": "/fuse/query/rec-pages/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_next_page_after_end",
+  "method": "GET",
+  "path": "/fuse/query/rec-pages/cursor/1/nextPageData",
+  "status": 200,
+  "note": "one call after the page without rows",
+  "phase": "main"
+ },
+ {
+  "name": "delete_query",
+  "method": "DELETE",
+  "path": "/fuse/query/rec-pages",
+  "status": 202,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "query_create",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cursor_create",
+  "method": "POST",
+  "path": "/fuse/query/rec-cursor/cursor",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cursor_page_1",
+  "method": "GET",
+  "path": "/fuse/query/rec-cursor/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cursor_page_2",
+  "method": "GET",
+  "path": "/fuse/query/rec-cursor/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cursor_page_after_end",
+  "method": "GET",
+  "path": "/fuse/query/rec-cursor/cursor/1/nextPageData",
+  "status": 200,
+  "note": "one call after the page without rows",
+  "phase": "main"
+ },
+ {
+  "name": "exact_page_1",
+  "method": "GET",
+  "path": "/fuse/query/rec-exact/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "exact_page_2",
+  "method": "GET",
+  "path": "/fuse/query/rec-exact/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "exact_page_3",
+  "method": "GET",
+  "path": "/fuse/query/rec-exact/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "exact_page_4",
+  "method": "GET",
+  "path": "/fuse/query/rec-exact/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "exact_page_after_end",
+  "method": "GET",
+  "path": "/fuse/query/rec-exact/cursor/1/nextPageData",
+  "status": 200,
+  "note": "one call after the page without rows",
+  "phase": "main"
+ },
+ {
+  "name": "v1_run",
+  "method": "POST",
+  "path": "/fuse/query",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_run_profile",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 201,
+  "note": "createCursorRequest.profile=true, as YangDB.cypher(profile=True) sends",
+  "phase": "main"
+ },
+ {
+  "name": "next_page_profile",
+  "method": "GET",
+  "path": "/fuse/query/rec-profile/cursor/1/nextPageData",
+  "status": 200,
+  "note": "?profile=true on nextPageData",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_run_profile_param",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 201,
+  "note": "?profile=true on POST /query/cypher",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_ranked_run",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_next_page_1",
+  "method": "GET",
+  "path": "/fuse/query/rec-ranked/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_next_page_2",
+  "method": "GET",
+  "path": "/fuse/query/rec-ranked/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_next_page_after_end",
+  "method": "GET",
+  "path": "/fuse/query/rec-ranked/cursor/1/nextPageData",
+  "status": 200,
+  "note": "one call after the page without rows",
+  "phase": "main"
+ },
+ {
+  "name": "cursor_create_subgraph",
+  "method": "POST",
+  "path": "/fuse/query/rec-sub/cursor",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_cursor_page_1",
+  "method": "GET",
+  "path": "/fuse/query/rec-sub/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_cursor_page_2",
+  "method": "GET",
+  "path": "/fuse/query/rec-sub/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_cursor_page_3",
+  "method": "GET",
+  "path": "/fuse/query/rec-sub/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "subgraph_cursor_page_after_end",
+  "method": "GET",
+  "path": "/fuse/query/rec-sub/cursor/1/nextPageData",
+  "status": 200,
+  "note": "one call after the page without rows",
+  "phase": "main"
+ },
+ {
+  "name": "neighbourhood_run",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "neighbourhood_next_page_1",
+  "method": "GET",
+  "path": "/fuse/query/rec-hood/cursor/1/nextPageData",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "neighbourhood_next_page_after_end",
+  "method": "GET",
+  "path": "/fuse/query/rec-hood/cursor/1/nextPageData",
+  "status": 200,
+  "note": "one call after the page without rows",
+  "phase": "main"
+ },
+ {
+  "name": "neighbourhood_too_large",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 422,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "neighbourhood_no_tag",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 400,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "budget_refused_run",
+  "method": "POST",
+  "path": "/fuse/query",
+  "status": 422,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "budget_truncated_run",
+  "method": "POST",
+  "path": "/fuse/query",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "budget_truncated_next_page",
+  "method": "GET",
+  "path": "/fuse/query/rec-budget-cut/cursor/1/nextPageData",
+  "status": 200,
+  "note": "after a truncated first page",
+  "phase": "main"
+ },
+ {
+  "name": "budget_refused_next_page",
+  "method": "GET",
+  "path": "/fuse/query/rec-budget-next/cursor/1/nextPageData",
+  "status": 422,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "projection_run",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 201,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "projection_read_1",
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection",
+  "status": 200,
+  "note": "17 rows stored, pageSize 6",
+  "phase": "main"
+ },
+ {
+  "name": "projection_read_2",
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection",
+  "status": 200,
+  "note": "17 rows stored, pageSize 6",
+  "phase": "main"
+ },
+ {
+  "name": "projection_read_3",
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection",
+  "status": 200,
+  "note": "17 rows stored, pageSize 6",
+  "phase": "main"
+ },
+ {
+  "name": "aggregate_all",
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection/aggregate",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "aggregate_field",
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection/aggregate",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "aggregate_bad_tag",
+  "method": "GET",
+  "path": "/fuse/query/rec-proj/projection/aggregate",
+  "status": 400,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "projection_delete",
+  "method": "DELETE",
+  "path": "/fuse/query/rec-proj/projection",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "rank_decay_refused",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 400,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "next_page_unknown_query",
+  "method": "GET",
+  "path": "/fuse/query/no-such-query/cursor/1/nextPageData",
+  "status": 404,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "next_page_unknown_cursor",
+  "method": "GET",
+  "path": "/fuse/query/rec-v1-cursorless/cursor/99/nextPageData",
+  "status": 500,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cursor_create_unknown_query",
+  "method": "POST",
+  "path": "/fuse/query/no-such-query/cursor",
+  "status": 404,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "delete_query_unknown",
+  "method": "DELETE",
+  "path": "/fuse/query/no-such-query",
+  "status": 202,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_unknown_type",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 500,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "cypher_syntax_error",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 500,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "projection_read_unknown_query",
+  "method": "GET",
+  "path": "/fuse/query/no-such-query/projection",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "aggregate_unknown_query",
+  "method": "GET",
+  "path": "/fuse/query/no-such-query/projection/aggregate",
+  "status": 200,
+  "note": "",
+  "phase": "main"
+ },
+ {
+  "name": "unauthorized",
+  "method": "POST",
+  "path": "/fuse/query/cypher",
+  "status": 401,
+  "note": "auth on, no credentials",
+  "phase": "auth"
+ },
+ {
+  "name": "unauthorized_version",
+  "method": "GET",
+  "path": "/fuse/version",
+  "status": 401,
+  "note": "auth on, no credentials",
+  "phase": "auth"
+ },
+ {
+  "name": "unauthorized_wrong_key",
+  "method": "GET",
+  "path": "/fuse/catalog/ontology",
+  "status": 401,
+  "note": "auth on, a key the engine does not know",
+  "phase": "auth"
+ },
+ {
+  "name": "health_auth_on",
+  "method": "GET",
+  "path": "/fuse/health",
+  "status": 200,
+  "note": "auth on, no credentials: health stays open",
+  "phase": "auth"
+ },
+ {
+  "name": "forbidden",
+  "method": "GET",
+  "path": "/fuse/internal/config",
+  "status": 403,
+  "note": "auth on, a read key on an admin route",
+  "phase": "auth"
+ },
+ {
+  "name": "forbidden_delete_query",
+  "method": "DELETE",
+  "path": "/fuse/query/no-such-query",
+  "status": 202,
+  "note": "auth on, a read key",
+  "phase": "auth"
+ },
+ {
+  "name": "version_read_key",
+  "method": "GET",
+  "path": "/fuse/version",
+  "status": 200,
+  "note": "auth on, a read key",
+  "phase": "auth"
+ },
+ {
+  "name": "next_page_restored_cursor",
+  "method": "GET",
+  "path": "/fuse/query/rec-restore/cursor/1/nextPageData",
+  "status": 500,
+  "note": "a cursor created before the engine restarted (its query is kept, the cursor is not)",
+  "phase": "auth"
+ }
+]

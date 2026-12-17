@@ -1,0 +1,20 @@
+{
+ "name": "forbidden_delete_query",
+ "note": "auth on, a read key",
+ "request": {
+  "method": "DELETE",
+  "path": "/fuse/query/no-such-query",
+  "params": {},
+  "body": null,
+  "credentials": "apikey"
+ },
+ "status": 202,
+ "content_type": "application/json",
+ "body": {
+  "requestId": "FR921259587460661248",
+  "elapsed": "00000001",
+  "renderElapsed": "00000000",
+  "totalElapsed": "00000001",
+  "data": false
+ }
+}
