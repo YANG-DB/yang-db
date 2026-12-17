@@ -301,6 +301,56 @@ class ProductionChecks(unittest.TestCase):
         self.assertIn("HTTP 500", [r for r in sc.rows if r[0] == "fetch the next page of the cursor"][0][2])
         self.assertEqual("pass", v["fuse_system documents of kind page"])
 
+    def _fuse_system_with_page(self, page):
+        sc = self.sc()
+
+        def http(m, u, b=None, t=0):
+            if "nextPageData" in u:
+                return page
+            return {"data": {"resourceId": "smoke-persons", "cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.engine_http = http
+        sc.check_fuse_system("f", self.FakeDomain())
+        row = [r for r in sc.rows if r[0] == "fetch the next page of the cursor"][0]
+        return row[3], row[2]
+
+    def test_next_page_with_the_error_under_data_is_a_fail_row(self):
+        # the engine puts a page's error at data.error; the check read only the top level and passed it
+        error = {"errorCode": "Query", "errorDescription": "cursor gone"}
+        verdict, shown = self._fuse_system_with_page({"data": {"error": error}})
+        self.assertEqual("FAIL", verdict)
+        self.assertEqual(error, shown)
+
+    def test_next_page_with_a_top_level_error_is_still_a_fail_row(self):
+        verdict, _ = self._fuse_system_with_page({"error": {"errorDescription": "boom"}, "data": None})
+        self.assertEqual("FAIL", verdict)
+
+    def test_next_page_without_an_error_passes_even_when_data_error_is_null(self):
+        verdict, shown = self._fuse_system_with_page({"data": {"error": None, "assignments": []}})
+        self.assertEqual(("pass", "answered"), (verdict, shown))
+
+    def test_answer_error_finds_the_error_wherever_the_engine_puts_it(self):
+        sc = self.sc()
+        self.assertIsNone(sc.answer_error(None))
+        self.assertIsNone(sc.answer_error({"data": {"error": None}}))
+        self.assertEqual("e", sc.answer_error({"error": "e"}))
+        self.assertEqual("e", sc.answer_error({"data": {"error": "e"}}))
+
+    def test_restart_old_cursor_page_with_the_error_under_data_is_reported_not_answered(self):
+        sc = self.sc()
+        sc.engine_healthy = lambda fuse, timeout=300: 12
+        sc.engine_run = lambda *a, **k: ({"Dragon": 3}, 0, {})
+
+        def http(m, u, b=None, t=0):
+            if "nextPageData" in u:
+                return {"data": {"error": {"errorDescription": "cursor interrupted"}}}
+            return {"data": {"cursorResourceInfos": [{"resourceId": "1"}]}}
+        sc.engine_http = http
+        sc.check_restart("f", self.FakeDomain(), "true")
+        old = [r for r in sc.rows if r[0].startswith("the cursor made before the restart")][0]
+        self.assertEqual("info", old[3])
+        self.assertIn("cursor interrupted", old[2])
+        self.assertNotEqual("answered", old[2])
+
     def test_restart_waits_for_health_checks_what_survived_and_does_not_judge_the_old_cursor(self):
         sc = self.sc()
         sc.engine_healthy = lambda fuse, timeout=300: 12

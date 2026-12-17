@@ -102,6 +102,15 @@ def add(check, domain, engine, ok):
     print(f"  {verdict.upper():4} {check}: domain={domain} engine={engine}")
 
 
+def answer_error(resp):
+    """The error an answer carries, or None: at the top (`error`) or under `data` (`data.error`, where a page's error is)."""
+    if isinstance(resp, dict):
+        for holder in (resp, resp.get("data")):
+            if isinstance(holder, dict) and holder.get("error"):
+                return holder["error"]
+    return None
+
+
 class EngineError(Exception):
     """An answer that carries an engine error: it is an error, never an empty result (KNOWN_ISSUES Q48)."""
 
@@ -200,7 +209,8 @@ def check_fuse_system(fuse, domain):
     if cid:
         try:
             page = engine_http("GET", f"{fuse}/query/{qid}/cursor/{cid}/nextPageData?pageSize=5")
-            add("fetch the next page of the cursor", "-", "answered" if page and not page.get("error") else page, bool(page) and not page.get("error"))
+            err = answer_error(page)
+            add("fetch the next page of the cursor", "-", "answered" if page and not err else err or page, bool(page) and not err)
         except urllib.error.HTTPError as e:
             # Q55: a failed page is an HTTP error status (it was 200 with the error in the body); a fail row, the checks go on
             add("fetch the next page of the cursor", "-", f"HTTP {e.code}", False)
@@ -445,7 +455,7 @@ def check_restart(fuse, domain, restart_cmd, timeout=300):
     # the cursor made before the restart: continuing it is the planned F35.3b, so what happens is reported, not judged
     try:
         page = engine_http("GET", f"{fuse}/query/smoke-persons/cursor/1/nextPageData?pageSize=5")
-        outcome = "answered" if page and not page.get("error") else f"error {str(page)[:80]}"
+        outcome = "answered" if page and not answer_error(page) else f"error {str(answer_error(page) or page)[:80]}"
     except urllib.error.HTTPError as e:
         outcome = f"HTTP {e.code}"
     add("the cursor made before the restart, next page (F35.3b: not built, so not judged)", "-", outcome, None)
