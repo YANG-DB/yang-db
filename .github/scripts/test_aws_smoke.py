@@ -637,6 +637,94 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertEqual("FAIL", sc.rows[0][3])
         self.assertIn("5 failed", sc.rows[0][2])
 
+    def test_bulk_requests_split_the_rows_and_zero_means_one_request(self):
+        sc = self.sc()
+        self.assertEqual([(0, 10)], sc.bulk_requests(10, 0))
+        self.assertEqual([(0, 4), (4, 4), (8, 2)], sc.bulk_requests(10, 4))
+        self.assertEqual([(0, 10)], sc.bulk_requests(10, 50))
+
+    def test_bulk_load_in_requests_sends_every_row_once_with_unique_ids_and_records_the_speed(self):
+        import csv as _csv, io as _io
+        sc = self.sc()
+        sc.results.clear(); sc.new_results()
+        stored = {"horse": 500}
+        sent = []
+
+        class D(ProductionChecks.FakeDomain):
+            def count(self, index, query=None):
+                return stored["horse"]
+
+            def call(self, m, p, b=None):
+                return 200, "{}"
+
+        def engine(m, u, b=None, t=0):
+            rows = list(_csv.reader(_io.StringIO(b.decode())))[1:]
+            sent.extend(r[0] for r in rows)
+            stored["horse"] += len(rows)
+            return {"responses": [{"successes": [1] * len(rows), "failures": []}]}
+        sc.engine_http = engine
+        sc.check_bulk_load("f", D(), 25, request_rows=10)
+        self.assertEqual(25, len(sent))
+        self.assertEqual(25, len(set(sent)), "each request continues the ids of the one before")
+        self.assertEqual("pass", sc.rows[0][3])
+        self.assertIn("in 3 requests of at most 10 rows", sc.rows[0][0])
+        b = sc.results["bulk_load"]
+        self.assertEqual((3, 10, 3, 25, 0, None), (b["requests"], b["request_rows"], b["requests_answered"], b["rows_stored"],
+                                                   b["failed_rows"], b["error"]))
+        self.assertIsNotNone(b["seconds"])
+        self.assertIsNotNone(b["rows_per_second"])
+
+    def test_a_failed_bulk_request_stops_the_load_and_results_say_why_and_how_far(self):
+        import urllib.error as _ue
+        sc = self.sc()
+        sc.results.clear(); sc.new_results()
+        stored = {"horse": 500}
+        calls = []
+
+        class D(ProductionChecks.FakeDomain):
+            def count(self, index, query=None):
+                return stored["horse"]
+
+            def call(self, m, p, b=None):
+                return 200, "{}"
+
+        def engine(m, u, b=None, t=0):
+            calls.append(u)
+            if len(calls) == 2:
+                raise _ue.HTTPError(u, 500, "Server Error", {}, io.BytesIO(b"java.lang.OutOfMemoryError: Java heap space"))
+            stored["horse"] += 10
+            return {"responses": [{"successes": [1] * 10, "failures": []}]}
+        sc.engine_http = engine
+        sc.check_bulk_load("f", D(), 30, request_rows=10)
+        self.assertEqual(2, len(calls), "no request after the one that failed")
+        self.assertEqual(["FAIL"], [r[3] for r in sc.rows], "no speed row for a load that stopped")
+        self.assertIn("stopped at request 2 of 3", sc.rows[0][2])
+        b = sc.results["bulk_load"]
+        self.assertEqual((None, None, 1, 10), (b["seconds"], b["rows_per_second"], b["requests_answered"], b["rows_stored"]))
+        self.assertIn("HTTP 500: java.lang.OutOfMemoryError: Java heap space", b["error"])
+        self.assertTrue(b["error"].startswith("request 2 of 3 (10 rows, after "))
+
+    def test_a_bulk_request_that_times_out_is_recorded_not_raised(self):
+        import socket as _socket
+        sc = self.sc()
+        sc.results.clear(); sc.new_results()
+
+        class D(ProductionChecks.FakeDomain):
+            def count(self, index, query=None):
+                return 500
+
+            def call(self, m, p, b=None):
+                return 200, "{}"
+
+        def engine(m, u, b=None, t=0):
+            raise _socket.timeout("timed out")
+        sc.engine_http = engine
+        sc.check_bulk_load("f", D(), 20)
+        b = sc.results["bulk_load"]
+        self.assertEqual((1, 0, 0), (b["requests"], b["requests_answered"], b["rows_stored"]))
+        self.assertIn("timed out", b["error"])
+        self.assertEqual("FAIL", sc.rows[0][3])
+
     def test_break_even_is_the_write_overhead_over_the_saving_per_reuse(self):
         sc = self.sc()
         self.assertEqual(2.0, sc.break_even(1000, 1400, 800))    # write costs 400 more, each reuse saves 200
@@ -1393,9 +1481,9 @@ esac
 
     def test_large_check_arguments_and_the_rows_override(self):
         r = self.sh("scale-args", SMOKE_SCALE="large")
-        self.assertEqual("--bulk-rows 1000000 --projection-sizes 100000,1000000 --rerun-after-bulk\n", r.stdout)
+        self.assertEqual("--bulk-rows 1000000 --projection-sizes 100000,1000000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
         r = self.sh("scale-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="250000")
-        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --rerun-after-bulk\n", r.stdout)
+        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
         r = self.sh("scale-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="")
         self.assertIn("--bulk-rows 1000000", r.stdout)
 
@@ -1404,7 +1492,7 @@ esac
         self.assertIn("InstanceType=m6g.large.search,InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false", c)
         self.assertIn("EBSEnabled=true,VolumeType=gp3,VolumeSize=50 ", c)
         r = self.sh("scale-args", SMOKE_SCALE="medium")
-        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --rerun-after-bulk\n", r.stdout)
+        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
         r = self.sh("scale-args", SMOKE_SCALE="medium", SMOKE_BULK_ROWS="400000")
         self.assertIn("--bulk-rows 400000 --projection-sizes 100000,400000", r.stdout)
 
@@ -2119,7 +2207,8 @@ class ResultsJson(unittest.TestCase):
         sc = self.sc()
         r = sc.results
         self.assertIsNone(r["restart_healthy_seconds"])
-        self.assertEqual({"seconds": None, "rows_per_second": None}, r["bulk_load"])
+        self.assertEqual({"seconds": None, "rows_per_second": None, "requests": None, "request_rows": None, "requests_answered": None,
+                          "rows_stored": None, "failed_rows": None, "error": None}, r["bulk_load"])
         self.assertEqual({"write_rejected": None, "search_rejected": None, "projection_index_bytes": None}, r["probe"])
         self.assertEqual({}, r["latency_ms"])
         sc.new_results()
