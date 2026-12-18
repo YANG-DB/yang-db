@@ -501,8 +501,8 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 
 | Release | Theme | Items |
 |---|---|---|
-| **0.18.0** | Showcase datasets, and a Python client | F12 (Python client, first: generated from the OpenAPI 3.1 spec plus a small hand-written layer for cursors and paging, used by our own e2e scripts as its first test; added 2026-12-16; about $15-30, Sonnet, an estimate not a measurement), F2.2 (variable-length paths: `-[*a..b]->`, typed and undirected, first, as S4 and S5 need them), S3 IMDb (including degrees of separation, on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks; F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools, a note that returned data is untrusted text, streamable HTTP, a tool next to the server that embeds text for a `knn` query, the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test |
-| **0.19.0** | Business entities and semantic layer; engine load and routing | Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), a load-aware router only if least outstanding requests proves not enough, and a smoke run on separate Fargate tasks (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
+| **0.18.0** | Operations and agents | F12 (Python client, done: P1–P5 merged), F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, sizing under way, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools (owner's decision 2026-12-17: a call may raise as well as lower the caps), a note that returned data is untrusted text, a tool next to the server that embeds text for a `knn` query (owner's decision 2026-12-17: Amazon Bedrock first, behind a provider interface so other providers can plug in later; **streamable HTTP moved to 0.19.0**, with AWS-based authentication to be confirmed), the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test; small items: Q57, Q58, the AWS benchmark report. **Moved to 0.19.0 on 2026-12-17 (owner's decision):** F2.2 variable-length paths and the showcase datasets S3 IMDb, S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
+| **0.19.0** | Variable-length paths, showcase datasets, business entities and semantic layer; engine load and routing | MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks (moved from 0.18.0, 2026-12-17). Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), a load-aware router only if least outstanding requests proves not enough, and a smoke run on separate Fargate tasks (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
 
 ### 0.19.0 (planned): engine load and routing (added 2026-12-17, owner's decision)
@@ -724,7 +724,7 @@ ideas below should give it up.
             oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
             page, PROJECT.md limitations; refusals reach `/run` as HTTP 400 (Q39, fixed for 0.16.0); the V1 plan route validated before rewriting (Q40, fixed for 0.16.0).
-      - [ ] F2.2 **Variable-length paths** *(0.18.0, large, new territory)*: Cypher `-[*1..5]->`, typed and
+      - [ ] F2.2 **Variable-length paths** *(0.19.0, large, new territory; moved from 0.18.0 on 2026-12-17)*: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set. Design note
             [F2_2_VARIABLE_PATHS.md](F2_2_VARIABLE_PATHS.md) (draft 2026-12-17, **decisions pending**): recommended
             a bounded `repeat()` plan op over the existing hop (gated by a spike), Cypher relationship uniqueness
@@ -1305,31 +1305,6 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.
-            - [x] **PR A, the plan read back (branch `feat/f35-3b-plan-codec`, 2026-12-17):** the chosen plan is saved in
-              `fuse_system` in a compact form (`PlanCodec`, field `plan`, `"version":2`): each op as its class and the
-              `eNum` of the ASG node it wraps, composite ops (optional, count, union, nested plans) with their inner
-              ops; a node the planner made outside the ASG (a reversed relation, a filter with redundant properties)
-              is written whole. Read back, each op is attached to **the same node** of the ASG read back (its parent
-              links restored), with the global cost and the F2.1 row cap (`maxRows`). So a query read back after a
-              restart, or on another engine task, gets its plan, and a **new cursor on it is created** instead of the
-              Q46 409; the engine task keeps the query in memory with the cursor, so its pages are served there. Still
-              409 ("post the query again"): queries saved before this change (no version), plans with a join
-              (`EntityJoinOp`: its translation needs the per-step costs, not saved), any op the codec doesn't know,
-              and queries with inner queries. Not in this PR: continuing a cursor that was open before the restart
-              (the replay on the same Point in Time, PR B), so sticky sessions stay. Tests: `PlanCodecTest` (each op
-              class, nodes outside the ASG, refusals, old and other versions), `PlanCodecPlannerTest` (the plans the
-              rule-based redundant DFS planner chooses for a chain, a redundant filter, a quantifier and an optional
-              read back on the same nodes), `PlanCodecTranslationTest` (the Gremlin translation of the plan read back
-              equals the original's), `PersistentResourceStorePlanTest`, `CursorDriverBaseTest`,
-              `ResourceStoreFactoryTest`, `StandardCursorControllerStatusTest`, and `PersistentResourceStoreIT` (CI
-              only: a new cursor after a restart; a plan saved before still 409). Coverage delta: not measured.
-              Flagged, not fixed: an ASG holding an `Agg` element can't be read back at all (Q60).
-              **Release-notes line (0.18.0):** "A query read back after a restart, or on another engine task, now
-              gets its saved plan back: a new cursor on it is created instead of answering 409. Queries saved by an
-              earlier version, plans with a join, and queries with inner queries still answer 409 ('post the query
-              again'). A cursor that was open before the restart still answers 409 on its next page, so keep sticky
-              sessions." No flag; the `plan` field of `fuse_system` query documents changes format, older documents
-              are still read.
       - [x] F35.4 Expired queries, cursors and pages are deleted by a background sweep *(small)*. Done on
             `feat/f35-4-expiry-cleanup`: each engine task runs a sweep every `fuse.resources.sweepMinutes` (default
             60, 0 = off) that deletes the `fuse_system` documents past `expiresAt` (the same search and bulk delete as
@@ -1625,7 +1600,7 @@ in any Dashboards, including Amazon OpenSearch Service.
         on users' real trace data.
       - **Path depth:** deep call chains need variable-length paths (F2.2).
 
-**More showcase datasets** (proposed 2026-12-02, planned for **0.18.0**, see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
+**More showcase datasets** (proposed 2026-12-02, planned for **0.19.0**, moved from 0.18.0 on 2026-12-17; see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
 synthetic social graph. These add well-known public data from other domains, each chosen for a kind of graph question
 the existing examples don't ask. Each one follows the S1/S2 pattern: a loader under `examples/<name>/`, 5–10 queries in
 e2e, an interactive page under `docs/examples/<name>/`, and queries that use paths, patterns, `NOT` and `search.*`.
@@ -1884,6 +1859,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
       - [x] AWS topology page (2026-12-17, docs only): `docs/deploy/aws-topology.html` draws the Fargate and OpenSearch layout and the call sequence of a
             query and its next page, with who calls what; linked from the guide's "More tasks" bullet, which now says scaling is by `DesiredCount`
             only, with no autoscaling policy and no per-task throughput measured.
+      - [x] Q57 flagged (2026-12-17, docs only): `GET .../cursor/{cursorId}/page` answers 404 for an unknown cursor but the spec documents no 404; spec-only fix to decide.
       - [x] Smoke unit test fix (2026-12-17): `test_engine_with_one_task_starts_exactly_the_usual_container_and_no_balancer` checked that the fake key "AK" is absent from the docker log, which failed whenever the random temp directory name held "AK" (seen in CI on #425); the fake values are now long and unique.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
