@@ -515,6 +515,11 @@ tasks on one runner" under the AWS smoke test).
       in flight, open cursors, queue depth, CPU, heap, query latency p50. Today `/fuse/metrics` has the query timer per
       language (which misses `GET /query/cypher/run`, KNOWN_ISSUES Q58), open cursors and the planner cache, and no
       in-flight, CPU or heap gauge.
+- [ ] **OpenTelemetry support** *(added 2026-12-17; today none: the engine emits no OTel signals, only the Prometheus-format
+      `/fuse/metrics`)*: traces for a query (request, plan, each OpenSearch call, cursor page) and the same metrics as
+      OTLP, so one collector (an ADOT or OpenTelemetry Collector sidecar, see `docs/deploy/aws.md`) can send them to
+      CloudWatch, X-Ray or any OTLP backend. Open questions: the OpenTelemetry Java agent against the SDK in code, span
+      attribute names (no query text or row values by default), sampling, and the cost per request, not measured.
 - [ ] **Load-aware router:** a router that weights engine nodes by that heartbeat, built only if measurements show that the
       load balancer's least outstanding requests is not enough.
 - [ ] **AWS smoke run on separate Fargate tasks** (several engine tasks behind the real load balancer), a separate go-ahead from
