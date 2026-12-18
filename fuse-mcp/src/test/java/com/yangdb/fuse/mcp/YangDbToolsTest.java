@@ -84,6 +84,86 @@ public class YangDbToolsTest {
     }
 
     @Test
+    public void testRunCypherWithoutABudgetKeepsTheGetRunRoute() throws Exception {
+        api.answers.put("/fuse/query/cypher/run", "{\"data\":{\"rows\":1}}");
+        tools.runCypher("Dragons", "MATCH (d) RETURN d", null, null, null);
+        tools.runCypher("Dragons", "MATCH (d) RETURN d", null, null, new java.util.HashMap<>());
+        Assert.assertEquals("[GET /fuse/query/cypher/run, GET /fuse/query/cypher/run]", api.calls.toString());
+        Assert.assertEquals(java.util.Set.of("cypher", "ontology", "pageSize"), api.params.get(0).keySet());
+        Assert.assertEquals(api.params.get(0), api.params.get(1));
+        Assert.assertNull(api.lastBody);
+    }
+
+    @Test
+    public void testRunCypherPostsTheBudgetInTheCursorRequest() throws Exception {
+        api.answers.put("/fuse/query/cypher", "{\"data\":{\"rows\":2}}");
+        java.util.Map<String, Object> budget = new java.util.LinkedHashMap<>();
+        budget.put("maxNodes", 3);
+        budget.put("maxEdgesPerNode", 100L);
+        budget.put("timeoutMs", "5000");
+        budget.put("onBreach", "truncate");
+        Assert.assertEquals("{\"data\":{\"rows\":2}}", tools.runCypher("Dragons", "MATCH (d:Dragon) RETURN d", 999, null, budget));
+        Assert.assertEquals("[POST /fuse/query/cypher]", api.calls.toString());
+        JsonNode body = mapper.readTree(api.lastBody);
+        Assert.assertEquals("Dragons", body.path("ontology").asText());
+        Assert.assertEquals("MATCH (d:Dragon) RETURN d", body.path("query").asText());
+        Assert.assertTrue(body.path("id").asText().startsWith("mcp-run-"));
+        JsonNode cursor = body.path("createCursorRequest");
+        Assert.assertEquals("forwardPaths", cursor.path("cursorType").asText());
+        Assert.assertEquals(mapper.readTree("{\"maxNodes\":3,\"maxEdgesPerNode\":100,\"timeoutMs\":5000,\"onBreach\":\"truncate\"}"), cursor.path("budget"));
+        Assert.assertEquals(50, cursor.path("createPageRequest").path("pageSize").asInt());
+        Assert.assertTrue(cursor.path("createPageRequest").path("fetch").asBoolean());
+    }
+
+    @Test
+    public void testRunCypherBudgetKeepsTheResultFormatsCursor() throws Exception {
+        api.answers.put("/fuse/query/cypher", "{}");
+        tools.runCypher("Dragons", "MATCH (d) RETURN d", 7, "projection", java.util.Map.<String, Object>of("maxFrontier", 10));
+        JsonNode cursor = mapper.readTree(api.lastBody).path("createCursorRequest");
+        Assert.assertEquals("projection", cursor.path("cursorType").asText());
+        Assert.assertEquals(10, cursor.path("budget").path("maxFrontier").asInt());
+        Assert.assertEquals(7, cursor.path("createPageRequest").path("pageSize").asInt());
+        // the query is kept, as the GET run route keeps it: a projection is read back by its id
+        Assert.assertEquals(1, api.calls.size());
+    }
+
+    @Test
+    public void testRunCypherPassesABudgetAboveTheEngineCapForTheEngineToClamp() throws Exception {
+        // the tools know no cap: a raised value goes to the engine, which runs with the lower of its cap and this one
+        api.answers.put("/fuse/query/cypher", "{}");
+        tools.runCypher("Dragons", "MATCH (d) RETURN d", null, null, java.util.Map.<String, Object>of("maxNodes", Long.MAX_VALUE));
+        Assert.assertEquals(Long.MAX_VALUE, mapper.readTree(api.lastBody).path("createCursorRequest").path("budget").path("maxNodes").asLong());
+    }
+
+    @Test
+    public void testRunCypherRefusesAZeroNegativeOrUnknownBudgetWithoutCallingTheService() throws Exception {
+        Object[][] refused = {{"maxNodes", 0}, {"maxFrontier", -1}, {"timeoutMs", "-5"}, {"maxEdgesPerNode", 1.5},
+                {"maxNodes", "many"}, {"onBreach", "ignore"}, {"maxHops", 3}};
+        for (Object[] limit : refused) {
+            try {
+                tools.runCypher("Dragons", "MATCH (d) RETURN d", null, null, java.util.Map.of((String) limit[0], limit[1]));
+                Assert.fail(limit[0] + "=" + limit[1]);
+            } catch (IllegalArgumentException expected) {
+                Assert.assertTrue(expected.getMessage(), expected.getMessage().contains((String) limit[0]));
+            }
+        }
+        Assert.assertTrue(api.calls.toString(), api.calls.isEmpty());
+    }
+
+    @Test
+    public void testRunCypherBudgetBreachIsAServiceErrorWithStatus422() throws Exception {
+        api.answers.put("/fuse/query/cypher", "{\"error\":{\"budget\":\"maxNodes\",\"limit\":3,\"hop\":\"A\"}}");
+        api.failures.put("/fuse/query/cypher", 422);
+        try {
+            tools.runCypher("Dragons", "MATCH (d) RETURN d", null, null, java.util.Map.<String, Object>of("maxNodes", 3));
+            Assert.fail();
+        } catch (YangDbApiException e) {
+            Assert.assertEquals(422, e.getStatus());
+            Assert.assertTrue(e.getMessage(), e.getMessage().contains("maxNodes"));
+        }
+    }
+
+    @Test
     public void testRunCypherRefusesWritesWithoutCallingTheService() throws Exception {
         for (String write : new String[]{"CREATE (n:Dragon)", "MATCH (n) DELETE n", "MATCH (n) SET n.x = 1", "MERGE (n)", "MATCH (n) REMOVE n.x", "DROP INDEX i"}) {
             try {
