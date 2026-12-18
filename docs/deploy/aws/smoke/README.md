@@ -197,6 +197,22 @@ To put a run on the page:
 A failed or partial run still writes the file: its failed checks are listed and the measures it did not reach stay `null`
 ("not measured" on the page). Commit it only if you want the page to show that run. The AWS cost of a run is not in the file.
 
+## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
+
+By default the workflow builds the engine from the checked-out ref (Maven build and `docker build`, several minutes). Set
+**`engine_image`** to skip that and run a ready-made release instead.
+
+- **Input:** exactly `ghcr.io/yang-db/yang.db:<version>`, a release such as `0.18.0` (digits `X.Y.Z`, no leading `v`).
+  Empty (the default) builds as always. `latest`, a `v` prefix, a short version, a snapshot, a digest, another registry or another repository is
+  refused by `smoke.sh preflight` before any AWS call.
+- **What changes:** no JDK setup, no Maven build, no `docker build`; the job pulls the image and prints its tag in the job summary; the engine
+  runs from it (`ENGINE_IMAGE`). `results.json` gets `"engine_image": "<tag>"` (`null` when the workflow built the engine).
+- **The limit:** the smoke scripts, tests and `fgac-role.json` still come from the checked-out ref (`main`), but the engine is the published
+  version. **Engine changes made after that release are not tested.** Use it to check a release, or the AWS side (domain, roles, sizes),
+  without waiting for a build; use the default to test a change to the engine.
+- **The fuse-mcp process row is not run:** it needs the `fuse-mcp` jar the build produces. With `engine_image` set the checks add the info row
+  `mcp process: not run: needs the build` (the engine's routes that `fuse-mcp` calls are still checked).
+
 ## Run against a standing domain (`use_existing_domain` input, built 2026-12-18, not yet run on AWS)
 
 The usual run creates a domain and deletes it, which costs the create and delete waits. With **`use_existing_domain`**

@@ -68,6 +68,10 @@ on:
         required: false
         type: boolean
         default: false
+      engine_image:
+        description: "Empty (default): build the engine from the checked-out ref, as always. Or a published image, exactly ghcr.io/yang-db/yang.db:<version> (a release such as 0.18.0, no leading v, not latest): nothing is built, that image is pulled and run. The smoke scripts and tests still come from the ref, so engine changes after that release are not tested. The fuse-mcp process row is not run (it needs the build)"
+        required: false
+        default: ""
 
 permissions:
   id-token: write
@@ -98,6 +102,8 @@ jobs:
       # use_existing_domain: the standing domain's NAME (a masked secret), read by smoke.sh attach; false = the usual create and delete
       SMOKE_USE_EXISTING_DOMAIN: ${{ github.event.inputs.use_existing_domain || 'false' }}
       SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
+      # engine_image: a published image (checked by smoke.sh preflight, which runs before anything else); empty = build it below
+      SMOKE_ENGINE_IMAGE: ${{ github.event.inputs.engine_image }}
       DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
       # same value as in ci.yml; mvn_retry.sh runs $MVN
       MVN: mvn -B -ntp
@@ -117,18 +123,31 @@ jobs:
         run: bash docs/deploy/aws/smoke/smoke.sh preflight
 
       - uses: actions/setup-java@v4
+        if: ${{ github.event.inputs.engine_image == '' }}
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Build the distribution (core + Dragons assembly)
+        if: ${{ github.event.inputs.engine_image == '' }}
         run: bash .github/scripts/mvn_retry.sh install -DskipTests -P core,dragons-assembly
 
       - name: Build the YANG-DB image
+        if: ${{ github.event.inputs.engine_image == '' }}
         run: |
           test -f distrib/dragon.tar
           cp docker/Dockerfile distrib/
           docker build -t yangdb/yang.db:Dragons distrib
+
+      # engine_image set: no build. The image (a public tag) is pulled and named in the summary
+      - name: Pull the published engine image
+        if: ${{ github.event.inputs.engine_image != '' }}
+        run: |
+          docker pull "$SMOKE_ENGINE_IMAGE"
+          {
+            echo "### Engine image"
+            echo "Published image, not built from this ref: \`$SMOKE_ENGINE_IMAGE\`. The smoke scripts and tests are from this ref; engine changes after that release are not tested. The fuse-mcp process row is not run."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install the tools (botocore for the signed calls)
         run: pip install botocore==1.44.22
@@ -180,7 +199,7 @@ jobs:
           echo "scale=$SMOKE_SCALE: $SCALE_ARGS"
           # the scale's name, instance type and volume size go into results.json (measured numbers only, no ids; see the
           # upload step below: the file is not printed here)
-          SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta) $(bash docs/deploy/aws/smoke/smoke.sh standing-args)"
+          SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta) $(bash docs/deploy/aws/smoke/smoke.sh standing-args) $(bash docs/deploy/aws/smoke/smoke.sh image-args)"
           # engine_tasks 2 or 3: the multi-task rows use the balancer and each task directly (--balancer, --tasks); the other
           # checks stay on task 1. 1 prints nothing. The restart restarts every task, then the balancer (1: docker restart
           # yangdb-smoke, as always)
@@ -192,11 +211,16 @@ jobs:
           echo "engine_tasks=$SMOKE_ENGINE_TASKS: $TASK_ARGS"
           # the fuse-mcp process (built above, jar-with-dependencies) runs on this runner next to the engine and talks to it over
           # plain HTTP on localhost: the engine does the signing, the process gets no AWS credential
-          MCP_JAR="$(ls "$PWD"/fuse-mcp/target/fuse-mcp-*-jar-with-dependencies.jar | head -1)"
-          test -f "$MCP_JAR"
+          # engine_image set: no build, so no jar; the checks add an info row "not run: needs the build" instead
+          MCP_CMD=""
+          if [ -z "$SMOKE_ENGINE_IMAGE" ]; then
+            MCP_JAR="$(ls "$PWD"/fuse-mcp/target/fuse-mcp-*-jar-with-dependencies.jar | head -1)"
+            test -f "$MCP_JAR"
+            MCP_CMD="java -jar $MCP_JAR"
+          fi
           # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --feature-checks --mcp-cmd "java -jar $MCP_JAR" $SCALE_ARGS $SCALE_META $TASK_ARGS $CLUSTER_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --feature-checks ${MCP_CMD:+--mcp-cmd "$MCP_CMD"} $SCALE_ARGS $SCALE_META $TASK_ARGS $CLUSTER_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
       # check); the teardown stays `always()`. A cancelled run skips them.
