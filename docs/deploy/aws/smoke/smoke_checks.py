@@ -871,6 +871,13 @@ def load_run(fuse, workers=MULTI_TASK_WORKERS, queries=MULTI_TASK_QUERIES, serve
             "p50_ms": round(percentile(ms, 50)), "p95_ms": round(percentile(ms, 95))}
 
 
+def only_bad_gateway(r):
+    """True when every wrong answer of a load_run is an HTTP 502 and all of them were kept (none cut by LOAD_NOT_RIGHT_KEPT)."""
+    wrong = r["queries"] - r["right"]
+    kept = r.get("not_right", [])
+    return 0 < wrong == len(kept) and all(str(k).startswith("HTTP 502") for k in kept)
+
+
 def load_row(r):
     """The text of a load_run row: right of asked, the rate and the times; what the first two wrong answers were; and the
     requests asked again (Q59)."""
@@ -961,8 +968,11 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
     after = task_metrics(tasks)
     mt["throughput"]["balanced"] = balanced
     for label, r in (("task 1 directly", one), (f"the balancer, {n} tasks", balanced)):
-        add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-", load_row(r),
-            None if r["right"] == r["queries"] else False)
+        # through the runner's nginx, an HTTP 502 alone is a warning (info), not a FAIL: the dropped connection of Q59
+        warn = r is balanced and only_bad_gateway(r)
+        add(f"multi-task: {queries} one-hop queries from {workers} workers, {label}", "-",
+            load_row(r) + ("; HTTP 502 from the rehearsal balancer only: a warning (Q59)" if warn and r["right"] != r["queries"] else ""),
+            None if r["right"] == r["queries"] or warn else False)
     # the spread as the balancer saw it (its X-Upstream-Addr header): requests per engine, most first, no address kept
     spread = sorted((n for a, n in served.items() if a), reverse=True)
     mt["balancer_spread"] = spread or None
