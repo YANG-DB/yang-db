@@ -83,6 +83,10 @@ budget is sent as `POST /fuse/query/cypher` with a cursor request (the `GET .../
 the answer has the same shape and the query is kept, as with the run route. `timeoutMs` above the server's own HTTP
 timeout (120 s) ends with that timeout first.
 
+### OpenAlex questions
+
+Five questions on the S7 OpenAlex sample that need no vector, as an agent session: [the OpenAlex questions through the MCP server](mcp-openalex.md).
+
 ### Python client
 
 For a program rather than an agent, the [Python client](python-client.md) reads the same REST API and can also run
@@ -212,6 +216,16 @@ parsing follow AWS's documented `InvokeModel` format for Titan.
 **Another provider.** `EmbeddingClient` (in `fuse-mcp`) is the extension point: a provider is one class with
 `model()` and `embed(text)`, plus one `case` in `EmbeddingClients.fromEnvironment`. The tool, its checks and its
 tests stay as they are. Only Bedrock is built.
+
+## Next release: embedding
+
+Planned for 0.19.0, not built. In 0.18.0 the engine never embeds text and the S7 OpenAlex sample cannot be searched by
+meaning through this server: `search_by_text` refuses it with a dimension mismatch (the sample is 384 numbers, no
+Titan model makes 384). What 0.18.0 offers on that sample is the [filter and traversal questions](mcp-openalex.md).
+The design, the options and the open questions are in the
+[design note](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/MCP_EMBEDDING_NEXT.md); the short version is
+that documents and questions must be embedded by the same model at the same dimension, and which side does it for an
+agent is the decision still to take.
 
 ## AI context on the ontology
 
