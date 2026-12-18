@@ -1,5 +1,7 @@
 # The MCP server: YANG-DB for AI agents
 
+New here? Start with the [MCP quickstart](mcp-quickstart.md): a fresh machine to a first question in Claude Desktop.
+
 `fuse-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that lets an agent (Claude Code,
 Claude Desktop, any MCP client) read a YANG-DB graph: look up the ontology, run Cypher, explain a plan, and read back
 saved results. It is **read-only** and a thin client of the service's REST API, so it runs anywhere that can reach the
