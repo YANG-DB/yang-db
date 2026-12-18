@@ -1859,6 +1859,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
       - [x] AWS topology page (2026-12-17, docs only): `docs/deploy/aws-topology.html` draws the Fargate and OpenSearch layout and the call sequence of a
             query and its next page, with who calls what; linked from the guide's "More tasks" bullet, which now says scaling is by `DesiredCount`
             only, with no autoscaling policy and no per-task throughput measured.
+      - [x] Q57 flagged (2026-12-17, docs only): `GET .../cursor/{cursorId}/page` answers 404 for an unknown cursor but the spec documents no 404; spec-only fix to decide.
       - [x] Smoke unit test fix (2026-12-17): `test_engine_with_one_task_starts_exactly_the_usual_container_and_no_balancer` checked that the fake key "AK" is absent from the docker log, which failed whenever the random temp directory name held "AK" (seen in CI on #425); the fake values are now long and unique.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of
