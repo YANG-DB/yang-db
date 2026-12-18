@@ -588,7 +588,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] Branch `release-prep-0.18.0` (PR into `release/0.18.x`): poms (26) and the MCP server version set to `0.18.0`, notes
       [docs/releases/v0.18.0.md](../releases/v0.18.0.md), the releases page, the timeline entry (planned 0.18.0 moved into 0.19.0), the site's
       Done list, the small-scale AWS result ([docs/benchmarks/aws/small.json](../benchmarks/aws/small.json), report re-rendered; AWS cost not measured).
-- [ ] Date and coverage (`TODO-DATE`, `TODO-COVERAGE`; `docs/coverage-history.json`) after the merge, from the CI coverage artifact.
+- [x] Date (2026-12-18) and coverage (62.2% of lines, `docs/coverage-history.json`, from the CI coverage artifact of the release-prep run).
 - [ ] Tag `v0.18.0` (needs the owner's word, given for the whole release 2026-12-17; done by the coordinator, not the prep agent).
 - Merged since v0.17.1 (one line each):
   - [x] F12 Python client: spec audit #402, spec fixes #405 #406 #408, design #403, skeleton #407, client #409, recordings and live e2e #410, re-recorded #418, guide #412.
