@@ -544,8 +544,17 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       Options: document the pattern, let the tool take text and call a configured embedding model, or say it is out of scope.
 - [x] **The MCP server and budgets** *(moved to 0.18.0, decided 2026-12-14: MCP is a large scope, F28 itself stays in 0.17.0)*: checked: the server has no budget parameter (F26 caps apply as the
       engine's configured caps only), and the docs now carry a note that data returned to an agent is untrusted text (done 2026-12-17; the server
-      does not filter it). Still to decide: whether a tool call may lower the caps. The server's reported version now
+      does not filter it). Decided 2026-12-17: a call may raise as well as lower the caps (below). The server's reported version now
       follows the pom (a test fails on drift). Moves to 0.18.0 with the other MCP follow-ups (the 0.18.0 row above).
+      **Budget parameter in a PR (2026-12-17, branch `feat/mcp-budget-param`):** `run_cypher` takes an optional `budget`
+      (`maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `timeoutMs`, `onBreach`), sent in the cursor request of
+      `POST /fuse/query/cypher` (the GET run route takes none); no budget keeps the GET call unchanged. The owner decided
+      (2026-12-17) a call may raise as well as lower a limit; the engine's caps stay the ceiling, as today: the engine
+      takes the lower of its cap and the value asked (`TraversalBudget.effective`), so a value above a cap runs at the cap,
+      without telling the caller (flagged, engine unchanged). Zero, negative, fractional and unknown limits are refused
+      before a call; a 422 breach is a tool error. The read tools (`explain_cypher`, the projection tools) run no
+      traversal, so they take no budget. [mcp.md](../info/mcp.md#traversal-budgets).
+- [x] **MCP agent guidance: help the agent write the Cypher** *(owner decision 2026-12-17: no English-to-Cypher in the server; the agent writes it; PR open, 0.18.0)*: the server now offers resources `yangdb://guide/cypher` (what the engine accepts and refuses, each point backed by a refusal test, with worked examples: one hop, two hops, filter, text search, count through `projection` + `aggregate_projection`, subgraph through `paths`), `yangdb://ontologies` and `yangdb://ontology/{ontology}` (the same data as `list_ontologies` and `get_ontology`, one implementation); an engine or guard refusal now arrives with the original text plus a `Hint:` line naming the nearest supported form. No model call, translator or provider. Still open: a `knn` example (needs `search_by_text`, not on main), and the cheat sheet follows the engine as F2.2 and F39 to F44 land.
 - [ ] **Not in 0.17.0, to say so in the notes** *(small)*: several `MATCH` clauses, `WITH`, `OPTIONAL MATCH` (F39 to F41, Q35:
       a knn query is one `MATCH`); ordering multi-hop results by the knn score (F34.4b) and hybrid text-plus-vector
       scoring; variable-length paths (F2.2, planned for 0.18.0), the usual "everything within N hops" expansion; writes
@@ -1005,6 +1014,16 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         `read_projection`, `aggregate_projection`; write clauses refused before sending, page size capped. Guide:
         [mcp.md](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md). Hook for the F27 `subgraph` result
         format: `YangDbTools.FORMATS`. Streamable HTTP is not done.
+      - Follow-up (d), a tool next to the server that embeds text for a `knn` query (PR 2026-12-17, branch
+        `feat/mcp-embed-tool`; owner decision 2026-12-17: Amazon Bedrock first, behind a pluggable interface):
+        `search_by_text` (offered only with `YANGDB_EMBED_PROVIDER=bedrock`) embeds the text with Titan Text
+        Embeddings V2 (1024 dims by default; 256/512; V1 1536), reads the field's `knn_vector(dim, ...)` from the
+        ontology, refuses empty text, a write query, a query without exactly one `knn(<var>.<field>, $v, k)` and a
+        dimension mismatch, and sends the vector as the parameter `v` on `POST /fuse/query/cypher`; the vector never
+        reaches the agent. Credentials from the AWS default chain only (SigV4 with the SDK's signer, no Bedrock client
+        jar); provider errors are tool errors with ARNs, account ids and key ids removed. Extension point:
+        `EmbeddingClient` + `EmbeddingClients.fromEnvironment`. Tests use a fake provider only; not run against
+        Bedrock. Does not match the S7 sample (MiniLM, 384 dims): it needs documents embedded with the same Titan model.
 - [x] F29 **Search and aggregate inside a neighbourhood**: run a text, vector or aggregation query restricted to the
       nodes a traversal reached ("documents within two hops of X that mention Y", "facets of everything connected to
       this account").
@@ -1305,6 +1324,31 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             skip the rows already returned; an owner-and-heartbeat lease so another task can take it over
             *(medium–large; needs a separate go-ahead)*. The saved plan JSON has never been read back: the plan's
             operators need deserializers first.
+            - [x] **PR A, the plan read back (branch `feat/f35-3b-plan-codec`, 2026-12-17):** the chosen plan is saved in
+              `fuse_system` in a compact form (`PlanCodec`, field `plan`, `"version":2`): each op as its class and the
+              `eNum` of the ASG node it wraps, composite ops (optional, count, union, nested plans) with their inner
+              ops; a node the planner made outside the ASG (a reversed relation, a filter with redundant properties)
+              is written whole. Read back, each op is attached to **the same node** of the ASG read back (its parent
+              links restored), with the global cost and the F2.1 row cap (`maxRows`). So a query read back after a
+              restart, or on another engine task, gets its plan, and a **new cursor on it is created** instead of the
+              Q46 409; the engine task keeps the query in memory with the cursor, so its pages are served there. Still
+              409 ("post the query again"): queries saved before this change (no version), plans with a join
+              (`EntityJoinOp`: its translation needs the per-step costs, not saved), any op the codec doesn't know,
+              and queries with inner queries. Not in this PR: continuing a cursor that was open before the restart
+              (the replay on the same Point in Time, PR B), so sticky sessions stay. Tests: `PlanCodecTest` (each op
+              class, nodes outside the ASG, refusals, old and other versions), `PlanCodecPlannerTest` (the plans the
+              rule-based redundant DFS planner chooses for a chain, a redundant filter, a quantifier and an optional
+              read back on the same nodes), `PlanCodecTranslationTest` (the Gremlin translation of the plan read back
+              equals the original's), `PersistentResourceStorePlanTest`, `CursorDriverBaseTest`,
+              `ResourceStoreFactoryTest`, `StandardCursorControllerStatusTest`, and `PersistentResourceStoreIT` (CI
+              only: a new cursor after a restart; a plan saved before still 409). Coverage delta: not measured.
+              Flagged, not fixed: an ASG holding an `Agg` element can't be read back at all (Q60).
+              **Release-notes line (0.18.0):** "A query read back after a restart, or on another engine task, now
+              gets its saved plan back: a new cursor on it is created instead of answering 409. Queries saved by an
+              earlier version, plans with a join, and queries with inner queries still answer 409 ('post the query
+              again'). A cursor that was open before the restart still answers 409 on its next page, so keep sticky
+              sessions." No flag; the `plan` field of `fuse_system` query documents changes format, older documents
+              are still read.
       - [x] F35.4 Expired queries, cursors and pages are deleted by a background sweep *(small)*. Done on
             `feat/f35-4-expiry-cleanup`: each engine task runs a sweep every `fuse.resources.sweepMinutes` (default
             60, 0 = off) that deletes the `fuse_system` documents past `expiresAt` (the same search and bulk delete as
@@ -1860,6 +1904,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             query and its next page, with who calls what; linked from the guide's "More tasks" bullet, which now says scaling is by `DesiredCount`
             only, with no autoscaling policy and no per-task throughput measured.
       - [x] Q57 flagged (2026-12-17, docs only): `GET .../cursor/{cursorId}/page` answers 404 for an unknown cursor but the spec documents no 404; spec-only fix to decide.
+      - [x] **Run at scale `medium` with 500,000 bulk rows on 3.9** (2026-12-17, owner's word; one `m6g.large.search` node, 50 GB gp3, main with #419; renewal and minimize off): all 58 checks passed, 0 failed, 35 info rows. Bulk load of 500,000 Horse rows in 33 s, 15,167 rows/s. Projection of about 100,000 rows: 100,500 saved, read back in 101 pages in 11.4 s, the write 14.5 s against 7.5 s for the normal run, aggregate p50 131 ms, first page read p50 69 ms against 460 ms to re-run. Of about 500,000: 500,500 saved, 501 pages in 55.5 s, the write 56.4 s against 24.0 s, aggregate p50 121 ms, first page read p50 70 ms against 249 ms to re-run. Projection index 76,250,421 bytes, no write or search rejections. Latency on the tutorial data, p50: count of Dragon 265 ms, one hop 234 ms, first page of 10 Persons 145 ms; 10 workers, 50 queries all right at 19.0 queries/s (24.0 with the bulk rows loaded). The paged count of 500,500 Horses (#419) took p50 24.4 s over 52 pages. Restart: healthy after 6 s, `fuse_system` counts equal before and after. The cursor made just before the restart (own 1-hour query) answered 409, as on Docker. The 5-minute `smoke-persons` cursor answered 404 on the next page and 500 on a new page, with the store holding neither its query nor its cursor document: that confirms the 500k-run restart failures were an expired query (Q56, fixed in #420), not an AWS difference; whether the sweep deleted the documents or they only stopped being served is not distinguished. Recorded in `docs/benchmarks/aws/medium.json` and the report. Not measured: AWS cost, engine memory, 1M-row time.
       - [x] Smoke unit test fix (2026-12-17): `test_engine_with_one_task_starts_exactly_the_usual_container_and_no_balancer` checked that the fake key "AK" is absent from the docker log, which failed whenever the random temp directory name held "AK" (seen in CI on #425); the fake values are now long and unique.
       - [x] Run 7 on OpenSearch 3.9 (2026-12-10, owner's word; renewal and minimize off): the checks passed, including a 100,000-row load in one
             request (4.7 MB, 0 failed, 14 s, 7,194 rows/s), 50 of 50 concurrent hop queries right, latency p50 / p95 604 / 790 ms (count of

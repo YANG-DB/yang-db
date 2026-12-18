@@ -360,8 +360,10 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   holds its query's cursor.
   Today's scaling is by `DesiredCount` only: no autoscaling policy ships in the blueprint, and nothing here measures
   throughput per task. Each task is independent and shares state only through `fuse_system`; sticky sessions are
-  needed until F35.3b and F35.4b (planned for 0.18.0). The picture of the layout and the call sequence:
-  [topology and call sequence](aws-topology.html).
+  needed until F35.3b and F35.4b (planned for 0.18.0). Routing by load is planned for 0.19.0, not built: first the
+  load balancer's least outstanding requests, then per-task load gauges in `/fuse/metrics` and the heartbeat, and a
+  load-aware router only if that is not enough (section 4 of the page below). The picture of the layout and the call
+  sequence: [topology, call sequence and planned routing](aws-topology.html).
 - **Load on the domain.** The engine's work reaches the domain as searches, so watch the domain's search latency and
   thread pool queues, and its slow log, when you open the graph to more users.
 - **Saved results** stay in their ontology's `projection_<ontology>` index until you delete them: `DELETE
