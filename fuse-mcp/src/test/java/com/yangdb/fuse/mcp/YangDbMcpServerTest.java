@@ -48,7 +48,7 @@ public class YangDbMcpServerTest {
             Assert.assertFalse(spec.tool().inputSchema().properties() == null && !spec.tool().name().equals("list_ontologies") && !spec.tool().name().equals("list_projections"));
         }
         SyncToolSpecification run = specs.stream().filter(s -> s.tool().name().equals("run_cypher")).findFirst().get();
-        Assert.assertEquals("[ontology, query, pageSize, resultFormat]", run.tool().inputSchema().properties().keySet().toString());
+        Assert.assertEquals("[ontology, query, pageSize, resultFormat, budget]", run.tool().inputSchema().properties().keySet().toString());
         Assert.assertEquals(7, specs.size());
     }
 
