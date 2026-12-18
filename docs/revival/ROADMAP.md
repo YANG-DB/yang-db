@@ -227,10 +227,10 @@ searching the code):
   request cache; the statistics module (`fuse-dv-stat`) exists but isn't the default cost source.
 
 Items, in the recommended order:
-- [x] 7.1 **Benchmark harness** ✅ (2026-11-24): `docker/bench/bench.py` measures p50/p95 latency and OpenSearch ops
+- [x] 7.1 **Benchmark harness** ✅ (2026-11-24): `benchmarks/engine/bench.py` measures p50/p95 latency and OpenSearch ops
       per query for the 31 playground queries, at scale 1 (tutorial data) or N (`scale_data.py`: N disjoint copies;
       generated-data CSVs from `examples/dragons/datagen` don't match the loader's format). CI runs it after e2e and
-      fails on more than 10% more OpenSearch work than `docker/bench/baseline.json`. Results and the comparison
+      fails on more than 10% more OpenSearch work than `benchmarks/engine/baseline.json`. Results and the comparison
       v0.8.0 (OpenSearch 1.3) / v0.9.0 / v0.9.1 / main: [docs/benchmark.md](../benchmark.md). Found L5, Q14, A11.
 - [x] 7.2 **Fetch only the projected fields**: already in place (see above; found 2026-11-26). The remaining gap is
       that Cypher `RETURN` doesn't project (Q15); making it project changes what the API returns, so it is a feature
@@ -521,6 +521,14 @@ tasks on one runner" under the AWS smoke test).
       OTLP, so one collector (an ADOT or OpenTelemetry Collector sidecar, see `docs/deploy/aws.md`) can send them to
       CloudWatch, X-Ray or any OTLP backend. Open questions: the OpenTelemetry Java agent against the SDK in code, span
       attribute names (no query text or row values by default), sampling, and the cost per request, not measured.
+- [ ] **Engine CSV load streaming** *(added 2026-12-18, from the 750,000-row standing-domain run)*: stream the engine's CSV load (the engine heap decided the
+      750,000-row result, see above). With it: an out-of-memory exit flag (the engine exits instead of staying half alive) and a heap gauge in the
+      load report.
+- [ ] **AWS smoke at 3 data nodes and on larger data** *(owner's decision 2026-12-18)*: prepare the 3-node domain and a larger load; own go-ahead
+      and estimate card per run.
+- [ ] **1 TB multi-node, multi-engine run on EC2** *(planned)*: sized in [SIZING_1TB.md](../benchmarks/SIZING_1TB.md); the owner chose 3 data
+      nodes, so the sizing is to be redone for 3. Nothing has run; AWS cost not measured.
+- [ ] **F2.2 variable-length paths, S3 to S6, MCP streamable HTTP, S7 with vectors, F35.3b PR B and C** stay in 0.19.0 (see the table above).
 - [ ] **Load-aware router:** a router that weights engine nodes by that heartbeat, built only if measurements show that the
       load balancer's least outstanding requests is not enough.
 - [ ] **AWS smoke runs on a cluster, after the 0.18.0 release** *(added 2026-12-17; not run so far)*: (1) several engine
@@ -547,7 +555,7 @@ What the plan above does not cover, from a review of main after #373. Checked ag
       `medium` (one `m6g.large.search` node, 50 GB gp3, 250,000 rows) and `large` (same node, 100 GB, 1,000,000 rows); `huge` later is one
       more block in `smoke.sh` and one entry in `benchmark_report.py`. `smoke_checks.py --results-json` writes measured numbers only (no run
       id, endpoint, account, role or address; a test scans for them), the workflow uploads it as an artifact for 14 days and never prints
-      it, a person commits it as `docs/benchmarks/aws/<scale>.json`, and `.github/scripts/benchmark_report.py` renders
+      it, a person commits it as `docs/benchmarks/aws/<scale>.json`, and `benchmarks/report/benchmark_report.py` renders
       [docs/benchmarks/aws.html](../benchmarks/aws.html) (CI `--check`). Open: no run is committed yet, so the page says "no run recorded
       yet"; the AWS cost of a run is not measured; huge.
 - [x] **How an agent gets a query vector** *(decided 2026-12-14: out of scope for the engine; best practice for clients written, [query-vectors.md](../info/query-vectors.md))*: checked in `fuse-mcp` and `docs/info/mcp.md`: no embedding step
@@ -584,6 +592,24 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
+
+### Merged since 0.18.0 was tagged (2026-12-18, one line each)
+- [x] 2026-12-18 #445 release prep 0.18.0; #446 release date and coverage; #447 after the release: main to `0.19.0-SNAPSHOT`, site and docs.
+- [x] 2026-12-18 #448 benchmarks moved to `benchmarks/` (`engine`, `report`), behaviour unchanged.
+- [x] 2026-12-18 #449 AWS smoke: multi-node domain option (built, not run).
+- [x] 2026-12-18 #450 benchmark page redesigned: interactive charts, run switcher, multi-engine panel.
+- [x] 2026-12-18 #451 1 TB benchmark sizing plan ([SIZING_1TB.md](../benchmarks/SIZING_1TB.md); plan only, nothing run).
+- [x] 2026-12-18 #452 stale root files removed.
+- [x] 2026-12-18 #453 AWS smoke: bulk load in bounded requests, and a record of why a bulk load failed ([investigation](../benchmarks/BULK_LOAD_INVESTIGATION.md)).
+- [x] 2026-12-18 #454 AWS smoke: `use_existing_domain` (a standing domain, never deleted).
+- [x] 2026-12-18 #455 AWS smoke: a standing domain runs the medium or large workload, the engine version is checked, small-standing benchmark recorded.
+- [x] 2026-12-18 #456 AWS smoke: `engine_image` input runs the published image instead of building.
+- [x] 2026-12-18 #457 AWS smoke: `engine_heap` input.
+- [x] 2026-12-18 **0.18.0 released** (image `ghcr.io/yang-db/yang.db:0.18.0`); the published-image e2e passed.
+- [x] 2026-12-18 **AWS smoke findings.** Multi-engine run: 3 engines balanced on one runner (not scale-out). Standing-domain run: 750,000 rows
+      loaded in 3 requests of 250,000 (one request failed twice before the load was chunked). A 1 GB engine heap was too small for the
+      queries after that load; a 2 GB heap passed. The heap is inferred as the cause because the same checks passed when only the heap changed;
+      no heap was measured. Recorded in the benchmark report (PR in review).
 
 ## Release 0.18.0 ✅ (Operations and agents, prepared 2026-12-17, released 2026-12-18)
 - [x] Branch `release-prep-0.18.0` (PR into `release/0.18.x`): poms (26) and the MCP server version set to `0.18.0`, notes
