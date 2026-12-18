@@ -40,10 +40,13 @@ are in [the OpenAlex GraphRAG tutorial](../tutorial/openalex-graphrag.md).
 
 ## An agent on the MCP server
 
-`run_cypher` on the [MCP server](mcp.md) has no `parameters` argument today, so an agent can only put the vector in
-the query as a literal list. For an agent that should search by meaning, the safest arrangement is a tool **next to**
-this server that takes text, embeds it with the right model and calls the engine with the vector as a parameter; the
-agent never sees the numbers. Letting the MCP tool embed text itself is not planned for 0.17.0.
+`run_cypher` on the [MCP server](mcp.md) has no `parameters` argument, so with it an agent can only put the vector in
+the query as a literal list. From 0.18.0 the MCP server has `search_by_text`, a tool **next to** the engine that takes
+text, embeds it (Amazon Bedrock, Titan Text Embeddings), checks its length against the field's `knn_vector(dim, ...)`
+and sends the query with the vector as the parameter `v`; the agent never sees the numbers and the engine still does
+not embed. It follows rules 1 to 4, 8 and 9 above. Rule 1 still applies: Titan vectors do not match the OpenAlex
+sample's `all-MiniLM-L6-v2` (384) vectors, and the tool refuses that pairing. See
+[search by text](mcp.md#search-by-text-amazon-bedrock).
 
 ## Sketch of a client
 
