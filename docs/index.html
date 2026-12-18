@@ -302,7 +302,7 @@ footer a{color:var(--text-2)}
   <canvas id="heroGraph" aria-hidden="true"></canvas>
   <div class="wrap">
     <div class="hero-inner">
-      <a class="chip" href="https://github.com/YANG-DB/yang-db/releases/tag/v0.17.1"><b>v0.17.1</b> GraphRAG on OpenSearch: vector search, budgets, subgraphs, MCP, with error statuses fixed →</a>
+      <a class="chip" href="https://github.com/YANG-DB/yang-db/releases/tag/v0.18.0"><b>v0.18.0</b> Operations and agents: Python client, MCP budgets, Bedrock text search, restart-safe cursors →</a>
       <h1>Your OpenSearch indices are <span class="grad">already a graph.</span></h1>
       <p class="sub">YANG-DB maps an ontology onto the indices you already have and answers relationship questions in Cypher, GraphQL or SPARQL. You don't run a second database or a sync pipeline, and no data is copied out.</p>
       <div class="cta">
@@ -473,7 +473,7 @@ footer a{color:var(--text-2)}
       <div class="card reveal"><span class="num">01</span><h3>Start the stack</h3><p class="muted" style="margin:0;font-size:14px">From a clone of the repository:</p>
 <pre class="code"><button class="copy">Copy</button>cd docker
 YANGDB_IMAGE=ghcr.io/yang-db/yang.db \
-YANGDB_TAG=0.17.1 \
+YANGDB_TAG=0.18.0 \
 docker compose -f docker-compose-os.yml up -d
 curl http://localhost:8888/fuse/health</pre></div>
       <div class="card reveal"><span class="num">02</span><h3>Load the Dragons</h3><p class="muted" style="margin:0;font-size:14px">This loads about 22,000 rows and checks every documented query against them:</p>
@@ -482,9 +482,9 @@ curl http://localhost:8888/fuse/health</pre></div>
 <pre class="code"><button class="copy">Copy</button>curl -H 'Accept: application/json' \
  'http://localhost:8888/fuse/query/cypher/run?ontology=Dragons&amp;cypher=MATCH%20(d:Dragon)%20RETURN%20*'</pre></div>
     </div>
-    <p class="small reveal" style="margin-top:16px">No Docker? Unpack the <a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.17.1">release distribution</a>, set <code>opensearch.hosts</code> in <code>dragon/config/application.conf</code> to your OpenSearch 3.x cluster, and run <code>dragon/start-fuse-service.sh</code> (Java 21).</p>
+    <p class="small reveal" style="margin-top:16px">No Docker? Unpack the <a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.18.0">release distribution</a>, set <code>opensearch.hosts</code> in <code>dragon/config/application.conf</code> to your OpenSearch 3.x cluster, and run <code>dragon/start-fuse-service.sh</code> (Java 21).</p>
     <div class="tbl-wrap reveal versions"><table><thead><tr><th>Your OpenSearch</th><th>YANG-DB</th><th>Java</th><th>Docker image</th></tr></thead><tbody>
-      <tr><td>3.x (tested against 3.10.1)</td><td class="me"><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.17.1">0.17.1</a></td><td>21</td><td><code>ghcr.io/yang-db/yang.db:0.17.1</code></td></tr>
+      <tr><td>3.x (tested against 3.10.1)</td><td class="me"><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.18.0">0.18.0</a></td><td>21</td><td><code>ghcr.io/yang-db/yang.db:0.18.0</code></td></tr>
       <tr><td>2.19</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1">0.10.1</a></td><td>11</td><td><code>ghcr.io/yang-db/yang.db:0.10.1</code></td></tr>
       <tr><td>1.3</td><td><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0">0.8.0</a></td><td>11</td><td>distribution only</td></tr>
     </tbody></table></div>
@@ -524,7 +524,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     </div>
     <div class="road">
       <div class="done reveal"><h3>Done</h3><ul>
-        <li><b>0.18.0</b> Operations and agents (prepared, not tagged): the Python client (not on PyPI), the MCP server with a traversal budget, text search with Amazon Bedrock and an agent guide, a new cursor after an engine restart (a cursor already open before it still does not continue), error statuses that say what they are (unknown cursor or page 404, bad input 400, deletes need an admin key; client-visible), the metrics timer now counts the fixed Cypher and SPARQL routes, and an AWS smoke test with a benchmark report (small and medium recorded; the cost of a run is not measured). Not run on AWS: these fixes, the <code>fuse-mcp</code> process, Bedrock text search, several engine tasks. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.18.0.md">Notes</a></li>
+        <li><b>0.18.0</b> Operations and agents (released 2026-12-18): the Python client (not on PyPI), the MCP server with a traversal budget, text search with Amazon Bedrock and an agent guide, a new cursor after an engine restart (a cursor already open before it still does not continue), error statuses that say what they are (unknown cursor or page 404, bad input 400, deletes need an admin key; client-visible), the metrics timer now counts the fixed Cypher and SPARQL routes, and an AWS smoke test with a benchmark report (small and medium recorded; the cost of a run is not measured). Not run on AWS: these fixes, the <code>fuse-mcp</code> process, Bedrock text search, several engine tasks. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.18.0.md">Notes</a></li>
         <li><b>AWS benchmark, small size</b> A second recorded run: one small OpenSearch 3.9 node, 100,000 rows loaded, saved results read back, query speed and ten concurrent users, all measured numbers on the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws.html">benchmark report</a>; the cost of the run is not measured.</li>
         <li><b>Q57 (flagged)</b> Listing the pages of an unknown cursor answers 404, which is right, but the API description does not list that answer yet; the fix is to add it to the description.</li>
         <li><b>AWS benchmark, medium size</b> The first benchmark run is recorded: one mid-size OpenSearch node, half a million rows loaded, saved results read back, query speed, ten concurrent users and an engine restart, all checks passing. The benchmark page now shows it; small and large are still to come. AWS cost and engine memory are not measured.</li>

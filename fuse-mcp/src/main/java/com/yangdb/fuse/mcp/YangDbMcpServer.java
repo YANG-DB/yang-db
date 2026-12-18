@@ -41,7 +41,7 @@ import java.util.Map;
  * (default 100); {@code YANGDB_EMBED_PROVIDER} and its settings for {@code search_by_text} ({@link EmbeddingClients}).
  */
 public final class YangDbMcpServer {
-    public static final String VERSION = "0.18.0";
+    public static final String VERSION = "0.19.0-SNAPSHOT";
 
     private YangDbMcpServer() {
     }

@@ -493,7 +493,7 @@ Follow-ups (open):
 ## Release plan (set 2026-12-02)
 Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
-the same plan. Main is `0.17.0-SNAPSHOT`.
+the same plan. Main is `0.19.0-SNAPSHOT` (since 2026-12-18).
 
 **Reordered 2026-12-10:** GraphRAG moved ahead of the showcase datasets and the two swapped numbers (GraphRAG
 is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core ~14 units, ~$90, against ~30 units,
@@ -584,12 +584,13 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
-## Release 0.18.0 (Operations and agents, prepared 2026-12-17, not tagged)
+## Release 0.18.0 ✅ (Operations and agents, prepared 2026-12-17, released 2026-12-18)
 - [x] Branch `release-prep-0.18.0` (PR into `release/0.18.x`): poms (26) and the MCP server version set to `0.18.0`, notes
       [docs/releases/v0.18.0.md](../releases/v0.18.0.md), the releases page, the timeline entry (planned 0.18.0 moved into 0.19.0), the site's
       Done list, the small-scale AWS result ([docs/benchmarks/aws/small.json](../benchmarks/aws/small.json), report re-rendered; AWS cost not measured).
 - [x] Date (2026-12-18) and coverage (62.2% of lines, `docs/coverage-history.json`, from the CI coverage artifact of the release-prep run).
-- [ ] Tag `v0.18.0` (needs the owner's word, given for the whole release 2026-12-17; done by the coordinator, not the prep agent).
+- [x] Tag `v0.18.0` on 19ca284f4 (`release/0.18.x`); GitHub release and image `ghcr.io/yang-db/yang.db:0.18.0` published 2026-12-18.
+- [x] After the tag: PR to main (merges `release/0.18.x`, main to `0.19.0-SNAPSHOT`, site, PROJECT.md and the AWS guide to 0.18.0). `clients/python` recordings keep `0.18.0-SNAPSHOT` (the replay tests compare to the recorded value, not the pom).
 - Merged since v0.17.1 (one line each):
   - [x] F12 Python client: spec audit #402, spec fixes #405 #406 #408, design #403, skeleton #407, client #409, recordings and live e2e #410, re-recorded #418, guide #412.
   - [x] Engine answers: unknown cursor 404, bad input 400, deletes need admin #414; restored cursor 409 and unknown projection 404 #415; new page of an unknown cursor 404 (Q56) #420; list-pages 404 missing from the spec flagged (Q57) #422.
