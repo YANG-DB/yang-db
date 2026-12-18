@@ -213,7 +213,7 @@ What changes in the run:
   `SMOKE_DOMAIN_CREATED=1`, which only `smoke.sh create` sets, never `attach`. `teardown.sh` also does nothing with
   `use_existing_domain`, and nothing in a workflow run unless `SMOKE_DOMAIN_CREATED=1`. A test pins this.
 - A refused combination stops the run before any AWS call (`smoke.sh preflight`): `data_nodes` above 1, `zone_aware`,
-  `dedicated_masters` and `scale` other than `off` (the standing domain's shape is fixed; this run cannot change it), and
+  `dedicated_masters` (the standing domain's shape is fixed; this run cannot change it), a bad `SMOKE_ENGINE_HEAP`, and
   a domain name that starts with `yangdb-smoke-` (the create-and-delete run deletes every domain with that prefix).
 - Cleanup, as the master user, at the start and at the end: only the indices the smoke and its engine create are deleted,
   one `DELETE` per index, matched by an exact allow-list or a smoke prefix: `dragon`, `person`, `horse`, `kingdom`,
@@ -223,14 +223,30 @@ What changes in the run:
   starts with a dot (the service's and the security plugin's), is left alone. **Do not keep your own data under these names
   on this domain.** A cleanup that fails is a warning in `results.json` (`cleanup`) and in the job summary, not a hidden pass
   and not a failed run.
-- `results.json` gets `"standing_domain": true` (`false` on a created domain). `instance_type` and `volume_gb` are read from
-  the domain itself. No name or endpoint is ever written (the writer removes strings that look like one).
+- **`scale` medium or large means the workload size only.** Nothing is created or resized: the run uses the rows
+  (`scale_rows` / `SMOKE_BULK_ROWS`, default 250,000 or 1,000,000), the projection sizes (100,000 and the bulk rows), the
+  chunked bulk load (`--bulk-request-rows`, 250,000 rows a request) and `--rerun-after-bulk`, exactly as on a created
+  domain. The instance type and volume are **not** the scale's table values: `attach` reads them with `describe-domain`
+  and `scale-meta` refuses to run without them. `scale` off keeps one request of 100,000 rows.
+- **`attach` checks the engine version.** It reads the domain's `EngineVersion` (`OpenSearch_<x.y>`) and stops with a
+  clear message, before any further AWS call, unless it equals the workflow's version input (`OPENSEARCH_VERSION`,
+  default 2.19). The input only labels the results; without the check a wrong input would mislabel them.
+- **Engine heap.** The engine container's heap is 1 GB (`heapSize=1g` in
+  [start-fuse-service.sh](https://github.com/YANG-DB/yang-db/blob/main/distribution/resources/scripts/standard/start-fuse-service.sh)),
+  and the engine holds a whole bulk request in memory while it loads it. 250,000 rows a request is half of what loaded on
+  medium (500,000 loaded; 750,000 failed on large, see
+  [BULK_LOAD_INVESTIGATION.md](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/BULK_LOAD_INVESTIGATION.md)); it is
+  **not a measured optimum**. The optional environment variable `SMOKE_ENGINE_HEAP` (e.g. `2g`; `smoke.sh` passes it as
+  `--heapSize`) raises the heap of the engine container. It is unset by default (the image's 1g) because the runner has
+  limited RAM; it is not a workflow input, set it in the environment of a local run.
+- `results.json` gets `"standing_domain": true` (`false` on a created domain) and `bulk_rows`. `instance_type` and `volume_gb` are read from
+  the domain itself. A run committed as a benchmark is named `<scale>-standing.json` (the benchmark page labels it "standing domain"; `standing_domain` must be true in it). No name or endpoint is ever written (the writer removes strings that look like one).
 
 ### Setup, once, in the console
 
 1. **Create the domain** (Amazon OpenSearch Service > Create domain, region `us-east-2`). Name it something that does
-   **not** start with `yangdb-smoke-`, e.g. `yangdb-standing`. Suggested shape: one `t3.small.search` node, 10 GB gp3,
-   the version you test (2.19), public access, HTTPS required, node-to-node encryption and encryption at rest on.
+   **not** start with `yangdb-smoke-`, e.g. `yangdb-standing`. Suggested shape: one small data node (a `t3.small.search` or `r8g.medium.search` was used), gp3,
+   the version you test (3.9 was used; the workflow's `opensearch_version` input must equal it), public access, HTTPS required, node-to-node encryption and encryption at rest on.
    Fine-grained access control **on**, **master user = IAM ARN of the deployer role** (the same role as
    `AWS_SMOKE_ROLE_ARN`; no internal user, no password). A standing domain bills every hour; look the price up for your
    region, this page does not state one.
@@ -242,6 +258,10 @@ What changes in the run:
      "Principal": {"AWS": ["arn:aws:iam::123456789012:role/<deployer-role>", "arn:aws:iam::123456789012:role/yangdb-smoke-engine"]},
      "Action": "es:ESHttp*", "Resource": "arn:aws:es:us-east-2:123456789012:domain/<standing-domain-name>/*"}]}
    ```
+
+   With the CLI (`aws opensearch update-domain-config --access-policies`) the policy must be **one line**: the option
+   rejects line breaks (a `ValidationException` about the `accessPolicies` pattern). In zsh a variable followed by a
+   colon needs braces: write `${ACCT}:role/...`, not `$ACCT:role/...` (zsh reads `:r` as a modifier and drops text).
 
 3. **Deployer role** (IAM): add to its permissions `es:DescribeDomain` on
    `arn:aws:es:us-east-2:123456789012:domain/<standing-domain-name>` and `es:ESHttp*` on the same ARN with `/*` (the

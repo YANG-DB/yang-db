@@ -250,7 +250,7 @@
     var rs = compareRuns();
     if (rs.length < 2) return "";
     var mt = state.metric, groups = [], unit = mt === "rps" || mt === "qps" ? "" : " ms", fmtv = function (v) { var f = fmt(v, mt === "qps" ? 1 : 0); return f === null ? null : f + unit; };
-    function ser(fn) { return rs.map(function (r, i) { var v = fn(DATA[r.key]); return { tag: r.label.slice(0, 3).toLowerCase(), color: SER[i % 3], value: v, text: fmtv(v) }; }); }
+    function ser(fn) { return rs.map(function (r, i) { var v = fn(DATA[r.key]); return { tag: /-standing$/.test(r.key) ? "std" : r.label.slice(0, 3).toLowerCase(), color: SER[i % 3], value: v, text: fmtv(v) }; }); }
     if (mt === "rps") groups.push({ name: "Bulk rows per second", series: ser(function (d) { return get(d, "bulk_load", "rows_per_second"); }) });
     else if (mt === "qps") groups.push({ name: "Concurrent queries per second", series: ser(function (d) { return get(d, "concurrency", "queries_per_second"); }) });
     else if (mt === "p50" || mt === "p95" || mt === "max") {

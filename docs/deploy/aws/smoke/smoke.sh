@@ -34,8 +34,12 @@
 #   SMOKE_USE_EXISTING_DOMAIN  false (default) or true: run against a standing domain made by hand instead of creating one. The
 #                          domain is then never created and never deleted by this script (SMOKE_DOMAIN_CREATED stays unset)
 #   SMOKE_EXISTING_DOMAIN  with use_existing_domain: the domain NAME (a masked secret in the workflow), not the endpoint
-#   SMOKE_SCALE            off (default), medium or large: the domain size and the load size (see the constants below)
+#   SMOKE_SCALE            off (default), medium or large: the domain size and the load size (see the constants below). With
+#                          use_existing_domain medium and large mean the load size only: nothing is created or resized, the instance
+#                          type and volume come from the domain
 #   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
+#   SMOKE_ENGINE_HEAP      optional, e.g. 2g or 1536m: passed to the engine as --heapSize. Unset = the image's default (1g). The runner has
+#                          limited RAM: raise it only for a run that needs it
 #   SMOKE_ENGINE_TASKS     1 (default, one engine as always), 2 or 3: that many engine containers on this runner behind
 #                          balancer.sh (nginx least_conn). They share the runner's CPU: balancing, not scale-out
 #   SMOKE_DATA_NODES       1 (default), 2 or 3 data nodes of the domain (2 and 3 need scale medium or large)
@@ -154,12 +158,12 @@ preflight() {
     [[ "$ZONE_AWARE" =~ ^(true|false)$ ]] || problem "SMOKE_ZONE_AWARE must be true or false, not '$ZONE_AWARE'"
     [[ "$DEDICATED_MASTERS" =~ ^(true|false)$ ]] || problem "SMOKE_DEDICATED_MASTERS must be true or false, not '$DEDICATED_MASTERS'"
     [[ "$USE_EXISTING" =~ ^(true|false)$ ]] || problem "SMOKE_USE_EXISTING_DOMAIN must be true or false, not '$USE_EXISTING'"
+    [[ -z "${SMOKE_ENGINE_HEAP:-}" || "${SMOKE_ENGINE_HEAP:-}" =~ ^[1-9][0-9]*[mMgG]$ ]] || problem "SMOKE_ENGINE_HEAP must look like 2g or 1536m, not '${SMOKE_ENGINE_HEAP:-}'"
     if [ "$bad" = 0 ] && [ "$USE_EXISTING" = true ]; then
         # the standing domain has the shape its owner gave it: these inputs would ask for a shape this run cannot change
         [ "$DATA_NODES" = 1 ] || problem "use_existing_domain: data_nodes must stay 1: the standing domain's shape is fixed, this run cannot add nodes"
         [ "$ZONE_AWARE" = false ] || problem "use_existing_domain: zone_aware must stay off: the standing domain's shape is fixed"
         [ "$DEDICATED_MASTERS" = false ] || problem "use_existing_domain: dedicated_masters must stay off: the standing domain's shape is fixed"
-        [ "$SCALE" = off ] || problem "use_existing_domain: scale must be off: scale sizes the domain it creates, and the standing domain's size is fixed"
         [ -n "$DOMAIN" ] || problem "use_existing_domain: the environment secret AWS_SMOKE_EXISTING_DOMAIN (the domain name) is empty or missing"
         [[ "$DOMAIN" != "${PREFIX}"* ]] || problem "use_existing_domain: the standing domain's name must not start with ${PREFIX}: the create-and-delete run deletes every ${PREFIX}* domain, so such a name is not safe"
         [[ -z "$DOMAIN" || "$DOMAIN" =~ ^[a-z][a-z0-9-]{2,27}$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must be a domain name (3 to 28 lowercase letters, digits, hyphens), not an endpoint or an ARN"
@@ -296,12 +300,18 @@ EOF
 cmd_attach() {
     [ "$USE_EXISTING" = true ] || { echo "attach is for use_existing_domain only" >&2; exit 2; }
     preflight || exit 2
-    local processing status endpoint deleted itype volume
+    local processing status endpoint deleted itype volume engine_version
     q() { aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query "DomainStatus.$1" --output text; }
     endpoint="$(q Endpoint 2>/dev/null)" || {
         echo "Cannot describe the standing domain in $REGION: AWS_SMOKE_EXISTING_DOMAIN names no domain there, or the deployer role may not call es:DescribeDomain on it (README.md, 'Run against a standing domain')." >&2
         exit 1
     }
+    # the version label of the results comes from OPENSEARCH_VERSION: refuse a standing domain that runs another one
+    engine_version="$(q EngineVersion)" || engine_version=""
+    if [ "$engine_version" != "OpenSearch_$VERSION" ]; then
+        echo "The standing domain runs ${engine_version:-an unknown engine version}, but OPENSEARCH_VERSION (the workflow's version input) is $VERSION: the results would be labelled with the wrong version. Set the input to the domain's version (OpenSearch_<x.y> becomes <x.y>) and run again." >&2
+        exit 1
+    fi
     processing="$(q Processing)"; status="$(q DomainProcessingStatus)"; deleted="$(q Deleted)"
     if [ "$deleted" = True ] || [ "$processing" != False ] || { [ -n "$status" ] && [ "$status" != None ] && [ "$status" != Active ]; }; then
         echo "The standing domain is not ready: processing=$processing, status=${status:-unknown}, deleted=$deleted. Wait until it is Active and not Processing (a change may be running), then run again." >&2
@@ -312,13 +322,20 @@ cmd_attach() {
         exit 1
     fi
     itype="$(q ClusterConfig.InstanceType)"; volume="$(q EBSOptions.VolumeSize)"
+    # results.json must report the domain's real size, never the scale's table: no size, no run
+    if ! [[ "$itype" =~ ^[a-z0-9]+\.[a-z0-9]+\.search$ ]] || ! [[ "$volume" =~ ^[0-9]+$ ]]; then
+        echo "Cannot read the standing domain's instance type and volume size (got '${itype:-}' and '${volume:-}'): it must be a one-node EBS domain." >&2
+        exit 1
+    fi
     echo "::add-mask::$endpoint"
     log "Attached to the standing domain (nothing is created, nothing will be deleted)"
     if [ -n "${GITHUB_ENV:-}" ]; then
-        echo "SMOKE_ENDPOINT=$endpoint" >> "$GITHUB_ENV"
-        # what results.json reports as the domain's size: the standing domain's own, not the table's scale-off values
-        [[ "$itype" =~ ^[a-z0-9]+\.[a-z0-9]+\.search$ ]] && echo "SMOKE_INSTANCE_TYPE=$itype" >> "$GITHUB_ENV"
-        [[ "$volume" =~ ^[0-9]+$ ]] && echo "SMOKE_VOLUME_GB=$volume" >> "$GITHUB_ENV"
+        {
+            echo "SMOKE_ENDPOINT=$endpoint"
+            # what results.json reports as the domain's size: the standing domain's own, never the scale's table
+            echo "SMOKE_INSTANCE_TYPE=$itype"
+            echo "SMOKE_VOLUME_GB=$volume"
+        } >> "$GITHUB_ENV"
     fi
     return 0
 }
@@ -402,8 +419,10 @@ EOF
 # One engine container (name, host port, extra config file, docker run options): the engine role's credentials from the
 # environment, the extra config appended to the image's.
 start_engine() {
-    local name="$1" port="$2" conf="$3"
+    local name="$1" port="$2" conf="$3" heap=()
     shift 3
+    # the image's start script reads --heapSize (default 1g); only passed when SMOKE_ENGINE_HEAP is set
+    [ -z "${SMOKE_ENGINE_HEAP:-}" ] || heap=(--heapSize "$SMOKE_ENGINE_HEAP")
     run docker rm -f "$name" >/dev/null 2>&1 || true
     # -e NAME without a value passes the runner's variable on without writing it into this command line
     AWS_ACCESS_KEY_ID="$ENGINE_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$ENGINE_AWS_SECRET_ACCESS_KEY" \
@@ -412,7 +431,7 @@ start_engine() {
             -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION \
             -v "$conf:/tmp/smoke-extra.conf:ro" \
             --entrypoint bash "$ENGINE_IMAGE" \
-            -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh'
+            -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh "$@"' bash ${heap[@]+"${heap[@]}"}
 }
 
 wait_engine() {
@@ -505,7 +524,9 @@ cmd_scale_args() {
 cmd_scale_meta() {
     # a standing domain reports its own size (attach read it); otherwise the scale's table, as always
     if [ "$USE_EXISTING" = true ]; then
-        INSTANCE_TYPE="${SMOKE_INSTANCE_TYPE:-$INSTANCE_TYPE}"; VOLUME_GB="${SMOKE_VOLUME_GB:-$VOLUME_GB}"
+        # never the scale's table: with scale medium or large the table names a domain that was not created
+        [ -n "${SMOKE_INSTANCE_TYPE:-}" ] && [ -n "${SMOKE_VOLUME_GB:-}" ] || { echo "scale-meta: the standing domain's size is unknown (run attach first)" >&2; exit 1; }
+        INSTANCE_TYPE="$SMOKE_INSTANCE_TYPE"; VOLUME_GB="$SMOKE_VOLUME_GB"
     fi
     echo "--scale $REPORT_NAME --instance-type $INSTANCE_TYPE --volume-gb $VOLUME_GB"
 }
