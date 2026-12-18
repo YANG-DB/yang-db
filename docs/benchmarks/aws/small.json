@@ -1,0 +1,91 @@
+{
+  "bulk_load": {
+    "rows_per_second": 1321,
+    "seconds": 75.7
+  },
+  "bulk_rows": 100000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "info": 33,
+    "passed": 57
+  },
+  "concurrency": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 13.3,
+    "right": 50,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-18",
+  "instance_type": "t3.small.search",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 581,
+      "p50": 339,
+      "p95": 527,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 358,
+      "p50": 181,
+      "p95": 321,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 566,
+      "p50": 288,
+      "p95": 420,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": 14908757,
+    "search_rejected": 0,
+    "write_rejected": 0
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 242,
+      "normal_run_ms": 2247,
+      "read_back_ms": 313,
+      "read_back_pages": 2,
+      "read_first_page_p50_ms": 156,
+      "rerun_first_page_p50_ms": 322,
+      "saved_rows": 1010,
+      "target_rows": 1000,
+      "write_ms": 2374
+    },
+    {
+      "aggregate_p50_ms": 145,
+      "normal_run_ms": 3282,
+      "read_back_ms": 2876,
+      "read_back_pages": 11,
+      "read_first_page_p50_ms": 107,
+      "rerun_first_page_p50_ms": 847,
+      "saved_rows": 10500,
+      "target_rows": 10000,
+      "write_ms": 2731
+    },
+    {
+      "aggregate_p50_ms": 252,
+      "normal_run_ms": 8579,
+      "read_back_ms": 16283,
+      "read_back_pages": 101,
+      "read_first_page_p50_ms": 98,
+      "rerun_first_page_p50_ms": 404,
+      "saved_rows": 100500,
+      "target_rows": 100000,
+      "write_ms": 31572
+    }
+  ],
+  "restart_healthy_seconds": 6,
+  "scale": "small",
+  "schema_version": 1,
+  "volume_gb": 10
+}

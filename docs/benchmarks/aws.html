@@ -91,7 +91,45 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
     <div class="eyebrow">Results</div>
     <h2>One table per scale</h2>
 <h3 id="small">Small</h3>
-<p class="muted">No run recorded yet.</p>
+<div class="fact"><span>Instance type <b>t3.small.search</b></span><span>Volume <b>10 GB</b></span><span>Bulk-loaded rows <b>100,000</b></span><span>OpenSearch <b>3.9</b></span><span>Run date (UTC) <b>2026-12-18</b></span></div>
+<div class="tbl"><table>
+<thead><tr><th>Measure</th><th>Value</th></tr></thead>
+<tbody>
+<tr><th scope="row">Bulk load, seconds</th><td>75.7 s</td></tr>
+<tr><th scope="row">Bulk load, rows per second</th><td>1,321 rows/s</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: rows saved</th><td>1,010</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: normal run</th><td>2,247 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: write (run with the projection cursor)</th><td>2,374 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: read back, all pages</th><td>313 ms in 2 pages</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: aggregate, p50</th><td>242 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: first page of 100, re-run p50 / read p50</th><td>322 / 156 ms</td></tr>
+<tr><th scope="row">Projection of about 10,000 rows: rows saved</th><td>10,500</td></tr>
+<tr><th scope="row">Projection of about 10,000 rows: normal run</th><td>3,282 ms</td></tr>
+<tr><th scope="row">Projection of about 10,000 rows: write (run with the projection cursor)</th><td>2,731 ms</td></tr>
+<tr><th scope="row">Projection of about 10,000 rows: read back, all pages</th><td>2,876 ms in 11 pages</td></tr>
+<tr><th scope="row">Projection of about 10,000 rows: aggregate, p50</th><td>145 ms</td></tr>
+<tr><th scope="row">Projection of about 10,000 rows: first page of 100, re-run p50 / read p50</th><td>847 / 107 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: rows saved</th><td>100,500</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: normal run</th><td>8,579 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: write (run with the projection cursor)</th><td>31,572 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: read back, all pages</th><td>16,283 ms in 101 pages</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: aggregate, p50</th><td>252 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: first page of 100, re-run p50 / read p50</th><td>404 / 98 ms</td></tr>
+<tr><th scope="row">Latency, count of Dragon (p50 / p95 / max)</th><td>339 / 527 / 581 ms</td></tr>
+<tr><th scope="row">Latency, one hop MemberOf (p50 / p95 / max)</th><td>288 / 420 / 566 ms</td></tr>
+<tr><th scope="row">Latency, first page of 10 Persons (p50 / p95 / max)</th><td>181 / 321 / 358 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded (p50 / p95 / max)</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">Concurrency, one-hop queries answered right</th><td>50 of 50 (10 workers)</td></tr>
+<tr><th scope="row">Concurrency, queries per second</th><td>13.3</td></tr>
+<tr><th scope="row">Concurrency, cursors created at once</th><td>10</td></tr>
+<tr><th scope="row">Concurrency with the bulk rows loaded</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">Engine restart: healthy again after</th><td>6 s</td></tr>
+<tr><th scope="row">Domain write thread pool: requests rejected</th><td>0</td></tr>
+<tr><th scope="row">Domain search thread pool: requests rejected</th><td>0</td></tr>
+<tr><th scope="row">Saved-results index on disk</th><td>14,908,757 bytes</td></tr>
+<tr><th scope="row">Checks passed / failed / info</th><td>57 / 0 / 33</td></tr>
+<tr><th scope="row">AWS cost of the run</th><td><span class="notm">not measured</span></td></tr>
+</tbody></table></div>
 <h3 id="medium">Medium</h3>
 <div class="fact"><span>Instance type <b>m6g.large.search</b></span><span>Volume <b>50 GB</b></span><span>Bulk-loaded rows <b>500,000</b></span><span>OpenSearch <b>3.9</b></span><span>Run date (UTC) <b>2026-12-17</b></span></div>
 <div class="tbl"><table>
