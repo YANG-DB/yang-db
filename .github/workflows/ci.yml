@@ -326,8 +326,11 @@ jobs:
       - name: AWS smoke checks, rehearsal (no AWS)
         run: |
           set -o pipefail
+          # the fuse-mcp process, started over stdio next to the engine (the same check the AWS run makes)
+          MCP_JAR="$(ls "$PWD"/fuse-mcp/target/fuse-mcp-*-jar-with-dependencies.jar | head -1)"
+          test -f "$MCP_JAR"
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --reset \
-            --feature-checks --bulk-rows 20000 --projection-sizes 1000,10000 --restore-after-bulk --restart-cmd "docker restart dragons-graph" --summary "$GITHUB_STEP_SUMMARY" | tee smoke-rehearsal.log
+            --feature-checks --mcp-cmd "java -jar $MCP_JAR" --bulk-rows 20000 --projection-sizes 1000,10000 --restore-after-bulk --restart-cmd "docker restart dragons-graph" --summary "$GITHUB_STEP_SUMMARY" | tee smoke-rehearsal.log
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --phase probe \
             --summary "$GITHUB_STEP_SUMMARY" | tee -a smoke-rehearsal.log
 

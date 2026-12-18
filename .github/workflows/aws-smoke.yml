@@ -136,9 +136,13 @@ jobs:
           TASK_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh task-args)"
           RESTART_CMD="$(bash docs/deploy/aws/smoke/smoke.sh restart-cmd)"
           echo "engine_tasks=$SMOKE_ENGINE_TASKS: $TASK_ARGS"
+          # the fuse-mcp process (built above, jar-with-dependencies) runs on this runner next to the engine and talks to it over
+          # plain HTTP on localhost: the engine does the signing, the process gets no AWS credential
+          MCP_JAR="$(ls "$PWD"/fuse-mcp/target/fuse-mcp-*-jar-with-dependencies.jar | head -1)"
+          test -f "$MCP_JAR"
           # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --feature-checks $SCALE_ARGS $SCALE_META $TASK_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --feature-checks --mcp-cmd "java -jar $MCP_JAR" $SCALE_ARGS $SCALE_META $TASK_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
       # check); the teardown stays `always()`. A cancelled run skips them.
