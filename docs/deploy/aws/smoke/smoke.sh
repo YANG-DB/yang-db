@@ -7,6 +7,7 @@
 #   smoke.sh create     create the domain yangdb-smoke-<version> and wait until it is active (refuses a second one)
 #   smoke.sh attach     use_existing_domain only: read the endpoint of the standing domain (name in SMOKE_EXISTING_DOMAIN), require it to be
 #                       Active and not Processing; creates nothing and never deletes (README.md, "Run against a standing domain")
+#   smoke.sh image-args print --engine-image <tag> when SMOKE_ENGINE_IMAGE is set (nothing otherwise)
 #   smoke.sh standing-args print --standing-domain for use_existing_domain (nothing otherwise)
 #   smoke.sh fgac       as the domain's master user, create the FGAC role from ../fgac-role.json and map the engine role
 #   smoke.sh assume     assume the engine role; the temporary credentials go to $GITHUB_ENV as ENGINE_AWS_* (masked)
@@ -31,6 +32,8 @@
 #   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user
 #   ENGINE_ROLE_NAME       default yangdb-smoke-engine
 #   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
+#   SMOKE_ENGINE_IMAGE     optional, workflow input engine_image: a published image, exactly ghcr.io/yang-db/yang.db:<X.Y.Z> (release tag, no
+#                          leading v, never latest); it becomes ENGINE_IMAGE and the workflow does not build. Checked by preflight. Unset = build
 #   SMOKE_USE_EXISTING_DOMAIN  false (default) or true: run against a standing domain made by hand instead of creating one. The
 #                          domain is then never created and never deleted by this script (SMOKE_DOMAIN_CREATED stays unset)
 #   SMOKE_EXISTING_DOMAIN  with use_existing_domain: the domain NAME (a masked secret in the workflow), not the endpoint
@@ -64,7 +67,8 @@ else
     DOMAIN="${PREFIX}${VERSION//./-}"
 fi
 ENGINE_ROLE_NAME="${ENGINE_ROLE_NAME:-yangdb-smoke-engine}"
-ENGINE_IMAGE="${ENGINE_IMAGE:-yangdb/yang.db:Dragons}"
+PUBLISHED_IMAGE="${SMOKE_ENGINE_IMAGE:-}"   # empty = the workflow builds the image
+ENGINE_IMAGE="${PUBLISHED_IMAGE:-${ENGINE_IMAGE:-yangdb/yang.db:Dragons}}"
 CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
 
 # Scale: one place for every number that differs between the default run and the bigger ones. One block per scale; a new
@@ -159,6 +163,7 @@ preflight() {
     [[ "$DEDICATED_MASTERS" =~ ^(true|false)$ ]] || problem "SMOKE_DEDICATED_MASTERS must be true or false, not '$DEDICATED_MASTERS'"
     [[ "$USE_EXISTING" =~ ^(true|false)$ ]] || problem "SMOKE_USE_EXISTING_DOMAIN must be true or false, not '$USE_EXISTING'"
     [[ -z "${SMOKE_ENGINE_HEAP:-}" || "${SMOKE_ENGINE_HEAP:-}" =~ ^[1-9][0-9]*[mMgG]$ ]] || problem "SMOKE_ENGINE_HEAP must look like 2g or 1536m, not '${SMOKE_ENGINE_HEAP:-}'"
+    [[ -z "$PUBLISHED_IMAGE" || "$PUBLISHED_IMAGE" =~ ^ghcr\.io/yang-db/yang\.db:[0-9]+\.[0-9]+\.[0-9]+$ ]] || problem "engine_image must be empty (build) or a published release tag like ghcr.io/yang-db/yang.db:0.18.0 (X.Y.Z, no v, not latest), not '$PUBLISHED_IMAGE'"
     if [ "$bad" = 0 ] && [ "$USE_EXISTING" = true ]; then
         # the standing domain has the shape its owner gave it: these inputs would ask for a shape this run cannot change
         [ "$DATA_NODES" = 1 ] || problem "use_existing_domain: data_nodes must stay 1: the standing domain's shape is fixed, this run cannot add nodes"
@@ -531,6 +536,11 @@ cmd_scale_meta() {
     echo "--scale $REPORT_NAME --instance-type $INSTANCE_TYPE --volume-gb $VOLUME_GB"
 }
 
+# --engine-image <tag> when the run uses a published image (results.json engine_image), nothing when the workflow built it
+cmd_image_args() {
+    [ -z "$PUBLISHED_IMAGE" ] || echo "--engine-image $PUBLISHED_IMAGE"
+}
+
 cmd_standing_args() {
     [ "$USE_EXISTING" = true ] && echo "--standing-domain" || true
 }
@@ -571,6 +581,7 @@ case "${1:-}" in
     refresh) cmd_refresh ;;
     renew) cmd_renew ;;
     standing-args) cmd_standing_args ;;
+    image-args) cmd_image_args ;;
     attach) cmd_attach ;;
     create) cmd_create ;;
     fgac) cmd_fgac ;;

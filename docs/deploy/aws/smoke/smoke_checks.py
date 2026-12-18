@@ -142,13 +142,14 @@ class Domain:
         return json.loads(text)["count"] if status == 200 else f"HTTP {status}"
 
 
-def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False):
+def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False, engine_image=None):
     """Every key exists from the start with null (not measured); the checks fill them in."""
     results.clear()
     results.update({
         "schema_version": RESULTS_SCHEMA_VERSION, "scale": scale, "instance_type": instance_type, "volume_gb": volume_gb,
         "bulk_rows": bulk_rows or None, "opensearch_version": version,
         "date": today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+        "engine_image": engine_image or None,   # the published image the run used (ghcr.io/yang-db/yang.db:X.Y.Z), null when the workflow built it
         "standing_domain": bool(standing), "cleanup": None,   # standing_domain: the run used a domain made by hand (no name is ever written)
         "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
@@ -1726,6 +1727,17 @@ def check_mcp_process(fuse, cmd, timeout=MCP_REQUEST_SECONDS, required=MCP_REQUI
         proc.close()
 
 
+def mcp_step(fuse, mcp_cmd, engine_image):
+    """The fuse-mcp process check: runs with --mcp-cmd; with a published engine image (no build, so no jar) it is an info row."""
+    if mcp_cmd:
+        try:
+            check_mcp_process(fuse, mcp_cmd)
+        except Exception as e:  # noqa: BLE001
+            add("check_mcp_process", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+    elif engine_image:
+        add("mcp process", "-", "not run: needs the build (the fuse-mcp jar; this run uses a published engine image)", None)
+
+
 FEATURE_CHECKS = (check_knn, check_budgets, check_subgraph, check_mcp_routes)
 
 
@@ -1783,6 +1795,8 @@ def main(argv=None):
                    "multi-node rows in the probe phase and the cluster section of results.json")
     p.add_argument("--zone-aware", action="store_true", help="with --data-nodes 2 or 3: the domain is zone aware (adds the zone row)")
     p.add_argument("--dedicated-masters", action="store_true", help="the domain has dedicated master nodes (recorded in results.json)")
+    p.add_argument("--engine-image", help="the published engine image of the run (smoke.sh image-args), recorded as engine_image in results.json; "
+                   "with it, --mcp-cmd is not passed (the fuse-mcp jar comes from the build, which this run skips) and the mcp process row is info")
     p.add_argument("--standing-domain", action="store_true", help="the domain was made by hand and outlives the run (smoke.sh standing-args): "
                    "recorded as standing_domain in results.json; no name is written. Required by --phase cleanup")
     p.add_argument("--cleanup-stage", choices=["start", "end"], default="end", help="--phase cleanup: start (before the checks; its outcome is kept in "
@@ -1802,7 +1816,7 @@ def main(argv=None):
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
-    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain)
+    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, engine_image=a.engine_image)
     if (a.zone_aware and a.data_nodes < 2):
         p.error("--zone-aware needs --data-nodes 2 or 3")
     if a.data_nodes > 1 or a.dedicated_masters:   # recorded in both phases; the probe phase fills in the measured part
@@ -1868,11 +1882,7 @@ def main(argv=None):
                 step(a.fuse, domain)
             except Exception as e:  # noqa: BLE001 - one failed feature must not hide the others
                 add(step.__name__, "-", f"{type(e).__name__}: {str(e)[:200]}", False)
-        if a.mcp_cmd:
-            try:
-                check_mcp_process(a.fuse, a.mcp_cmd)
-            except Exception as e:  # noqa: BLE001
-                add("check_mcp_process", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+        mcp_step(a.fuse, a.mcp_cmd, a.engine_image)
     if a.bulk_rows:
         try:
             check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows)

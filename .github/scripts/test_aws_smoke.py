@@ -1280,8 +1280,84 @@ class McpProcessCheck(unittest.TestCase):
         self.assertIn('p.add_argument("--mcp-cmd"', open(os.path.join(SMOKE, "smoke_checks.py")).read())
         for wf in ("aws-smoke.yml", "ci.yml"):
             text = open(os.path.join(ROOT, ".github", "workflows", wf)).read()
-            self.assertIn('--mcp-cmd "java -jar $MCP_JAR"', text, wf)
+            self.assertIn('--mcp-cmd "java -jar $MCP_JAR"' if wf == "ci.yml" else 'MCP_CMD="java -jar $MCP_JAR"', text, wf)
             self.assertIn("jar-with-dependencies.jar", text, wf)
+
+
+class PublishedEngineImage(unittest.TestCase):
+    """engine_image: a published image instead of the build (offline pre-flight, workflow gates, results.json, the mcp row)."""
+    GOOD = "ghcr.io/yang-db/yang.db:0.18.0"
+
+    def sh(self, *args, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("SMOKE_", "GITHUB_", "ENGINE_"))}
+        e.update(AWS_REGION="us-east-2", **env)
+        return subprocess.run(["bash", SMOKE_SH, *args], env=e, capture_output=True, text=True)
+
+    def test_a_release_tag_of_the_project_registry_passes_and_empty_means_build(self):
+        for tag in (self.GOOD, "ghcr.io/yang-db/yang.db:1.20.13", ""):
+            r = self.sh("preflight", SMOKE_ENGINE_IMAGE=tag)
+            self.assertEqual(0, r.returncode, (tag, r.stderr))
+
+    def test_everything_else_is_refused_before_any_aws_call(self):
+        for tag in ("yangdb/yang.db:0.18.0", "docker.io/yang-db/yang.db:0.18.0", "ghcr.io/other/yang.db:0.18.0",
+                    "ghcr.io/yang-db/other:0.18.0", "ghcr.io/yang-db/yang.db:latest", "ghcr.io/yang-db/yang.db:v0.18.0",
+                    "ghcr.io/yang-db/yang.db:0.18", "ghcr.io/yang-db/yang.db:0.18.0-SNAPSHOT", "ghcr.io/yang-db/yang.db",
+                    "ghcr.io/yang-db/yang.db:0.18.0@sha256:abc", "ghcr.io/yang-db/yang.db:0.18.0 --privileged",
+                    "yangdb/yang.db:Dragons"):
+            r = self.sh("preflight", SMOKE_ENGINE_IMAGE=tag)
+            self.assertEqual(2, r.returncode, tag)
+            self.assertIn("engine_image", r.stderr, tag)
+            self.assertIn("ghcr.io/yang-db/yang.db:0.18.0", r.stderr)
+
+    def test_image_args_and_the_engine_use_the_published_tag_only_when_set(self):
+        self.assertEqual(f"--engine-image {self.GOOD}", self.sh("image-args", SMOKE_ENGINE_IMAGE=self.GOOD).stdout.strip())
+        self.assertEqual("", self.sh("image-args").stdout.strip())
+        text = open(SMOKE_SH).read()
+        self.assertIn('ENGINE_IMAGE="${PUBLISHED_IMAGE:-${ENGINE_IMAGE:-yangdb/yang.db:Dragons}}"', text)
+
+    def sc(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        return sc
+
+    def test_results_json_records_the_image_or_null(self):
+        sc = self.sc()
+        sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18", engine_image=self.GOOD)
+        self.assertEqual(self.GOOD, sc.results["engine_image"])
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        self.assertEqual(self.GOOD, json.load(open(path))["engine_image"])
+        sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18")
+        self.assertIsNone(sc.results["engine_image"])
+
+    def test_the_mcp_row_is_info_without_the_build_and_the_cli_takes_the_flag(self):
+        sc = self.sc()
+        sc.rows.clear()
+        sc.mcp_step("http://x", None, self.GOOD)
+        self.assertEqual([("mcp process", "-", "not run: needs the build (the fuse-mcp jar; this run uses a published engine image)", "info")], sc.rows)
+        sc.rows.clear()
+        sc.mcp_step("http://x", None, None)   # the usual run without --mcp-cmd (CI never does this): no row, as before
+        self.assertEqual([], sc.rows)
+        self.assertIn('p.add_argument("--engine-image"', open(os.path.join(SMOKE, "smoke_checks.py")).read())
+
+    def test_workflow_gates_the_build_on_the_input_and_keeps_the_default_build(self):
+        w = workflow_text()
+        self.assertRegex(w, r'(?s)      engine_image:\n.*?default: ""')
+        self.assertIn("SMOKE_ENGINE_IMAGE: ${{ github.event.inputs.engine_image }}", w)
+        gate = "if: ${{ github.event.inputs.engine_image == '' }}"
+        for step in ("- uses: actions/setup-java@v4", "- name: Build the distribution", "- name: Build the YANG-DB image"):
+            self.assertIn(gate, re.search(rf"(?s){re.escape(step)}.*?(?=\n      - |\Z)", w).group(0), step)
+        pull = re.search(r"(?s)- name: Pull the published engine image.*?(?=\n      - |\Z)", w).group(0)
+        self.assertIn("if: ${{ github.event.inputs.engine_image != '' }}", pull)
+        self.assertIn("docker pull", pull)
+        self.assertIn("GITHUB_STEP_SUMMARY", pull)
+        self.assertLess(w.index("smoke.sh preflight"), w.index("Pull the published engine image"))
+        self.assertLess(w.index("smoke.sh preflight"), w.index("smoke.sh create"))
+        self.assertIn("smoke.sh image-args", w)
+        self.assertIn('${MCP_CMD:+--mcp-cmd "$MCP_CMD"}', w)
+        self.assertRegex(re.split(r"(?m)^      - ", w)[-1], DELETE_ALWAYS)
+        self.assertNotIn("github.event.inputs.engine_image", workflow_text().split("workflow_dispatch")[0])
 
 
 class RoleFileAndStepGuards(unittest.TestCase):
