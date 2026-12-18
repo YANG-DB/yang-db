@@ -41,7 +41,7 @@
 #   benchmarks/report/*                        benchmark_report.py --check and test_benchmark_report.py (run by Docs checks)
 #   docs/benchmarks/**                         benchmark_report.py --check (aws/*.json, aws.html); no Maven test reads it
 # NOT on the list (a change runs everything): docs/deploy/aws/smoke/smoke_checks.py (both rehearsal steps run it),
-# log_tail.py and sigv4_call.py (smoke_checks.py imports them), balancer.sh (two-engine rehearsal), fgac-role.json
+# log_tail.py and sigv4_call.py (smoke_checks.py imports them), balancer.sh (run by the second rehearsal step), fgac-role.json
 # (smoke_checks.py role_body), docs/deploy/aws.md, this workflow, docs_only.py and its test, and every other path.
 # docs/info/python-client.md, query-vectors.md and the tutorial traversal-budgets.md are read by the Python client
 # job's test_docs.py, which runs on every PR. Edits to the workflow, the scripts or any non-docs file run everything.
