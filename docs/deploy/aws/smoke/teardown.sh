@@ -11,6 +11,17 @@ set -euo pipefail
 REGION="${AWS_REGION:?set AWS_REGION, e.g. us-east-2}"
 PREFIX="yangdb-smoke-"
 
+# A domain this run did not create is never deleted. With use_existing_domain nothing is deleted. In the workflow, only
+# SMOKE_DOMAIN_CREATED=1 (set by smoke.sh create, never by attach) lets this script delete anything. Checked before any aws call.
+if [ "${SMOKE_USE_EXISTING_DOMAIN:-false}" = true ]; then
+    echo "use_existing_domain: the standing domain is not this run's to delete. Nothing deleted."
+    exit 0
+fi
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ "${SMOKE_DOMAIN_CREATED:-}" != 1 ]; then
+    echo "This run did not create a domain (SMOKE_DOMAIN_CREATED is not 1). Nothing deleted."
+    exit 0
+fi
+
 run() { echo "+ $*"; "$@"; }
 
 list_smoke() {

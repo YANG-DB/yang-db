@@ -63,6 +63,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_existing_domain:
+        description: "Run against the standing domain made by hand (its name is the environment secret AWS_SMOKE_EXISTING_DOMAIN) instead of creating and deleting one: no create or delete wait, and the domain is NEVER deleted. Needs the usual one-node settings (data_nodes 1, no zone_aware, no dedicated_masters, scale off). The smoke's own indices are removed at the start and the end. Setup: docs/deploy/aws/smoke/README.md"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -90,6 +95,9 @@ jobs:
       SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '1' }}
       SMOKE_ZONE_AWARE: ${{ github.event.inputs.zone_aware || 'false' }}
       SMOKE_DEDICATED_MASTERS: ${{ github.event.inputs.dedicated_masters || 'false' }}
+      # use_existing_domain: the standing domain's NAME (a masked secret), read by smoke.sh attach; false = the usual create and delete
+      SMOKE_USE_EXISTING_DOMAIN: ${{ github.event.inputs.use_existing_domain || 'false' }}
+      SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
       DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
       # same value as in ci.yml; mvn_retry.sh runs $MVN
       MVN: mvn -B -ntp
@@ -133,10 +141,25 @@ jobs:
           aws-region: us-east-2
 
       - name: Create the domain and wait until it is active
+        if: ${{ github.event.inputs.use_existing_domain != 'true' }}
         run: bash docs/deploy/aws/smoke/smoke.sh create
+
+      # use_existing_domain: no create. Reads the endpoint, requires Active and not Processing. Never marks the domain as this run's
+      # (SMOKE_DOMAIN_CREATED stays unset), so the delete step at the end does not run.
+      - name: Attach to the standing domain (nothing is created)
+        if: ${{ github.event.inputs.use_existing_domain == 'true' }}
+        run: bash docs/deploy/aws/smoke/smoke.sh attach
 
       - name: Create the FGAC role and map the engine role (as master user)
         run: bash docs/deploy/aws/smoke/smoke.sh fgac
+
+      # Standing domain only: delete the smoke's own indices (an exact allow-list and smoke prefixes), as the master user; a failure is a
+      # warning in the results, not a failed run
+      - name: Clean the smoke's indices on the standing domain (start)
+        if: ${{ github.event.inputs.use_existing_domain == 'true' }}
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase cleanup --cleanup-stage start --standing-domain --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Assume the engine role
         run: bash docs/deploy/aws/smoke/smoke.sh assume
@@ -157,7 +180,7 @@ jobs:
           echo "scale=$SMOKE_SCALE: $SCALE_ARGS"
           # the scale's name, instance type and volume size go into results.json (measured numbers only, no ids; see the
           # upload step below: the file is not printed here)
-          SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta)"
+          SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta) $(bash docs/deploy/aws/smoke/smoke.sh standing-args)"
           # engine_tasks 2 or 3: the multi-task rows use the balancer and each task directly (--balancer, --tasks); the other
           # checks stay on task 1. 1 prints nothing. The restart restarts every task, then the balancer (1: docker restart
           # yangdb-smoke, as always)
@@ -210,6 +233,20 @@ jobs:
           python3 docs/deploy/aws/smoke/smoke_checks.py --phase refresh --endpoint "$SMOKE_ENDPOINT" \
             --fuse http://localhost:8889/fuse --version "$OPENSEARCH_VERSION" --refresh-minutes 17 --renew-at 5 \
             --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh renew" --summary "$GITHUB_STEP_SUMMARY" | tee refresh.log
+
+      # Standing domain only, as the master user with fresh credentials: the smoke's own indices go; the outcome of both cleanups is in results.json
+      - name: Assume the deployer role again (fresh credentials for the cleanup)
+        if: ${{ !cancelled() && github.event.inputs.use_existing_domain == 'true' && env.SMOKE_ENDPOINT != '' }}
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Clean the smoke's indices on the standing domain (end)
+        if: ${{ !cancelled() && github.event.inputs.use_existing_domain == 'true' && env.SMOKE_ENDPOINT != '' }}
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase cleanup --cleanup-stage end --standing-domain --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --results-json results.json --summary "$GITHUB_STEP_SUMMARY"
 
       # Every 403 or security_exception the engine met is a permission the role lacks: list them with the log line
       - name: The engine's own 403s and the sweep
@@ -290,14 +327,16 @@ jobs:
 
       # The first credentials last an hour, and creating the domain can take most of it: get fresh ones for the delete
       - name: Assume the deployer role again (fresh credentials for the delete)
-        if: always()
+        if: ${{ always() && env.SMOKE_DOMAIN_CREATED == '1' }}
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
           role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
           aws-region: us-east-2
 
-      # Last, and always: a domain left behind costs money. Deletes every yangdb-smoke-* domain, then checks that none
-      # is left; if the deployer role's credentials expired, run docs/deploy/aws/smoke/teardown.sh by hand.
+      # Last, and always, for a domain THIS run created: a domain left behind costs money. Deletes every yangdb-smoke-* domain, then
+      # checks that none is left; if the deployer role's credentials expired, run docs/deploy/aws/smoke/teardown.sh by hand.
+      # SAFETY: SMOKE_DOMAIN_CREATED=1 is set only by smoke.sh create. With use_existing_domain it is never set, so a standing
+      # domain is never deleted (teardown.sh refuses as well).
       - name: Delete the domain and verify it is gone
-        if: always()
+        if: ${{ always() && env.SMOKE_DOMAIN_CREATED == '1' }}
         run: bash docs/deploy/aws/smoke/teardown.sh

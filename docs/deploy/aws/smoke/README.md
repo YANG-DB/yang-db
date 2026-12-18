@@ -197,6 +197,66 @@ To put a run on the page:
 A failed or partial run still writes the file: its failed checks are listed and the measures it did not reach stay `null`
 ("not measured" on the page). Commit it only if you want the page to show that run. The AWS cost of a run is not in the file.
 
+## Run against a standing domain (`use_existing_domain` input, built 2026-12-18, not yet run on AWS)
+
+The usual run creates a domain and deletes it, which costs the create and delete waits. With **`use_existing_domain`**
+(Run workflow, a checkbox, default off) the run uses a domain you made by hand and left running: no create, no delete.
+This is for quick checks of the engine; the create-and-delete run stays the release check, because only it tests the
+domain settings the scripts create.
+
+What changes in the run:
+
+- `smoke.sh create` is skipped; `smoke.sh attach` reads the endpoint with `describe-domain` and fails with a clear
+  message unless the domain is Active and not Processing. The domain's name is the **environment secret
+  `AWS_SMOKE_EXISTING_DOMAIN`** (the name, not the endpoint; a secret, so it is masked in the public log).
+- **The domain is never deleted.** The delete step, and the fresh-credentials step before it, run only when
+  `SMOKE_DOMAIN_CREATED=1`, which only `smoke.sh create` sets, never `attach`. `teardown.sh` also does nothing with
+  `use_existing_domain`, and nothing in a workflow run unless `SMOKE_DOMAIN_CREATED=1`. A test pins this.
+- A refused combination stops the run before any AWS call (`smoke.sh preflight`): `data_nodes` above 1, `zone_aware`,
+  `dedicated_masters` and `scale` other than `off` (the standing domain's shape is fixed; this run cannot change it), and
+  a domain name that starts with `yangdb-smoke-` (the create-and-delete run deletes every domain with that prefix).
+- Cleanup, as the master user, at the start and at the end: only the indices the smoke and its engine create are deleted,
+  one `DELETE` per index, matched by an exact allow-list or a smoke prefix: `dragon`, `person`, `horse`, `kingdom`,
+  `guild`, `know`, `memberof`, `originatedin`, `own`, `registeredin`, `subjectof`, `projection_dragons`, `fuse_system`,
+  `smoke_knn`, `smoke_scratch_replicas`, and the prefixes `idx_fire_`, `idx_freeze_`, `smoke_probe_`
+  (`OWNED_EXACT` and `OWNED_PREFIXES` in [smoke_checks.py](smoke_checks.py)). Every other index, and every index whose name
+  starts with a dot (the service's and the security plugin's), is left alone. **Do not keep your own data under these names
+  on this domain.** A cleanup that fails is a warning in `results.json` (`cleanup`) and in the job summary, not a hidden pass
+  and not a failed run.
+- `results.json` gets `"standing_domain": true` (`false` on a created domain). `instance_type` and `volume_gb` are read from
+  the domain itself. No name or endpoint is ever written (the writer removes strings that look like one).
+
+### Setup, once, in the console
+
+1. **Create the domain** (Amazon OpenSearch Service > Create domain, region `us-east-2`). Name it something that does
+   **not** start with `yangdb-smoke-`, e.g. `yangdb-standing`. Suggested shape: one `t3.small.search` node, 10 GB gp3,
+   the version you test (2.19), public access, HTTPS required, node-to-node encryption and encryption at rest on.
+   Fine-grained access control **on**, **master user = IAM ARN of the deployer role** (the same role as
+   `AWS_SMOKE_ROLE_ARN`; no internal user, no password). A standing domain bills every hour; look the price up for your
+   region, this page does not state one.
+2. **Access policy** (domain > Security configuration > Edit): allow only the deployer role and the engine role, as the
+   created domain does:
+
+   ```json
+   {"Version": "2012-10-17", "Statement": [{"Effect": "Allow",
+     "Principal": {"AWS": ["arn:aws:iam::123456789012:role/<deployer-role>", "arn:aws:iam::123456789012:role/yangdb-smoke-engine"]},
+     "Action": "es:ESHttp*", "Resource": "arn:aws:es:us-east-2:123456789012:domain/<standing-domain-name>/*"}]}
+   ```
+
+3. **Deployer role** (IAM): add to its permissions `es:DescribeDomain` on
+   `arn:aws:es:us-east-2:123456789012:domain/<standing-domain-name>` and `es:ESHttp*` on the same ARN with `/*` (the
+   existing statement covers only `yangdb-smoke-*`). The role needs no `es:DeleteDomain` on this domain, and should not
+   have it: leaving it out makes a deletion impossible even if a step were wrong.
+4. **Fine-grained access control**: nothing to map by hand. The run's `smoke.sh fgac` step, as master user, creates the
+   role `yangdb_engine` (least privilege, from [fgac-role.json](../fgac-role.json)) and maps the engine role to it, the
+   same as on a created domain; it is repeatable.
+5. **Secret**: Settings > Environments > `aws-smoke` > add the secret **`AWS_SMOKE_EXISTING_DOMAIN`** with the domain
+   name as its value.
+6. **Check it before the first run**: the domain's status in the console is Active and Processing is "No". Then Run
+   workflow with `use_existing_domain` ticked and the other inputs at their defaults. Read the job summary: the first
+   steps show `Attached to the standing domain`, the cleanup rows read `deleted N, left alone M`, and the last step
+   (Delete the domain) is skipped.
+
 ## What it costs
 
 Nothing was measured. With `data_nodes` 2 or 3 and `dedicated_masters` the bill is that of every node (see the multi-node section). With `scale=medium` or `large` the domain is an `m6g.large.search` node with 50 or 100 GB of gp3 instead of the
