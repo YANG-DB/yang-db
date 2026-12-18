@@ -7,7 +7,7 @@
 #   smoke.sh create     create the domain yangdb-smoke-<version> and wait until it is active (refuses a second one)
 #   smoke.sh attach     use_existing_domain only: read the endpoint of the standing domain (name in SMOKE_EXISTING_DOMAIN), require it to be
 #                       Active and not Processing; creates nothing and never deletes (README.md, "Run against a standing domain")
-#   smoke.sh image-args print --engine-image <tag> when SMOKE_ENGINE_IMAGE is set (nothing otherwise)
+#   smoke.sh image-args print --engine-image <tag> when SMOKE_ENGINE_IMAGE is set, --engine-heap <size> when SMOKE_ENGINE_HEAP is set (nothing otherwise)
 #   smoke.sh standing-args print --standing-domain for use_existing_domain (nothing otherwise)
 #   smoke.sh fgac       as the domain's master user, create the FGAC role from ../fgac-role.json and map the engine role
 #   smoke.sh assume     assume the engine role; the temporary credentials go to $GITHUB_ENV as ENGINE_AWS_* (masked)
@@ -41,7 +41,7 @@
 #                          use_existing_domain medium and large mean the load size only: nothing is created or resized, the instance
 #                          type and volume come from the domain
 #   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
-#   SMOKE_ENGINE_HEAP      optional, e.g. 2g or 1536m: passed to the engine as --heapSize. Unset = the image's default (1g). The runner has
+#   SMOKE_ENGINE_HEAP      optional, workflow input engine_heap, e.g. 2g or 1536m: passed to the engine as --heapSize. Unset = the image's default (1g). The runner has
 #                          limited RAM: raise it only for a run that needs it
 #   SMOKE_ENGINE_TASKS     1 (default, one engine as always), 2 or 3: that many engine containers on this runner behind
 #                          balancer.sh (nginx least_conn). They share the runner's CPU: balancing, not scale-out
@@ -536,9 +536,13 @@ cmd_scale_meta() {
     echo "--scale $REPORT_NAME --instance-type $INSTANCE_TYPE --volume-gb $VOLUME_GB"
 }
 
-# --engine-image <tag> when the run uses a published image (results.json engine_image), nothing when the workflow built it
+# --engine-image <tag> when the run uses a published image (results.json engine_image), nothing when the workflow built it;
+# --engine-heap <size> when SMOKE_ENGINE_HEAP is set (results.json engine_heap). Preflight has checked the format by then
 cmd_image_args() {
-    [ -z "$PUBLISHED_IMAGE" ] || echo "--engine-image $PUBLISHED_IMAGE"
+    local out=""
+    [ -z "$PUBLISHED_IMAGE" ] || out="--engine-image $PUBLISHED_IMAGE"
+    [ -z "${SMOKE_ENGINE_HEAP:-}" ] || out="${out:+$out }--engine-heap $SMOKE_ENGINE_HEAP"
+    [ -z "$out" ] || echo "$out"
 }
 
 cmd_standing_args() {

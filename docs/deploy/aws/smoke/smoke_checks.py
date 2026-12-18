@@ -142,7 +142,7 @@ class Domain:
         return json.loads(text)["count"] if status == 200 else f"HTTP {status}"
 
 
-def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False, engine_image=None):
+def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False, engine_image=None, engine_heap=None):
     """Every key exists from the start with null (not measured); the checks fill them in."""
     results.clear()
     results.update({
@@ -150,6 +150,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "bulk_rows": bulk_rows or None, "opensearch_version": version,
         "date": today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
         "engine_image": engine_image or None,   # the published image the run used (ghcr.io/yang-db/yang.db:X.Y.Z), null when the workflow built it
+        "engine_heap": engine_heap or None,   # the engine container's heap (workflow input engine_heap, e.g. 2g), null = the image's default
         "standing_domain": bool(standing), "cleanup": None,   # standing_domain: the run used a domain made by hand (no name is ever written)
         "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
@@ -1797,6 +1798,7 @@ def main(argv=None):
     p.add_argument("--dedicated-masters", action="store_true", help="the domain has dedicated master nodes (recorded in results.json)")
     p.add_argument("--engine-image", help="the published engine image of the run (smoke.sh image-args), recorded as engine_image in results.json; "
                    "with it, --mcp-cmd is not passed (the fuse-mcp jar comes from the build, which this run skips) and the mcp process row is info")
+    p.add_argument("--engine-heap", help="the engine container's heap of the run (smoke.sh image-args), recorded as engine_heap in results.json")
     p.add_argument("--standing-domain", action="store_true", help="the domain was made by hand and outlives the run (smoke.sh standing-args): "
                    "recorded as standing_domain in results.json; no name is written. Required by --phase cleanup")
     p.add_argument("--cleanup-stage", choices=["start", "end"], default="end", help="--phase cleanup: start (before the checks; its outcome is kept in "
@@ -1816,7 +1818,7 @@ def main(argv=None):
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
-    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, engine_image=a.engine_image)
+    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, engine_image=a.engine_image, engine_heap=a.engine_heap)
     if (a.zone_aware and a.data_nodes < 2):
         p.error("--zone-aware needs --data-nodes 2 or 3")
     if a.data_nodes > 1 or a.dedicated_masters:   # recorded in both phases; the probe phase fills in the measured part

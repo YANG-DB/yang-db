@@ -253,8 +253,10 @@ What changes in the run:
   medium (500,000 loaded; 750,000 failed on large, see
   [BULK_LOAD_INVESTIGATION.md](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/BULK_LOAD_INVESTIGATION.md)); it is
   **not a measured optimum**. The optional environment variable `SMOKE_ENGINE_HEAP` (e.g. `2g`; `smoke.sh` passes it as
-  `--heapSize`) raises the heap of the engine container. It is unset by default (the image's 1g) because the runner has
-  limited RAM; it is not a workflow input, set it in the environment of a local run.
+  `--heapSize`) raises the heap of the engine container. It is the workflow input **`engine_heap`** (a string such as `2g` or
+  `1536m`; empty by default = the image's 1g, because the runner has limited RAM). A bad value stops the run in
+  `smoke.sh preflight`, before any AWS call. The value is not a measured optimum, and a heap above what the runner can
+  give is your call. `results.json` gets `"engine_heap": "<value>"` (`null` when not set).
 - `results.json` gets `"standing_domain": true` (`false` on a created domain) and `bulk_rows`. `instance_type` and `volume_gb` are read from
   the domain itself. A run committed as a benchmark is named `<scale>-standing.json` (the benchmark page labels it "standing domain"; `standing_domain` must be true in it). No name or endpoint is ever written (the writer removes strings that look like one).
 

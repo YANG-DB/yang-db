@@ -72,6 +72,11 @@ on:
         description: "Empty (default): build the engine from the checked-out ref, as always. Or a published image, exactly ghcr.io/yang-db/yang.db:<version> (a release such as 0.18.0, no leading v, not latest): nothing is built, that image is pulled and run. The smoke scripts and tests still come from the ref, so engine changes after that release are not tested. The fuse-mcp process row is not run (it needs the build)"
         required: false
         default: ""
+      engine_heap:
+        description: "Empty (default): the image's own heap (1g). Or the JVM heap of the engine container, like 2g or 1536m (passed as --heapSize; a bad value stops the run before any AWS call). The runner has limited RAM and the value is not a measured optimum: a heap above what the runner can give is your call"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   id-token: write
@@ -104,6 +109,8 @@ jobs:
       SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
       # engine_image: a published image (checked by smoke.sh preflight, which runs before anything else); empty = build it below
       SMOKE_ENGINE_IMAGE: ${{ github.event.inputs.engine_image }}
+      # engine_heap: the engine container's heap (checked by smoke.sh preflight); empty = the image's default
+      SMOKE_ENGINE_HEAP: ${{ github.event.inputs.engine_heap }}
       DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
       # same value as in ci.yml; mvn_retry.sh runs $MVN
       MVN: mvn -B -ntp
