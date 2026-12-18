@@ -22,6 +22,10 @@ def workflow_text():
         return f.read()
 
 
+# the delete step: always, and only for a domain this run created (SMOKE_DOMAIN_CREATED=1, set only by smoke.sh create)
+DELETE_ALWAYS = r"if: \$\{\{ always\(\) && env\.SMOKE_DOMAIN_CREATED == '1' \}\}"
+
+
 def top_level_block(text, key):
     """The lines under a top-level `key:` (indented), without needing a YAML parser."""
     lines, out, inside = text.splitlines(), [], False
@@ -72,7 +76,7 @@ class WorkflowCannotSpendMoneyByAccident(unittest.TestCase):
     def test_last_step_always_deletes_the_domain(self):
         steps = re.split(r"(?m)^      - ", workflow_text())
         last = steps[-1]
-        self.assertIn("if: always()", last)
+        self.assertRegex(last, r"if: \$\{\{ always\(\) && env\.SMOKE_DOMAIN_CREATED == '1' \}\}")   # always, and only a domain this run created
         self.assertIn("teardown.sh", last)
 
     def test_the_domain_is_deleted_with_fresh_credentials(self):
@@ -82,7 +86,7 @@ class WorkflowCannotSpendMoneyByAccident(unittest.TestCase):
     def test_no_secret_value_is_written_in_the_workflow(self):
         text = workflow_text()
         self.assertNotRegex(text, r"AKIA[0-9A-Z]{16}")
-        self.assertEqual(set(), set(re.findall(r"secrets\.(\w+)", text)) - {"AWS_SMOKE_ROLE_ARN"})  # only the role ARN
+        self.assertEqual(set(), set(re.findall(r"secrets\.(\w+)", text)) - {"AWS_SMOKE_ROLE_ARN", "AWS_SMOKE_EXISTING_DOMAIN"})  # the role ARN and the standing domain's name
 
 
 class Scripts(unittest.TestCase):
@@ -1332,7 +1336,7 @@ class RoleFileAndStepGuards(unittest.TestCase):
 
     def test_the_steps_need_a_domain_and_teardown_stays_always(self):
         self.assertIn("env.SMOKE_ENDPOINT != ''", self.step("Service probe"))
-        self.assertIn("if: always()", self.step("Delete the domain and verify"))
+        self.assertRegex(self.step("Delete the domain and verify"), DELETE_ALWAYS)
 
 
 class RenewalCredentials(unittest.TestCase):
@@ -1375,7 +1379,8 @@ case "$1 $2" in
 esac
 """)
         os.chmod(fake, 0o755)
-        self.env = dict(os.environ, PATH=self.tmp + os.pathsep + os.environ["PATH"], AWS_REGION="us-east-2",
+        base = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS" and not k.startswith("SMOKE_")}  # CI sets GITHUB_ACTIONS=true; the scripts behave differently in a workflow
+        self.env = dict(base, PATH=self.tmp + os.pathsep + os.environ["PATH"], AWS_REGION="us-east-2",
                         DEPLOYER_ROLE_ARN="arn:aws:iam::123456789012:role/deployer")
 
     def tearDown(self):
@@ -1421,6 +1426,278 @@ esac
         r = subprocess.run(["bash", SCRIPTS[1], "production-search"], env=self.env, capture_output=True, text=True)
         self.assertEqual(2, r.returncode)
         self.assertFalse(os.path.exists(self.log), "no aws call at all")
+
+
+def steps_of(text):
+    return re.split(r"(?m)^      - ", text)[1:]
+
+
+class StandingDomain(unittest.TestCase):
+    """use_existing_domain: a domain made by hand is attached, cleaned of the smoke's own indices, and never deleted."""
+    NAME = "example-domain"
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.log = os.path.join(self.tmp, "calls.log")
+        self.state = os.path.join(self.tmp, "domains")
+        self.addCleanup(shutil.rmtree, self.tmp)
+        fake = os.path.join(self.tmp, "aws")
+        with open(fake, "w") as f:
+            f.write(f"""#!/usr/bin/env bash
+echo "$*" >> "{self.log}"
+case "$*" in
+  *list-domain-names*) cat "{self.state}" ;;
+  *"delete-domain"*) : > "{self.state}" ;;
+  *DomainStatus.Processing*) echo "${{FAKE_PROCESSING:-False}}" ;;
+  *DomainStatus.DomainProcessingStatus*) echo "${{FAKE_STATUS:-Active}}" ;;
+  *DomainStatus.Deleted*) echo False ;;
+  *DomainStatus.Endpoint*) echo "${{FAKE_ENDPOINT-search-x.us-east-2.es.amazonaws.com}}" ;;
+  *ClusterConfig.InstanceType*) echo t3.small.search ;;
+  *EBSOptions.VolumeSize*) echo 10 ;;
+  *"describe-domain"*) exit 254 ;;
+  *"sts get-caller-identity"*) echo 123456789012 ;;
+  *create-domain*) echo yangdb-smoke-2-19 ;;
+esac
+""")
+        os.chmod(fake, 0o755)
+        with open(self.state, "w") as f:
+            f.write(self.NAME + "\n")
+        self.gh_env = os.path.join(self.tmp, "github_env")
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("SMOKE_", "GITHUB_"))}
+        self.env.update(PATH=self.tmp + os.pathsep + os.environ["PATH"], AWS_REGION="us-east-2", GITHUB_ENV=self.gh_env,
+                        DEPLOYER_ROLE_ARN="arn:aws:iam::123456789012:role/deployer",
+                        SMOKE_USE_EXISTING_DOMAIN="true", SMOKE_EXISTING_DOMAIN=self.NAME)
+
+    def run_script(self, script, sub=None, **env):
+        e = dict(self.env, **env)
+        e = {k: v for k, v in e.items() if v is not None}
+        return subprocess.run(["bash", script] + ([sub] if sub else []), env=e, capture_output=True, text=True)
+
+    def calls(self):
+        return open(self.log).read() if os.path.exists(self.log) else ""
+
+    def github_env(self):
+        return open(self.gh_env).read() if os.path.exists(self.gh_env) else ""
+
+    # the safety invariant
+    def test_attach_makes_no_create_or_delete_call_and_never_marks_the_domain_as_created(self):
+        r = self.run_script(SMOKE_SH, "attach")
+        self.assertEqual(0, r.returncode, r.stderr)
+        calls = self.calls()
+        self.assertIn("describe-domain", calls)
+        for forbidden in ("delete-domain", "create-domain", "update-domain-config"):
+            self.assertNotIn(forbidden, calls)
+        self.assertIn("SMOKE_ENDPOINT=search-x.us-east-2.es.amazonaws.com", self.github_env())
+        self.assertNotIn("SMOKE_DOMAIN_CREATED", self.github_env())
+        self.assertIn("SMOKE_INSTANCE_TYPE=t3.small.search", self.github_env())
+
+    def test_teardown_with_use_existing_domain_never_calls_aws_even_by_name_or_with_the_prefix(self):
+        for args in ([], [self.NAME], ["yangdb-smoke-2-19"]):
+            self.set_domains("yangdb-smoke-2-19\n")
+            r = subprocess.run(["bash", SCRIPTS[1]] + args, env=dict(self.env), capture_output=True, text=True)
+            self.assertEqual(0, r.returncode, r.stderr)
+            self.assertIn("Nothing deleted", r.stdout)
+        self.assertFalse(os.path.exists(self.log), "no aws call at all, so no delete-domain")
+
+    def set_domains(self, text):
+        with open(self.state, "w") as f:
+            f.write(text)
+
+    def test_teardown_in_the_workflow_deletes_nothing_unless_this_run_created_the_domain(self):
+        self.set_domains("yangdb-smoke-2-19\n")
+        env = dict(self.env, SMOKE_USE_EXISTING_DOMAIN="false", GITHUB_ACTIONS="true")
+        r = subprocess.run(["bash", SCRIPTS[1]], env=env, capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse(os.path.exists(self.log))
+        r = subprocess.run(["bash", SCRIPTS[1]], env=dict(env, SMOKE_DOMAIN_CREATED="1"), capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("delete-domain --region us-east-2 --domain-name yangdb-smoke-2-19", self.calls())
+
+    def test_create_refuses_with_use_existing_domain_before_any_aws_call(self):
+        r = self.run_script(SMOKE_SH, "create")
+        self.assertEqual(2, r.returncode)
+        self.assertFalse(os.path.exists(self.log))
+
+    def test_the_old_create_path_is_unchanged_and_is_the_one_that_marks_ownership(self):
+        self.set_domains("")
+        r = self.run_script(SMOKE_SH, "create", SMOKE_USE_EXISTING_DOMAIN="false", SMOKE_EXISTING_DOMAIN=None)
+        self.assertEqual(0, r.returncode, r.stderr)
+        calls = self.calls()
+        self.assertIn("create-domain --region us-east-2 --domain-name yangdb-smoke-2-19", calls)
+        env = self.github_env()
+        self.assertIn("SMOKE_DOMAIN_CREATED=1", env)
+        self.assertLess(env.index("SMOKE_DOMAIN_CREATED=1"), env.index("SMOKE_DOMAIN=yangdb-smoke-2-19"))
+        self.assertNotIn("SMOKE_DOMAIN=" + self.NAME, env)
+
+    def test_the_old_delete_path_is_unchanged(self):
+        self.set_domains("yangdb-smoke-2-19\n")
+        r = subprocess.run(["bash", SCRIPTS[1]], env=dict(self.env, SMOKE_USE_EXISTING_DOMAIN="false"), capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("delete-domain --region us-east-2 --domain-name yangdb-smoke-2-19", self.calls())
+        self.assertIn("Verified: no yangdb-smoke-", r.stdout)
+
+    # not ready
+    def test_attach_refuses_a_domain_that_is_processing_or_not_active_or_has_no_endpoint(self):
+        for env in ({"FAKE_PROCESSING": "True"}, {"FAKE_STATUS": "Modifying"}, {"FAKE_ENDPOINT": "None"}):
+            r = self.run_script(SMOKE_SH, "attach", **env)
+            self.assertEqual(1, r.returncode, env)
+            self.assertRegex(r.stderr, r"not ready|no endpoint")
+        self.assertNotIn("SMOKE_ENDPOINT", self.github_env())
+
+    def test_attach_says_clearly_when_the_domain_cannot_be_described(self):
+        r = self.run_script(SMOKE_SH, "attach", FAKE_ENDPOINT=None)   # the fake answers the endpoint query; make describe fail instead
+        os.remove(self.log)
+        fake = os.path.join(self.tmp, "aws")
+        with open(fake, "w") as f:
+            f.write("#!/usr/bin/env bash\nexit 254\n")
+        r = self.run_script(SMOKE_SH, "attach")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("Cannot describe the standing domain", r.stderr)
+
+    # preflight: refused offline, with the reason
+    def preflight(self, **env):
+        r = self.run_script(SMOKE_SH, "preflight", **env)
+        self.assertFalse(os.path.exists(self.log), "preflight makes no AWS call")
+        return r
+
+    def test_preflight_refuses_a_shape_the_standing_domain_cannot_change(self):
+        cases = [({"SMOKE_DATA_NODES": "2"}, "data_nodes"), ({"SMOKE_ZONE_AWARE": "true"}, "zone_aware"),
+                 ({"SMOKE_DEDICATED_MASTERS": "true"}, "dedicated_masters"), ({"SMOKE_SCALE": "medium"}, "scale must be off"),
+                 ({"SMOKE_SCALE": "large"}, "scale must be off")]
+        for env, word in cases:
+            r = self.preflight(**env)
+            self.assertEqual(2, r.returncode, env)
+            self.assertIn(word, r.stderr)
+            self.assertIn("fixed", r.stderr)
+
+    def test_preflight_refuses_a_missing_or_malformed_name_and_accepts_the_usual_settings(self):
+        self.assertEqual(2, self.preflight(SMOKE_EXISTING_DOMAIN="").returncode)
+        r = self.preflight(SMOKE_EXISTING_DOMAIN="search-x.us-east-2.es.amazonaws.com")
+        self.assertEqual(2, r.returncode)
+        self.assertIn("domain name", r.stderr)
+        r = self.preflight(SMOKE_EXISTING_DOMAIN="yangdb-smoke-standing")
+        self.assertEqual(2, r.returncode)
+        self.assertIn("must not start with yangdb-smoke-", r.stderr)
+        self.assertEqual(0, self.preflight().returncode)
+
+    def test_scale_meta_reports_the_standing_domains_own_size_and_standing_args_marks_the_run(self):
+        r = self.run_script(SMOKE_SH, "scale-meta", SMOKE_INSTANCE_TYPE="m6g.large.search", SMOKE_VOLUME_GB="40")
+        self.assertEqual("--scale small --instance-type m6g.large.search --volume-gb 40", r.stdout.strip())
+        self.assertEqual("--standing-domain", self.run_script(SMOKE_SH, "standing-args").stdout.strip())
+        self.assertEqual("", self.run_script(SMOKE_SH, "standing-args", SMOKE_USE_EXISTING_DOMAIN="false").stdout.strip())
+
+    # the workflow
+    def test_workflow_input_secret_and_step_gates(self):
+        text = workflow_text()
+        self.assertRegex(text, r"(?m)^      use_existing_domain:\n(?:        .*\n)*?        default: false")
+        self.assertIn("SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}", text)
+        steps = steps_of(text)
+        create = [x for x in steps if "smoke.sh create" in x][0]
+        attach = [x for x in steps if "smoke.sh attach" in x][0]
+        self.assertIn("use_existing_domain != 'true'", create)
+        self.assertIn("use_existing_domain == 'true'", attach)
+        # the delete is the last step and, with the credentials step before it, depends on ownership only
+        for x in steps:
+            if "teardown.sh" in x or "fresh credentials for the delete" in x:
+                self.assertIn("env.SMOKE_DOMAIN_CREATED == '1'", x)
+        self.assertIn("teardown.sh", steps[-1])
+        # only create may set the ownership flag: no step but create writes it
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        self.assertNotIn("SMOKE_DOMAIN_CREATED", code.replace("env.SMOKE_DOMAIN_CREATED == '1'", ""))
+        self.assertEqual(1, sum("SMOKE_DOMAIN_CREATED=1" in l and not l.lstrip().startswith("#") for l in open(SMOKE_SH)))
+
+    def test_the_cleanup_steps_run_only_on_a_standing_domain(self):
+        for x in steps_of(workflow_text()):
+            if "--phase cleanup" in x:
+                self.assertIn("use_existing_domain == 'true'", x)
+                self.assertIn("--standing-domain", x)
+
+
+class StandingDomainCleanup(unittest.TestCase):
+    """cleanup_standing on a fake domain: only the smoke's own indices are deleted, a failure is a warning."""
+
+    def sc(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        sc.new_results("small", "t3.small.search", 10, None, "2.19", "2026-12-17", standing=True)
+        return sc
+
+    class FakeDomain:
+        def __init__(self, indices, fail=()):
+            self.indices, self.fail, self.deleted, self.calls = list(indices), set(fail), [], []
+
+        def call(self, method, path, body=None):
+            self.calls.append((method, path))
+            if method == "GET":
+                return 200, json.dumps([{"index": i} for i in self.indices])
+            name = path[1:]
+            if name in self.fail:
+                return 403, "forbidden"
+            self.deleted.append(name)
+            return 200, "{}"
+
+    SMOKE = ["dragon", "person", "horse", "kingdom", "guild", "know", "memberof", "own", "originatedin", "registeredin", "subjectof",
+             "idx_fire_2024", "idx_freeze_x", "smoke_knn", "smoke_probe_zstd", "smoke_scratch_replicas", "projection_dragons", "fuse_system"]
+    OTHERS = ["orders", "dragons_backup", "horse2", "idx_fire_", "smoke", "idx_other", ".kibana_1", ".opendistro_security", ".opensearch-observability",
+              "Dragon", "dragon-copy", "customers-2024"]
+
+    def test_only_the_smokes_indices_are_deleted_and_unknown_ones_are_left_alone(self):
+        sc = self.sc()
+        d = self.FakeDomain(self.SMOKE + self.OTHERS)
+        entry = sc.cleanup_standing(d, "start")
+        self.assertEqual(sorted(self.SMOKE), sorted(d.deleted))
+        for other in self.OTHERS:
+            self.assertNotIn(other, d.deleted)
+        self.assertEqual({"stage": "start", "deleted": len(self.SMOKE), "left_alone": len(self.OTHERS), "warnings": []}, entry)
+
+    def test_no_wildcard_and_no_dot_index_is_ever_in_a_delete_call(self):
+        sc = self.sc()
+        d = self.FakeDomain(self.SMOKE + self.OTHERS)
+        sc.cleanup_standing(d, "end")
+        for method, path in d.calls:
+            if method == "DELETE":
+                self.assertNotRegex(path, r"[*,?]|_all|^/\.")
+                self.assertEqual(1, path.count("/"))
+
+    def test_a_failed_delete_is_a_warning_in_the_result_and_the_row_not_a_hidden_pass(self):
+        sc = self.sc()
+        d = self.FakeDomain(["dragon", "person", "orders"], fail={"dragon"})
+        entry = sc.cleanup_standing(d, "end")
+        self.assertEqual(1, entry["deleted"])
+        self.assertEqual(["deleting a smoke index: HTTP 403"], entry["warnings"])
+        self.assertIn("WARNING", sc.rows[-1][2])
+        self.assertNotIn("dragon", json.dumps(entry))   # no index name
+
+    def test_a_failed_listing_is_a_warning_and_deletes_nothing(self):
+        sc = self.sc()
+        d = self.FakeDomain([])
+        d.call = lambda method, path, body=None: (500, "boom")
+        entry = sc.cleanup_standing(d, "start")
+        self.assertEqual(0, entry["deleted"])
+        self.assertEqual(["listing the indices: HTTP 500"], entry["warnings"])
+
+    def test_results_json_records_standing_domain_and_no_name(self):
+        sc = self.sc()
+        d = self.FakeDomain(self.SMOKE)
+        sc.results["cleanup"] = {"start": None, "end": sc.cleanup_standing(d, "end")}
+        sc.tally_checks()
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        text = open(path).read()
+        r = json.loads(text)
+        self.assertIs(True, r["standing_domain"])
+        self.assertEqual(len(self.SMOKE), r["cleanup"]["end"]["deleted"])
+        for pat in ResultsJson.PATTERNS + [r"example-domain"]:
+            self.assertIsNone(re.search(pat, text), pat)
+        sc2 = self.sc()
+        sc2.new_results("small", "t3.small.search", 10, None, "2.19", "2026-12-17")
+        self.assertIs(False, sc2.results["standing_domain"])
+
+    def test_the_cleanup_phase_refuses_to_run_without_standing_domain(self):
+        sc = self.sc()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            sc.main(["--phase", "cleanup", "--endpoint", "x", "--region", "us-east-2"])
 
 
 class ScaleInput(unittest.TestCase):
@@ -1526,7 +1803,7 @@ esac
         self.assertNotIn("t3.small", t)
         self.assertNotIn("m6g", t)
         self.assertNotIn("SMOKE_SCALE", t)  # it deletes every yangdb-smoke-* domain, whatever its size
-        self.assertIn("if: always()", workflow_text().split("\n      - ")[-1])
+        self.assertRegex(workflow_text().split("\n      - ")[-1], DELETE_ALWAYS)
 
     def run_main(self, argv, extra=()):
         sc = HopExpectations().load()
@@ -2304,7 +2581,7 @@ class ResultsJson(unittest.TestCase):
         self.assertRegex(w, r"name: aws-smoke-results\n          path: results.json\n          retention-days: 14")
         code = "\n".join(l for l in w.splitlines() if not l.lstrip().startswith("#"))
         self.assertIsNone(re.search(r"\b(cat|echo|jq|head|tail|print)\b[^\n]*results\.json", code), "results.json is printed")
-        self.assertEqual(2, code.count("--results-json results.json"))  # the checks step and the probe step
+        self.assertEqual(3, code.count("--results-json results.json"))  # the checks step, the probe step and the standing domain's end cleanup
 
 
 class MultiNodeDomain(unittest.TestCase):
@@ -2402,7 +2679,7 @@ esac
         self.assertRegex(w, r'(?s)data_nodes:.*?default: "1"')
         self.assertLess(w.index("smoke.sh preflight"), w.index("Build the distribution"))
         self.assertLess(w.index("smoke.sh preflight"), w.index("smoke.sh create"))
-        self.assertIn("if: always()", re.split(r"(?m)^      - ", w)[-1])  # the delete step stays last and always
+        self.assertRegex(re.split(r"(?m)^      - ", w)[-1], DELETE_ALWAYS)  # the delete step stays last and always
 
     # ---- the rows
 

@@ -142,13 +142,14 @@ class Domain:
         return json.loads(text)["count"] if status == 200 else f"HTTP {status}"
 
 
-def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None):
+def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False):
     """Every key exists from the start with null (not measured); the checks fill them in."""
     results.clear()
     results.update({
         "schema_version": RESULTS_SCHEMA_VERSION, "scale": scale, "instance_type": instance_type, "volume_gb": volume_gb,
         "bulk_rows": bulk_rows or None, "opensearch_version": version,
         "date": today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+        "standing_domain": bool(standing), "cleanup": None,   # standing_domain: the run used a domain made by hand (no name is ever written)
         "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
         "concurrency": None, "concurrency_with_bulk_rows": None,
@@ -183,6 +184,8 @@ def write_results(path):
         mine, c = results, out["checks"]
         out["checks"] = {k: c[k] + mine["checks"][k] for k in ("passed", "failed", "info")}
         out["checks"]["failed_names"] = c["failed_names"] + mine["checks"]["failed_names"]
+        if mine.get("cleanup"):   # the end-of-run cleanup of a standing domain
+            out["cleanup"] = mine["cleanup"]
         if (mine.get("cluster") or {}).get("status") is not None:   # the probe phase measured the cluster
             out["cluster"] = mine["cluster"]
         out["probe"] = {k: (mine["probe"][k] if mine["probe"].get(k) is not None else out["probe"].get(k)) for k in mine["probe"]}
@@ -1126,6 +1129,53 @@ def zone_split_problems(rows_, zone_of):
     return [g for g in groups.values() if len(set(g)) != len(g)]
 
 
+# use_existing_domain: the indices this smoke test (and the engine it starts) creates, and nothing else. Exact names, or a prefix the
+# smoke owns. Cleanup deletes only an index that matches, one DELETE per index (never a wildcard); anything else, and every dot index
+# (the service's and the security plugin's), is left alone.
+OWNED_EXACT = frozenset(p for p in PATTERNS if "*" not in p) | {"smoke_knn", "projection_dragons", "fuse_system", MULTI_NODE_SCRATCH}
+OWNED_PREFIXES = tuple(p[:-1] for p in PATTERNS if p.endswith("*")) + ("smoke_probe_",)
+SAFE_INDEX_NAME = re.compile(r"^[a-z0-9_][a-z0-9_.-]*$")
+
+
+def smoke_owned_index(name):
+    if not SAFE_INDEX_NAME.match(name or "") or name.startswith("."):
+        return False
+    return name in OWNED_EXACT or any(name.startswith(p) and len(name) > len(p) for p in OWNED_PREFIXES)
+
+
+def cleanup_standing(domain, stage):
+    """Deletes the smoke's own indices on a standing domain, as the master user. A failure is a warning in the result (never a
+    hidden pass): {"stage", "deleted", "left_alone", "warnings": [text without a name]}."""
+    warnings, deleted, left = [], 0, 0
+    try:
+        status, text = domain.call("GET", "/_cat/indices?format=json&h=index")
+        names = [r.get("index", "") for r in json.loads(text)] if status == 200 else None
+        if names is None:
+            warnings.append(f"listing the indices: HTTP {status}")
+    except Exception as e:  # noqa: BLE001
+        names = None
+        warnings.append(f"listing the indices: {type(e).__name__}")
+    for name in names or []:
+        if not smoke_owned_index(name):
+            left += 1
+            continue
+        try:
+            status, _ = domain.call("DELETE", f"/{name}")
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"deleting a smoke index: {type(e).__name__}")
+            continue
+        if status in (200, 404):
+            deleted += 1
+        else:
+            warnings.append(f"deleting a smoke index: HTTP {status}")
+    entry = {"stage": stage, "deleted": deleted, "left_alone": left, "warnings": warnings}
+    add(f"cleanup of the smoke's own indices on the standing domain ({stage})", "-",
+        f"deleted {deleted}, left alone {left}" + (f", WARNING: {len(warnings)} problem(s): {'; '.join(warnings[:3])}" if warnings else ""), None)
+    for w in warnings:
+        print(f"  WARNING cleanup ({stage}): {w}")
+    return entry
+
+
 def check_multi_node(domain, n, zone_aware=False, masters=False):
     """--data-nodes 2 or 3, in the probe phase as the master user. The topology is recorded in results.json."""
     cl = results["cluster"] = {"data_nodes": n, "zone_aware": zone_aware, "dedicated_masters": masters,
@@ -1703,9 +1753,10 @@ def main(argv=None):
     p.add_argument("--region", default=os.environ.get("AWS_REGION"))
     p.add_argument("--version", default=os.environ.get("OPENSEARCH_VERSION", "2.19"))
     p.add_argument("--summary", help="file to append the result table to ($GITHUB_STEP_SUMMARY)")
-    p.add_argument("--phase", choices=["checks", "probe", "refresh", "minimize"], default="checks",
+    p.add_argument("--phase", choices=["checks", "probe", "refresh", "minimize", "cleanup"], default="checks",
                    help="checks: the main checks (default); probe: index settings the service accepts (as the master user); "
                         "refresh: queries across the expiry of renewable credentials; "
+                        "cleanup: with --standing-domain, as the master user, delete only the indices the smoke itself creates (see --cleanup-stage); "
                         "minimize: take each permission of the engine role away, one at a time (as the master user)")
     p.add_argument("--feature-checks", action="store_true",
                    help="checks phase: also check the 0.17.0 features: knn on generated vectors, traversal budgets, the subgraph cursor, "
@@ -1732,6 +1783,11 @@ def main(argv=None):
                    "multi-node rows in the probe phase and the cluster section of results.json")
     p.add_argument("--zone-aware", action="store_true", help="with --data-nodes 2 or 3: the domain is zone aware (adds the zone row)")
     p.add_argument("--dedicated-masters", action="store_true", help="the domain has dedicated master nodes (recorded in results.json)")
+    p.add_argument("--standing-domain", action="store_true", help="the domain was made by hand and outlives the run (smoke.sh standing-args): "
+                   "recorded as standing_domain in results.json; no name is written. Required by --phase cleanup")
+    p.add_argument("--cleanup-stage", choices=["start", "end"], default="end", help="--phase cleanup: start (before the checks; its outcome is kept in "
+                   "--cleanup-state) or end (adds both to results.json under cleanup)")
+    p.add_argument("--cleanup-state", default="cleanup_start.json", help="--phase cleanup: where the start stage keeps its outcome for the end stage")
     p.add_argument("--delete-wait", type=int, default=70, help="seconds to wait before the olderThan=1m delete")
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
@@ -1744,7 +1800,9 @@ def main(argv=None):
     if bool(tasks) != bool(a.balancer):
         p.error("--tasks and --balancer go together")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
-    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version)
+    if a.phase == "cleanup" and not a.standing_domain:
+        p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
+    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain)
     if (a.zone_aware and a.data_nodes < 2):
         p.error("--zone-aware needs --data-nodes 2 or 3")
     if a.data_nodes > 1 or a.dedicated_masters:   # recorded in both phases; the probe phase fills in the measured part
@@ -1758,6 +1816,18 @@ def main(argv=None):
                     check_multi_node(domain, a.data_nodes, a.zone_aware, a.dedicated_masters)
                 except Exception as e:  # noqa: BLE001
                     add("check_multi_node", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+        elif a.phase == "cleanup":
+            entry = cleanup_standing(domain, a.cleanup_stage)
+            if a.cleanup_stage == "start":   # results.json does not exist yet: the checks phase starts it; keep this for the end stage
+                with open(a.cleanup_state, "w") as f:
+                    json.dump(entry, f)
+                a.results_json = None
+            else:
+                start = None
+                if os.path.exists(a.cleanup_state):
+                    with open(a.cleanup_state) as f:
+                        start = json.load(f)
+                results["cleanup"] = {"start": start, "end": entry}
         elif a.phase == "minimize":
             if a.local_opensearch:
                 p.error("--phase minimize needs a domain with fine-grained access control (--endpoint)")
@@ -1769,6 +1839,7 @@ def main(argv=None):
             check_credential_renewal(a.fuse, domain, a.refresh_minutes, a.renew_at, a.renew_cmd)
         note, title = {"probe": ("Master user (the deployer role). Throw-away indices, deleted at the end. Every value was measured in this run.", "Service probe"),
                        "minimize": ("Master user changes the role, the engine role runs the suite; the role is restored at the end. Every value was measured in this run.", "Engine role, one permission at a time"),
+                       "cleanup": ("Master user, on the standing domain: only the smoke's own indices are deleted (an exact allow-list and smoke prefixes); every other index is left alone.", "Standing domain cleanup"),
                        "refresh": ("The engine reads renewable credentials (credential_process). Every value was measured in this run.", "Credential renewal")}[a.phase]
         write_summary(a.summary, a.version, note, title=title)
         finish_results(a)

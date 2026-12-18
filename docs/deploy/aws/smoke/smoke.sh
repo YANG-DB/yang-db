@@ -5,6 +5,9 @@
 #   smoke.sh refresh    start a second engine (port 8889) on renewable credentials (credential_process), first ones valid 15 minutes
 #   smoke.sh renew      write a fresh set of engine-role credentials for that engine
 #   smoke.sh create     create the domain yangdb-smoke-<version> and wait until it is active (refuses a second one)
+#   smoke.sh attach     use_existing_domain only: read the endpoint of the standing domain (name in SMOKE_EXISTING_DOMAIN), require it to be
+#                       Active and not Processing; creates nothing and never deletes (README.md, "Run against a standing domain")
+#   smoke.sh standing-args print --standing-domain for use_existing_domain (nothing otherwise)
 #   smoke.sh fgac       as the domain's master user, create the FGAC role from ../fgac-role.json and map the engine role
 #   smoke.sh assume     assume the engine role; the temporary credentials go to $GITHUB_ENV as ENGINE_AWS_* (masked)
 #   smoke.sh engine     start the engine image against the domain with opensearch.auth.type = sigv4
@@ -28,6 +31,9 @@
 #   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user
 #   ENGINE_ROLE_NAME       default yangdb-smoke-engine
 #   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
+#   SMOKE_USE_EXISTING_DOMAIN  false (default) or true: run against a standing domain made by hand instead of creating one. The
+#                          domain is then never created and never deleted by this script (SMOKE_DOMAIN_CREATED stays unset)
+#   SMOKE_EXISTING_DOMAIN  with use_existing_domain: the domain NAME (a masked secret in the workflow), not the endpoint
 #   SMOKE_SCALE            off (default), medium or large: the domain size and the load size (see the constants below)
 #   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
 #   SMOKE_ENGINE_TASKS     1 (default, one engine as always), 2 or 3: that many engine containers on this runner behind
@@ -47,7 +53,12 @@ if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
     echo "OPENSEARCH_VERSION must look like 2.19, not '$VERSION'" >&2
     exit 2
 fi
-DOMAIN="${PREFIX}${VERSION//./-}"
+USE_EXISTING="${SMOKE_USE_EXISTING_DOMAIN:-false}"
+if [ "$USE_EXISTING" = true ]; then
+    DOMAIN="${SMOKE_EXISTING_DOMAIN:-}"   # the standing domain: never created, never deleted here
+else
+    DOMAIN="${PREFIX}${VERSION//./-}"
+fi
 ENGINE_ROLE_NAME="${ENGINE_ROLE_NAME:-yangdb-smoke-engine}"
 ENGINE_IMAGE="${ENGINE_IMAGE:-yangdb/yang.db:Dragons}"
 CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
@@ -142,6 +153,17 @@ preflight() {
     [[ "$DATA_NODES" =~ ^[1-3]$ ]] || problem "SMOKE_DATA_NODES must be 1, 2 or 3, not '$DATA_NODES'"
     [[ "$ZONE_AWARE" =~ ^(true|false)$ ]] || problem "SMOKE_ZONE_AWARE must be true or false, not '$ZONE_AWARE'"
     [[ "$DEDICATED_MASTERS" =~ ^(true|false)$ ]] || problem "SMOKE_DEDICATED_MASTERS must be true or false, not '$DEDICATED_MASTERS'"
+    [[ "$USE_EXISTING" =~ ^(true|false)$ ]] || problem "SMOKE_USE_EXISTING_DOMAIN must be true or false, not '$USE_EXISTING'"
+    if [ "$bad" = 0 ] && [ "$USE_EXISTING" = true ]; then
+        # the standing domain has the shape its owner gave it: these inputs would ask for a shape this run cannot change
+        [ "$DATA_NODES" = 1 ] || problem "use_existing_domain: data_nodes must stay 1: the standing domain's shape is fixed, this run cannot add nodes"
+        [ "$ZONE_AWARE" = false ] || problem "use_existing_domain: zone_aware must stay off: the standing domain's shape is fixed"
+        [ "$DEDICATED_MASTERS" = false ] || problem "use_existing_domain: dedicated_masters must stay off: the standing domain's shape is fixed"
+        [ "$SCALE" = off ] || problem "use_existing_domain: scale must be off: scale sizes the domain it creates, and the standing domain's size is fixed"
+        [ -n "$DOMAIN" ] || problem "use_existing_domain: the environment secret AWS_SMOKE_EXISTING_DOMAIN (the domain name) is empty or missing"
+        [[ "$DOMAIN" != "${PREFIX}"* ]] || problem "use_existing_domain: the standing domain's name must not start with ${PREFIX}: the create-and-delete run deletes every ${PREFIX}* domain, so such a name is not safe"
+        [[ -z "$DOMAIN" || "$DOMAIN" =~ ^[a-z][a-z0-9-]{2,27}$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must be a domain name (3 to 28 lowercase letters, digits, hyphens), not an endpoint or an ARN"
+    fi
     if [ "$bad" = 0 ]; then
         if [ "$ZONE_AWARE" = true ]; then
             if [ "$DATA_NODES" -lt 2 ]; then
@@ -202,6 +224,10 @@ endpoint_of() {
 }
 
 cmd_create() {
+    if [ "$USE_EXISTING" = true ]; then
+        echo "refused: create never runs with use_existing_domain (the standing domain is attached, not created)" >&2
+        exit 2
+    fi
     preflight || exit 2   # before any AWS call
     : "${DEPLOYER_ROLE_ARN:?set DEPLOYER_ROLE_ARN (the role that becomes the master user of the domain)}"
     log "Domain $DOMAIN, OpenSearch_$VERSION, $REGION, scale=$SCALE ($INSTANCE_TYPE, ${VOLUME_GB} GB gp3), data nodes $DATA_NODES, zone aware $ZONE_AWARE, dedicated masters $DEDICATED_MASTERS"
@@ -240,6 +266,9 @@ EOF
     policy_json="$(python3 -c 'import json,sys; sys.stdout.write(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$policy")"
     echo "access policy: $policy_json"
 
+    # Ownership: only a domain this run starts creating is one it may delete (teardown.sh and the workflow's delete step need
+    # SMOKE_DOMAIN_CREATED=1). Set before the call, so a create that fails halfway is still cleaned up.
+    if [ -n "${GITHUB_ENV:-}" ]; then echo "SMOKE_DOMAIN_CREATED=1" >> "$GITHUB_ENV"; fi
     run aws opensearch create-domain --region "$REGION" --domain-name "$DOMAIN" \
         --engine-version "OpenSearch_${VERSION}" \
         --cluster-config "$(cluster_config)" \
@@ -260,6 +289,38 @@ EOF
     if [ -n "${GITHUB_ENV:-}" ]; then
         { echo "SMOKE_DOMAIN=$DOMAIN"; echo "SMOKE_ENDPOINT=$ENDPOINT"; echo "SMOKE_CREATE_SECONDS=$((SECONDS - started))"; } >> "$GITHUB_ENV"
     fi
+}
+
+# use_existing_domain: find the standing domain's endpoint and refuse unless it is Active and not Processing. Read-only (describe-domain
+# only). It never sets SMOKE_DOMAIN_CREATED, so nothing in this run may delete the domain.
+cmd_attach() {
+    [ "$USE_EXISTING" = true ] || { echo "attach is for use_existing_domain only" >&2; exit 2; }
+    preflight || exit 2
+    local processing status endpoint deleted itype volume
+    q() { aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query "DomainStatus.$1" --output text; }
+    endpoint="$(q Endpoint 2>/dev/null)" || {
+        echo "Cannot describe the standing domain in $REGION: AWS_SMOKE_EXISTING_DOMAIN names no domain there, or the deployer role may not call es:DescribeDomain on it (README.md, 'Run against a standing domain')." >&2
+        exit 1
+    }
+    processing="$(q Processing)"; status="$(q DomainProcessingStatus)"; deleted="$(q Deleted)"
+    if [ "$deleted" = True ] || [ "$processing" != False ] || { [ -n "$status" ] && [ "$status" != None ] && [ "$status" != Active ]; }; then
+        echo "The standing domain is not ready: processing=$processing, status=${status:-unknown}, deleted=$deleted. Wait until it is Active and not Processing (a change may be running), then run again." >&2
+        exit 1
+    fi
+    if [ -z "$endpoint" ] || [ "$endpoint" = None ]; then
+        echo "The standing domain has no endpoint (a VPC domain is not reachable from the runner, or it is still being created)." >&2
+        exit 1
+    fi
+    itype="$(q ClusterConfig.InstanceType)"; volume="$(q EBSOptions.VolumeSize)"
+    echo "::add-mask::$endpoint"
+    log "Attached to the standing domain (nothing is created, nothing will be deleted)"
+    if [ -n "${GITHUB_ENV:-}" ]; then
+        echo "SMOKE_ENDPOINT=$endpoint" >> "$GITHUB_ENV"
+        # what results.json reports as the domain's size: the standing domain's own, not the table's scale-off values
+        [[ "$itype" =~ ^[a-z0-9]+\.[a-z0-9]+\.search$ ]] && echo "SMOKE_INSTANCE_TYPE=$itype" >> "$GITHUB_ENV"
+        [[ "$volume" =~ ^[0-9]+$ ]] && echo "SMOKE_VOLUME_GB=$volume" >> "$GITHUB_ENV"
+    fi
+    return 0
 }
 
 cmd_fgac() {
@@ -442,7 +503,15 @@ cmd_scale_args() {
 }
 
 cmd_scale_meta() {
+    # a standing domain reports its own size (attach read it); otherwise the scale's table, as always
+    if [ "$USE_EXISTING" = true ]; then
+        INSTANCE_TYPE="${SMOKE_INSTANCE_TYPE:-$INSTANCE_TYPE}"; VOLUME_GB="${SMOKE_VOLUME_GB:-$VOLUME_GB}"
+    fi
     echo "--scale $REPORT_NAME --instance-type $INSTANCE_TYPE --volume-gb $VOLUME_GB"
+}
+
+cmd_standing_args() {
+    [ "$USE_EXISTING" = true ] && echo "--standing-domain" || true
 }
 
 cmd_cluster_args() {
@@ -480,6 +549,8 @@ case "${1:-}" in
     restart-cmd) cmd_restart_cmd ;;
     refresh) cmd_refresh ;;
     renew) cmd_renew ;;
+    standing-args) cmd_standing_args ;;
+    attach) cmd_attach ;;
     create) cmd_create ;;
     fgac) cmd_fgac ;;
     assume) cmd_assume ;;
