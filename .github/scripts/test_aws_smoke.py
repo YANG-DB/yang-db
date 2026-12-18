@@ -1379,7 +1379,8 @@ case "$1 $2" in
 esac
 """)
         os.chmod(fake, 0o755)
-        self.env = dict(os.environ, PATH=self.tmp + os.pathsep + os.environ["PATH"], AWS_REGION="us-east-2",
+        base = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS" and not k.startswith("SMOKE_")}  # CI sets GITHUB_ACTIONS=true; the scripts behave differently in a workflow
+        self.env = dict(base, PATH=self.tmp + os.pathsep + os.environ["PATH"], AWS_REGION="us-east-2",
                         DEPLOYER_ROLE_ARN="arn:aws:iam::123456789012:role/deployer")
 
     def tearDown(self):
