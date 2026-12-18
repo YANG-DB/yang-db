@@ -48,6 +48,13 @@ Production questions (every figure is measured in the run, no threshold is assum
                through the balancer (queries per second, p50, p95: measured, info); each task's share of the balanced
                load from its GET /fuse/metrics before and after (fuse_query_latency count, fuse_cursors_open). Every
                task runs on the same runner, so this measures balancing, not scale-out
+  multi-node   with --data-nodes N (2 or 3, smoke.sh cluster-args, workflow input data_nodes), --zone-aware, --dedicated-masters: the
+               rows run in the probe phase, as the master user (a scratch index needs create rights the engine role lacks), on the
+               data the checks phase loaded. Rows: cluster health is green and number_of_data_nodes is N; a scratch index with
+               min(N-1, 2) replicas turns green and is deleted; shards of the fuse/smoke indices per node, counted (numbers only,
+               every data node must hold some); the replicas the engine gave its own indices (info); with --zone-aware a primary
+               and its replicas sit in different zones (read from _cat/nodeattrs; an info row saying so when the domain does not
+               expose a zone attribute). Node names, ids and addresses are used for counting only and never stored
   --phase refresh with --renew-cmd: the engine runs on renewable credentials (credential_process, see smoke.sh refresh);
                the first credentials expire during the loop, a renewal is written part-way through, queries must go on
                answering after the first credentials' expiry
@@ -62,7 +69,8 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   {next_page, new_page}, next_pages_through_balancer {asked, answered, refused_409, other}, balancer_spread [requests per
   engine, most first], throughput {one_task, balanced:
   {workers, queries, right, not_right, asked_again, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
-  cursors_open_after}]), checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
+  cursors_open_after}]), cluster (null for one node and no dedicated masters; else {data_nodes, zone_aware, dedicated_masters, status
+  (the health colour, set by the probe phase), shards_per_node [shards on each data node, most first, numbers only]}), checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
   endpoint, domain name, account, role, user, ARN, e-mail, IP or host name: the writer replaces any string that looks like one.
 """
 import argparse, threading, concurrent.futures, datetime, http.client, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -138,7 +146,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "bulk_load": {"seconds": None, "rows_per_second": None}, "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
         "concurrency": None, "concurrency_with_bulk_rows": None,
-        "restart_healthy_seconds": None, "multi_task": None,
+        "restart_healthy_seconds": None, "multi_task": None, "cluster": None,
         "probe": {"write_rejected": None, "search_rejected": None, "projection_index_bytes": None},
         "checks": {"passed": 0, "failed": 0, "info": 0, "failed_names": []}})
 
@@ -169,6 +177,8 @@ def write_results(path):
         mine, c = results, out["checks"]
         out["checks"] = {k: c[k] + mine["checks"][k] for k in ("passed", "failed", "info")}
         out["checks"]["failed_names"] = c["failed_names"] + mine["checks"]["failed_names"]
+        if (mine.get("cluster") or {}).get("status") is not None:   # the probe phase measured the cluster
+            out["cluster"] = mine["cluster"]
         out["probe"] = {k: (mine["probe"][k] if mine["probe"].get(k) is not None else out["probe"].get(k)) for k in mine["probe"]}
     with open(path, "w") as f:
         json.dump(scrubbed(out), f, indent=2, sort_keys=True)
@@ -1047,6 +1057,84 @@ def probe_service(domain):
         add("throw-away probe indices left", "-", f"HTTP {status}", None)
 
 
+MULTI_NODE_SCRATCH = "smoke_scratch_replicas"
+MULTI_NODE_MAX_REPLICAS = 2
+ENGINE_INDICES = ["dragon", "person", "horse", "kingdom", "guild", "memberof", "own", "know"]
+
+
+def engine_shards(rows_):
+    """The _cat/shards rows of the indices the engine and the checks made: not the service's own (dot) indices, not the scratch one."""
+    return [r for r in rows_ if not r.get("index", ".").startswith(".") and r.get("index") != MULTI_NODE_SCRATCH]
+
+
+def shards_per_node(rows_):
+    """Started shards per node, most first. Numbers only: the node names are keys of a throw-away dict."""
+    per = {}
+    for r in rows_:
+        if r.get("state") == "STARTED" and r.get("node"):
+            per[r["node"]] = per.get(r["node"], 0) + 1
+    return sorted(per.values(), reverse=True)
+
+
+def zone_split_problems(rows_, zone_of):
+    """How many shard copies of the same shard share a zone: [] when every copy of every shard is in its own zone."""
+    groups = {}
+    for r in rows_:
+        if r.get("state") == "STARTED" and r.get("node") in zone_of:
+            groups.setdefault((r["index"], r["shard"]), []).append(zone_of[r["node"]])
+    return [g for g in groups.values() if len(set(g)) != len(g)]
+
+
+def check_multi_node(domain, n, zone_aware=False, masters=False):
+    """--data-nodes 2 or 3, in the probe phase as the master user. The topology is recorded in results.json."""
+    cl = results["cluster"] = {"data_nodes": n, "zone_aware": zone_aware, "dedicated_masters": masters,
+                               "status": None, "shards_per_node": None}
+    status, text = domain.call("GET", "/_cluster/health")
+    health = json.loads(text) if status == 200 and text.startswith("{") else {}
+    cl["status"] = health.get("status")
+    add(f"cluster health: green with {n} data nodes", "-",
+        f"{health.get('status')}, {health.get('number_of_data_nodes')} data nodes" if health else f"HTTP {status}",
+        bool(health) and health.get("status") == "green" and health.get("number_of_data_nodes") == n)
+    # a scratch index with replicas on other nodes must turn green: the replicas found a node to live on
+    reps = min(n - 1, MULTI_NODE_MAX_REPLICAS)
+    try:
+        domain.call("DELETE", f"/{MULTI_NODE_SCRATCH}")
+        status, text = domain.call("PUT", f"/{MULTI_NODE_SCRATCH}", {"settings": {"index": {"number_of_shards": 1, "number_of_replicas": reps}}})
+        if status != 200:
+            add(f"scratch index with {reps} replicas turns green", "-", f"HTTP {status}: {text[:140]}", False)
+        else:
+            status, text = domain.call("GET", f"/_cluster/health/{MULTI_NODE_SCRATCH}?wait_for_status=green&timeout=60s")
+            got = json.loads(text) if status == 200 and text.startswith("{") else {}
+            add(f"scratch index with {reps} replicas turns green", "-",
+                f"{got.get('status', f'HTTP {status}')}, timed out: {got.get('timed_out')}", got.get("status") == "green")
+    finally:
+        domain.call("DELETE", f"/{MULTI_NODE_SCRATCH}")
+    status, text = domain.call("GET", "/_cat/shards?format=json&h=index,shard,prirep,state,node")
+    shard_rows = engine_shards(json.loads(text or "[]")) if status == 200 else None
+    if shard_rows is None:
+        add("shards per node", "-", f"HTTP {status}", False)
+    else:
+        spread = shards_per_node(shard_rows)
+        cl["shards_per_node"] = spread
+        add("shards per node of the fuse and smoke indices (most first; every data node must hold some)", "-",
+            f"{spread} on {len(spread)} of {n} nodes", len(spread) == n and all(c > 0 for c in spread))
+    status, text = domain.call("GET", "/" + ",".join(ENGINE_INDICES) + "/_settings/index.number_of_replicas?flat_settings=true&ignore_unavailable=true")
+    if status == 200:
+        counts = sorted({str(v.get("settings", {}).get("index.number_of_replicas")) for v in json.loads(text or "{}").values()})
+        add("replicas the engine gave its own indices (distinct counts)", "-", ", ".join(counts) or "none read", None)
+    else:
+        add("replicas the engine gave its own indices", "-", f"not read, HTTP {status}", None)
+    if zone_aware:
+        status, text = domain.call("GET", "/_cat/nodeattrs?format=json&h=node,attr,value")
+        zone_of = {r["node"]: r["value"] for r in json.loads(text or "[]") if r.get("attr") == "zone"} if status == 200 else {}
+        if not zone_of or shard_rows is None:
+            add("shard copies in different zones", "-", "not checked: the domain's node attributes show no zone", None)
+        else:
+            bad = zone_split_problems(shard_rows, zone_of)
+            add("shard copies in different zones", "-",
+                f"{len(set(zone_of.values()))} zones; {len(bad)} shards with two copies in one zone", not bad)
+
+
 def role_body(fgac_role_path, load_actions):
     """The role smoke.sh creates: fgac-role.json with the tutorial's index patterns plus the load block."""
     with open(fgac_role_path) as f:
@@ -1598,6 +1686,10 @@ def main(argv=None):
     p.add_argument("--tasks", default="", help="checks phase: comma-separated /fuse URLs of each engine task, 2 or more, the first "
                    "the same as --fuse (smoke.sh task-args): adds the multi-task rows")
     p.add_argument("--balancer", help="with --tasks: the /fuse URL of the balancer in front of the tasks")
+    p.add_argument("--data-nodes", type=int, default=1, choices=[1, 2, 3], help="the domain's data nodes (smoke.sh cluster-args): 2 or 3 adds the "
+                   "multi-node rows in the probe phase and the cluster section of results.json")
+    p.add_argument("--zone-aware", action="store_true", help="with --data-nodes 2 or 3: the domain is zone aware (adds the zone row)")
+    p.add_argument("--dedicated-masters", action="store_true", help="the domain has dedicated master nodes (recorded in results.json)")
     p.add_argument("--delete-wait", type=int, default=70, help="seconds to wait before the olderThan=1m delete")
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
@@ -1611,9 +1703,19 @@ def main(argv=None):
         p.error("--tasks and --balancer go together")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
     new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version)
+    if (a.zone_aware and a.data_nodes < 2):
+        p.error("--zone-aware needs --data-nodes 2 or 3")
+    if a.data_nodes > 1 or a.dedicated_masters:   # recorded in both phases; the probe phase fills in the measured part
+        results["cluster"] = {"data_nodes": a.data_nodes, "zone_aware": a.zone_aware, "dedicated_masters": a.dedicated_masters,
+                              "status": None, "shards_per_node": None}
     if a.phase != "checks":
         if a.phase == "probe":
             probe_service(domain)
+            if a.data_nodes > 1:
+                try:
+                    check_multi_node(domain, a.data_nodes, a.zone_aware, a.dedicated_masters)
+                except Exception as e:  # noqa: BLE001
+                    add("check_multi_node", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
         elif a.phase == "minimize":
             if a.local_opensearch:
                 p.error("--phase minimize needs a domain with fine-grained access control (--endpoint)")

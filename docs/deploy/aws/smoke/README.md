@@ -136,6 +136,42 @@ least outstanding requests is not enough.
 every pull request (a second engine on the compose network, the balancer, the checks with `--tasks`, the restart of both),
 then removes the second engine and the balancer.
 
+### A multi-node domain (`data_nodes`, `zone_aware`, `dedicated_masters` inputs, built 2026-12-18, not yet run on AWS)
+
+Every run so far used one data node. Three more workflow inputs change the domain itself (not the engines on the runner):
+
+| Input | Default | Effect on `create-domain --cluster-config` |
+|---|---|---|
+| `data_nodes` | `1` | `InstanceCount=N` (1, 2 or 3). `1` with the other two off is the old call, character for character: `InstanceType=<type>,InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false` |
+| `zone_aware` | off | `ZoneAwarenessEnabled=true,ZoneAwarenessConfig={AvailabilityZoneCount=2}` (3 with 3 nodes) |
+| `dedicated_masters` | off | `DedicatedMasterEnabled=true,DedicatedMasterType=m6g.large.search,DedicatedMasterCount=3` |
+
+**Refused before anything is created.** `smoke.sh preflight` (the workflow's first step, before the build, and again at the start of
+`create`; no AWS call) stops a run with a message for: `zone_aware` with one node (a single node cannot be spread over zones); a node count
+that is not a multiple of the zone count (AWS's rule); more than one data node or dedicated masters with `scale=off` (the
+`t3.small.search` node: this test does not try them, so it asks for `scale` medium or large, `m6g.large.search`); and a value outside
+1 / 2 / 3 or true / false. **Not verified here:** AWS's own limits for `t3.small.search` (whether it allows several nodes or dedicated
+masters) and for the master type in each region; the refusal is this test's choice, not a quoted AWS limit. Teardown is unchanged: the
+domain is deleted in the last step, always.
+
+The added rows run in the **probe step** (as the master user: a scratch index needs create rights the engine role lacks), on the data the checks
+step loaded, when `data_nodes` is 2 or 3:
+
+| Row | What is checked |
+|---|---|
+| cluster health | `green` and `number_of_data_nodes` equals the nodes asked for; anything else is a `FAIL` |
+| scratch index | a one-shard index with `min(N-1, 2)` replicas turns green within 60 s (the replicas found nodes to live on), then is deleted, also when the check fails |
+| shards per node | started shards of the fuse and smoke indices on each node, counted and shown as numbers, most first, never names or addresses; every data node must hold some (`FAIL` otherwise) |
+| replicas of the engine's indices | the distinct `number_of_replicas` of the engine's own indices (`info`) |
+| zones (with `zone_aware`) | no shard has two copies in one zone, from `_cat/nodeattrs` (`zone` attribute); `info` "not checked" when the domain shows none |
+
+`results.json` gets `cluster` (`null` for one node): `data_nodes`, `zone_aware`, `dedicated_masters`, `status` and `shards_per_node` (sorted numbers).
+**Costs more:** two or three `m6g.large.search` nodes, and three more for dedicated masters, cost several times one node per hour; **AWS cost
+not measured**, check the [pricing calculator](https://calculator.aws/). The environment's approval click applies as always. A multi-node
+domain takes longer to create (the 45-minute limit of `create` is unchanged).
+What only a real run can prove: that the service accepts these create calls, that the domain turns green, that replicas and the zone
+spread are what the checks expect, and that the node attribute is called `zone`.
+
 ### The benchmark report: producing and committing a result
 
 Every run writes **`results.json`** (`--results-json`): only measured numbers (scale name, instance type, volume GB, bulk rows,
@@ -159,7 +195,7 @@ A failed or partial run still writes the file: its failed checks are listed and 
 
 ## What it costs
 
-Nothing was measured. With `scale=medium` or `large` the domain is an `m6g.large.search` node with 50 or 100 GB of gp3 instead of the
+Nothing was measured. With `data_nodes` 2 or 3 and `dedicated_masters` the bill is that of every node (see the multi-node section). With `scale=medium` or `large` the domain is an `m6g.large.search` node with 50 or 100 GB of gp3 instead of the
 `t3.small.search` node with 10 GB, so it costs more per hour and may run longer: **AWS cost not measured**. The cost is the domain's hours (one `t3.small.search` node and 10 GB of gp3 storage while it
 exists, from creation until the delete finishes, in practice an hour or two per run) plus GitHub-hosted runner minutes.
 List prices change by region and over time and are **not verified here**: check the
