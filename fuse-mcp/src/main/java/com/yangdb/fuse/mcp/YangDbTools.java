@@ -292,18 +292,18 @@ public class YangDbTools {
     }
 
     //region helpers
-    private int cap(Integer pageSize) {
+    int cap(Integer pageSize) {
         return pageSize == null ? maxPageSize : Math.max(1, Math.min(pageSize, maxPageSize));
     }
 
-    private static void require(String value, String name) {
+    static void require(String value, String name) {
         if (value == null || value.trim().isEmpty()) {
             throw new IllegalArgumentException("'" + name + "' is required");
         }
     }
 
     /** one path segment: no slashes, so an id can't reach another route */
-    private static String segment(String value) {
+    static String segment(String value) {
         if (value.contains("/") || value.contains("?") || value.contains("#") || value.contains("..")) {
             throw new IllegalArgumentException("Not a valid name: " + value);
         }
@@ -343,7 +343,7 @@ public class YangDbTools {
         return render(node.toString());
     }
 
-    private String render(String text) {
+    String render(String text) {
         if (text.length() <= maxChars) {
             return text;
         }

@@ -117,7 +117,12 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   Its saved pages are listed and served. Asking it for a *next* page answers **409** with the reason: the iterator
   lives only in the task that made it until F35.3b, so **keep sticky sessions** (and F35.4 removes them). A task
   replaced by ECS loses its open cursors; their clients get the 409 and re-post the query. Within the lease time after
-  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone;
+  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone. Since 0.18.0 (F35.3b, the
+  plan read back) a query document also carries its chosen plan in a compact form (field `plan`, `"version":2`, and
+  `maxRows`), so a **new** cursor on a query read back after a restart, or on another task, is created there instead
+  of answering 409; that task then holds the new cursor. Queries saved by an earlier version, plans with a join and
+  queries with inner queries still answer 409. Nothing changes in the permissions: the same `index` and `read` on
+  `fuse_system`;
 - since 0.16 (F1a) `fuse_system` also holds the API keys (`kind: api_key`, document id `api_key:<id>`): name, role,
   creator, times, and only the SHA-256 of the key's secret, never the secret. They are kept there even with
   `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor
@@ -378,8 +383,29 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   and calls the engine's REST API only; it never talks to the domain. Point `YANGDB_URL` at the engine's load balancer
   over HTTPS and give it a `read` API key (`YANGDB_API_KEY`; with authentication on it needs that role for
   `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan; from 0.18.0 the delete needs `admin`, so with a
-  `read` key it is refused and the query expires on its own after a minute). Its
+  `read` key it is refused and the query expires on its own after a minute). The smoke test (built 2026-12-17, not yet run on AWS) also starts the
+  `fuse-mcp` process on the runner and drives it over stdio; it reaches the engine over plain HTTP on localhost and holds no AWS credential, as here
+  (the engine, not `fuse-mcp`, signs for the domain). Its
   Cypher guard refuses writes before they are sent, and the key's `read` role refuses them again at the engine.
+  **`search_by_text` (0.18.0)** embeds text with Amazon Bedrock next to the server (`YANGDB_EMBED_PROVIDER=bedrock`,
+  [guide](../info/mcp.md#search-by-text-amazon-bedrock)). It is the only part of `fuse-mcp` that calls AWS. The
+  credentials come from the SDK's default chain of the machine running `fuse-mcp`, not the engine's task role, and
+  need one action on the model, in a placeholder policy like this one (replace the region and keep the model you
+  configure):
+
+  ```json
+  {
+    "Version": "2012-10-17",
+    "Statement": [{
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:<region>::foundation-model/amazon.titan-embed-text-v2:0"
+    }]
+  }
+  ```
+
+  The model must also be enabled in the account's Bedrock console. The stored vectors must come from the same
+  model and dimension (1024 by default); the OpenAlex sample's 384-dimension vectors do not match. Not run on AWS yet.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
   starting points that fit every row of the table, **not measured limits for each instance type**. The table

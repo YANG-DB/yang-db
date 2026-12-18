@@ -38,7 +38,7 @@ import java.util.Map;
  * <p>
  * Settings (environment): {@code YANGDB_URL} (default {@code http://localhost:8888}), {@code YANGDB_API_KEY} or
  * {@code YANGDB_USER} + {@code YANGDB_PASSWORD} when the service has authentication on, {@code YANGDB_MCP_MAX_PAGE_SIZE}
- * (default 100).
+ * (default 100); {@code YANGDB_EMBED_PROVIDER} and its settings for {@code search_by_text} ({@link EmbeddingClients}).
  */
 public final class YangDbMcpServer {
     public static final String VERSION = "0.18.0-SNAPSHOT";
@@ -51,17 +51,27 @@ public final class YangDbMcpServer {
         String authorization = HttpYangDbApi.authorization(System.getenv("YANGDB_API_KEY"),
                 System.getenv("YANGDB_USER"), System.getenv("YANGDB_PASSWORD"));
         int maxPageSize = Integer.parseInt(env("YANGDB_MCP_MAX_PAGE_SIZE", String.valueOf(YangDbTools.DEFAULT_MAX_PAGE_SIZE)));
-        YangDbTools tools = new YangDbTools(new HttpYangDbApi(url, authorization, Duration.ofSeconds(120)),
-                maxPageSize, YangDbTools.DEFAULT_MAX_CHARS);
+        YangDbApi api = new HttpYangDbApi(url, authorization, Duration.ofSeconds(120));
+        YangDbTools tools = new YangDbTools(api, maxPageSize, YangDbTools.DEFAULT_MAX_CHARS);
         McpJsonMapper json = McpJsonDefaults.getMapper();
         McpSyncServer server = McpServer.sync(new StdioServerTransportProvider(json))
                 .serverInfo("yang-db", VERSION)
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
-                .tools(specifications(tools, json))
+                .tools(specifications(tools, textSearch(api, tools), json))
                 .build();
         // stdio: the transport keeps the process alive; stdout is the protocol, so log to stderr only
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         System.err.println("yang-db MCP server " + VERSION + " ready, talking to " + url);
+    }
+
+    /** search_by_text when YANGDB_EMBED_PROVIDER is set (see {@link EmbeddingClients}), else null */
+    private static TextSearchTool textSearch(YangDbApi api, YangDbTools tools) {
+        EmbeddingClient embedder = EmbeddingClients.fromEnvironment(System.getenv());
+        if (embedder == null) {
+            return null;
+        }
+        System.err.println("search_by_text embeds with " + embedder.model());
+        return new TextSearchTool(api, tools, embedder);
     }
 
     private static String env(String name, String fallback) {
@@ -111,6 +121,28 @@ public final class YangDbMcpServer {
                         + "its most frequent values and statistics.",
                 "{\"type\":\"object\",\"properties\":{\"queryId\":{\"type\":\"string\"},\"tag\":{\"type\":\"string\"},\"field\":{\"type\":\"string\"},\"size\":{\"type\":\"integer\"}},\"required\":[\"queryId\"]}",
                 args -> tools.aggregateProjection(string(args, "queryId"), string(args, "tag"), string(args, "field"), integer(args, "size"))));
+        return specs;
+    }
+
+    /** the tools, plus search_by_text when an embedding provider is configured ({@code textSearch} not null) */
+    public static List<SyncToolSpecification> specifications(YangDbTools tools, TextSearchTool textSearch, McpJsonMapper json) {
+        List<SyncToolSpecification> specs = specifications(tools, json);
+        if (textSearch != null) {
+            specs.add(spec(json, "search_by_text",
+                    "Search by meaning: embeds 'text' with " + textSearch.model() + " on the server and runs your read-only "
+                            + "Cypher with that vector as $v. The query needs exactly one knn(<var>.<field>, $v, <k>) on a labelled node, "
+                            + "e.g. MATCH (p:Paper)<-[:authored]-(a:Author) WHERE knn(p.embedding, $v, 5) RETURN p.title, a.name. "
+                            + "The field must be a knn_vector of the model's dimension (see get_ontology); the vector is never returned.",
+                    "{\"type\":\"object\",\"properties\":{"
+                            + "\"ontology\":{\"type\":\"string\"},"
+                            + "\"text\":{\"type\":\"string\",\"description\":\"The question or phrase to search by meaning\"},"
+                            + "\"query\":{\"type\":\"string\",\"description\":\"Cypher with knn(<var>.<field>, $v, <k>)\"},"
+                            + "\"pageSize\":{\"type\":\"integer\"},"
+                            + "\"resultFormat\":{\"type\":\"string\",\"enum\":[\"rows\",\"paths\",\"projection\"]}"
+                            + "},\"required\":[\"ontology\",\"text\",\"query\"]}",
+                    args -> textSearch.searchByText(string(args, "ontology"), string(args, "text"), string(args, "query"),
+                            integer(args, "pageSize"), string(args, "resultFormat"))));
+        }
         return specs;
     }
 

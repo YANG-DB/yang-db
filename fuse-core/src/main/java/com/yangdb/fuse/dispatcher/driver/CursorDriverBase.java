@@ -63,8 +63,8 @@ public abstract class CursorDriverBase implements CursorDriver {
                 return Optional.of(new CursorResourceInfo().error(
                         new FuseError.NotFound(Query.class.getSimpleName(), "query " + queryId + " not found: it never existed, was deleted or has expired; post the query again")));
         }
-        if (queryResource.get().isRestored()) {
-            //Q46: its plan was not read back, so a cursor would be built on an empty plan (409 until F35.3b)
+        if (queryResource.get().isRestored() && !queryResource.get().hasExecutionPlan()) {
+            //Q46: read back without its plan (saved before F35.3b, or a plan that isn't saved), a cursor would be built on an empty plan
             return Optional.of(new CursorResourceInfo().error(
                     new FuseError.Conflict(Query.class.getSimpleName(), "the plan of query " + queryId
                             + " is not available after a restart or on another engine task; post the query again to run it")));
@@ -82,6 +82,10 @@ public abstract class CursorDriverBase implements CursorDriver {
                 return Optional.of(new CursorResourceInfo().error(e.getError()));
             }
             throw e;
+        }
+        //F35.3b: a query read back with its plan is kept in this engine task, so the new cursor's iterator is found again
+        if (queryResource.get().isRestored()) {
+            this.resourceStore.keepQueryResource(queryResource.get());
         }
         this.resourceStore.addCursorResource(queryId, resource);
 

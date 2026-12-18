@@ -147,6 +147,57 @@ public class CursorDriverBaseTest {
         assertTrue(driver.create("q", request()).get().getError() == null);
     }
 
+    /** a plan of one op, as a query read back with its saved plan has (F35.3b) */
+    private static com.yangdb.fuse.model.execution.plan.PlanWithCost<com.yangdb.fuse.model.execution.plan.composite.Plan,
+            com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost> plan() {
+        com.yangdb.fuse.model.query.entity.ETyped person = new com.yangdb.fuse.model.query.entity.ETyped(1, "A", "Person", 0, 0);
+        return new com.yangdb.fuse.model.execution.plan.PlanWithCost<>(new com.yangdb.fuse.model.execution.plan.composite.Plan(
+                new com.yangdb.fuse.model.execution.plan.entity.EntityOp(new com.yangdb.fuse.model.asgQuery.AsgEBase<>(person))),
+                new com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost());
+    }
+
+    /** a store that records the queries it is asked to keep */
+    static final class KeepingStore extends InMemoryResourceStore {
+        final java.util.List<String> kept = new java.util.ArrayList<>();
+
+        @Override
+        public boolean keepQueryResource(QueryResource queryResource) {
+            kept.add(queryResource.getQueryMetadata().getId());
+            return true;
+        }
+    }
+
+    @Test
+    public void testCursorOnAQueryReadBackWithItsPlanIsCreatedAndTheQueryKept() {
+        KeepingStore keeping = new KeepingStore();
+        keeping.addQueryResource(new QueryResource(null, null, null, new QueryMetadata(
+                CreateQueryRequestMetadata.StorageType._volatile, "r", "r", false, System.currentTimeMillis(), 60000), plan()).markRestored());
+        CursorResourceInfo created = driver(keeping).create("r", request()).get();
+        assertEquals(null, created.getError());
+        assertEquals("1", created.getResourceId());
+        assertTrue(keeping.getCursorResource("r", "1").isPresent());
+        assertEquals(java.util.Collections.singletonList("r"), keeping.kept);
+    }
+
+    @Test
+    public void testCursorOnAQueryReadBackWithAnEmptyPlanIsAConflict() {
+        KeepingStore keeping = new KeepingStore();
+        keeping.addQueryResource(new QueryResource(null, null, null, new QueryMetadata(
+                CreateQueryRequestMetadata.StorageType._volatile, "r", "r", false, System.currentTimeMillis(), 60000),
+                com.yangdb.fuse.model.execution.plan.PlanWithCost.EMPTY_PLAN).markRestored());
+        CursorResourceInfo created = driver(keeping).create("r", request()).get();
+        assertTrue(created.getError() instanceof com.yangdb.fuse.model.resourceInfo.FuseError.Conflict);
+        assertTrue(keeping.kept.isEmpty());
+    }
+
+    @Test
+    public void testCursorOnAQueryNotReadBackIsNotKeptAgain() {
+        KeepingStore keeping = new KeepingStore();
+        query(keeping, "q");
+        driver(keeping).create("q", request());
+        assertTrue(keeping.kept.isEmpty());
+    }
+
     @Test
     public void testCursorOfAnUnknownQueryIsNotFound() {
         assertFalse(driver.getInfo("nope").isPresent());
