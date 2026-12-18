@@ -21,8 +21,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Creating a cursor answers 404 for an unknown query (Q47), 409 for a query read back without its plan (Q46), 201
- * otherwise, and 500 for any other failure.
+ * Creating a cursor answers 404 for an unknown query (Q47), 409 for a query read back without its saved plan (Q46:
+ * since F35.3b only a query saved before 0.18.0, or with a plan that isn't saved), 201 otherwise (a query read back
+ * with its plan included), and 500 for any other failure.
  */
 public class StandardCursorControllerStatusTest {
     private static final CreateCursorRequest REQUEST = new CreatePathsCursorRequest(new CreatePageRequest(5));
@@ -40,7 +41,7 @@ public class StandardCursorControllerStatusTest {
     }
 
     @Test
-    public void testQueryWithoutItsPlanIsAConflict() {
+    public void testQueryReadBackWithoutItsSavedPlanIsAConflict() {
         Assert.assertEquals(Status.CONFLICT,
                 create(Optional.of(new CursorResourceInfo().error(new FuseError.Conflict("Query", "plan not available")))).status());
     }
@@ -64,6 +65,13 @@ public class StandardCursorControllerStatusTest {
         Assert.assertEquals(Status.INTERNAL_SERVER_ERROR,
                 create(Optional.of(new CursorResourceInfo().error(new FuseError("Query", "boom")))).status());
         Assert.assertEquals(Status.INTERNAL_SERVER_ERROR, create(Optional.empty()).status());
+    }
+
+    @Test
+    public void testCursorOnAQueryReadBackWithItsPlanIsCreated() {
+        //F35.3b: the driver answers a cursor, not a conflict, for a query read back with its saved plan
+        Assert.assertEquals(Status.CREATED,
+                create(Optional.of(new CursorResourceInfo("/fuse/query/q/cursor/2", "2", REQUEST, "/fuse/query/q/cursor/2/page"))).status());
     }
 
     @Test

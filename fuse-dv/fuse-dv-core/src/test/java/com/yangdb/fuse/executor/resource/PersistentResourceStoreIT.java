@@ -14,7 +14,9 @@ import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.dispatcher.resource.store.SystemResourceKind;
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
+import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
@@ -411,7 +413,7 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Engine a = new Engine(store);
         a.query("n1", StorageType._volatile, 100000L);
         refresh();
-        //characterization (Q46): the restarted engine has the query but not its plan
+        //Q46: a query saved without a plan (here: an empty one) is read back without one
         Engine b = restartedEngine();
         QueryResource restored = b.store.getQueryResource("n1").get();
         Assert.assertTrue(restored.isRestored());
@@ -425,6 +427,53 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         b.query("n2", StorageType._volatile, 100000L);
         Assert.assertFalse(b.store.getQueryResource("n2").get().isRestored());
         Assert.assertNull(b.cursors.create("n2", new CreatePathsCursorRequest(new CreatePageRequest(5))).get().getError());
+    }
+
+    @Test
+    public void testNewCursorOnAQueryReadBackWithItsPlanIsCreatedAfterARestart() {
+        //F35.3b: the query is saved with its plan; the restarted engine reads both back and builds a cursor on them
+        AsgQuery asg = PersistentResourceStorePlanTest.asg();
+        QueryResource saved = PersistentResourceStorePlanTest.query("p1", asg, PersistentResourceStorePlanTest.plan(asg)).withMaxRows(1);
+        Assert.assertTrue(store.addQueryResource(saved));
+        refresh();
+        Assert.assertTrue(client.prepareGet(PersistentResourceStore.SYSTEM, "p1").get().getSource()
+                .get(PersistentResourceStore.PLAN).toString().startsWith("{\"version\":2,"));
+
+        Engine b = restartedEngine();
+        QueryResource restored = b.store.getQueryResource("p1").get();
+        Assert.assertTrue(restored.isRestored());
+        Assert.assertTrue(restored.hasExecutionPlan());
+        Assert.assertEquals(saved.getExecutionPlan().getPlan().toString(), restored.getExecutionPlan().getPlan().toString());
+        Assert.assertSame(com.yangdb.fuse.model.asgQuery.AsgQueryUtil.element$(restored.getAsgQuery(), 1),
+                ((EntityOp) restored.getExecutionPlan().getPlan().getOps().get(0)).getAsgEbase());
+        Assert.assertEquals(1, restored.getMaxRows());
+
+        //a new cursor is created, not refused, and its iterator stays with this engine
+        CursorResourceInfo created = b.cursors.create("p1", new CreatePathsCursorRequest(new CreatePageRequest(5))).get();
+        Assert.assertNull(created.getError());
+        Assert.assertEquals("1", created.getResourceId());
+        Assert.assertFalse(b.store.getQueryResource("p1").get().getCursorResource("1").get().isRestored());
+        Assert.assertTrue(b.pages.create("p1", "1", 5).isPresent());
+        refresh();
+        Assert.assertTrue(client.prepareGet(PersistentResourceStore.SYSTEM, "p1/1").get().isExists());
+        //the query document was not written again: still one query, with the same plan
+        Assert.assertEquals(1, restartedEngine().store.getQueryResources().size());
+    }
+
+    @Test
+    public void testQuerySavedWithAPlanBeforeF35_3bStillAnswers409AfterARestart() throws Exception {
+        AsgQuery asg = PersistentResourceStorePlanTest.asg();
+        QueryResource saved = PersistentResourceStorePlanTest.query("old1", asg, PersistentResourceStorePlanTest.plan(asg));
+        Assert.assertTrue(store.addQueryResource(saved));
+        //the plan as F35.1 wrote it: Jackson's form of the whole plan, no version
+        client.prepareUpdate(PersistentResourceStore.SYSTEM, "old1").setDoc(Collections.singletonMap(PersistentResourceStore.PLAN,
+                new ObjectMapper().writeValueAsString(saved.getExecutionPlan()))).get();
+        refresh();
+        Engine b = restartedEngine();
+        Assert.assertFalse(b.store.getQueryResource("old1").get().hasExecutionPlan());
+        CursorResourceInfo refused = b.cursors.create("old1", new CreatePathsCursorRequest(new CreatePageRequest(5))).get();
+        Assert.assertTrue(refused.getError() instanceof FuseError.Conflict);
+        Assert.assertFalse(client.prepareGet(PersistentResourceStore.SYSTEM, "old1/1").get().isExists());
     }
 
     @Test

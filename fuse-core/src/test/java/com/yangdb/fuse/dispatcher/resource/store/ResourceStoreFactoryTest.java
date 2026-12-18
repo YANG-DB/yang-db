@@ -46,6 +46,19 @@ public class ResourceStoreFactoryTest {
     }
 
     @Test
+    public void testQueryReadBackAndKeptIsServedFromMemoryWithItsCursor() {
+        //F35.3b: a restarted engine reads the query back, builds a cursor on it and keeps both in memory
+        persistent.addQueryResource(queryResource("q1", StorageType._volatile));
+        QueryResource readBack = factory.getQueryResource("q1").get();
+        Assert.assertTrue(factory.keepQueryResource(readBack));
+        Assert.assertFalse("kept once", factory.keepQueryResource(readBack));
+        Assert.assertTrue(factory.addCursorResource("q1", new CursorResource("c1", null, null, null)));
+        Assert.assertSame(readBack, factory.getQueryResource("q1").get());
+        Assert.assertTrue(factory.getQueryResource("q1").get().getCursorResource("c1").isPresent());
+        Assert.assertEquals(1, factory.getQueryResources().size());
+    }
+
+    @Test
     public void testCursorIsSavedWithItsQuery() {
         factory.addQueryResource(queryResource("q1", StorageType._volatile));
         Assert.assertTrue(factory.addCursorResource("q1", new CursorResource("c1", null, null, null)));

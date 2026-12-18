@@ -85,6 +85,11 @@ public class LoggingResourceStore implements ResourceStore {
     }
 
     @Override
+    public boolean keepQueryResource(QueryResource queryResource) {
+        return this.innerResourceStore.keepQueryResource(queryResource);
+    }
+
+    @Override
     public boolean addQueryResource(QueryResource queryResource) {
         boolean b = this.innerResourceStore.addQueryResource(queryResource);
         this.logger.info("QueryResource was added: {}", this.queryResourceDescriptor.describe(queryResource));

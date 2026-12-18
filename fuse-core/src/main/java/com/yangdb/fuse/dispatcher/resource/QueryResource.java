@@ -126,8 +126,9 @@ public class QueryResource {
     }
 
     /**
-     * Q46: a query read back from the system index has no plan (the saved plan JSON is not turned back into a plan
-     * until F35.3b), so a new cursor can't be built on it
+     * a query read back from the system index (after a restart, or on another engine task). Since F35.3b it has its
+     * saved plan when it was saved with one; without (Q46: saved before F35.3b, or a plan that isn't saved) a new
+     * cursor can't be built on it, see {@link #hasExecutionPlan()}
      */
     public QueryResource markRestored() {
         this.restored = true;
@@ -136,6 +137,12 @@ public class QueryResource {
 
     public boolean isRestored() {
         return restored;
+    }
+
+    /** the query has a plan to build a cursor on (F35.3b: a query read back without its saved plan has none) */
+    public boolean hasExecutionPlan() {
+        return executionPlan != null && executionPlan != PlanWithCost.EMPTY_PLAN
+                && executionPlan.getPlan() != null && !executionPlan.getPlan().getOps().isEmpty();
     }
 
     public String getCurrentCursorId() {

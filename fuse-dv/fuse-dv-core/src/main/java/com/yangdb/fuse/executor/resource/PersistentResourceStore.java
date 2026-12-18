@@ -32,7 +32,10 @@ import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.resource.store.SystemResourceKind;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.execution.plan.PlanCodec;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
+import com.yangdb.fuse.model.execution.plan.composite.Plan;
+import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
@@ -79,8 +82,13 @@ public class PersistentResourceStore implements ResourceStore {
     public static final String REQUEST = "request";
     public static final String TYPE = "type";
     public static final String STORAGE_TYPE = "storageType";
-    /** the chosen plan, as JSON (F35.1); kept for the replay of F35.3, not rebuilt into a plan yet */
+    /**
+     * the chosen plan (F35.1), since F35.3b in the compact form of {@link PlanCodec}, so a query read back gets its plan
+     * and a new cursor on it works; a plan saved before (no version) is not read, and that query answers 409 as before
+     */
     public static final String PLAN = "plan";
+    /** the rows all pages of a cursor return together, -1 for no cap (F2.1 shortestPath: 1); read back with the plan */
+    public static final String MAX_ROWS = "maxRows";
     public static final String QUERY_ID = "queryId";
     public static final String CURSOR_ID = "cursorId";
     public static final String STATE = "state";
@@ -123,6 +131,7 @@ public class PersistentResourceStore implements ResourceStore {
     public static final String RESOURCE = "resource";
     private Client client;
     private ObjectMapper mapper;
+    private PlanCodec planCodec;
 
     @Inject
     public PersistentResourceStore(Provider<Client> client, ObjectMapper mapper, Set<CompositeCursorFactory.Binding> cursorBindings) {
@@ -131,6 +140,7 @@ public class PersistentResourceStore implements ResourceStore {
         SimpleModule module = new SimpleModule();
         module.addDeserializer(CreateCursorRequest.class, new CreateCursorRequestDeserializer(cursorBindings));
         mapper.registerModules(module);
+        this.planCodec = new PlanCodec(mapper);
     }
 
     @Inject(optional = true)
@@ -233,18 +243,26 @@ public class PersistentResourceStore implements ResourceStore {
         }
     }
 
-    private QueryResource buildQueryResource(String id, Map hit) throws IOException {
+    QueryResource buildQueryResource(String id, Map hit) throws IOException {
         final String name = hit.get(NAME).toString();
         final String ttl = hit.get(TTL).toString();
         final String creationTime = hit.get(CREATION_TIME).toString();
         final Query query = mapper.readValue(hit.getOrDefault(QUERY, "{}").toString(), Query.class);
-        final AsgQuery asgQuery = mapper.readValue(hit.getOrDefault(ASG, "{}").toString(), AsgQuery.class);
+        final AsgQuery asgQuery = PlanCodec.relink(mapper.readValue(hit.getOrDefault(ASG, "{}").toString(), AsgQuery.class));
         final CreateQueryRequest request = mapper.readValue(hit.getOrDefault(REQUEST,"{}").toString(),CreateQueryRequest.class);
         //documents written before F35.1 carry no storage type: only _stored queries were saved then
         final CreateQueryRequest.StorageType storageType = hit.get(STORAGE_TYPE) != null ?
                 CreateQueryRequest.StorageType.valueOf(hit.get(STORAGE_TYPE).toString()) : _stored;
         final QueryMetadata queryMetadata = new QueryMetadata(storageType, id, name, request.isSearchPlan(), Long.valueOf(creationTime), Long.valueOf(ttl));
-        return new QueryResource(request, query, asgQuery, queryMetadata, PlanWithCost.EMPTY_PLAN).markRestored();
+        //F35.3b: the saved plan, on the nodes of the ASG read back; without one (saved before F35.3b, or a plan the codec
+        // can't write) the query keeps answering 409 for a new cursor (Q46)
+        final Optional<PlanWithCost<Plan, PlanDetailedCost>> plan = hit.get(PLAN) == null ? Optional.empty()
+                : planCodec.decode(hit.get(PLAN).toString(), asgQuery);
+        final QueryResource resource = new QueryResource(request, query, asgQuery, queryMetadata,
+                plan.orElse(PlanWithCost.EMPTY_PLAN)).markRestored();
+        if (plan.isPresent() && hit.get(MAX_ROWS) != null)
+            resource.withMaxRows(Integer.parseInt(hit.get(MAX_ROWS).toString()));
+        return resource;
     }
 
     /**
@@ -332,6 +350,7 @@ public class PersistentResourceStore implements ResourceStore {
                             .field(ASG, mapper.writeValueAsString(queryResource.getAsgQuery()))
                             .field(STORAGE_TYPE, String.valueOf(queryResource.getQueryMetadata().getStorageType()))
                             .field(PLAN, planJson(queryResource))
+                            .field(MAX_ROWS, queryResource.getMaxRows())
                             .field(SystemResourceKind.EXPIRES_AT, pageExpiresAt(queryResource.getQueryMetadata(),
                                     queryResource.getQueryMetadata().getCreationTime()))
                             .endObject()
@@ -347,21 +366,28 @@ public class PersistentResourceStore implements ResourceStore {
     }
 
     /**
-     * the chosen plan as JSON, or null when it has none or can't be serialised (the query is still saved)
+     * the chosen plan in the form of {@link PlanCodec} (F35.3b), or null when it has none or one the codec can't write,
+     * or the query has inner queries (they are not read back with it). The query is still saved; read back, it answers
+     * 409 for a new cursor.
      */
-    private String planJson(QueryResource queryResource) {
+    String planJson(QueryResource queryResource) {
         try {
             if (queryResource.getExecutionPlan() == null || queryResource.getExecutionPlan() == PlanWithCost.EMPTY_PLAN)
                 return null;
-            return mapper.writeValueAsString(queryResource.getExecutionPlan());
+            if (queryResource.getInnerQueryResources().iterator().hasNext()) {
+                LOGGER.info("query {} plan not saved: it has inner queries", queryResource.getQueryMetadata().getId());
+                return null;
+            }
+            return planCodec.encodeOrThrow(queryResource.getExecutionPlan(), queryResource.getAsgQuery());
         } catch (Exception e) {
-            LOGGER.warn("query {} plan not saved: {}", queryResource.getQueryMetadata().getId(), e.toString());
+            LOGGER.info("query {} plan not saved, a new cursor on it after a restart answers 409: {}",
+                    queryResource.getQueryMetadata().getId(), e.getMessage());
             return null;
         }
     }
 
     /**
-     * the saved plan JSON of a query (F35.1), if the query was saved with one
+     * the saved plan JSON of a query (F35.1; the form of {@link PlanCodec} since F35.3b), if the query was saved with one
      */
     public Optional<String> getSavedPlan(String queryId) {
         final GetResponse response = client.prepareGet(SYSTEM, queryId).get();
