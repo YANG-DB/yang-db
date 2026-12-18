@@ -31,6 +31,12 @@ public class YangDbApiException extends IOException {
         this.status = status;
     }
 
+    /** the service's message unchanged, then a hint on what to write instead */
+    public YangDbApiException(int status, String body, String hint) {
+        super("YANG-DB answered HTTP " + status + ": " + body + (hint == null || hint.isEmpty() ? "" : "\nHint: " + hint));
+        this.status = status;
+    }
+
     public int getStatus() {
         return status;
     }

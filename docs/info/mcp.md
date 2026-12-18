@@ -22,6 +22,27 @@ guessing a schema.
 | `aggregate_projection` | Per-tag counts, and with `field` its most frequent values, over saved rows. |
 | `search_by_text` | Only when an [embedding provider](#search-by-text-amazon-bedrock) is configured. Embeds `text` on the server and runs a read-only Cypher query whose `knn(<var>.<field>, $v, <k>)` gets that vector as `$v`. Arguments: `ontology`, `text`, `query`, `pageSize`, `resultFormat`. The vector is never returned to the agent. |
 
+## Resources and refusal hints: help the agent write Cypher
+
+The server does not turn an English question into Cypher (no model runs in it); the agent writes the query, and the
+server gives it what it needs to write a good one.
+
+| Resource | What it holds |
+|---|---|
+| `yangdb://guide/cypher` | A cheat sheet: the Cypher the engine accepts and the forms it refuses (a second `MATCH`, `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`, `DISTINCT`, aliases, aggregates in `RETURN`, `ORDER BY` / `SKIP` / `LIMIT` outside the score form, variable-length paths outside `shortestPath()`, type unions, path variables, cyclic patterns), with worked examples: one hop, two hops, a filter, text search, a count through `projection` and `aggregate_projection`, and a subgraph through `paths`. |
+| `yangdb://ontologies` | The same data as `list_ontologies`. |
+| `yangdb://ontology/{ontology}` | A resource template: the same data as `get_ontology` for one ontology. |
+
+The resources call the same code as the tools, so the two views cannot drift. The cheat sheet states only what the
+engine's refusal tests show; when the engine accepts more (variable-length paths, `WITH`, aggregates are on the
+roadmap), it is updated with them.
+
+**Refusals that teach.** When the guard or the service refuses a query in `run_cypher` or `explain_cypher`, the tool
+error keeps the original text and adds a line `Hint: ...` with what is unsupported and the nearest form that works
+(for example, for a `WITH` clause: use one `MATCH ... RETURN`; for `count(d)`: use `resultFormat: projection` and
+`aggregate_projection`). An error without known advice is passed on unchanged. A `knn` example is not in the
+cheat sheet: use `search_by_text`, or see [query vectors](query-vectors.md).
+
 **Query vectors.** `run_cypher` has no `parameters` argument. To search by meaning, use `search_by_text` (below); the
 engine itself never embeds text. See [query vectors](query-vectors.md) for what any client does.
 

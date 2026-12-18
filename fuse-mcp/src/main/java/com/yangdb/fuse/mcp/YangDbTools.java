@@ -156,7 +156,22 @@ public class YangDbTools {
         if (FORMATS.get(format) != null) {
             params.put("cursorType", FORMATS.get(format));
         }
-        return render(api.get("/fuse/query/cypher/run", params));
+        try {
+            return render(api.get("/fuse/query/cypher/run", params));
+        } catch (YangDbApiException e) {
+            throw taught(e);
+        }
+    }
+
+    /** the service's refusal as it is, plus what to write instead (see {@link AgentGuidance}) */
+    private static YangDbApiException taught(YangDbApiException e) {
+        String message = e.getMessage();
+        String hint = AgentGuidance.hint(message);
+        if (hint.isEmpty()) {
+            return e;
+        }
+        String prefix = "YANG-DB answered HTTP " + e.getStatus() + ": ";
+        return new YangDbApiException(e.getStatus(), message.startsWith(prefix) ? message.substring(prefix.length()) : message, hint);
     }
 
     /** the GET run route's cursor when it is given none: the engine's default, forward-only paths */
@@ -243,7 +258,11 @@ public class YangDbTools {
         body.put("ontology", ontology);
         body.put("query", query);
         body.put("ttl", 60000);
-        api.post("/fuse/query/cypher", body.toString());
+        try {
+            api.post("/fuse/query/cypher", body.toString());
+        } catch (YangDbApiException e) {
+            throw taught(e);
+        }
         try {
             return render(api.get("/fuse/query/" + id + "/plan/print", new LinkedHashMap<>()));
         } finally {
