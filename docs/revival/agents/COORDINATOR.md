@@ -133,6 +133,15 @@ The coordinator's full build uses the defaults (9200/9300) **with Docker stopped
   service works, because the service runs a different path (§8). Only the e2e suite settles a fix.
 
 ## 6. Merge procedure (external drive quirks)
+**Merge policy (owner, 2026-12-17):** merge small/minor PRs (docs-only, tests-only, CI/script fixes, small bug fixes,
+roadmap/site/dashboard edits, version constants) on green CI without asking. Ask the user first for large/complex
+ones (engine/query-answer changes, new features, new dependencies, plan/index/mapping/schema changes, AWS
+blueprint/auth changes, releases/tags). Never merge on red or empty checks, never `--admin`, never push to `main`.
+
+**Docs batching:** feature PRs must not edit `docs/index.html`, `docs/revival/ROADMAP.md` or
+`docs/dashboard/data.json`; say so in every agent brief. After a batch of merges, open one `docs/batch-<date>` PR that
+updates the ROADMAP, the site's "Where the project is heading" and the snapshot, one short dated line per merged PR.
+
 ```bash
 cd "/Volumes/X9 Pro/projects/yang-db"
 git log --oneline main..worktree-agent-<id>          # what's new
@@ -243,7 +252,9 @@ python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
   the `/api/data` payload with `snapshot: true` and `snapshot_at`, each agent marked `as_of`, and no absolute paths,
   user names or e-mail addresses. The page tries `/api/data` first and falls back to `./data.json` with a banner
   ("Snapshot as of ... start the local server for live data"); agents then show as "last known" and polling stops.
-  **Every PR commits a fresh snapshot.** Install the hook once per clone: `git config core.hooksPath .github/scripts/hooks`
-  (`pre-commit` regenerates and stages the snapshot when changes are staged and it is over 1 h old; it skips with a
-  note if transcripts are missing, and never fails a commit). CI runs `check_snapshot.py` as a soft check (warning
-  only): missing file, older than 7 days, or the latest merged PR not listed.
+  **Only docs-batch PRs commit a snapshot** (feature PRs leave `data.json` alone, see §6 "Docs batching"; CI cannot
+  regenerate it because it reads local transcripts, and CI must not push to `main`). Install the hook once per clone:
+  `git config core.hooksPath .github/scripts/hooks` (`pre-commit` regenerates and stages the snapshot only on a
+  branch named `docs/batch*` or with `DASHBOARD_SNAPSHOT=1`, when changes are staged and it is over 1 h old; it skips
+  with a note if transcripts are missing, and never fails a commit). CI runs `check_snapshot.py` as a soft check
+  (warning only, never fails a PR): missing file, older than 7 days, or the latest merged PR not listed.
