@@ -23,7 +23,7 @@ What exists today, and what this plan builds on:
 
 **Bytes per row is not measured yet.** The committed results record load speed and the size of a *projection* index
 (`probe.projection_index_bytes`), not the size of the Horse index the bulk load writes. A large run is in progress;
-take the number from it, do not guess.
+take the number from it, do not guess. New runs record it as `storage.bytes_per_row_primary` in results.json (the smoke's Horse rows, after refresh, before any force-merge).
 
 Target used in this plan: **1 TiB on disk in total, primaries plus one replica**, so about **512 GiB of primary
 data**. (If "1 TB" is meant as 1 TB of primary data, double every storage figure below; see open question 1.)

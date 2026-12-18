@@ -860,6 +860,76 @@ class BulkAndMinimalRole(unittest.TestCase):
         sc.probe_service(ProductionChecks.FakeDomain(handler))
         self.assertTrue(any("projection_dragons" in r[0] and "123456 bytes, 900 documents" in str(r[2]) for r in sc.rows))
 
+    def storage_handler(self, stats, settings='{"horse": {"settings": {"index": {"number_of_shards": "5", "number_of_replicas": "1"}}}}'):
+        def handler(m, p, b):
+            if "_stats/store,docs" in p:
+                return stats if isinstance(stats, tuple) else (200, stats)
+            if m == "GET" and p.endswith("/_settings"):
+                return 200, settings
+            return 200, "{}"
+        return handler
+
+    def test_storage_records_primary_total_docs_and_bytes_per_row_of_the_bulk_index(self):
+        sc = self.sc()
+        d = ProductionChecks.FakeDomain(self.storage_handler(
+            '{"_all": {"primaries": {"store": {"size_in_bytes": 1000}, "docs": {"count": 8}}, "total": {"store": {"size_in_bytes": 2000}}}}'))
+        sc.measure_storage(d)
+        self.assertEqual({"index": "horse", "primary_store_bytes": 1000, "total_store_bytes": 2000, "docs": 8, "bytes_per_row_primary": 125.0,
+                          "replicas": 1, "shards": 5}, sc.results["storage"])
+        self.assertEqual(("POST", "/horse/_refresh"), d.calls[0])
+        self.assertEqual(["info"], [r[3] for r in sc.rows])
+        self.assertIn("125.0 bytes per row", sc.rows[0][2])
+
+    def test_storage_with_no_docs_has_a_null_bytes_per_row(self):
+        sc = self.sc()
+        sc.measure_storage(ProductionChecks.FakeDomain(self.storage_handler(
+            '{"_all": {"primaries": {"store": {"size_in_bytes": 208}, "docs": {"count": 0}}, "total": {"store": {"size_in_bytes": 416}}}}')))
+        self.assertEqual(0, sc.results["storage"]["docs"])
+        self.assertIsNone(sc.results["storage"]["bytes_per_row_primary"])
+        self.assertEqual(["info"], [r[3] for r in sc.rows])
+
+    def test_a_failing_storage_read_is_an_info_row_not_measured_and_never_a_fail(self):
+        for stats in ((404, "{}"), (200, "not json"), (200, '{"_all": {}}'), (403, "{}")):
+            sc = self.sc()
+            sc.measure_storage(ProductionChecks.FakeDomain(self.storage_handler(stats)))
+            self.assertIsNone(sc.results["storage"], stats)
+            self.assertEqual(["info"], [r[3] for r in sc.rows], stats)
+            self.assertIn("not measured", sc.rows[0][2])
+
+    def test_storage_raising_call_is_not_measured_and_the_result_file_keeps_it_and_holds_no_identifier(self):
+        sc = self.sc()
+        def boom(m, p, b):
+            raise OSError("search-abc.us-east-2.es.amazonaws.com 123456789012")
+        sc.measure_storage(ProductionChecks.FakeDomain(boom))
+        self.assertEqual(["info"], [r[3] for r in sc.rows])
+        self.assertNotIn("amazonaws", sc.rows[0][2])
+        sc.new_results()
+        sc.measure_storage(ProductionChecks.FakeDomain(self.storage_handler(
+            '{"_all": {"primaries": {"store": {"size_in_bytes": 10}, "docs": {"count": 2}}, "total": {"store": {"size_in_bytes": 20}}}, "indices": {"horse": {"uuid": "abc"}}}')))
+        path = os.path.join(tempfile.mkdtemp(), "r.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        text = open(path).read()
+        self.assertEqual(["bytes_per_row_primary", "docs", "index", "primary_store_bytes", "replicas", "shards", "total_store_bytes"],
+                         sorted(json.load(open(path))["storage"]))
+        for pattern in sc.RESULTS_FORBIDDEN:
+            self.assertIsNone(re.search(pattern, text), pattern)
+        self.assertNotIn("uuid", text)
+
+    def test_the_probe_phase_storage_is_merged_into_the_checks_file(self):
+        sc = self.sc()
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        sc.new_results(None, None, None, None, "2.19")
+        sc.results["storage"] = {"index": "horse", "primary_store_bytes": 5, "total_store_bytes": 10, "docs": 1,
+                                 "bytes_per_row_primary": 5.0, "replicas": 1, "shards": 5}
+        sc.write_results(path)
+        self.assertEqual(5, json.load(open(path))["storage"]["primary_store_bytes"])
+        sc.new_results(None, None, None, None, "2.19")   # a probe whose storage read failed keeps what is there
+        sc.write_results(path)
+        self.assertEqual(5, json.load(open(path))["storage"]["primary_store_bytes"])
+
     def test_the_role_body_is_what_smoke_sh_builds(self):
         sc = self.sc()
         role = sc.role_body(os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json"), __import__("json").loads(sc.DEFAULT_LOAD_ACTIONS))
@@ -2670,6 +2740,7 @@ class ResultsJson(unittest.TestCase):
         self.assertEqual({"seconds": None, "rows_per_second": None, "requests": None, "request_rows": None, "requests_answered": None,
                           "rows_stored": None, "failed_rows": None, "error": None}, r["bulk_load"])
         self.assertEqual({"write_rejected": None, "search_rejected": None, "projection_index_bytes": None}, r["probe"])
+        self.assertIsNone(r["storage"])
         self.assertEqual({}, r["latency_ms"])
         sc.new_results()
         self.assertIsNone(sc.results["scale"])
@@ -2991,6 +3062,7 @@ esac
         ran = []
         orig = (sc.probe_service, sc.check_multi_node, sc.write_summary)
         sc.probe_service = lambda d: None
+        sc.measure_storage = lambda d: None
         sc.check_multi_node = lambda d, n, z=False, m=False: ran.append((n, z, m))
         sc.write_summary = lambda *a, **k: None
         try:

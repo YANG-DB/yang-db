@@ -68,7 +68,11 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms}], latency_ms {probe: {p50, p95, max, runs}},
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
   cursors_created, asked_again}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
-  projection_index_bytes}, multi_task (with --tasks: engine_tasks, balancer, saved_page_other_task, next_page_other_task
+  projection_index_bytes}, storage (the Horse index the bulk load wrote, read in the probe phase as the master user: {index,
+  primary_store_bytes, total_store_bytes (with replicas), docs, bytes_per_row_primary (primary bytes / docs, null when docs is 0),
+  replicas, shards}; null when not measured. Measured after a refresh and before any force-merge (the smoke never force-merges
+  that index), so it includes unmerged segments and the deleted-doc overhead; it holds for the smoke's generated Horse rows and
+  is not a general figure for other data), multi_task (with --tasks: engine_tasks, balancer, saved_page_other_task, next_page_other_task
   {next_page, new_page}, next_pages_through_balancer {asked, answered, refused_409, other}, balancer_spread [requests per
   engine, most first], throughput {one_task, balanced:
   {workers, queries, right, not_right, asked_again, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
@@ -155,7 +159,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
         "concurrency": None, "concurrency_with_bulk_rows": None,
-        "restart_healthy_seconds": None, "multi_task": None, "cluster": None,
+        "restart_healthy_seconds": None, "multi_task": None, "cluster": None, "storage": None,
         "probe": {"write_rejected": None, "search_rejected": None, "projection_index_bytes": None},
         "checks": {"passed": 0, "failed": 0, "info": 0, "failed_names": []}})
 
@@ -190,6 +194,8 @@ def write_results(path):
             out["cleanup"] = mine["cleanup"]
         if (mine.get("cluster") or {}).get("status") is not None:   # the probe phase measured the cluster
             out["cluster"] = mine["cluster"]
+        if mine.get("storage") is not None:   # the probe phase measured the bulk-loaded index
+            out["storage"] = mine["storage"]
         out["probe"] = {k: (mine["probe"][k] if mine["probe"].get(k) is not None else out["probe"].get(k)) for k in mine["probe"]}
     with open(path, "w") as f:
         json.dump(scrubbed(out), f, indent=2, sort_keys=True)
@@ -1059,6 +1065,51 @@ DEFAULT_LOAD_ACTIONS = ('["write","indices:admin/create","indices:admin/settings
 CODECS = ["zstd", "zstd_no_dict", "best_compression", "default"]
 
 
+STORAGE_INDEX = "horse"   # the index the bulk load writes (label Horse, see check_bulk_load)
+
+
+def _int_or_none(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) else (int(v) if isinstance(v, str) and v.isdigit() else None)
+
+
+def measure_storage(domain, index=STORAGE_INDEX):
+    """As the master user (the engine role has no stats rights): the size on disk of the index the bulk load wrote, after a
+    refresh and before any force-merge (the smoke never force-merges it). Numbers only into results["storage"]; a read that
+    fails or answers something unexpected is an info row "not measured", never a FAIL."""
+    why = None
+    try:
+        domain.call("POST", f"/{index}/_refresh")
+        status, text = domain.call("GET", f"/{index}/_stats/store,docs")
+        if status != 200:
+            why = f"HTTP {status}"
+        else:
+            a = json.loads(text or "{}").get("_all", {})
+            primary = _int_or_none(a.get("primaries", {}).get("store", {}).get("size_in_bytes"))
+            total = _int_or_none(a.get("total", {}).get("store", {}).get("size_in_bytes"))
+            docs = _int_or_none(a.get("primaries", {}).get("docs", {}).get("count"))
+            if None in (primary, total, docs):
+                why = "unexpected answer"
+            else:
+                status, text = domain.call("GET", f"/{index}/_settings")
+                conf = {}
+                if status == 200:
+                    conf = next(iter(json.loads(text or "{}").values()), {}).get("settings", {}).get("index", {})
+                results["storage"] = {"index": index, "primary_store_bytes": primary, "total_store_bytes": total, "docs": docs,
+                                      "bytes_per_row_primary": round(primary / docs, 1) if docs else None,
+                                      "replicas": _int_or_none(conf.get("number_of_replicas")), "shards": _int_or_none(conf.get("number_of_shards"))}
+    except Exception as e:  # noqa: BLE001 - a bad answer must not fail the probe
+        why = type(e).__name__
+    label = f"bulk-loaded index {index}: size on disk after refresh, before any force-merge (this row shape only)"
+    st = results.get("storage")
+    if why or not st:
+        results["storage"] = None
+        add(label, "-", f"not measured ({why or 'no answer'})", None)
+    else:
+        per = f"{st['bytes_per_row_primary']} bytes per row" if st["docs"] else "no rows, no bytes per row"
+        add(label, "-", f"primary {st['primary_store_bytes']} bytes, total {st['total_store_bytes']} bytes, {st['docs']} docs, {per}, "
+            f"{st['shards']} shards, {st['replicas']} replicas", None)
+
+
 def probe_service(domain):
     """As the master user: which index settings the service accepts. Throw-away indices, deleted at the end."""
     for codec in CODECS:
@@ -1827,6 +1878,7 @@ def main(argv=None):
     if a.phase != "checks":
         if a.phase == "probe":
             probe_service(domain)
+            measure_storage(domain)
             if a.data_nodes > 1:
                 try:
                     check_multi_node(domain, a.data_nodes, a.zone_aware, a.dedicated_masters)
