@@ -1360,6 +1360,49 @@ class PublishedEngineImage(unittest.TestCase):
         self.assertNotIn("github.event.inputs.engine_image", workflow_text().split("workflow_dispatch")[0])
 
 
+class EngineHeapInput(unittest.TestCase):
+    """engine_heap: the workflow input behind SMOKE_ENGINE_HEAP (pre-flight, workflow text, results.json)."""
+
+    def sh(self, *args, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("SMOKE_", "GITHUB_", "ENGINE_"))}
+        e.update(AWS_REGION="us-east-2", **env)
+        return subprocess.run(["bash", SMOKE_SH, *args], env=e, capture_output=True, text=True)
+
+    def test_workflow_input_exists_defaults_empty_and_is_passed(self):
+        w = workflow_text()
+        self.assertRegex(w, r'(?s)      engine_heap:\n.*?type: string\n        default: ""')
+        self.assertIn("SMOKE_ENGINE_HEAP: ${{ github.event.inputs.engine_heap }}", w)
+        self.assertNotIn("github.event.inputs.engine_heap", w.split("workflow_dispatch")[0])
+        self.assertLess(w.index("smoke.sh preflight"), w.index("smoke.sh create"))
+
+    def test_a_bad_value_stops_the_workflow_preflight_and_empty_passes(self):
+        for v in ("2g", "1536m", "512M", ""):
+            self.assertEqual(0, self.sh("preflight", SMOKE_ENGINE_HEAP=v).returncode, v)
+        for v in ("lots", "0g", "2", "2gb", "-1g", "2g --privileged", "1.5g"):
+            r = self.sh("preflight", SMOKE_ENGINE_HEAP=v)
+            self.assertEqual(2, r.returncode, v)
+            self.assertIn("SMOKE_ENGINE_HEAP", r.stderr, v)
+
+    def test_image_args_carry_the_heap_only_when_set(self):
+        self.assertEqual("--engine-heap 2g", self.sh("image-args", SMOKE_ENGINE_HEAP="2g").stdout.strip())
+        both = self.sh("image-args", SMOKE_ENGINE_HEAP="2g", SMOKE_ENGINE_IMAGE="ghcr.io/yang-db/yang.db:0.18.0").stdout.strip()
+        self.assertEqual("--engine-image ghcr.io/yang-db/yang.db:0.18.0 --engine-heap 2g", both)
+        self.assertEqual("", self.sh("image-args").stdout.strip())
+
+    def test_results_json_records_the_heap_or_null(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18", engine_heap="2g")
+        self.assertEqual("2g", sc.results["engine_heap"])
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        self.assertEqual("2g", json.load(open(path))["engine_heap"])
+        sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18")
+        self.assertIsNone(sc.results["engine_heap"])
+        self.assertIn('p.add_argument("--engine-heap"', open(os.path.join(SMOKE, "smoke_checks.py")).read())
+
+
 class RoleFileAndStepGuards(unittest.TestCase):
     """Run 8: the role lacked the scroll permissions and fuse_node_info, and one failing check skipped the later steps."""
 
