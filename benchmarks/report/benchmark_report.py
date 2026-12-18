@@ -174,11 +174,19 @@ def section(name, title, d):
         return (f'<h3 id="{name}">{html.escape(title)}</h3>\n<p class="muted">No run recorded yet.</p>')
     facts = [("Instance type", d.get("instance_type")), ("Volume", None if d.get("volume_gb") is None else f"{d['volume_gb']} GB"),
              ("Bulk-loaded rows", num(d.get("bulk_rows"))), ("OpenSearch", d.get("opensearch_version")), ("Run date (UTC)", d.get("date"))]
+    if d.get("engine_heap"):
+        facts.insert(3, ("Engine heap", heap_text(d["engine_heap"]) or d["engine_heap"]))
     facts_html = "".join(f"<span>{html.escape(k)} <b>{cell(v)}</b></span>" for k, v in facts)
     body = "".join(f'<tr><th scope="row">{html.escape(l)}</th><td>{cell(v)}</td></tr>\n' for l, v in measure_rows(d))
     return (f'<h3 id="{name}">{html.escape(title)}</h3>\n<div class="fact">{facts_html}</div>\n<div class="tbl"><table>\n'
             '<thead><tr><th>Measure</th><th>Value</th></tr></thead>\n'
             f'<tbody>\n{body}</tbody></table></div>' + ("\n" + multi_task_table(d.get("multi_task")) if d.get("multi_task") else ""))
+
+
+def heap_text(h):
+    """'2g' -> '2 GB', '512m' -> '512 MB'; None when the run did not record an engine heap."""
+    m = re.fullmatch(r"(\d+)([gGmM])", h) if isinstance(h, str) else None
+    return f"{m.group(1)} {m.group(2).upper()}B" if m else None
 
 
 def run_order(results):
@@ -195,6 +203,9 @@ def run_order(results):
         if n.removesuffix(MULTI_SUFFIX).endswith(STANDING_SUFFIX):
             it = results[n].get("instance_type")
             label += ", standing domain" + (f", {it.removesuffix('.search')}" if isinstance(it, str) and it else "")
+            hp = heap_text(results[n].get("engine_heap"))
+            if hp:
+                label += f", {hp} engine heap"
         if n.endswith(MULTI_SUFFIX):
             k = get(results[n], "multi_task", "engine_tasks")
             label += f", {k} engines" if isinstance(k, int) else ", several engines"
@@ -334,6 +345,17 @@ PAGE = """<!DOCTYPE html>
   <div class="wrap"><div class="nmbox" id="p-notmeasured"></div></div>
 </section>
 </div>
+
+<section id="learned">
+  <div class="wrap">
+    <h2>What we learned</h2>
+    <p class="muted">The large run on a standing domain loaded 750,000 rows. The first attempts sent them in one bulk request and that request failed
+      twice; after the engine's load was changed to chunk the rows, the same load stored all 750,000 rows in 3 requests of 250,000. With a 1 GB engine
+      heap, the checks after the load then failed (10 checks failed, and 0 of 50 concurrent queries were answered right). The run recorded here used a
+      2 GB engine heap and all 62 checks passed. The engine heap is named as the cause because the same checks passed when only the heap changed; no
+      heap measurement was taken, so this is an inference, not a measurement.</p>
+  </div>
+</section>
 
 <section id="how">
   <div class="wrap">

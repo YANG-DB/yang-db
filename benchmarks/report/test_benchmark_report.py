@@ -226,8 +226,9 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][3]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "large-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.medium, 2 GB engine heap", blob["runs"][3]["label"])
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][4]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]
@@ -267,6 +268,12 @@ class BenchmarkReport(unittest.TestCase):
         self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][1]["label"])
         self.assertIn('id="small-standing"', page)
         self.assertIn("Small, standing domain, r8g.medium</h3>", page)
+
+    def test_a_standing_run_with_an_engine_heap_says_it_in_its_label_and_facts(self):
+        st = dict(FAKE, scale="small", standing_domain=True, instance_type="r8g.medium.search", engine_heap="2g")
+        page = br.render(br.load(self.data_dir(**{"small-standing": st})))
+        self.assertEqual("Small, standing domain, r8g.medium, 2 GB engine heap", self.blob_of(page)["runs"][0]["label"])
+        self.assertIn("Engine heap <b>2 GB</b>", page)
 
     def test_a_standing_file_needs_its_suffix_its_scale_and_the_flag_and_nothing_else_may_carry_the_flag(self):
         st = dict(FAKE, scale="small", standing_domain=True)
