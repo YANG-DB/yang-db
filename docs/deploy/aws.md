@@ -376,7 +376,9 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   and calls the engine's REST API only; it never talks to the domain. Point `YANGDB_URL` at the engine's load balancer
   over HTTPS and give it a `read` API key (`YANGDB_API_KEY`; with authentication on it needs that role for
   `/fuse/query*` and `GET /fuse/catalog/*`; it creates and deletes a short-lived stored query to explain a plan; from 0.18.0 the delete needs `admin`, so with a
-  `read` key it is refused and the query expires on its own after a minute). Its
+  `read` key it is refused and the query expires on its own after a minute). The smoke test (built 2026-12-17, not yet run on AWS) also starts the
+  `fuse-mcp` process on the runner and drives it over stdio; it reaches the engine over plain HTTP on localhost and holds no AWS credential, as here
+  (the engine, not `fuse-mcp`, signs for the domain). Its
   Cypher guard refuses writes before they are sent, and the key's `read` role refuses them again at the engine.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are

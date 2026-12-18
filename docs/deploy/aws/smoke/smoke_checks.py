@@ -20,7 +20,10 @@ Feature checks (`--feature-checks`, the 0.17.0 features; each failure is a FAIL 
                on the cursor page route); with truncate the answer holds fewer rows and the truncated flag
   subgraph     the subgraph cursor on the tutorial data: distinct nodes and edges, hops, edge count = the CSV's
   mcp          the engine routes fuse-mcp calls: catalog list and get (aiContext), cypher run and explain, projection
-               list, read-back and aggregate. The fuse-mcp process is not run
+               list, read-back and aggregate
+  mcp process  with --mcp-cmd: starts the fuse-mcp process (stdio) and drives it with JSON-RPC: initialize, tools/list (the
+               required tools must be there; others are info), tools/call list_ontologies and run_cypher (rows returned). Fails
+               cleanly when the process exits early, writes non-JSON-RPC to stdout, or does not answer in time
 
 Production questions (every figure is measured in the run, no threshold is assumed, so these rows are `info`):
   latency      p50 / p95 / max of a count, a one-hop query and a first page, 20 runs each
@@ -62,7 +65,7 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   cursors_open_after}]), checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
   endpoint, domain name, account, role, user, ARN, e-mail, IP or host name: the writer replaces any string that looks like one.
 """
-import argparse, concurrent.futures, datetime, http.client, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, threading, concurrent.futures, datetime, http.client, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -1383,6 +1386,157 @@ def check_mcp_routes(fuse, domain):
     add("mcp: GET /query/{id}/projection/aggregate answers per-tag counts (aggregate_projection)", "-", str(agg)[:100], bool(agg) and bool(agg.get("groups")))
 
 
+# --- the fuse-mcp process (--mcp-cmd): started over stdio next to the engine and driven with JSON-RPC (MCP 2024-11-05)
+# Tools every build of fuse-mcp on main has (YangDbMcpServer.specifications). Any other tool (search_by_text, resources and
+# prompts of the open pull requests) is only listed as info: it may not be on main yet.
+MCP_REQUIRED_TOOLS = ("list_ontologies", "get_ontology", "run_cypher", "explain_cypher", "list_projections", "read_projection",
+                      "aggregate_projection")
+MCP_REQUEST_SECONDS = 90   # one answer, the JVM's start included
+MCP_QUERY = "MATCH (d:Dragon) RETURN *"
+
+
+class McpProcessError(Exception):
+    """The fuse-mcp process did not behave like an MCP server: it exited, wrote something that is not JSON-RPC, or timed out."""
+
+
+class McpProcess:
+    """One fuse-mcp process on stdio. stdout is the protocol (one JSON object a line); a reader thread queues every line, so a
+    process that hangs, exits or writes plain text is told apart from a slow one. stderr is kept only to say why it died."""
+    def __init__(self, cmd, env, timeout=MCP_REQUEST_SECONDS):
+        import queue, shlex
+        self.timeout, self.next_id, self.err = timeout, 0, []
+        self.proc = subprocess.Popen(cmd if isinstance(cmd, list) else shlex.split(cmd), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True, env=env)
+        self.lines = queue.Queue()
+        for stream, sink, ends in ((self.proc.stdout, self.lines.put, True), (self.proc.stderr, self.err.append, False)):
+            threading.Thread(target=self._pump, args=(stream, sink, ends), daemon=True).start()
+
+    @staticmethod
+    def _pump(stream, sink, ends):
+        for line in stream:
+            sink(line)
+        if ends:
+            sink(None)   # end of stdout: the process is gone
+
+    def _why(self):
+        try:
+            code = self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            code = None
+        tail = masked(" ".join(l.strip() for l in self.err[-3:] if l), ())[:200]
+        return f"exit code {code}" + (f", stderr: {tail}" if tail else "")
+
+    def send(self, message):
+        try:
+            self.proc.stdin.write(json.dumps(message) + "\n")
+            self.proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            raise McpProcessError(f"the process closed its input ({self._why()})")
+
+    def request(self, method, params=None):
+        import queue
+        self.next_id += 1
+        rid = self.next_id
+        self.send({"jsonrpc": "2.0", "id": rid, "method": method, **({"params": params} if params is not None else {})})
+        deadline = time.time() + self.timeout
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0.01, deadline - time.time()))
+            except queue.Empty:
+                raise McpProcessError(f"{method}: no answer in {self.timeout} s")
+            if line is None:
+                raise McpProcessError(f"{method}: the process exited before answering ({self._why()})")
+            if not line.strip():
+                continue
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                raise McpProcessError(f"{method}: stdout holds something that is not JSON-RPC: {masked(line.strip(), ())[:80]!r}")
+            if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+                raise McpProcessError(f"{method}: stdout holds JSON that is not a JSON-RPC 2.0 message: {masked(line.strip(), ())[:80]!r}")
+            if msg.get("id") == rid and ("result" in msg or "error" in msg):
+                if "error" in msg:
+                    raise McpProcessError(f"{method}: JSON-RPC error {str((msg['error'] or {}).get('message'))[:120]}")
+                return msg["result"]
+            # a notification (log message, list_changed) or a request of the server: not the answer, read on
+
+    def notify(self, method):
+        self.send({"jsonrpc": "2.0", "method": method})
+
+    def close(self):
+        for f in (self.proc.stdin,):
+            try:
+                f.close()
+            except OSError:
+                pass
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+
+
+def mcp_env(fuse):
+    """The environment of the process: PATH and Java's own, and the engine over plain HTTP. No AWS credential and no API key reaches
+    it: in the smoke layout the engine signs for the domain and the process talks to the engine as it does locally."""
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "JAVA_HOME", "LANG", "TMPDIR", "SYSTEMROOT")}
+    env["YANGDB_URL"] = fuse[:-len("/fuse")] if fuse.endswith("/fuse") else fuse
+    return env
+
+
+def tool_text(result):
+    """The text of a tools/call result, and whether it is an error."""
+    text = "".join(c.get("text", "") for c in (result or {}).get("content") or [] if isinstance(c, dict) and c.get("type") == "text")
+    return text, bool((result or {}).get("isError"))
+
+
+def count_elements(o):
+    if isinstance(o, dict):
+        return int("eType" in o or "rType" in o) + sum(count_elements(v) for v in o.values())
+    if isinstance(o, list):
+        return sum(count_elements(v) for v in o)
+    return 0
+
+
+def check_mcp_process(fuse, cmd, timeout=MCP_REQUEST_SECONDS, required=MCP_REQUIRED_TOOLS):
+    """Starts the fuse-mcp process (`cmd`, e.g. `java -jar fuse-mcp-<version>-jar-with-dependencies.jar`) and drives it over stdio:
+    initialize, tools/list, then tools/call list_ontologies and run_cypher (read-only, one page of Dragons). One FAIL row says why
+    when the process exits early, writes something that is not JSON-RPC, or does not answer in `timeout` seconds."""
+    name = "mcp process"
+    try:
+        proc = McpProcess(cmd, mcp_env(fuse), timeout)
+    except OSError as e:
+        add(f"{name}: starts", "-", f"{type(e).__name__}: {str(e)[:120]}", False)
+        return
+    try:
+        init = proc.request("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                           "clientInfo": {"name": "yangdb-smoke", "version": "1"}})
+        info = (init or {}).get("serverInfo") or {}
+        add(f"{name}: initialize answers over stdio", "-", f"server {info.get('name')}, protocol {(init or {}).get('protocolVersion')}",
+            bool(info.get("name")))
+        proc.notify("notifications/initialized")
+        tools = [t.get("name") for t in proc.request("tools/list", {}).get("tools") or [] if isinstance(t, dict)]
+        missing = [t for t in required if t not in tools]
+        add(f"{name}: tools/list holds the required tools", "-", f"{len(tools)} tools" + (f", missing {missing}" if missing else ""), not missing)
+        extra = sorted(set(tools) - set(required))
+        add(f"{name}: other tools found (not required)", "-", ", ".join(extra) if extra else "none", None)
+        if "list_ontologies" in tools:
+            text, err = tool_text(proc.request("tools/call", {"name": "list_ontologies", "arguments": {}}))
+            add(f"{name}: tools/call list_ontologies lists Dragons", "-", text[:100] or "empty", not err and "Dragons" in text)
+        if "run_cypher" in tools:
+            text, err = tool_text(proc.request("tools/call", {"name": "run_cypher", "arguments": {"ontology": "Dragons", "query": MCP_QUERY, "pageSize": 5}}))
+            try:
+                rows = count_elements(json.loads(text))
+            except ValueError:
+                rows = 0
+            add(f"{name}: tools/call run_cypher returns rows", "-", f"{rows} elements in a page of 5" if not err else f"tool error: {masked(text, ())[:100]}",
+                not err and rows > 0)
+    except McpProcessError as e:
+        add(f"{name}: drive over stdio", "-", str(e), False)
+    finally:
+        proc.close()
+
+
 FEATURE_CHECKS = (check_knn, check_budgets, check_subgraph, check_mcp_routes)
 
 
@@ -1416,7 +1570,9 @@ def main(argv=None):
                         "minimize: take each permission of the engine role away, one at a time (as the master user)")
     p.add_argument("--feature-checks", action="store_true",
                    help="checks phase: also check the 0.17.0 features: knn on generated vectors, traversal budgets, the subgraph cursor, "
-                        "and the engine routes fuse-mcp calls (the MCP process itself is not run)")
+                        "and the engine routes fuse-mcp calls (the MCP process itself runs only with --mcp-cmd)")
+    p.add_argument("--mcp-cmd", help="checks phase, with --feature-checks: the command that starts the fuse-mcp process, e.g. "
+                   "'java -jar fuse-mcp-<version>-jar-with-dependencies.jar'; it talks to --fuse's engine over plain HTTP (no AWS credential is passed)")
     p.add_argument("--bulk-rows", type=int, default=0, help="checks phase: also load this many generated Horse rows in one request")
     p.add_argument("--projection-sizes", default="", help="checks phase, with --bulk-rows: comma-separated target row counts for the projection write/read test")
     p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
@@ -1487,6 +1643,11 @@ def main(argv=None):
                 step(a.fuse, domain)
             except Exception as e:  # noqa: BLE001 - one failed feature must not hide the others
                 add(step.__name__, "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+        if a.mcp_cmd:
+            try:
+                check_mcp_process(a.fuse, a.mcp_cmd)
+            except Exception as e:  # noqa: BLE001
+                add("check_mcp_process", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.bulk_rows:
         try:
             check_bulk_load(a.fuse, domain, a.bulk_rows)

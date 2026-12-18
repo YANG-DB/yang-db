@@ -1070,6 +1070,128 @@ class FeatureChecks(unittest.TestCase):
         self.assertIn('"smoke_knn"', open(SCRIPTS[0]).read())
 
 
+FAKE_MCP = r"""
+import json, os, sys, time
+mode = sys.argv[1]
+TOOLS = ["list_ontologies", "get_ontology", "run_cypher", "explain_cypher", "list_projections", "read_projection", "aggregate_projection"]
+if mode == "missing":
+    TOOLS.remove("run_cypher")
+if mode == "extra":
+    TOOLS += ["search_by_text"]
+if mode == "exit":
+    sys.stderr.write("boom: cannot reach arn:aws:es:us-east-2:123456789012:domain/x\n"); sys.exit(3)
+if mode == "nonjson":
+    print("Server starting on stdout, which breaks the protocol"); sys.stdout.flush(); time.sleep(30)
+def out(o):
+    print(json.dumps(o)); sys.stdout.flush()
+def text(t, err=False):
+    return {"content": [{"type": "text", "text": t}], "isError": err}
+for line in sys.stdin:
+    m = json.loads(line)
+    if "id" not in m:
+        continue
+    if mode == "hang" and m["method"] == "tools/list":
+        time.sleep(30)
+    if m["method"] == "initialize":
+        out({"jsonrpc": "2.0", "method": "notifications/message", "params": {"data": "hello"}})   # a notification before the answer
+        r = {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "yang-db", "version": "x"}}
+    elif m["method"] == "tools/list":
+        r = {"tools": [{"name": t, "inputSchema": {"type": "object"}} for t in TOOLS]}
+    elif m["params"]["name"] == "list_ontologies":
+        r = text(json.dumps([{"ontology": "Dragons", "entityTypes": 5}]))
+    else:
+        rows = [] if mode == "norows" else [{"eType": "Dragon", "id": "d1"}]
+        r = text(json.dumps({"data": {"entities": rows}}), err=(mode == "toolerror"))
+    out({"jsonrpc": "2.0", "id": m["id"], "result": r})
+"""
+
+
+class McpProcessCheck(unittest.TestCase):
+    """--mcp-cmd: the fuse-mcp process driven over stdio. A fake stdio MCP server (a Python script) stands in for the Java process."""
+    def setUp(self):
+        sys.path[:0] = [SMOKE, os.path.join(ROOT, "docker", "e2e")]
+        try:
+            import smoke_checks
+        finally:
+            del sys.path[:2]
+        self.sc = smoke_checks
+        self.sc.rows.clear()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        self.script = os.path.join(d, "fake_mcp.py")
+        open(self.script, "w").write(FAKE_MCP)
+
+    def run_mode(self, mode, timeout=20):
+        self.sc.rows.clear()
+        self.sc.check_mcp_process("http://localhost:8888/fuse", [sys.executable, self.script, mode], timeout=timeout)
+        return {r[0]: (r[3], r[2]) for r in self.sc.rows}
+
+    def failed(self, v):
+        return [k for k, x in v.items() if x[0] == "FAIL"]
+
+    def test_happy_path_initializes_lists_the_tools_and_calls_two_of_them(self):
+        v = self.run_mode("happy")
+        self.assertEqual([], self.failed(v), v)
+        self.assertEqual({"pass", "info"}, {x[0] for x in v.values()})
+        self.assertEqual(5, len(v), v)   # initialize, tools/list, other tools (info), list_ontologies, run_cypher
+        self.assertEqual("none", v["mcp process: other tools found (not required)"][1])
+
+    def test_a_tool_that_main_may_not_have_yet_is_info_and_not_required(self):
+        v = self.run_mode("extra")
+        self.assertEqual([], self.failed(v), v)
+        self.assertEqual(("info", "search_by_text"), v["mcp process: other tools found (not required)"])
+
+    def test_a_missing_required_tool_fails_and_names_it(self):
+        v = self.run_mode("missing")
+        self.assertEqual(["mcp process: tools/list holds the required tools"], self.failed(v), v)
+        self.assertIn("run_cypher", v["mcp process: tools/list holds the required tools"][1])
+
+    def test_a_process_that_exits_early_fails_cleanly_with_its_exit_code_and_a_scrubbed_stderr(self):
+        v = self.run_mode("exit")
+        self.assertEqual(["mcp process: drive over stdio"], self.failed(v), v)
+        text = v["mcp process: drive over stdio"][1]
+        self.assertIn("exit code 3", text)
+        self.assertNotIn("123456789012", text)
+        self.assertNotIn("arn:", text)
+
+    def test_stdout_that_is_not_json_rpc_fails_cleanly(self):
+        v = self.run_mode("nonjson")
+        self.assertEqual(["mcp process: drive over stdio"], self.failed(v), v)
+        self.assertIn("not JSON-RPC", v["mcp process: drive over stdio"][1])
+
+    def test_a_process_that_does_not_answer_times_out_and_is_killed(self):
+        t0 = __import__("time").time()
+        v = self.run_mode("hang", timeout=2)
+        self.assertEqual(["mcp process: drive over stdio"], self.failed(v), v)
+        self.assertIn("no answer in 2 s", v["mcp process: drive over stdio"][1])
+        self.assertLess(__import__("time").time() - t0, 15)
+
+    def test_a_run_cypher_without_rows_and_a_tool_error_both_fail(self):
+        for mode in ("norows", "toolerror"):
+            v = self.run_mode(mode)
+            self.assertEqual(["mcp process: tools/call run_cypher returns rows"], self.failed(v), (mode, v))
+
+    def test_a_command_that_cannot_start_fails_cleanly(self):
+        self.sc.rows.clear()
+        self.sc.check_mcp_process("http://localhost:8888/fuse", ["/no/such/java", "-jar", "x.jar"], timeout=2)
+        self.assertEqual(["FAIL"], [r[3] for r in self.sc.rows])
+
+    def test_the_process_gets_the_engine_url_without_fuse_and_no_credentials(self):
+        saved = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+        os.environ.update({"AWS_SECRET_ACCESS_KEY": "s", "AWS_SESSION_TOKEN": "t", "YANGDB_API_KEY": "k", "ENGINE_AWS_SECRET_ACCESS_KEY": "e"})
+        env = self.sc.mcp_env("http://localhost:8888/fuse")
+        self.assertEqual("http://localhost:8888", env["YANGDB_URL"])
+        self.assertEqual([], [k for k in env if k.startswith(("AWS", "ENGINE", "YANGDB_API"))])
+
+    def test_the_cli_runs_it_only_with_mcp_cmd_and_both_workflows_pass_the_jar(self):
+        self.assertIn('p.add_argument("--mcp-cmd"', open(os.path.join(SMOKE, "smoke_checks.py")).read())
+        for wf in ("aws-smoke.yml", "ci.yml"):
+            text = open(os.path.join(ROOT, ".github", "workflows", wf)).read()
+            self.assertIn('--mcp-cmd "java -jar $MCP_JAR"', text, wf)
+            self.assertIn("jar-with-dependencies.jar", text, wf)
+
+
 class RoleFileAndStepGuards(unittest.TestCase):
     """Run 8: the role lacked the scroll permissions and fuse_node_info, and one failing check skipped the later steps."""
 

@@ -202,11 +202,50 @@ The checks step and the CI rehearsal pass `--feature-checks`, which adds rows fo
 | knn (F16) | 200 generated documents with a 16-dimension `knn_vector` go into the index `smoke_knn` (cosine, lucene, 2 shards, `index.knn`); `knn(p.embedding, $v, 5) ... ORDER BY search.score(p) DESC LIMIT 5` must return the 5 nearest, nearest first, for three known vectors. The expected order is computed in the script by brute-force cosine over the same vectors. Never deletes the index (a delete of a missing index is a 403 for the engine role), so a rerun overwrites the documents |
 | budgets (F26) | `maxNodes=3` with `onBreach: fail` is refused with HTTP **422** and text naming `maxNodes=3 at hop`, both required, on `POST /query` and on the cursor page route (`POST /query/{id}/cursor/{id}/page`, after creating the query and a cursor with the budget); with `truncate` the answer has fewer relationships and `truncated.budget = maxNodes`. Before the KNOWN_ISSUES Q53 fix the status was only printed, and `POST /query` answered 500 |
 | subgraph (F27) | the `subgraph` cursor on Person-Own-Dragon: result type, distinct edges equal to the CSV edges whose two vertices exist, distinct nodes equal to the paths' entities, no node or edge twice, hops 0 and 1 |
-| MCP routes (F28) | the engine calls of `fuse-mcp` (`YangDbTools.java`) answer: catalog list and get with `aiContext` on Dragon and Fire, cypher run, explain (`POST /query/cypher`, `plan/print`, delete), projection list, read-back and aggregate. The `fuse-mcp` process is not run |
+| MCP routes (F28) | the engine calls of `fuse-mcp` (`YangDbTools.java`) answer: catalog list and get with `aiContext` on Dragon and Fire, cypher run, explain (`POST /query/cypher`, `plan/print`, delete), projection list, read-back and aggregate. The process is run by the next section |
 
-The engine role needs `smoke_knn` in its index patterns (`smoke.sh` and `smoke_checks.py` both list it). Not covered: the
-`fuse-mcp` process, faiss or nmslib engines, hybrid text and vector search (checked in the Docker e2e, Q52). Every new check has a unit
+The engine role needs `smoke_knn` in its index patterns (`smoke.sh` and `smoke_checks.py` both list it). Not covered: faiss or nmslib engines, hybrid text and vector search (checked in the Docker e2e, Q52). Every new check has a unit
 test that makes it fail when its feature is broken (`FeatureChecks` in `.github/scripts/test_aws_smoke.py`).
+
+## The fuse-mcp process (`--mcp-cmd`, built 2026-12-17, not yet run on AWS)
+
+`smoke_checks.py --mcp-cmd "java -jar <fuse-mcp jar>"` (with `--feature-checks`) **starts the `fuse-mcp` process** (stdio) on the runner,
+next to the engine, and drives it with JSON-RPC (MCP protocol 2024-11-05): `initialize`, `notifications/initialized`, `tools/list`, then
+`tools/call` for `list_ontologies` (must list Dragons) and `run_cypher` (`MATCH (d:Dragon) RETURN *`, page of 5, read-only; must return
+entity rows). Rows (`check_mcp_process`; a failed row names its check in `results.json`' `failed_names`, like every other):
+
+| Row | Verdict |
+|---|---|
+| `initialize` answers over stdio | pass if the server names itself |
+| `tools/list` holds the required tools | the base set on main: `list_ontologies`, `get_ontology`, `run_cypher`, `explain_cypher`, `list_projections`, `read_projection`, `aggregate_projection`; a `FAIL` names the missing ones |
+| other tools found (not required) | `info`: any tool beyond the base set (`search_by_text` and the resources of open PRs #431-#434 appear here once merged, never as a failure) |
+| `list_ontologies` lists Dragons, `run_cypher` returns rows | pass / `FAIL` (a tool error or no `eType` row is a `FAIL`) |
+| `drive over stdio` | one `FAIL` row, only when the process exits early (exit code and the last stderr words, identifying words removed), writes to stdout something that is not a JSON-RPC 2.0 message, or does not answer within 90 s (the process is then killed) |
+
+**How the process gets Java and the jar.** Both runners already have them: the workflow's and the CI Docker e2e job's
+`actions/setup-java` (Temurin 21) and the build step (`mvn install -P core,dragons-assembly`; `fuse-mcp` is in the `core` profile and its
+`maven-assembly-plugin` writes `fuse-mcp/target/fuse-mcp-<version>-jar-with-dependencies.jar` at `package`). Both pass
+`--mcp-cmd "java -jar $MCP_JAR"`, with `MCP_JAR` the jar found by glob (the step fails if there is none). Nothing new is built or installed.
+
+**CI runs the same check, for real.** The Docker e2e job's rehearsal (no AWS) passes the same `--mcp-cmd` against the compose engine on
+localhost:8888, so the process, the stdio protocol and the tools are exercised on every pull request. What only the AWS run adds is that
+the engine behind it is signing to the domain.
+
+**How `fuse-mcp` authenticates to the engine (read from `YangDbMcpServer` and `HttpYangDbApi`).** It reads `YANGDB_URL` (default
+`http://localhost:8888`) and, when the engine has authentication on, `YANGDB_API_KEY` or `YANGDB_USER` + `YANGDB_PASSWORD`, and sends one
+`Authorization` header (Bearer or Basic) on every request, over `java.net.http`. It never calls OpenSearch and has no AWS code. In the smoke
+layout the engine runs with `opensearch.auth.type = sigv4` and signs its own calls to the domain, and its own authentication is off, as in the
+other checks; so the process talks to `http://localhost:8888` in plain HTTP with no header, exactly as it does locally. The check starts it
+with a minimal environment (`PATH`, `HOME`, `JAVA_HOME`, `LANG`, `TMPDIR` and `YANGDB_URL`): **no AWS credential and no API key reaches it**.
+If a run ever turns the engine's authentication on, the check would need a `YANGDB_API_KEY` passed on purpose; it does not today.
+
+**Not in the first AWS run: `search_by_text`** (Bedrock embeddings, PR #431-#434 family). It needs the owner's separate go-ahead (a model
+call costs money and needs permission on the engine role), so there is no hook in the code: when it is wanted, it is one more
+`tools/call` in `check_mcp_process` behind its own flag, off by default. Until then the tool, if present, is only listed as `info`.
+
+Tests (`McpProcessCheck` in `.github/scripts/test_aws_smoke.py`) drive a fake stdio MCP server: the happy path, an early exit (with an
+identifier in its stderr that must not reach the row), non-JSON stdout, a timeout, a missing required tool, an extra tool (info), no rows,
+a tool error, a command that cannot start, the process environment, and that both workflows pass `--mcp-cmd`.
 
 ## Rehearsal (free)
 
