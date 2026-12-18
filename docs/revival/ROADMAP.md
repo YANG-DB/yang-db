@@ -522,6 +522,11 @@ tasks on one runner" under the AWS smoke test).
       attribute names (no query text or row values by default), sampling, and the cost per request, not measured.
 - [ ] **Load-aware router:** a router that weights engine nodes by that heartbeat, built only if measurements show that the
       load balancer's least outstanding requests is not enough.
+- [ ] **AWS smoke runs on a cluster, after the 0.18.0 release** *(added 2026-12-17; not run so far)*: (1) several engine
+      tasks: the `engine_tasks` input (2 or 3 engines behind a balancer) has run only as a one-runner rehearsal, never on
+      AWS; (2) a multi-node OpenSearch domain (two or more data nodes, then multi-zone and dedicated masters): every
+      AWS run so far used one data node. Each run needs the owner's explicit word and an estimate card first (AWS cost
+      not measured).
 - [ ] **AWS smoke run on separate Fargate tasks** (several engine tasks behind the real load balancer), a separate go-ahead from
       the owner; the one-runner run measures balancing, not scale-out.
 
