@@ -33,7 +33,7 @@ and IndexProvider.md describe range buckets that nothing implements. The pattern
 (`rejected_execution_exception ... coordinating operation`, indexing pressure: by default 10% of the heap), and the
 whole file fails. Found while loading 10 copies of the tutorial data for the benchmark (`docs/benchmark.md`): Fire,
 115,030 rows (230,060 documents), fails against the quickstart's 512 MB OpenSearch heap. Workaround: post the file in
-pieces (`docker/e2e/load_tutorial.py` `chunk_rows`, which `docker/bench/bench.py` uses: 20,000 rows). Fix: submit the
+pieces (`docker/e2e/load_tutorial.py` `chunk_rows`, which `benchmarks/engine/bench.py` uses: 20,000 rows). Fix: submit the
 bulk in batches (by count or bytes) inside the loader.
 **Fixed** by F10a: the CSV loader and the graph loader send chunks of at most `load.bulk.maxRows` rows / `load.bulk.maxMb` MB (defaults 10,000 / 5 MB, not measured), retry 429 and `rejected_execution_exception` with backoff, and report a chunk that still fails without losing the chunks already loaded. CI loaded the 10x tutorial data (221,510 rows) with 0 problems. `IndexProjectionCursor` still uses the single-bulk path (follow-up).
 
@@ -239,7 +239,7 @@ Found while designing 7.11 and F34.4 (2026-12-03). Nothing in the Cypher transla
 returns every dragon and `ORDER BY` has no effect. **Fix (agreed):** 7.11a refuses them with "Unsupported Cypher
 RETURN"; F34.4 then accepts one form, `ORDER BY search.score(n) DESC [LIMIT k]` on a single-node search, run as one
 scoring search. General ordering and limits come later (7.11e). The benchmark's warm-up query
-(`docker/bench/bench.py`) uses `LIMIT 1` and changes with the fix.
+(`benchmarks/engine/bench.py`) uses `LIMIT 1` and changes with the fix.
 **Done (7.11a):** all three refused with "Unsupported Cypher RETURN"; unit `CypherReturnTranslatorTest`, e2e
 refusals of `LIMIT` and `ORDER BY`. F34.4 adds its one accepted form.
 
@@ -464,7 +464,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
      in all three on the scroll of `idx_fire_*` (the Fire edges), a continuation page, not the opening search.
   2. **`RemoteDisconnected`** in the smoke rehearsal's concurrency check (10 workers, 50 one-hop queries: 49 right, one
      connection dropped). Seen once, run 49374629722 (#382).
-  3. **HTTP 400** on `PUT <index>__cmp` in `docker/bench/bench.py --codec-compare`. Not fatal (`continue-on-error`).
+  3. **HTTP 400** on `PUT <index>__cmp` in `benchmarks/engine/bench.py --codec-compare`. Not fatal (`continue-on-error`).
 - **3, the 400: cause confirmed, fixed.** Not intermittent: it failed on every run (also the green ones, e.g.
   49630421541). The copy kept only `number_of_shards` and `sort` of the source's settings, so the `knn_papers` index
   (from the e2e `knn_check`) was copied without `index.knn`, and OpenSearch 3.10.1 refuses its `knn_vector` mapping:

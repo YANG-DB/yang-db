@@ -60,7 +60,7 @@ mvn -pl fuse-dv/fuse-dv-epb -am test
 
 A different planner is a different module listed in `application.conf`, together with the
 `plan_extension_strategy_class` and `stats_provider_class` keys. To measure a planner change, use
-[docker/bench](../../docker/bench), which records the OpenSearch operations and latency of every query.
+[benchmarks/engine](../../benchmarks/engine), which records the OpenSearch operations and latency of every query.
 
 ## See also
 

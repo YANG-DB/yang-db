@@ -62,6 +62,6 @@ mvn -pl fuse-dv/fuse-dv-unipop -am test
 ```
 
 - This module decides how many requests a query sends to OpenSearch. Check a change here with
-  [docker/bench](../../docker/bench), which counts operations per query, and with `docker/bench/snapshot.py`,
+  [benchmarks/engine](../../benchmarks/engine), which counts operations per query, and with `benchmarks/engine/snapshot.py`,
   which confirms the responses didn't change.
 - To see the exact requests, turn on OpenSearch's search slow log.

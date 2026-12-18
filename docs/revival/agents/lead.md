@@ -87,9 +87,9 @@ Q18–Q20, ROADMAP 7.12 (profiling round 2), 7.11 (Cypher RETURN). Patch release
 `release/0.10.x`, merge main or cherry-pick, PR with a merge commit, `gh release create v0.10.x --target <sha>`).
 
 ### Note (2026-11-25): benchmark, community review, published image
-- Phase 7.1 done (#189): `docker/bench/` (bench.py, scale_data.py, compare_versions.sh), results in
+- Phase 7.1 done (#189): `benchmarks/engine/` (bench.py, scale_data.py, compare_versions.sh), results in
   `docs/benchmark.md` (v0.8.0 on OpenSearch 1.3 vs v0.9.0 / v0.9.1 / main on 2.19.7, scale 1 and 10). CI's e2e job
-  runs it and fails on >10% more OpenSearch ops than `docker/bench/baseline.json`; update the baseline when a change
+  runs it and fails on >10% more OpenSearch ops than `benchmarks/engine/baseline.json`; update the baseline when a change
   makes queries cheaper. New issues found: L5 (one bulk per CSV), Q14 (queries in memory until TTL), A11 (clock step).
 - Community review of v0.9.1 addressed (#190; `docs/revival/COMMUNITY_REVIEW.md`): JDK 11 documented as the one JDK,
   compiler targets 11, MaxPermSize gone, test JVMs get `test.jvm.opens` so **CI also builds and tests on JDK 17**

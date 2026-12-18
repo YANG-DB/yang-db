@@ -187,7 +187,7 @@ it is measured (§7), not assumed.
 
 | Measure | How | Feeds |
 |---|---|---|
-| Latency p50, p95, p99 per query | client side, the `docker/bench` harness extended with concurrency and LDBC parameters | H1, H6 |
+| Latency p50, p95, p99 per query | client side, the `benchmarks/engine` harness extended with concurrency and LDBC parameters | H1, H6 |
 | Throughput | queries per second at 1, 4, 16 and 64 concurrent clients, each step held for 10 minutes | H1, H2 |
 | **Domain uplift** | run workloads A + B at 16 clients on the baseline domain; if H1 isn't met, add data nodes one at a time until it is. The nodes added are YANG-DB's extra capacity | H2 |
 | **Co-tenancy** | a background search workload (plain full-text and filter queries at a fixed rate, standing in for the customer's existing use) runs throughout; its p95 with and without the graph workload | H5 |
@@ -277,7 +277,7 @@ What this already shows, and what the runs must settle:
 
 ## 10. Operations
 
-- **Runbook** in `docker/bench/ldbc/README.md`: one script per step, per option, so anyone can repeat a run.
+- **Runbook** in `benchmarks/engine/ldbc/README.md`: one script per step, per option, so anyone can repeat a run.
 - **No data loaded twice:** raw CSVs and exports in S3, one snapshot per scale factor (OpenSearch), and the
   equivalent for Neptune (cluster snapshot) and Neo4j (database dump).
 - **Nothing runs unattended overnight:** a `DeleteAfter` tag on each stack, budget alarms at 50%, 80% and 100%, and
@@ -354,7 +354,7 @@ version under `docs/examples/ldbc/`:
 5. **The setup box** on every chart: versions, instance types, configuration of each option, scale factor, and the
    "not audited by LDBC" line.
 6. **Raw results, scripts and CloudFormation stacks** in the repo (`docs/benchmark-results/ldbc/`,
-   `docker/bench/ldbc/`, `docs/deploy/aws/`), so anyone can rerun the comparison in their own AWS account, and an
+   `benchmarks/engine/ldbc/`, `docs/deploy/aws/`), so anyone can rerun the comparison in their own AWS account, and an
    invitation to send corrections.
 
 **Afterwards:** the AWS guide gets a sizing section from the uplift curve; a post on the OpenSearch community forum and

@@ -10,12 +10,12 @@ loads the scaled data, and prints one result line:
 problems=0 means every file loaded with no failed row (so no rejected bulk) and the stored counts match. It also checks the profile left the settings restored (refresh_interval unset, replicas as before, no marker document).
 CI runs it twice, with the profile on and off (.github/workflows/ci.yml), and quotes both lines in the step summary.
 
-    python3 docker/bench/load_profile.py --label on --copies 10 --out load-on.json
+    python3 benchmarks/engine/load_profile.py --label on --copies 10 --out load-on.json
 """
 import argparse, json, os, sys, tempfile, threading, time, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "e2e"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "docker", "e2e"))
 sys.path.insert(0, HERE)
 import load_tutorial  # noqa: E402
 import scale_data  # noqa: E402

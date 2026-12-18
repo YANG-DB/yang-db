@@ -3,12 +3,12 @@
 that differ between runs taken out (request id, timings, query/cursor ids and urls, timestamps), so that two engine
 builds can be compared byte for byte: a change that is meant to be invisible must leave every file identical.
 
-    python3 docker/bench/snapshot.py OUT_DIR          # then, after the change: snapshot.py OTHER_DIR; diff -r
+    python3 benchmarks/engine/snapshot.py OUT_DIR          # then, after the change: snapshot.py OTHER_DIR; diff -r
 """
 import json, os, re, sys, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "e2e"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "docker", "e2e"))
 sys.path.insert(0, HERE)
 import bench  # noqa: E402
 from load_tutorial import http  # noqa: E402

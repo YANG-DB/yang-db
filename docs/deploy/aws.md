@@ -421,7 +421,7 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 
   The engine retries a rejected chunk, so a few 429s slow a load down but don't fail it; many 429s in the domain's
   metrics mean fewer parallel loads or a smaller `maxMb`. The 512 MB heap of the Docker quickstart (a 51 MB limit)
-  is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`docker/bench/load_profile.py`).
+  is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`benchmarks/engine/load_profile.py`).
 - **Heap floor: plan for a 2 GiB JVM heap or more on the data nodes** (an instance with 4 GiB of memory or more, since the
   heap is half the memory). In YANG-DB's own CI (one Docker OpenSearch node, no AWS domain), loading 10 copies of the
   tutorial data and then running the e2e queries on a 512 MB heap tripped the parent circuit breaker 4 times, and on a

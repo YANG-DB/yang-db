@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for benchmark_report.py (docs/benchmarks/aws.html from docs/benchmarks/aws/*.json). None needs AWS.
 
-    python3 -m unittest discover -s .github/scripts -p 'test_benchmark_report.py'
+    python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
 """
 import glob, importlib, json, os, pathlib, re, shutil, sys, tempfile, unittest
 

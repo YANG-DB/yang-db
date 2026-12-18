@@ -92,7 +92,7 @@ ZSTD codecs are not allowed on k-NN indices.
 - **Expected for us:** a similar disk cut. Our documents are small and many, and relations are stored twice, so
   `_source` is a large share of the store.
 
-**Measure.** Run `docker/bench/bench.py --load` at scale 10 on two clusters, with and without the codec. Compare:
+**Measure.** Run `benchmarks/engine/bench.py --load` at scale 10 on two clusters, with and without the codec. Compare:
 - store size, from `GET _cat/indices?bytes=b` (add a `--store` report to the harness, a few lines);
 - load time;
 - the usual p50 and OpenSearch ops. CI's 10% gate covers the latency side.

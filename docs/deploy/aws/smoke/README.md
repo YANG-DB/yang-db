@@ -60,7 +60,7 @@ does not claim), and approve the environment. Read the job summary.
 
 The workflow has a **`scale`** input: `off` (default, what every earlier run did; the benchmark report calls it **small**),
 `medium` or `large`. All the numbers are in one place, one block per scale at the top of `smoke.sh` (a later `huge` is one
-more block there, its name in `SCALES`, and one entry in `.github/scripts/benchmark_report.py`); `scale_rows` (optional, `medium`
+more block there, its name in `SCALES`, and one entry in `benchmarks/report/benchmark_report.py`); `scale_rows` (optional, `medium`
 and `large` only, at least 100,000) changes the load size.
 
 | | `off` (small) | `medium` | `large` |
@@ -151,7 +151,7 @@ To put a run on the page:
 2. Read the file. Check by eye that it has no run id, endpoint, account or name (`benchmark_report.py --check` also refuses one).
 3. Save it as `docs/benchmarks/aws/<scale>.json` with `<scale>` the `scale` inside it (`small`, `medium` or `large`), replacing
    the older run of that scale.
-4. `python3 .github/scripts/benchmark_report.py --write` regenerates `docs/benchmarks/aws.html`; commit both in a pull request
+4. `python3 benchmarks/report/benchmark_report.py --write` regenerates `docs/benchmarks/aws.html`; commit both in a pull request
    (CI runs `--check`).
 
 A failed or partial run still writes the file: its failed checks are listed and the measures it did not reach stay `null`

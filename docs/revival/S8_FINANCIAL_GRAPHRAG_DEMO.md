@@ -127,7 +127,7 @@ documented architecture and published pricing only, and say so. Plan assumes (i)
 | p95 latency, Q2/Q3 | C within 3× of D; Q4 within the F26 budget or truncated and flagged |
 | Components to deploy and operate | C adds none to an existing OpenSearch; D lists its services |
 | Freshness | new article queryable in C within the refresh interval; D's measured pipeline delay |
-| OpenSearch work per query | recorded from `docker/bench` (operations, hits) and `?profile=true` |
+| OpenSearch work per query | recorded from `benchmarks/engine` (operations, hits) and `?profile=true` |
 | Hub safety | Q4 on a million-edge supplier fails fast or truncates, never overloads the cluster |
 
 Losses are published. Expected: D wins raw latency on depth ≥ 3 (L1).

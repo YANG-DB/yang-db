@@ -13,11 +13,11 @@ For each query it records:
   - result size: entities and relationships returned
 Each query first runs `--warmup` times unmeasured, so the planner's cached counts are in place.
 
-    python3 docker/bench/bench.py                                  # tutorial data already loaded
-    python3 docker/bench/bench.py --load --scale 10                # load 10 copies of the tutorial data first
-    python3 docker/bench/bench.py --baseline docker/bench/baseline.json   # compare OpenSearch work with a baseline
-    python3 docker/bench/bench.py --out bench.json --write-baseline docker/bench/baseline.json
-    python3 docker/bench/bench.py --report old.json new.json       # one comparison table from several results files
+    python3 benchmarks/engine/bench.py                                  # tutorial data already loaded
+    python3 benchmarks/engine/bench.py --load --scale 10                # load 10 copies of the tutorial data first
+    python3 benchmarks/engine/bench.py --baseline benchmarks/engine/baseline.json   # compare OpenSearch work with a baseline
+    python3 benchmarks/engine/bench.py --out bench.json --write-baseline benchmarks/engine/baseline.json
+    python3 benchmarks/engine/bench.py --report old.json new.json       # one comparison table from several results files
 
 With --baseline, exits non-zero if any query fails, or does more than 10% more OpenSearch work than the baseline
 (a fresh load can change a few queries' plans slightly; see compare()). Less work is reported, not an error: update
@@ -27,7 +27,7 @@ import http.client as _http_client
 import argparse, datetime, json, math, os, re, subprocess, sys, tempfile, time, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "e2e"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "docker", "e2e"))
 import doc_queries  # noqa: E402  (query set and the run helper)
 import load_tutorial  # noqa: E402
 from load_tutorial import http  # noqa: E402
