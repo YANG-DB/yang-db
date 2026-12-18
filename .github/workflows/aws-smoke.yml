@@ -44,6 +44,25 @@ on:
           - "2"
           - "3"
         default: "1"
+      data_nodes:
+        description: "Data nodes of the domain. 1: the usual one node, as always. 2 or 3: that many m6g.large.search nodes (needs scale medium or large; costs more per hour, AWS cost not measured), plus the multi-node rows (cluster health, replicas, shard spread)"
+        required: false
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+        default: "1"
+      zone_aware:
+        description: "Spread the data nodes over 2 availability zones (3 with 3 nodes). Needs data_nodes 2 or 3; a refused combination stops the run before anything is created"
+        required: false
+        type: boolean
+        default: false
+      dedicated_masters:
+        description: "Add 3 dedicated master nodes (m6g.large.search; needs scale medium or large; costs more per hour, AWS cost not measured)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -67,6 +86,10 @@ jobs:
       SMOKE_BULK_ROWS: ${{ github.event.inputs.scale_rows }}
       # engine containers on the runner, behind docs/deploy/aws/smoke/balancer.sh when more than one (1 = the usual run)
       SMOKE_ENGINE_TASKS: ${{ github.event.inputs.engine_tasks || '1' }}
+      # domain topology, validated by smoke.sh preflight before anything is created (1 / false / false = the usual one node)
+      SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '1' }}
+      SMOKE_ZONE_AWARE: ${{ github.event.inputs.zone_aware || 'false' }}
+      SMOKE_DEDICATED_MASTERS: ${{ github.event.inputs.dedicated_masters || 'false' }}
       DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
       # same value as in ci.yml; mvn_retry.sh runs $MVN
       MVN: mvn -B -ntp
@@ -79,6 +102,11 @@ jobs:
           [ -n "$acct" ] && echo "::add-mask::$acct"
           exit 0
       - uses: actions/checkout@v4
+
+      # First, before the build and before anything is created: an invalid topology (zone_aware with one node, more nodes on scale
+      # off) stops here. No AWS call.
+      - name: Check the domain settings (no AWS call)
+        run: bash docs/deploy/aws/smoke/smoke.sh preflight
 
       - uses: actions/setup-java@v4
         with:
@@ -134,6 +162,9 @@ jobs:
           # checks stay on task 1. 1 prints nothing. The restart restarts every task, then the balancer (1: docker restart
           # yangdb-smoke, as always)
           TASK_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh task-args)"
+          # data_nodes 2 or 3, zone_aware, dedicated_masters: records the topology in results.json; the multi-node rows run in
+          # the probe step below (they create a scratch index, which needs the master user). Nothing for the usual one node
+          CLUSTER_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh cluster-args)"
           RESTART_CMD="$(bash docs/deploy/aws/smoke/smoke.sh restart-cmd)"
           echo "engine_tasks=$SMOKE_ENGINE_TASKS: $TASK_ARGS"
           # the fuse-mcp process (built above, jar-with-dependencies) runs on this runner next to the engine and talks to it over
@@ -142,7 +173,7 @@ jobs:
           test -f "$MCP_JAR"
           # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --feature-checks --mcp-cmd "java -jar $MCP_JAR" $SCALE_ARGS $SCALE_META $TASK_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --feature-checks --mcp-cmd "java -jar $MCP_JAR" $SCALE_ARGS $SCALE_META $TASK_ARGS $CLUSTER_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
       # check); the teardown stays `always()`. A cancelled run skips them.
@@ -151,8 +182,9 @@ jobs:
         if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
         run: |
           set -o pipefail
+          # shellcheck disable=SC2046 # the arguments of data_nodes, zone_aware and dedicated_masters, nothing for one node
           python3 docs/deploy/aws/smoke/smoke_checks.py --phase probe --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --results-json results.json --summary "$GITHUB_STEP_SUMMARY" | tee probe.log
+            $(bash docs/deploy/aws/smoke/smoke.sh cluster-args) --results-json results.json --summary "$GITHUB_STEP_SUMMARY" | tee probe.log
 
       # As the master user: each permission of the engine role away in turn, the suite rerun as the engine role, the role restored
       - name: Minimal role (one permission at a time)

@@ -523,7 +523,7 @@ its query timer misses `GET /query/cypher/run` (KNOWN_ISSUES Q58) and it has no 
 (planned for 0.19.0). Separate Fargate
 tasks are a later run. Until then, keep sticky sessions (Step 6, "More tasks").
 
-What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains, UltraWarm
+What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains (the smoke test's `data_nodes`, `zone_aware` and `dedicated_masters` inputs are built, with their checks, but not yet run on AWS), UltraWarm
 or other storage tiers, your own mappings and query mix, and anything bigger than large (a huge size is planned). Until a run is
 recorded the page says so and shows no numbers. Check the domain's real price in the
 [AWS pricing calculator](https://calculator.aws/) for your region. The smoke test's own runbook, including how a result is

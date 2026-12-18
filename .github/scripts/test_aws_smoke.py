@@ -2216,3 +2216,241 @@ class ResultsJson(unittest.TestCase):
         code = "\n".join(l for l in w.splitlines() if not l.lstrip().startswith("#"))
         self.assertIsNone(re.search(r"\b(cat|echo|jq|head|tail|print)\b[^\n]*results\.json", code), "results.json is printed")
         self.assertEqual(2, code.count("--results-json results.json"))  # the checks step and the probe step
+
+
+class MultiNodeDomain(unittest.TestCase):
+    """data_nodes, zone_aware, dedicated_masters: the create arguments, the offline refusals and the multi-node rows."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.log = os.path.join(self.tmp, "calls.log")
+        fake = os.path.join(self.tmp, "aws")
+        with open(fake, "w") as f:
+            f.write(f"""#!/usr/bin/env bash
+echo "$*" >> "{self.log}"
+case "$*" in
+  *list-domain-names*) ;;
+  *DomainStatus.Processing*) echo False ;;
+  *DomainStatus.Endpoint*) echo search-x.us-east-2.es.amazonaws.com ;;
+  *"sts get-caller-identity"*) echo 123456789012 ;;
+  *create-domain*) echo yangdb-smoke-2-19 ;;
+esac
+""")
+        os.chmod(fake, 0o755)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("SMOKE_")}
+        self.env.update(PATH=self.tmp + os.pathsep + os.environ["PATH"], AWS_REGION="us-east-2",
+                        DEPLOYER_ROLE_ARN="arn:aws:iam::123456789012:role/deployer")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def sh(self, sub, **env):
+        return subprocess.run(["bash", SMOKE_SH, sub], env=dict(self.env, **env), capture_output=True, text=True)
+
+    def cluster_config(self, **env):
+        r = self.sh("create", **env)
+        self.assertEqual(0, r.returncode, r.stderr)
+        with open(self.log) as f:
+            call = [l for l in f.read().splitlines() if l.startswith("opensearch create-domain")][0]
+        return re.search(r"--cluster-config (\S+) --ebs-options", call).group(1)
+
+    def test_defaults_reproduce_the_one_node_create_call_exactly(self):
+        want = "InstanceType=t3.small.search,InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false"
+        self.assertEqual(want, self.cluster_config())
+        os.remove(self.log)
+        self.assertEqual(want, self.cluster_config(SMOKE_DATA_NODES="1", SMOKE_ZONE_AWARE="false", SMOKE_DEDICATED_MASTERS="false"))
+        os.remove(self.log)
+        self.assertEqual(want, self.cluster_config(SMOKE_DATA_NODES="", SMOKE_ZONE_AWARE="", SMOKE_DEDICATED_MASTERS=""))
+        self.assertEqual("", self.sh("cluster-args").stdout.strip())
+
+    def test_two_nodes_zone_aware_use_two_zones(self):
+        env = dict(SMOKE_SCALE="medium", SMOKE_DATA_NODES="2", SMOKE_ZONE_AWARE="true")
+        self.assertEqual("InstanceType=m6g.large.search,InstanceCount=2,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=true,"
+                         "ZoneAwarenessConfig={AvailabilityZoneCount=2}", self.cluster_config(**env))
+        self.assertEqual("--data-nodes 2 --zone-aware", self.sh("cluster-args", **env).stdout.strip())
+
+    def test_three_nodes_with_masters(self):
+        env = dict(SMOKE_SCALE="large", SMOKE_DATA_NODES="3", SMOKE_DEDICATED_MASTERS="true")
+        self.assertEqual("InstanceType=m6g.large.search,InstanceCount=3,DedicatedMasterEnabled=true,DedicatedMasterType=m6g.large.search,"
+                         "DedicatedMasterCount=3,ZoneAwarenessEnabled=false", self.cluster_config(**env))
+        self.assertEqual("--data-nodes 3 --dedicated-masters", self.sh("cluster-args", **env).stdout.strip())
+
+    def test_three_nodes_zone_aware_use_three_zones(self):
+        c = self.cluster_config(SMOKE_SCALE="medium", SMOKE_DATA_NODES="3", SMOKE_ZONE_AWARE="true")
+        self.assertIn("ZoneAwarenessConfig={AvailabilityZoneCount=3}", c)
+
+    def test_invalid_combinations_are_refused_before_any_aws_call(self):
+        cases = [(dict(SMOKE_ZONE_AWARE="true"), "zone_aware needs data_nodes"),
+                 (dict(SMOKE_SCALE="medium", SMOKE_ZONE_AWARE="true"), "zone_aware needs data_nodes"),
+                 (dict(SMOKE_DATA_NODES="2"), "scale medium or large"),
+                 (dict(SMOKE_DATA_NODES="3", SMOKE_ZONE_AWARE="true"), "scale medium or large"),
+                 (dict(SMOKE_DEDICATED_MASTERS="true"), "scale medium or large"),
+                 (dict(SMOKE_DATA_NODES="4", SMOKE_SCALE="medium"), "must be 1, 2 or 3"),
+                 (dict(SMOKE_ZONE_AWARE="maybe"), "must be true or false"),
+                 (dict(SMOKE_SCALE="medium", SMOKE_DEDICATED_MASTERS="yes"), "must be true or false")]
+        for env, text in cases:
+            for sub in ("preflight", "create"):
+                if os.path.exists(self.log):
+                    os.remove(self.log)
+                r = self.sh(sub, **env)
+                self.assertEqual(2, r.returncode, (env, sub, r.stderr))
+                self.assertIn(text, r.stderr, env)
+                self.assertFalse(os.path.exists(self.log), f"no aws call: {env} {sub}")
+
+    def test_valid_combinations_pass_the_preflight(self):
+        for env in ({}, dict(SMOKE_SCALE="medium", SMOKE_DATA_NODES="2", SMOKE_ZONE_AWARE="true"),
+                    dict(SMOKE_SCALE="large", SMOKE_DATA_NODES="3", SMOKE_ZONE_AWARE="true", SMOKE_DEDICATED_MASTERS="true"),
+                    dict(SMOKE_SCALE="medium", SMOKE_DEDICATED_MASTERS="true")):
+            self.assertEqual(0, self.sh("preflight", **env).returncode, env)
+
+    def test_workflow_passes_the_inputs_checks_first_and_keeps_the_defaults(self):
+        w = workflow_text()
+        for name in ("data_nodes", "zone_aware", "dedicated_masters"):
+            self.assertIn(f"      {name}:\n", w)
+        self.assertIn("SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '1' }}", w)
+        self.assertIn("SMOKE_ZONE_AWARE: ${{ github.event.inputs.zone_aware || 'false' }}", w)
+        self.assertIn("SMOKE_DEDICATED_MASTERS: ${{ github.event.inputs.dedicated_masters || 'false' }}", w)
+        self.assertRegex(w, r'(?s)data_nodes:.*?default: "1"')
+        self.assertLess(w.index("smoke.sh preflight"), w.index("Build the distribution"))
+        self.assertLess(w.index("smoke.sh preflight"), w.index("smoke.sh create"))
+        self.assertIn("if: always()", re.split(r"(?m)^      - ", w)[-1])  # the delete step stays last and always
+
+    # ---- the rows
+
+    def sc(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        sc.new_results("medium", "m6g.large.search", 50, None, "2.19", "2026-12-18")
+        return sc
+
+    def domain(self, nodes=2, health="green", shards=None, zones=True, scratch="green", attrs=True):
+        shards = shards if shards is not None else [
+            {"index": "dragon", "shard": "0", "prirep": "p", "state": "STARTED", "node": "node-a"},
+            {"index": "dragon", "shard": "0", "prirep": "r", "state": "STARTED", "node": "node-b"},
+            {"index": "memberof", "shard": "0", "prirep": "p", "state": "STARTED", "node": "node-b"},
+            {"index": "memberof", "shard": "0", "prirep": "r", "state": "STARTED", "node": "node-a"},
+            {"index": ".kibana", "shard": "0", "prirep": "p", "state": "STARTED", "node": "node-a"}]
+        seen = []
+
+        def handler(m, p, b):
+            seen.append((m, p))
+            if p == "/_cluster/health":
+                return 200, json.dumps({"status": health, "number_of_data_nodes": nodes})
+            if p.startswith("/_cluster/health/smoke_scratch"):
+                return 200, json.dumps({"status": scratch, "timed_out": scratch != "green"})
+            if p.startswith("/_cat/shards"):
+                return 200, json.dumps(shards)
+            if p.startswith("/_cat/nodeattrs"):
+                if not attrs:
+                    return 200, "[]"
+                return 200, json.dumps([{"node": "node-a", "attr": "zone", "value": "z1"}, {"node": "node-b", "attr": "zone", "value": "z2" if zones else "z1"}])
+            if m == "GET" and "_settings" in p:
+                return 200, json.dumps({"dragon": {"settings": {"index.number_of_replicas": "1"}}, "memberof": {"settings": {"index.number_of_replicas": "1"}}})
+            return 200, "{}"
+        d = ProductionChecks.FakeDomain(handler)
+        d.seen = seen
+        return d
+
+    def test_a_good_two_node_domain_passes_every_row_and_records_numbers_only(self):
+        sc = self.sc()
+        d = self.domain()
+        sc.check_multi_node(d, 2, zone_aware=True)
+        self.assertEqual([], [r for r in sc.rows if r[3] == "FAIL"], sc.rows)
+        self.assertEqual({"data_nodes": 2, "zone_aware": True, "dedicated_masters": False, "status": "green", "shards_per_node": [2, 2]}, sc.results["cluster"])
+        self.assertIn(("DELETE", "/smoke_scratch_replicas"), d.calls[2:])
+        put = [c for c in d.calls if c[0] == "PUT"]
+        self.assertEqual(1, len(put))
+
+    def test_the_scratch_index_has_n_minus_one_replicas_capped_and_is_always_deleted(self):
+        sc = self.sc()
+        bodies = []
+        d = self.domain(nodes=3)
+        inner = d.handler
+        d.handler = lambda m, p, b: (bodies.append(b) if m == "PUT" else None) or inner(m, p, b)
+        sc.check_multi_node(d, 3)
+        self.assertEqual(2, bodies[0]["settings"]["index"]["number_of_replicas"])
+        sc.rows.clear()
+        d2 = self.domain(nodes=2, scratch="yellow")
+        sc.check_multi_node(d2, 2)
+        self.assertIn(("DELETE", "/smoke_scratch_replicas"), d2.calls[3:])
+        self.assertIn("FAIL", [r[3] for r in sc.rows if "scratch" in r[0]])
+
+    def test_wrong_node_count_or_yellow_health_fails(self):
+        sc = self.sc()
+        sc.check_multi_node(self.domain(nodes=1), 2)
+        self.assertEqual("FAIL", sc.rows[0][3])
+        sc.rows.clear()
+        sc.check_multi_node(self.domain(nodes=2, health="yellow"), 2)
+        self.assertEqual("FAIL", sc.rows[0][3])
+        self.assertEqual("yellow", sc.results["cluster"]["status"])
+
+    def test_a_node_without_shards_fails_the_spread_row(self):
+        sc = self.sc()
+        only_a = [{"index": "dragon", "shard": "0", "prirep": "p", "state": "STARTED", "node": "node-a"}]
+        sc.check_multi_node(self.domain(shards=only_a), 2)
+        spread = [r for r in sc.rows if r[0].startswith("shards per node")][0]
+        self.assertEqual("FAIL", spread[3])
+        self.assertEqual([1], sc.results["cluster"]["shards_per_node"])
+
+    def test_zone_row_fails_when_a_primary_and_its_replica_share_a_zone_and_is_info_when_unknown(self):
+        sc = self.sc()
+        sc.check_multi_node(self.domain(zones=False), 2, zone_aware=True)
+        self.assertEqual("FAIL", [r for r in sc.rows if "zones" in r[0]][0][3])
+        sc.rows.clear()
+        sc.check_multi_node(self.domain(attrs=False), 2, zone_aware=True)
+        row = [r for r in sc.rows if "zones" in r[0]][0]
+        self.assertEqual("info", row[3])
+        self.assertIn("not checked", row[2])
+
+    def test_no_zone_row_without_zone_aware(self):
+        sc = self.sc()
+        sc.check_multi_node(self.domain(), 2)
+        self.assertEqual([], [r for r in sc.rows if "zones" in r[0]])
+
+    def test_the_written_results_hold_no_node_name_or_address(self):
+        sc = self.sc()
+        sc.check_multi_node(self.domain(), 2, zone_aware=True)
+        sc.tally_checks()
+        path = os.path.join(self.tmp, "results.json")
+        sc.write_results(path)
+        text = open(path).read()
+        for bad in ("node-a", "node-b", "z1", "z2"):
+            self.assertNotIn(bad, text)
+        for pat in ResultsJson.PATTERNS:
+            self.assertIsNone(re.search(pat, text), pat)
+        self.assertEqual([2, 2], json.loads(text)["cluster"]["shards_per_node"])
+
+    def test_one_node_run_has_a_null_cluster_and_the_probe_phase_fills_the_checks_file(self):
+        sc = self.sc()
+        self.assertIsNone(sc.results["cluster"])
+        path = os.path.join(self.tmp, "results.json")
+        sc.results["cluster"] = {"data_nodes": 2, "zone_aware": False, "dedicated_masters": False, "status": None, "shards_per_node": None}
+        sc.tally_checks()
+        sc.write_results(path)
+        self.assertIsNone(json.load(open(path))["cluster"]["status"])
+        sc.rows.clear()
+        sc.new_results(None, None, None, None, "2.19")
+        sc.check_multi_node(self.domain(), 2)
+        sc.tally_checks()
+        sc.write_results(path)
+        r = json.load(open(path))
+        self.assertEqual(("green", [2, 2], "medium"), (r["cluster"]["status"], r["cluster"]["shards_per_node"], r["scale"]))
+
+    def test_main_probe_phase_runs_the_rows_only_with_data_nodes_and_rejects_zone_aware_on_one_node(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        ran = []
+        orig = (sc.probe_service, sc.check_multi_node, sc.write_summary)
+        sc.probe_service = lambda d: None
+        sc.check_multi_node = lambda d, n, z=False, m=False: ran.append((n, z, m))
+        sc.write_summary = lambda *a, **k: None
+        try:
+            base = ["--phase", "probe", "--local-opensearch", "http://127.0.0.1:1"]
+            self.assertEqual(0, sc.main(base))
+            self.assertEqual([], ran)
+            self.assertEqual(0, sc.main(base + ["--data-nodes", "3", "--zone-aware", "--dedicated-masters"]))
+            self.assertEqual([(3, True, True)], ran)
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                sc.main(base + ["--zone-aware"])
+        finally:
+            sc.probe_service, sc.check_multi_node, sc.write_summary = orig

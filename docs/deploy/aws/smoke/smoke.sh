@@ -10,6 +10,11 @@
 #   smoke.sh engine     start the engine image against the domain with opensearch.auth.type = sigv4
 #   smoke.sh scale-args print the --bulk-rows / --projection-sizes arguments of smoke_checks.py for $SMOKE_SCALE
 #   smoke.sh scale-meta print the --scale / --instance-type / --volume-gb arguments (they name the run in results.json)
+#   smoke.sh preflight  check SMOKE_DATA_NODES / SMOKE_ZONE_AWARE / SMOKE_DEDICATED_MASTERS against $SMOKE_SCALE; refuses an invalid
+#                       combination before anything is created (create runs it first; no AWS call)
+#   smoke.sh cluster-config print the --cluster-config value create passes to aws opensearch create-domain
+#   smoke.sh cluster-args print the --data-nodes / --zone-aware / --dedicated-masters arguments of smoke_checks.py (nothing for
+#                       the usual one-node domain)
 #   smoke.sh task-args  print the --balancer / --tasks arguments of smoke_checks.py for $SMOKE_ENGINE_TASKS (nothing for 1)
 #   smoke.sh task-names print the engine containers' names, one per task
 #   smoke.sh restart-cmd print the command that restarts the engine (every task, then the balancer)
@@ -27,6 +32,9 @@
 #   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
 #   SMOKE_ENGINE_TASKS     1 (default, one engine as always), 2 or 3: that many engine containers on this runner behind
 #                          balancer.sh (nginx least_conn). They share the runner's CPU: balancing, not scale-out
+#   SMOKE_DATA_NODES       1 (default), 2 or 3 data nodes of the domain (2 and 3 need scale medium or large)
+#   SMOKE_ZONE_AWARE       false (default) or true: spread the data nodes over 2 availability zones (3 with 3 nodes); needs 2 or 3 nodes
+#   SMOKE_DEDICATED_MASTERS false (default) or true: three dedicated master nodes of MASTER_TYPE (needs scale medium or large)
 # the scale constants are read through _scale_var (indirect expansion), which shellcheck cannot follow
 # shellcheck disable=SC2034
 set -euo pipefail
@@ -88,6 +96,17 @@ else
     PROJECTION_SIZES="$BIGGER_PROJECTION_FIXED,$BULK_ROWS"
 fi
 
+# Domain topology: the defaults are the one data node of every earlier run. Rules checked by preflight, before anything is
+# created (AWS's own rules for zone awareness: the data node count is a multiple of the zone count; one node cannot be
+# zone aware). t3.small.search (scale off) is refused for more than one node and for dedicated masters: not verified
+# against AWS, the smoke test asks for m6g.large.search (scale medium or large), which is documented for both.
+DATA_NODES="${SMOKE_DATA_NODES:-1}"
+ZONE_AWARE="${SMOKE_ZONE_AWARE:-false}"
+DEDICATED_MASTERS="${SMOKE_DEDICATED_MASTERS:-false}"
+MASTER_TYPE=m6g.large.search
+MASTER_COUNT=3
+if [ "$DATA_NODES" = 3 ]; then AZ_COUNT=3; else AZ_COUNT=2; fi
+
 # Engine tasks: task 1 is the container yangdb-smoke on port 8888 (what every run had), task k is yangdb-smoke-task<k> on
 # port 8888+k (8889 is the renewal engine's). With 2 or more they share the network yangdb-smoke-net with the balancer,
 # published on BALANCER_PORT. The checks stay on task 1; the multi-task rows use the balancer and each task directly.
@@ -110,6 +129,44 @@ DRAGONS_PATTERNS='["dragon","person","horse","kingdom","guild","idx_fire_*","idx
 # step 1, "to load data through the engine"). indices:admin/create is not in that list: the loader's init call
 # creates the indices, so it is needed; the first run confirms it, and README.md says how to fold it back.
 LOAD_ACTIONS='["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put","indices:monitor/settings/get","indices:admin/mappings/get","indices:admin/refresh*"]'
+
+# Prints every problem of the topology settings on stderr and returns 2 if there is one. No AWS call.
+preflight() {
+    local bad=0 problem
+    problem() { echo "refused: $*" >&2; bad=1; }
+    [[ "$DATA_NODES" =~ ^[1-3]$ ]] || problem "SMOKE_DATA_NODES must be 1, 2 or 3, not '$DATA_NODES'"
+    [[ "$ZONE_AWARE" =~ ^(true|false)$ ]] || problem "SMOKE_ZONE_AWARE must be true or false, not '$ZONE_AWARE'"
+    [[ "$DEDICATED_MASTERS" =~ ^(true|false)$ ]] || problem "SMOKE_DEDICATED_MASTERS must be true or false, not '$DEDICATED_MASTERS'"
+    if [ "$bad" = 0 ]; then
+        if [ "$ZONE_AWARE" = true ]; then
+            if [ "$DATA_NODES" -lt 2 ]; then
+                problem "zone_aware needs data_nodes of 2 or 3: one node cannot be spread over zones"
+            elif [ $((DATA_NODES % AZ_COUNT)) != 0 ]; then
+                problem "zone_aware: data_nodes ($DATA_NODES) must be a multiple of the zone count ($AZ_COUNT)"
+            fi
+        fi
+        if [ "$SCALE" = off ] && { [ "$DATA_NODES" -gt 1 ] || [ "$DEDICATED_MASTERS" = true ]; }; then
+            problem "more than one data node or dedicated masters need scale medium or large ($MASTER_TYPE): scale off is the one-node $OFF_INSTANCE_TYPE domain"
+        fi
+    fi
+    return $((bad * 2))
+}
+
+# The value of --cluster-config: with the defaults exactly what create always passed.
+cluster_config() {
+    local c="InstanceType=${INSTANCE_TYPE},InstanceCount=${DATA_NODES}"
+    if [ "$DEDICATED_MASTERS" = true ]; then
+        c="$c,DedicatedMasterEnabled=true,DedicatedMasterType=${MASTER_TYPE},DedicatedMasterCount=${MASTER_COUNT}"
+    else
+        c="$c,DedicatedMasterEnabled=false"
+    fi
+    if [ "$ZONE_AWARE" = true ]; then
+        c="$c,ZoneAwarenessEnabled=true,ZoneAwarenessConfig={AvailabilityZoneCount=${AZ_COUNT}}"
+    else
+        c="$c,ZoneAwarenessEnabled=false"
+    fi
+    echo "$c"
+}
 
 run() { echo "+ $*"; "$@"; }
 log() { echo "== $*"; }
@@ -140,8 +197,9 @@ endpoint_of() {
 }
 
 cmd_create() {
+    preflight || exit 2   # before any AWS call
     : "${DEPLOYER_ROLE_ARN:?set DEPLOYER_ROLE_ARN (the role that becomes the master user of the domain)}"
-    log "Domain $DOMAIN, OpenSearch_$VERSION, $REGION, scale=$SCALE ($INSTANCE_TYPE, ${VOLUME_GB} GB gp3)"
+    log "Domain $DOMAIN, OpenSearch_$VERSION, $REGION, scale=$SCALE ($INSTANCE_TYPE, ${VOLUME_GB} GB gp3), data nodes $DATA_NODES, zone aware $ZONE_AWARE, dedicated masters $DEDICATED_MASTERS"
 
     # one smoke domain at a time: a left-over one costs money and may be what a failed run needs to be looked at
     local existing
@@ -179,7 +237,7 @@ EOF
 
     run aws opensearch create-domain --region "$REGION" --domain-name "$DOMAIN" \
         --engine-version "OpenSearch_${VERSION}" \
-        --cluster-config InstanceType="${INSTANCE_TYPE}",InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false \
+        --cluster-config "$(cluster_config)" \
         --ebs-options EBSEnabled=true,VolumeType=gp3,VolumeSize="${VOLUME_GB}" \
         --node-to-node-encryption-options Enabled=true \
         --encryption-at-rest-options Enabled=true \
@@ -382,6 +440,14 @@ cmd_scale_meta() {
     echo "--scale $REPORT_NAME --instance-type $INSTANCE_TYPE --volume-gb $VOLUME_GB"
 }
 
+cmd_cluster_args() {
+    local out=""
+    [ "$DATA_NODES" -gt 1 ] && out="--data-nodes $DATA_NODES"
+    [ "$ZONE_AWARE" = true ] && out="$out --zone-aware"
+    [ "$DEDICATED_MASTERS" = true ] && out="$out --dedicated-masters"
+    echo "${out# }"
+}
+
 cmd_task_args() {
     [ "$TASKS" -gt 1 ] || return 0   # one task prints nothing: the checks run exactly as before
     local t urls=""
@@ -401,6 +467,9 @@ cmd_restart_cmd() {
 case "${1:-}" in
     scale-args) cmd_scale_args ;;
     scale-meta) cmd_scale_meta ;;
+    preflight) preflight ;;
+    cluster-config) cluster_config ;;
+    cluster-args) cmd_cluster_args ;;
     task-args) cmd_task_args ;;
     task-names) task_names ;;
     restart-cmd) cmd_restart_cmd ;;
@@ -410,5 +479,5 @@ case "${1:-}" in
     fgac) cmd_fgac ;;
     assume) cmd_assume ;;
     engine) cmd_engine ;;
-    *) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    *) sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
