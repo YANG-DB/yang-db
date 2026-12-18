@@ -76,6 +76,11 @@ LARGE_INSTANCE_TYPE=m6g.large.search
 LARGE_VOLUME_GB=100
 LARGE_BULK_ROWS=1000000
 BIGGER_PROJECTION_FIXED=100000   # the projection sizes of medium and large are this and the bulk rows
+# medium and large send the bulk load in requests of at most this many rows (smoke_checks.py --bulk-request-rows). The engine
+# holds a whole request in memory while it loads it (1 GB heap in the image): 500,000 rows in one request loaded on medium,
+# 750,000 in one request failed on large with no row stored (docs/benchmarks/BULK_LOAD_INVESTIGATION.md). Half the size that
+# loaded; not a measured optimum. off keeps its one request of 100,000 rows.
+BULK_REQUEST_ROWS=250000
 case " $SCALES " in
     *" $SCALE "*) ;;
     *) echo "SMOKE_SCALE must be one of: ${SCALES// /, } (not '$SCALE')" >&2; exit 2 ;;
@@ -432,7 +437,7 @@ cmd_renew() {
 
 cmd_scale_args() {
     local extra=""
-    [ "$SCALE" != off ] && extra=" --rerun-after-bulk"   # off prints exactly what the workflow always passed
+    [ "$SCALE" != off ] && extra=" --bulk-request-rows $BULK_REQUEST_ROWS --rerun-after-bulk"   # off prints exactly what the workflow always passed
     echo "--bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES$extra"
 }
 

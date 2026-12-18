@@ -67,6 +67,7 @@ and `large` only, at least 100,000) changes the load size.
 |---|---|---|---|
 | Domain | one `t3.small.search` data node, 10 GB gp3 | one `m6g.large.search` data node, 50 GB gp3 | one `m6g.large.search` data node, 100 GB gp3 |
 | Bulk load (`--bulk-rows`) | 100,000 Horse rows | 250,000 Horse rows (`scale_rows` overrides) | 1,000,000 Horse rows (`scale_rows` overrides) |
+| Rows per load request (`--bulk-request-rows`) | all in one request | at most 250,000 | at most 250,000 |
 | Projection test (`--projection-sizes`) | 1,000, 10,000, 100,000 | 100,000 and 250,000 | 100,000 and 1,000,000 |
 | After the load (`--rerun-after-bulk`) | not run | latency, concurrency and the traversal-budget checks again, plus latency of a count and a first page of the bulk Horse rows | the same |
 
@@ -78,8 +79,11 @@ Horse rows are measured by the two added `Horse` rows; the traversal budget chec
 
 Why this instance and size: the [AWS quotas page](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html)
 lists `m6g.large.search` with EBS gp3 from 10 GiB to 1 TiB (100 GB is inside it) and a 10 MiB limit on one HTTP request
-payload; the engine sends a load in chunks of 10,000 rows or 5 MB by default, under that limit. Not verified: that
-the engine's own memory (the runner's Docker container) holds a 1,000,000-row request body of about 47 MB, and that
+payload; the engine sends a load in chunks of 10,000 rows or 5 MB by default, under that limit. The engine holds a whole
+load request in its 1 GB heap: 500,000 rows (about 24 MB) in one request loaded on `medium`, 750,000 (about 36 MB) in one
+request failed on `large` with no row stored, so medium and large now send at most 250,000 rows per request
+([investigation](../../../benchmarks/BULK_LOAD_INVESTIGATION.md)). A failed load request stops the load, and `results.json`
+keeps why: `bulk_load.error` (the HTTP status and the start of the answer, masked), `requests_answered` and `rows_stored`. Not verified: that
 `m6g.large.search` offers the OpenSearch version you pick (check the console for 3.x).
 
 Time (the job stops at 120 minutes, not raised): the create step waits at most 45 minutes and the delete at most 30,

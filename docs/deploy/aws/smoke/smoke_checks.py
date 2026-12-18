@@ -34,7 +34,8 @@ Production questions (every figure is measured in the run, no threshold is assum
   settings     the shards, replicas and codec the engine gave its indices (read as the engine role)
   --phase probe   as the master user (the deployer role): which index.codec values, shard and replica settings and a
                force-merge the service accepts, on throw-away indices that are deleted at the end
-  bulk         with --bulk-rows N: N generated Horse rows through the engine in one request (the engine sends them in
+  bulk         with --bulk-rows N: N generated Horse rows through the engine in one request, or in requests of at most
+               --bulk-request-rows rows (the engine holds a whole request in memory; it sends each one to OpenSearch in
                chunks): seconds, rows per second, failures, stored count; the 429s are read from the domain's write
                thread pool (`rejected`) in the probe phase and from the engine log
   --phase minimize  as the master user: take each permission of the engine role away, one at a time, rerun a small
@@ -61,7 +62,9 @@ Production questions (every figure is measured in the run, no threshold is assum
 
 results.json (--results-json PATH, schema_version 1; the benchmark report docs/benchmarks/aws.html is built from it):
   scale, instance_type, volume_gb (from --scale, --instance-type, --volume-gb), bulk_rows, opensearch_version, date (UTC day),
-  bulk_load {seconds, rows_per_second}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
+  bulk_load {seconds, rows_per_second (both null unless every request was answered), requests, request_rows,
+  requests_answered, rows_stored (the domain's Horse count after minus before), failed_rows, error (the HTTP status and the
+  start of the answer of the request that stopped the load, or the first failed row; masked)}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
   read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms}], latency_ms {probe: {p50, p95, max, runs}},
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
   cursors_created, asked_again}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
@@ -99,6 +102,9 @@ rows = []        # (check, from the domain, from the engine, verdict)
 results = {}     # the measured numbers for --results-json
 results_ctx = ""  # "" or "_with_bulk_rows": the reads rerun on the bulk-loaded data go to their own sections
 RESULTS_SCHEMA_VERSION = 1
+# bulk_load before a load: nothing measured. error, requests_answered and rows_stored say why and how far a failed load got
+BULK_LOAD_EMPTY = {"seconds": None, "rows_per_second": None, "requests": None, "request_rows": None, "requests_answered": None,
+                   "rows_stored": None, "failed_rows": None, "error": None}
 # What the results file must never hold (the unit test scans a fake run for the same patterns)
 RESULTS_FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b"]
 forbidden = []   # (call, detail): every 403 seen
@@ -143,7 +149,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "schema_version": RESULTS_SCHEMA_VERSION, "scale": scale, "instance_type": instance_type, "volume_gb": volume_gb,
         "bulk_rows": bulk_rows or None, "opensearch_version": version,
         "date": today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
-        "bulk_load": {"seconds": None, "rows_per_second": None}, "projection": [],
+        "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
         "concurrency": None, "concurrency_with_bulk_rows": None,
         "restart_healthy_seconds": None, "multi_task": None, "cluster": None,
@@ -484,23 +490,58 @@ def restore_tutorial(fuse, domain):
     add("tutorial data reloaded after the bulk test (rehearsal only)", "-", f"{problems} problem(s)", problems == 0)
 
 
-def check_bulk_load(fuse, domain, n, restore=False):
+def bulk_requests(n, request_rows):
+    """(first row, rows) of each request of a bulk load of n rows, at most request_rows rows each (0: all in one)."""
+    step = request_rows if request_rows and request_rows > 0 else max(n, 1)
+    return [(i, min(step, n - i)) for i in range(0, n, step)]
+
+
+def check_bulk_load(fuse, domain, n, restore=False, request_rows=0):
+    """n generated Horse rows through the engine's CSV route, in requests of at most request_rows rows (0: one request).
+    The engine holds a whole request in memory while it loads it (the CSV, a document per row, an index request per row, the
+    id of every stored row in the answer), so the request size is the client's lever on the engine's heap. A request that
+    gets no answer or an error status stops the load: results.json then keeps why (bulk_load.error), how far it got
+    (requests_answered, rows_stored) and no speed, so a failed load is diagnosable without the run's logs."""
     before = domain.count("horse")
-    body = bulk_csv(n)
+    parts = bulk_requests(n, request_rows)
+    entry = {"seconds": None, "rows_per_second": None, "requests": len(parts), "request_rows": parts[0][1] if parts else 0,
+             "requests_answered": 0, "rows_stored": None, "failed_rows": 0, "error": None}
+    results["bulk_load"] = entry
+    ok = bad = size = 0
+    first = None
     t = time.time()
-    resp = engine_http("POST", f"{fuse}/load/ontology/Dragons/csv/load?" + urllib.parse.urlencode(
-        {"directive": "INSERT", "type": "vertex", "label": "Horse"}), body)
+    for k, (start, rows_in) in enumerate(parts, 1):
+        body = bulk_csv(rows_in, first_id=10_000_000 + start)
+        size += len(body)
+        try:
+            resp = engine_http("POST", f"{fuse}/load/ontology/Dragons/csv/load?" + urllib.parse.urlencode(
+                {"directive": "INSERT", "type": "vertex", "label": "Horse"}), body)
+        except Exception as e:  # noqa: BLE001 - an HTTP error status, a timeout or a closed connection: recorded, load stops
+            entry["error"] = f"request {k} of {len(parts)} ({rows_in} rows, after {round(time.time() - t)} s): {error_text(e)}"
+            break
+        entry["requests_answered"] = k
+        r_ok, r_bad, r_first = load_tutorial.count_outcomes(resp)
+        if isinstance(resp, dict) and resp.get("error"):
+            r_bad, r_first = max(r_bad, 1), r_first or load_tutorial.error_text(resp["error"])
+        ok, bad, first = ok + r_ok, bad + r_bad, first or r_first
     secs = time.time() - t
-    ok, bad, first = load_tutorial.count_outcomes(resp)
-    if isinstance(resp, dict) and resp.get("error"):
-        bad, first = max(bad, 1), first or load_tutorial.error_text(resp["error"])
+    entry["failed_rows"] = bad
+    if first and not entry["error"]:
+        entry["error"] = masked(str(first))[:300]
     domain.call("POST", "/horse/_refresh")
     after = domain.count("horse")
+    if isinstance(before, int) and isinstance(after, int):
+        entry["rows_stored"] = after - before
     want = before + n if isinstance(before, int) else "?"
-    add(f"bulk load of {n} Horse rows in one request ({len(body) / 1e6:.1f} MB): stored after", want,
-        f"{ok} loaded, {bad} failed" + (f" (first: {str(first)[:80]})" if first else "") + f"; domain {after}", bad == 0 and after == want)
-    results["bulk_load"] = {"seconds": round(secs, 1), "rows_per_second": round(n / max(secs, 0.001))}
-    add("bulk load speed", "-", f"{secs:.0f} s, {n / max(secs, 0.001):.0f} rows/s", None)
+    how = "in one request" if len(parts) == 1 else f"in {len(parts)} requests of at most {entry['request_rows']} rows"
+    got = f"{ok} loaded, {bad} failed" + (f" (first: {str(first)[:80]})" if first else "") + f"; domain {after}"
+    if entry["error"] and entry["requests_answered"] < len(parts):
+        got = f"stopped at {entry['error'][:200]}; " + got
+    add(f"bulk load of {n} Horse rows {how} ({size / 1e6:.1f} MB sent): stored after", want, got,
+        bad == 0 and after == want and entry["requests_answered"] == len(parts))
+    if entry["requests_answered"] == len(parts):   # a speed only for a load that was answered in full
+        entry["seconds"], entry["rows_per_second"] = round(secs, 1), round(n / max(secs, 0.001))
+        add("bulk load speed", "-", f"{secs:.0f} s, {n / max(secs, 0.001):.0f} rows/s", None)
     if restore:   # the CI rehearsal shares its OpenSearch with the steps after it: put the tutorial data back
         restore_tutorial(fuse, domain)
 
@@ -1672,6 +1713,7 @@ def main(argv=None):
     p.add_argument("--mcp-cmd", help="checks phase, with --feature-checks: the command that starts the fuse-mcp process, e.g. "
                    "'java -jar fuse-mcp-<version>-jar-with-dependencies.jar'; it talks to --fuse's engine over plain HTTP (no AWS credential is passed)")
     p.add_argument("--bulk-rows", type=int, default=0, help="checks phase: also load this many generated Horse rows in one request")
+    p.add_argument("--bulk-request-rows", type=int, default=0, help="with --bulk-rows: at most this many rows per load request (0: one request)")
     p.add_argument("--projection-sizes", default="", help="checks phase, with --bulk-rows: comma-separated target row counts for the projection write/read test")
     p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
@@ -1762,7 +1804,7 @@ def main(argv=None):
                 add("check_mcp_process", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
     if a.bulk_rows:
         try:
-            check_bulk_load(a.fuse, domain, a.bulk_rows)
+            check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows)
         except Exception as e:  # noqa: BLE001
             add("check_bulk_load", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
         if a.projection_sizes:   # on the generated rows, so before the rehearsal puts the tutorial data back
