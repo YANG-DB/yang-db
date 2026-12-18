@@ -29,6 +29,20 @@
 #   docs/benchmarks/  benchmarks/report/benchmark_report.py --check
 #   docs/info/components/query_language.md   V1QuerySchemaTest
 #   docs/coverage-badge.json                 diff_coverage.py baseline
+#
+# Scripts-only pull requests skip the same two heavy jobs: scripts_only=true (docs_only.py, SCRIPTS_ONLY_* lists) when
+# every changed path is docs-only-skippable or on the allow-list below, and the PR is not docs-only. "Docs checks" then
+# also runs the Python tests that "Build & test" runs in its "Cypher coverage rows" step for these paths (job names
+# unchanged, so the required checks pass by skipping exactly as for docs-only). Evidence, per entry:
+#   .github/scripts/test_aws_smoke.py          run only by that Python step; no Maven test or e2e step reads it
+#   .github/workflows/aws-smoke.yml            read only by test_aws_smoke.py (it is workflow_dispatch only)
+#   docs/deploy/aws/smoke/smoke.sh, teardown.sh  read only by test_aws_smoke.py; no ci.yml step runs them
+#   docs/deploy/aws/smoke/README.md            read by nothing
+#   benchmarks/report/*                        benchmark_report.py --check and test_benchmark_report.py (run by Docs checks)
+#   docs/benchmarks/**                         benchmark_report.py --check (aws/*.json, aws.html); no Maven test reads it
+# NOT on the list (a change runs everything): docs/deploy/aws/smoke/smoke_checks.py (both rehearsal steps run it),
+# log_tail.py and sigv4_call.py (smoke_checks.py imports them), balancer.sh (two-engine rehearsal), fgac-role.json
+# (smoke_checks.py role_body), docs/deploy/aws.md, this workflow, docs_only.py and its test, and every other path.
 # docs/info/python-client.md, query-vectors.md and the tutorial traversal-budgets.md are read by the Python client
 # job's test_docs.py, which runs on every PR. Edits to the workflow, the scripts or any non-docs file run everything.
 name: CI
@@ -70,22 +84,24 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.docs.outputs.docs_only }}
+      scripts_only: ${{ steps.docs.outputs.scripts_only }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - id: docs
         run: |
-          python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py' || { echo "docs_only=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py' || { printf 'docs_only=false\nscripts_only=false\n' >> "$GITHUB_OUTPUT"; exit 0; }
           python3 .github/scripts/docs_only.py --event "${{ github.event_name }}" --base "${{ github.base_ref }}" >> "$GITHUB_OUTPUT" \
-            || echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            || printf 'docs_only=false\nscripts_only=false\n' >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
-  # Runs only on docs-only PRs: the cheap checks of "Build & test" that a docs change can break (that job is skipped).
+  # Runs only on docs-only and scripts-only PRs: the cheap checks of "Build & test" that such a change can break (that
+  # job is skipped). The Python test steps run on scripts-only PRs only (copied from its "Cypher coverage rows" step).
   docs-checks:
     name: Docs checks
     needs: changes
-    if: ${{ needs.changes.outputs.docs_only == 'true' }}
+    if: ${{ needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.scripts_only == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -97,7 +113,15 @@ jobs:
       - run: python3 .github/scripts/release_coverage.py --check
       - run: python3 .github/scripts/cypher_coverage.py --check
       - run: python3 .github/scripts/cypher_compat_page.py --check
-      - name: Style guard (changed Java lines; none in a docs-only PR)
+      - name: Python tests and benchmark report check (scripts-only PRs)
+        if: ${{ needs.changes.outputs.scripts_only == 'true' }}
+        run: |
+          pip install botocore==1.44.22 openapi-spec-validator==0.9.0
+          python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
+          python3 benchmarks/report/benchmark_report.py --check
+          python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
+      - name: Style guard (changed Java lines; none in a docs-only or scripts-only PR)
         run: python3 .github/scripts/style_guard.py --base "${{ github.base_ref }}"
 
   # Soft check: warns (never fails) when the committed dashboard snapshot is missing, over 7 days old or behind the
@@ -138,7 +162,7 @@ jobs:
   build-test:
     name: Build & test
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.scripts_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -278,7 +302,7 @@ jobs:
   docker-e2e:
     name: Docker e2e
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.scripts_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
