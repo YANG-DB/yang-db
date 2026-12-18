@@ -68,7 +68,7 @@ scoring search. A second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are refu
 
 *The question as it was put:* the `ORDER BY` / `SKIP` / `LIMIT` errors are a behaviour change of their own, for queries that run
 today. Recommended: refuse them in 7.11 (the project's rule since Q33), and fix the one known user, the benchmark's
-warm-up query (`docker/bench/bench.py:98`), in the same PR. The alternative is to honour `LIMIT n` as a cap on rows,
+warm-up query (`benchmarks/engine/bench.py:98`), in the same PR. The alternative is to honour `LIMIT n` as a cap on rows,
 which is small but is a feature of its own.
 
 ### 2. Where the projection happens: both, in two steps
@@ -105,7 +105,7 @@ emit unreturned elements, as id-only stubs.
 | `projection` (to an index, F22) | the projected graph holds what `graph` holds: returned elements with their returned properties, stubs for a returned relationship's ends (`ProjectionTransformer.java:199` looks up the target entity, so it must exist) |
 | `count` | counts returned elements only (today: every element of every path, `CountTraversalCursor.java:62-91`) |
 
-`RETURN *` stays byte-for-byte the same on every cursor: checked with `docker/bench/snapshot.py` before and after.
+`RETURN *` stays byte-for-byte the same on every cursor: checked with `benchmarks/engine/snapshot.py` before and after.
 
 ### 4. Compatibility
 
@@ -146,7 +146,7 @@ The release note says: what changes, an example, "use `RETURN *` to keep today's
   to (a) one variable and (b) one property per variable, run both, and check the rows equal the `RETURN *` rows
   restricted to what's returned (same row count, same ids, only the listed fields). Run it on `paths`, `graph`,
   `csv` and `count`. Plus the refused items above against a live engine.
-- **Byte-for-byte:** `docker/bench/snapshot.py` before and after each step; every playground response identical.
+- **Byte-for-byte:** `benchmarks/engine/snapshot.py` before and after each step; every playground response identical.
 - **Benchmark (7.11c):** a `RETURN d.name` variant of Q9 / Q5 shows fewer bytes fetched (OpenSearch response size)
   and no more OpenSearch ops.
 

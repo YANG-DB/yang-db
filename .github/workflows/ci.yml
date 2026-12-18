@@ -26,7 +26,7 @@
 #   docs/examples/    doc_queries.py (search and otel data.js, search-tutorial/index.html), record_example_pages.py
 #   docs/map/         record_example_pages.py (recorded.js)
 #   docs/deploy/      the smoke rehearsal steps below (smoke_checks.py, balancer.sh), test_aws_smoke.py, fgac-role.json
-#   docs/benchmarks/  benchmark_report.py --check
+#   docs/benchmarks/  benchmarks/report/benchmark_report.py --check
 #   docs/info/components/query_language.md   V1QuerySchemaTest
 #   docs/coverage-badge.json                 diff_coverage.py baseline
 # docs/info/python-client.md, query-vectors.md and the tutorial traversal-budgets.md are read by the Python client
@@ -201,8 +201,8 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check
-          python3 .github/scripts/benchmark_report.py --check
-          python3 -m unittest discover -s .github/scripts -p 'test_benchmark_report.py'
+          python3 benchmarks/report/benchmark_report.py --check
+          python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
           python3 .github/scripts/openapi_drift.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_openapi_drift.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'
@@ -210,7 +210,7 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_diff_coverage.py'
           python3 -m unittest discover -s .github/scripts -p 'test_complexity.py'
           python3 -m unittest discover -s docker/tck -p 'test_run_tck.py'
-          python3 -m unittest discover -s docker/bench -p 'test_bench.py'
+          python3 -m unittest discover -s benchmarks/engine -p 'test_bench.py'
           python3 -m unittest discover -s docker/e2e -p 'test_check_index_settings.py'
           python3 -m unittest discover -s docker/e2e -p 'test_os_scroll.py'
           python3 -m unittest discover -s docker/e2e -p 'test_os_diagnostics.py'
@@ -435,11 +435,11 @@ jobs:
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8888/fuse/health && break; sleep 5; done
 
       # Latency and OpenSearch work per query on the tutorial data the e2e suite just loaded (docs/benchmark.md).
-      # OpenSearch work is exact: the step fails if any query does more than docker/bench/baseline.json says.
+      # OpenSearch work is exact: the step fails if any query does more than benchmarks/engine/baseline.json says.
       - name: Benchmark
         run: |
-          python3 docker/bench/bench.py --runs 5 --label "CI (${GITHUB_SHA::7})" --out bench.json \
-            --baseline docker/bench/baseline.json --summary "$GITHUB_STEP_SUMMARY"
+          python3 benchmarks/engine/bench.py --runs 5 --label "CI (${GITHUB_SHA::7})" --out bench.json \
+            --baseline benchmarks/engine/baseline.json --summary "$GITHUB_STEP_SUMMARY"
 
       # F10a / 7.16, report only (never fails the job): load 10 copies of the tutorial data, one request per file,
       # with the bulk-load profile on, then with it off (load.profile.enabled=false, service restarted). Prints load
@@ -448,11 +448,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 15
         run: |
-          python3 docker/bench/load_profile.py --label on --copies 10 --out load-on.json | tee load-on.log
+          python3 benchmarks/engine/load_profile.py --label on --copies 10 --out load-on.json | tee load-on.log
           docker exec dragons-graph sh -c 'printf "\nload.profile.enabled=false\n" >> /opt/engine/config/application.conf'
           docker restart dragons-graph
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8888/fuse/health && break; sleep 5; done
-          python3 docker/bench/load_profile.py --label off --copies 10 --out load-off.json | tee load-off.log
+          python3 benchmarks/engine/load_profile.py --label off --copies 10 --out load-off.json | tee load-off.log
           { echo "### Load at scale 10 (F10a, 7.16)"; echo '```'; grep -h '^LOAD_PROFILE' load-on.log load-off.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           grep -h '^LOAD_PROFILE' load-on.log load-off.log
 
@@ -466,7 +466,7 @@ jobs:
       - name: Store size, zstd_no_dict against default codec (report only)
         continue-on-error: true
         timeout-minutes: 20
-        run: python3 docker/bench/bench.py --codec-compare --summary "$GITHUB_STEP_SUMMARY" | tee codec-compare.log
+        run: python3 benchmarks/engine/bench.py --codec-compare --summary "$GITHUB_STEP_SUMMARY" | tee codec-compare.log
 
       - name: Upload load results
         if: always()

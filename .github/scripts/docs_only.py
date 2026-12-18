@@ -20,8 +20,8 @@ READ_BY_CI_PREFIXES = (
     "docs/tutorial/",     # load_tutorial.py (csv), doc_queries.py (cypher-return.md), OpenApiSchemasTest (social ontology), examples/dragons/ext/pom.xml (csv), V1QuerySchemaTest (query-lifecycle.md)
     "docs/examples/",     # doc_queries.py (search/otel data.js, search-tutorial/index.html), record_example_pages.py
     "docs/map/",          # record_example_pages.py (recorded.js)
-    "docs/deploy/",       # smoke_checks.py, balancer.sh (the ci.yml rehearsal steps), test_aws_smoke.py, test_benchmark_report.py, fgac-role.json
-    "docs/benchmarks/",   # benchmark_report.py --check (docs/benchmarks/aws)
+    "docs/deploy/",       # smoke_checks.py, balancer.sh (the ci.yml rehearsal steps), test_aws_smoke.py, fgac-role.json
+    "docs/benchmarks/",   # benchmarks/report/benchmark_report.py --check (docs/benchmarks/aws)
 )
 READ_BY_CI_FILES = (
     "docs/info/components/query_language.md",   # V1QuerySchemaTest (its V1 examples)

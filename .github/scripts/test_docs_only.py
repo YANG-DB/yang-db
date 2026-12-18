@@ -43,6 +43,10 @@ class DocsOnlyTest(unittest.TestCase):
     def test_one_read_docs_file_runs_everything(self):
         self.assertFalse(do.docs_only(["docs/index.html", "docs/tutorial/sample/dragons/csv/Fire.csv"]))
 
+    def test_benchmarks_dir_runs_everything(self):
+        self.assertFalse(do.docs_only(["docs/index.html", "benchmarks/engine/baseline.json"]))
+        self.assertFalse(do.docs_only(["benchmarks/report/benchmark_report.py"]))
+
     def test_no_changed_files_runs_everything(self):
         self.assertFalse(do.docs_only([]))
 

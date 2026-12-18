@@ -114,7 +114,7 @@ and cluster with the S4 scale test (see [S4_LDBC_SCALE_TEST.md](S4_LDBC_SCALE_TE
 | Questions answerable at all in A | table of yes/no per Q1–Q7 |
 | p95 latency, XS | C within 3× of B on Q2/Q3, reported otherwise |
 | p95 latency, S | reported; a slowdown beyond 10× B is recorded as a limit of the approach |
-| OpenSearch operations per query | from `docker/bench` and `?profile=true`; per-hop searches are the known cost |
+| OpenSearch operations per query | from `benchmarks/engine` and `?profile=true`; per-hop searches are the known cost |
 | Hub safety (Q10) | fails fast or truncates, never degrades the cluster |
 | Same ontology on two index formats | Q2 identical on Data Prepper and OTel-native mappings |
 

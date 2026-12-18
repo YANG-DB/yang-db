@@ -191,7 +191,7 @@ def main(argv):
     if "--check" in argv:
         cur = open(OUT).read() if os.path.exists(OUT) else ""
         if cur != page:
-            print("docs/benchmarks/aws.html is stale: run python3 .github/scripts/benchmark_report.py --write")
+            print("docs/benchmarks/aws.html is stale: run python3 benchmarks/report/benchmark_report.py --write")
             return 1
         return 0
     if "--write" in argv:

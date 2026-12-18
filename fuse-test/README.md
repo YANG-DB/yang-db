@@ -9,5 +9,5 @@
 Engine modules use it in test scope only. Nothing in it ships with the server.
 
 The end-to-end tests of a running server are not here: they are in [docker/e2e](../docker/e2e), and the benchmark is
-in [docker/bench](../docker/bench). The full module map is in
+in [benchmarks/engine](../benchmarks/engine). The full module map is in
 [the architecture tutorial](../docs/tutorial/architecture/modules.md).

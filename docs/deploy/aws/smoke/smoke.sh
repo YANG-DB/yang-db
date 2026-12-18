@@ -45,7 +45,7 @@ ENGINE_IMAGE="${ENGINE_IMAGE:-yangdb/yang.db:Dragons}"
 CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
 
 # Scale: one place for every number that differs between the default run and the bigger ones. One block per scale; a new
-# scale (huge) is one more block here, its name in SCALES and its entry in .github/scripts/benchmark_report.py.
+# scale (huge) is one more block here, its name in SCALES and its entry in benchmarks/report/benchmark_report.py.
 # off    = what the smoke test always did: one t3.small.search node, 10 GB gp3, 100,000 rows. Its name in the benchmark
 #          report is small (docs/benchmarks/aws/small.json).
 # medium = one m6g.large.search data node, 50 GB gp3, 250,000 rows. Change the numbers here.

@@ -1,6 +1,6 @@
 """Unit tests for bench.py's measurement and reporting, without a running stack (Q21: OpenSearch time per query).
 
-    python3 -m unittest discover -s docker/bench -p 'test_bench.py'
+    python3 -m unittest discover -s benchmarks/engine -p 'test_bench.py'
 """
 import io, json, os, sys, tempfile, unittest, urllib.error
 from unittest import mock

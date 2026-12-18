@@ -423,7 +423,7 @@ Lane fields:
   and off by default.
 - **Acceptance:**
   - Unit tests on the chunking and the retry (a fake client).
-  - An IT loading the 10× tutorial copies (`docker/bench/scale_data.py`) with no rejection.
+  - An IT loading the 10× tutorial copies (`benchmarks/engine/scale_data.py`) with no rejection.
   - Characterization test of today's single-bulk behaviour first.
   - aws.md: bulk sizes per instance type.
   - KNOWN_ISSUES L5 closed (the lead edits the entry).

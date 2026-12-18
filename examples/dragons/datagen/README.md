@@ -33,7 +33,7 @@ datagen (offline) ──CSV──> POST /fuse/load/... (fuse-dv-core CSV loader)
 ```
 
 It is a standalone tool. The tutorial data that ships with YANG-DB is a small fixed set; use this generator when you
-need more data, or differently shaped data, for experiments. For benchmarks, `docker/bench/scale_data.py` makes N
+need more data, or differently shaped data, for experiments. For benchmarks, `benchmarks/engine/scale_data.py` makes N
 disjoint copies of the tutorial data instead, so that results can be compared between versions.
 
 ## Working on it

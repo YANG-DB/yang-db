@@ -2,9 +2,9 @@
 # Runs the benchmark (bench.py) against several YANG-DB releases and OpenSearch versions, one after another, each on a
 # fresh cluster with the same data, and writes one results file per run into the output folder.
 #
-#   docker/bench/compare_versions.sh <out-dir> <scale> "<label> <opensearch version> <yang.db image tag>" ...
-#   docker/bench/compare_versions.sh /tmp/bench 10 "v0.8.0 1.3.0 v0.8.0" "v0.9.1 2.19.7 v0.9.1" "main 2.19.7 Dragons"
-#   BENCH_ARGS="--page-size 100" docker/bench/compare_versions.sh ...   # extra bench.py options for every run
+#   benchmarks/engine/compare_versions.sh <out-dir> <scale> "<label> <opensearch version> <yang.db image tag>" ...
+#   benchmarks/engine/compare_versions.sh /tmp/bench 10 "v0.8.0 1.3.0 v0.8.0" "v0.9.1 2.19.7 v0.9.1" "main 2.19.7 Dragons"
+#   BENCH_ARGS="--page-size 100" benchmarks/engine/compare_versions.sh ...   # extra bench.py options for every run
 #
 # The images must exist locally (docker/buildDocker.sh <tag>, from a checkout of that tag). Every run uses its own
 # compose project with its own volumes, removed afterwards (a 1.3 cluster can't read 2.19 indices). The container names
@@ -14,7 +14,7 @@
 # playground against every version: queries an older release gets wrong or can't run show up as such in its results.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-compose="$here/../docker-compose-os.yml"
+compose="$here/../../docker/docker-compose-os.yml"
 out=$1; scale=$2; shift 2
 mkdir -p "$out"
 for run in "$@"; do
