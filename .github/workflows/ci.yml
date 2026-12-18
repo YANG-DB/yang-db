@@ -5,6 +5,32 @@
 #      Dragons tutorial data, and every documented query, regression query and GraphQL example is checked against
 #      results computed from the stored data (docker/e2e/doc_queries.py)
 # Public repository: GitHub-hosted runner minutes are free. Superseded runs on the same branch are cancelled.
+#
+# Docs-only pull requests skip the two heavy jobs (about 30 minutes of Maven and Docker):
+#   - The "changes" job (.github/scripts/docs_only.py) says docs_only=true when the PR changes at least one file and
+#     every changed file is under docs/ and is not read by a test, the build or the e2e. Pushes to main, manual runs
+#     and any error give false, so they always run everything (fail closed).
+#   - "Build & test" and "Docker e2e" carry `if: !cancelled() && needs.changes.outputs.docs_only != 'true'`. A job
+#     skipped by `if:` reports success, so the required status checks of that name pass; that is why this is not
+#     `paths-ignore`, which would leave them pending forever. The job names must not change. `!cancelled()` (not
+#     `success()`) makes the jobs run when "changes" itself fails: an empty output is not 'true'.
+#   - "Docs checks" runs on docs-only PRs in place of the cheap script checks of "Build & test" that a docs change
+#     can break (doc links, coverage history, Cypher coverage rows, compatibility page, ignored-test reasons, the
+#     style guard). "Dashboard snapshot" and "Python client" run as before on every PR.
+# Not skippable (docs/ paths that something reads; the list is READ_BY_CI_* in docs_only.py, its test checks the files
+# exist). Evidence, from reading the Java, Python, shell and pom files:
+#   docs/spec/        V1QuerySchemaTest, V1TextPrinterTest, V1RulesTest, ProfileScopeTest, fuse-model/pom.xml (copies
+#                     docs/spec/v1 into the jar's resources), doc_queries.py (query.schema.json), cypher_coverage.py
+#   docs/tutorial/    load_tutorial.py (csv), doc_queries.py (dragons/cypher-return.md), OpenApiSchemasTest (social
+#                     ontology), examples/dragons/ext/pom.xml (csv), V1QuerySchemaTest (architecture/query-lifecycle.md)
+#   docs/examples/    doc_queries.py (search and otel data.js, search-tutorial/index.html), record_example_pages.py
+#   docs/map/         record_example_pages.py (recorded.js)
+#   docs/deploy/      the smoke rehearsal steps below (smoke_checks.py, balancer.sh), test_aws_smoke.py, fgac-role.json
+#   docs/benchmarks/  benchmark_report.py --check
+#   docs/info/components/query_language.md   V1QuerySchemaTest
+#   docs/coverage-badge.json                 diff_coverage.py baseline
+# docs/info/python-client.md, query-vectors.md and the tutorial traversal-budgets.md are read by the Python client
+# job's test_docs.py, which runs on every PR. Edits to the workflow, the scripts or any non-docs file run everything.
 name: CI
 
 on:
@@ -37,6 +63,43 @@ env:
   # wrapper (it runs $MVN with its arguments), up to 3 times; a build or test failure is not retried
 
 jobs:
+  # See the comment block at the top: docs_only is 'true' only for a pull request that changes docs nothing reads.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.docs.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: docs
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py' || { echo "docs_only=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          python3 .github/scripts/docs_only.py --event "${{ github.event_name }}" --base "${{ github.base_ref }}" >> "$GITHUB_OUTPUT" \
+            || echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  # Runs only on docs-only PRs: the cheap checks of "Build & test" that a docs change can break (that job is skipped).
+  docs-checks:
+    name: Docs checks
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 .github/scripts/ignored_tests.py
+      - run: python3 .github/scripts/doc_links.py
+      - run: python3 .github/scripts/release_coverage.py --check
+      - run: python3 .github/scripts/cypher_coverage.py --check
+      - run: python3 .github/scripts/cypher_compat_page.py --check
+      - name: Style guard (changed Java lines; none in a docs-only PR)
+        run: python3 .github/scripts/style_guard.py --base "${{ github.base_ref }}"
+
   # Soft check: warns (never fails) when the committed dashboard snapshot is missing, over 7 days old or behind the
   # latest merged PR. Refresh with `python3 .github/scripts/dashboard.py --snapshot`.
   dashboard-snapshot:
@@ -74,6 +137,8 @@ jobs:
   # --add-opens in test.jvm.opens (root pom).
   build-test:
     name: Build & test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -133,6 +198,7 @@ jobs:
         run: |
           pip install botocore==1.44.22 openapi-spec-validator==0.9.0
           python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check
           python3 .github/scripts/benchmark_report.py --check
@@ -211,6 +277,8 @@ jobs:
 
   docker-e2e:
     name: Docker e2e
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
