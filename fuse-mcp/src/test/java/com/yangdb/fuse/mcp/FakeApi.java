@@ -9,6 +9,8 @@ import java.util.Map;
 /** A recording {@link YangDbApi}: answers from a map of path to body and remembers every call. */
 class FakeApi implements YangDbApi {
     final Map<String, String> answers = new LinkedHashMap<>();
+    /** a path answered with an error status: its body is the path's answer */
+    final Map<String, Integer> failures = new LinkedHashMap<>();
     final List<String> calls = new ArrayList<>();
     final List<Map<String, String>> params = new ArrayList<>();
     String lastBody;
@@ -34,6 +36,9 @@ class FakeApi implements YangDbApi {
     }
 
     private String answer(String path) throws IOException {
+        if (failures.containsKey(path)) {
+            throw new YangDbApiException(failures.get(path), answers.get(path));
+        }
         String body = answers.get(path);
         if (body == null) {
             for (Map.Entry<String, String> e : answers.entrySet()) {

@@ -15,7 +15,7 @@ guessing a schema.
 |---|---|
 | `list_ontologies` | The ontologies the service holds, with their size. Start here. |
 | `get_ontology` | One ontology digested for query writing: entity types, relationship types (`(A)-[:Rel]->(B)`), each type's properties with their data type, and any `aiContext`. |
-| `run_cypher` | Runs a read-only Cypher query and returns one page. Arguments: `ontology`, `query`, `pageSize` (capped, default 100), `resultFormat` (`rows`, `paths` or `projection`). |
+| `run_cypher` | Runs a read-only Cypher query and returns one page. Arguments: `ontology`, `query`, `pageSize` (capped, default 100), `resultFormat` (`rows`, `paths` or `projection`), `budget` (optional, see [budgets](#traversal-budgets)). |
 | `explain_cypher` | The plan the engine would run, without running it. |
 | `list_projections` | Queries whose results were saved (`resultFormat: projection`). |
 | `read_projection` | A page of a query's saved rows; pass the previous page's `next` as `after`. |
@@ -46,8 +46,24 @@ suggested), and a `read` role on the API key limits what a followed instruction 
 the agent's context. The `subgraph` cursor (the distinct nodes and edges a query matched, a compact context for
 an LLM; F27) exists in the REST API, but the MCP tools cannot request it yet: they save and read `projection` results only.
 
+### Traversal budgets
+
+`run_cypher` takes an optional `budget` object, the cursor's
+[traversal budget](../tutorial/sample/dragons/traversal-budgets.md): `maxNodes`, `maxFrontier`, `maxEdgesPerNode`,
+`timeoutMs` (positive integers) and `onBreach` (`fail` or `truncate`). Without it the call is the same as before and the
+engine's configured caps apply. A call may ask for a limit higher or lower than another call's, but the engine's caps
+(`fuse.traversal.budget.*`) stay the ceiling: the engine runs with the lower of its cap and the value asked, so a value
+above a cap runs at the cap, without a warning. A zero, negative, fractional or unknown limit is refused before
+anything is sent. With `onBreach: fail` a run over the budget is a tool error carrying the engine's HTTP 422 answer
+(the budget, its limit and the hop); with `truncate` the page holds what was found, flagged `truncated`. A call with a
+budget is sent as `POST /fuse/query/cypher` with a cursor request (the `GET .../cypher/run` route takes no budget), so
+the answer has the same shape and the query is kept, as with the run route. `timeoutMs` above the server's own HTTP
+timeout (120 s) ends with that timeout first.
+
+### Python client
+
 For a program rather than an agent, the [Python client](python-client.md) reads the same REST API and can also run
-saved-result and cursor calls the tools do not offer (a `subgraph` cursor with a rank, a budget).
+saved-result and cursor calls the tools do not offer (a `subgraph` cursor with a rank, a budget on any cursor).
 
 ## Build it
 
