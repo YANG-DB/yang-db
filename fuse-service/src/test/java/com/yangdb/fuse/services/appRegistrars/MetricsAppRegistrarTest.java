@@ -46,6 +46,9 @@ public class MetricsAppRegistrarTest {
         app = new Jooby();
         app.port(port);
         new MetricsAppRegistrar().register(app, new DefaultAppUrlSupplier("/fuse"));
+        // like QueryControllerRegistrar: fixed routes registered before the generic /:lang ones
+        app.get("/fuse/query/cypher/run", () -> "cypher");
+        app.post("/fuse/query/cypher/run", () -> "cypher");
         app.get("/fuse/query/:lang/run", () -> "done");
         app.get("/other", () -> "other");
         app.start("server.join=false");
@@ -85,11 +88,25 @@ public class MetricsAppRegistrarTest {
 
     @Test
     public void testScrapeAfterQueryShowsTheLanguageTimer() throws IOException {
-        body("/fuse/query/cypher/run");
-        body("/fuse/query/cypher/run");
+        body("/fuse/query/gremlin/run");
+        body("/fuse/query/gremlin/run");
+        String text = body("/fuse/metrics");
+        Assert.assertTrue(text, text.contains("fuse_query_latency_seconds_count{language=\"gremlin\"}"));
+        Assert.assertTrue(text, text.contains("fuse_cursors_open"));
+    }
+
+    @Test
+    public void testFixedCypherRunRouteIsTimed() throws IOException {
+        for (int i = 0; i < 3; i++) {
+            body("/fuse/query/cypher/run");
+        }
+        HttpURLConnection post = call("/fuse/query/cypher/run");
+        post.setRequestMethod("POST");
+        post.setDoOutput(true);
+        post.getOutputStream().close();
+        Assert.assertEquals(200, post.getResponseCode());
         String text = body("/fuse/metrics");
         Assert.assertTrue(text, text.contains("fuse_query_latency_seconds_count{language=\"cypher\"}"));
-        Assert.assertTrue(text, text.contains("fuse_cursors_open"));
     }
 
     @Test
@@ -109,6 +126,10 @@ public class MetricsAppRegistrarTest {
     public void testLanguageOfRoute() {
         Assert.assertEquals("sparql", MetricsAppRegistrar.language("/fuse/query/:lang/run", "sparql"));
         Assert.assertEquals("unknown", MetricsAppRegistrar.language("/fuse/query/:lang", "a b!"));
+        Assert.assertEquals("cypher", MetricsAppRegistrar.language("/fuse/query/cypher/run", null));
+        Assert.assertEquals("cypher", MetricsAppRegistrar.language("/fuse/query/cypher", null));
+        Assert.assertEquals("sparql", MetricsAppRegistrar.language("/fuse/query/sparql/run", null));
+        Assert.assertNull(MetricsAppRegistrar.language("/fuse/query/v1/plan", null));
         Assert.assertNull(MetricsAppRegistrar.language("/fuse/health", null));
         Assert.assertNull(MetricsAppRegistrar.language(null, null));
     }

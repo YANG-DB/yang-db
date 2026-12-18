@@ -397,7 +397,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   a timeout and a wrong row count are never asked again.
 - **Next:** if an AWS run shows `asked_again` above 0 (no Docker port proxy there), look at the engine's server.
 
-### Q58 — `fuse_query_latency_seconds` does not count `GET /fuse/query/cypher/run` · **open** (flagged, not fixed)
+### Q58 — `fuse_query_latency_seconds` does not count `GET /fuse/query/cypher/run` · **fixed** (for 0.18.0)
 - **Found by** the CI rehearsal of the smoke test's two-engine flow (PR #423, 2026-12-17): after 100 one-hop Cypher runs
   through the balancer, neither engine's `GET /fuse/metrics` had `fuse_query_latency_seconds_count` at all.
 - **Cause** (code reading, not confirmed by a test): the F15 timer (`MetricsAppRegistrar`) records only requests whose
@@ -405,6 +405,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `QueryControllerRegistrar` has its own fixed `/fuse/query/cypher/run` (GET and POST), which serves the request, so
   the timer never sees it. `MetricsAppRegistrarTest.testScrapeAfterQueryShowsTheLanguageTimer` passes because its
   app has only the `:lang` route.
+- **Fix:** `MetricsAppRegistrar.language` also matches the fixed `/query/cypher` and `/query/sparql` routes (and their
+  `/run`), so they are timed under `language="cypher"` / `"sparql"`. `MetricsAppRegistrarTest` now has the fixed routes
+  registered before the `:lang` ones, like the real app. Not covered: `/query/v1/run`. The Effect below was the
+  behaviour before the fix.
 - **Effect:** the per-language query timer misses Cypher runs (likely other fixed query routes too, not checked), so
   `/fuse/metrics` cannot show a node's query count or latency. The smoke test's per-task share row says so and uses
   the balancer's `X-Upstream-Addr` header instead. Fold into the 0.19.0 engine load report (ROADMAP).

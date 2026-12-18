@@ -33,6 +33,9 @@ import org.jooby.Route;
  */
 public class MetricsAppRegistrar implements AppRegistrar {
     public static final String METRICS_PATH = "/fuse/metrics";
+    /** the fixed cypher and sparql query routes: post (create) and run */
+    private static final java.util.regex.Pattern FIXED_LANGUAGE_ROUTE =
+            java.util.regex.Pattern.compile(".*/query/(cypher|sparql)(?:/run)?");
     static final String START_ATTRIBUTE = "fuse.metrics.start";
 
     @Override
@@ -49,8 +52,15 @@ public class MetricsAppRegistrar implements AppRegistrar {
                 .send(FuseMetrics.registry().scrape()));
     }
 
-    /** the language of a /:lang route (query post and run), null for every other route */
+    /** the language of a /:lang route or a fixed cypher/sparql route (query post and run), null for every other route */
     static String language(String pattern, String lang) {
+        if (pattern != null) {
+            // Q58: the fixed routes of QueryControllerRegistrar serve before the generic /:lang ones
+            java.util.regex.Matcher fixed = FIXED_LANGUAGE_ROUTE.matcher(pattern);
+            if (fixed.matches()) {
+                return fixed.group(1);
+            }
+        }
         if (pattern == null || !pattern.contains("/:" + QueryLanguageRoutesRegistrar.LANG_KEY)) {
             return null;
         }
