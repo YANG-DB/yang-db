@@ -1779,6 +1779,16 @@ class MultiTask(unittest.TestCase):
         self.assertIn("0 of 3 right", said)
         self.assertIn("not right: HTTP 500: engine said no; HTTP 500: engine said no; and 1 more", said)
 
+    def test_only_bad_gateway_answers_count_as_a_warning_not_a_failure(self):
+        # a 502 from the rehearsal's nginx (Q59) is a warning; any other wrong answer, or a cut list, stays a FAIL
+        sc = self.sc()
+        r = {"queries": 100, "right": 99, "not_right": ["HTTP 502: <html> Bad Gateway"]}
+        self.assertTrue(sc.only_bad_gateway(r))
+        self.assertFalse(sc.only_bad_gateway({"queries": 100, "right": 100, "not_right": []}))
+        self.assertFalse(sc.only_bad_gateway({"queries": 100, "right": 99, "not_right": ["HTTP 500: engine said no"]}))
+        self.assertFalse(sc.only_bad_gateway({"queries": 100, "right": 99, "not_right": ["HTTP 502: x", "HTTP 500: y"]}))
+        self.assertFalse(sc.only_bad_gateway({"queries": 100, "right": 90, "not_right": ["HTTP 502: x", "HTTP 502: x"]}))
+
     def test_a_connection_closed_with_no_answer_is_asked_again_once_and_said(self):
         # Q59: CI runs 50158248464 and 50164137254 (attempt 2): one request of a burst got RemoteDisconnected, and the
         # engine log has no line for it (99 runs logged for 100 asked; 9 creates for 10). It never reached the engine.
