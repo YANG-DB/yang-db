@@ -241,7 +241,7 @@ in F1 the engine reaches OpenSearch with **one** identity, its own.
   "FGAC with the internal user database only (basic auth)" becomes possible; secrets from AWS Secrets Manager into the
   task's environment (the task definition's `Secrets`), never in the image; `/fuse/metrics` no longer needs the
   load-balancer rule once auth is on; the health check stays open. Both PRs update it.
-- **Dashboards plugin:** there is none yet: `dashboards/` holds a Kibana saved-objects file and a Grafana dashboard, and
+- **Dashboards plugin:** there is none yet (the old Kibana and Grafana sample files were removed 2026-12-18), and
   the graph-view plugin is F13 (later). When it comes, it calls the engine from the Dashboards **server** with an API
   key from its server config, never from the browser. F1 needs nothing for it now.
 - **Example pages and the site** call the engine from the browser; with auth off nothing changes. With auth on they
