@@ -64,7 +64,7 @@ on:
         type: boolean
         default: false
       use_existing_domain:
-        description: "Run against the standing domain made by hand (its name is the environment secret AWS_SMOKE_EXISTING_DOMAIN) instead of creating and deleting one: no create or delete wait, and the domain is NEVER deleted. Needs the usual one-node settings (data_nodes 1, no zone_aware, no dedicated_masters, scale off). The smoke's own indices are removed at the start and the end. Setup: docs/deploy/aws/smoke/README.md"
+        description: "Run against the standing domain made by hand (its name is the environment secret AWS_SMOKE_EXISTING_DOMAIN) instead of creating and deleting one: no create or delete wait, and the domain is NEVER deleted. Needs the usual one-node settings (data_nodes 1, no zone_aware, no dedicated_masters). scale medium or large then mean the load size only (rows, chunked bulk load, rerun): nothing is created or resized, the instance type and volume are the domain's own. The smoke's own indices are removed at the start and the end. Setup: docs/deploy/aws/smoke/README.md"
         required: false
         type: boolean
         default: false

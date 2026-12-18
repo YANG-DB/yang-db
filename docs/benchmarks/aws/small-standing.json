@@ -1,0 +1,113 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 100000,
+    "requests": 1,
+    "requests_answered": 1,
+    "rows_per_second": 6800,
+    "rows_stored": 100000,
+    "seconds": 14.7
+  },
+  "bulk_rows": 100000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "info": 34,
+    "passed": 57
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 22,
+      "left_alone": 9,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 5,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": null,
+  "concurrency": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 11.6,
+    "right": 50,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-18",
+  "instance_type": "r8g.medium.search",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 629,
+      "p50": 502,
+      "p95": 582,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 351,
+      "p50": 306,
+      "p95": 332,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 521,
+      "p50": 481,
+      "p95": 518,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": 15189539,
+    "search_rejected": 0,
+    "write_rejected": 0
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 246,
+      "normal_run_ms": 1094,
+      "read_back_ms": 414,
+      "read_back_pages": 2,
+      "read_first_page_p50_ms": 184,
+      "rerun_first_page_p50_ms": 338,
+      "saved_rows": 1010,
+      "target_rows": 1000,
+      "write_ms": 904
+    },
+    {
+      "aggregate_p50_ms": 247,
+      "normal_run_ms": 1772,
+      "read_back_ms": 2397,
+      "read_back_pages": 11,
+      "read_first_page_p50_ms": 183,
+      "rerun_first_page_p50_ms": 589,
+      "saved_rows": 10500,
+      "target_rows": 10000,
+      "write_ms": 3421
+    },
+    {
+      "aggregate_p50_ms": 269,
+      "normal_run_ms": 6516,
+      "read_back_ms": 21096,
+      "read_back_pages": 101,
+      "read_first_page_p50_ms": 179,
+      "rerun_first_page_p50_ms": 423,
+      "saved_rows": 100500,
+      "target_rows": 100000,
+      "write_ms": 16516
+    }
+  ],
+  "restart_healthy_seconds": 6,
+  "scale": "small",
+  "schema_version": 1,
+  "standing_domain": true,
+  "volume_gb": 100
+}

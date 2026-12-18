@@ -55,7 +55,7 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_repository_holds_no_results_until_a_real_run_is_committed(self):
         # a real run's file is added by a person after sanitation; if one is there, it must pass the same checks
         for path in glob.glob(str(br.DATA + "/*.json")):
-            self.assertEqual(os.path.basename(path)[:-5].removesuffix(br.MULTI_SUFFIX), json.load(open(path))["scale"])
+            self.assertEqual(br.base_scale(os.path.basename(path)[:-5]), json.load(open(path))["scale"])
 
     def test_a_result_renders_its_numbers_and_says_not_measured_for_the_nulls(self):
         d = self.data_dir(medium=FAKE)
@@ -226,7 +226,9 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task"], [r["key"] for r in blob["runs"]])
+        self.assertEqual(["small", "medium", "small-multi-task", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][3]["label"])
+        self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]
         self.assertEqual([36, 32, 31], m["balancer_spread"])
@@ -256,6 +258,24 @@ class BenchmarkReport(unittest.TestCase):
         self.assertEqual("Small, 2 engines", self.blob_of(page)["runs"][0]["label"])
         with self.assertRaises(ValueError):
             br.load(self.data_dir(**{"small-multi-task": dict(FAKE, scale="medium")}))
+
+    def test_a_standing_domain_run_is_its_own_run_labelled_with_its_node_type(self):
+        st = dict(FAKE, scale="small", standing_domain=True, instance_type="r8g.medium.search")
+        page = br.render(br.load(self.data_dir(small=dict(FAKE, scale="small"), **{"small-standing": st})))
+        blob = self.blob_of(page)
+        self.assertEqual(["small", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][1]["label"])
+        self.assertIn('id="small-standing"', page)
+        self.assertIn("Small, standing domain, r8g.medium</h3>", page)
+
+    def test_a_standing_file_needs_its_suffix_its_scale_and_the_flag_and_nothing_else_may_carry_the_flag(self):
+        st = dict(FAKE, scale="small", standing_domain=True)
+        br.load(self.data_dir(**{"small-standing": st}))
+        for files in ({"small-standing": dict(st, scale="medium")},        # base scale differs from the name
+                      {"small-standing": dict(FAKE, scale="small")},       # suffix without the flag
+                      {"small": st}):                                      # flag without the suffix
+            with self.assertRaises(ValueError, msg=files):
+                br.load(self.data_dir(**files))
 
     def test_the_data_blob_cannot_close_its_script_tag(self):
         page = br.render(br.load(self.data_dir(medium=dict(FAKE, multi_task=dict(self.MULTI, balancer="</script><b>")))))

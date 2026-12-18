@@ -25,6 +25,14 @@ LATENCY_BULK_PROBES = LATENCY_PROBES + ["count of Horse (bulk rows)", "first pag
 NOT_MEASURED = None
 # A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
 MULTI_SUFFIX = "-multi-task"
+# A run against a standing domain (made by hand, its own size) is committed next to its scale: small-standing.json (its "scale" is "small",
+# its "standing_domain" is true). Only these files may say standing_domain true, and they must.
+STANDING_SUFFIX = "-standing"
+
+
+def base_scale(name):
+    """The scale a run file belongs to: its name without the -multi-task and -standing suffixes."""
+    return name.removesuffix(MULTI_SUFFIX).removesuffix(STANDING_SUFFIX)
 
 
 def problems_in(o, where=""):
@@ -42,14 +50,16 @@ def problems_in(o, where=""):
 
 
 def load(data_dir=None):
-    """{run name: parsed JSON} of every docs/benchmarks/aws/*.json (the name is the scale, or <scale>-multi-task); raises ValueError for a file that is not what it should be."""
+    """{run name: parsed JSON} of every docs/benchmarks/aws/*.json (the name is the scale, <scale>-multi-task or <scale>-standing); raises ValueError for a file that is not what it should be."""
     out = {}
     for path in sorted(glob.glob(os.path.join(data_dir or DATA, "*.json"))):
         name = os.path.basename(path)[:-5]
         with open(path) as f:
             d = json.load(f)
-        if d.get("scale") != name.removesuffix(MULTI_SUFFIX):
+        if d.get("scale") != base_scale(name):
             raise ValueError(f"{os.path.basename(path)}: its scale is {d.get('scale')!r}, the file name says {name!r}")
+        if bool(d.get("standing_domain")) != name.removesuffix(MULTI_SUFFIX).endswith(STANDING_SUFFIX):
+            raise ValueError(f"{os.path.basename(path)}: a run on a standing domain is committed as <scale>{STANDING_SUFFIX}.json, and only such a run (standing_domain is {d.get('standing_domain')!r}, the file name says {name!r})")
         bad = problems_in(d)
         if bad:
             raise ValueError(f"{os.path.basename(path)} holds something that looks like an identifier: " + "; ".join(bad[:3]))
@@ -180,8 +190,11 @@ def run_order(results):
     names += sorted(n for n in results if n not in names)
     out = []
     for n in names:
-        base = n.removesuffix(MULTI_SUFFIX)
+        base = base_scale(n)
         label = titles.get(base, base.capitalize())
+        if n.removesuffix(MULTI_SUFFIX).endswith(STANDING_SUFFIX):
+            it = results[n].get("instance_type")
+            label += ", standing domain" + (f", {it.removesuffix('.search')}" if isinstance(it, str) and it else "")
         if n.endswith(MULTI_SUFFIX):
             k = get(results[n], "multi_task", "engine_tasks")
             label += f", {k} engines" if isinstance(k, int) else ", several engines"

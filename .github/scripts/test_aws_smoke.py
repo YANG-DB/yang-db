@@ -1452,8 +1452,9 @@ case "$*" in
   *DomainStatus.DomainProcessingStatus*) echo "${{FAKE_STATUS:-Active}}" ;;
   *DomainStatus.Deleted*) echo False ;;
   *DomainStatus.Endpoint*) echo "${{FAKE_ENDPOINT-search-x.us-east-2.es.amazonaws.com}}" ;;
-  *ClusterConfig.InstanceType*) echo t3.small.search ;;
-  *EBSOptions.VolumeSize*) echo 10 ;;
+  *DomainStatus.EngineVersion*) echo "${{FAKE_VERSION-OpenSearch_2.19}}" ;;
+  *ClusterConfig.InstanceType*) echo "${{FAKE_ITYPE-t3.small.search}}" ;;
+  *EBSOptions.VolumeSize*) echo "${{FAKE_VOLUME-10}}" ;;
   *"describe-domain"*) exit 254 ;;
   *"sts get-caller-identity"*) echo 123456789012 ;;
   *create-domain*) echo yangdb-smoke-2-19 ;;
@@ -1562,13 +1563,65 @@ esac
 
     def test_preflight_refuses_a_shape_the_standing_domain_cannot_change(self):
         cases = [({"SMOKE_DATA_NODES": "2"}, "data_nodes"), ({"SMOKE_ZONE_AWARE": "true"}, "zone_aware"),
-                 ({"SMOKE_DEDICATED_MASTERS": "true"}, "dedicated_masters"), ({"SMOKE_SCALE": "medium"}, "scale must be off"),
-                 ({"SMOKE_SCALE": "large"}, "scale must be off")]
+                 ({"SMOKE_DEDICATED_MASTERS": "true"}, "dedicated_masters"),
+                 ({"SMOKE_SCALE": "medium", "SMOKE_DATA_NODES": "2"}, "data_nodes"),
+                 ({"SMOKE_SCALE": "large", "SMOKE_DEDICATED_MASTERS": "true"}, "dedicated_masters")]
         for env, word in cases:
             r = self.preflight(**env)
             self.assertEqual(2, r.returncode, env)
             self.assertIn(word, r.stderr)
             self.assertIn("fixed", r.stderr)
+
+    def test_preflight_accepts_scale_medium_and_large_as_a_workload_size(self):
+        for scale in ("medium", "large"):
+            self.assertEqual(0, self.preflight(SMOKE_SCALE=scale).returncode, scale)
+        self.assertEqual(0, self.preflight(SMOKE_SCALE="medium", SMOKE_BULK_ROWS="600000").returncode)
+        self.assertEqual(2, self.preflight(SMOKE_SCALE="medium", SMOKE_ENGINE_HEAP="lots").returncode)
+        self.assertEqual(0, self.preflight(SMOKE_SCALE="medium", SMOKE_ENGINE_HEAP="2g").returncode)
+
+    def test_scale_medium_on_a_standing_domain_sends_the_workload_but_creates_and_resizes_nothing(self):
+        r = self.run_script(SMOKE_SH, "scale-args", SMOKE_SCALE="medium", SMOKE_BULK_ROWS="600000")
+        self.assertEqual("--bulk-rows 600000 --projection-sizes 100000,600000 --bulk-request-rows 250000 --rerun-after-bulk", r.stdout.strip())
+        r = self.run_script(SMOKE_SH, "attach", SMOKE_SCALE="large", FAKE_ITYPE="r8g.medium.search", FAKE_VOLUME="30")
+        self.assertEqual(0, r.returncode, r.stderr)
+        for forbidden in ("delete-domain", "create-domain", "update-domain-config"):
+            self.assertNotIn(forbidden, self.calls())
+        self.assertNotIn("SMOKE_DOMAIN_CREATED", self.github_env())
+        env = dict(l.split("=", 1) for l in self.github_env().splitlines())
+        r = self.run_script(SMOKE_SH, "scale-meta", SMOKE_SCALE="large", SMOKE_INSTANCE_TYPE=env["SMOKE_INSTANCE_TYPE"], SMOKE_VOLUME_GB=env["SMOKE_VOLUME_GB"])
+        self.assertEqual("--scale large --instance-type r8g.medium.search --volume-gb 30", r.stdout.strip())
+        self.assertEqual("--standing-domain", self.run_script(SMOKE_SH, "standing-args", SMOKE_SCALE="large").stdout.strip())
+
+    def test_scale_meta_on_a_standing_domain_never_falls_back_to_the_scales_table(self):
+        r = self.run_script(SMOKE_SH, "scale-meta", SMOKE_SCALE="medium")
+        self.assertEqual(1, r.returncode)
+        self.assertNotIn("m6g.large", r.stdout)
+
+    def test_the_results_of_a_standing_scale_run_record_the_domains_size_rows_and_standing_flag(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        sc.new_results("medium", "r8g.medium.search", 30, 600000, "3.9", "2026-12-18", standing=True)
+        self.assertEqual(("medium", "r8g.medium.search", 30, 600000, True),
+                         tuple(sc.results[k] for k in ("scale", "instance_type", "volume_gb", "bulk_rows", "standing_domain")))
+
+    def test_attach_refuses_a_domain_of_another_engine_version_and_makes_no_further_call(self):
+        for version in ("OpenSearch_3.9", "Elasticsearch_7.10", ""):
+            if os.path.exists(self.log):
+                os.remove(self.log)
+            r = self.run_script(SMOKE_SH, "attach", FAKE_VERSION=version)
+            self.assertEqual(1, r.returncode, version)
+            self.assertIn("OPENSEARCH_VERSION", r.stderr)
+            self.assertIn("2.19", r.stderr)
+            self.assertNotIn("DomainStatus.Processing", self.calls())
+            self.assertNotIn("sts", self.calls())
+        self.assertNotIn("SMOKE_ENDPOINT", self.github_env())
+        r = self.run_script(SMOKE_SH, "attach", FAKE_VERSION="OpenSearch_3.9", OPENSEARCH_VERSION="3.9")
+        self.assertEqual(0, r.returncode, r.stderr)
+
+    def test_attach_refuses_a_domain_whose_size_cannot_be_read(self):
+        r = self.run_script(SMOKE_SH, "attach", FAKE_ITYPE="None")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("instance type and volume", r.stderr)
 
     def test_preflight_refuses_a_missing_or_malformed_name_and_accepts_the_usual_settings(self):
         self.assertEqual(2, self.preflight(SMOKE_EXISTING_DOMAIN="").returncode)
@@ -2376,6 +2429,17 @@ class MultiTask(unittest.TestCase):
                                            "-e AWS_SESSION_TOKEN -e AWS_REGION -v "), runs[0])
         self.assertNotIn("network", open(log).read())
         self.assertNotIn("AKFAKE-KEY-VALUE", open(log).read())   # a short value such as "AK" matches the random temp dir name; the key is passed through the environment, never on the command line
+
+    def test_engine_heap_is_passed_to_the_start_script_only_when_asked_for(self):
+        tmp, log, env = self.fake_tools()
+        self.assertEqual(0, self.sh("engine", **env).returncode)
+        run = [l for l in open(log).read().splitlines() if l.startswith("run ")][0]
+        self.assertNotIn("heapSize", run)   # the default stays the image's 1g
+        self.assertTrue(run.endswith('start-fuse-service.sh "$@" bash'), run)
+        os.remove(log)
+        self.assertEqual(0, self.sh("engine", SMOKE_ENGINE_HEAP="2g", **env).returncode)
+        run = [l for l in open(log).read().splitlines() if l.startswith("run ")][0]
+        self.assertTrue(run.endswith(" bash --heapSize 2g"), run)
 
     def test_engine_with_two_tasks_starts_both_on_one_network_and_nginx_least_conn_in_front(self):
         tmp, log, env = self.fake_tools()
