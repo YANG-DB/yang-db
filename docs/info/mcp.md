@@ -15,11 +15,12 @@ guessing a schema.
 |---|---|
 | `list_ontologies` | The ontologies the service holds, with their size. Start here. |
 | `get_ontology` | One ontology digested for query writing: entity types, relationship types (`(A)-[:Rel]->(B)`), each type's properties with their data type, and any `aiContext`. |
-| `run_cypher` | Runs a read-only Cypher query and returns one page. Arguments: `ontology`, `query`, `pageSize` (capped, default 100), `resultFormat` (`rows`, `paths` or `projection`). |
+| `run_cypher` | Runs a read-only Cypher query and returns one page. Arguments: `ontology`, `query`, `pageSize` (capped, default 100), `resultFormat` (`rows`, `paths` or `projection`), `budget` (optional, see [budgets](#traversal-budgets)). |
 | `explain_cypher` | The plan the engine would run, without running it. |
 | `list_projections` | Queries whose results were saved (`resultFormat: projection`). |
 | `read_projection` | A page of a query's saved rows; pass the previous page's `next` as `after`. |
 | `aggregate_projection` | Per-tag counts, and with `field` its most frequent values, over saved rows. |
+| `search_by_text` | Only when an [embedding provider](#search-by-text-amazon-bedrock) is configured. Embeds `text` on the server and runs a read-only Cypher query whose `knn(<var>.<field>, $v, <k>)` gets that vector as `$v`. Arguments: `ontology`, `text`, `query`, `pageSize`, `resultFormat`. The vector is never returned to the agent. |
 
 ## Resources and refusal hints: help the agent write Cypher
 
@@ -40,9 +41,10 @@ roadmap), it is updated with them.
 error keeps the original text and adds a line `Hint: ...` with what is unsupported and the nearest form that works
 (for example, for a `WITH` clause: use one `MATCH ... RETURN`; for `count(d)`: use `resultFormat: projection` and
 `aggregate_projection`). An error without known advice is passed on unchanged. A `knn` example is not in the
-cheat sheet: it needs a vector this server cannot make, see [query vectors](query-vectors.md).
+cheat sheet: use `search_by_text`, or see [query vectors](query-vectors.md).
 
-**Query vectors.** `run_cypher` has no `parameters` argument and the server does not embed text; see [query vectors](query-vectors.md) for what a client does.
+**Query vectors.** `run_cypher` has no `parameters` argument. To search by meaning, use `search_by_text` (below); the
+engine itself never embeds text. See [query vectors](query-vectors.md) for what any client does.
 
 **Read-only guard.** `run_cypher` and `explain_cypher` refuse a query containing `CREATE`, `MERGE`, `DELETE`,
 `DETACH`, `SET`, `REMOVE`, `DROP`, `FOREACH` or `LOAD` before anything is sent (words inside string literals, quoted
@@ -67,8 +69,24 @@ suggested), and a `read` role on the API key limits what a followed instruction 
 the agent's context. The `subgraph` cursor (the distinct nodes and edges a query matched, a compact context for
 an LLM; F27) exists in the REST API, but the MCP tools cannot request it yet: they save and read `projection` results only.
 
+### Traversal budgets
+
+`run_cypher` takes an optional `budget` object, the cursor's
+[traversal budget](../tutorial/sample/dragons/traversal-budgets.md): `maxNodes`, `maxFrontier`, `maxEdgesPerNode`,
+`timeoutMs` (positive integers) and `onBreach` (`fail` or `truncate`). Without it the call is the same as before and the
+engine's configured caps apply. A call may ask for a limit higher or lower than another call's, but the engine's caps
+(`fuse.traversal.budget.*`) stay the ceiling: the engine runs with the lower of its cap and the value asked, so a value
+above a cap runs at the cap, without a warning. A zero, negative, fractional or unknown limit is refused before
+anything is sent. With `onBreach: fail` a run over the budget is a tool error carrying the engine's HTTP 422 answer
+(the budget, its limit and the hop); with `truncate` the page holds what was found, flagged `truncated`. A call with a
+budget is sent as `POST /fuse/query/cypher` with a cursor request (the `GET .../cypher/run` route takes no budget), so
+the answer has the same shape and the query is kept, as with the run route. `timeoutMs` above the server's own HTTP
+timeout (120 s) ends with that timeout first.
+
+### Python client
+
 For a program rather than an agent, the [Python client](python-client.md) reads the same REST API and can also run
-saved-result and cursor calls the tools do not offer (a `subgraph` cursor with a rank, a budget).
+saved-result and cursor calls the tools do not offer (a `subgraph` cursor with a rank, a budget on any cursor).
 
 ## Build it
 
@@ -87,6 +105,10 @@ Settings are environment variables:
 | `YANGDB_API_KEY` | An API key (`ydb_...`) sent as `Authorization: ApiKey ...`, when [authentication](auth.md) is on | none |
 | `YANGDB_USER`, `YANGDB_PASSWORD` | Basic auth instead of a key | none |
 | `YANGDB_MCP_MAX_PAGE_SIZE` | The largest page a tool may ask for | `100` |
+| `YANGDB_EMBED_PROVIDER` | `bedrock` turns on `search_by_text`; unset, the tool is not offered | none |
+| `YANGDB_EMBED_MODEL` | The Bedrock model id | `amazon.titan-embed-text-v2:0` |
+| `YANGDB_EMBED_DIMENSIONS` | The vector length to ask for (Titan v2: 256, 512 or 1024; Titan v1: 1536) | `1024` |
+| `YANGDB_EMBED_REGION` | The Bedrock region; else `AWS_REGION` | none |
 
 ### Claude Code
 
@@ -137,6 +159,59 @@ The server talks to YANG-DB, never to OpenSearch, so nothing changes for an
 [Amazon OpenSearch domain](../deploy/aws.md): point `YANGDB_URL` at the engine's load balancer (use HTTPS, the engine
 serves plain HTTP) and give it a `read` API key. The engine's own credentials towards the domain (SigV4 or basic) stay
 on the engine.
+
+## Search by text (Amazon Bedrock)
+
+`search_by_text` turns a question into a vector next to the server, so the agent never handles hundreds of numbers
+and the engine still never embeds. The agent writes the query; the tool does the rest:
+
+```
+search_by_text  ontology: Papers
+                text:     "graph neural networks for drug discovery"
+                query:    MATCH (p:Paper)<-[:authored]-(a:Author) WHERE knn(p.embedding, $v, 5) RETURN p.title, a.name
+```
+
+1. It refuses empty text, text over 8,000 characters and a write query (the same guard as `run_cypher`).
+2. The query must hold exactly one `knn(<var>.<field>, $v, <k>)`, and `<var>` must have its label in the pattern
+   (`(p:Paper)`), so the tool can read the field's `knn_vector(dim, ...)` from the ontology.
+3. It embeds the text with the configured model and **refuses a vector whose length is not the field's dimension**,
+   before anything is sent to the engine.
+4. It sends the query to `POST /fuse/query/cypher` with the vector as the parameter `v` and the first page requested
+   (stored for 5 minutes, then it expires), and answers the engine's page with `embeddedWith` (the model),
+   `knnField` and `dimensions`. `resultFormat: projection` saves the rows as with `run_cypher`.
+5. A provider failure (no credentials, access denied, throttled, unreachable) is a tool error. ARNs, account ids and
+   access key ids are removed from the message.
+
+**The model.** Amazon Titan Text Embeddings V2 (`amazon.titan-embed-text-v2:0`), normalised, 1024 dimensions by
+default (256 or 512 on request); Titan V1 (`amazon.titan-embed-text-v1`, 1536) also works. Other Bedrock models (for
+example Cohere Embed) take another request body and are refused.
+
+**It does not match the OpenAlex sample.** The [S7 sample](../tutorial/openalex-graphrag.md) stores
+`all-MiniLM-L6-v2` vectors, `knn_vector(384, cosinesimil, lucene)`. No Titan model makes 384 numbers, and a vector
+from another model lands in another space even at the same length, so on that sample the tool refuses with a
+dimension mismatch. To use it, embed the documents with the same Titan model and dimension and declare the field as
+`knn_vector(1024, ...)` (or 256 or 512); this repository does not ship such a sample yet.
+
+**Credentials** come only from the AWS SDK's default chain: environment variables, the shared profile file, an ECS
+task role or an EC2 instance profile. The server never logs or returns them. Only the SDK's auth modules are bundled,
+not its SSO or STS clients, so a profile that needs SSO or assumes a role does not resolve: export the credentials to
+the environment, or run where a task role or instance profile applies. The role needs `bedrock:InvokeModel` on the
+model (see the [AWS guide](../deploy/aws.md)), and the model must be enabled in the account's Bedrock console.
+
+```json
+"env": {
+  "YANGDB_URL": "http://localhost:8888",
+  "YANGDB_EMBED_PROVIDER": "bedrock",
+  "AWS_REGION": "us-east-1"
+}
+```
+
+Not tested against Bedrock itself: the tests use a fake provider, and the request, its signing and the answer
+parsing follow AWS's documented `InvokeModel` format for Titan.
+
+**Another provider.** `EmbeddingClient` (in `fuse-mcp`) is the extension point: a provider is one class with
+`model()` and `embed(text)`, plus one `case` in `EmbeddingClients.fromEnvironment`. The tool, its checks and its
+tests stay as they are. Only Bedrock is built.
 
 ## AI context on the ontology
 

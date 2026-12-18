@@ -306,7 +306,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Plan:** a translator test per case; each ends as a result or an "unsupported" refusal, never a Java message. Same
   class as Q39 (refusals as HTTP 500).
 
-### Q46 — A new cursor on a query read back from `fuse_system` has no plan · **fixed** (guard; replay is F35.3b)
+### Q46 — A new cursor on a query read back from `fuse_system` has no plan · **fixed** (plan read back in 0.18.0, F35.3b PR A)
 - **Found by** F35.3a (2026-12-09). After a restart, or on another engine task, a query is read back from
   `fuse_system` with an empty plan: the saved plan JSON (F35.1) is not turned back into a plan. `POST
   /fuse/query/{id}/cursor` on such a query builds its traversal from that empty plan. What it returns has not been
@@ -317,6 +317,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   again to run it"), saving nothing. What the empty-plan cursor returned was not run locally (the embedded node does
   not start on this machine); a plan with no steps can't be right for a query that had one, so it is refused. Tests:
   `CursorDriverBaseTest`, `StandardCursorControllerStatusTest`, `PersistentResourceStoreIT`.
+- **Fixed in 0.18.0** (F35.3b PR A, `feat/f35-3b-plan-codec`): the plan is saved in the compact form of `PlanCodec`
+  and read back on the nodes of the ASG read back, so a new cursor on such a query is created. The 409 stays for
+  queries saved before 0.18.0, plans with a join, and queries with inner queries. Tests: `PlanCodecTest`,
+  `PlanCodecPlannerTest`, `PlanCodecTranslationTest`, `PersistentResourceStorePlanTest`, `CursorDriverBaseTest`,
+  `PersistentResourceStoreIT`.
 
 ### Q47 — Creating a cursor on an unknown query answers 500, not the intended error · **fixed** (PR for F35.4)
 - **Found by** the F35.3a characterization tests (2026-12-09). `CursorDriverBase.create` on an unknown query returns
@@ -358,6 +363,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `StandardCursorControllerStatusTest`, `StandardPageControllerBudgetTest` (a wrapped refusal), `LoggingCursorBudgetTest`.
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
+
+### Q60 — A query whose ASG holds an `Agg` element can't be read back from `fuse_system` · **open**
+- **Found by** F35.3b PR A (2026-12-17), writing `PlanCodecTest`: `Agg` has no default constructor, so Jackson can't
+  read an ASG that holds one (`InvalidDefinitionException: Cannot construct instance of ... Agg`). After a restart, or
+  on another engine task, such a query is skipped in the query list and `GET /fuse/query/{id}` on it fails. Not
+  reproduced through the REST API; which queries produce an `Agg` node was not checked.
+- **Plan:** a `@JsonCreator` (or a default constructor) on `Agg`, and a read-back test of an ASG with one.
 
 ### Q57 — `GET /query/{id}/cursor/{cursorId}/page` (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents no 404 · **open** (flagged, not fixed)
 - **Found by** the Q56 fix (2026-12-17), which added the 404 to the page-create route and its spec entry and saw that the

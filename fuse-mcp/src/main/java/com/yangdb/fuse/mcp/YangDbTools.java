@@ -26,8 +26,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -124,11 +126,28 @@ public class YangDbTools {
 
     /** run_cypher: a read-only query, one page of at most {@code maxPageSize} rows */
     public String runCypher(String ontology, String query, Integer pageSize, String resultFormat) throws IOException {
+        return runCypher(ontology, query, pageSize, resultFormat, null);
+    }
+
+    /**
+     * run_cypher with a traversal budget (F26): the engine's {@code budget} of a cursor request, which only the POST
+     * route takes, so a call with a budget posts the query with its cursor request instead of the GET run route.
+     * Each limit may be higher or lower than another call's, but the engine's own caps
+     * ({@code fuse.traversal.budget.*}) stay the ceiling: the engine runs with the lower of its cap and the value asked.
+     *
+     * @param budget null or empty for none (the engine's caps alone); otherwise {@link #BUDGET_LIMITS} as positive
+     *               integers and {@code onBreach} ({@code fail} or {@code truncate})
+     */
+    public String runCypher(String ontology, String query, Integer pageSize, String resultFormat, Map<String, Object> budget) throws IOException {
         require(ontology, "ontology");
         CypherGuard.requireReadOnly(query);
         String format = resultFormat == null || resultFormat.isEmpty() ? "rows" : resultFormat;
         if (!FORMATS.containsKey(format)) {
             throw new IllegalArgumentException("Unknown resultFormat '" + format + "'; one of " + FORMATS.keySet());
+        }
+        ObjectNode limits = budget(budget);
+        if (limits != null) {
+            return runWithBudget(ontology, query, pageSize, format, limits);
         }
         Map<String, String> params = new LinkedHashMap<>();
         params.put("cypher", query);
@@ -153,6 +172,76 @@ public class YangDbTools {
         }
         String prefix = "YANG-DB answered HTTP " + e.getStatus() + ": ";
         return new YangDbApiException(e.getStatus(), message.startsWith(prefix) ? message.substring(prefix.length()) : message, hint);
+    }
+
+    /** the GET run route's cursor when it is given none: the engine's default, forward-only paths */
+    static final String DEFAULT_CURSOR_TYPE = "forwardPaths";
+
+    /** the engine's budget limits (F26 {@code TraversalBudget}), each a positive integer */
+    static final List<String> BUDGET_LIMITS = Arrays.asList("maxNodes", "maxFrontier", "maxEdgesPerNode", "timeoutMs");
+    static final List<String> ON_BREACH = Arrays.asList("fail", "truncate");
+
+    /**
+     * The same run as the GET route, as the engine's POST: a query with a cursor request that carries the budget and
+     * fetches the first page. Like the GET route, the query is kept (a projection's rows are read back by its id).
+     */
+    private String runWithBudget(String ontology, String query, Integer pageSize, String format, ObjectNode budget) throws IOException {
+        String id = "mcp-run-" + UUID.randomUUID();
+        ObjectNode body = mapper.createObjectNode();
+        body.put("id", id);
+        body.put("name", id);
+        body.put("ontology", ontology);
+        body.put("query", query);
+        ObjectNode cursor = body.putObject("createCursorRequest");
+        cursor.put("cursorType", FORMATS.get(format) == null ? DEFAULT_CURSOR_TYPE : FORMATS.get(format));
+        cursor.set("budget", budget);
+        ObjectNode page = cursor.putObject("createPageRequest");
+        page.put("pageSize", cap(pageSize));
+        page.put("fetch", true);
+        return render(api.post("/fuse/query/cypher", body.toString()));
+    }
+
+    /** the budget as the engine's JSON, or null when none is asked; zero, negative or unknown limits are refused */
+    private ObjectNode budget(Map<String, Object> budget) {
+        if (budget == null || budget.isEmpty()) {
+            return null;
+        }
+        ObjectNode out = mapper.createObjectNode();
+        for (Map.Entry<String, Object> e : budget.entrySet()) {
+            String name = e.getKey();
+            Object value = e.getValue();
+            if (value == null) {
+                continue;
+            }
+            if ("onBreach".equals(name)) {
+                if (!ON_BREACH.contains(value.toString())) {
+                    throw new IllegalArgumentException("budget.onBreach is one of " + ON_BREACH + ", not '" + value + "'");
+                }
+                out.put(name, value.toString());
+            } else if (BUDGET_LIMITS.contains(name)) {
+                out.put(name, positive(name, value));
+            } else {
+                throw new IllegalArgumentException("Unknown budget limit '" + name + "'; one of " + BUDGET_LIMITS + " or onBreach");
+            }
+        }
+        return out.size() == 0 ? null : out;
+    }
+
+    private static long positive(String name, Object value) {
+        long limit;
+        try {
+            if (value instanceof Number && ((Number) value).doubleValue() == Math.rint(((Number) value).doubleValue())) {
+                limit = ((Number) value).longValue();
+            } else {
+                limit = Long.parseLong(value.toString());
+            }
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("budget." + name + " is a positive integer, not '" + value + "'");
+        }
+        if (limit <= 0) {
+            throw new IllegalArgumentException("budget." + name + " is a positive integer, not " + limit);
+        }
+        return limit;
     }
 
     /**
@@ -222,18 +311,18 @@ public class YangDbTools {
     }
 
     //region helpers
-    private int cap(Integer pageSize) {
+    int cap(Integer pageSize) {
         return pageSize == null ? maxPageSize : Math.max(1, Math.min(pageSize, maxPageSize));
     }
 
-    private static void require(String value, String name) {
+    static void require(String value, String name) {
         if (value == null || value.trim().isEmpty()) {
             throw new IllegalArgumentException("'" + name + "' is required");
         }
     }
 
     /** one path segment: no slashes, so an id can't reach another route */
-    private static String segment(String value) {
+    static String segment(String value) {
         if (value.contains("/") || value.contains("?") || value.contains("#") || value.contains("..")) {
             throw new IllegalArgumentException("Not a valid name: " + value);
         }
@@ -273,7 +362,7 @@ public class YangDbTools {
         return render(node.toString());
     }
 
-    private String render(String text) {
+    String render(String text) {
         if (text.length() <= maxChars) {
             return text;
         }

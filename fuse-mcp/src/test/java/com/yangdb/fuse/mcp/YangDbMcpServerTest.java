@@ -66,6 +66,56 @@ public class YangDbMcpServerTest {
     }
 
     @Test
+    public void testRunCypherSchemaOffersTheOptionalBudget() throws Exception {
+        SyncToolSpecification spec = specs.stream().filter(s -> s.tool().name().equals("run_cypher")).findFirst().orElseThrow(AssertionError::new);
+        Map<String, Object> budget = (Map<String, Object>) spec.tool().inputSchema().properties().get("budget");
+        Assert.assertEquals("object", budget.get("type"));
+        Assert.assertEquals("[maxNodes, maxFrontier, maxEdgesPerNode, timeoutMs, onBreach]", ((Map<String, Object>) budget.get("properties")).keySet().toString());
+        Assert.assertFalse(spec.tool().inputSchema().required().contains("budget"));
+    }
+
+    @Test
+    public void testRunCypherToolSendsTheBudget() throws Exception {
+        api.answers.put("/fuse/query/cypher", "{\"data\":\"rows\"}");
+        Map<String, Object> args = new HashMap<>();
+        args.put("ontology", "Dragons");
+        args.put("query", "MATCH (d:Dragon) RETURN d.name");
+        args.put("budget", Map.of("maxNodes", 3, "onBreach", "fail"));
+        McpSchema.CallToolResult result = call("run_cypher", args);
+        Assert.assertFalse(text(result), result.isError());
+        Assert.assertEquals("[POST /fuse/query/cypher]", api.calls.toString());
+        Assert.assertTrue(api.lastBody, api.lastBody.contains("\"maxNodes\":3"));
+    }
+
+    @Test
+    public void testABudgetBreachIsAToolError() {
+        api.answers.put("/fuse/query/cypher", "{\"error\":{\"budget\":\"maxNodes\",\"limit\":3,\"hop\":\"A\"}}");
+        api.failures.put("/fuse/query/cypher", 422);
+        Map<String, Object> args = new HashMap<>();
+        args.put("ontology", "Dragons");
+        args.put("query", "MATCH (d:Dragon) RETURN d.name");
+        args.put("budget", Map.of("maxNodes", 3));
+        McpSchema.CallToolResult result = call("run_cypher", args);
+        Assert.assertTrue(result.isError());
+        Assert.assertTrue(text(result), text(result).contains("422") && text(result).contains("maxNodes"));
+    }
+
+    @Test
+    public void testAZeroBudgetIsAToolErrorNotAServiceCall() {
+        Map<String, Object> args = new HashMap<>();
+        args.put("ontology", "Dragons");
+        args.put("query", "MATCH (d:Dragon) RETURN d.name");
+        args.put("budget", Map.of("maxNodes", 0));
+        McpSchema.CallToolResult result = call("run_cypher", args);
+        Assert.assertTrue(result.isError());
+        Assert.assertTrue(text(result), text(result).contains("positive"));
+        Assert.assertTrue(api.calls.isEmpty());
+        args.put("budget", "lots");
+        Assert.assertTrue(call("run_cypher", args).isError());
+        Assert.assertTrue(api.calls.isEmpty());
+    }
+
+    @Test
     public void testAWriteQueryIsAToolErrorNotAServiceCall() {
         Map<String, Object> args = new HashMap<>();
         args.put("ontology", "Dragons");

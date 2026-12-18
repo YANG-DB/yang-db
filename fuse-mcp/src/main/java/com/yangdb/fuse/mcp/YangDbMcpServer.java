@@ -38,7 +38,7 @@ import java.util.Map;
  * <p>
  * Settings (environment): {@code YANGDB_URL} (default {@code http://localhost:8888}), {@code YANGDB_API_KEY} or
  * {@code YANGDB_USER} + {@code YANGDB_PASSWORD} when the service has authentication on, {@code YANGDB_MCP_MAX_PAGE_SIZE}
- * (default 100).
+ * (default 100); {@code YANGDB_EMBED_PROVIDER} and its settings for {@code search_by_text} ({@link EmbeddingClients}).
  */
 public final class YangDbMcpServer {
     public static final String VERSION = "0.18.0-SNAPSHOT";
@@ -51,19 +51,29 @@ public final class YangDbMcpServer {
         String authorization = HttpYangDbApi.authorization(System.getenv("YANGDB_API_KEY"),
                 System.getenv("YANGDB_USER"), System.getenv("YANGDB_PASSWORD"));
         int maxPageSize = Integer.parseInt(env("YANGDB_MCP_MAX_PAGE_SIZE", String.valueOf(YangDbTools.DEFAULT_MAX_PAGE_SIZE)));
-        YangDbTools tools = new YangDbTools(new HttpYangDbApi(url, authorization, Duration.ofSeconds(120)),
-                maxPageSize, YangDbTools.DEFAULT_MAX_CHARS);
+        YangDbApi api = new HttpYangDbApi(url, authorization, Duration.ofSeconds(120));
+        YangDbTools tools = new YangDbTools(api, maxPageSize, YangDbTools.DEFAULT_MAX_CHARS);
         McpJsonMapper json = McpJsonDefaults.getMapper();
         McpSyncServer server = McpServer.sync(new StdioServerTransportProvider(json))
                 .serverInfo("yang-db", VERSION)
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
-                .tools(specifications(tools, json))
+                .tools(specifications(tools, textSearch(api, tools), json))
                 .resources(YangDbMcpResources.resources(tools))
                 .resourceTemplates(YangDbMcpResources.templates(tools))
                 .build();
         // stdio: the transport keeps the process alive; stdout is the protocol, so log to stderr only
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         System.err.println("yang-db MCP server " + VERSION + " ready, talking to " + url);
+    }
+
+    /** search_by_text when YANGDB_EMBED_PROVIDER is set (see {@link EmbeddingClients}), else null */
+    private static TextSearchTool textSearch(YangDbApi api, YangDbTools tools) {
+        EmbeddingClient embedder = EmbeddingClients.fromEnvironment(System.getenv());
+        if (embedder == null) {
+            return null;
+        }
+        System.err.println("search_by_text embeds with " + embedder.model());
+        return new TextSearchTool(api, tools, embedder);
     }
 
     private static String env(String name, String fallback) {
@@ -92,9 +102,10 @@ public final class YangDbMcpServer {
                         + "\"ontology\":{\"type\":\"string\"},"
                         + "\"query\":{\"type\":\"string\",\"description\":\"Cypher, e.g. MATCH (d:Dragon) WHERE d.color = 'RED' RETURN d.name\"},"
                         + "\"pageSize\":{\"type\":\"integer\",\"description\":\"Rows per page, capped by the server (default 100)\"},"
-                        + "\"resultFormat\":{\"type\":\"string\",\"enum\":[\"rows\",\"paths\",\"projection\"],\"description\":\"rows (default), paths, or projection (saves the rows)\"}"
+                        + "\"resultFormat\":{\"type\":\"string\",\"enum\":[\"rows\",\"paths\",\"projection\"],\"description\":\"rows (default), paths, or projection (saves the rows)\"},"
+                        + BUDGET_SCHEMA
                         + "},\"required\":[\"ontology\",\"query\"]}",
-                args -> tools.runCypher(string(args, "ontology"), string(args, "query"), integer(args, "pageSize"), string(args, "resultFormat"))));
+                args -> tools.runCypher(string(args, "ontology"), string(args, "query"), integer(args, "pageSize"), string(args, "resultFormat"), object(args, "budget"))));
         specs.add(spec(json, "explain_cypher",
                 "Explain a read-only Cypher query: the plan the engine would run, without running it.",
                 "{\"type\":\"object\",\"properties\":{\"ontology\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"ontology\",\"query\"]}",
@@ -114,6 +125,40 @@ public final class YangDbMcpServer {
                 args -> tools.aggregateProjection(string(args, "queryId"), string(args, "tag"), string(args, "field"), integer(args, "size"))));
         return specs;
     }
+
+    /** the tools, plus search_by_text when an embedding provider is configured ({@code textSearch} not null) */
+    public static List<SyncToolSpecification> specifications(YangDbTools tools, TextSearchTool textSearch, McpJsonMapper json) {
+        List<SyncToolSpecification> specs = specifications(tools, json);
+        if (textSearch != null) {
+            specs.add(spec(json, "search_by_text",
+                    "Search by meaning: embeds 'text' with " + textSearch.model() + " on the server and runs your read-only "
+                            + "Cypher with that vector as $v. The query needs exactly one knn(<var>.<field>, $v, <k>) on a labelled node, "
+                            + "e.g. MATCH (p:Paper)<-[:authored]-(a:Author) WHERE knn(p.embedding, $v, 5) RETURN p.title, a.name. "
+                            + "The field must be a knn_vector of the model's dimension (see get_ontology); the vector is never returned.",
+                    "{\"type\":\"object\",\"properties\":{"
+                            + "\"ontology\":{\"type\":\"string\"},"
+                            + "\"text\":{\"type\":\"string\",\"description\":\"The question or phrase to search by meaning\"},"
+                            + "\"query\":{\"type\":\"string\",\"description\":\"Cypher with knn(<var>.<field>, $v, <k>)\"},"
+                            + "\"pageSize\":{\"type\":\"integer\"},"
+                            + "\"resultFormat\":{\"type\":\"string\",\"enum\":[\"rows\",\"paths\",\"projection\"]}"
+                            + "},\"required\":[\"ontology\",\"text\",\"query\"]}",
+                    args -> textSearch.searchByText(string(args, "ontology"), string(args, "text"), string(args, "query"),
+                            integer(args, "pageSize"), string(args, "resultFormat"))));
+        }
+        return specs;
+    }
+
+    /** run_cypher's optional traversal budget (F26), the engine's cursor-request {@code budget} */
+    static final String BUDGET_SCHEMA = "\"budget\":{\"type\":\"object\",\"description\":\"Optional traversal budget for this query. "
+            + "Each limit may be set higher or lower than the defaults, but the engine's own caps stay the ceiling: a value above "
+            + "a cap runs at the cap. Left out: the engine's caps.\",\"properties\":{"
+            + "\"maxNodes\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Nodes the traversal may reach\"},"
+            + "\"maxFrontier\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Nodes one hop may expand\"},"
+            + "\"maxEdgesPerNode\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Relationships one hop may follow from one node\"},"
+            + "\"timeoutMs\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Milliseconds the traversal may take\"},"
+            + "\"onBreach\":{\"type\":\"string\",\"enum\":[\"fail\",\"truncate\"],\"description\":\"fail (default): an error naming the limit; "
+            + "truncate: the rows found so far, flagged truncated\"}"
+            + "},\"additionalProperties\":false}";
 
     private interface Handler {
         String call(Map<String, Object> arguments) throws Exception;
@@ -137,6 +182,18 @@ public final class YangDbMcpServer {
     private static String string(Map<String, Object> arguments, String name) {
         Object value = arguments.get(name);
         return value == null ? null : value.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> object(Map<String, Object> arguments, String name) {
+        Object value = arguments.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof Map)) {
+            throw new IllegalArgumentException("'" + name + "' is an object, not " + value);
+        }
+        return (Map<String, Object>) value;
     }
 
     private static Integer integer(Map<String, Object> arguments, String name) {

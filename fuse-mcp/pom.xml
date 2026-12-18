@@ -34,6 +34,16 @@
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
+        <!-- search_by_text with Amazon Bedrock: the SDK's SigV4 signer and default credentials chain only (as
+             fuse-opensearch-client does), no Bedrock service client; the request goes over java.net.http -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>auth</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>http-auth-aws</artifactId>
+        </dependency>
 
         <!-- test -->
         <dependency>
