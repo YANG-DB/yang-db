@@ -100,9 +100,10 @@ public final class YangDbMcpServer {
                         + "\"ontology\":{\"type\":\"string\"},"
                         + "\"query\":{\"type\":\"string\",\"description\":\"Cypher, e.g. MATCH (d:Dragon) WHERE d.color = 'RED' RETURN d.name\"},"
                         + "\"pageSize\":{\"type\":\"integer\",\"description\":\"Rows per page, capped by the server (default 100)\"},"
-                        + "\"resultFormat\":{\"type\":\"string\",\"enum\":[\"rows\",\"paths\",\"projection\"],\"description\":\"rows (default), paths, or projection (saves the rows)\"}"
+                        + "\"resultFormat\":{\"type\":\"string\",\"enum\":[\"rows\",\"paths\",\"projection\"],\"description\":\"rows (default), paths, or projection (saves the rows)\"},"
+                        + BUDGET_SCHEMA
                         + "},\"required\":[\"ontology\",\"query\"]}",
-                args -> tools.runCypher(string(args, "ontology"), string(args, "query"), integer(args, "pageSize"), string(args, "resultFormat"))));
+                args -> tools.runCypher(string(args, "ontology"), string(args, "query"), integer(args, "pageSize"), string(args, "resultFormat"), object(args, "budget"))));
         specs.add(spec(json, "explain_cypher",
                 "Explain a read-only Cypher query: the plan the engine would run, without running it.",
                 "{\"type\":\"object\",\"properties\":{\"ontology\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"ontology\",\"query\"]}",
@@ -145,6 +146,18 @@ public final class YangDbMcpServer {
         return specs;
     }
 
+    /** run_cypher's optional traversal budget (F26), the engine's cursor-request {@code budget} */
+    static final String BUDGET_SCHEMA = "\"budget\":{\"type\":\"object\",\"description\":\"Optional traversal budget for this query. "
+            + "Each limit may be set higher or lower than the defaults, but the engine's own caps stay the ceiling: a value above "
+            + "a cap runs at the cap. Left out: the engine's caps.\",\"properties\":{"
+            + "\"maxNodes\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Nodes the traversal may reach\"},"
+            + "\"maxFrontier\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Nodes one hop may expand\"},"
+            + "\"maxEdgesPerNode\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Relationships one hop may follow from one node\"},"
+            + "\"timeoutMs\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Milliseconds the traversal may take\"},"
+            + "\"onBreach\":{\"type\":\"string\",\"enum\":[\"fail\",\"truncate\"],\"description\":\"fail (default): an error naming the limit; "
+            + "truncate: the rows found so far, flagged truncated\"}"
+            + "},\"additionalProperties\":false}";
+
     private interface Handler {
         String call(Map<String, Object> arguments) throws Exception;
     }
@@ -167,6 +180,18 @@ public final class YangDbMcpServer {
     private static String string(Map<String, Object> arguments, String name) {
         Object value = arguments.get(name);
         return value == null ? null : value.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> object(Map<String, Object> arguments, String name) {
+        Object value = arguments.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof Map)) {
+            throw new IllegalArgumentException("'" + name + "' is an object, not " + value);
+        }
+        return (Map<String, Object>) value;
     }
 
     private static Integer integer(Map<String, Object> arguments, String name) {
