@@ -51,8 +51,8 @@ public final class CypherGuard {
         while (words.find()) {
             String word = words.group(1).toUpperCase(Locale.ROOT);
             if (WRITE_KEYWORDS.contains(word)) {
-                throw new IllegalArgumentException("Refused: this server is read-only and the query contains " + word
-                        + ". Only MATCH ... RETURN queries are allowed.");
+                throw new IllegalArgumentException(AgentGuidance.withHint("Refused: this server is read-only and the query contains " + word
+                        + ". Only MATCH ... RETURN queries are allowed."));
             }
         }
     }

@@ -56,8 +56,10 @@ public final class YangDbMcpServer {
         McpJsonMapper json = McpJsonDefaults.getMapper();
         McpSyncServer server = McpServer.sync(new StdioServerTransportProvider(json))
                 .serverInfo("yang-db", VERSION)
-                .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
+                .capabilities(McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
                 .tools(specifications(tools, json))
+                .resources(YangDbMcpResources.resources(tools))
+                .resourceTemplates(YangDbMcpResources.templates(tools))
                 .build();
         // stdio: the transport keeps the process alive; stdout is the protocol, so log to stderr only
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
