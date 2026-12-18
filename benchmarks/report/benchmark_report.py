@@ -23,6 +23,8 @@ FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-sm
 LATENCY_PROBES = ["count of Dragon", "one hop MemberOf", "first page of 10 Persons"]
 LATENCY_BULK_PROBES = LATENCY_PROBES + ["count of Horse (bulk rows)", "first page of 10 Horses"]
 NOT_MEASURED = None
+# A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
+MULTI_SUFFIX = "-multi-task"
 
 
 def problems_in(o, where=""):
@@ -40,13 +42,13 @@ def problems_in(o, where=""):
 
 
 def load(data_dir=None):
-    """{scale name: parsed JSON} of every docs/benchmarks/aws/*.json; raises ValueError for a file that is not what it should be."""
+    """{run name: parsed JSON} of every docs/benchmarks/aws/*.json (the name is the scale, or <scale>-multi-task); raises ValueError for a file that is not what it should be."""
     out = {}
     for path in sorted(glob.glob(os.path.join(data_dir or DATA, "*.json"))):
         name = os.path.basename(path)[:-5]
         with open(path) as f:
             d = json.load(f)
-        if d.get("scale") != name:
+        if d.get("scale") != name.removesuffix(MULTI_SUFFIX):
             raise ValueError(f"{os.path.basename(path)}: its scale is {d.get('scale')!r}, the file name says {name!r}")
         bad = problems_in(d)
         if bad:
@@ -169,17 +171,45 @@ def section(name, title, d):
             f'<tbody>\n{body}</tbody></table></div>' + ("\n" + multi_task_table(d.get("multi_task")) if d.get("multi_task") else ""))
 
 
+def run_order(results):
+    """[(run name, label)] in page order: the scales, then each <scale>-multi-task run, then any other file."""
+    known = [n for n, _ in SCALES]
+    titles = dict(SCALES)
+    names = [n for n in known if n in results]
+    names += [n + MULTI_SUFFIX for n in known if n + MULTI_SUFFIX in results]
+    names += sorted(n for n in results if n not in names)
+    out = []
+    for n in names:
+        base = n.removesuffix(MULTI_SUFFIX)
+        label = titles.get(base, base.capitalize())
+        if n.endswith(MULTI_SUFFIX):
+            k = get(results[n], "multi_task", "engine_tasks")
+            label += f", {k} engines" if isinstance(k, int) else ", several engines"
+        out.append((n, label))
+    return out
+
+
+def blob(results):
+    """The data the charts read: the loaded JSON files, unchanged, and the run order. Safe inside <script>."""
+    o = {"runs": [{"key": n, "label": l} for n, l in run_order(results)], "data": results, "gh": GH,
+         "probes": LATENCY_BULK_PROBES}
+    return json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=True).replace("</", "<\\/")
+
+
+def read(name):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name)) as f:
+        return f.read().rstrip("\n")
+
+
 def render(results):
     known = {n for n, _ in SCALES}
-    scales = SCALES + [(n, n.capitalize()) for n in sorted(results) if n not in known]
+    scales = SCALES + [(n, l) for n, l in run_order(results) if n not in known]
     sections = "\n".join(section(n, t, results.get(n)) for n, t in scales)
-    if not results:
-        banner = '<p class="muted"><b>No run recorded yet.</b> The tables appear here after a person commits the numbers of a real run.</p>'
-    else:
-        banner = ""
-    nav = "".join(f'<a class="opt" href="#{n}">{html.escape(t)}</a>\n      ' for n, t in scales)
-    return (PAGE.replace("@@STYLE@@", STYLE).replace("@@TABLES@@", sections).replace("@@BANNER@@", banner)
-            .replace("@@NAV@@", nav).replace("@@GH@@", GH))
+    banner = "" if results else ('<p class="muted"><b>No run recorded yet.</b> The charts and tables appear here after a person commits '
+                                 'the numbers of a real run.</p>')
+    return (PAGE.replace("@@STYLE@@", "<style>\n" + read("page.css") + "\n</style>").replace("@@TABLES@@", sections)
+            .replace("@@BANNER@@", banner).replace("@@GH@@", GH).replace("@@DATA@@", blob(results))
+            .replace("@@SCRIPT@@", read("page.js")))
 
 
 def main(argv):
@@ -202,44 +232,7 @@ def main(argv):
     return 2
 
 
-STYLE = '''<style>
-:root{--bg:#0b0f17;--surface:#131a26;--surface-2:#182131;--border:#253042;--text:#e6edf3;--text-2:#9aa7b8;--text-3:#6b788b;--accent:#58a6ff;--good:#3fb950;--warn:#e3b341;--bad:#f85149;color-scheme:dark}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f7f9fc;--surface:#fff;--surface-2:#f3f6fa;--border:#d8dee8;--text:#111827;--text-2:#4b5565;--text-3:#7a8597;--accent:#0969da;--good:#1a7f37;--warn:#9a6700;--bad:#cf222e;color-scheme:light}}
-:root[data-theme="light"]{--bg:#f7f9fc;--surface:#fff;--surface-2:#f3f6fa;--border:#d8dee8;--text:#111827;--text-2:#4b5565;--text-3:#7a8597;--accent:#0969da;--good:#1a7f37;--warn:#9a6700;--bad:#cf222e;color-scheme:light}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-code{font-family:ui-monospace,Menlo,monospace;font-size:.86em;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
-.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
-header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--border)}
-header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
-.brand{font-weight:800;color:var(--text)}
-.hnav{display:flex;align-items:center;gap:18px;font-size:14px}.hnav a{color:var(--text-2)}
-.icon-btn{background:none;border:1px solid var(--border);border-radius:10px;width:36px;height:36px;color:var(--text-2);cursor:pointer}
-@media (max-width:640px){.hnav .opt{display:none}}
-section{padding:48px 0 8px}
-.eyebrow{font:600 12px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
-h1{font-size:clamp(32px,5vw,48px);line-height:1.1;margin:14px 0 12px;letter-spacing:-.02em}
-h2{font-size:clamp(22px,3vw,30px);margin:10px 0 8px}h3{margin:28px 0 0}
-.lead{color:var(--text-2);font-size:18px;max-width:780px;margin:0}
-.muted{color:var(--text-2)}.small{font-size:13px;color:var(--text-3)}
-.tbl{margin-top:14px;overflow-x:auto;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
-td.wrapcell{min-width:220px}
-thead th{font:600 12px/1.3 ui-monospace,monospace;color:var(--text-3);background:var(--surface-2)}
-tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
-.st{display:inline-block;font:600 11px/1 ui-monospace,monospace;border-radius:999px;padding:4px 8px;border:1px solid currentColor}
-.notm{color:var(--text-3);font-style:italic}
-.fact{display:flex;flex-wrap:wrap;gap:8px 28px;margin:12px 0 0;font-size:14px;color:var(--text-2)}.fact b{color:var(--text)}
-.st.supported{color:var(--good)}.st.partial{color:var(--warn)}.st.refused{color:var(--text-2)}.st.wrong{color:var(--bad)}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:20px}
-@media (max-width:860px){.cards{grid-template-columns:1fr}}
-.cards div{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px}
-.cards h3{margin:0 0 6px;font-size:16px}.cards p{margin:0;font-size:14px;color:var(--text-2)}
-footer{margin-top:64px;border-top:1px solid var(--border);padding:28px 0;font-size:13px;color:var(--text-3)}
-footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}footer nav{display:flex;gap:16px}
-</style>'''
+
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -247,9 +240,9 @@ PAGE = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YANG-DB on Amazon OpenSearch Service: benchmark report</title>
-<meta name="description" content="Measured numbers of the YANG-DB AWS smoke test at three scales: bulk load, saved results, latency, concurrency and restart. Only what was measured is shown.">
+<meta name="description" content="Measured numbers of the YANG-DB AWS smoke test: bulk load, saved results, latency, concurrency and several engines behind a balancer. Only what was measured is shown.">
 <meta property="og:title" content="YANG-DB on Amazon OpenSearch Service: benchmark report">
-<meta property="og:description" content="One table per domain size, one row per measure, 'not measured' where a number was not produced.">
+<meta property="og:description" content="Charts per run, side by side, 'not measured' where a number was not produced.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://yang-db.github.io/yang-db/benchmarks/aws.html">
 @@STYLE@@
@@ -259,8 +252,13 @@ PAGE = """<!DOCTYPE html>
   <div class="wrap">
     <a class="brand" href="../">YANG-DB</a>
     <nav class="hnav" aria-label="Page">
-      <a href="#how">How to read</a>
-      @@NAV@@<a class="opt" href="../releases.html">Releases</a>
+      <a class="opt" href="#p-latency">Latency</a>
+      <a class="opt" href="#p-bulk">Bulk load</a>
+      <a class="opt" href="#p-multi">Several engines</a>
+      <a class="opt" href="#p-compare">Compare</a>
+      <a class="opt" href="#notmeasured">Not measured</a>
+      <a class="opt" href="#how">How to read</a>
+      <a class="opt" href="../releases.html">Releases</a>
       <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">&#9680;</button>
     </nav>
   </div>
@@ -270,30 +268,81 @@ PAGE = """<!DOCTYPE html>
   <div class="wrap">
     <div class="eyebrow">Benchmarks</div>
     <h1>YANG-DB on Amazon OpenSearch Service.</h1>
-    <p class="lead">What the AWS smoke test measured, at three domain sizes: small, medium and large (huge later). Each number comes from one real run
-      against a live domain; a measure the run did not produce says "not measured" and is never filled in with an estimate.</p>
+    <p class="lead">What the AWS smoke test measured. Each number comes from one real run against a live domain; a measure the run did not produce
+      says "not measured" and is never filled in with an estimate.</p>
     @@BANNER@@
+    <noscript><p class="muted"><b>The charts need JavaScript.</b> Every number is also in the tables at the bottom of this page.</p></noscript>
   </div>
 </section>
 
+<div id="app">
+<div class="switch"><div class="wrap"><span class="lbl" id="switchlbl">Run</span><div class="seg" id="switch" role="group" aria-labelledby="switchlbl"></div></div></div>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Headline</div>
+    <p class="muted" id="p-herosub" style="margin:8px 0 0"></p>
+    <div class="tiles" id="p-hero"></div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Latency</div>
+    <div id="p-latency"></div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Loading and saved results</div>
+    <div id="p-bulk"></div>
+    <div id="p-proj"></div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Concurrency</div>
+    <div id="p-conc"></div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Several engines</div>
+    <div id="p-multi"></div>
+    <div id="p-cluster"></div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Compare</div>
+    <div id="p-compare"></div>
+  </div>
+</section>
+<section id="notmeasured">
+  <div class="wrap"><div class="nmbox" id="p-notmeasured"></div></div>
+</section>
+</div>
+
 <section id="how">
   <div class="wrap">
-    <div class="eyebrow">Reading the tables</div>
+    <div class="eyebrow">Reading the charts</div>
     <h2>What these numbers are</h2>
-    <p class="muted">Each table is one run of the <a href="@@GH@@docs/deploy/aws/smoke/README.md">AWS smoke test</a> at that scale: a single
-      OpenSearch data node, a bulk load of generated rows through the engine, saving query results (projections) of two sizes and reading them back,
-      query latency and concurrent queries, an engine restart, and the domain's write and search rejections. One run is one sample on one day:
-      treat the figures as an order of magnitude, not a promise. Not measured at any scale: the AWS cost of the run, multi-node or multi-zone
-      domains, and sizes beyond large. The sizing advice that goes with these tables is in the
-      <a href="@@GH@@docs/deploy/aws.md">AWS guide</a>.</p>
+    <p class="muted">Each run is one pass of the <a href="@@GH@@docs/deploy/aws/smoke/README.md">AWS smoke test</a>: a bulk load of generated rows through the
+      engine, saving query results (projections) of several sizes and reading them back, query latency and concurrent queries, an engine restart, and the
+      domain's write and search rejections. A run with a cluster section says how many nodes it used; one without it is a single data node. One run is one
+      sample on one day: treat the figures as an order of magnitude, not a promise. Bars start at zero; the Log button compresses long bars so small ones stay
+      visible. Hover or focus (Tab) a row to see its exact values. Different runs used different hardware, so compare them with that in mind. The sizing advice
+      that goes with these numbers is in the <a href="@@GH@@docs/deploy/aws.md">AWS guide</a>.</p>
+    <div class="links"><span class="muted">Raw files:</span><span id="links-json" class="links" style="margin:0"></span>
+      <a href="@@GH@@docs/deploy/aws/smoke/README.md">Runbook</a><a href="@@GH@@docs/benchmarks/aws">All result files</a></div>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <div class="eyebrow">Results</div>
-    <h2>One table per scale</h2>
+    <details class="all" id="all" open>
+      <summary>Every number as a table</summary>
 @@TABLES@@
+    </details>
   </div>
 </section>
 </main>
@@ -304,16 +353,10 @@ PAGE = """<!DOCTYPE html>
     <nav aria-label="Footer"><a href="../">Home</a><a href="https://github.com/YANG-DB/yang-db">GitHub</a><a href="../releases.html">Releases</a></nav>
   </div>
 </footer>
+<div id="tip" role="tooltip"></div>
+<script type="application/json" id="bench-data">@@DATA@@</script>
 <script>
-(function(){
-  var root = document.documentElement;
-  try { var t = localStorage.getItem("yangdb-theme"); if (t) root.dataset.theme = t; } catch(e){}
-  document.getElementById("themeBtn").addEventListener("click", function(){
-    var dark = root.dataset.theme ? root.dataset.theme === "dark" : !matchMedia("(prefers-color-scheme: light)").matches;
-    root.dataset.theme = dark ? "light" : "dark";
-    try { localStorage.setItem("yangdb-theme", root.dataset.theme); } catch(e){}
-  });
-})();
+@@SCRIPT@@
 </script>
 </body>
 </html>

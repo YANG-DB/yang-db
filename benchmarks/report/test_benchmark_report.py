@@ -3,7 +3,7 @@
 
     python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
 """
-import glob, importlib, json, os, pathlib, re, shutil, sys, tempfile, unittest
+import glob, html.parser, importlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -27,6 +27,11 @@ FAKE = {
 }
 
 
+def body_text(page):
+    """The page without its CSS, JS and data blob: what a reader sees before any script runs."""
+    return re.sub(r"<(style|script)\b.*?</\1>", "", page, flags=re.S)
+
+
 class BenchmarkReport(unittest.TestCase):
     def data_dir(self, **files):
         d = tempfile.mkdtemp()
@@ -40,7 +45,7 @@ class BenchmarkReport(unittest.TestCase):
         self.assertEqual(0, br.main(["--check"]))
 
     def test_no_result_recorded_yet_renders_every_scale_as_empty_and_invents_nothing(self):
-        page = br.render({})
+        page = body_text(br.render({}))
         self.assertIn("No run recorded yet.", page)
         for scale in ("Small", "Medium", "Large"):
             self.assertIn(f">{scale}</h3>", page)
@@ -50,7 +55,7 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_repository_holds_no_results_until_a_real_run_is_committed(self):
         # a real run's file is added by a person after sanitation; if one is there, it must pass the same checks
         for path in glob.glob(str(br.DATA + "/*.json")):
-            self.assertEqual(os.path.basename(path)[:-5], json.load(open(path))["scale"])
+            self.assertEqual(os.path.basename(path)[:-5].removesuffix(br.MULTI_SUFFIX), json.load(open(path))["scale"])
 
     def test_a_result_renders_its_numbers_and_says_not_measured_for_the_nulls(self):
         d = self.data_dir(medium=FAKE)
@@ -65,7 +70,7 @@ class BenchmarkReport(unittest.TestCase):
         self.assertIn("AWS cost of the run</th><td><span class=\"notm\">not measured", page)
         # the other scales have no file: their own empty note, one table only
         self.assertEqual(1, page.count("<table>"))
-        self.assertEqual(2, page.count("No run recorded yet."))
+        self.assertEqual(2, body_text(page).count("No run recorded yet."))
 
     def test_a_result_with_every_measure_missing_is_all_not_measured(self):
         empty = {"scale": "large"}
@@ -81,7 +86,7 @@ class BenchmarkReport(unittest.TestCase):
         self.assertLess(page.index('id="small"'), page.index('id="medium"'))
         self.assertLess(page.index('id="medium"'), page.index('id="large"'))
         self.assertLess(page.index('id="large"'), page.index('id="huge"'))
-        self.assertEqual(1, page.count("No run recorded yet."))
+        self.assertEqual(1, body_text(page).count("No run recorded yet."))
 
     def test_adding_huge_is_one_entry_in_scales(self):
         d = self.data_dir(huge=dict(FAKE, scale="huge"))
@@ -137,7 +142,7 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_page_prints_no_tck_figures_and_links_only_inside_docs_or_to_github(self):
         page = br.render(br.load(self.data_dir(medium=FAKE)))
         self.assertNotIn("TCK", page)
-        for href in re.findall(r'href="([^"#]+)"', page):
+        for href in re.findall(r'href="([^"#]+)"', body_text(page)):
             self.assertTrue(href.startswith(("https://", "../")), href)
 
     def test_the_rendered_page_has_no_identifier_either(self):
@@ -182,8 +187,140 @@ class BenchmarkReport(unittest.TestCase):
         self.assertTrue(cells)
         self.assertTrue(all("not measured" in c for c in cells), cells)
 
-    def test_the_committed_page_has_no_several_tasks_table_until_a_run_is_recorded(self):
-        self.assertNotIn("Several engine tasks", open(br.OUT).read())
+    def test_the_committed_page_has_the_several_tasks_table_of_the_recorded_run(self):
+        self.assertIn("Several engine tasks on one runner", open(br.OUT).read())
+
+    # ---- the page: charts, data blob, links, structure ----
+    def committed(self):
+        return open(br.OUT).read()
+
+    def blob_of(self, page):
+        m = re.search(r'<script type="application/json" id="bench-data">(.*?)</script>', page, re.S)
+        self.assertIsNotNone(m)
+        return json.loads(m.group(1))
+
+    def leaves(self, o):
+        if isinstance(o, dict):
+            for v in o.values():
+                yield from self.leaves(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from self.leaves(v)
+        elif isinstance(o, (int, float)) and not isinstance(o, bool):
+            yield o
+
+    def test_the_page_carries_every_figure_of_every_json_file_unchanged(self):
+        page, loaded = self.committed(), br.load()
+        self.assertGreaterEqual(len(loaded), 3)
+        blob = self.blob_of(page)
+        self.assertEqual(loaded, blob["data"])
+        for name, d in loaded.items():
+            for v in self.leaves(d):
+                self.assertTrue(isinstance(v, (int, float)))
+            self.assertIn(br.num(d["bulk_load"]["rows_per_second"]), page, name)   # and as a table cell
+            for e in d["projection"]:
+                self.assertIn(br.num(e["write_ms"], "ms"), page, name)
+            for probe, e in d["latency_ms"].items():
+                self.assertIn(br.lat(e), page, name)
+
+    def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
+        page = self.committed()
+        blob = self.blob_of(page)
+        self.assertEqual(["small", "medium", "small-multi-task"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
+        m = blob["data"]["small-multi-task"]["multi_task"]
+        self.assertEqual([36, 32, 31], m["balancer_spread"])
+        self.assertEqual({"answered": 2, "asked": 6, "other": 1, "refused_409": 3}, m["next_pages_through_balancer"])
+        self.assertIn("2 answered, 3 refused with 409, 1 other, of 6", page)
+        self.assertIn("13.9", page)
+        self.assertIsNone(m["per_task"][1]["queries"])
+        self.assertIn("unexplained", page)   # the page says why the null per-task counts are not guessed
+        self.assertIn("What 409 means", page)
+        self.assertIn("sticky sessions", page)
+
+    def test_the_page_names_what_was_not_measured(self):
+        page = self.committed()
+        for want in ("AWS cost", "Multi-AZ", "real, separate tasks", "Claude Desktop MCP session", "not measured"):
+            self.assertIn(want, page)
+
+    def test_a_cluster_section_is_carried_and_a_file_without_one_has_none(self):
+        cl = {"data_nodes": 3, "zone_aware": True, "dedicated_masters": 3, "status": "green", "shards_per_node": 7}
+        page = br.render(br.load(self.data_dir(large=dict(FAKE, scale="large", cluster=cl))))
+        self.assertEqual(cl, self.blob_of(page)["data"]["large"]["cluster"])
+        page2 = br.render(br.load(self.data_dir(large=dict(FAKE, scale="large"))))
+        self.assertNotIn("cluster", self.blob_of(page2)["data"]["large"])
+
+    def test_a_multi_task_file_must_name_its_scale_and_a_stray_suffix_is_refused(self):
+        d = self.data_dir(**{"small-multi-task": dict(FAKE, scale="small", multi_task=self.MULTI)})
+        page = br.render(br.load(d))
+        self.assertEqual("Small, 2 engines", self.blob_of(page)["runs"][0]["label"])
+        with self.assertRaises(ValueError):
+            br.load(self.data_dir(**{"small-multi-task": dict(FAKE, scale="medium")}))
+
+    def test_the_data_blob_cannot_close_its_script_tag(self):
+        page = br.render(br.load(self.data_dir(medium=dict(FAKE, multi_task=dict(self.MULTI, balancer="</script><b>")))))
+        self.assertEqual(1, page.count('id="bench-data"'))
+        self.assertEqual("</script><b>", self.blob_of(page)["data"]["medium"]["multi_task"]["balancer"])
+
+    def test_the_page_has_no_external_resource_and_links_only_to_github_or_the_site(self):
+        page = self.committed()
+        for url in re.findall(r"https?://[^\"' <>)]+", page):
+            self.assertTrue(url.startswith(("https://github.com/YANG-DB/yang-db", "https://yang-db.github.io/yang-db/")), url)
+        self.assertNotRegex(page, r"(src|href)=\"//")
+        self.assertNotRegex(page, r"<(img|link|iframe)\b")
+        self.assertNotRegex(page, r"@import|url\(")
+        self.assertEqual(1, len(re.findall(r"<script(?![^>]*application/json)[^>]*>", page)))
+
+    def test_the_page_parses_as_html_with_balanced_tags(self):
+        void = {"meta", "br", "hr", "input", "img", "link", "path", "circle", "rect"}
+
+        class P(html.parser.HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack, self.ids, self.errors = [], [], []
+
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                if "id" in a:
+                    self.ids.append(a["id"])
+                if tag not in void:
+                    self.stack.append(tag)
+
+            def handle_endtag(self, tag):
+                if tag in void:
+                    return
+                if not self.stack or self.stack[-1] != tag:
+                    self.errors.append((tag, self.stack[-3:]))
+                else:
+                    self.stack.pop()
+        p = P()
+        p.feed(self.committed())
+        p.close()
+        self.assertEqual([], p.errors)
+        self.assertEqual([], p.stack)
+        self.assertEqual(len(p.ids), len(set(p.ids)), "duplicate ids")
+
+    def test_the_inline_script_passes_node_check_and_the_page_has_its_hooks(self):
+        page = self.committed()
+        scripts = re.findall(r"<script>\n(.*?)\n</script>", page, re.S)
+        self.assertEqual(1, len(scripts))
+        for hook in ("themeBtn", "bench-data", "switch", "p-latency", "p-bulk", "p-proj", "p-conc", "p-multi", "p-compare", "p-notmeasured", "tip"):
+            self.assertIn(f'id="{hook}"', page)
+        for pref in ("prefers-color-scheme: light", "prefers-reduced-motion", ":focus-visible"):
+            self.assertIn(pref, page)
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "page.js")
+            open(f, "w").write(scripts[0])
+            r = subprocess.run(["node", "--check", f], capture_output=True, text=True)
+            self.assertEqual(0, r.returncode, r.stderr)
+
+    def test_the_page_prints_no_identifier_and_no_tck_or_percentage_of_the_runs(self):
+        page = self.committed()
+        for pat in (r"\b\d{12}\b", r"arn:", r"amazonaws", r"yangdb-smoke-", r"search-"):
+            self.assertIsNone(re.search(pat, re.sub(r"https://[^\"' <]+", "", body_text(page))), pat)
+        self.assertNotIn("TCK", page)
 
 
 if __name__ == "__main__":

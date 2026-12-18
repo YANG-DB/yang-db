@@ -1,0 +1,157 @@
+{
+  "bulk_load": {
+    "rows_per_second": 1355,
+    "seconds": 73.8
+  },
+  "bulk_rows": 100000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "info": 40,
+    "passed": 61
+  },
+  "concurrency": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 15.7,
+    "right": 50,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-18",
+  "instance_type": "t3.small.search",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 669,
+      "p50": 333,
+      "p95": 660,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 248,
+      "p50": 155,
+      "p95": 199,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 1116,
+      "p50": 367,
+      "p95": 545,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": {
+    "balancer": "nginx least_conn",
+    "balancer_spread": [
+      36,
+      32,
+      31
+    ],
+    "engine_tasks": 3,
+    "next_page_other_task": {
+      "new_page": 409,
+      "next_page": 409
+    },
+    "next_pages_through_balancer": {
+      "answered": 2,
+      "asked": 6,
+      "other": 1,
+      "refused_409": 3
+    },
+    "per_task": [
+      {
+        "cursors_open_after": 280,
+        "cursors_open_before": 244,
+        "queries": 36,
+        "share": 1.0,
+        "task": 1
+      },
+      {
+        "cursors_open_after": 31,
+        "cursors_open_before": 0,
+        "queries": null,
+        "share": null,
+        "task": 2
+      },
+      {
+        "cursors_open_after": 32,
+        "cursors_open_before": 0,
+        "queries": null,
+        "share": null,
+        "task": 3
+      }
+    ],
+    "saved_page_other_task": "answered",
+    "throughput": {
+      "balanced": {
+        "asked_again": [],
+        "not_right": [
+          "HTTP 502: <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx/1.27.5</center> </body> </html>"
+        ],
+        "p50_ms": 613,
+        "p95_ms": 1697,
+        "queries": 100,
+        "queries_per_second": 13.9,
+        "right": 99,
+        "workers": 10
+      },
+      "one_task": {
+        "asked_again": [],
+        "not_right": [],
+        "p50_ms": 685,
+        "p95_ms": 947,
+        "queries": 100,
+        "queries_per_second": 14.0,
+        "right": 100,
+        "workers": 10
+      }
+    }
+  },
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": 14712176,
+    "search_rejected": 0,
+    "write_rejected": 0
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 116,
+      "normal_run_ms": 2447,
+      "read_back_ms": 4009,
+      "read_back_pages": 2,
+      "read_first_page_p50_ms": 514,
+      "rerun_first_page_p50_ms": 3453,
+      "saved_rows": 1010,
+      "target_rows": 1000,
+      "write_ms": 4925
+    },
+    {
+      "aggregate_p50_ms": 180,
+      "normal_run_ms": 4286,
+      "read_back_ms": 2067,
+      "read_back_pages": 11,
+      "read_first_page_p50_ms": 161,
+      "rerun_first_page_p50_ms": 1513,
+      "saved_rows": 10500,
+      "target_rows": 10000,
+      "write_ms": 5925
+    },
+    {
+      "aggregate_p50_ms": 237,
+      "normal_run_ms": 45559,
+      "read_back_ms": 66249,
+      "read_back_pages": 101,
+      "read_first_page_p50_ms": 84,
+      "rerun_first_page_p50_ms": 1067,
+      "saved_rows": 100500,
+      "target_rows": 100000,
+      "write_ms": 49425
+    }
+  ],
+  "restart_healthy_seconds": 3,
+  "scale": "small",
+  "schema_version": 1,
+  "volume_gb": 10
+}
