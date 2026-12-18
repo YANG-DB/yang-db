@@ -40,10 +40,17 @@ Keep one model per session, and hand other work to subagents.
 ## Rules
 
 - **Pull requests:**
-  - Work goes through pull requests only. Never push to `main`, and merge only when the user says so.
-  - Every PR updates the ROADMAP and the site's "Where the project is heading" (`docs/index.html`).
-  - Every PR commits a fresh dashboard snapshot (`python3 .github/scripts/dashboard.py --snapshot`, writes
-    `docs/dashboard/data.json`; the pre-commit hook does it, see COORDINATOR.md "Dashboard").
+  - Work goes through pull requests only. Never push to `main`, never merge on red or empty checks, never `--admin`.
+  - **Merging (owner decision 2026-12-17):** the lead merges small/minor PRs on green CI without asking: docs-only,
+    tests-only, CI/script fixes, small bug fixes, roadmap/site/dashboard edits, version constants. Ask the user first
+    for large/complex ones: engine/query-answer changes, new features, new dependencies, plan/index/mapping/schema
+    changes, AWS blueprint/auth changes, releases/tags.
+  - **Docs batching:** feature PRs do not edit `docs/index.html`, `docs/revival/ROADMAP.md` or
+    `docs/dashboard/data.json` (same-line edits conflicted after every merge); agent briefs must say so. A separate
+    docs PR per batch (branch `docs/batch-*`) updates the ROADMAP, the site's "Where the project is heading" and the
+    snapshot (`python3 .github/scripts/dashboard.py --snapshot`; the pre-commit hook does it on `docs/batch*`
+    branches or with `DASHBOARD_SNAPSHOT=1`), one short dated line per merged PR. CI cannot regenerate the
+    snapshot (it reads local transcripts, and CI must not push to `main`).
   - PRs that touch connection, permissions, indices, auth, mappings, scaling or releases also update
     `docs/deploy/aws.md`.
 - **Tests:** every PR adds or updates tests for each use case it touches, including existing code it changes. If
