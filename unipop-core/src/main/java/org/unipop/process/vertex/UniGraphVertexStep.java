@@ -111,8 +111,10 @@ public class UniGraphVertexStep<E extends Element> extends UniPredicatesStep<Ver
     @Override
     protected Iterator<Traverser.Admin<E>> process() {
         Supplier<Supplier<Integer>> sizes = bulkSizes();
-        return javaslang.collection.Stream.ofAll(() -> new DistinctBulkIterator<>(starts, (e) -> e.get().id(), sizes))
-                .flatMap(bulk -> () -> process(bulk)).iterator();
+        // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
+        // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
+        return javaslang.collection.Iterator.ofAll(new DistinctBulkIterator<>(starts, (e) -> e.get().id(), sizes))
+                .flatMap(bulk -> (Iterable<Traverser.Admin<E>>) () -> process(bulk));
     }
 
     @Override

@@ -353,9 +353,16 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 
 ## Step 6. Run it
 
-- **Sizing.** One query's working set lives in one task: every hop's results are held in memory until the rows are
-  assembled. Raise `TaskMemory` (and the image's `--heapSize`, about three quarters of it) for deep queries over
-  large indices.
+- **Sizing.** One query's working set lives in one task. Since Q61 (KNOWN_ISSUES) a query read page by page holds
+  about one page of rows, the hits of one search request (`opensearch.scroll_size`, 1,000) and one bulk per hop, not
+  every row it has returned: before the fix each search kept every hit it had read until its last one, so a
+  2,000,000-row `MATCH (h:Horse) RETURN *` filled a 2 GB heap (`Java heap space`) even in pages of 10,000, and the
+  engine stayed unusable until restarted. What still grows with the rows of one cursor is its set of matches already
+  returned, used to drop repeated matches: at most 1,000,000 per cursor (about 80 MB, JVM property
+  `fuse.cursor.distinctMatches.max`). An open cursor keeps it until its query is deleted or its `ttl` (default 5
+  minutes) runs out, so delete a large query when you are done with it. The fix is not yet re-measured on AWS: the
+  smoke test's large scale reruns it. Raise `TaskMemory` (and the image's `--heapSize`, about three quarters of it)
+  for many concurrent large cursors.
 - **More tasks.** `DesiredCount` adds tasks for more concurrent users. Sticky sessions keep a client on the task that
   holds its query's cursor.
   Today's scaling is by `DesiredCount` only: no autoscaling policy ships in the blueprint, and nothing here measures
