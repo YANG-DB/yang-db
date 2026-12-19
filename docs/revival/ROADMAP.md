@@ -613,6 +613,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 2026-12-19 **Q61** a large result no longer fills the engine heap: each search kept every hit it had read (javaslang
       `Stream.flatMap` keeps its source's head), so 2,000,000 rows filled a 2 GB heap in pages of 10,000; 8 places now read
       through an `Iterator` and a 300,000-row scan stays flat. Rerun on AWS 2026-12-19 (run 50436832464, 2,000,000 rows, 2 GB heap): 62 checks passed, 0 failed; the 2M projection saved 2,000,500 rows and read back in 2,001 pages; concurrency 50 of 50 right at 12.7 q/s. Counting Horse in pages of 10,000 still takes about 125 s. The benchmark report (`docs/benchmarks/aws.html`) now shows this run in place of the 750,000-row one.
+- [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
 
 ## Release 0.18.0 ✅ (Operations and agents, prepared 2026-12-17, released 2026-12-18)
 - [x] Branch `release-prep-0.18.0` (PR into `release/0.18.x`): poms (26) and the MCP server version set to `0.18.0`, notes
