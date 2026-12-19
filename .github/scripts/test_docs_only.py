@@ -59,12 +59,79 @@ class DocsOnlyTest(unittest.TestCase):
         for event in ["push", "workflow_dispatch"]:
             out = subprocess.run([sys.executable, str(HERE / "docs_only.py"), "--event", event],
                                  capture_output=True, text=True, check=True).stdout
-            self.assertEqual(out.strip(), "docs_only=false")
+            self.assertEqual(out.split(), ["docs_only=false", "scripts_only=false"])
 
     def test_git_error_fails_closed(self):
         out = subprocess.run([sys.executable, str(HERE / "docs_only.py"), "--event", "pull_request", "--base", "no-such-branch"],
                              capture_output=True, text=True, check=True).stdout
-        self.assertEqual(out.strip(), "docs_only=false")
+        self.assertEqual(out.split(), ["docs_only=false", "scripts_only=false"])
+
+
+# Scripts-only class. Evidence (read out of ci.yml and the code, see the ci.yml comment block):
+#   NOT skippable, read by a rehearsal/e2e step: smoke_checks.py (ci.yml "AWS smoke checks, rehearsal" and "two-engine
+#     rehearsal" run it), log_tail.py (smoke_checks.py:86 imports it), sigv4_call.py (smoke_checks.py:124 imports it),
+#     balancer.sh (ci.yml two-engine rehearsal), fgac-role.json (smoke_checks.py role_body, test_aws_smoke.py).
+#   Skippable: test_aws_smoke.py (run only by the Python step of "Build & test"), aws-smoke.yml (read only by
+#     test_aws_smoke.py; workflow_dispatch only), smoke.sh and teardown.sh (test_aws_smoke.py; no ci.yml step runs
+#     them), README.md (no reader), benchmarks/report/* and docs/benchmarks/** (benchmark_report.py --check and its
+#     test; no Maven test or e2e step reads them).
+SCRIPTS_ONLY_PATHS = [
+    ".github/scripts/test_aws_smoke.py", ".github/workflows/aws-smoke.yml",
+    "docs/deploy/aws/smoke/README.md", "docs/deploy/aws/smoke/smoke.sh", "docs/deploy/aws/smoke/teardown.sh",
+    "benchmarks/report/benchmark_report.py", "benchmarks/report/page.css", "benchmarks/report/page.js",
+    "benchmarks/report/test_benchmark_report.py",
+    "docs/benchmarks/aws.html", "docs/benchmarks/aws/small.json", "docs/benchmarks/SIZING_1TB.md",
+]
+NOT_SCRIPTS_ONLY = [
+    "docs/deploy/aws/smoke/smoke_checks.py", "docs/deploy/aws/smoke/log_tail.py", "docs/deploy/aws/smoke/sigv4_call.py",
+    "docs/deploy/aws/smoke/balancer.sh", "docs/deploy/aws/fgac-role.json", "docs/deploy/aws.md",
+    ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/scripts/docs_only.py",
+    ".github/scripts/test_docs_only.py", ".github/scripts/coverage.sh",
+    "fuse-service/src/main/java/A.java", "fuse-service/pom.xml", "pom.xml", "docker/e2e/doc_queries.py",
+    "docker/Dockerfile", "benchmarks/engine/bench.py", "benchmarks/engine/baseline.json", "docs/spec/v1/rules.md",
+    "clients/python/pyproject.toml",
+]
+
+
+class ScriptsOnlyTest(unittest.TestCase):
+    def test_every_allow_listed_pattern_matches_existing_files(self):
+        tracked = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True,
+                                 cwd=HERE.parent.parent).stdout.split("\n")
+        for f in do.SCRIPTS_ONLY_FILES:
+            self.assertIn(f, tracked, f + " moved: update docs_only.py and this test")
+        for pre in do.SCRIPTS_ONLY_PREFIXES:
+            self.assertTrue(any(t.startswith(pre) for t in tracked), pre + " matches no file")
+        for p in SCRIPTS_ONLY_PATHS:
+            self.assertIn(p, tracked, p)
+
+    def test_listed_paths_are_scripts_only_when_alone(self):
+        for p in SCRIPTS_ONLY_PATHS:
+            self.assertTrue(do.scripts_only([p]), p)
+
+    def test_unsafe_paths_are_not_scripts_only(self):
+        for p in NOT_SCRIPTS_ONLY:
+            self.assertFalse(do.scripts_only([p]), p)
+            self.assertFalse(do.scripts_only(["docs/index.html", p]), p)
+            self.assertFalse(do.scripts_only([".github/scripts/test_aws_smoke.py", p]), p)
+
+    def test_rehearsal_files_are_in_neither_class(self):
+        for p in ["docs/deploy/aws/smoke/smoke_checks.py", "docs/deploy/aws/smoke/balancer.sh", "docs/deploy/aws/fgac-role.json"]:
+            self.assertFalse(do.skippable(p) or do.scripts_skippable(p), p)
+
+    def test_docs_mixed_with_scripts_is_scripts_only(self):
+        self.assertTrue(do.scripts_only(["docs/index.html", "benchmarks/report/page.css"]))
+
+    def test_docs_only_pr_is_not_scripts_only(self):
+        self.assertFalse(do.scripts_only(["docs/index.html"]))
+        self.assertTrue(do.docs_only(["docs/index.html"]))
+
+    def test_one_unlisted_file_runs_everything(self):
+        self.assertFalse(do.scripts_only(["benchmarks/report/page.css", "docs/deploy/aws/smoke/smoke_checks.py"]))
+        self.assertFalse(do.scripts_only([]))
+
+    def test_the_two_classes_never_overlap(self):
+        for paths in (["docs/index.html"], ["benchmarks/report/page.js"], ["docs/index.html", "docs/benchmarks/aws.html"]):
+            self.assertFalse(do.docs_only(paths) and do.scripts_only(paths), paths)
 
 
 if __name__ == "__main__":

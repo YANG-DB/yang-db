@@ -2,7 +2,12 @@
 """Decides whether a pull request changes only documentation that the heavy CI jobs never read.
 
     python3 .github/scripts/docs_only.py --event pull_request --base main     # prints docs_only=true|false
-    python3 .github/scripts/docs_only.py ... >> "$GITHUB_OUTPUT"
+    python3 .github/scripts/docs_only.py ... >> "$GITHUB_OUTPUT"       # also prints scripts_only=true|false
+
+A second skippable class, "scripts only": every changed path is either a docs-only path or on the SCRIPTS_ONLY_*
+allow-list below (smoke and benchmark-report scripts, their tests and result files). Those PRs also skip the Maven
+build and the e2e; the "Docs checks" job then runs the Python tests that "Build & test" would have run for them.
+scripts_only is true only when docs_only is false (the classes never overlap).
 
 The "changes" job of ci.yml runs this; "Build & test" and "Docker e2e" are skipped when it says true (a skipped job
 counts as passing for the required checks). It fails closed: anything unexpected (not a pull request, no changed files,
@@ -29,6 +34,27 @@ READ_BY_CI_FILES = (
 )
 
 
+# The scripts-only allow-list. Each entry is read only by the Python steps that the cheap job runs (test_aws_smoke.py,
+# benchmark_report.py --check, test_benchmark_report.py), never by a Maven test, the Docker build or an e2e/rehearsal
+# step. Evidence per entry is in the ci.yml comment block and in test_docs_only.py. NOT on it: smoke_checks.py,
+# log_tail.py (imported by it), sigv4_call.py (imported by it), balancer.sh (run by the rehearsals), fgac-role.json.
+SCRIPTS_ONLY_FILES = (
+    ".github/scripts/test_aws_smoke.py",
+    ".github/workflows/aws-smoke.yml",
+    "docs/deploy/aws/smoke/README.md",
+    "docs/deploy/aws/smoke/smoke.sh",
+    "docs/deploy/aws/smoke/teardown.sh",
+)
+SCRIPTS_ONLY_PREFIXES = (
+    "benchmarks/report/",
+    "docs/benchmarks/",
+)
+
+
+def scripts_skippable(path):
+    return path in SCRIPTS_ONLY_FILES or path.startswith(SCRIPTS_ONLY_PREFIXES)
+
+
 def skippable(path):
     return path.startswith(DOCS) and not path.startswith(READ_BY_CI_PREFIXES) and path not in READ_BY_CI_FILES
 
@@ -36,6 +62,12 @@ def skippable(path):
 def docs_only(paths):
     """True when there is at least one changed path and every one is skippable."""
     return bool(paths) and all(skippable(p) for p in paths)
+
+
+def scripts_only(paths):
+    """True when the PR is not docs-only but every changed path is docs-only-skippable or on the scripts-only list."""
+    return (bool(paths) and not docs_only(paths)
+            and all(skippable(p) or scripts_skippable(p) for p in paths))
 
 
 def changed_paths(base):
@@ -51,18 +83,22 @@ def main(argv):
     ap.add_argument("--base", default="main")
     a = ap.parse_args(argv)
     result = False
+    scripts = False
     if a.event == "pull_request":
         try:
             paths = changed_paths(a.base)
             result = docs_only(paths)
-            print(f"{len(paths)} changed files, docs only: {result}", file=sys.stderr)
+            scripts = scripts_only(paths)
+            print(f"{len(paths)} changed files, docs only: {result}, scripts only: {scripts}", file=sys.stderr)
             for p in paths:
-                if not skippable(p):
+                if not skippable(p) and not (scripts and scripts_skippable(p)):
                     print(f"  runs the full CI: {p}", file=sys.stderr)
                     break
         except Exception as e:  # fail closed
+            result = scripts = False
             print(f"cannot tell, running everything: {e}", file=sys.stderr)
     print(f"docs_only={'true' if result else 'false'}")
+    print(f"scripts_only={'true' if scripts else 'false'}")
 
 
 if __name__ == "__main__":
