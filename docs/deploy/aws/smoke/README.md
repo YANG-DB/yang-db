@@ -238,9 +238,14 @@ What changes in the run:
 - **The domain is never deleted.** The delete step, and the fresh-credentials step before it, run only when
   `SMOKE_DOMAIN_CREATED=1`, which only `smoke.sh create` sets, never `attach`. `teardown.sh` also does nothing with
   `use_existing_domain`, and nothing in a workflow run unless `SMOKE_DOMAIN_CREATED=1`. A test pins this.
-- A refused combination stops the run before any AWS call (`smoke.sh preflight`): `data_nodes` above 1, `zone_aware`,
-  `dedicated_masters` (the standing domain's shape is fixed; this run cannot change it), a bad `SMOKE_ENGINE_HEAP`, and
-  a domain name that starts with `yangdb-smoke-` (the create-and-delete run deletes every domain with that prefix).
+- **The shape is declared, then checked.** `data_nodes`, `zone_aware` and `dedicated_masters` describe the standing domain
+  (defaults: one node, neither on). `smoke.sh attach` reads the real `InstanceCount`, `ZoneAwarenessEnabled` and
+  `DedicatedMasterEnabled` with `describe-domain` and stops with a message if any differs from the inputs; the domain is never
+  resized. A multi-node standing domain (for example 3 data nodes for a 10 million row load) is run with `data_nodes` 3 and
+  the matching `zone_aware` and `dedicated_masters` ticks; the multi-node rows then run and `results.json` `cluster` records the
+  verified shape next to `instance_type` and `volume_gb` (the domain's own).
+- A refused combination stops the run before any AWS call (`smoke.sh preflight`): a bad `SMOKE_ENGINE_HEAP`, `zone_aware`
+  with one node or a node count that is not a multiple of the zones, and a domain name that starts with `yangdb-smoke-` (the create-and-delete run deletes every domain with that prefix).
 - Cleanup, as the master user, at the start and at the end: only the indices the smoke and its engine create are deleted,
   one `DELETE` per index, matched by an exact allow-list or a smoke prefix: `dragon`, `person`, `horse`, `kingdom`,
   `guild`, `know`, `memberof`, `originatedin`, `own`, `registeredin`, `subjectof`, `projection_dragons`, `fuse_system`,
@@ -273,7 +278,7 @@ What changes in the run:
 ### Setup, once, in the console
 
 1. **Create the domain** (Amazon OpenSearch Service > Create domain, region `us-east-2`). Name it something that does
-   **not** start with `yangdb-smoke-`, e.g. `yangdb-standing`. Suggested shape: one small data node (a `t3.small.search` or `r8g.medium.search` was used), gp3,
+   **not** start with `yangdb-smoke-`, e.g. `yangdb-standing`. Suggested shape: one small data node (more nodes work when the inputs declare them; a `t3.small.search` or `r8g.medium.search` was used), gp3,
    the version you test (3.9 was used; the workflow's `opensearch_version` input must equal it), public access, HTTPS required, node-to-node encryption and encryption at rest on.
    Fine-grained access control **on**, **master user = IAM ARN of the deployer role** (the same role as
    `AWS_SMOKE_ROLE_ARN`; no internal user, no password). A standing domain bills every hour; look the price up for your

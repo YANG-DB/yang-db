@@ -1644,6 +1644,9 @@ case "$*" in
   *DomainStatus.EngineVersion*) echo "${{FAKE_VERSION-OpenSearch_2.19}}" ;;
   *ClusterConfig.InstanceType*) echo "${{FAKE_ITYPE-t3.small.search}}" ;;
   *EBSOptions.VolumeSize*) echo "${{FAKE_VOLUME-10}}" ;;
+  *ClusterConfig.InstanceCount*) echo "${{FAKE_COUNT-1}}" ;;
+  *ClusterConfig.ZoneAwarenessEnabled*) echo "${{FAKE_ZONE-False}}" ;;
+  *ClusterConfig.DedicatedMasterEnabled*) echo "${{FAKE_MASTERS-False}}" ;;
   *"describe-domain"*) exit 254 ;;
   *"sts get-caller-identity"*) echo 123456789012 ;;
   *create-domain*) echo yangdb-smoke-2-19 ;;
@@ -1751,15 +1754,44 @@ esac
         return r
 
     def test_preflight_refuses_a_shape_the_standing_domain_cannot_change(self):
-        cases = [({"SMOKE_DATA_NODES": "2"}, "data_nodes"), ({"SMOKE_ZONE_AWARE": "true"}, "zone_aware"),
-                 ({"SMOKE_DEDICATED_MASTERS": "true"}, "dedicated_masters"),
-                 ({"SMOKE_SCALE": "medium", "SMOKE_DATA_NODES": "2"}, "data_nodes"),
-                 ({"SMOKE_SCALE": "large", "SMOKE_DEDICATED_MASTERS": "true"}, "dedicated_masters")]
-        for env, word in cases:
-            r = self.preflight(**env)
-            self.assertEqual(2, r.returncode, env)
-            self.assertIn(word, r.stderr)
-            self.assertIn("fixed", r.stderr)
+        r = self.preflight(SMOKE_ZONE_AWARE="true")   # one node cannot be zone aware, standing or not
+        self.assertEqual(2, r.returncode)
+        self.assertIn("zone_aware", r.stderr)
+        for env in ({"SMOKE_DATA_NODES": "3"}, {"SMOKE_DATA_NODES": "3", "SMOKE_ZONE_AWARE": "true", "SMOKE_DEDICATED_MASTERS": "true"},
+                    {"SMOKE_SCALE": "large", "SMOKE_DATA_NODES": "2"}):
+            self.assertEqual(0, self.preflight(**env).returncode, env)   # a declaration of the domain's shape, not a request
+
+    def test_attach_accepts_a_three_node_domain_that_matches_the_declared_shape(self):
+        r = self.run_script(SMOKE_SH, "attach", SMOKE_DATA_NODES="3", SMOKE_ZONE_AWARE="true", SMOKE_DEDICATED_MASTERS="true",
+                            FAKE_COUNT="3", FAKE_ZONE="True", FAKE_MASTERS="True")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("SMOKE_ENDPOINT", self.github_env())
+        self.assertEqual("--data-nodes 3 --zone-aware --dedicated-masters",
+                         self.run_script(SMOKE_SH, "cluster-args", SMOKE_DATA_NODES="3", SMOKE_ZONE_AWARE="true", SMOKE_DEDICATED_MASTERS="true").stdout.strip())
+        self.assertNotRegex(self.calls(), r"delete-domain|create-domain|update-domain")
+
+    def test_attach_refuses_a_shape_that_differs_from_the_declared_one_before_any_workload(self):
+        cases = [({"SMOKE_DATA_NODES": "3"}, {"FAKE_COUNT": "1"}, "3 data_nodes|data_nodes 3"),
+                 ({}, {"FAKE_COUNT": "3"}, "3 data nodes"),
+                 ({"SMOKE_DATA_NODES": "3", "SMOKE_ZONE_AWARE": "true"}, {"FAKE_COUNT": "3", "FAKE_ZONE": "False"}, "zone awareness False"),
+                 ({"SMOKE_DATA_NODES": "3"}, {"FAKE_COUNT": "3", "FAKE_ZONE": "True"}, "zone awareness True"),
+                 ({"SMOKE_DATA_NODES": "3", "SMOKE_DEDICATED_MASTERS": "true"}, {"FAKE_COUNT": "3", "FAKE_MASTERS": "False"}, "dedicated masters False"),
+                 ({"SMOKE_DATA_NODES": "3"}, {"FAKE_COUNT": "3", "FAKE_MASTERS": "True"}, "dedicated masters True")]
+        for declared, actual, word in cases:
+            if os.path.exists(self.gh_env):
+                os.remove(self.gh_env)
+            r = self.run_script(SMOKE_SH, "attach", **declared, **actual)
+            self.assertEqual(1, r.returncode, (declared, actual))
+            self.assertRegex(r.stderr, word)
+            self.assertIn("never changes the domain", r.stderr)
+            self.assertNotIn("SMOKE_ENDPOINT", self.github_env())   # nothing downstream gets an endpoint, so no workload runs
+            self.assertNotRegex(self.calls(), r"delete-domain|create-domain|update-domain")
+
+    def test_attach_on_a_one_node_domain_with_the_default_inputs_still_passes(self):
+        r = self.run_script(SMOKE_SH, "attach")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("", self.run_script(SMOKE_SH, "cluster-args").stdout.strip())
+        self.assertNotIn("delete-domain", self.calls())
 
     def test_preflight_accepts_scale_medium_and_large_as_a_workload_size(self):
         for scale in ("medium", "large"):
