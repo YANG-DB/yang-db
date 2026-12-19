@@ -354,6 +354,11 @@ PAGE = """<!DOCTYPE html>
       heap, the checks after the load then failed (10 checks failed, and 0 of 50 concurrent queries were answered right). The run recorded here used a
       2 GB engine heap and all 62 checks passed. The engine heap is named as the cause because the same checks passed when only the heap changed; no
       heap measurement was taken, so this is an inference, not a measurement.</p>
+    <p class="muted">The table and charts show the rerun of 2026-12-19: 2,000,000 rows, a 2 GB engine heap, on the build that fixes Q61 (each search kept
+      every hit it had read, so a 2,000,000-row result filled the heap). The same run before the fix failed 6 of 63 checks: the 2,000,000-row projection
+      answered 500 with Java heap space and concurrent queries fell to 5 of 50 right. After the fix, 62 checks passed and 0 failed; the 2,000,000-row
+      projection saved 2,000,500 rows, and 50 of 50 concurrent queries were right. This was a single run. Counting the Horse rows in pages of 10,000
+      takes about 125 seconds, which was not changed by the fix. The 750,000-row run described above is replaced by this one in the table.</p>
   </div>
 </section>
 
