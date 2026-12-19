@@ -1498,6 +1498,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       Part of it is already planned (F22 saved results, F22.4, F31, and F31.4 shortcut relationships). Six cases, safest
       first, with hypotheses, risks and what to measure in [MATERIALIZED_GRAPH_VIEWS.md](MATERIALIZED_GRAPH_VIEWS.md).
       Append-only indices, star-tree and build-and-swap aliases are part of the question (OpenSearch review, 7.15–7.20).
+      Notes on what index transforms and rollups can and cannot do for joins (2026-12-19): section 6 of that document.
   - [ ] F38.0 Spike and cost card: build one view by hand per case (Flights, LDBC at scale, an event dataset), run the
         target queries both ways, and record storage multiple, build time, cluster load, latency, OpenSearch operations
         and the break-even; fix the go / no-go thresholds first *(small–medium)*
