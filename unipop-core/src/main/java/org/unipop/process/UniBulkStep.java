@@ -43,7 +43,6 @@ package org.unipop.process;
  *
  */
 
-import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
 import org.apache.tinkerpop.gremlin.process.traversal.Traverser;
 import org.apache.tinkerpop.gremlin.process.traversal.step.util.AbstractStep;
@@ -124,8 +123,10 @@ public abstract class UniBulkStep<S, E> extends AbstractStep<S, E> {
     //region Private Methods
     protected Iterator<Traverser.Admin<E>> process() {
         Supplier<Supplier<Integer>> sizes = bulkSizes();
-        return Stream.ofAll(() -> new BulkIterator<>(this.starts, sizes))
-                .flatMap(bulk -> Stream.ofAll(() -> process(bulk))).iterator();
+        // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
+        // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
+        return javaslang.collection.Iterator.ofAll(new BulkIterator<>(this.starts, sizes))
+                .flatMap(bulk -> (Iterable<Traverser.Admin<E>>) () -> process(bulk));
     }
     /**
      * The bulk sizes for one execution of this step: growing from bulk.start by bulk.multiplier up to bulk.max when

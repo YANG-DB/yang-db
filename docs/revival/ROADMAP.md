@@ -584,6 +584,10 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 **Week of 2026-12-07:** 0.15.0 shipped on 2026-12-08 (`shortestPath()` only from F2; translate-only TCK numbers) and 0.16.0 on 2026-12-09
 (F15, F35.1–F35.2, F10a, the F1 note), within $300 and at most 3 agents at once. Plan: [agents/WEEK_PLAN.md](agents/WEEK_PLAN.md).
 
+## Release 0.18.1 (patch of 0.18.0, prepared 2026-12-19, not tagged)
+- [x] Branch `release-0.18.1-picks` (PR into `release/0.18.x`): #463 (index-transform note), #464 (Q61 heap fix, tests, aws.md sizing, KNOWN_ISSUES) and #465 (Q61 verified on AWS, 2,000,000 rows); then the prep PR: poms (26) and the MCP server version `0.18.1`, notes [v0.18.1.md](../releases/v0.18.1.md), releases page, timeline, site. Left out: #466 (benchmark page for the 2M run; the 0.18.x branch has the older page and no standing-domain support, so the page stays on `main`).
+- [ ] Date and coverage PR, tag `v0.18.1`, GitHub release (builds `ghcr.io/yang-db/yang.db:0.18.1`), published-image e2e, post-release PR into `main`.
+
 ## Release 0.18.0 (Operations and agents, prepared 2026-12-17, not tagged)
 - [x] Branch `release-prep-0.18.0` (PR into `release/0.18.x`): poms (26) and the MCP server version set to `0.18.0`, notes
       [docs/releases/v0.18.0.md](../releases/v0.18.0.md), the releases page, the timeline entry (planned 0.18.0 moved into 0.19.0), the site's
@@ -1498,6 +1502,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
       Part of it is already planned (F22 saved results, F22.4, F31, and F31.4 shortcut relationships). Six cases, safest
       first, with hypotheses, risks and what to measure in [MATERIALIZED_GRAPH_VIEWS.md](MATERIALIZED_GRAPH_VIEWS.md).
       Append-only indices, star-tree and build-and-swap aliases are part of the question (OpenSearch review, 7.15–7.20).
+      Notes on what index transforms and rollups can and cannot do for joins (2026-12-19): section 6 of that document.
   - [ ] F38.0 Spike and cost card: build one view by hand per case (Flights, LDBC at scale, an event dataset), run the
         target queries both ways, and record storage multiple, build time, cluster load, latency, OpenSearch operations
         and the break-even; fix the go / no-go thresholds first *(small–medium)*

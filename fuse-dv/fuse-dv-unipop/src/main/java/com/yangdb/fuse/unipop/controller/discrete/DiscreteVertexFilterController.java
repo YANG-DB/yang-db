@@ -205,7 +205,9 @@ public class DiscreteVertexFilterController extends VertexControllerBase {
         //convert hits to elements
         ElementConverter<SearchHit, Edge> converter = new DiscreteVertexFilterConverter(context,profiler);
 
-        javaslang.collection.Iterator<Edge> results = Stream.ofAll(searchHits)
+        // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
+        // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
+        javaslang.collection.Iterator<Edge> results = javaslang.collection.Iterator.ofAll(searchHits.iterator())
                 .flatMap(converter::convert)
                 .filter(Objects::nonNull).iterator();
 
