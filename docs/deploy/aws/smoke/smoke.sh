@@ -165,10 +165,8 @@ preflight() {
     [[ -z "${SMOKE_ENGINE_HEAP:-}" || "${SMOKE_ENGINE_HEAP:-}" =~ ^[1-9][0-9]*[mMgG]$ ]] || problem "SMOKE_ENGINE_HEAP must look like 2g or 1536m, not '${SMOKE_ENGINE_HEAP:-}'"
     [[ -z "$PUBLISHED_IMAGE" || "$PUBLISHED_IMAGE" =~ ^ghcr\.io/yang-db/yang\.db:[0-9]+\.[0-9]+\.[0-9]+$ ]] || problem "engine_image must be empty (build) or a published release tag like ghcr.io/yang-db/yang.db:0.18.0 (X.Y.Z, no v, not latest), not '$PUBLISHED_IMAGE'"
     if [ "$bad" = 0 ] && [ "$USE_EXISTING" = true ]; then
-        # the standing domain has the shape its owner gave it: these inputs would ask for a shape this run cannot change
-        [ "$DATA_NODES" = 1 ] || problem "use_existing_domain: data_nodes must stay 1: the standing domain's shape is fixed, this run cannot add nodes"
-        [ "$ZONE_AWARE" = false ] || problem "use_existing_domain: zone_aware must stay off: the standing domain's shape is fixed"
-        [ "$DEDICATED_MASTERS" = false ] || problem "use_existing_domain: dedicated_masters must stay off: the standing domain's shape is fixed"
+        # data_nodes, zone_aware and dedicated_masters DECLARE the standing domain's shape (attach compares them with describe-domain and
+        # refuses a difference): this run never creates, resizes or changes it
         [ -n "$DOMAIN" ] || problem "use_existing_domain: the environment secret AWS_SMOKE_EXISTING_DOMAIN (the domain name) is empty or missing"
         [[ "$DOMAIN" != "${PREFIX}"* ]] || problem "use_existing_domain: the standing domain's name must not start with ${PREFIX}: the create-and-delete run deletes every ${PREFIX}* domain, so such a name is not safe"
         [[ -z "$DOMAIN" || "$DOMAIN" =~ ^[a-z][a-z0-9-]{2,27}$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must be a domain name (3 to 28 lowercase letters, digits, hyphens), not an endpoint or an ARN"
@@ -181,7 +179,7 @@ preflight() {
                 problem "zone_aware: data_nodes ($DATA_NODES) must be a multiple of the zone count ($AZ_COUNT)"
             fi
         fi
-        if [ "$SCALE" = off ] && { [ "$DATA_NODES" -gt 1 ] || [ "$DEDICATED_MASTERS" = true ]; }; then
+        if [ "$USE_EXISTING" != true ] && [ "$SCALE" = off ] && { [ "$DATA_NODES" -gt 1 ] || [ "$DEDICATED_MASTERS" = true ]; }; then
             problem "more than one data node or dedicated masters need scale medium or large ($MASTER_TYPE): scale off is the one-node $OFF_INSTANCE_TYPE domain"
         fi
     fi
@@ -329,7 +327,16 @@ cmd_attach() {
     itype="$(q ClusterConfig.InstanceType)"; volume="$(q EBSOptions.VolumeSize)"
     # results.json must report the domain's real size, never the scale's table: no size, no run
     if ! [[ "$itype" =~ ^[a-z0-9]+\.[a-z0-9]+\.search$ ]] || ! [[ "$volume" =~ ^[0-9]+$ ]]; then
-        echo "Cannot read the standing domain's instance type and volume size (got '${itype:-}' and '${volume:-}'): it must be a one-node EBS domain." >&2
+        echo "Cannot read the standing domain's instance type and volume size (got '${itype:-}' and '${volume:-}'): it must be an EBS domain." >&2
+        exit 1
+    fi
+    # the declared shape (data_nodes, zone_aware, dedicated_masters) must be the domain's real one: the results record it
+    local count zone masters want_zone want_masters
+    count="$(q ClusterConfig.InstanceCount)"; zone="$(q ClusterConfig.ZoneAwarenessEnabled)"; masters="$(q ClusterConfig.DedicatedMasterEnabled)"
+    want_zone=False; [ "$ZONE_AWARE" = true ] && want_zone=True
+    want_masters=False; [ "$DEDICATED_MASTERS" = true ] && want_masters=True
+    if [ "$count" != "$DATA_NODES" ] || [ "$zone" != "$want_zone" ] || [ "$masters" != "$want_masters" ]; then
+        echo "The standing domain has ${count:-an unknown number of} data nodes, zone awareness ${zone:-unknown}, dedicated masters ${masters:-unknown}, but the inputs declare data_nodes $DATA_NODES, zone_aware $ZONE_AWARE, dedicated_masters $DEDICATED_MASTERS: the results would describe the wrong cluster. Set the inputs to the domain's shape and run again (this run never changes the domain)." >&2
         exit 1
     fi
     echo "::add-mask::$endpoint"
