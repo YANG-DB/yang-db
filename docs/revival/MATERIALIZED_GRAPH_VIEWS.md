@@ -102,7 +102,7 @@ What an OpenSearch index transform (or a rollup) can and cannot do for joins, so
   a hop reads a small, deduplicated index instead of scanning raw events. This is V1 and V2 above, built by a transform.
 - **A summary entity** (per host, per day) mapped as its own type: a query starts from thousands of summary nodes, not
   millions of rows. That also keeps starting sets small, which matters for memory: an AWS smoke run at 2,000,000 rows
-  ran the engine out of its 2 GB heap on a plain `MATCH (h:Horse)` read (see KNOWN_ISSUES, the large-run heap entry).
+  ran the engine out of its 2 GB heap on a plain `MATCH (h:Horse)` read (smoke run of 2026-12-19; the fix is a separate task).
 - **A clean key.** When a source index has no stable id for an entity, a transform can write one, so the ontology mapping
   and the index provider have something to join on.
 
