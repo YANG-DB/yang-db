@@ -364,6 +364,29 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q61 — A large result filled the engine heap however small its pages · **fixed**
+- **Found by** the AWS smoke test at scale large (2026-12-19; 2,000,000 Horse rows, engine `--heapSize 2g`): the
+  normal run of `MATCH (h:Horse) WHERE h.distance < 1000 RETURN *` through a `paths` cursor in pages of 10,000 failed
+  with 500, and every later request answered `Java heap space` or timed out until the engine was restarted. OpenSearch
+  had no rejections. The same run at 100,000 and 500,500 rows passed.
+- **Cause:** the engine read each search's hits through a javaslang `Stream` (`Stream.ofAll(hits).flatMap(convert)`).
+  javaslang 2.0.4's `Stream.flatMap` returns a stream over an iterator that keeps the head of its source
+  (`Stream$3.this$0`), and a `Stream` keeps every element it has produced, so every hit read stayed reachable until the
+  search's last hit: about 0.6–0.9 KB per row. Paging didn't help, the search stays open across pages. The same
+  pattern held every bulk of input in each hop (`UniBulkStep`, `UniGraphVertexStep`) and in `JoinStep`. Measured with
+  an embedded OpenSearch: a 300,000-row scan grew the live heap from 363 to 583 MB (flat at 315 MB when the scroll
+  was read directly).
+- **Fix:** those 8 places read through a javaslang `Iterator` (`Iterator.ofAll(hits.iterator()).flatMap(...)`),
+  which keeps nothing it has returned: the same scan stays at 320 MB from the first to the last row.
+  `DiscreteElementVertexController`, `DiscreteVertexController`, `DiscreteVertexFilterController`,
+  `PromiseElementVertexController`, `PromiseVertexFilterController`, `JoinStep`, `UniBulkStep`, `UniGraphVertexStep`.
+  A cursor still keeps the matches it returned to drop repeats (at most 1,000,000, about 80 MB,
+  `fuse.cursor.distinctMatches.max`) until its query is deleted or expires.
+- **Tests:** `DiscreteLargeScanMemoryTest` (150,000 vertices in an embedded OpenSearch; the live heap may grow less than
+  25 MB while 120,000 rows are read: before the fix it grew 94 MB) and `UniBulkStepMemoryTest` (a bulk step half read
+  must hold none of the first 1,000 rows: before the fix it held all 1,000).
+- **Not verified:** a 2,000,000-row run on AWS; the smoke test's large scale reruns it.
+
 ### Q60 — A query whose ASG holds an `Agg` element can't be read back from `fuse_system` · **open**
 - **Found by** F35.3b PR A (2026-12-17), writing `PlanCodecTest`: `Agg` has no default constructor, so Jackson can't
   read an ASG that holds one (`InvalidDefinitionException: Cannot construct instance of ... Agg`). After a restart, or

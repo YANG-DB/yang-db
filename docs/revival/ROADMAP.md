@@ -610,6 +610,9 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
       loaded in 3 requests of 250,000 (one request failed twice before the load was chunked). A 1 GB engine heap was too small for the
       queries after that load; a 2 GB heap passed. The heap is inferred as the cause because the same checks passed when only the heap changed;
       no heap was measured. Recorded in the benchmark report (PR in review).
+- [x] 2026-12-19 **Q61** a large result no longer fills the engine heap: each search kept every hit it had read (javaslang
+      `Stream.flatMap` keeps its source's head), so 2,000,000 rows filled a 2 GB heap in pages of 10,000; 8 places now read
+      through an `Iterator` and a 300,000-row scan stays flat. Measured with an embedded OpenSearch; not yet rerun on AWS.
 
 ## Release 0.18.0 ✅ (Operations and agents, prepared 2026-12-17, released 2026-12-18)
 - [x] Branch `release-prep-0.18.0` (PR into `release/0.18.x`): poms (26) and the MCP server version set to `0.18.0`, notes
