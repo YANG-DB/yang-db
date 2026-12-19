@@ -205,9 +205,11 @@ public class PromiseElementVertexController implements SearchQuery.SearchControl
 
 
     private Iterator<Element> convert(Iterable<SearchHit> searchHitIterable, ElementConverter<SearchHit, Element> searchHitPromiseVertexConverter) {
-        return Stream.ofAll(searchHitIterable)
+        // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
+        // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
+        return javaslang.collection.Iterator.ofAll(searchHitIterable.iterator())
                 .flatMap(searchHitPromiseVertexConverter::convert)
-                .filter(Objects::nonNull).iterator();
+                .filter(Objects::nonNull);
     }
 
     //endregion

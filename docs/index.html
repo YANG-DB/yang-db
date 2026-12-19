@@ -524,6 +524,7 @@ curl http://localhost:8888/fuse/health</pre></div>
     </div>
     <div class="road">
       <div class="done reveal"><h3>Done</h3><ul>
+        <li><b>Q61, large results and the engine heap</b> A query read page by page no longer keeps every row it has returned. Each search kept all the hits it had read until its last one, so 2,000,000 rows filled a 2 GB engine heap even in pages of 10,000, and the engine stayed unusable until restarted. A 300,000-row scan now keeps the same heap from its first row to its last (measured with an embedded OpenSearch; not yet rerun on AWS). <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md">KNOWN_ISSUES Q61</a></li>
         <li><b>AWS smoke findings (2026-12-18)</b> A multi-engine run balanced 3 engines on one runner (balancing, not scale-out). A standing-domain run loaded 750,000 rows in 3 requests of 250,000; a 1 GB engine heap was too small for the queries after that load and a 2 GB heap passed (the heap is inferred as the cause because the same checks passed when only the heap changed; it was not measured).</li>
         <li><b>0.18.0 released</b> (2026-12-18; image <code>ghcr.io/yang-db/yang.db:0.18.0</code>): the published-image end-to-end run passed (#445 to #447).</li>
         <li><b>Smoke test, engine heap</b> The AWS smoke test takes an <code>engine_heap</code> input (#457), and can run a published engine image instead of building one (<code>engine_image</code>, #456).</li>

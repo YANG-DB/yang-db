@@ -131,7 +131,9 @@ public class JoinStep<S, E extends Element> extends AbstractStep<S, E> implement
         Traversal.Admin<S, E> integratedWithIdsLeftTraversal = integrateIdsToTraversal(this.leftTraversal, rightSet.keySet());
         Iterator<Traverser.Admin<E>> leftIterator = integratedWithIdsLeftTraversal.getEndStep();
 
-        return Stream.ofAll(() -> leftIterator)
+        // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
+        // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
+        return javaslang.collection.Iterator.ofAll(leftIterator)
                 .flatMap(leftTraverser -> mergePaths(leftTraverser, rightSet.get(leftTraverser.get().id())))
                 .map(Traverser::asAdmin)
                 .iterator();

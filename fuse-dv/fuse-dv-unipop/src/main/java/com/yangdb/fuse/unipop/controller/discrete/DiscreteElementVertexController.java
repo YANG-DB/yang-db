@@ -187,7 +187,9 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         //convert hits to elements
         ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context,profiler);
 
-        javaslang.collection.Iterator<E> results = Stream.ofAll(searchHits)
+        // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
+        // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
+        javaslang.collection.Iterator<E> results = javaslang.collection.Iterator.ofAll(searchHits.iterator())
                 .flatMap(elementConverter::convert)
                 .filter(Objects::nonNull).iterator();
 
