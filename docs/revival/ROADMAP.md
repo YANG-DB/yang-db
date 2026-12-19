@@ -615,6 +615,10 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
       through an `Iterator` and a 300,000-row scan stays flat. Rerun on AWS 2026-12-19 (run 50436832464, 2,000,000 rows, 2 GB heap): 62 checks passed, 0 failed; the 2M projection saved 2,000,500 rows and read back in 2,001 pages; concurrency 50 of 50 right at 12.7 q/s. Counting Horse in pages of 10,000 still takes about 125 s. The benchmark report (`docs/benchmarks/aws.html`) now shows this run in place of the 750,000-row one.
 - [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
 
+## Release 0.18.1 ✅ (patch of 0.18.0, released 2026-12-19)
+- [x] Branch `release-0.18.1-picks` (PR into `release/0.18.x`): #463 (index-transform note), #464 (Q61 heap fix, tests, aws.md sizing, KNOWN_ISSUES) and #465 (Q61 verified on AWS, 2,000,000 rows); then the prep PR: poms (26) and the MCP server version `0.18.1`, notes [v0.18.1.md](../releases/v0.18.1.md), releases page, timeline, site. Left out: #466 (benchmark page for the 2M run; the 0.18.x branch has the older page and no standing-domain support, so the page stays on `main`).
+- [x] Date and coverage (62.2%) PR; then the tag, release, published-image e2e (passed) and this post-release PR (#470) `v0.18.1`, GitHub release (builds `ghcr.io/yang-db/yang.db:0.18.1`), published-image e2e, post-release PR into `main`.
+
 ## Release 0.18.0 ✅ (Operations and agents, prepared 2026-12-17, released 2026-12-18)
 - [x] Branch `release-prep-0.18.0` (PR into `release/0.18.x`): poms (26) and the MCP server version set to `0.18.0`, notes
       [docs/releases/v0.18.0.md](../releases/v0.18.0.md), the releases page, the timeline entry (planned 0.18.0 moved into 0.19.0), the site's
