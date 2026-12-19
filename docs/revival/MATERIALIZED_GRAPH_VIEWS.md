@@ -92,3 +92,31 @@ Order: V2 (cannot change answers) → V1 (spike already planned) → V3 → V4 �
    as needed? None is checked.
 3. What does the API promise about freshness, and is a view ever used without being asked for?
 4. Should a mapping-assistant (F32) run recommend views, or only describe the existing indices?
+
+## 6. Notes on index transforms and rollups (added 2026-12-19, from a design question; nothing measured)
+
+What an OpenSearch index transform (or a rollup) can and cannot do for joins, so F38.0 asks the right questions.
+
+**Can help**
+- **A precomputed edge index** built from a large event or log index (user → host with a count; author → paper):
+  a hop reads a small, deduplicated index instead of scanning raw events. This is V1 and V2 above, built by a transform.
+- **A summary entity** (per host, per day) mapped as its own type: a query starts from thousands of summary nodes, not
+  millions of rows. That also keeps starting sets small, which matters for memory: an AWS smoke run at 2,000,000 rows
+  ran the engine out of its 2 GB heap on a plain `MATCH (h:Horse)` read (see KNOWN_ISSUES, the large-run heap entry).
+- **A clean key.** When a source index has no stable id for an entity, a transform can write one, so the ontology mapping
+  and the index provider have something to join on.
+
+**Cannot do**
+- **It does not join two indices.** A transform reads one source and groups it. A cross-index join needs ingest-time
+  denormalization, an enrich step, or YANG-DB's own nested/embedded mapping (IndexProvider.md).
+- **It is batch:** the target is as fresh as the last run (continuous transforms narrow this, they don't remove it). Open
+  question 3 above (what the API promises about freshness) decides whether that is acceptable.
+- **It costs the customer's cluster** storage, CPU and the Index Management permissions; open question 2 (Amazon
+  OpenSearch Service support) is still unchecked.
+- **It does not change the plan.** The cost-based planner still chooses the join order; better indices change the
+  estimates, not the algorithm.
+
+**First measurement (adds to F38.0):** take one slow multi-hop query in the benchmark, time each hop (F3 profile), and
+find whether most of the time is one hop that scans a large index. If so, build that edge with a transform and run the
+query both ways: record storage multiple, build time, cluster load and latency, with the go / no-go thresholds fixed
+beforehand.
