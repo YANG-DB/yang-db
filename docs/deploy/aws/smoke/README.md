@@ -197,6 +197,16 @@ To put a run on the page:
 A failed or partial run still writes the file: its failed checks are listed and the measures it did not reach stay `null`
 ("not measured" on the page). Commit it only if you want the page to show that run. The AWS cost of a run is not in the file.
 
+### Bytes per row (`storage` in results.json)
+
+The probe step also reads the size on disk of the `horse` index, the one the bulk load writes, as the master user (the engine role
+has no stats rights), and records `storage`: `primary_store_bytes`, `total_store_bytes` (with replicas), `docs`,
+`bytes_per_row_primary` (primary bytes divided by docs, `null` when docs is 0), `shards` and `replicas`, plus an info row in the
+summary. It is measured after a refresh and before any force-merge (the smoke never force-merges that index), so it includes
+unmerged segments. It holds for the generated Horse rows of the smoke and is not a general figure for other data. If the read
+fails the row says "not measured" and `storage` stays `null`; it never fails the run. `docs/benchmarks/SIZING_1TB.md` takes its bytes
+per row from here.
+
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 
 By default the workflow builds the engine from the checked-out ref (Maven build and `docker build`, several minutes). Set
