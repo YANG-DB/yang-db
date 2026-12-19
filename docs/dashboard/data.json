@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-18T15:56:17Z",
+ "generated_at": "2026-12-19T06:22:11Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -11,27 +11,6 @@
  },
  "current": {
   "items": [
-   {
-    "id": "S7",
-    "title": "Documents and entities for GraphRAG",
-    "done": 2,
-    "total": 3,
-    "pending": [
-     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start (knn AND a text match) is fixed \u2026"
-    ],
-    "in_next_release": true,
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null,
-    "actual": {
-     "cost": 9.55,
-     "by_model": {
-      "claude-opus-5-5": 7.79,
-      "claude-sonnet-5-5": 1.76
-     },
-     "active_min": 32
-    }
-   },
    {
     "id": "F10",
     "title": "Streaming and incremental loads",
@@ -246,6 +225,27 @@
      },
      "active_min": 13
     }
+   },
+   {
+    "id": "S7",
+    "title": "Documents and entities for GraphRAG",
+    "done": 2,
+    "total": 3,
+    "pending": [
+     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start (knn AND a text match) is fixed \u2026"
+    ],
+    "in_next_release": false,
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null,
+    "actual": {
+     "cost": 9.55,
+     "by_model": {
+      "claude-opus-5-5": 7.79,
+      "claude-sonnet-5-5": 1.76
+     },
+     "active_min": 32
+    }
    }
   ],
   "blockers": {
@@ -296,115 +296,37 @@
   }
  },
  "next_release": {
-  "version": "0.18.0",
-  "theme": "Operations and agents",
-  "items_text": "F12 (Python client, done: P1\u2013P5 merged), F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M\u2013L, sizing under way, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools (owner's decision 2026-12-17: a call may raise as well as lower the caps), a note that returned data is untrusted text, a tool next to the server that embeds text for a knn query (owner's decision 2026-12-17: Amazon Bedrock first, behind a provider interface so other providers can plug in later; streamable HTTP moved to 0.19.0, with AWS-based authentication to be confirmed), the S7 questions asked through MCP, and fuse-mcp itself in the AWS smoke test; small items: Q57, Q58, the AWS benchmark report. Moved to 0.19.0 on 2026-12-17 (owner's decision): F2.2 variable-length paths and the showcase datasets S3 IMDb, S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks",
+  "version": "0.19.0",
+  "theme": "Variable-length paths, showcase datasets, business entities and semantic layer; engine load and routing",
+  "items_text": "MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 shortestPath()), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks (moved from 0.18.0, 2026-12-17). Engine load report (per-node load gauges in /fuse/metrics and the fuse_node_info heartbeat), a load-aware router only if least outstanding requests proves not enough, and a smoke run on separate Fargate tasks (own go-ahead; see \"0.19.0 (planned): engine load and routing\" below). F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (Service and calls derived from spans). F51.2 and F50 later",
   "ids": [
-   "F12",
-   "F35.3",
-   "F35.4",
-   "17.0",
-   "19.0",
-   "S7",
-   "Q57",
-   "Q58",
+   "18.0",
    "F2.2",
-   "S3",
    "S4",
    "S5",
-   "S6"
+   "S3",
+   "F2.1",
+   "S6",
+   "19.0",
+   "F51.1",
+   "F51.3",
+   "F38",
+   "F49",
+   "F45",
+   "F47",
+   "F48",
+   "R2",
+   "S2",
+   "F51.2",
+   "F50"
   ],
   "items": [
    {
-    "id": "F12",
-    "found": true,
-    "title": "Python client: spec audit #402, spec fixes #405 #406 #408, design #403, skeleton #407, client #409, recordings and live e2e #410, re-record\u2026",
-    "done": 1,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "F35.3",
+    "id": "18.0",
     "found": false,
     "title": "not found in ROADMAP",
     "done": 0,
     "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "F35.4",
-    "found": true,
-    "title": "Expired queries, cursors and pages are deleted by a background sweep (small). Done on feat/f35-4-expiry-cleanup: each engine task runs a sw\u2026",
-    "done": 1,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 1,
-     "usd": 5.5,
-     "rate": 5.5,
-     "size": "small"
-    }
-   },
-   {
-    "id": "17.0",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "19.0",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "S7",
-    "found": true,
-    "title": "Documents and entities for GraphRAG",
-    "done": 2,
-    "total": 3,
-    "pending": [
-     "Queries on it: the knn start, one and two hops, and the F27 subgraph are done and in e2e; the hybrid start (knn AND a text match) is fixed \u2026"
-    ],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q57",
-    "found": true,
-    "title": "flagged (2026-12-17, docs only): GET .../cursor/{cursorId}/page answers 404 for an unknown cursor but the spec documents no 404; spec-only \u2026",
-    "done": 1,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "Q58",
-    "found": true,
-    "title": "metrics timer counts the fixed cypher/sparql routes #439.",
-    "done": 1,
-    "total": 1,
     "pending": [],
     "model": "opus",
     "model_why": "default",
@@ -420,22 +342,6 @@
     "model": "opus",
     "model_why": "design / planner / executors",
     "estimate": null
-   },
-   {
-    "id": "S3",
-    "found": true,
-    "title": "IMDb",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "docs / release / e2e / tests to spec",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
    },
    {
     "id": "S4",
@@ -465,6 +371,33 @@
     }
    },
    {
+    "id": "S3",
+    "found": true,
+    "title": "IMDb",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F2.1",
+    "found": true,
+    "title": "shortestPath()",
+    "done": 1,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": null
+   },
+   {
     "id": "S6",
     "found": true,
     "title": "ICIJ Offshore Leaks",
@@ -479,12 +412,715 @@
      "rate": 5.5,
      "size": "medium"
     }
+   },
+   {
+    "id": "19.0",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "F51.1",
+    "found": true,
+    "title": "Filter entities",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F51.3",
+    "found": true,
+    "title": "Aggregated entities and derived relationships, materialized",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 5,
+     "usd": 50.0,
+     "rate": 10.0,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F38",
+    "found": true,
+    "title": "Materialized graph views",
+    "done": 0,
+    "total": 6,
+    "pending": [
+     "F38.0 Spike and cost card: build one view by hand per case (Flights, LDBC at scale, an event dataset), run the target queries both ways, an\u2026",
+     "F38.1 Degree and statistics summary (cannot change answers; feeds planner estimates and the F3 profile) (small\u2013medium)",
+     "F38.2 Weighted edges from event logs: (a, b, time bucket) \u2192 count, sum, first/last seen; the append-only and star-tree candidate (medium)",
+     "F38.3 Edge indices from reference fields, routed with the source entity (medium)",
+     "F38.4 Saved-result reuse for repeated heavy queries, opt-in, age shown in the response (small\u2013medium)",
+     "F38.5 Neighbour properties copied onto edges, opt-in per slow-changing property (medium)"
+    ],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": null
+   },
+   {
+    "id": "F49",
+    "found": true,
+    "title": "Constraints in mappings that the planner uses",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 5,
+     "usd": 27.5,
+     "rate": 5.5,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F45",
+    "found": true,
+    "title": "SPARQL that standard tools can use",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F47",
+    "found": true,
+    "title": "Class and property hierarchies at query time",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F48",
+    "found": true,
+    "title": "Standard mappings in and out, and an RDF export",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "R2",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "S2",
+    "found": true,
+    "title": "OpenTelemetry traces",
+    "done": 1,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": null
+   },
+   {
+    "id": "F51.2",
+    "found": true,
+    "title": "Aggregated entities, virtual",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": {
+     "units": 5,
+     "usd": 27.5,
+     "rate": 5.5,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F50",
+    "found": true,
+    "title": "Ossie interchange and metrics",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
    }
   ],
-  "done": 6,
-  "total": 12
+  "done": 2,
+  "total": 21
  },
  "releases": [
+  {
+   "version": "0.18.0",
+   "date": "2026-12-18T16:19:33Z",
+   "from": "2026-12-16T05:59:15Z",
+   "items": null,
+   "window": {
+    "cost": 104.6,
+    "by_model": {
+     "claude-opus-5-5": 71.67,
+     "claude-sonnet-5-5": 32.9,
+     "claude-haiku-5-5": 0.02
+    },
+    "calls": 2539,
+    "active_h": 10.1,
+    "tokens": {
+     "input": 5500,
+     "output": 1615432,
+     "cache_read": 271021125,
+     "cache_write": 9051868
+    }
+   },
+   "tasks": [
+    {
+     "pr": "446",
+     "title": "0.18.0: release date and coverage",
+     "branch": "release-date-0.18.0",
+     "actual": {
+      "cost": 0.96,
+      "by_model": {
+       "claude-sonnet-5-5": 0.96
+      },
+      "active_min": 12
+     },
+     "source": "calls on branch release-date-0.18.0",
+     "trace": null
+    },
+    {
+     "pr": "445",
+     "title": "Release prep 0.18.0",
+     "branch": "release-prep-0.18.0",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "438",
+     "title": "Docs: merge policy and docs batching rules",
+     "branch": "docs/rules-batching",
+     "actual": {
+      "cost": 1.35,
+      "by_model": {
+       "claude-sonnet-5-5": 1.35
+      },
+      "active_min": 4
+     },
+     "source": "calls on branch docs/rules-batching",
+     "trace": null
+    },
+    {
+     "pr": "444",
+     "title": "Smoke rehearsal: a lone HTTP 502 from the balancer is a warning",
+     "branch": "ci/rehearsal-502-warning",
+     "actual": {
+      "cost": 0.49,
+      "by_model": {
+       "claude-sonnet-5-5": 0.49
+      },
+      "active_min": 3
+     },
+     "source": "calls on branch ci/rehearsal-502-warning",
+     "trace": null
+    },
+    {
+     "pr": "440",
+     "title": "CI: skip Build & test and Docker e2e on docs-only PRs",
+     "branch": "ci/docs-only-skip",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "443",
+     "title": "ROADMAP: AWS smoke on a multi-task, multi-node cluster (after 0.18.0)",
+     "branch": "docs/roadmap-aws-cluster",
+     "actual": {
+      "cost": 0.12,
+      "by_model": {
+       "claude-sonnet-5-5": 0.12
+      },
+      "active_min": 1
+     },
+     "source": "calls on branch docs/roadmap-aws-cluster",
+     "trace": null
+    },
+    {
+     "pr": "442",
+     "title": "docs: MCP quickstart",
+     "branch": "docs/mcp-quickstart",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "441",
+     "title": "ROADMAP: OpenTelemetry support (0.19.0)",
+     "branch": "docs/roadmap-otel",
+     "actual": {
+      "cost": 0.54,
+      "by_model": {
+       "claude-sonnet-5-5": 0.54
+      },
+      "active_min": 12
+     },
+     "source": "calls on branch docs/roadmap-otel",
+     "trace": null
+    },
+    {
+     "pr": "439",
+     "title": "Q58: fuse_query_latency_seconds counts the fixed cypher/sparql routes",
+     "branch": "fix/q58-metrics-cypher",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "437",
+     "title": "MCP: S7 OpenAlex questions without vectors, and the 0.19.0 embedding design note",
+     "branch": "feat/mcp-s7",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "435",
+     "title": "docs: roadmap, site and snapshot batch for the open 0.18.0 PRs",
+     "branch": "docs/batch-2026-12-17",
+     "actual": {
+      "cost": 0.3,
+      "by_model": {
+       "claude-sonnet-5-5": 0.3
+      },
+      "active_min": 10
+     },
+     "source": "calls on branch docs/batch-2026-12-17",
+     "trace": null
+    },
+    {
+     "pr": "434",
+     "title": "MCP agent guidance: Cypher cheat sheet, ontology resources, refusals that teach",
+     "branch": "feat/mcp-agent-guidance",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "436",
+     "title": "AWS smoke: run the fuse-mcp process over stdio (--mcp-cmd)",
+     "branch": "feat/smoke-mcp-process",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "433",
+     "title": "F35.3b PR A: read the saved plan back, so a new cursor works after a restart (Q46)",
+     "branch": "feat/f35-3b-plan-codec",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "432",
+     "title": "fuse-mcp: search_by_text, embed text with Amazon Bedrock for a knn query (MCP follow-up d)",
+     "branch": "feat/mcp-embed-tool",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "431",
+     "title": "MCP run_cypher: optional traversal budget (F26)",
+     "branch": "feat/mcp-budget-param",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "424",
+     "title": "docs: AWS benchmark report, medium scale (500,000 rows, OpenSearch 3.9)",
+     "branch": "docs/aws-benchmark-medium",
+     "actual": {
+      "cost": 5.67,
+      "by_model": {
+       "claude-opus-5-5": 5.22,
+       "claude-sonnet-5-5": 0.45
+      },
+      "active_min": 24
+     },
+     "source": "calls on branch docs/aws-benchmark-medium",
+     "trace": null
+    },
+    {
+     "pr": "422",
+     "title": "docs: flag Q57 (list-pages 404 missing from the spec)",
+     "branch": "docs/known-issue-listpages-404",
+     "actual": {
+      "cost": 1.84,
+      "by_model": {
+       "claude-opus-5-5": 1.75,
+       "claude-sonnet-5-5": 0.1
+      },
+      "active_min": 4
+     },
+     "source": "calls on branch docs/known-issue-listpages-404",
+     "trace": null
+    },
+    {
+     "pr": "429",
+     "title": "docs: move F2.2 and the showcase datasets to 0.19.0",
+     "branch": "docs/move-f22-showcase-to-0.19",
+     "actual": {
+      "cost": 0.54,
+      "by_model": {
+       "claude-opus-5-5": 0.4,
+       "claude-sonnet-5-5": 0.14
+      },
+      "active_min": 3
+     },
+     "source": "calls on branch docs/move-f22-showcase-to-0.19",
+     "trace": null
+    },
+    {
+     "pr": "427",
+     "title": "Smoke unit test: fake key no longer matches a random temp dir name",
+     "branch": "fix/smoke-test-flaky-ak",
+     "actual": {
+      "cost": 7.37,
+      "by_model": {
+       "claude-opus-5-5": 6.41,
+       "claude-sonnet-5-5": 0.97
+      },
+      "active_min": 49
+     },
+     "source": "calls on branch fix/smoke-test-flaky-ak",
+     "trace": null
+    },
+    {
+     "pr": "430",
+     "title": "MCP: untrusted-data note; server version follows the pom",
+     "branch": "docs/mcp-untrusted-note-version",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "428",
+     "title": "Smoke rehearsal: say what a wrong load answer is; ask a dropped connection once more (Q59)",
+     "branch": "fix/smoke-rehearsal-99-of-100",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "425",
+     "title": "docs: F2.2 variable-length paths design note (decisions pending)",
+     "branch": "docs/f22-variable-length-design",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "426",
+     "title": "Smoke multi-task: requests per engine from the balancer header; flag Q57 (/fuse/metrics misses cypher run)",
+     "branch": "fix/smoke-multi-task-spread",
+     "actual": {
+      "cost": 2.25,
+      "by_model": {
+       "claude-opus-5-5": 1.47,
+       "claude-sonnet-5-5": 0.78
+      },
+      "active_min": 15
+     },
+     "source": "calls on branch fix/smoke-multi-task-spread",
+     "trace": null
+    },
+    {
+     "pr": "423",
+     "title": "AWS smoke test: several engine tasks on one runner (nginx least_conn)",
+     "branch": "feat/smoke-multi-task",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "420",
+     "title": "Q56: a new page of an unknown or expired query or cursor answers 404, not 500",
+     "branch": "fix/q56-page-unknown-cursor-404",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "421",
+     "title": "docs: AWS topology and call-sequence page",
+     "branch": "docs/aws-topology",
+     "actual": {
+      "cost": 4.65,
+      "by_model": {
+       "claude-opus-5-5": 4.18,
+       "claude-sonnet-5-5": 0.47
+      },
+      "active_min": 24
+     },
+     "source": "calls on branch docs/aws-topology",
+     "trace": null
+    },
+    {
+     "pr": "419",
+     "title": "Smoke at scale: paged Horse count; restart check with a fresh cursor and the engine's answer",
+     "branch": "fix/smoke-scale-reads-restart-aws",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "418",
+     "title": "F12: re-record the Python client recordings after the engine fixes",
+     "branch": "chore/python-client-rerecord",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "417",
+     "title": "AWS benchmark report: medium scale, results.json, docs/benchmarks/aws.html",
+     "branch": "feat/aws-benchmark-report",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "416",
+     "title": "Smoke: projection check at 100,000 rows counts its normal run by pages; record run 9",
+     "branch": "fix/smoke-projection-100k",
+     "actual": {
+      "cost": 9.55,
+      "by_model": {
+       "claude-opus-5-5": 5.84,
+       "claude-sonnet-5-5": 3.71
+      },
+      "active_min": 93
+     },
+     "source": "calls on branch fix/smoke-projection-100k",
+     "trace": null
+    },
+    {
+     "pr": "414",
+     "title": "F12 engine fixes: unknown cursor 404, bad input 400, deletes need admin",
+     "branch": "fix/engine-404-400-delete-write",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "415",
+     "title": "Engine fixes from the client recordings: restored cursor 409, unknown projection 404",
+     "branch": "fix/engine-cursor-409-projection-404",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "413",
+     "title": "AWS smoke: scale input (off | large)",
+     "branch": "ci/aws-smoke-scale",
+     "actual": {
+      "cost": 1.27,
+      "by_model": {
+       "claude-sonnet-5-5": 1.27
+      },
+      "active_min": 28
+     },
+     "source": "calls on branch ci/aws-smoke-scale",
+     "trace": null
+    },
+    {
+     "pr": "412",
+     "title": "F12 P5: document the Python client",
+     "branch": "docs/python-client",
+     "actual": {
+      "cost": 17.3,
+      "by_model": {
+       "claude-opus-5-5": 15.52,
+       "claude-sonnet-5-5": 1.78
+      },
+      "active_min": 68
+     },
+     "source": "calls on branch docs/python-client",
+     "trace": null
+    },
+    {
+     "pr": "411",
+     "title": "AWS smoke: the next-page checks read the error under data.error",
+     "branch": "fix/smoke-next-page-error",
+     "actual": {
+      "cost": 2.22,
+      "by_model": {
+       "claude-sonnet-5-5": 2.13,
+       "claude-opus-5-5": 0.09
+      },
+      "active_min": 21
+     },
+     "source": "calls on branch fix/smoke-next-page-error",
+     "trace": null
+    },
+    {
+     "pr": "410",
+     "title": "F12 P4: Python client recordings, replay tests and live e2e",
+     "branch": "feat/python-client-e2e",
+     "actual": {
+      "cost": 4.05,
+      "by_model": {
+       "claude-opus-5-5": 3.74,
+       "claude-sonnet-5-5": 0.31
+      },
+      "active_min": 28
+     },
+     "source": "calls on branch feat/python-client-e2e",
+     "trace": null
+    },
+    {
+     "pr": "409",
+     "title": "F12 P3: hand-written Python client (sync and async)",
+     "branch": "feat/python-client-layer",
+     "actual": {
+      "cost": 6.19,
+      "by_model": {
+       "claude-opus-5-5": 5.94,
+       "claude-sonnet-5-5": 0.25
+      },
+      "active_min": 27
+     },
+     "source": "calls on branch feat/python-client-layer",
+     "trace": null
+    },
+    {
+     "pr": "407",
+     "title": "F12 P2: Python client package skeleton with generated code and drift check",
+     "branch": "feat/python-client-skeleton",
+     "actual": {
+      "cost": 1.77,
+      "by_model": {
+       "claude-sonnet-5-5": 1.77
+      },
+      "active_min": 13
+     },
+     "source": "calls on branch feat/python-client-skeleton",
+     "trace": null
+    },
+    {
+     "pr": "408",
+     "title": "F12 spec items 4 and 7: response envelopes, real schemas, cursor request discriminator",
+     "branch": "feat/openapi-p2-schemas",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "406",
+     "title": "F12 spec items 2 and 3: success/error statuses, Error schema; budget fields on refusals",
+     "branch": "feat/openapi-p1-errors",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "405",
+     "title": "OpenAPI spec: inline V1 schema, operationIds, Cypher parameters, drift check, GET /fuse/version",
+     "branch": "feat/openapi-p1",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "404",
+     "title": "Q54: engine log of the concurrency failures' window",
+     "branch": "fix/q54-conc-diag-pr",
+     "actual": {
+      "cost": 6.18,
+      "by_model": {
+       "claude-opus-5-5": 3.39,
+       "claude-sonnet-5-5": 2.79
+      },
+      "active_min": 30
+     },
+     "source": "calls on branch fix/q54-conc-diag-pr",
+     "trace": null
+    },
+    {
+     "pr": "403",
+     "title": "F12: Python client design",
+     "branch": "docs/python-client-design",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "402",
+     "title": "F12: OpenAPI spec audit for the Python client",
+     "branch": "docs/openapi-audit",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "401",
+     "title": "After 0.17.1: merge release/0.17.x, back to 0.18.0-SNAPSHOT, site and docs",
+     "branch": "after-0.17.1",
+     "actual": null,
+     "source": null,
+     "trace": null
+    }
+   ]
+  },
   {
    "version": "0.17.1",
    "date": "2026-12-16T05:59:15Z",
@@ -1027,13 +1663,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 16.2,
+      "cost": 21.21,
       "by_model": {
-       "claude-opus-5-5": 9.81,
-       "claude-sonnet-5-5": 6.36,
-       "claude-haiku-5-5": 0.02
+       "claude-opus-5-5": 12.69,
+       "claude-sonnet-5-5": 8.48,
+       "claude-haiku-5-5": 0.04
       },
-      "active_min": 87
+      "active_min": 132
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -4247,6 +4883,28 @@
    "cost_per_pr": 1.46,
    "cost_per_h": 8.12,
    "coverage": 61.3
+  },
+  {
+   "version": "0.18.0",
+   "date": "2026-12-18T16:19:33Z",
+   "cost": 104.6,
+   "by_model": {
+    "claude-opus-5-5": 71.67,
+    "claude-sonnet-5-5": 32.9,
+    "claude-haiku-5-5": 0.02
+   },
+   "tokens": {
+    "input": 5500,
+    "output": 1615432,
+    "cache_read": 271021125,
+    "cache_write": 9051868
+   },
+   "calls": 2539,
+   "prs": 46,
+   "active_h": 10.1,
+   "cost_per_pr": 2.27,
+   "cost_per_h": 10.36,
+   "coverage": 62.2
   }
  ],
  "units": {
@@ -4274,7 +4932,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 10040.3,
+    "age_min": 10906.2,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -4294,7 +4952,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 10044.9,
+    "age_min": 10910.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -4314,7 +4972,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 10045.2,
+    "age_min": 10911.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -4334,7 +4992,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 10071.0,
+    "age_min": 10936.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -4354,7 +5012,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 15446.2,
+    "age_min": 16312.1,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -4374,7 +5032,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 15645.6,
+    "age_min": 16511.5,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -4394,7 +5052,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 15647.0,
+    "age_min": 16512.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -4414,7 +5072,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 15706.0,
+    "age_min": 16571.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -4434,7 +5092,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 15711.3,
+    "age_min": 16577.2,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -4454,7 +5112,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 15711.8,
+    "age_min": 16577.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -4474,7 +5132,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 15785.1,
+    "age_min": 16651.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -4494,7 +5152,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 15807.8,
+    "age_min": 16673.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -4514,7 +5172,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 16631.7,
+    "age_min": 17497.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -4534,7 +5192,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 16643.0,
+    "age_min": 17508.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -4554,7 +5212,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 16938.3,
+    "age_min": 17804.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -4574,7 +5232,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 16953.7,
+    "age_min": 17819.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -4594,348 +5252,309 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 16960.0,
+    "age_min": 17825.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 58.95,
-    "active_min": 1813,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-18T15:56:17Z",
-    "last_write_min": 0.0,
-    "branch": "release-date-0.18.0",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9167011cf2c8cff4",
-    "kind": "subagent",
-    "task": "Release prep 0.18.0",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.78,
-    "active_min": 16,
-    "first": "2026-12-18T04:27:18Z",
-    "last": "2026-12-18T05:59:06Z",
-    "last_write_min": 597.2,
-    "branch": "docs/rules-batching",
-    "writing": false
-   },
-   {
     "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b",
     "kind": "main",
     "task": "Potential user outreach and revenue plan",
     "model": "claude-sonnet-5-5",
-    "cost": 3.46,
-    "active_min": 26,
+    "cost": 7.6,
+    "active_min": 134,
     "first": "2026-12-08T19:01:10Z",
-    "last": "2026-12-18T05:55:23Z",
-    "last_write_min": 600.9,
+    "last": "2026-12-19T06:22:11Z",
+    "last_write_min": 0.0,
+    "branch": "release-0.18.1-picks",
+    "writing": true
+   },
+   {
+    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a87035750773ad261",
+    "kind": "subagent",
+    "task": "Fix engine heap growth on large runs",
+    "model": "claude-opus-5-5",
+    "cost": 6.02,
+    "active_min": 52,
+    "first": "2026-12-18T18:46:42Z",
+    "last": "2026-12-19T01:53:05Z",
+    "last_write_min": 269.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a77c294cf85312f04",
-    "kind": "subagent",
-    "task": "MCP quickstart page",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 0.27,
-    "active_min": 13,
-    "first": "2026-12-18T02:53:08Z",
-    "last": "2026-12-18T04:37:24Z",
-    "last_write_min": 678.9,
-    "branch": "docs/roadmap-otel",
+    "cost": 65.43,
+    "active_min": 2039,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-19T01:09:12Z",
+    "last_write_min": 313.0,
+    "branch": "feat/smoke-bytes-per-row",
     "writing": false
    },
    {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a77f649774ca1c266",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa9ab4a7ea50179e2",
     "kind": "subagent",
-    "task": "Read OpenSearch MCP server docs",
-    "model": "claude-haiku-5-5",
-    "cost": 0.02,
-    "active_min": 1,
-    "first": "2026-12-18T04:32:15Z",
-    "last": "2026-12-18T04:32:59Z",
-    "last_write_min": 683.3,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-afbcf5c33e9b175f2",
-    "kind": "subagent",
-    "task": "CI docs-only skip",
+    "task": "Standing domain 3-node attach",
     "model": "claude-sonnet-5-5",
-    "cost": 0.5,
-    "active_min": 9,
-    "first": "2026-12-18T01:29:59Z",
-    "last": "2026-12-18T04:30:26Z",
-    "last_write_min": 685.9,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad810f3fa67361f14",
-    "kind": "subagent",
-    "task": "Q58 metrics timer fix",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.2,
-    "active_min": 7,
-    "first": "2026-12-18T01:29:59Z",
-    "last": "2026-12-18T04:28:30Z",
-    "last_write_min": 687.8,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a05c358116c057a7a",
-    "kind": "subagent",
-    "task": "Rules PR for batching",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.17,
-    "active_min": 6,
-    "first": "2026-12-18T01:29:59Z",
-    "last": "2026-12-18T04:28:16Z",
-    "last_write_min": 688.0,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a35e517315b995d52",
-    "kind": "subagent",
-    "task": "S7 through MCP, embedding plan",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.38,
-    "active_min": 10,
-    "first": "2026-12-18T01:29:11Z",
-    "last": "2026-12-18T03:13:02Z",
-    "last_write_min": 763.2,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa21b57a1132d975d",
-    "kind": "subagent",
-    "task": "fuse-mcp process in AWS smoke",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.65,
-    "active_min": 12,
-    "first": "2026-12-18T00:13:11Z",
-    "last": "2026-12-18T01:15:45Z",
-    "last_write_min": 880.5,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9447cb38cdf1777d",
-    "kind": "subagent",
-    "task": "MCP agent guidance resources",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.75,
-    "active_min": 16,
-    "first": "2026-12-17T22:47:59Z",
-    "last": "2026-12-18T00:12:49Z",
-    "last_write_min": 943.5,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0818e35b432d5462",
-    "kind": "subagent",
-    "task": "F35.3b PR A plan codec",
-    "model": "claude-opus-5-5",
-    "cost": 5.96,
-    "active_min": 27,
-    "first": "2026-12-17T22:38:23Z",
-    "last": "2026-12-17T23:05:35Z",
-    "last_write_min": 1010.7,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ab94f9b0a42043b27",
-    "kind": "subagent",
-    "task": "MCP Bedrock embed tool (d)",
-    "model": "claude-opus-5-5",
-    "cost": 2.43,
-    "active_min": 24,
-    "first": "2026-12-17T22:38:23Z",
-    "last": "2026-12-17T23:02:42Z",
-    "last_write_min": 1013.6,
-    "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9c1357c2851a14d5",
-    "kind": "subagent",
-    "task": "MCP budget parameter (a)",
-    "model": "claude-opus-5-5",
-    "cost": 1.42,
+    "cost": 0.26,
     "active_min": 21,
-    "first": "2026-12-17T22:38:23Z",
-    "last": "2026-12-17T22:58:55Z",
-    "last_write_min": 1017.4,
+    "first": "2026-12-19T00:19:40Z",
+    "last": "2026-12-19T00:54:08Z",
+    "last_write_min": 328.1,
+    "branch": "feat/smoke-bytes-per-row",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a5e0457d84332def6",
+    "kind": "subagent",
+    "task": "CI scripts-only skip",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.46,
+    "active_min": 17,
+    "first": "2026-12-18T23:16:45Z",
+    "last": "2026-12-18T23:50:49Z",
+    "last_write_min": 391.4,
+    "branch": "feat/record-large-standing",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a027045062079e109",
+    "kind": "subagent",
+    "task": "Smoke: bytes per row measurement",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.33,
+    "active_min": 18,
+    "first": "2026-12-18T23:02:38Z",
+    "last": "2026-12-18T23:37:42Z",
+    "last_write_min": 404.5,
+    "branch": "feat/smoke-engine-heap",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6b1520bfb702c50a",
+    "kind": "subagent",
+    "task": "Record run + docs batch PRs",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.53,
+    "active_min": 18,
+    "first": "2026-12-18T23:02:38Z",
+    "last": "2026-12-18T23:36:56Z",
+    "last_write_min": 405.2,
+    "branch": "feat/smoke-engine-heap",
+    "writing": false
+   },
+   {
+    "session": "2d3ec4ea-734c-4488-829f-9f58d864b533",
+    "kind": "main",
+    "task": "opensearch-spark PR 1355",
+    "model": "claude-opus-5-5",
+    "cost": 0.31,
+    "active_min": 1,
+    "first": "2026-12-18T23:04:21Z",
+    "last": "2026-12-18T23:05:03Z",
+    "last_write_min": 437.1,
     "branch": "HEAD",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aed0acd2694906afa",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ab4c32c5d92d8caa0",
     "kind": "subagent",
-    "task": "MCP untrusted note and VERSION",
+    "task": "Smoke: engine_heap input",
     "model": "claude-sonnet-5-5",
-    "cost": 0.15,
-    "active_min": 15,
-    "first": "2026-12-17T22:38:23Z",
-    "last": "2026-12-17T22:53:06Z",
-    "last_write_min": 1023.2,
+    "cost": 0.22,
+    "active_min": 14,
+    "first": "2026-12-18T22:00:18Z",
+    "last": "2026-12-18T23:04:53Z",
+    "last_write_min": 437.3,
+    "branch": "feat/smoke-engine-image",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a4a917019ce87ddf0",
+    "kind": "subagent",
+    "task": "Smoke: engine_image input",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.44,
+    "active_min": 16,
+    "first": "2026-12-18T21:59:18Z",
+    "last": "2026-12-18T22:26:19Z",
+    "last_write_min": 475.9,
+    "branch": "feat/standing-large",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aeb22487eae27f5f8",
+    "kind": "subagent",
+    "task": "Standing domain: large workload + version",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.66,
+    "active_min": 9,
+    "first": "2026-12-18T21:33:10Z",
+    "last": "2026-12-18T22:04:56Z",
+    "last_write_min": 497.2,
     "branch": "HEAD",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a4f038e471ddd4fcf",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0234271b9b07994b",
     "kind": "subagent",
-    "task": "Size F35.3b/4b",
-    "model": "claude-opus-5-5",
-    "cost": 0.75,
-    "active_min": 12,
-    "first": "2026-12-17T22:38:23Z",
-    "last": "2026-12-17T22:50:08Z",
-    "last_write_min": 1026.1,
-    "branch": "docs/move-f22-showcase-to-0.19",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a7a50c3e84000478e",
-    "kind": "subagent",
-    "task": "Size MCP follow-ups",
+    "task": "Smoke: reuse existing domain",
     "model": "claude-sonnet-5-5",
-    "cost": 0.16,
-    "active_min": 10,
-    "first": "2026-12-17T22:38:23Z",
-    "last": "2026-12-17T22:48:43Z",
-    "last_write_min": 1027.6,
-    "branch": "docs/move-f22-showcase-to-0.19",
+    "cost": 0.83,
+    "active_min": 16,
+    "first": "2026-12-18T18:02:00Z",
+    "last": "2026-12-18T19:55:01Z",
+    "last_write_min": 627.2,
+    "branch": "fix/bulk-load-large",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6a71af4cc21439a5",
+    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-af7bd1805a3aa93f6",
     "kind": "subagent",
-    "task": "Investigate 99-of-100 rehearsal failure",
-    "model": "claude-opus-5-5",
-    "cost": 6.06,
-    "active_min": 26,
-    "first": "2026-12-17T19:25:52Z",
-    "last": "2026-12-17T22:28:47Z",
-    "last_write_min": 1047.5,
-    "branch": "fix/smoke-test-flaky-ak",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abae37cd293ee4aad",
-    "kind": "subagent",
-    "task": "Multi-task smoke P3 (option A)",
-    "model": "claude-opus-5-5",
-    "cost": 8.51,
-    "active_min": 62,
-    "first": "2026-12-17T18:44:09Z",
-    "last": "2026-12-17T19:57:41Z",
-    "last_write_min": 1198.6,
-    "branch": "fix/smoke-multi-task-spread",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0c922f237ee31b7e",
-    "kind": "subagent",
-    "task": "F2.2 design note",
-    "model": "claude-opus-5-5",
-    "cost": 2.69,
-    "active_min": 35,
-    "first": "2026-12-17T19:07:39Z",
-    "last": "2026-12-17T19:42:50Z",
-    "last_write_min": 1213.5,
-    "branch": "docs/aws-benchmark-medium",
-    "writing": false
-   },
-   {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-af790a19e47d7f2b3",
-    "kind": "subagent",
-    "task": "Read Databricks Unity Ontology blog",
+    "task": "Aiven positioning research",
     "model": "claude-haiku-5-5",
     "cost": 0.01,
-    "active_min": 3,
-    "first": "2026-12-17T19:10:52Z",
-    "last": "2026-12-17T19:13:33Z",
-    "last_write_min": 1242.7,
+    "active_min": 20,
+    "first": "2026-12-18T16:17:03Z",
+    "last": "2026-12-18T18:49:08Z",
+    "last_write_min": 693.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac725bdaec1ee7d03",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a85b2e5ebe464c3d9",
     "kind": "subagent",
-    "task": "Q56 page route 404 fix",
+    "task": "Investigate large bulk load failure",
     "model": "claude-opus-5-5",
-    "cost": 3.49,
-    "active_min": 27,
-    "first": "2026-12-17T18:44:09Z",
-    "last": "2026-12-17T19:11:25Z",
-    "last_write_min": 1244.9,
-    "branch": "docs/aws-topology",
+    "cost": 2.11,
+    "active_min": 17,
+    "first": "2026-12-18T17:45:22Z",
+    "last": "2026-12-18T18:46:40Z",
+    "last_write_min": 695.5,
+    "branch": "docs/benchmark-1tb-sizing",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-afcee6268b8703f56",
+    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-aadcff430fa46e4aa",
     "kind": "subagent",
-    "task": "Investigate AWS smoke failures",
+    "task": "Marketplace graph competitors",
+    "model": "claude-haiku-5-5",
+    "cost": 0.01,
+    "active_min": 15,
+    "first": "2026-12-18T16:17:03Z",
+    "last": "2026-12-18T18:43:50Z",
+    "last_write_min": 698.4,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a74ce333bb3869755",
+    "kind": "subagent",
+    "task": "AWS Marketplace listing rules",
+    "model": "claude-haiku-5-5",
+    "cost": 0.02,
+    "active_min": 11,
+    "first": "2026-12-18T16:17:03Z",
+    "last": "2026-12-18T18:39:46Z",
+    "last_write_min": 702.4,
+    "branch": "chore/remove-stale-root-files",
+    "writing": false
+   },
+   {
+    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b/agent-a53db342d6d59a73f",
+    "kind": "subagent",
+    "task": "AWS partner approval path",
+    "model": "claude-haiku-5-5",
+    "cost": 0.01,
+    "active_min": 11,
+    "first": "2026-12-18T16:17:03Z",
+    "last": "2026-12-18T18:39:49Z",
+    "last_write_min": 702.4,
+    "branch": "chore/remove-stale-root-files",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aaa7e2930c37637f7",
+    "kind": "subagent",
+    "task": "1 TB benchmark sizing doc",
     "model": "claude-opus-5-5",
-    "cost": 3.77,
-    "active_min": 36,
-    "first": "2026-12-17T17:18:09Z",
-    "last": "2026-12-17T18:51:43Z",
-    "last_write_min": 1264.6,
-    "branch": "fix/smoke-projection-100k",
+    "cost": 1.53,
+    "active_min": 14,
+    "first": "2026-12-18T17:45:22Z",
+    "last": "2026-12-18T18:12:45Z",
+    "last_write_min": 729.4,
+    "branch": "feat/benchmark-page",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a042b5e8964af014f",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3639af26128e3445",
     "kind": "subagent",
-    "task": "Python client re-record",
+    "task": "Redesign AWS benchmark page",
     "model": "claude-sonnet-5-5",
-    "cost": 0.47,
-    "active_min": 47,
-    "first": "2026-12-17T16:05:01Z",
-    "last": "2026-12-17T17:06:02Z",
-    "last_write_min": 1370.2,
-    "branch": "fix/smoke-projection-100k",
+    "cost": 0.88,
+    "active_min": 18,
+    "first": "2026-12-18T17:14:53Z",
+    "last": "2026-12-18T17:33:10Z",
+    "last_write_min": 769.0,
+    "branch": "chore/benchmarks-dir",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1935af92113b19fb",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a071bb08f2eebdae1",
     "kind": "subagent",
-    "task": "AWS benchmark report (3 scales)",
+    "task": "Multi-node smoke test inputs",
     "model": "claude-sonnet-5-5",
-    "cost": 1.81,
-    "active_min": 41,
-    "first": "2026-12-17T15:59:51Z",
-    "last": "2026-12-17T16:55:24Z",
-    "last_write_min": 1380.9,
-    "branch": "fix/smoke-projection-100k",
+    "cost": 0.69,
+    "active_min": 16,
+    "first": "2026-12-18T16:53:09Z",
+    "last": "2026-12-18T17:30:46Z",
+    "last_write_min": 771.4,
+    "branch": "chore/benchmarks-dir",
     "writing": false
    },
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a4869ccd176b53aec",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a579e24818e1f8165",
     "kind": "subagent",
-    "task": "Smoke 100k check fix + run 9 docs",
+    "task": "Move benchmarks to benchmarks/",
     "model": "claude-sonnet-5-5",
-    "cost": 0.51,
-    "active_min": 37,
-    "first": "2026-12-17T06:19:28Z",
-    "last": "2026-12-17T16:08:47Z",
-    "last_write_min": 1427.5,
-    "branch": "ci/aws-smoke-scale",
+    "cost": 0.27,
+    "active_min": 12,
+    "first": "2026-12-18T05:55:21Z",
+    "last": "2026-12-18T16:52:09Z",
+    "last_write_min": 810.0,
+    "branch": "after-0.18.0",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acca5dced7b747277",
+    "kind": "subagent",
+    "task": "Size the benchmarks directory move",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.22,
+    "active_min": 13,
+    "first": "2026-12-18T05:54:27Z",
+    "last": "2026-12-18T16:31:18Z",
+    "last_write_min": 830.9,
+    "branch": "after-0.18.0",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa768a377c477ff1c",
+    "kind": "subagent",
+    "task": "Post-release 0.18.0 PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.21,
+    "active_min": 8,
+    "first": "2026-12-18T04:32:53Z",
+    "last": "2026-12-18T16:20:44Z",
+    "last_write_min": 841.5,
+    "branch": "release-date-0.18.0",
     "writing": false
    }
   ]
@@ -4953,22 +5572,6 @@
     "model": "opus",
     "model_why": "design / planner / executors",
     "estimate": null
-   },
-   {
-    "id": "S3",
-    "found": true,
-    "title": "IMDb",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "docs / release / e2e / tests to spec",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
    },
    {
     "id": "S4",
@@ -4998,6 +5601,22 @@
     }
    },
    {
+    "id": "S3",
+    "found": true,
+    "title": "IMDb",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
     "id": "S6",
     "found": true,
     "title": "ICIJ Offshore Leaks",
@@ -5012,11 +5631,157 @@
      "rate": 5.5,
      "size": "medium"
     }
+   },
+   {
+    "id": "F51.1",
+    "found": true,
+    "title": "Filter entities",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 2,
+     "usd": 11.0,
+     "rate": 5.5,
+     "size": "small\u2013medium"
+    }
+   },
+   {
+    "id": "F51.3",
+    "found": true,
+    "title": "Aggregated entities and derived relationships, materialized",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 5,
+     "usd": 50.0,
+     "rate": 10.0,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F38",
+    "found": true,
+    "title": "Materialized graph views",
+    "done": 0,
+    "total": 6,
+    "pending": [
+     "F38.0 Spike and cost card: build one view by hand per case (Flights, LDBC at scale, an event dataset), run the target queries both ways, an\u2026",
+     "F38.1 Degree and statistics summary (cannot change answers; feeds planner estimates and the F3 profile) (small\u2013medium)",
+     "F38.2 Weighted edges from event logs: (a, b, time bucket) \u2192 count, sum, first/last seen; the append-only and star-tree candidate (medium)",
+     "F38.3 Edge indices from reference fields, routed with the source entity (medium)",
+     "F38.4 Saved-result reuse for repeated heavy queries, opt-in, age shown in the response (small\u2013medium)",
+     "F38.5 Neighbour properties copied onto edges, opt-in per slow-changing property (medium)"
+    ],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": null
+   },
+   {
+    "id": "F49",
+    "found": true,
+    "title": "Constraints in mappings that the planner uses",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 5,
+     "usd": 27.5,
+     "rate": 5.5,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F45",
+    "found": true,
+    "title": "SPARQL that standard tools can use",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F47",
+    "found": true,
+    "title": "Class and property hierarchies at query time",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F48",
+    "found": true,
+    "title": "Standard mappings in and out, and an RDF export",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F51.2",
+    "found": true,
+    "title": "Aggregated entities, virtual",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": {
+     "units": 5,
+     "usd": 27.5,
+     "rate": 5.5,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F50",
+    "found": true,
+    "title": "Ossie interchange and metrics",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
    }
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-18T15:56:17Z",
+ "snapshot_at": "2026-12-19T06:22:11Z",
  "merged_prs": [
   1,
   89,
@@ -5295,6 +6060,27 @@
   441,
   442,
   443,
-  444
+  444,
+  445,
+  446,
+  447,
+  448,
+  449,
+  450,
+  451,
+  453,
+  454,
+  455,
+  456,
+  457,
+  458,
+  459,
+  460,
+  461,
+  462,
+  463,
+  464,
+  465,
+  466
  ]
 }
