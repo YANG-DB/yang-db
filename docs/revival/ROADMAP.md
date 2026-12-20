@@ -1654,6 +1654,12 @@ Listed in the order recommended.
       cold partitions brought back on demand; F55.8 federated hops through direct query on S3. AWS service facts are
       unchecked: each item confirms them first and records them in the AWS guide.
       [F55_AWS_STORAGE_TIERS.md](F55_AWS_STORAGE_TIERS.md)
+      - **Strategy (2026-12-19):** YANG-DB as a graph and evidence-path layer over existing OpenSearch data. P0: a
+        completeness contract and partition catalog (F55.2a: an answer says when it is incomplete or pending, through
+        F26 budgets and F35 cursors), the zero-ETL quickstart (F55.3) and Graviton (F55.1). P1: tier-aware routing
+        (F55.2b, after a warm-tier benchmark), Iceberg and F31 (F55.6), optimized storage (F55.4), Serverless (F55.5).
+        Deferred: F55.7, F55.8. Each step has a measured condition before the next.
+        [F55_STRATEGY.md](F55_STRATEGY.md)
 - [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*

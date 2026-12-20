@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-20T03:13:57Z",
+ "generated_at": "2026-12-20T03:39:58Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -1965,13 +1965,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 22.01,
+      "cost": 22.5,
       "by_model": {
-       "claude-opus-5-5": 13.49,
+       "claude-opus-5-5": 13.98,
        "claude-sonnet-5-5": 8.48,
        "claude-haiku-5-5": 0.04
       },
-      "active_min": 138
+      "active_min": 141
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -5256,7 +5256,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 12158.1,
+    "age_min": 12184.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -5276,7 +5276,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 12162.6,
+    "age_min": 12188.6,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -5296,7 +5296,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 12163.0,
+    "age_min": 12188.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -5316,7 +5316,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 12188.7,
+    "age_min": 12214.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -5336,7 +5336,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 17563.9,
+    "age_min": 17589.9,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -5356,7 +5356,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 17763.3,
+    "age_min": 17789.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -5376,7 +5376,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 17764.7,
+    "age_min": 17790.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -5396,7 +5396,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 17823.7,
+    "age_min": 17849.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -5416,7 +5416,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 17829.0,
+    "age_min": 17855.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -5436,7 +5436,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 17829.5,
+    "age_min": 17855.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -5456,7 +5456,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 17902.9,
+    "age_min": 17928.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -5476,7 +5476,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 17925.5,
+    "age_min": 17951.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -5496,7 +5496,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 18749.4,
+    "age_min": 18775.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -5516,7 +5516,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 18760.8,
+    "age_min": 18786.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -5536,7 +5536,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 19056.1,
+    "age_min": 19082.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -5556,7 +5556,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 19071.4,
+    "age_min": 19097.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -5576,7 +5576,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 19077.7,
+    "age_min": 19103.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -5587,10 +5587,10 @@
     "kind": "main",
     "task": "Yang-db benefits for AWS OpenSearch",
     "model": "claude-opus-5-5",
-    "cost": 0.8,
-    "active_min": 6,
+    "cost": 1.29,
+    "active_min": 20,
     "first": "2026-12-20T03:08:08Z",
-    "last": "2026-12-20T03:13:57Z",
+    "last": "2026-12-20T03:39:57Z",
     "last_write_min": 0.0,
     "branch": "fix/scroll-clear-failure",
     "writing": true
@@ -5604,7 +5604,7 @@
     "active_min": 157,
     "first": "2026-12-08T19:01:10Z",
     "last": "2026-12-19T06:45:04Z",
-    "last_write_min": 1228.9,
+    "last_write_min": 1254.9,
     "branch": "after-0.18.1",
     "writing": false
    }
@@ -5832,7 +5832,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-20T03:13:57Z",
+ "snapshot_at": "2026-12-20T03:39:58Z",
  "merged_prs": [
   1,
   89,
@@ -6136,6 +6136,7 @@
   467,
   468,
   469,
-  470
+  470,
+  471
  ]
 }
