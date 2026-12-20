@@ -573,3 +573,5 @@ The status table at the top is the summary: move a line from "not yet" to "works
 - [The Flights example](../examples/flights/index.html): the schema, queries and saved results, live against an engine
   you point it at (CORS is open, so it can use yours from inside the VPC)
 - [Roadmap](../revival/ROADMAP.md): F1 (credentials and API authentication), F20, F21, F22.3, F26, F31
+- [F55 research: storage tiers and managed offerings](../revival/F55_AWS_STORAGE_TIERS.md): Graviton, UltraWarm,
+  cold storage, managed storage, Serverless, zero-ETL and S3 Tables, as research directions (not tested here)

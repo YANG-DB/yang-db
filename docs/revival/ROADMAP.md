@@ -1643,6 +1643,17 @@ Listed in the order recommended.
       - **Unknowns:** whether the LTR plugin is available on Amazon OpenSearch Service and Serverless at our version;
         how much feedback a deployment needs before a model beats the plain score; privacy of the feedback log
         (it holds questions, so it needs a retention setting).
+- [ ] F55 **AWS storage tiers and managed offerings** *(research, 2026-12-19; needs a go-ahead and an estimate per
+      item)*: how YANG-DB can use Graviton, UltraWarm, cold storage, managed storage (OR1/OR2/OM2), OpenSearch Serverless,
+      zero-ETL and S3 Tables (Iceberg) to cost less and scale further. A graph hop is many small lookups in sequence, so
+      tiers pay off for data the planner can exclude (time partitions), not data it must walk. Directions, in suggested
+      order: F55.1 Graviton by default (arm64 ECS tasks, Graviton nodes, measured price per query); F55.2 tier-aware
+      planner and an ISM template that moves old time partitions to UltraWarm; F55.3 a zero-ETL quickstart (DynamoDB or
+      DocumentDB through OpenSearch Ingestion, then the mapping assistant); F55.4 managed storage measured for bulk loads;
+      F55.5 a Serverless compatibility mode (with F52); F55.6 Iceberg export and F31 offload to EMR Serverless; F55.7
+      cold partitions brought back on demand; F55.8 federated hops through direct query on S3. AWS service facts are
+      unchecked: each item confirms them first and records them in the AWS guide.
+      [F55_AWS_STORAGE_TIERS.md](F55_AWS_STORAGE_TIERS.md)
 - [x] F46 **AI context on the ontology** *(0.17.0, with F28)*: optional descriptions, synonyms, instructions and example questions on
       entity types, relationship types and properties (Ossie's `ai_context`), returned with the ontology. Feeds the
       MCP server (F28) and text-to-query prompts. *(small)*
