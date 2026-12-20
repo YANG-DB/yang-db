@@ -1,6 +1,7 @@
 # F55: YANG-DB on AWS's storage tiers and managed offerings (research directions)
 
-Status: **research only** (written 2026-12-19). Nothing here is scheduled. Each point needs the maintainer's go-ahead,
+Status: **research only** (written 2026-12-19). Order, priorities and the condition for each step:
+[F55_STRATEGY.md](F55_STRATEGY.md). Nothing here is scheduled. Each point needs the maintainer's go-ahead,
 an estimate and, for engine changes, a design note before work starts. The AWS service facts below were **not**
 checked against current AWS documentation when this note was written: the first step of each item is to confirm them
 and record the result in [docs/deploy/aws.md](../deploy/aws.md).
@@ -58,7 +59,9 @@ What the engine already has to build on:
   - Should there be a latency budget per tier (F26 traversal budgets)?
   - Can the planner read the tier cheaply (index settings or `_cat/indices`, cached)?
 - **Unknowns:** UltraWarm's requirements (dedicated masters, instance types) and which search features it limits;
-  warm indices are read-only, so loads must target hot partitions.
+  UltraWarm indices are read-only, so loads must target hot partitions. **Update (2026-12-19, unchecked):** AWS
+  announced a writable warm tier on the optimized instances (no cold tier documented there), so treat
+  hot/UltraWarm/cold and hot/writable warm as two separate sets of capabilities.
 
 ### F55.3 Zero-ETL quickstart
 
@@ -89,6 +92,8 @@ What the engine already has to build on:
   especially scroll, point-in-time, `_refresh` and custom `_id` (search collections). Then run the e2e suite on a
   Serverless collection.
 - **Unknowns:** the minimum OCU charge against a small provisioned domain for a steady load; where they break even.
+  **Update (2026-12-19, unchecked):** AWS announced next-generation Serverless; test against it as it is now, not
+  against the older limits listed above.
 
 ### F55.6 Iceberg export (S3 Tables) and F31 offload
 
