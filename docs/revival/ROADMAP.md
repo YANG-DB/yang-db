@@ -1643,6 +1643,11 @@ Listed in the order recommended.
       - **Unknowns:** whether the LTR plugin is available on Amazon OpenSearch Service and Serverless at our version;
         how much feedback a deployment needs before a model beats the plain score; privacy of the feedback log
         (it holds questions, so it needs a retention setting).
+- [ ] GTM1 **Sales and product site: content** *(draft, 2026-12-21; design and build later)*: the page copy for "graph
+      queries and evidence paths over OpenSearch, for AI agents": hero, problem, pillars, how it works, five use cases
+      with an honest status each, measured proof only, a comparison, the design-partner program, a partner section,
+      the engagement form's fields and an FAQ. Open: the placeholders marked `[TBD]` (pricing, contact, privacy, form
+      routing). [docs/sales/site-content.md](../sales/site-content.md)
 - [ ] F55 **AWS storage tiers and managed offerings** *(research, 2026-12-19; needs a go-ahead and an estimate per
       item)*: how YANG-DB can use Graviton, UltraWarm, cold storage, managed storage (OR1/OR2/OM2), OpenSearch Serverless,
       zero-ETL and S3 Tables (Iceberg) to cost less and scale further. A graph hop is many small lookups in sequence, so

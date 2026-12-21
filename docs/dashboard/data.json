@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-20T03:39:58Z",
+ "generated_at": "2026-12-21T16:31:19Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -1965,13 +1965,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 22.5,
+      "cost": 25.99,
       "by_model": {
-       "claude-opus-5-5": 13.98,
-       "claude-sonnet-5-5": 8.48,
-       "claude-haiku-5-5": 0.04
+       "claude-opus-5-5": 17.08,
+       "claude-sonnet-5-5": 8.84,
+       "claude-haiku-5-5": 0.07
       },
-      "active_min": 141
+      "active_min": 161
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -5256,7 +5256,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 12184.0,
+    "age_min": 14395.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -5276,7 +5276,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 12188.6,
+    "age_min": 14399.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -5296,7 +5296,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 12188.9,
+    "age_min": 14400.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -5316,7 +5316,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 12214.7,
+    "age_min": 14426.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -5336,7 +5336,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 17589.9,
+    "age_min": 19801.2,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -5356,7 +5356,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 17789.3,
+    "age_min": 20000.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -5376,7 +5376,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 17790.7,
+    "age_min": 20002.0,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -5396,7 +5396,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 17849.7,
+    "age_min": 20061.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -5416,7 +5416,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 17855.0,
+    "age_min": 20066.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -5436,7 +5436,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 17855.5,
+    "age_min": 20066.8,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -5456,7 +5456,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 17928.8,
+    "age_min": 20140.2,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -5476,7 +5476,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 17951.5,
+    "age_min": 20162.8,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -5496,7 +5496,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 18775.4,
+    "age_min": 20986.7,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -5516,7 +5516,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 18786.7,
+    "age_min": 20998.1,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -5536,7 +5536,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 19082.0,
+    "age_min": 21293.4,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -5556,7 +5556,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 19097.4,
+    "age_min": 21308.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -5576,7 +5576,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 19103.7,
+    "age_min": 21315.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -5587,25 +5587,51 @@
     "kind": "main",
     "task": "Yang-db benefits for AWS OpenSearch",
     "model": "claude-opus-5-5",
-    "cost": 1.29,
-    "active_min": 20,
+    "cost": 4.38,
+    "active_min": 39,
     "first": "2026-12-20T03:08:08Z",
-    "last": "2026-12-20T03:39:57Z",
+    "last": "2026-12-21T16:31:19Z",
     "last_write_min": 0.0,
     "branch": "fix/scroll-clear-failure",
     "writing": true
    },
    {
-    "session": "175e8f40-1b5f-4342-984e-4afc3e6b7c7b",
-    "kind": "main",
-    "task": "Potential user outreach and revenue plan",
+    "session": "dbed9bb9-b0db-4e54-b7f2-cf59c64c38e4/agent-a51d4927a440012a2",
+    "kind": "subagent",
+    "task": "Draft public sales-site content",
     "model": "claude-sonnet-5-5",
-    "cost": 8.22,
-    "active_min": 157,
-    "first": "2026-12-08T19:01:10Z",
-    "last": "2026-12-19T06:45:04Z",
-    "last_write_min": 1254.9,
-    "branch": "after-0.18.1",
+    "cost": 0.15,
+    "active_min": 18,
+    "first": "2026-12-20T03:37:13Z",
+    "last": "2026-12-21T05:35:22Z",
+    "last_write_min": 656.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "dbed9bb9-b0db-4e54-b7f2-cf59c64c38e4/agent-a7e75ecfb0279b5af",
+    "kind": "subagent",
+    "task": "Inventory existing pitch material",
+    "model": "claude-haiku-5-5",
+    "cost": 0.03,
+    "active_min": 16,
+    "first": "2026-12-20T03:37:13Z",
+    "last": "2026-12-21T05:33:19Z",
+    "last_write_min": 658.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "dbed9bb9-b0db-4e54-b7f2-cf59c64c38e4/agent-a5dffd4057925da80",
+    "kind": "subagent",
+    "task": "Research partner/channel companies",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.21,
+    "active_min": 16,
+    "first": "2026-12-20T03:37:13Z",
+    "last": "2026-12-21T05:32:55Z",
+    "last_write_min": 658.4,
+    "branch": "fix/scroll-clear-failure",
     "writing": false
    }
   ]
@@ -5832,7 +5858,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-20T03:39:58Z",
+ "snapshot_at": "2026-12-21T16:31:19Z",
  "merged_prs": [
   1,
   89,
@@ -6137,6 +6163,7 @@
   468,
   469,
   470,
-  471
+  471,
+  472
  ]
 }
