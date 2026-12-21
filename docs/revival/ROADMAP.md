@@ -1658,6 +1658,9 @@ Listed in the order recommended.
         through the Firestore mail extension; 18 tests. Publishing is on Firebase Hosting (owner's decision); its
         `firebase.json` stays out of git. Never deployed or run in the emulator yet.
         [site/README.md](https://github.com/YANG-DB/yang-db/blob/main/site/README.md)
+      - [x] **Privacy notice (2026-12-21):** `site/privacy.html`, a standard notice for the contact form (what is stored,
+        salted IP hash, Google Firebase as processor, 24-month retention, rights), linked from the form and footer. The
+        owner must confirm the responsible party and the retention period; it is not legal advice.
 - [ ] F55 **AWS storage tiers and managed offerings** *(research, 2026-12-19; needs a go-ahead and an estimate per
       item)*: how YANG-DB can use Graviton, UltraWarm, cold storage, managed storage (OR1/OR2/OM2), OpenSearch Serverless,
       zero-ETL and S3 Tables (Iceberg) to cost less and scale further. A graph hop is many small lookups in sequence, so

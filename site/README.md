@@ -21,7 +21,7 @@ Plain HTML, CSS and a little JavaScript: no build step, no dependencies. The cop
 - The form posts to `/api/contact`, which on **Firebase Hosting** is rewritten to the contact function in
   [site-functions/](https://github.com/YANG-DB/yang-db/blob/main/site-functions/README.md) (steps to deploy are there). On another host, set `formEndpoint`
   in `config.js` to a form service's URL, or to `""`: the form then says it isn't connected and sends nothing.
-- Set `contactEmail`, and add a privacy notice link next to the consent line (not written yet).
+- Set `contactEmail`, (the privacy notice is `privacy.html`, linked from the form and footer; the owner must confirm the 24-month retention and who the responsible party is).
 - Host it on its own domain, on **Firebase Hosting** (decided 2026-12-21): the project site (`docs/`) already uses this
   repository's GitHub Pages, which takes one custom domain. The deploy settings (`firebase.json`, `.firebaserc`) are
   git-ignored and live at the repository root; connect the domain in the Firebase console.
