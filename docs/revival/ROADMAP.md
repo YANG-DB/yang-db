@@ -1648,6 +1648,11 @@ Listed in the order recommended.
       with an honest status each, measured proof only, a comparison, the design-partner program, a partner section,
       the engagement form's fields and an FAQ. Open: the placeholders marked `[TBD]` (pricing, contact, privacy, form
       routing). [docs/sales/site-content.md](../sales/site-content.md)
+      - [x] **Home page built (2026-12-21):** `site/` holds a static home page from that copy (plain HTML and CSS, no build
+        step; light and dark; form, `llms.txt`), checked by `.github/scripts/site_check.py`. To publish: a form endpoint,
+        a contact email, a privacy notice and the domain (a separate repository or host, since the project site already
+        uses this repository's Pages). Next: subpages per use case, a design-partner page, a partners page, a real query
+        screenshot or recording. [site/README.md](https://github.com/YANG-DB/yang-db/blob/main/site/README.md)
 - [ ] F55 **AWS storage tiers and managed offerings** *(research, 2026-12-19; needs a go-ahead and an estimate per
       item)*: how YANG-DB can use Graviton, UltraWarm, cold storage, managed storage (OR1/OR2/OM2), OpenSearch Serverless,
       zero-ETL and S3 Tables (Iceberg) to cost less and scale further. A graph hop is many small lookups in sequence, so

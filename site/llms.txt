@@ -1,0 +1,18 @@
+# YANG-DB
+
+> YANG-DB is an open-source (Apache 2.0) graph query engine that runs next to OpenSearch. It maps an ontology onto your existing indices and answers Cypher graph queries, with vector (`knn()`) and full-text conditions inside the pattern, and returns the connected subgraph behind an answer (the evidence path). It does not copy or reindex data and needs no OpenSearch plugin. A read-only MCP server lets AI agents query it.
+
+Status (2026-12): release 0.18.1. Read-only. Smoke-tested on Amazon OpenSearch Service 2.19 and 3.9 (single-node domains); builds and tests against OpenSearch 3.10.1 in Docker. Not supported yet: OpenSearch Serverless, variable-length paths, graph algorithms, per-user authorization in the graph, multi-node and multi-engine AWS runs. No published result yet on answer quality against plain vector RAG.
+
+## Docs
+- [Project site](https://yang-db.github.io/yang-db/): overview, releases, roadmap
+- [GitHub repository](https://github.com/YANG-DB/yang-db): source and license
+- [MCP for agents](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md): tools, resources and setup
+- [MCP quickstart](https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp-quickstart.md)
+- [GraphRAG tutorial](https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/openalex-graphrag.md): real queries on a public data set
+- [Map your indices](https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/map-your-indices.md)
+- [AWS deployment guide](https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws.md): what is tested on AWS and what is not
+- [AWS benchmark](https://yang-db.github.io/yang-db/benchmarks/aws.html): single runs, with caveats
+
+## Optional
+- [Cypher compatibility](https://yang-db.github.io/yang-db/cypher-compatibility.html): what the engine accepts and refuses
