@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YANG-DB · Graph queries and evidence paths on OpenSearch</title>
+<meta name="description" content="Give your AI agents the relationships between your records, not just similar chunks of text. YANG-DB runs on your existing OpenSearch indices, with no copy and no second database. Open source, Apache 2.0.">
+<meta property="og:title" content="YANG-DB · Graph queries and evidence paths on OpenSearch">
+<meta property="og:description" content="Multi-hop queries with the evidence behind each answer, over the OpenSearch data you already run. For AI agents. Open source.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%2358a6ff' stroke-width='2'%3E%3Cline x1='8' y1='9' x2='16' y2='23'/%3E%3Cline x1='24' y1='9' x2='16' y2='23'/%3E%3C/g%3E%3Ccircle cx='8' cy='9' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='24' cy='9' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='16' cy='23' r='4' fill='%23f0883e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2" opacity=".7"><line x1="8" y1="9" x2="16" y2="23"/><line x1="24" y1="9" x2="16" y2="23"/></g><circle cx="8" cy="9" r="4" fill="#58a6ff"/><circle cx="24" cy="9" r="4" fill="#58a6ff"/><circle cx="16" cy="23" r="4" fill="#f0883e"/></svg>
+      YANG-DB
+    </a>
+    <div class="links">
+      <a class="opt" href="#how">How it works</a>
+      <a href="#use-cases">Use cases</a>
+      <a class="opt" href="#proof">Proof</a>
+      <a class="opt" href="#partners">Partners</a>
+      <a class="opt" href="#faq">FAQ</a>
+      <a href="#engage"><b>Book a demo</b></a>
+    </div>
+  </div>
+</nav>
+
+<main id="top">
+
+<!-- 1. Hero -->
+<header class="hero">
+  <div class="wrap grid">
+    <div>
+      <div class="eyebrow">Graph queries for OpenSearch</div>
+      <h1>Graph queries and evidence paths on OpenSearch</h1>
+      <p class="lead">Give your AI agents the relationships between your records, not just similar chunks of text. YANG-DB runs directly on your existing OpenSearch indices, with no copy and no second database.</p>
+      <div class="cta">
+        <a class="btn primary" href="#engage">Book a demo</a>
+        <a class="btn" href="#design-partner">Become a design partner</a>
+      </div>
+      <div class="chips">
+        <span class="chip">Open source, Apache 2.0</span>
+        <span class="chip">Runs as a container next to your domain, no plugin</span>
+        <span class="chip">Smoke-tested on Amazon OpenSearch Service 2.19 and 3.9</span>
+      </div>
+    </div>
+    <figure class="graphbox" aria-label="Illustration: a path through linked records is highlighted as the evidence for an answer">
+      <svg viewBox="0 0 420 300" role="img" aria-hidden="true">
+        <g class="edge">
+          <path d="M60 70 L160 40"/><path d="M60 70 L130 150"/><path d="M160 40 L260 80"/><path d="M130 150 L260 80"/>
+          <path d="M130 150 L180 250"/><path d="M260 80 L350 50"/><path d="M260 80 L330 170"/><path d="M180 250 L330 170"/>
+          <path d="M330 170 L380 250"/><path d="M60 70 L40 160"/>
+        </g>
+        <path class="pathline" d="M60 70 L130 150 L260 80 L330 170"/>
+        <g>
+          <circle class="node hit" cx="60" cy="70" r="16"/><circle class="node" cx="160" cy="40" r="14"/>
+          <circle class="node hit" cx="130" cy="150" r="16"/><circle class="node hit" cx="260" cy="80" r="16"/>
+          <circle class="node" cx="350" cy="50" r="13"/><circle class="node" cx="180" cy="250" r="14"/>
+          <circle class="node hit" cx="330" cy="170" r="16"/><circle class="node" cx="380" cy="250" r="12"/>
+          <circle class="node" cx="40" cy="160" r="12"/>
+        </g>
+        <g class="lbl"><text x="60" y="104">Document</text><text x="130" y="184">Company</text><text x="260" y="114">Company</text><text x="330" y="204">Holding</text></g>
+      </svg>
+      <figcaption>Illustration. The highlighted path is the evidence: the records and links behind one answer.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<!-- 2. Problem -->
+<section class="alt" id="problem">
+  <div class="wrap">
+    <div class="eyebrow">The problem</div>
+    <h2>Agents find similar text. They miss how things connect.</h2>
+    <p class="lead">A retrieval agent on OpenSearch is good at one question: which chunks look like this query? Many real questions are different.</p>
+    <div class="cols c3">
+      <div class="card"><p>Which suppliers are two steps away from this delayed shipment?</p></div>
+      <div class="card"><p>Who cited the papers that this author wrote?</p></div>
+      <div class="card"><p>Which services sit downstream of the failing one?</p></div>
+    </div>
+    <p class="muted" style="margin-top:22px;max-width:70ch">The answer is not in any single chunk. It is in the links between records, and vector search does not follow links.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>What teams do today</th><th>What it costs you</th></tr></thead>
+        <tbody>
+          <tr><td>Copy the data into a graph database and keep it in sync</td><td>A second store, a pipeline to run, a delay between the two copies, and a second system to secure.</td></tr>
+          <tr><td>Join in application code</td><td>Several round trips per question, join logic spread over services, hard to reuse across agents.</td></tr>
+          <tr><td>OpenSearch PPL join and lookup</td><td>Useful for simple cases. A subsearch is capped at 50,000 rows. The experimental graphlookup starts from at most 100 documents.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">Each of these works for some teams. If you already run OpenSearch and want multi-hop questions without a second system, there is a gap. That is where YANG-DB fits.</p>
+  </div>
+</section>
+
+<!-- 3. What it does -->
+<section id="what">
+  <div class="wrap">
+    <div class="eyebrow">What YANG-DB does</div>
+    <h2>Describe your indices as a graph. Query them as one.</h2>
+    <p class="lead">YANG-DB is an open-source graph query engine. You describe your indices as an ontology: types of things and the links between them. The data stays where it is.</p>
+    <div class="cols c2">
+      <div class="card"><h3>No copy</h3><p>Nothing is copied or reindexed. YANG-DB reads your existing indices as they are. There is no sync pipeline to build or watch.</p></div>
+      <div class="card"><h3>Vectors, text and multi-hop in one query</h3><p>Start from a vector match with <code>knn()</code>. Filter by full-text search. Then follow links across two or three hops. All in one pattern, over the same indices.</p></div>
+      <div class="card"><h3>Evidence paths</h3><p>An answer comes with the connected subgraph behind it: the records and links that produced it. Your agent can cite them. A person can check them.</p></div>
+      <div class="card"><h3>Guard rails</h3><p>Graph queries can grow fast. You set budgets on nodes, frontier size and edges per node. A query that would exceed them is refused with HTTP 422, so a runaway query stops early instead of loading your cluster.</p></div>
+    </div>
+    <div class="card" style="margin-top:18px"><h3>Built for agents (MCP)</h3><p>A read-only MCP server lets any MCP client discover and query your graph. The ontology can carry descriptions, synonyms, instructions and example questions for the model. Refusals explain the nearest supported query form, so an agent can retry.</p></div>
+  </div>
+</section>
+
+<!-- 4. How it works -->
+<section class="alt" id="how">
+  <div class="wrap">
+    <div class="eyebrow">How it works</div>
+    <h2>Four steps, nothing to migrate</h2>
+    <div class="two" style="margin-top:30px">
+      <ol class="steps" style="margin:0">
+        <li><div><b>Point YANG-DB at your indices.</b><span class="muted">Run it as a container next to your domain.</span></div></li>
+        <li><div><b>Draft the ontology.</b><span class="muted">The mapping assistant proposes types and links from your index mappings and checks them against your data. You review and edit.</span></div></li>
+        <li><div><b>Ask.</b><span class="muted">Write Cypher, or let an agent call the MCP tools.</span></div></li>
+        <li><div><b>Get the answer and its evidence.</b><span class="muted">Ask for the subgraph and you receive the connected records behind the result.</span></div></li>
+      </ol>
+      <div>
+<pre aria-label="Architecture diagram">  Agent / app
+      |  Cypher or MCP (read-only)
+      v
+  +-----------+   budgets, ontology
+  |  YANG-DB  |   (container)
+  +-----------+
+      |  your OpenSearch credentials
+      v
+  Your OpenSearch indices  &lt;-- unchanged, not copied</pre>
+<pre style="margin-top:14px" aria-label="Example query"><span style="color:#8b949e">// Illustrative: labels and fields depend on your
+// ontology. $v is the question's embedding.</span>
+MATCH (d:Document)-[:MENTIONS]-&gt;(c:Company)
+      -[:SUPPLIES]-&gt;(p:Company)
+WHERE knn(d.embedding, $v, 10)
+RETURN d.title, c.name, p.name</pre>
+        <p class="muted small">Returned as a subgraph, the path from <code>d</code> through <code>c</code> to <code>p</code> is the evidence.
+          Real queries on a public data set: the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/openalex-graphrag.md">GraphRAG tutorial</a>. To try it on yours: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/map-your-indices.md">Map your indices</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Use cases -->
+<section id="use-cases">
+  <div class="wrap">
+    <div class="eyebrow">Use cases</div>
+    <h2>Five questions an agent can answer with connections</h2>
+    <p class="lead"><b>Available now</b>: the capability ships in the open-source release. <b>Design-partner preview</b>: the building blocks exist and we want to prove it on your data, with you. <b>Planned</b>: not built yet.</p>
+    <div class="cols c3">
+      <article class="card">
+        <span class="badge b-now">Available now</span>
+        <h3>Enterprise retrieval with citations</h3>
+        <p>Teams building RAG or agents over documents, tickets, people and accounts already in OpenSearch.</p>
+        <dl><dt>An agent can answer</dt><dd>"Which projects involve people who wrote about this topic, and who do those people report to?"</dd>
+        <dt>The evidence path shows</dt><dd>The matched documents, the authors, the projects and the links between them. The agent cites the path, not only a text chunk.</dd></dl>
+      </article>
+      <article class="card">
+        <span class="badge b-prev">Design-partner preview</span>
+        <h3>Operational data as a graph, through zero-ETL</h3>
+        <p>Teams whose operational data lives in DynamoDB or DocumentDB. OpenSearch Ingestion brings it into OpenSearch; YANG-DB then maps those indices. Not packaged yet.</p>
+        <dl><dt>An agent can answer</dt><dd>"Which orders, customers and devices are linked to this account?"</dd>
+        <dt>The evidence path shows</dt><dd>The records across tables that connect the account to the answer.</dd></dl>
+      </article>
+      <article class="card">
+        <span class="badge b-prev">Design-partner preview</span>
+        <h3>Observability: blast radius</h3>
+        <p>Platform and SRE teams with traces and logs in OpenSearch.</p>
+        <dl><dt>An agent can answer</dt><dd>"Which services call this one, directly or through one other service?"</dd>
+        <dt>The evidence path shows</dt><dd>The call chain between services, taken from your spans.</dd></dl>
+        <p class="small">A graph shows structure; it does not by itself prove causation. This is not a root-cause or incident product.</p>
+      </article>
+      <article class="card">
+        <span class="badge b-prev">Design-partner preview</span>
+        <h3>Financial and risk relationships</h3>
+        <p>Risk, compliance and research teams with news, filings and entity data in OpenSearch. A demo is planned, not built.</p>
+        <dl><dt>An agent can answer</dt><dd>"Which of our holdings are exposed, at second order, to this event in the news?"</dd>
+        <dt>The evidence path shows</dt><dd>The article, the entity it names, and the ownership or supply links to each holding.</dd></dl>
+      </article>
+      <article class="card">
+        <span class="badge b-plan">Planned</span>
+        <h3>Commerce: related products for shopping agents</h3>
+        <p>Retail and marketplace teams with catalogs and behavior data in OpenSearch.</p>
+        <dl><dt>An agent can answer</dt><dd>"What goes with this item, given what this shopper already bought?"</dd>
+        <dt>The evidence path shows</dt><dd>The linked items and the shopper history behind each suggestion.</dd></dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Proof -->
+<section class="alt" id="proof">
+  <div class="wrap">
+    <div class="eyebrow">Proof</div>
+    <h2>What we have measured, and what we have not</h2>
+    <p class="lead">These are single runs, not statistically repeated benchmarks.</p>
+    <div class="cols c4">
+      <div class="tile"><div class="n">50 / 50</div><div class="t">concurrent one-hop queries answered right on a real Amazon OpenSearch Service domain (6.2 queries/s on a t3.small)</div></div>
+      <div class="tile"><div class="n">2,000,000</div><div class="t">rows on OpenSearch 3.9: 62 of 62 checks passed, 50 of 50 concurrent queries right at 12.7 queries/s</div></div>
+      <div class="tile"><div class="n">6 s</div><div class="t">for the engine to restart healthy; credentials renewed across expiry (17 of 17 queries)</div></div>
+      <div class="tile"><div class="n">533 ms</div><div class="t">p50 for a one-hop query (p95 981 ms) on a one-node t3.small</div></div>
+    </div>
+    <p class="muted small" style="margin-top:20px">Also: SigV4 authentication with a least-privilege role and no 403 errors; a saved result of 2,000,000 rows read back in 2,001 pages; about 1,300 tests, with the build and a Docker end-to-end suite running on every change.
+      Details: <a href="https://yang-db.github.io/yang-db/benchmarks/aws.html">AWS benchmark</a> · <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws.md">AWS guide</a>.</p>
+    <div class="card" style="margin-top:22px">
+      <h3>What we have not measured yet</h3>
+      <p>We have not published a result on answer quality against plain vector RAG. We have a test harness (2,000 papers from OpenAlex, 36 questions, scored for precision, recall and F1), but have not run it to a published result, so we make no claim. We have also not measured the AWS cost of these runs, and have not run on multi-node domains.</p>
+      <p><b>An invitation:</b> we want to run this comparison on your questions and your data, with success metrics you pick. That is what the design-partner program is for.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Comparison -->
+<section id="compare">
+  <div class="wrap">
+    <div class="eyebrow">How it compares</div>
+    <h2>Each option is good at something</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th></th><th>Data copy</th><th>Multi-hop</th><th>Vector + text inside the pattern</th><th>Evidence paths</th><th>Ops burden</th></tr></thead>
+        <tbody>
+          <tr class="us"><td><b>YANG-DB on your indices</b></td><td>None</td><td>Yes, ad hoc patterns</td><td>Yes (<code>knn()</code> and full-text in the pattern)</td><td>Yes (subgraph result)</td><td>One container, read-only, budgets to set</td></tr>
+          <tr><td><b>Graph database copy (Neptune, Neo4j)</b></td><td>Yes, plus a pipeline</td><td>Yes, mature and rich</td><td>Depends on the product</td><td>Yes</td><td>A second store to run, sync and secure</td></tr>
+          <tr><td><b>OpenSearch PPL join / graphlookup</b></td><td>None</td><td>Limited (50,000-row subsearch cap; graphlookup experimental, 100 start documents)</td><td>Not as a graph pattern</td><td>No</td><td>None extra</td></tr>
+          <tr><td><b>App-side joins</b></td><td>None</td><td>Yes, by hand</td><td>By hand</td><td>By hand</td><td>Logic in every service</td></tr>
+          <tr><td><b>Vector-only RAG</b></td><td>None</td><td>No</td><td>Vector only</td><td>Source chunks only</td><td>Lowest</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small" style="margin-top:16px;max-width:80ch">In fairness: dedicated graph databases are mature and have features we do not have. If you need graph algorithms, writes or per-user authorization in the graph, they may be the right choice. Neptune Analytics keeps an in-memory copy and sits behind Bedrock Knowledge Bases GraphRAG; if that fits your stack, it is a reasonable path. Vector-only RAG is simple and often enough. Use a graph where the question is about connections.</p>
+  </div>
+</section>
+
+<!-- 8. Design partner -->
+<section class="alt" id="design-partner">
+  <div class="wrap">
+    <div class="eyebrow">Design-partner program</div>
+    <h2>Shape the next releases with us</h2>
+    <p class="lead">We are looking for a small group of teams. Free during the preview.</p>
+    <div class="tl">
+      <div class="step"><b>Week 0–1</b><span>Intro call. Pick one concrete use case and the success metrics.</span></div>
+      <div class="step"><b>Week 1–2</b><span>Map your indices to an ontology, with our help.</span></div>
+      <div class="step"><b>Week 2–4</b><span>Run your questions. Compare with what you use today.</span></div>
+      <div class="step"><b>Week 4</b><span>Review against the metrics. Decide what comes next.</span></div>
+    </div>
+    <div class="cols c2">
+      <div class="card"><h3>What you get</h3><p>Direct access to the engineers who build YANG-DB. Influence on the roadmap. Help mapping your indices. A joint evaluation over about 4 weeks, with success metrics agreed up front.</p></div>
+      <div class="card"><h3>What we ask</h3><p>One concrete use case. A sample of your data, or a domain we can model with you (we can start with synthetic or public data if you cannot share). Feedback as you test. Optional: a case study, if the results are good and you are happy to share them.</p></div>
+    </div>
+    <p class="muted small" style="margin-top:16px">A good fit: you run OpenSearch or Amazon OpenSearch Service, you build RAG or agents (or plan to), and you have a question that needs connections between records.</p>
+    <div class="cta"><a class="btn primary" href="#engage" data-interest="design-partner">Become a design partner</a></div>
+  </div>
+</section>
+
+<!-- 9. Partners -->
+<section id="partners">
+  <div class="wrap">
+    <div class="eyebrow">For partners</div>
+    <h2>Offer graph queries as an add-on to OpenSearch</h2>
+    <p class="lead">If you run managed OpenSearch, advise AWS customers, or build AI and agent platforms, your customers are asking for retrieval that understands relationships. YANG-DB lets you offer that without selling them a second database.</p>
+    <div class="cols c4">
+      <div class="card"><h3>Add-on</h3><p>Sits next to a customer's domain. Their data does not move.</p></div>
+      <div class="card"><h3>Open source</h3><p>Apache 2.0. You can inspect, run and extend it.</p></div>
+      <div class="card"><h3>Container</h3><p>Fits the way you already deploy.</p></div>
+      <div class="card"><h3>Co-selling</h3><p>We would like to work with you on joint offers.</p></div>
+    </div>
+    <p class="muted small" style="margin-top:16px">For managed OpenSearch providers, AWS consulting and implementation partners, and AI and agent platform builders who need a relationship-aware retrieval step.</p>
+    <div class="cta"><a class="btn" href="#engage" data-interest="partner">Talk to us about partnering</a></div>
+  </div>
+</section>
+
+<!-- 10. Form -->
+<section class="alt" id="engage">
+  <div class="wrap">
+    <div class="eyebrow">Get in touch</div>
+    <h2>Tell us what you are building</h2>
+    <p class="lead">Bring one question that needs connections between records. We will map your indices and run it with you.</p>
+    <form id="engage-form" novalidate>
+      <div class="row">
+        <label>Name<input name="name" required autocomplete="name"></label>
+        <label>Work email<input name="email" type="email" required autocomplete="email"></label>
+      </div>
+      <div class="row">
+        <label>Company<input name="company" required autocomplete="organization"></label>
+        <label>Role<input name="role" required autocomplete="organization-title"></label>
+      </div>
+      <div class="row">
+        <label>OpenSearch setup
+          <select name="setup" id="setup" required>
+            <option value="" selected disabled>Choose one</option>
+            <option>Amazon OpenSearch Service</option><option>Self-managed</option><option>Other managed service</option>
+            <option>Serverless</option><option>Not using OpenSearch yet</option>
+          </select>
+        </label>
+        <label>I would like to
+          <select name="interest" id="interest" required>
+            <option value="" selected disabled>Choose one</option>
+            <option value="demo">Book a demo</option><option value="design-partner">Become a design partner</option>
+            <option value="partner">Talk about partnering or reselling</option><option value="follow">Just follow along</option>
+          </select>
+        </label>
+      </div>
+      <div class="notice" id="serverless-note" hidden>Serverless is not supported yet. Leave your details and we will tell you when it is.</div>
+      <label>Data size <span class="opt">(optional)</span>
+        <select name="size"><option value="">Not sure</option><option>Under 1 GB</option><option>1 GB to 100 GB</option><option>100 GB to 1 TB</option><option>Over 1 TB</option></select>
+      </label>
+      <fieldset><legend>Use case <span class="opt">(optional)</span></legend>
+        <div class="checks">
+          <label><input type="checkbox" name="usecase" value="retrieval"> Enterprise retrieval with citations</label>
+          <label><input type="checkbox" name="usecase" value="operational"> DynamoDB or operational data graph</label>
+          <label><input type="checkbox" name="usecase" value="observability"> Observability blast radius</label>
+          <label><input type="checkbox" name="usecase" value="financial"> Financial or risk relationships</label>
+          <label><input type="checkbox" name="usecase" value="commerce"> Commerce related products</label>
+          <label><input type="checkbox" name="usecase" value="other"> Other</label>
+        </div>
+      </fieldset>
+      <label>Agent framework <span class="opt">(optional)</span><input name="agent" placeholder="e.g. none yet, an MCP client, other"></label>
+      <label>Anything else <span class="opt">(optional)</span><textarea name="message" rows="4"></textarea></label>
+      <div class="hp" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="consent"><input type="checkbox" name="consent" required> <span>I agree that YANG-DB may contact me about this request and store the details I entered. I can ask for deletion at any time.</span></label>
+      <div class="notice" id="form-msg" role="status" hidden></div>
+      <div><button class="btn primary" type="submit">Send</button></div>
+    </form>
+  </div>
+</section>
+
+<!-- 11. FAQ -->
+<section id="faq">
+  <div class="wrap">
+    <div class="eyebrow">FAQ</div>
+    <h2>Common questions</h2>
+    <div style="margin-top:24px;max-width:860px">
+      <details><summary>Is it secure? How does it use IAM?</summary><p>YANG-DB connects to OpenSearch with your credentials: none, basic, or AWS SigV4. We tested SigV4 with a least-privilege role on a real Amazon OpenSearch Service domain, with no 403 errors. API authentication (basic and API keys, with read and admin roles) exists and is off by default. YANG-DB reads with its own role; it does not yet apply per-user authorization to results. Plan access with that in mind.</p></details>
+      <details><summary>Does my data leave my domain?</summary><p>YANG-DB is a container you run next to your domain. It does not copy your data into another store, and your queries go to your domain. If you use the MCP text search with Amazon Bedrock embeddings, the query text goes to Bedrock. That path has not yet been run on AWS.</p></details>
+      <details><summary>Which OpenSearch versions work?</summary><p>We smoke-tested on Amazon OpenSearch Service 2.19 and 3.9, on single-node domains. The release builds and tests against OpenSearch 3.10.1 in Docker.</p></details>
+      <details><summary>Does it work with OpenSearch Serverless?</summary><p>Not yet.</p></details>
+      <details><summary>What about performance?</summary><p>On a one-node t3.small we measured p50/p95 of 533/981 ms for a one-hop query and 328/414 ms for a first page of 10. 50 of 50 concurrent queries returned right at 12.7 queries per second on OpenSearch 3.9 with 2,000,000 rows. These are single runs on small hardware, and we have not tested multi-node domains. Traversal budgets keep heavy queries from running away; they are set in the shipped demo configuration, and a custom configuration must set them.</p></details>
+      <details><summary>What is the license?</summary><p>Apache 2.0.</p></details>
+      <details><summary>What does it cost?</summary><p>Free as open source, and free during the design-partner preview. For commercial support or a managed option, get in touch.</p></details>
+      <details><summary>Can it write data?</summary><p>No. The engine and the MCP server are read-only.</p></details>
+      <details><summary>Does it support variable-length paths or graph algorithms?</summary><p>Not yet. Variable-length paths are planned. We do not offer graph algorithms such as PageRank. You can run fixed multi-hop patterns, shortest path and neighbourhood ranking.</p></details>
+      <details><summary>How does this relate to OpenSearch's own agentic search?</summary><p>It complements it. OpenSearch's agentic features help an agent find and rank content. YANG-DB adds relationships: which records connect, and the path that shows why.</p></details>
+      <details><summary>Is there a Python client?</summary><p>Yes, installed from git. It is not on PyPI.</p></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="lk">
+      <a href="https://github.com/YANG-DB/yang-db">GitHub</a>
+      <a href="https://yang-db.github.io/yang-db/">Project site</a>
+      <a href="https://yang-db.github.io/yang-db/releases.html">Releases</a>
+      <a href="https://yang-db.github.io/yang-db/benchmarks/aws.html">AWS benchmark</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws.md">AWS guide</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md">MCP for agents</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp-quickstart.md">MCP quickstart</a>
+      <a href="/llms.txt">llms.txt</a>
+    </div>
+    <div>Latest release 0.18.1 (2026-12-19). Open source, Apache 2.0. <span id="contact-line"></span></div>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
