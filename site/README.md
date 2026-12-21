@@ -18,12 +18,13 @@ Plain HTML, CSS and a little JavaScript: no build step, no dependencies. The cop
 
 ## Before publishing
 
-- Set `formEndpoint` in `config.js`. Until then the form sends nothing and says so. Any endpoint that accepts a JSON
-  POST works (a form service, or API Gateway and a Lambda that writes to SES or a table).
+- The form posts to `/api/contact`, which on **Firebase Hosting** is rewritten to the contact function in
+  [site-functions/](https://github.com/YANG-DB/yang-db/blob/main/site-functions/README.md) (steps to deploy are there). On another host, set `formEndpoint`
+  in `config.js` to a form service's URL, or to `""`: the form then says it isn't connected and sends nothing.
 - Set `contactEmail`, and add a privacy notice link next to the consent line (not written yet).
-- Host it on its own domain: the project site (`docs/`) already uses this repository's GitHub Pages, and a Pages site
-  takes one custom domain. Put `site/` in its own repository (or a static host such as Cloudflare Pages or S3 and
-  CloudFront) and point the domain at it.
+- Host it on its own domain, on **Firebase Hosting** (decided 2026-12-21): the project site (`docs/`) already uses this
+  repository's GitHub Pages, which takes one custom domain. The deploy settings (`firebase.json`, `.firebaserc`) are
+  git-ignored and live at the repository root; connect the domain in the Firebase console.
 - Add analytics only if wanted (a privacy-friendly one), and add `<link rel="canonical">` and the open-graph URL once
   the domain is known.
 
