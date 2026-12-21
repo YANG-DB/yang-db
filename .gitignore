@@ -47,3 +47,14 @@ __pycache__/
 
 # Private sales research: partner and target-company lists (never commit)
 docs/sales/private/
+
+# Firebase hosting for the sales site (site/): local deploy config and caches stay out of git. The function source
+# (site-functions/) and its Firestore rules are committed.
+/firebase.json
+/.firebaserc
+/.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+site-functions/node_modules/
+site-functions/.env*

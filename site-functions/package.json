@@ -1,0 +1,12 @@
+{
+  "name": "yangdb-site-functions",
+  "private": true,
+  "description": "Contact form backend for the YANG-DB sales site (Firebase Cloud Functions, 2nd gen)",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}

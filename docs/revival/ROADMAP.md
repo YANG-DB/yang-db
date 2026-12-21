@@ -1652,7 +1652,12 @@ Listed in the order recommended.
         step; light and dark; form, `llms.txt`), checked by `.github/scripts/site_check.py`. To publish: a form endpoint,
         a contact email, a privacy notice and the domain (a separate repository or host, since the project site already
         uses this repository's Pages). Next: subpages per use case, a design-partner page, a partners page, a real query
-        screenshot or recording. [site/README.md](https://github.com/YANG-DB/yang-db/blob/main/site/README.md)
+        screenshot or recording.
+      - [x] **Contact function (2026-12-21):** `site-functions/` (Firebase Cloud Function, Node 22): validates the form again,
+        spam trap, 5 requests an hour per address (stored only as a salted hash), saves a lead in Firestore, optional email
+        through the Firestore mail extension; 18 tests. Publishing is on Firebase Hosting (owner's decision); its
+        `firebase.json` stays out of git. Never deployed or run in the emulator yet.
+        [site/README.md](https://github.com/YANG-DB/yang-db/blob/main/site/README.md)
 - [ ] F55 **AWS storage tiers and managed offerings** *(research, 2026-12-19; needs a go-ahead and an estimate per
       item)*: how YANG-DB can use Graviton, UltraWarm, cold storage, managed storage (OR1/OR2/OM2), OpenSearch Serverless,
       zero-ETL and S3 Tables (Iceberg) to cost less and scale further. A graph hop is many small lookups in sequence, so
