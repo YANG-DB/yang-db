@@ -44,3 +44,6 @@ __pycache__/
 
 # agent status reports for the local dashboard (.github/scripts/trace.py)
 .claude/traces/
+
+# Private sales research: partner and target-company lists (never commit)
+docs/sales/private/
