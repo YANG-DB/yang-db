@@ -30,6 +30,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityFilterOp;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
@@ -74,7 +75,7 @@ public class StepAncestorAdjacentStrategy implements PlanExtensionStrategy<Plan,
 
         Plan newPlan = Plan.clone(plan.get());
         //current pattern on plan is the "getFrom" entity whether is entity or filter op
-        RelationOp relationOp = new RelationOp(nextRelation.get(), Direction.reverse(nextRelation.get().geteBase().getDir()));
+        RelationOp relationOp = RelationRangeOp.of(query, nextRelation.get(), Direction.reverse(nextRelation.get().geteBase().getDir()));
         newPlan = newPlan.withOp(relationOp);
         if (nextRelationPropGroup.isPresent()) {
             newPlan = newPlan.withOp(new RelationFilterOp(nextRelationPropGroup.get()));

@@ -32,6 +32,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.entity.GoToEntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
@@ -60,7 +61,7 @@ public class StepAdjacentDfsStrategy implements PlanExtensionStrategy<Plan, AsgQ
             return Collections.emptyList();
         }
 
-        RelationOp relationOp = new RelationOp(nextRelation.get());
+        RelationOp relationOp = RelationRangeOp.of(query, nextRelation.get());
         Optional<AsgEBase<RelPropGroup>> nextRelationPropGroup = AsgQueryUtil.bDescendant(nextRelation.get(), RelPropGroup.class);
 
         //try ancestor first
@@ -70,7 +71,7 @@ public class StepAdjacentDfsStrategy implements PlanExtensionStrategy<Plan, AsgQ
         if (!PlanUtil.contains(plan.get(), fromEntity.get().geteNum())) {
             fromEntity = AsgQueryUtil.nextDescendant(nextRelation.get(), EEntityBase.class);
             toEntity = AsgQueryUtil.ancestor(nextRelation.get(), EEntityBase.class);
-            relationOp = new RelationOp(AsgQueryUtil.reverse(nextRelation.get()));
+            relationOp = RelationRangeOp.of(query, AsgQueryUtil.reverse(nextRelation.get()));
         }
 
 

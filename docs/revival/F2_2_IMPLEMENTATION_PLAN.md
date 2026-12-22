@@ -155,6 +155,23 @@ sizes are estimates in units (EFFICIENCY.md section 2), with new territory at ab
   extender set against a marked query and checks that none of them does.
 - **Stop point:** if the cost rule needs statistics the count-based provider does not give, use the cap
   (`maxNodes`) as the estimate and log a follow-up. Don't build a new statistics source.
+- **Built (2026-12-22):** `RelationRangeOp.of(query, rel)` gives the range op for the marked rel and a one-hop op
+  for any other. The four extenders call it. The cost rule is `EntityRelationEntityPatternCostEstimator.rangeEstimate`:
+  `sum(k = n..m) N1 * f^k`, where `f = R / N1` is the one-hop fan-out that the estimator already computes, capped at
+  `fuse.traversal.budget.maxNodes` when that key is set (read through `CostEstimationConfig.fromConfig`). Found while
+  building it:
+  - The cost patterns (`RegexPatternCostEstimator`) match op class names exactly, so the relationship group now
+    also accepts `RelationRangeOp`.
+  - `RedundantFilterPlanExtensionStrategy` and `RedundantSelectionFilterPlanExtensionStrategy` copy the far end's
+    filter onto the relationship filter. On a range op that filter would hold on every hop, so they leave a range
+    op's plan unchanged.
+  - The shipped configuration (`EpbDfsCountBasedRedundantModule`) uses no pattern estimator. It counts a plan's
+    first one or two ops and keeps that cost for every later step, so the range rule applies only to the pattern
+    estimators (M1, M2 and the rule-based configurations). In the shipped configuration the anchored end still
+    goes first, because it has the smaller start count, but m does not change the plan's cost. **Follow-up:** a
+    range-aware step cost for the count module would need a one-hop count per plan step. It is not built here.
+  - The `promise` GTA strategy matches `RelationOp` with `isAssignableFrom`, so it would translate the range op
+    as one hop. That stays unreachable while the driver refuses marked queries; PR 4 adds the refusal.
 
 ### PR 4: GTA strategy, pruning, cursor tags; the feature runs
 

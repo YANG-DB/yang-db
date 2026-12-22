@@ -44,6 +44,7 @@ import com.yangdb.fuse.model.execution.plan.entity.GoToEntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationGroupingOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 
@@ -88,6 +89,8 @@ public class PlanCodec {
     static final String CONDITION = "condition";
     static final String E_NUM = "eNum";
     static final String E_BASE = "eBase";
+    static final String MIN_HOPS = "minHops";
+    static final String MAX_HOPS = "maxHops";
 
     /** a plan holds an op (or a node) the codec can't write */
     public static class UnsupportedPlanException extends RuntimeException {
@@ -162,6 +165,11 @@ public class PlanCodec {
         if (type == EntityOp.class || type == EntityNoOp.class || type == GoToEntityOp.class
                 || type == RelationOp.class || type == RelationGroupingOp.class) {
             node.set(NODE, ref(((AsgEBasePlanOp<?>) op).getAsgEbase(), byENum));
+        } else if (type == RelationRangeOp.class) {
+            final RelationRangeOp range = (RelationRangeOp) op;
+            node.set(NODE, ref(range.getAsgEbase(), byENum));
+            node.put(MIN_HOPS, range.getMinHops());
+            node.put(MAX_HOPS, range.getMaxHops());
         } else if (type == EntityFilterOp.class) {
             node.set(NODE, ref(((EntityFilterOp) op).getAsgEbase(), byENum));
             node.set(ENTITY, ref(((EntityFilterOp) op).getEntity(), byENum));
@@ -261,6 +269,8 @@ public class PlanCodec {
                 return new GoToEntityOp(node);
             case "RelationOp":
                 return new RelationOp(node);
+            case "RelationRangeOp":
+                return new RelationRangeOp(node, op.get(MIN_HOPS).asInt(), op.get(MAX_HOPS).asInt());
             case "RelationGroupingOp":
                 return new RelationGroupingOp(node);
             case "EntityFilterOp":

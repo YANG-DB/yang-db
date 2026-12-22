@@ -38,6 +38,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityFilterOp;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.ontology.OntologyFinalizer;
 import com.yangdb.fuse.model.query.properties.*;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
@@ -109,6 +110,8 @@ public class EntityRelationEntityPatternCostEstimator implements PatternCostEsti
         double R2 = statisticsProvider.getEdgeFilterStatistics(relationFilter.getRel().geteBase(), relationFilter.getAsgEbase().geteBase(),start.getAsgEbase().geteBase() ).getTotal();
         //(rel estimate) = min(R1, R2)
         double R = Math.min(R1, R2);
+        //F2.2: a range op reads its relationship on every level from n to m
+        double paths = rel instanceof RelationRangeOp ? rangeEstimate(N1, R, (RelationRangeOp) rel, config.getMaxNodes()) : R;
 
         EPropGroup clone = endFilter.getAsgEbase().geteBase().clone();
         List<RelProp> pushdownProps = new LinkedList<>();
@@ -125,7 +128,7 @@ public class EntityRelationEntityPatternCostEstimator implements PatternCostEsti
         double Z = statisticsProvider.getRedundantNodeStatistics(end.getAsgEbase().geteBase(), RelPropGroup.of(pushdownProps)).getTotal();
 
         // N2-1 (relation based estimate for E2) = min(R*alpha/GS, Z)
-        double N2_1 = Math.min(R * config.getAlpha(), Z);
+        double N2_1 = Math.min(paths * config.getAlpha(), Z);
         //N2_2 (E2 complete estimate) = statistical_estimate(E1 + filter (with pushdown))
         double N2_2 = statisticsProvider.getNodeFilterStatistics(end.getAsgEbase().geteBase(), clone).getTotal();
 
@@ -139,7 +142,7 @@ public class EntityRelationEntityPatternCostEstimator implements PatternCostEsti
         double lambda = lambdaEdge * lambdaNode;
 
         //estimation if zero since the real estimation is residing on the adjacent filter (rel filter)
-        DoubleCost relCost = new DetailedCost(R * config.getDelta(), lambdaNode, lambdaEdge, R, N2);
+        DoubleCost relCost = new DetailedCost(paths * config.getDelta(), lambdaNode, lambdaEdge, paths, N2);
 
         CountEstimatesCost newEntityOneCost = new CountEstimatesCost(entityOneCost.getCost(), Math.ceil(N1));
         newEntityOneCost.push(Math.ceil(N1*lambda));
@@ -150,13 +153,27 @@ public class EntityRelationEntityPatternCostEstimator implements PatternCostEsti
             entityOnePlanCost = new PlanWithCost<>(new Plan(start, startFilter), newEntityOneCost);
         }
 
-        CountEstimatesCost newRelCost = new CountEstimatesCost(relCost.getCost(), Math.ceil(R));
+        CountEstimatesCost newRelCost = new CountEstimatesCost(relCost.getCost(), Math.ceil(paths));
         PlanWithCost<Plan, CountEstimatesCost> relPlanCost = new PlanWithCost<>(new Plan(rel, relationFilter), newRelCost);
 
         CountEstimatesCost entityTwoCost = new CountEstimatesCost(Math.ceil(N2), Math.ceil(N2));
         PlanWithCost<Plan, CountEstimatesCost> entityTwoOpCost = new PlanWithCost<>(new Plan(end, endFilter), entityTwoCost);
 
         return PatternCostEstimator.Result.of(new double[]{lambda}, entityOnePlanCost, relPlanCost, entityTwoOpCost);
+    }
+
+    /**
+     * F2.2: the relationships a range op reads from {@code n1} start nodes when one hop reads {@code oneHop}. Level k
+     * reads about {@code n1 * f^k}, with the one-hop fan-out {@code f = oneHop / n1}, so the op reads
+     * {@code sum(k = n..m) n1 * f^k}: a larger m costs more, and the end with fewer start nodes costs less. Capped at
+     * the engine's {@code maxNodes} budget when one is set, since a traversal past it fails or is cut.
+     */
+    static double rangeEstimate(double n1, double oneHop, RelationRangeOp range, Long maxNodes) {
+        if (n1 <= 0) return 0;
+        double fanOut = oneHop / n1;
+        double estimate = 0;
+        for (int k = range.getMinHops(); k <= range.getMaxHops(); k++) estimate += n1 * Math.pow(fanOut, k);
+        return maxNodes == null ? estimate : Math.min(estimate, maxNodes);
     }
     //endregion
 

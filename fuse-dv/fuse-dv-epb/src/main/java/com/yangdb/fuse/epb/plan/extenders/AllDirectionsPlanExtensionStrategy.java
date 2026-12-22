@@ -27,7 +27,7 @@ import com.yangdb.fuse.model.execution.plan.*;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
-import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
@@ -55,7 +55,7 @@ public class AllDirectionsPlanExtensionStrategy implements PlanExtensionStrategy
             // If we have query parts that need further handling
             if(remainingQueryParts.size() > 0){
                 for(AsgEBase handledPart : handledParts){
-                    plans.addAll(extendPart(handledPart, remainingQueryParts, plan.get()));
+                    plans.addAll(extendPart(query, handledPart, remainingQueryParts, plan.get()));
                 }
             }
         }
@@ -68,12 +68,12 @@ public class AllDirectionsPlanExtensionStrategy implements PlanExtensionStrategy
         return plans;
     }
 
-    private Collection<Plan> extendPart(AsgEBase<? extends EBase> handledPartToExtend, Map<Integer, AsgEBase> queryPartsNotHandled, Plan originalPlan) {
+    private Collection<Plan> extendPart(AsgQuery query, AsgEBase<? extends EBase> handledPartToExtend, Map<Integer, AsgEBase> queryPartsNotHandled, Plan originalPlan) {
         List<Plan> plans = new ArrayList<>();
         if(((AsgEBase) handledPartToExtend).getNext() != null){
             for(AsgEBase<? extends EBase> next : handledPartToExtend.getNext()){
                 if(SimpleExtenderUtils.shouldAddElement(next) && queryPartsNotHandled.containsKey(next.geteNum())){
-                    PlanOp op = createOpForElement(next);
+                    PlanOp op = createOpForElement(query, next, false);
                     plans.add(new Plan(originalPlan.getOps()).withOp(op));
                 }
             }
@@ -82,7 +82,7 @@ public class AllDirectionsPlanExtensionStrategy implements PlanExtensionStrategy
         if(SimpleExtenderUtils.shouldAdvanceToParents(handledPartToExtend)){
             for(AsgEBase<? extends  EBase> parent : handledPartToExtend.getParents()){
                 if(SimpleExtenderUtils.shouldAddElement(parent) && queryPartsNotHandled.containsKey(parent.geteNum())){
-                    PlanOp op = createOpForElement(parent, true);
+                    PlanOp op = createOpForElement(query, parent, true);
                     plans.add(new Plan(originalPlan.getOps()).withOp(op));
                     /*Plan<C> newPlan = Plan.PlanBuilder.search(originalPlan.getPlanOps())
                             .operation(new PlanOpWithCost<C>(op,costEstimator.estimateCost(originalPlan,op)))
@@ -94,11 +94,7 @@ public class AllDirectionsPlanExtensionStrategy implements PlanExtensionStrategy
         return plans;
     }
 
-    private PlanOp createOpForElement(AsgEBase element) {
-        return createOpForElement(element, false);
-    }
-
-    private PlanOp createOpForElement(AsgEBase element, boolean reverseDirection) {
+    private PlanOp createOpForElement(AsgQuery query, AsgEBase element, boolean reverseDirection) {
         if(element.geteBase() instanceof EEntityBase){
             EntityOp op = new EntityOp(element);
             return op;
@@ -117,8 +113,7 @@ public class AllDirectionsPlanExtensionStrategy implements PlanExtensionStrategy
                 }
                 rel = AsgEBase.Builder.<Rel>get().withEBase(rel2).build();
             }
-            RelationOp op = new RelationOp(rel);
-            return op;
+            return RelationRangeOp.of(query, rel);
         }
         if(element.geteBase() instanceof RelProp){
             RelationFilterOp op = new RelationFilterOp(element);
