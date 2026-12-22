@@ -70,7 +70,9 @@ public class FilterEntitySchemaTest {
     private static GraphElementSchemaProvider schema(ObjectNode ontology, ObjectNode provider) throws Exception {
         Ontology o = mapper.treeToValue(ontology, Ontology.class);
         IndexProvider p = mapper.treeToValue(provider, IndexProvider.class);
-        return new GraphElementSchemaProviderJsonFactory(p, o).get(o);
+        // as the engine builds it: the provider's schema seen through the ontology (OntologySchemaProvider)
+        return new com.yangdb.fuse.executor.ontology.OntologyGraphElementSchemaProviderFactory(
+                ontology1 -> new GraphElementSchemaProviderJsonFactory(p, ontology1).get(ontology1)).get(o);
     }
 
     private static ObjectNode flightsOntology() throws Exception {
@@ -166,6 +168,23 @@ public class FilterEntitySchemaTest {
         // the base's pair is unchanged
         GraphEdgeSchema dragonIn = Iterables.getOnlyElement(schema.getEdgeSchemas("Dragon", Direction.IN, "Own"));
         Assert.assertEquals(Optional.of("Dragon"), dragonIn.getEndA().get().getStoredType());
+    }
+
+    /**
+     * the engine reads a document of the base by its stored type as the base, never as its Filter entity (e2e:
+     * MATCH (d:Dragon) answered BlackDragon when the ontology view dropped the Filter schema's base)
+     */
+    @Test
+    public void testTheBaseTypeResolvesToTheBaseThroughTheOntologyView() throws Exception {
+        GraphElementSchemaProvider schema = dragons();
+        com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels labels =
+                new com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels(schema);
+        Assert.assertEquals("Dragon", labels.schemaOf("Dragon", "dragon").get().getLabel());
+        Assert.assertEquals("Dragon", labels.schemaOf("Dragon", "dragon", Collections.singleton("Dragon")).get().getLabel());
+        Assert.assertEquals("BlackDragon", labels.schemaOf("Dragon", "dragon", Collections.singleton("BlackDragon")).get().getLabel());
+        GraphVertexSchema black = Iterables.getOnlyElement(schema.getVertexSchemas("BlackDragon"));
+        Assert.assertTrue(black instanceof FilterVertexSchema);
+        Assert.assertNotNull(((FilterVertexSchema) black).getQuery());
     }
 
     @Test

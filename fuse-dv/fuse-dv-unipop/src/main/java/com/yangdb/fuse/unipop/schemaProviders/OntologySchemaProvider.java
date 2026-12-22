@@ -123,20 +123,37 @@ public class OntologySchemaProvider implements GraphElementSchemaProvider {
             return Optional.of(vertexSchema);
         }
 
+        List<GraphElementPropertySchema> properties = Stream.ofAll(entityType.get().getProperties() == null ? Collections.emptyList() : entityType.get().getProperties())
+                .map(pType -> $ont.$property(pType))
+                .filter(Optional::isPresent)
+                .map(property -> (GraphElementPropertySchema)
+                        (vertexSchema.getProperty(property.get().getName()).isPresent() ?
+                        withOntologyType(vertexSchema.getProperty(property.get().getName()).get(), property.get().getType()) :
+                        new GraphElementPropertySchema.Impl(property.get().getName(), property.get().getType())))
+                .toJavaList();
+        // a Filter entity stays one (F51.1): its base and query decide its labels, searches and stored end types
+        if (vertexSchema instanceof FilterVertexSchema) {
+            return Optional.of(new FilterVertexSchema(label, vertexSchema.getFilterOf().get(),
+                    ((FilterVertexSchema) vertexSchema).getQuery(), vertexSchema.getConstraint(), vertexSchema.getRouting(),
+                    vertexSchema.getIndexPartitions(), properties, vertexSchema.getIdField()));
+        }
         return Optional.of(new GraphVertexSchema.Impl(
                 label,
                 vertexSchema.getConstraint(),
                 vertexSchema.getRouting(),
                 vertexSchema.getIndexPartitions(),
-                Stream.ofAll(entityType.get().getProperties() == null ? Collections.emptyList() : entityType.get().getProperties())
-                        .map(pType -> $ont.$property(pType))
-                        .filter(Optional::isPresent)
-                        .map(property -> (GraphElementPropertySchema)
-                                (vertexSchema.getProperty(property.get().getName()).isPresent() ?
-                                withOntologyType(vertexSchema.getProperty(property.get().getName()).get(), property.get().getType()) :
-                                new GraphElementPropertySchema.Impl(property.get().getName(), property.get().getType()))),
+                properties,
                 // where the vertex id lives (an existing event index's idField, F21) is part of the schema too
                 vertexSchema.getIdField()));
+    }
+
+    /** an end with the given label, keeping the type its documents store when that is another (F51.1) */
+    private static GraphEdgeSchema.End end(GraphEdgeSchema.End end, Optional<String> label) {
+        return end.getStoredType().equals(end.getLabel()) ?
+                new GraphEdgeSchema.End.Impl(end.getIdFields(), label, end.getRedundantProperties(), end.getRouting(),
+                        end.getIndexPartitions()) :
+                new GraphEdgeSchema.End.Impl(end.getIdFields(), label, end.getRedundantProperties(), end.getRouting(),
+                        end.getIndexPartitions(), end.getStoredType());
     }
 
     /**
@@ -164,24 +181,16 @@ public class OntologySchemaProvider implements GraphElementSchemaProvider {
                 label,
                 edgeSchema.getConstraint(),
                 edgeSchema.getEndA().isPresent() ?
-                        Optional.of(new GraphEdgeSchema.End.Impl(
-                                edgeSchema.getEndA().get().getIdFields(),
+                        Optional.of(end(edgeSchema.getEndA().get(),
                                 edgeSchema.getEndA().get().getLabel().isPresent() ?
                                         edgeSchema.getEndA().get().getLabel() :
-                                        Optional.of(sourceVertexLabel),
-                                edgeSchema.getEndA().get().getRedundantProperties(),
-                                edgeSchema.getEndA().get().getRouting(),
-                                edgeSchema.getEndA().get().getIndexPartitions())) :
+                                        Optional.of(sourceVertexLabel))) :
                         Optional.of(new GraphEdgeSchema.End.Impl(null, Optional.of(sourceVertexLabel))),
                 edgeSchema.getEndB().isPresent() ?
-                        Optional.of(new GraphEdgeSchema.End.Impl(
-                                edgeSchema.getEndB().get().getIdFields(),
+                        Optional.of(end(edgeSchema.getEndB().get(),
                                 edgeSchema.getEndB().get().getLabel().isPresent() ?
                                         edgeSchema.getEndB().get().getLabel() :
-                                        Optional.of(destinationVertexLabel),
-                                edgeSchema.getEndB().get().getRedundantProperties(),
-                                edgeSchema.getEndB().get().getRouting(),
-                                edgeSchema.getEndB().get().getIndexPartitions())) :
+                                        Optional.of(destinationVertexLabel))) :
                         Optional.of(new GraphEdgeSchema.End.Impl(null, Optional.of(destinationVertexLabel))),
                 edgeSchema.getDirection(),
                 edgeSchema.getDirectionSchema(),
