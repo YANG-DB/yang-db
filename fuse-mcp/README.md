@@ -2,7 +2,7 @@
 
 `fuse-mcp` is YANG-DB's [Model Context Protocol](https://modelcontextprotocol.io) server. It lets an agent (Claude
 Code, Claude Desktop, any MCP client) read a graph: look up the ontology, run read-only Cypher, explain a plan and
-read saved results. It runs next to the agent and talks to the service over stdio on one side and HTTP on the other.
+read saved results. It runs next to the agent: stdio to the agent, HTTP to the service.
 
 Maven artifact: `com.yangdb:fuse-mcp`.
 Architecture layer: outside the engine's layers; it depends on no other module in this repository.
