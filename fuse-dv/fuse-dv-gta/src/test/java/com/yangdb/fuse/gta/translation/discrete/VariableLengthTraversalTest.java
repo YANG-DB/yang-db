@@ -375,6 +375,56 @@ public class VariableLengthTraversalTest {
         Assert.assertTrue("every row is a real path", all.containsAll(got));
     }
 
+    /** pages of {@code size} rows from one cursor, each page run under the cursor's one budget (as the page driver does) */
+    private static List<List<Assignment>> pages(BudgetScope scope, int size) {
+        AsgQuery query = query(Rel.Direction.RL);
+        PathsTraversalCursor cursor = new PathsTraversalCursor(context(query, plan(query, 1, 3), new CreatePathsCursorRequest()));
+        List<List<Assignment>> pages = new ArrayList<>();
+        for (List<Assignment> page = scope.run(() -> cursor.getNextResults(size).getAssignments()); !page.isEmpty();
+             page = scope.run(() -> cursor.getNextResults(size).getAssignments())) {
+            pages.add(page);
+        }
+        return pages;
+    }
+
+    @Test
+    public void testPagingUnderMaxPathsGivesEveryPathOnceAcrossPages() {
+        // the per-level counts add up over the pages of one cursor: a limit the whole answer stays within is not
+        // passed by reading it in small pages
+        BudgetScope scope = new BudgetScope(new TraversalBudget().withMaxPaths(widestLevel(3)));
+        List<List<Assignment>> pages = pages(scope, 3);
+        List<Assignment> rows = pages.stream().flatMap(List::stream).collect(Collectors.toList());
+        Assert.assertTrue(pages.size() + " pages", pages.size() > 2);
+        Assert.assertEquals(enumerate(true, 1, 3), paths(rows)); // paths() also checks no row repeats
+        Assert.assertNull(scope.getBreach());
+    }
+
+    @Test
+    public void testPagingPastMaxPathsFailsOnTheFirstPage() {
+        // a page of one row already reads its level in bulk (the repeat's levels are read a bulk at a time), so a
+        // limit the widest level passes is refused before any row is answered, not on a later page
+        BudgetScope scope = new BudgetScope(new TraversalBudget().withMaxPaths(widestLevel(3) - 1));
+        AsgQuery query = query(Rel.Direction.RL);
+        PathsTraversalCursor cursor = new PathsTraversalCursor(context(query, plan(query, 1, 3), new CreatePathsCursorRequest()));
+        try {
+            scope.run(() -> cursor.getNextResults(1));
+            Assert.fail("expected maxPaths to be exceeded on the first page");
+        } catch (BudgetExceededException e) {
+            Assert.assertEquals(TraversalBudget.MAX_PATHS, e.getBreach().getBudget());
+        }
+    }
+
+    @Test
+    public void testPagingPastMaxPathsTruncatesAndAnswersEachPathOnce() {
+        BudgetScope scope = new BudgetScope(new TraversalBudget(null, null, null, null, TraversalBudget.OnBreach.truncate)
+                .withMaxPaths(widestLevel(3) - 1));
+        List<Assignment> rows = pages(scope, 2).stream().flatMap(List::stream).collect(Collectors.toList());
+        Assert.assertEquals(TraversalBudget.MAX_PATHS, scope.getBreach().getBudget());
+        Set<List<String>> all = enumerate(true, 1, 3), got = paths(rows);
+        Assert.assertTrue(got.size() + " of " + all.size(), !got.isEmpty() && got.size() < all.size());
+        Assert.assertTrue("every row is a real path, once", all.containsAll(got));
+    }
+
     @Test
     public void testBudgetTruncateStopsAndRemembersWhy() {
         AsgQuery query = query(Rel.Direction.RL);

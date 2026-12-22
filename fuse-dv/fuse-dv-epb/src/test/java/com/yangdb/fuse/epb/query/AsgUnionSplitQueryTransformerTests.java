@@ -323,4 +323,23 @@ public class AsgUnionSplitQueryTransformerTests {
             Assert.assertSame(mark, split.getVariableLength());
         }
     }
+
+    @Test
+    public void testEachSplitKeepsTheProjectedFields() {
+        // found in F2.2 PR 4: the split rebuilt each query without them. Only the plan description reads them from a
+        // split (AsgQueryDescriptor); the cursors read the stored query, so no answer changed
+        AsgQuery query = start("q1", "ont").next(typed(1, "1")).next(quant1(2, some)).in(typed(3, "1"), typed(4, "1")).build();
+        query.getProjectedFields().put("A", java.util.Collections.singletonList(
+                (com.yangdb.fuse.model.asgQuery.AsgEBase) query.getStart().getNext().get(0)));
+
+        List<AsgQuery> queries = Stream.ofAll(new AsgUnionSplitQueryTransformer(q -> q).transform(query)).toJavaList();
+
+        Assert.assertEquals(2, queries.size());
+        for (AsgQuery split : queries) {
+            Assert.assertEquals(query.getProjectedFields(), split.getProjectedFields());
+            Assert.assertNotSame("each split has its own copy", query.getProjectedFields(), split.getProjectedFields());
+            Assert.assertTrue(com.yangdb.fuse.model.execution.plan.descriptors.AsgQueryDescriptor.print(split)
+                    .contains("Projected fields:"));
+        }
+    }
 }

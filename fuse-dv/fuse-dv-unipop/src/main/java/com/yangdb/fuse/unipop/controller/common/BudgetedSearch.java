@@ -20,6 +20,7 @@ package com.yangdb.fuse.unipop.controller.common;
  * #L%
  */
 
+import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Element;
@@ -69,6 +70,19 @@ public final class BudgetedSearch {
             return Collections.emptyIterator();
         }
         return scope.nodes(hop, search.get());
+    }
+
+    /**
+     * Q67: what a logging search wrapper answers for a failed search. A budget refusal goes on to the caller (422): the
+     * frontier is checked before the search is sent, inside the wrapper, which answered it with an empty hop (HTTP 201,
+     * rows missing, no flag). Any other failure keeps its old answer, {@code empty}.
+     */
+    public static <T> T emptyUnlessRefused(Exception ex, T empty) {
+        BudgetExceededException refusal = BudgetExceededException.in(ex);
+        if (refusal != null) {
+            throw refusal;
+        }
+        return empty;
     }
 
     /** the step's pattern tag (as the profile names it), else its description, else {@code ?} */

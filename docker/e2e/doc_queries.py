@@ -2580,6 +2580,35 @@ def _bfs(adj, source, limit=6):
     return dist
 
 
+def _relationships(os_url, index):
+    """(id, from, to) of every relationship stored in an index (pattern), read from its "out" document (one per
+    relationship); the id is the engine's relationship id without its type prefix"""
+    return [(d["id"], d["entityA"]["id"], d["entityB"]["id"]) for d in scan(os_url, index) if d.get("direction") == "out"]
+
+
+def _adjacency(rels, undirected=False):
+    """{node: [(relationship id, far end)]} for _paths; undirected: each relationship both ways"""
+    adj = defaultdict(list)
+    for r, a, b in rels:
+        adj[a].append((r, b))
+        if undirected and a != b:  # a self-loop is one way to walk, not two
+            adj[b].append((r, a))
+    return adj
+
+
+def _paths(adj, source, n, m):
+    """F2.2's oracle: every walk from source of n..m relationships that uses no relationship twice (Cypher's
+    relationship uniqueness: nodes may repeat), as (nodes, relationship ids), both in walk order"""
+    found, stack = [], [((source,), ())]
+    while stack:
+        nodes, used = stack.pop()
+        if n <= len(used):
+            found.append((nodes, used))
+        if len(used) < m:
+            stack.extend((nodes + (to,), used + (r,)) for r, to in adj.get(nodes[-1], ()) if r not in used)
+    return found
+
+
 def shortest_path_check(fuse, os_url):
     """shortestPath() against two oracles: a BFS over the stored Know edges, and the engine's own fixed-length chains
     (rung k of (a)-[:Know]-(:Person)-...-(b) returns a row at the BFS length and none below it). The answer is exactly
@@ -2589,12 +2618,10 @@ def shortest_path_check(fuse, os_url):
     persons = {d["id"]: d for d in scan(os_url, "person")}
     names = Counter(d.get("name") for d in persons.values())
     unique = {i for i, d in persons.items() if d.get("name") and names[d["name"]] == 1 and "'" not in d["name"]}
-    und, out, out_edges = defaultdict(set), defaultdict(set), defaultdict(list)
-    for i, d in enumerate(scan(os_url, "know")):
-        a, b = d["entityA"]["id"], d["entityB"]["id"]
-        if d.get("direction") == "out" and a in persons and b in persons:
+    und, out = defaultdict(set), defaultdict(set)
+    for _, a, b in _relationships(os_url, "know"):
+        if a in persons and b in persons:
             und[a].add(b); und[b].add(a); out[a].add(b)
-            out_edges[a].append((i, b))  # one "out" document per relationship: i is its identity
 
     def name(i): return persons[i]["name"]
     def where(a, b): return f" WHERE a.name = '{name(a)}' AND b.name = '{name(b)}' "
@@ -2648,17 +2675,6 @@ def shortest_path_check(fuse, os_url):
 
     a, b = source, by_len.get(1, source)
     for label, q, want in [
-        # F2.2: the forms the engine does not run are refused by their rule
-        ("* with no upper bound", "MATCH (a:Person)-[:Know*]-(b:Person)" + where(a, b) + "RETURN *",
-         "Variable-length relationships need an upper bound"),
-        ("* over its maximum", "MATCH (a:Person)-[:Know*1..9]-(b:Person)" + where(a, b) + "RETURN *",
-         "is over the engine maximum 5 (query.variableLength.maxHops)"),
-        ("* of length 0", "MATCH (a:Person)-[:Know*0..2]-(b:Person)" + where(a, b) + "RETURN *",
-         "Zero-length relationships"),
-        ("* untyped", "MATCH (a:Person)-[*1..2]-(b:Person)" + where(a, b) + "RETURN *",
-         "need exactly one relationship type"),
-        ("* unanchored", "MATCH (a:Person)-[:Know*1..2]-(b:Person) RETURN *",
-         "need a label and a filter on at least one node"),
         ("allShortestPaths", "MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN *",
          "allShortestPaths() is not supported"),
         ("unbounded", "MATCH shortestPath((a:Person)-[:Know*]-(b:Person))" + where(a, b) + "RETURN *",
@@ -2673,30 +2689,319 @@ def shortest_path_check(fuse, os_url):
         msg = r.get("error") or " ".join(r.get("errors") or [])
         # Q39: a refusal is HTTP 400, not 500
         check(f"refused: {label}", want in msg and msg.startswith("HTTP 4"), f"{q}\n        got: {msg[:200] or 'no error'}")
-    # F2.2 PR 4: the first variable-length query that runs. Expected rows: the directed paths of 1..2 Know
-    # relationships from a, each relationship used once (Cypher; nodes may repeat), counted on the stored edges.
-    # A count only; PR 6 adds the path oracle and the other forms and cursors.
-    def directed_paths(src, n, m):
-        found, stack = 0, [(src, ())]
-        while stack:
-            at, used = stack.pop()
-            found += n <= len(used)
-            if len(used) < m:
-                stack.extend((to, used + (e,)) for e, to in out_edges.get(at, ()) if e not in used)
-        return found
-
-    q = f"MATCH (a:Person)-[:Know*1..2]->(b:Person) WHERE a.name = '{name(source)}' RETURN *"
-    r = run(fuse, q)
-    want = directed_paths(source, 1, 2)
-    check(f"variable length: {name(source)} -[:Know*1..2]-> b, expected {want} rows",
-          not r.get("error") and not r["errors"] and r["rows"] == want,
-          f"{q}\n        got: {r.get('error') or r['errors'][:1] or 'rows=' + str(r['rows'])}")
     # the count cursor would count every path of the shortest length; the error says so and what to use instead
     q = "MATCH p = shortestPath((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN p"
     r = run(fuse, q, "count")
     msg = r.get("error") or " ".join(r.get("errors") or [])
     check("refused: count cursor", msg.startswith("HTTP 4") and "every path of the shortest length" in msg and "paths or csv" in msg,
           f"{q} (cursorType=count)\n        got: {msg[:300] or 'no error'}")
+    return failed
+
+
+# --- F2.2 variable-length relationships [:T*n..m] (docs/revival/F2_2_IMPLEMENTATION_PLAN.md, PR 6) ----------------
+
+def _walk(row, start, end):
+    """a variable-length row's walk, (nodes, relationship ids) in level order, from the entity tagged start to the one
+    tagged end: the levels are the relationships tagged <relTag>_r<i>, the nodes between them <relTag>_n<i>"""
+    ents, levels = {}, {}
+    for e in row.get("entities") or []:
+        for t in e.get("eTag") or [e.get("tag")]:
+            ents[t] = e.get("id")
+    for r in row.get("relationships") or []:
+        level = re.search(r"_r(\d+)$", r.get("rTag") or "")
+        if level:
+            levels[int(level.group(1))] = (r["rTag"][:level.start()], r["rID"].split(":", 1)[-1])
+    k = len(levels)
+    if not k or sorted(levels) != list(range(1, k + 1)):
+        return None
+    tag = levels[1][0]
+    nodes = (ents.get(start),) + tuple(ents.get(f"{tag}_n{i}") for i in range(1, k)) + (ents.get(end),)
+    return nodes, tuple(levels[i][1] for i in range(1, k + 1))
+
+
+def variable_length_check(fuse, os_url):
+    """Variable-length relationships against an oracle: every walk of n..m relationships over the stored edges that
+    uses no relationship twice (_paths). Each case compares the engine's rows with the oracle's paths one for one (a
+    row's walk: its nodes and relationships in level order), on the paths, forwardPaths, count, graph and csv cursors,
+    across pages, and under each traversal budget with onBreach fail and truncate. The forms and cursors the engine does
+    not run are refused (400) by their rule."""
+    print("\nVariable-length relationships (F2.2; oracle: the edge-unique walks over the stored edges)")
+    failed = 0
+    persons = {d["id"]: d for d in scan(os_url, "person")}
+    names = Counter(d.get("name") for d in persons.values())
+    unique = sorted((i for i, d in persons.items() if d.get("name") and names[d["name"]] == 1 and "'" not in d["name"]),
+                    key=lambda x: int(x) if str(x).isdigit() else 0)
+    dragons = {d["id"] for d in scan(os_url, "dragon")}
+    # relationships whose two ends are stored, as the engine can only answer those
+    know = [r for r in _relationships(os_url, "know") if r[1] in persons and r[2] in persons]
+    und, out = _adjacency(know, undirected=True), _adjacency(know)
+    fire = _adjacency(r for r in _relationships(os_url, "idx_fire_*") if r[1] in dragons and r[2] in dragons)
+    owns = defaultdict(list)  # a person's dragons: (Own relationship id, dragon id)
+    for r, a, d in _relationships(os_url, "own"):
+        if r.startswith("dragon_") and a in persons and d in dragons:  # the own index holds horses too (same ids)
+            owns[a].append((r, d))
+
+    def check(label, ok, shown):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {label}\n        {shown}")
+
+    def post(q, cursor="paths", budget=None, page_size=100000):
+        """(status, body) of POST /query/cypher with a cursor; the body is JSON when it parses"""
+        req = {"cursorType": cursor, "createPageRequest": {"pageSize": page_size}}
+        if budget:
+            req["budget"] = budget
+        body = {"id": f"varlength-{time.time_ns()}", "name": "varlength", "type": "cypher", "ontology": "Dragons",
+                "query": q, "createCursorRequest": req}
+        try:
+            return 201, http("POST", f"{fuse}/query/cypher", body)
+        except urllib.error.HTTPError as e:
+            text = e.read().decode(errors="replace")
+            try:
+                return e.code, json.loads(text)
+            except ValueError:
+                return e.code, text
+        except Exception as e:  # noqa: BLE001 - a dropped connection fails this case, not the whole run
+            return 0, f"{type(e).__name__}: {e}"
+
+    def page_of(d):
+        try:
+            return d["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+        except (KeyError, IndexError, TypeError):
+            return {}
+
+    def cursor_of(d):
+        """(query id, cursor id) of a created query, or (None, None)"""
+        try:
+            return d["data"]["resourceId"], d["data"]["cursorResourceInfos"][0]["resourceId"]
+        except (KeyError, IndexError, TypeError):
+            return None, None
+
+    def next_page(qid, cid, page_size):
+        try:
+            return 200, http("GET", f"{fuse}/query/{qid}/cursor/{cid}/nextPageData?pageSize={page_size}")
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode(errors="replace")
+        except Exception as e:  # noqa: BLE001
+            return 0, f"{type(e).__name__}: {e}"
+
+    def walks(rows, start="a", end="b"):
+        return Counter(_walk(row, start, end) for row in rows)
+
+    def compare(want, got):
+        """'' when the multisets agree, else what differs (a few of each); an empty oracle proves nothing"""
+        if not want:
+            return "the oracle has no walk for this case: pick another source"
+        if want == got:
+            return ""
+        missing, extra = list((want - got).elements())[:2], list((got - want).elements())[:2]
+        return f"expected {sum(want.values())} got {sum(got.values())}; missing {missing} extra {extra}"
+
+    def error_of(status, d):
+        text = d if isinstance(d, str) else json.dumps(d)
+        return f"HTTP {status}: " + text[max(text.find("errorDescription"), 0):][:200]
+
+    # the first person with a unique name and a directed walk of two Know relationships, so every form has rows
+    source = next((i for i in unique if _paths(out, i, 2, 2)), None)
+    if source is None:
+        print("  FAIL  no Person with a unique name has a directed walk of two Know relationships")
+        return 1
+    name = persons[source]["name"]
+    where = f" WHERE a.name = '{name}' "
+
+    # rows: each form against the oracle, one row per walk
+    deep = f"MATCH (a:Person)-[:Know*1..3]-(b:Person){where}RETURN *"
+    deep_paths = Counter(_paths(und, source, 1, 3))
+    forms = [
+        ("undirected *1..3", deep, deep_paths),
+        ("directed *1..2", f"MATCH (a:Person)-[:Know*1..2]->(b:Person){where}RETURN *", Counter(_paths(out, source, 1, 2))),
+        ("whole path, RETURN p", f"MATCH p = (a:Person)-[:Know*..2]->(b:Person){where}RETURN p",
+         Counter(_paths(out, source, 1, 2)))]
+    for label, q, want in forms:
+        for cursor in ("paths", "forwardPaths"):
+            status, d = post(q, cursor)
+            got = walks(page_of(d).get("assignments") or []) if status == 201 else None
+            diff = error_of(status, d) if got is None else compare(want, got)
+            check(f"variable length {label}, {cursor} cursor: {sum(want.values())} rows, one per walk", not diff,
+                  f"{q}\n        {diff or 'rows equal the oracle'}")
+    # fixed length, only b returned: one row per walk, holding b alone
+    q = f"MATCH (a:Person)-[:Know*2]->(b:Person){where}RETURN b"
+    want = Counter(nodes[-1] for nodes, _ in _paths(out, source, 2, 2))
+    status, d = post(q)
+    rows = page_of(d).get("assignments") or []
+    got = Counter(e["id"] for row in rows for e in row.get("entities") or [])
+    only_b = all([t for e in row.get("entities") or [] for t in e.get("eTag") or []] == ["b"]
+                  and not row.get("relationships") for row in rows)
+    diff = error_of(status, d) if status != 201 else compare(want, got) or ("" if only_b else "a row holds more than b")
+    check(f"variable length fixed *2, RETURN b: {sum(want.values())} rows of b", not diff, f"{q}\n        {diff or 'rows equal the oracle'}")
+
+    # in the middle of a chain, two types: (a)-[:Own]->(d:Dragon)-[:Fire*1..2]->(e:Dragon)
+    def chain_walks(pid):
+        return Counter((pid, r, w) for r, d in owns.get(pid, ()) for w in _paths(fire, d, 1, 2))
+    sizes = [(sum(chain_walks(p).values()), p) for p in unique if owns.get(p)]
+    owner = max(((n, p) for n, p in sizes if 0 < n <= 1000), default=(0, None))[1]
+    chain_q = (f"MATCH (a:Person)-[:Own]->(d:Dragon)-[:Fire*1..2]->(e:Dragon) WHERE a.name = '{persons[owner]['name']}' "
+               "RETURN *") if owner else None
+    chain_want = chain_walks(owner) if owner else Counter()
+
+    def chain_rows(rows):
+        def own(row):
+            return next((r["rID"].split(":", 1)[-1] for r in row.get("relationships") or []
+                         if not re.search(r"_r\d+$", r.get("rTag") or "")), None)
+        def a_id(row):
+            return next((e["id"] for e in row.get("entities") or [] if "a" in (e.get("eTag") or [])), None)
+        return Counter((a_id(row), own(row), _walk(row, "d", "e")) for row in rows)
+
+    if owner is None:
+        check("variable length mid-chain", False, "no Person with a unique name owns a dragon with 1..1000 Fire walks")
+    else:
+        for cursor in ("paths", "forwardPaths"):
+            status, d = post(chain_q, cursor)
+            diff = error_of(status, d) if status != 201 else compare(chain_want, chain_rows(page_of(d).get("assignments") or []))
+            check(f"variable length mid-chain Own -> Fire*1..2, {cursor} cursor: {sum(chain_want.values())} rows",
+                  not diff, f"{chain_q}\n        {diff or 'rows equal the oracle'}")
+
+    # the other cursors: count = number of walks (each pattern variable once per walk), graph = the walks' elements,
+    # csv = one line per walk
+    def elements(want, rels_of, nodes_of):
+        nodes = {(t, n) for w in want for t, n in nodes_of(w)}
+        return nodes, {r for w in want for r in rels_of(w)}
+
+    cursor_cases = [("undirected *1..3", deep, deep_paths, {"Know": 1, "Person": 2},
+                     lambda w: w[1], lambda w: [("Person", n) for n in w[0]])]
+    if owner:
+        cursor_cases.append(("mid-chain", chain_q, chain_want, {"Own": 1, "Fire": 1, "Person": 1, "Dragon": 2},
+                             lambda w: (w[1],) + w[2][1], lambda w: [("Person", w[0])] + [("Dragon", n) for n in w[2][0]]))
+    for label, q, want, per_walk, rels_of, nodes_of in cursor_cases:
+        total = sum(want.values())
+        status, d = post(q, "count")
+        counts = {k: v for row in page_of(d).get("assignments") or [] for k, v in row.items() if k != "id"}
+        expected = {k: n * total for k, n in per_walk.items()}
+        check(f"variable length {label}, count cursor: {expected}", status == 201 and counts == expected,
+              f"{q}\n        got: {counts if status == 201 else error_of(status, d)}")
+        status, d = post(q, "graph")
+        graph = (page_of(d).get("assignments") or [{}])[0] if status == 201 else {}
+        got_nodes = {(e["eType"], e["id"]) for e in graph.get("entities") or []}
+        got_rels = {r["rID"].split(":", 1)[-1] for r in graph.get("relationships") or []}
+        want_nodes, want_rels = elements(want, rels_of, nodes_of)
+        ok = status == 201 and got_nodes == want_nodes and got_rels == want_rels
+        check(f"variable length {label}, graph cursor: the walks' {len(want_nodes)} nodes and {len(want_rels)} relationships",
+              ok, f"{q}\n        got: " + (f"{len(got_nodes)} nodes, {len(got_rels)} relationships" if status == 201 else error_of(status, d)))
+        status, d = post(q, "csv")
+        lines = page_of(d).get("csvLines") if status == 201 else None
+        check(f"variable length {label}, csv cursor: {total} lines", lines is not None and len(lines) == total,
+              f"{q}\n        got: {len(lines) if lines is not None else error_of(status, d)}")
+
+    # paging: one cursor read in pages of 100. The paths, forwardPaths and csv pages hold every walk once; the count
+    # cursor counts every walk on its first page; the graph cursor answers the graph so far, which grows to the walks'
+    # elements. Under maxPaths the count adds up over the pages: truncate gives the walks one page gives, each page
+    # flagged; fail is refused on the first page (the first page reads a whole level)
+    def pages(cursor, budget=None, most=40):
+        """(status, [page data]) of one cursor read in pages of 100 until a page is empty, an error, or `most` pages"""
+        status, d = post(deep, cursor, budget, page_size=100)
+        if status != 201:
+            return status, [d]
+        got, (qid, cid) = [page_of(d)], cursor_of(d)
+        while qid and len(got) < most and (got[-1].get("assignments") or got[-1].get("csvLines")):
+            status, page = next_page(qid, cid, 100)
+            if status != 200:
+                return status, got + [page]
+            got.append(page.get("data") or {})
+            if cursor == "graph" and graph_size(got[-1]) == graph_size(got[-2]):
+                break  # each graph page is the graph so far: it stopped growing
+        return 201, got
+
+    def graph_size(page):
+        return len((page.get("assignments") or [{}])[0].get("relationships") or [])
+
+    def lines(got):
+        return sum(len(p.get("csvLines") or []) for p in got)
+
+    total, (want_nodes, want_rels) = sum(deep_paths.values()), elements(deep_paths, cursor_cases[0][4], cursor_cases[0][5])
+    capped = {"maxPaths": 300, "onBreach": "truncate"}
+    _, one = post(deep, budget=capped)
+    one = walks(page_of(one).get("assignments") or [])
+    for cursor in ("paths", "forwardPaths", "csv", "count", "graph"):
+        status, got = pages(cursor)
+        if status != 201:
+            ok, shown = False, error_of(status, got[-1])
+        elif cursor in ("paths", "forwardPaths"):
+            diff = compare(deep_paths, walks([r for p in got for r in p.get("assignments") or []]))
+            ok, shown = not diff and len(got) > 2, diff or f"{len(got)} pages, rows equal the oracle"
+        elif cursor == "csv":
+            ok, shown = lines(got) == total and len(got) > 2, f"{len(got)} pages, {lines(got)} lines"
+        elif cursor == "count":
+            counts = [(p.get("assignments") or [{}])[0].get("Know") for p in got[:2]]
+            ok, shown = counts == [total, None], f"Know on the first two pages: {counts}"
+        else:
+            sizes = [graph_size(p) for p in got]
+            last = (got[-1].get("assignments") or [{}])[0]
+            ok = (sizes == sorted(sizes) and sizes[0] < len(want_rels)
+                  and {(e["eType"], e["id"]) for e in last.get("entities") or []} == want_nodes
+                  and {r["rID"].split(":", 1)[-1] for r in last.get("relationships") or []} == want_rels)
+            shown = f"relationships per page {sizes[:3]}..{sizes[-1:]}, the walks have {len(want_rels)}"
+        check(f"variable length paging, {cursor} cursor, pages of 100", ok, shown)
+        if cursor in ("paths", "forwardPaths", "csv"):
+            status, got = pages(cursor, capped)
+            flags = [(p.get("truncated") or {}).get("budget") for p in got]
+            if cursor == "csv":
+                n, part = lines(got), True
+            else:
+                paged = walks([r for p in got for r in p.get("assignments") or []])
+                n, part = sum(paged.values()), not (paged - deep_paths)  # real walks, none twice
+            # the walks kept depend on the search order, so they are compared with the oracle, not with another call
+            check(f"variable length paging, {cursor} cursor, maxPaths=300 truncate: part of the walks, each page flagged",
+                  status == 201 and part and 0 < n < total and set(flags) == {"maxPaths"},
+                  f"{len(got)} pages, {n} walks (one page: {sum(one.values())}), flags {sorted(set(map(str, flags)))}")
+        status, got = pages(cursor, {"maxPaths": 300})
+        check(f"variable length paging, {cursor} cursor, maxPaths=300 fail: 422 on the first page",
+              status == 422 and len(got) == 1 and "maxPaths=300" in json.dumps(got[-1]), error_of(status, got[-1]) if status != 201 else "HTTP 201")
+
+    # budgets on the deep query: fail refuses (422) naming the budget and the hop, truncate answers part of the
+    # walks and says which budget ran out; the same on every cursor that runs. 50 is below each count the deep query
+    # reaches (nodes read, the hop's frontier over its levels, the walks of its widest level)
+    for budget in ("maxNodes", "maxFrontier", "maxPaths"):
+        for cursor in ("paths", "forwardPaths", "graph", "count", "csv"):
+            status, d = post(deep, cursor, {budget: 50})
+            text = d if isinstance(d, str) else json.dumps(d)
+            check(f"variable length {budget}=50, onBreach fail, {cursor} cursor: 422 naming the budget and the hop",
+                  status == 422 and f"{budget}=50 at hop 'a<-->b'" in text, error_of(status, d) if status != 201 else "HTTP 201")
+            status, d = post(deep, cursor, {budget: 50, "onBreach": "truncate"})
+            pg = page_of(d)
+            flag = pg.get("truncated")
+            rows = pg.get("assignments") or []
+            if cursor in ("paths", "forwardPaths"):
+                got = walks(rows)
+                part = not (got - deep_paths) and 0 < sum(got.values()) < sum(deep_paths.values())
+            elif cursor == "count":
+                n = (rows[0] if rows else {}).get("Know", 0)
+                part = 0 < n < sum(deep_paths.values())
+            elif cursor == "graph":
+                got_rels = {r["rID"].split(":", 1)[-1] for r in (rows[0] if rows else {}).get("relationships") or []}
+                part = got_rels and got_rels < {r for w in deep_paths for r in w[1]}
+            else:
+                part = 0 < len(pg.get("csvLines") or []) < sum(deep_paths.values())
+            check(f"variable length {budget}=50, onBreach truncate, {cursor} cursor: part of the walks, flagged",
+                  status == 201 and (flag or {}).get("budget") == budget and bool(part),
+                  f"HTTP {status} truncated={flag}" if status == 201 else error_of(status, d))
+    # refused: the forms the engine does not run, and the cursors not built on the paths cursor
+    b = next((n for _, n in out.get(source, ())), source)
+    both = where + f"AND b.name = '{persons.get(b, {}).get('name', '')}' "
+    for label, q, cursor, want in [
+        ("* with no upper bound", "MATCH (a:Person)-[:Know*]-(b:Person)" + both + "RETURN *", None,
+         "Variable-length relationships need an upper bound"),
+        ("* over its maximum", "MATCH (a:Person)-[:Know*1..9]-(b:Person)" + both + "RETURN *", None,
+         "is over the engine maximum 5 (query.variableLength.maxHops)"),
+        ("* of length 0", "MATCH (a:Person)-[:Know*0..2]-(b:Person)" + both + "RETURN *", None, "Zero-length relationships"),
+        ("* untyped", "MATCH (a:Person)-[*1..2]-(b:Person)" + both + "RETURN *", None, "need exactly one relationship type"),
+        ("* unanchored", "MATCH (a:Person)-[:Know*1..2]-(b:Person) RETURN *", None,
+         "need a label and a filter on at least one node")] + [
+        (f"{c} cursor", deep, c, f"the {c} cursor is not supported with variable-length relationships")
+            for c in ("projection", "subgraph", "neighbourhood")]:
+        r = run(fuse, q, cursor)
+        msg = r.get("error") or " ".join(r.get("errors") or [])
+        check(f"variable length refused: {label}", want in msg and msg.startswith("HTTP 400"),
+              f"{q}{f' (cursorType={cursor})' if cursor else ''}\n        got: {msg[:200] or 'no error'}")
     return failed
 
 
@@ -2959,6 +3264,7 @@ def main(argv=None):
     failed += cypher_return_page_check(a.fuse)
     failed += pattern_consistency_check(a.fuse, strict=True)
     failed += shortest_path_check(a.fuse, a.opensearch)
+    failed += variable_length_check(a.fuse, a.opensearch)
     failed += profile_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
