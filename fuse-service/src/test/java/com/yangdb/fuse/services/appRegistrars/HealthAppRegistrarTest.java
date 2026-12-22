@@ -21,7 +21,7 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
-import com.yangdb.fuse.services.BuildVersion;
+import com.yangdb.fuse.model.BuildVersion;
 import org.jooby.Jooby;
 import org.junit.AfterClass;
 import org.junit.Assert;
@@ -86,6 +86,15 @@ public class HealthAppRegistrarTest {
         String[] answer = call("/fuse/health");
         Assert.assertEquals("200", answer[0]);
         Assert.assertEquals("Alive And Well...", answer[1]);
+    }
+
+    /** the engine's yangdb-version.properties is filtered with the project version */
+    @Test
+    public void testBuildVersionIsTheFilteredProjectVersion() {
+        String version = BuildVersion.get();
+        Assert.assertFalse(version.contains("${"));
+        Assert.assertNotEquals(BuildVersion.UNKNOWN, version);
+        Assert.assertTrue(version, version.matches("\\d+\\.\\d+\\.\\d+.*"));
     }
 
     @Test

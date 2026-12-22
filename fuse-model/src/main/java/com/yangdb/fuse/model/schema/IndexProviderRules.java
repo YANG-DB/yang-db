@@ -22,8 +22,6 @@ package com.yangdb.fuse.model.schema;
 
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.*;
 
 /**
@@ -77,7 +75,7 @@ public final class IndexProviderRules {
     /**
      * checks the provider against the rules above, and records the engine version it needs
      *
-     * @param engineVersion this engine's version ({@link #engineVersion()}); "unknown" skips the version check
+     * @param engineVersion this engine's version ({@link com.yangdb.fuse.model.BuildVersion#get()}); "unknown" skips the version check
      * @throws FuseError.FuseErrorException a {@link FuseError.Refusal} (400) naming the rule
      */
     public static IndexProvider validate(IndexProvider provider, String engineVersion) {
@@ -101,21 +99,6 @@ public final class IndexProviderRules {
             provider.setAdditionalProperty(MIN_ENGINE_VERSION, needed);
         }
         return provider;
-    }
-
-    /** the version of this engine, from the build ("unknown" in an IDE build) */
-    public static String engineVersion() {
-        try (InputStream in = IndexProviderRules.class.getResourceAsStream("/yangdb-version.properties")) {
-            if (in == null) {
-                return "unknown";
-            }
-            Properties props = new Properties();
-            props.load(in);
-            String version = props.getProperty("version", "").trim();
-            return version.isEmpty() || version.contains("${") ? "unknown" : version;
-        } catch (IOException e) {
-            return "unknown";
-        }
     }
 
     private static String neededVersion(IndexProvider provider) {

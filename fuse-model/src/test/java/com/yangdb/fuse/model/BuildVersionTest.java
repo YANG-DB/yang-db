@@ -1,4 +1,4 @@
-package com.yangdb.fuse.services;
+package com.yangdb.fuse.model;
 
 /*-
  * #%L
@@ -24,14 +24,6 @@ import org.junit.Assert;
 import org.junit.Test;
 
 public class BuildVersionTest {
-    @Test
-    public void testBuildVersionIsTheFilteredProjectVersion() {
-        String version = BuildVersion.get();
-        Assert.assertFalse(version.contains("${"));
-        Assert.assertNotEquals(BuildVersion.UNKNOWN, version);
-        Assert.assertTrue(version, version.matches("\\d+\\.\\d+\\.\\d+.*"));
-    }
-
     @Test
     public void testAFilteredFileGivesItsVersion() {
         Assert.assertEquals("1.2.3", BuildVersion.read("/filtered-version.properties"));

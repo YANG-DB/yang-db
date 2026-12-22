@@ -355,3 +355,55 @@ Current limits (ROADMAP F21):
   `FlightNum`, whatever the document `_id`). A property listed in `fields` is searched in its field and returned under
   its property name (`WHERE f.price > 570` searches `AvgTicketPrice`). Other properties are named like their fields.
 - **Read only.** The loaders don't write to these mappings.
+
+## Filter entities (since 0.19.0)
+
+A `Filter` entity is a named subset of another entity's documents: `CancelledFlight` is the flights whose
+`Cancelled` field is `true`, `BlackDragon` the dragons whose `color` is `BLACK`. It has no index of its own. Every
+search that reads it reads its base's indices and ANDs its query, so `MATCH (f:CancelledFlight)` returns the same
+rows as `MATCH (f:Flight {cancelled: 'true'})`, labelled `CancelledFlight`. Design and risks:
+[F51_1_FILTER_ENTITIES.md](../../revival/F51_1_FILTER_ENTITIES.md).
+
+```json
+{"type": "CancelledFlight", "mapping": "Filter", "of": "Flight", "query": {"term": {"Cancelled": true}}}
+```
+
+| Key | Meaning |
+|---|---|
+| `mapping` | `Filter` |
+| `of` | the base entity. It must have documents: an `Event` entity or a loader-layout entity (`static`, `time`, `unified`), not `Derived`, `nested` or another `Filter` |
+| `query` | an OpenSearch query in **document field names** (`Cancelled`, not the ontology's `cancelled`), as written for the base's indices. For the reshaped `Flights` layout the same filter is `{"term": {"cancelled": "true"}}` |
+
+Rules, checked when the provider is registered (`POST /fuse/catalog/indexProvider`, `POST /fuse/mapping/register`) or
+read at startup; a provider that breaks one is refused with HTTP 400 and the reason, and the registered one stays:
+- **Allowed clauses:** `term`, `terms`, `range`, `exists`, `match`, `match_phrase` and `bool` (`filter`, `must`,
+  `must_not`, `should`, `minimum_should_match`) around them. Anything else is refused, including `script`,
+  `regexp`, `wildcard`, `prefix`, `fuzzy` and `terms` lookups. `match` and `match_phrase` depend on the field's
+  analyzer.
+- **No other keys:** a `Filter` entity has no `props`, `partition`, `idField`, `fields` or `nested`: its base's apply.
+  `of` and `query` are refused on any other kind. An unknown `mapping` kind is refused rather than ignored.
+  `idTemplate` is reserved (query-defined relationships come later) and refused.
+- **Ontology:** the ontology lists the `Filter` entity as an entity type. Its properties must be a subset of the
+  base's, and each relationship pair it is in needs the same pair with the base (`(Person)-[Own]->(BlackDragon)`
+  needs `(Person)-[Own]->(Dragon)`). This is checked when the schema is built, on the first query.
+- **Engine version:** a provider with a `Filter` entity carries `"minEngineVersion": "0.19.0"` (added when missing).
+  An older engine refuses it as an unknown mapping kind; a newer one refuses a provider whose `minEngineVersion` is
+  above its own. **Upgrade every engine node before registering one.**
+
+`POST /fuse/mapping/validate` (the `filters` check) also reports a query field that no index of the base has (an
+error: the entity would be empty) or that some of them lack (a warning).
+
+Behaviour:
+- **Starting at it**, `MATCH (f:CancelledFlight)` searches the base's indices with the query.
+- **Hops out of it** read the relationship documents of its base: they store the base's type
+  (`entityA.type: Dragon`), and a loader never writes a `Filter` entity's type. Loading documents under a `Filter`
+  entity's type is refused: load them as the base.
+- **Hops into it**, `(p:Person)-[:Own]->(d:BlackDragon)`, read the base's pair and check each reached vertex against
+  the query, so the answer is the twin's, `(d:Dragon {color: 'BLACK'})`.
+- **Untyped ends** (`(p:Person)-[:Own]->(n)`) are the base: each dragon comes back once, as a `Dragon`.
+- **Re-registering** the provider with a changed query takes effect on the next query of the node it was registered
+  on. Registration is per node (the providers live in the node's catalog directory): register on every node.
+
+Limits: `Filter` relationships (a relationship type defined by a query) are not supported yet. When a `Filter`
+entity is the target (`eTypeB`) of a `Field` relationship, hops into it work (base pair, then the check), but a hop
+out of it back over that relationship is not supported and returns nothing.

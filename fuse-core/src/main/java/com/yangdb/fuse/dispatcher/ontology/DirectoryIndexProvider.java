@@ -60,7 +60,7 @@ public class DirectoryIndexProvider implements IndexProviderFactory {
                     .map(file -> {
                         try {
                             // F51.1: a mapping this engine doesn't understand is refused, not read as something else
-                            return IndexProviderRules.validate(mapper.readValue(file, IndexProvider.class), IndexProviderRules.engineVersion());
+                            return IndexProviderRules.validate(mapper.readValue(file, IndexProvider.class), com.yangdb.fuse.model.BuildVersion.get());
                         } catch (IOException e) {
                             throw new FuseError.FuseErrorException( "Error reading index provider ",e,new FuseError("Error reading index provider ",file.getName()));
                         }
@@ -83,7 +83,7 @@ public class DirectoryIndexProvider implements IndexProviderFactory {
     /** checked against {@link IndexProviderRules} first: a refused provider leaves the registered one in place */
     @Override
     public IndexProvider add(IndexProvider indexProvider) {
-        IndexProviderRules.validate(indexProvider, IndexProviderRules.engineVersion());
+        IndexProviderRules.validate(indexProvider, com.yangdb.fuse.model.BuildVersion.get());
         synchronized (this.versions) {
             map.put(indexProvider.getOntology(),indexProvider);
             this.versions.merge(indexProvider.getOntology(), 1L, Long::sum);

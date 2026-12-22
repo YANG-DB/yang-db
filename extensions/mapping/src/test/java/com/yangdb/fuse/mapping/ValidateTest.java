@@ -64,7 +64,7 @@ public class ValidateTest {
     public void theHandWrittenOtelMappingPasses() throws Exception {
         ValidationReport r = validate(Samples.otel(), ontology("examples/otel/OtelTraces.json"), provider("examples/otel/OtelTraces-indexProvider.json"));
         Assert.assertTrue(errors(r).toString(), r.ok);
-        Assert.assertEquals(Arrays.asList("counts", "derived", "fields", "indices", "link-coverage", "ontology-match", "unique-ids"), r.checks);
+        Assert.assertEquals(Arrays.asList("counts", "derived", "fields", "filters", "indices", "link-coverage", "ontology-match", "unique-ids"), r.checks);
         CheckResult spans = r.findings.stream().filter(f -> f.check.equals("counts") && f.element.equals("entity:Span")).findFirst().get();
         Assert.assertEquals(2035L, ((Number) spans.facts.get("count")).longValue());
         Assert.assertTrue(has(r, INFO, "link-coverage", "relation:ChildOf"));
@@ -141,6 +141,53 @@ public class ValidateTest {
         p.setEntities(entities);
         ValidationReport r = validate(Samples.otel(), ontology("examples/otel/OtelTraces.json"), p);
         Assert.assertTrue(has(r, ERROR, "ontology-match", "entity:Ghost"));
+    }
+
+    /** ROADMAP F51.1: a Filter entity of Flight whose query is {@code query} */
+    private static ValidationReport flightsWithFilter(Map<String, Object> query) throws Exception {
+        Ontology o = ontology("examples/flights/event/FlightEvents.json");
+        EntityType cancelled = copy(o.getEntityTypes().stream().filter(e -> e.geteType().equals("Flight")).findFirst().get(), EntityType.class);
+        cancelled.seteType("CancelledFlight");
+        cancelled.setName("CancelledFlight");
+        o.getEntityTypes().add(cancelled);
+        IndexProvider p = provider("examples/flights/event/FlightEvents-indexProvider.json");
+        Map<String, Object> filter = new LinkedHashMap<>();   // as registered: through JSON
+        filter.put("type", "CancelledFlight");
+        filter.put("mapping", "Filter");
+        filter.put("of", "Flight");
+        filter.put("query", query);
+        List<Entity> entities = new ArrayList<>(p.getEntities());
+        entities.add(MAPPER.convertValue(filter, Entity.class));
+        p.setEntities(entities);
+        return validate(Samples.flights(), o, p);
+    }
+
+    private static String show(List<CheckResult> findings) {
+        return findings.stream().map(f -> f.severity + " " + f.check + " " + f.element + ": " + f.message).collect(Collectors.joining("\n"));
+    }
+
+    private static Map<String, Object> clause(String name, Object body) {
+        return Collections.singletonMap(name, body);
+    }
+
+    @Test
+    public void testFilterEntityOnAFieldOfItsBasePasses() throws Exception {
+        ValidationReport r = flightsWithFilter(clause("term", clause("Cancelled", true)));
+        Assert.assertTrue(r.checks.contains("filters"));
+        Assert.assertTrue(show(r.findings), r.findings.stream().noneMatch(f -> f.check.equals("filters") && f.severity != INFO));
+    }
+
+    @Test
+    public void testFilterEntityReadingAFieldNoBaseIndexHasIsAnError() throws Exception {
+        ValidationReport r = flightsWithFilter(clause("term", clause("Canceled", true)));
+        Assert.assertTrue(show(r.findings), has(r, ERROR, "filters", "entity:CancelledFlight"));
+        Assert.assertFalse(r.ok);
+    }
+
+    @Test
+    public void testFilterEntityWithAScriptClauseIsAnError() throws Exception {
+        ValidationReport r = flightsWithFilter(clause("script", clause("script", "doc['Cancelled'].value")));
+        Assert.assertTrue(show(r.findings), has(r, ERROR, "filters", "indexProvider"));
     }
 
     @Test
