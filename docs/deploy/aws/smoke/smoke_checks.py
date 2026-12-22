@@ -111,7 +111,7 @@ BULK_LOAD_EMPTY = {"seconds": None, "rows_per_second": None, "requests": None, "
                    "rows_stored": None, "failed_rows": None, "error": None}
 # What the results file must never hold (the unit test scans a fake run for the same patterns)
 RESULTS_FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b", r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"]
-mask_extra = []   # words of this run that failure messages must not carry (set in main: the endpoint, the GitHub run id)
+mask_extra = []   # words of this run that failure messages must not carry (set in main: the endpoint, the GitHub run id, the domain and engine role names)
 forbidden = []   # (call, detail): every 403 seen
 engine_http = load_tutorial.http
 
@@ -211,11 +211,11 @@ def tally_checks():
                          "failure_messages": {r[0]: failure_message(r) for r in rows if r[3] == "FAIL"}}
 
 
-def failure_message(row, limit=300):
+def failure_message(row):
     """What a failed row said, for results.json: both columns, masked as the rows' error texts are (log_tail.masked, with the
-    endpoint and the run id of this run as extra words) and cut at `limit`. The exception class, HTTP status and engine error
+    endpoint and the run id of this run as extra words) and cut at 300 characters. The exception class, HTTP status and engine error
     text are kept: the message is there to tell the error type."""
-    return f"domain={masked(str(row[1]), mask_extra)}; engine={masked(str(row[2]), mask_extra)}"[:limit]
+    return f"domain={masked(str(row[1]), mask_extra)}; engine={masked(str(row[2]), mask_extra)}"[:300]
 
 
 def add(check, domain, engine, ok):
@@ -1877,7 +1877,7 @@ def main(argv=None):
     if bool(tasks) != bool(a.balancer):
         p.error("--tasks and --balancer go together")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
-    mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID")]
+    mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID"), os.environ.get("SMOKE_DOMAIN"), os.environ.get("ENGINE_ROLE_NAME")]
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
     new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, engine_image=a.engine_image, engine_heap=a.engine_heap)
