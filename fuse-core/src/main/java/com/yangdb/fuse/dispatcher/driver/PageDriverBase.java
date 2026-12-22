@@ -74,8 +74,8 @@ public abstract class PageDriverBase implements PageDriver {
     }
 
     @Inject(optional = true)
-    public void setKeptPageBytes(@com.google.inject.name.Named(keptPageBytesName) Long keptPageBytes) {
-        this.keptPageBytes = keptPageBytes == null ? DEFAULT_KEPT_PAGE_BYTES : keptPageBytes;
+    public void setKeptPageBytes(@com.google.inject.name.Named(keptPageBytesName) long keptPageBytes) {
+        this.keptPageBytes = keptPageBytes;
     }
     //endregion
 
@@ -195,8 +195,12 @@ public abstract class PageDriverBase implements PageDriver {
         Optional<PageResource> held = this.resourceStore.getQueryResource(queryId)
                 .flatMap(queryResource -> queryResource.getCursorResource(cursorId))
                 .flatMap(cursorResource -> cursorResource.getPageResource(pageId));
-        if (held.isPresent() && !held.get().isReleased()) {
-            return held;
+        if (held.isPresent()) {
+            //the rows read once: a newer page may release them while this request answers
+            final Object rows = held.get().getData();
+            if (rows != null || !held.get().isReleased()) {
+                return Optional.of(held.get().withResults(rows));
+            }
         }
         //a page whose rows this engine released is served from its saved copy, as another engine task would
         Optional<PageResource> saved = this.resourceStore.getPageResource(queryId, cursorId, pageId)

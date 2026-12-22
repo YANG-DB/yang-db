@@ -153,8 +153,6 @@ public class InMemoryResourceStoreTest {
         factory.addCursorResource("q", cursor("1", true));
         InMemoryResourceStore memory = (InMemoryResourceStore) factory.memoryStore();
         Assert.assertEquals(5_000, memory.ttl(factory.getQueryResource("q").get()));
-        factory.setDoneTtlMillis(null);
-        Assert.assertEquals(InMemoryResourceStore.DEFAULT_DONE_TTL_MILLIS, memory.ttl(factory.getQueryResource("q").get()));
     }
 
     @Test

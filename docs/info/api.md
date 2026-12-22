@@ -126,7 +126,10 @@ A page can be read again by id (`[GET] /fuse/query/{queryId}/cursor/{cursorId}/p
 its query is deleted or expires. Since 0.19 the engine keeps a cursor's newest page and, besides it, at most
 `fuse.cursor.keptPageBytes` of earlier pages' rows (default 16 MiB of JSON): an older page is then read from its saved
 copy (pages up to `fuse.resources.pageMaxBytes`, when `fuse.resources.durable` is on), and a page with no saved copy
-answers 404 with the reason. Read each page when it is returned, or raise the setting (-1 keeps every page).
+answers 404 with the reason. Read each page when it is returned, or raise the setting (-1 keeps every page). A query
+whose cursors were all read to the end (each answered the empty page after its last rows) leaves the engine's memory
+after `fuse.cursor.doneTtlMillis` idle (default 60000) when that is shorter than its `ttl`; a durable engine still
+serves its saved pages after that, as after a restart.
 
 ### Data
 

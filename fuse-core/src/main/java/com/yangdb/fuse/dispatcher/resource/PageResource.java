@@ -119,8 +119,9 @@ public class PageResource<T> {
 
     /** drops the page's rows from memory; see {@link #isReleased()} */
     public void release() {
-        this.data = null;
+        //flagged first: a reader that finds no rows also finds the flag (PageDriverBase.findPage)
         this.released = true;
+        this.data = null;
     }
     //endregion
 

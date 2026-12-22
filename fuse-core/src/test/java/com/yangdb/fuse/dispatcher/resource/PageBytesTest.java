@@ -24,7 +24,6 @@ public class PageBytesTest {
     @Test
     public void testMeasureIsTheUtf8SizeOfTheJson() throws IOException {
         Assert.assertEquals(OptionalLong.of(size()), PageBytes.measure(ROWS, size()));
-        Assert.assertEquals(OptionalLong.of(0), PageBytes.measure(null, 0));
     }
 
     @Test

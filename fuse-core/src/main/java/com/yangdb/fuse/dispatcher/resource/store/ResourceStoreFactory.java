@@ -60,11 +60,9 @@ public class ResourceStoreFactory implements ResourceStore {
 
     /** {@link InMemoryResourceStore#doneTtlMillisName} of the in-memory store */
     @Inject(optional = true)
-    public void setDoneTtlMillis(@Named(InMemoryResourceStore.doneTtlMillisName) Long doneTtlMillis) {
-        final ResourceStore memory = memoryStore();
-        if (memory instanceof InMemoryResourceStore)
-            ((InMemoryResourceStore) memory).setDoneTtlMillis(doneTtlMillis == null ?
-                    InMemoryResourceStore.DEFAULT_DONE_TTL_MILLIS : doneTtlMillis);
+    public void setDoneTtlMillis(@Named(InMemoryResourceStore.doneTtlMillisName) long doneTtlMillis) {
+        //the constructor makes it an InMemoryResourceStore
+        ((InMemoryResourceStore) memoryStore()).setDoneTtlMillis(doneTtlMillis);
     }
 
     @Inject

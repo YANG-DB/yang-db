@@ -41,7 +41,6 @@ public final class PageBytes {
 
     /** the size of {@code data}'s JSON, or empty when it is over {@code limit} bytes or can't be serialized */
     public static OptionalLong measure(Object data, long limit) {
-        if (data == null) return OptionalLong.of(0);
         final Bounded out = new Bounded(limit, null);
         try {
             MAPPER.writeValue(out, data);

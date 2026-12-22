@@ -122,11 +122,14 @@ public class CursorResource implements CursorRuntimeProvision {
         if (held.isEmpty()) return 0;
         //the newest page is not counted and never released
         held.remove(held.size() - 1);
+        long total = heldBytes(held);
         int released = 0;
         for (PageResource page : held) {
-            if (heldBytes(held) <= maxBytes) break;
+            if (total <= maxBytes) break;
             page.release();
             released++;
+            //a page of unknown size was the reason for MAX_VALUE: count what is left
+            total = page.getDataBytes() < 0 ? heldBytes(held) : total - page.getDataBytes();
         }
         return released;
     }
