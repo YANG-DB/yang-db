@@ -48,6 +48,14 @@ public class TraversalBudgetTest {
     }
 
     @Test
+    public void testRequestLowersTheMaxPathsCapNeverRaisesIt() {
+        TraversalBudget caps = new TraversalBudget().withMaxPaths(100L);
+        assertEquals(Long.valueOf(10), TraversalBudget.effective(caps, new TraversalBudget().withMaxPaths(10L)).getMaxPaths());
+        assertEquals(Long.valueOf(100), TraversalBudget.effective(caps, new TraversalBudget().withMaxPaths(500L)).getMaxPaths());
+        assertTrue(TraversalBudget.effective(null, new TraversalBudget().withMaxPaths(1L)).isLimited());
+    }
+
+    @Test
     public void testNoCapsNoRequestIsUnlimitedAndFails() {
         TraversalBudget effective = TraversalBudget.effective(null, null);
         assertFalse(effective.isLimited());
@@ -72,6 +80,13 @@ public class TraversalBudgetTest {
         CreateCursorRequest request = mapper.readValue("{\"cursorType\":\"paths\",\"budget\":{\"maxEdgesPerNode\":2,"
                 + "\"timeoutMs\":500,\"onBreach\":\"truncate\"}}", CreateForwardOnlyPathTraversalCursorRequest.class);
         assertEquals(new TraversalBudget(null, null, 2L, 500L, truncate), request.getBudget());
+    }
+
+    @Test
+    public void testCursorRequestReadsMaxPathsFromJson() throws Exception {
+        CreateCursorRequest request = new ObjectMapper().readValue("{\"cursorType\":\"paths\",\"budget\":{\"maxPaths\":7}}",
+                CreateForwardOnlyPathTraversalCursorRequest.class);
+        assertEquals(new TraversalBudget().withMaxPaths(7L), request.getBudget());
     }
 
     @Test

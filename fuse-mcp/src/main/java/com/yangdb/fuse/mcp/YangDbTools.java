@@ -178,7 +178,7 @@ public class YangDbTools {
     static final String DEFAULT_CURSOR_TYPE = "forwardPaths";
 
     /** the engine's budget limits (F26 {@code TraversalBudget}), each a positive integer */
-    static final List<String> BUDGET_LIMITS = Arrays.asList("maxNodes", "maxFrontier", "maxEdgesPerNode", "timeoutMs");
+    static final List<String> BUDGET_LIMITS = Arrays.asList("maxNodes", "maxFrontier", "maxEdgesPerNode", "maxPaths", "timeoutMs");
     static final List<String> ON_BREACH = Arrays.asList("fail", "truncate");
 
     /**

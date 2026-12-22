@@ -144,15 +144,36 @@ public class StandardPageDriverBudgetTest {
         TraversalBudget caps = TraversalBudgetSettings.fromConfig(ConfigFactory.parseString(
                 "fuse.traversal.budget.maxNodes=1000\nfuse.traversal.budget.maxFrontier=100\n"
                         + "fuse.traversal.budget.maxEdgesPerNode=50\nfuse.traversal.budget.timeoutMs=60000\n"
+                        + "fuse.traversal.budget.maxPaths=500\n"
                         + "fuse.traversal.budget.onBreach=truncate")).getCaps();
-        assertEquals(new TraversalBudget(1000L, 100L, 50L, 60000L, truncate), caps);
+        assertEquals(new TraversalBudget(1000L, 100L, 50L, 60000L, truncate).withMaxPaths(500L), caps);
+    }
+
+    @Test
+    public void testSettingsDefaultMaxPathsIsOneHundredThousand() {
+        assertEquals(new TraversalBudget().withMaxPaths(100_000L),
+                TraversalBudgetSettings.fromConfig(ConfigFactory.empty()).getCaps());
+    }
+
+    @Test
+    public void testRequestBudgetLowersTheMaxPathsCapNeverRaisesIt() {
+        TraversalBudgetSettings defaults = TraversalBudgetSettings.fromConfig(ConfigFactory.empty());
+        StubCursor lowered = new StubCursor(1);
+        new StandardPageDriver(null, null, null, defaults)
+                .nextResults(cursor(lowered, new TraversalBudget().withMaxPaths(2L)), 10);
+        assertEquals(Long.valueOf(2), lowered.seen.get().getBudget().getMaxPaths());
+        StubCursor raised = new StubCursor(1);
+        new StandardPageDriver(null, null, null, defaults)
+                .nextResults(cursor(raised, new TraversalBudget().withMaxPaths(1_000_000L)), 10);
+        assertEquals(Long.valueOf(100_000), raised.seen.get().getBudget().getMaxPaths());
     }
 
     @Test
     public void testSettingsUnsetOrZeroMeanNoCap() {
-        assertFalse(TraversalBudgetSettings.fromConfig(ConfigFactory.empty()).getCaps().isLimited());
         assertFalse(TraversalBudgetSettings.fromConfig(ConfigFactory.parseString(
-                "fuse.traversal.budget.maxNodes=0")).getCaps().isLimited());
+                "fuse.traversal.budget.maxPaths=0")).getCaps().isLimited());
+        assertFalse(TraversalBudgetSettings.fromConfig(ConfigFactory.parseString(
+                "fuse.traversal.budget.maxNodes=0\nfuse.traversal.budget.maxPaths=0")).getCaps().isLimited());
         assertFalse(TraversalBudgetSettings.none().getCaps().isLimited());
     }
 }

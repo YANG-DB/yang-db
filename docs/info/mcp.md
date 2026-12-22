@@ -75,7 +75,7 @@ an LLM; F27) exists in the REST API, but the MCP tools cannot request it yet: th
 
 `run_cypher` takes an optional `budget` object, the cursor's
 [traversal budget](../tutorial/sample/dragons/traversal-budgets.md): `maxNodes`, `maxFrontier`, `maxEdgesPerNode`,
-`timeoutMs` (positive integers) and `onBreach` (`fail` or `truncate`). Without it the call is the same as before and the
+`maxPaths` (partial paths a variable-length relationship holds at one level), `timeoutMs` (positive integers) and `onBreach` (`fail` or `truncate`). Without it the call is the same as before and the
 engine's configured caps apply. A call may ask for a limit higher or lower than another call's, but the engine's caps
 (`fuse.traversal.budget.*`) stay the ceiling: the engine runs with the lower of its cap and the value asked, so a value
 above a cap runs at the cap, without a warning. A zero, negative, fractional or unknown limit is refused before

@@ -15,13 +15,15 @@ class Budget:
     max_nodes: int | None = None
     max_frontier: int | None = None
     max_edges_per_node: int | None = None
+    max_paths: int | None = None  # partial paths a variable-length relationship holds at one level
     timeout_ms: int | None = None
     on_breach: str = "fail"  # "fail" refuses (422 BudgetExceeded); "truncate" returns what was found
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for key, value in (("maxNodes", self.max_nodes), ("maxFrontier", self.max_frontier),
-                           ("maxEdgesPerNode", self.max_edges_per_node), ("timeoutMs", self.timeout_ms)):
+                           ("maxEdgesPerNode", self.max_edges_per_node), ("maxPaths", self.max_paths),
+                           ("timeoutMs", self.timeout_ms)):
             if value is not None:
                 out[key] = value
         out["onBreach"] = self.on_breach

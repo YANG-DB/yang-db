@@ -531,8 +531,9 @@ engine's `application.conf`; a cursor request's `budget` can lower them, never r
 | Key | Engine default | Quickstart config | Recommended on a managed domain |
 |---|---|---|---|
 | `fuse.traversal.budget.maxNodes` | none | 5,000,000 | 1,000,000 on `t3`/`m6g.large`; 5,000,000 on `r6g.xlarge` and larger |
-| `fuse.traversal.budget.maxFrontier` | none | 1,000,000 | 100,000 to 1,000,000, the same ratio |
+| `fuse.traversal.budget.maxFrontier` | none | 1,000,000 | 100,000 to 1,000,000, the same ratio. The levels of a variable-length relationship `[:T*n..m]` are one hop, so their frontiers add up against this cap |
 | `fuse.traversal.budget.maxEdgesPerNode` | none | 100,000 | 10,000 for interactive and agent (MCP, F28) traffic; 100,000 for batch |
+| `fuse.traversal.budget.maxPaths` | 100,000 | 100,000 (the default) | 100,000, not measured: a starting value until a run. The partial paths one variable-length relationship holds at one level (F2.2, 0.19.0), over the cursor; 0 turns it off |
 | `fuse.traversal.budget.timeoutMs` | none | 600,000 | 30,000 for interactive and agent traffic, under the load balancer's idle timeout (60 s by default); longer only for batch tasks |
 | `fuse.traversal.budget.onBreach` | `fail` | `fail` | `fail`; clients that prefer a partial answer ask for `truncate` per request |
 
@@ -543,6 +544,12 @@ answered with HTTP 422 (on the page route and on the routes that fetch a first p
 
 The planner also reads `maxNodes` (F2.2, 0.19.0): it caps its cost estimate of a variable-length relationship
 `[:T*n..m]` at that value. The pattern-estimator configurations use it; the shipped count-based configuration doesn't.
+
+The longest variable-length relationship the engine accepts is a query setting, not a budget:
+`query.variableLength.maxHops` (F2.2, 0.19.0), default 5, allowed 1 to 8; any other value stops the engine at start.
+A pattern with a larger upper bound, or none (`*`, `*n..`), is refused with HTTP 400. Not measured on a
+domain: each level reads its frontier's relationships, so a deep pattern on a dense graph is held back by `maxPaths`,
+`maxFrontier` and `timeoutMs`, not by this setting.
 
 The `neighbourhood` cursor (F29, 0.17.0) adds one more cap: `fuse.neighbourhood.maxIds` (default 10,000, at most
 65,536), the distinct ids it puts in the `ids` filter of its one search. It uses the same `onBreach` and the same 422.

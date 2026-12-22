@@ -64,7 +64,7 @@ The whole answer comes in the first page. Later pages of the cursor are empty.
 ## Bounds
 
 - **Traversal budgets (F26)** apply to the traversal as to any cursor: `maxNodes`, `maxFrontier`,
-  `maxEdgesPerNode`, `timeoutMs`, and `onBreach`.
+  `maxEdgesPerNode`, `maxPaths`, `timeoutMs`, and `onBreach`.
 - **The filter size**: the number of distinct ids put in the filter is capped by `fuse.neighbourhood.maxIds`
   (default **10,000**; the engine accepts at most 65,536, OpenSearch's default limit on the terms of one query). A
   request's `maxIds` lowers it, never raises it. Past the cap, with `onBreach: fail` (the default) the call is refused

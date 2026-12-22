@@ -36,7 +36,8 @@ import static com.yangdb.fuse.model.budget.TraversalBudget.*;
  * find it with {@link #current()} ({@code null} when no budget applies, and then they do nothing more) and count what
  * they read as they read it, on the lazy results: no extra request is made.
  * <p>
- * Node, frontier and per-node counts add up over the cursor's pages; the time limit applies to each page call. When a
+ * Node, frontier, per-node and per-level path counts add up over the cursor's pages (a hop's frontier also adds up
+ * over the levels of a variable-length relationship: they are one hop); the time limit applies to each page call. When a
  * limit is passed the cursor either fails ({@link BudgetExceededException}) or, with {@code onBreach: truncate}, stops:
  * every hop returns nothing more, now and in later pages, and {@link #getBreach()} says which budget ran out.
  */
@@ -57,6 +58,7 @@ public final class BudgetScope {
         this.nanoClock = nanoClock;
         this.frontierByHop = new HashMap<>();
         this.edgesByNode = new HashMap<>();
+        this.pathsByLevel = new HashMap<>();
     }
 
     /** runs one page call under this budget: bound to this thread, its time counted from now */
@@ -98,6 +100,22 @@ public final class BudgetScope {
         Long max = budget.getMaxFrontier();
         if (max != null && frontierByHop.merge(hop, (long) frontier, Long::sum) > max) {
             return breached(MAX_FRONTIER, max, hop);
+        }
+        return true;
+    }
+
+    /**
+     * F2.2: a variable-length relationship's hop holds one more partial path at {@code level} (1 is its first
+     * relationship): true when it may keep it, false when the traversal is stopped ({@code truncate}); throws when
+     * {@code maxPaths} is passed and the cursor fails
+     */
+    public synchronized boolean path(String hop, int level) {
+        if (breach != null || !inTime(hop)) {
+            return false;
+        }
+        Long max = budget.getMaxPaths();
+        if (max != null && pathsByLevel.merge(hop + '\u0000' + level, 1L, Long::sum) > max) {
+            return breached(MAX_PATHS, max, hop);
         }
         return true;
     }
@@ -201,6 +219,7 @@ public final class BudgetScope {
     private final LongSupplier nanoClock;
     private final Map<String, Long> frontierByHop;
     private final Map<String, Long> edgesByNode;
+    private final Map<String, Long> pathsByLevel;
     private long nodes;
     private long deadline = Long.MAX_VALUE;
     private BudgetBreach breach;
