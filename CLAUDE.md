@@ -68,6 +68,30 @@ Keep one model per session, and hand other work to subagents.
   - Tests are JUnit 4 and the methods are named `testSomething` (764 methods; none use `should…`): make the name say
     the behaviour checked. Reuse the module's assertion helpers (`QueryDslAssert` in fuse-dv-unipop,
     `JsonTreeAssert` in fuse-model) instead of adding golden JSON strings.
+- **Architecture and reuse.** Agents finish the task in front of them and lose sight of the whole codebase. These
+  rules keep the codebase in shape:
+  - **Module boundaries:** the layer table in
+    [the module map](docs/tutorial/architecture/modules.md#the-layers-are-a-contract) is the dependency rule. Depend
+    only on lower layers, in poms and in imports. A new edge or a moved module updates that table in the same PR and
+    says why. Instead of an upward edge, move the shared code down. Each module's README states its layer, so keep
+    it right.
+  - **Reuse first:** before adding a class, helper or util, search for one that already does the job (`rg` the
+    module and its lower layers). Extend it rather than writing a near copy, and in the PR, name what you reused.
+  - **Simplify, don't only add:** in a mature codebase a clean change usually also removes or simplifies code. Do
+    that inside the use case you are touching, covered by its tests. Outside it, flag the problem instead (see
+    Breakage). Explain a PR that only adds code.
+  - **No defensive bloat:** no `try/catch` that only logs and goes on, no null checks on values that can't be null,
+    and no wrapper that only forwards calls. Catch where the error can be handled or turned into the API's error
+    answer.
+  - **New public contracts** need a reason in the PR: REST routes, extension SPI, `fuse-model` types, config keys
+    and index or mapping formats. Outside users depend on these.
+- **Self-audit before opening a PR:** run a fresh-context subagent (Sonnet, or Opus for engine changes) on
+  `git diff origin/main...HEAD` and nothing else. It reports four things in the PR description:
+  1. logic the diff duplicates, and where the existing version lives;
+  2. every boundary edge or public contract the diff adds or changes;
+  3. invariants that could break and failure modes the tests don't cover;
+  4. lines that could go (defensive code, wrappers, dead paths).
+  Fix the findings or answer them. Give the subagent the diff, not your conclusions.
 - **Links:** a doc under `docs/` must not link outside `docs/` with a relative path; use a GitHub URL
   (`.github/scripts/doc_links.py`).
 - **Breakage:** flag breakage unrelated to your task instead of fixing it.
