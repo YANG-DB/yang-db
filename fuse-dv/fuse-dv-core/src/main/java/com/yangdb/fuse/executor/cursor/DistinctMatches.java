@@ -114,16 +114,23 @@ public final class DistinctMatches {
         return out;
     }
 
-    /** the match: tag -> kind, type and id of each element, in tag order (independent of the plan's walk order) */
+    /**
+     * the match: tag -> kind, type and id of each element, in tag order (independent of the plan's walk order). A tag
+     * that comes more than once (the levels of a variable-length relationship, F2.2) is numbered by its position, so
+     * two paths over the same relationships in a different order are two matches, as in Cypher.
+     */
     public static String key(Path path) {
         List<Object> objects = path.objects();
         List<Set<String>> labels = path.labels();
         List<String> parts = new ArrayList<>(objects.size());
+        Map<String, Integer> seen = new HashMap<>();
         for (int i = 0; i < objects.size(); i++) {
             if (!(objects.get(i) instanceof Element element) || isPromiseFilter(element)) {
                 continue;
             }
             String tag = labels.get(i).isEmpty() ? "" : labels.get(i).iterator().next();
+            int occurrence = seen.merge(tag, 1, Integer::sum);
+            tag = occurrence == 1 ? tag : tag + "#" + occurrence;
             parts.add(String.join("\u0000", tag, element instanceof Vertex ? "V" : "E", element.label(),
                     String.valueOf(element.id())));
         }

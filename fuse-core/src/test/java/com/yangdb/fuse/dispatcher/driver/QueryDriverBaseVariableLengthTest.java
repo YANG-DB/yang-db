@@ -14,38 +14,51 @@ import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import com.yangdb.fuse.model.query.quant.QuantType;
+import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 import com.yangdb.fuse.model.transport.cursor.CountCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateGraphHierarchyCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import com.yangdb.fuse.model.validation.ValidationResult;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.Optional;
 
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.*;
 import static org.junit.Assert.*;
 
 /**
- * F2.2 PR 2: a query marked with a variable-length relationship is refused by the driver, before it is planned or
- * stored, until the range op runs it (PR 4). It must never run as the one hop it is translated to.
+ * F2.2: a query marked with a variable-length relationship is stored and planned like any other since PR 4 (the range
+ * op runs it); a cursor not built on the paths cursor is refused, before anything is stored (PR 2 refused every marked
+ * query).
  */
 public class QueryDriverBaseVariableLengthTest {
     private InMemoryResourceStore store;
     private QueryDriverBase driver;
     private boolean marked;
     private int rewrites;
+    private CreateCursorRequest cursorCreated;
 
     @Before
     public void setUp() {
         store = new InMemoryResourceStore();
         marked = true;
         rewrites = 0;
-        driver = new QueryDriverBase(null, null, null, type -> query -> query(), asg -> ValidationResult.OK, store,
+        cursorCreated = null;
+        //the cursor driver only records the request it is asked to create
+        CursorDriver cursors = (CursorDriver) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{CursorDriver.class}, (proxy, method, args) -> {
+                    if (!method.getName().equals("create")) throw new UnsupportedOperationException(method.getName());
+                    cursorCreated = (CreateCursorRequest) args[1];
+                    return Optional.of(new CursorResourceInfo());
+                });
+        driver = new QueryDriverBase(cursors, null, null, type -> query -> query(), asg -> ValidationResult.OK, store,
                 new DefaultAppUrlSupplier("/fuse")) {
             @Override
             protected QueryResource createResource(CreateQueryRequest request, Query query, AsgQuery asgQuery, QueryMetadata metadata) {
@@ -81,16 +94,6 @@ public class QueryDriverBaseVariableLengthTest {
         return driver.create(new CreateJsonQueryRequest("vl", "vl", "cypher", "MATCH ...", "Dragons", cursor)).get();
     }
 
-    private void assertRefusedBeforeAnythingRuns(QueryResourceInfo info) {
-        assertNotNull(info.getError());
-        assertTrue("Q39: a refusal is HTTP 400", info.getError() instanceof FuseError.Refusal);
-        assertEquals("Unsupported Cypher pattern", info.getError().getErrorCode());
-        assertTrue(info.getError().getErrorDescription(),
-                info.getError().getErrorDescription().startsWith("Variable-length paths are not supported yet"));
-        assertEquals("refused before the rewrite and the planner", 0, rewrites);
-        assertFalse("nothing is stored", store.getQueryResource("vl").isPresent());
-    }
-
     @Test
     public void testUnmarkedQueryIsStoredAsBefore() {
         marked = false;
@@ -101,20 +104,46 @@ public class QueryDriverBaseVariableLengthTest {
     }
 
     @Test
-    public void testMarkedQueryIsRefusedNotRunAsOneHop() {
-        assertRefusedBeforeAnythingRuns(run(null));
+    public void testMarkedQueryIsStoredAndKeepsItsMark() {
+        QueryResourceInfo info = run(null);
+        assertNull(info.getError());
+        assertEquals(1, rewrites);
+        assertNotNull("the planner reads the mark after the rewrite",
+                store.getQueryResource("vl").get().getAsgQuery().getVariableLength());
     }
 
     @Test
-    public void testMarkedQueryIsRefusedWithEveryCursor() {
-        assertRefusedBeforeAnythingRuns(run(new CountCursorRequest()));
-        assertRefusedBeforeAnythingRuns(run(new ProjectionCursorRequest()));
+    public void testMarkedQueryIsStoredWithTheCountCursor() {
+        assertNull(run(new CountCursorRequest()).getError());
+        assertTrue("the count cursor is created", cursorCreated instanceof CountCursorRequest);
     }
 
     @Test
-    public void testTheRefusalSaysWhatToDoInstead() {
-        String description = run(null).getError().getErrorDescription();
-        assertTrue(description, description.contains("Write the hops out"));
-        assertTrue(description, description.contains("shortestPath()"));
+    public void testProjectionCursorIsRefusedBeforeAnythingIsStored() {
+        QueryResourceInfo info = run(new ProjectionCursorRequest());
+        assertNotNull(info.getError());
+        assertTrue("Q39: a refusal is HTTP 400", info.getError() instanceof FuseError.Refusal);
+        assertEquals("Unsupported Cypher pattern", info.getError().getErrorCode());
+        assertTrue(info.getError().getErrorDescription(),
+                info.getError().getErrorDescription().startsWith("the projection cursor is not supported with variable-length"));
+        assertEquals("refused before the rewrite and the planner", 0, rewrites);
+        assertFalse("nothing is stored", store.getQueryResource("vl").isPresent());
+        assertNull("no cursor is created", cursorCreated);
+    }
+
+    @Test
+    public void testCursorsNotBuiltOnThePathsCursorAreRefused() {
+        QueryResourceInfo info = run(new CreateGraphHierarchyCursorRequest());
+        assertTrue(info.getError() instanceof FuseError.Refusal);
+        assertTrue(info.getError().getErrorDescription(),
+                info.getError().getErrorDescription().startsWith("the graphHierarchy cursor is not supported"));
+        assertNull(cursorCreated);
+    }
+
+    @Test
+    public void testUnmarkedQueryKeepsTheProjectionCursor() {
+        marked = false;
+        assertNull(run(new ProjectionCursorRequest()).getError());
+        assertTrue("the projection cursor is created", cursorCreated instanceof ProjectionCursorRequest);
     }
 }

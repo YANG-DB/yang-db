@@ -204,9 +204,9 @@ rows:
   - id: pat-varlength
     feature: "variable-length path [*m..n]"
     group: pattern
-    status: refused
-    evidence: test:CypherVariableLengthTranslatorTest#testOpenUpperBoundIsRefused
-    note: "F2.2 (in progress): [:T*n..m] with one type, an upper bound m <= query.variableLength.maxHops (default 5) and an anchored node is translated and checked, then refused with 'Variable-length paths are not supported yet' until the engine runs it; open bounds, *0.., untyped or union types and unanchored patterns are refused with their own messages (Q38: never run as one hop)"
+    status: supported
+    evidence: test:VariableLengthTraversalTest
+    note: "F2.2: [:T*n..m] with one type, an upper bound m <= query.variableLength.maxHops (default 5) and a node with a label and a filter runs as a bounded repeat of the one hop: all paths, each relationship used once (nodes may repeat), one row per path; intermediate elements are tagged <relTag>_r<i> / <relTag>_n<i>; count = paths. Open bounds, *0.., untyped or union types, unanchored patterns, RETURN r, path functions and the cursors not built on the paths cursor (projection, graphHierarchy, subgraph, neighbourhood, ...) are refused with their own messages. Docker e2e: one directed case (PR 4), not yet run; the oracle and the other forms come with PR 6"
   - id: pat-shortest
     feature: "shortestPath()"
     group: pattern

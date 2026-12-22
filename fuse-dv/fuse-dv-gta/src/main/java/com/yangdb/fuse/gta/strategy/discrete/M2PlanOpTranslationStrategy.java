@@ -48,6 +48,7 @@ public class M2PlanOpTranslationStrategy extends CompositePlanOpTranslationStrat
                 ),
                 new GoToEntityOpTranslationStrategy(),
                 new RelationOpTranslationStrategy(),
+                new RelationRangeOpTranslationStrategy(this),
                 new CompositePlanOpTranslationStrategy(
                         new RelationFilterOpTranslationStrategy(),
                         new RelationSelectionTranslationStrategy()

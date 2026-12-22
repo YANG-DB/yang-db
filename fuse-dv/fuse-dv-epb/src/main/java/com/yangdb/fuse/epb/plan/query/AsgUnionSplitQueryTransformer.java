@@ -64,6 +64,12 @@ public class AsgUnionSplitQueryTransformer implements QueryTransformer<AsgQuery,
                         .withParams(query.getParameters())
                         .withReturnSpec(query.getReturnSpec())
                         .build())
+                // F2.2: the planner reads the variable-length mark from the query it plans; without it a marked
+                // relationship ran as one hop (the mark names the relationship by eNum, which each split keeps)
+                .map(split -> {
+                    split.setVariableLength(query.getVariableLength());
+                    return split;
+                })
                 .map(q -> queryTransformer.transform(q))
                 .toJavaList();
     }

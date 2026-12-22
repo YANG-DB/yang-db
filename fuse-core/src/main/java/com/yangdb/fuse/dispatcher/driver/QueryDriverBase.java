@@ -494,10 +494,10 @@ public abstract class QueryDriverBase implements QueryDriver {
             QueryInfo<String> queryInfo = new QueryInfo<>(request.getQuery(), request.getName(), request.getType(), request.getOntology())
                     .parameters(request.getParameters());
             AsgQuery asgQuery = transform(queryInfo);
-            if (asgQuery.getVariableLength() != null) {
-                // F2.2: translated and checked, but the planner has no range op yet; never run it as one hop (Q38)
-                throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError.Refusal(
-                        "Unsupported Cypher pattern", VARIABLE_LENGTH_NOT_RUN));
+            Optional<FuseError> variableLength = CursorDriverBase.variableLengthRefusal(asgQuery, request.getCreateCursorRequest());
+            if (variableLength.isPresent()) {
+                // F2.2: refused before anything is stored; only the paths-based cursors read a path's levels
+                throw new FuseError.FuseErrorException("Unsupported Cypher pattern", variableLength.get());
             }
             // F2.1: a shortestPath query runs as its first rung (fixed length k) that returns a row, capped at one row
             final boolean shortestPath = asgQuery.getShortestPath() != null;
@@ -552,11 +552,6 @@ public abstract class QueryDriverBase implements QueryDriver {
                     new FuseError(Query.class.getSimpleName(),err)));
         }
     }
-
-    /** F2.2: a marked query is refused until the range op runs it (docs/revival/F2_2_IMPLEMENTATION_PLAN.md PR 4) */
-    public static final String VARIABLE_LENGTH_NOT_RUN = "Variable-length paths are not supported yet: [:T*n..m] passes "
-            + "the checks but is not run until F2.2 is complete. Write the hops out, one query per length, such as "
-            + "(a)-[:T]->()-[:T]->(b), or use shortestPath() for the shortest path.";
 
     /** F2.1: why the count cursor is refused with shortestPath() in 0.15.0, and what to use instead */
     /** Q53: the error code of a refused traversal budget */

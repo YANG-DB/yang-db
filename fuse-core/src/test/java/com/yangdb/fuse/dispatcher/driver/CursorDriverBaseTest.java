@@ -359,4 +359,22 @@ public class CursorDriverBaseTest {
         query(store, "q");
         failing(store, new FuseError.FuseErrorException("boom", new FuseError("Cursor", "boom"))).create("q", request());
     }
+
+    /** F2.2: a stored query with a variable-length relationship takes the paths-based cursors only */
+    @Test
+    public void testCursorOnAStoredVariableLengthQueryIsRefusedUnlessPathsBased() {
+        com.yangdb.fuse.model.asgQuery.AsgQuery asg = com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.start("vl", "Dragons").build();
+        asg.setVariableLength(new com.yangdb.fuse.model.asgQuery.AsgVariableLength(2, 1, 3));
+        store.addQueryResource(new QueryResource(null, null, asg, new QueryMetadata(
+                CreateQueryRequestMetadata.StorageType._volatile, "vl", "vl", false, System.currentTimeMillis(), 60000), null));
+        CursorResourceInfo refused = driver.create("vl", new com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest()).get();
+        assertTrue(refused.getError() instanceof FuseError.Refusal);
+        assertTrue(refused.getError().getErrorDescription(),
+                refused.getError().getErrorDescription().startsWith("the projection cursor is not supported with variable-length"));
+        assertFalse("nothing is stored", store.getCursorResource("vl", "1").isPresent());
+        assertTrue(driver.create("vl", new com.yangdb.fuse.model.transport.cursor.CreateGraphHierarchyCursorRequest()).get()
+                .getError() instanceof FuseError.Refusal);
+        assertEquals(null, driver.create("vl", request()).get().getError());
+        assertEquals(null, driver.create("vl", new com.yangdb.fuse.model.transport.cursor.CountCursorRequest()).get().getError());
+    }
 }

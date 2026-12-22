@@ -31,6 +31,7 @@ import com.yangdb.fuse.executor.utils.ConversionUtil;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.Rel;
@@ -87,23 +88,11 @@ public class PathsTraversalCursor extends BaseCursor {
         if (this.includeRelationships) {
             this.eRels = Stream.ofAll(flatPlan.getOps())
                     .filter(planOp -> planOp instanceof RelationOp)
-                    .toJavaMap(planOp -> {
-                        RelationOp relationOp = (RelationOp) planOp;
-                        Optional<EntityOp> prevEntityOp =
-                                PlanUtil.prev(flatPlan, planOp, EntityOp.class);
-                        Optional<EntityOp> nextEntityOp =
-                                PlanUtil.next(flatPlan, planOp, EntityOp.class);
-
-                        String relationLabel = prevEntityOp.get().getAsgEbase().geteBase().geteTag() +
-                                ConversionUtil.convertDirectionGraphic(relationOp.getAsgEbase().geteBase().getDir()) +
-                                nextEntityOp.get().getAsgEbase().geteBase().geteTag();
-
-                        return new Tuple2<>(relationLabel,
-                                new Tuple3<>(prevEntityOp.get().getAsgEbase().geteBase(),
-                                        relationOp.getAsgEbase().geteBase(),
-                                        nextEntityOp.get().getAsgEbase().geteBase()));
-                    });
+                    .toJavaMap(planOp -> relationEnds(flatPlan, (RelationOp) planOp));
         }
+        this.ranges = Stream.ofAll(flatPlan.getOps())
+                .filter(planOp -> planOp instanceof RelationRangeOp)
+                .toJavaMap(planOp -> relationEnds(flatPlan, (RelationOp) planOp));
 
         this.typeProperty = this.ont.property$("type");
         this.returnProjection = ReturnProjection.of(context.getQueryResource().getAsgQuery(), this.ont);
@@ -157,31 +146,38 @@ public class PathsTraversalCursor extends BaseCursor {
         Assignment.Builder builder = Assignment.Builder.instance();
 
         List<Object> pathObjects = path.objects();
-        List<Set<String>> pathlabels = path.labels();
+        List<Binding> bindings = bindings(path);
         for (int objectIndex = 0; objectIndex < pathObjects.size(); objectIndex++) {
             Object pathObject = pathObjects.get(objectIndex);
-            String pathLabel = pathlabels.get(objectIndex).iterator().next();
+            Binding binding = bindings.get(objectIndex);
+            if (binding == null) {
+                continue; // the node the last level of a variable-length step reached: the end entity, bound next
+            }
 
             if (Vertex.class.isAssignableFrom(pathObject.getClass()) && this.includeEntities) {
-                if (projection().returned(pathLabel)) {
-                    builder.withEntity(toEntity((Vertex) pathObject, this.eEntityBases.get(pathLabel)));
-                } else if (relationshipEndStubs && endStubTags().contains(pathLabel)) {
-                    builder.withEntity(toEntityStub((Vertex) pathObject, pathLabel));
+                if (projection().returned(binding.tag())) {
+                    builder.withEntity(toEntity((Vertex) pathObject, binding.tag()));
+                } else if (relationshipEndStubs && endStubTags().contains(binding.tag())) {
+                    builder.withEntity(toEntityStub((Vertex) pathObject, binding.tag()));
                 }
             } else if (Edge.class.isAssignableFrom(pathObject.getClass()) && this.includeRelationships) {
-                Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(pathLabel);
+                Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(binding.label());
                 if (!projection().returned(relTuple._2().geteTag())) {
                     continue; // matched, but not part of RETURN
                 }
+                boolean level = binding.level() > 0;
+                String prevTag = level ? binding.fromTag() : relTuple._1().geteTag();
+                String nextTag = level ? binding.toTag() : relTuple._3().geteTag();
                 Relationship relationship = toRelationship(
                         (Edge) pathObject,
-                        relTuple._1(),
+                        prevTag,
                         relTuple._2(),
-                        relTuple._3());
+                        level ? binding.tag() : relTuple._2().geteTag(),
+                        nextTag);
                 if (relTuple._2().getDir() == Rel.Direction.RL && objectIndex > 0 &&
                         pathObjects.get(objectIndex - 1) instanceof Vertex) {
                     setUndirectedEndTags(relationship, (Edge) pathObject, (Vertex) pathObjects.get(objectIndex - 1),
-                            relTuple._1(), relTuple._3());
+                            prevTag, nextTag);
                 }
                 builder.withRelationship(relationship);
             } else {
@@ -192,19 +188,93 @@ public class PathsTraversalCursor extends BaseCursor {
         return builder.build();
     }
 
-    protected com.yangdb.fuse.model.logical.Vertex<Entity> toEntity(Vertex vertex, EEntityBase element) {
+    /**
+     * What one element of a path is bound to: the plan's label of its step ({@code label}: an entity tag, or the
+     * {@code prev<dir>next} label of a relationship) and the tag the row shows. A variable-length relationship (F2.2)
+     * has the same labels at every level, so the level is the position: its i-th relationship is
+     * {@code <relTag>_r<i>} ({@code level} i, from {@code fromTag} to {@code toTag}) and the node between level i and
+     * i + 1 is {@code <relTag>_n<i>}.
+     */
+    protected record Binding(String label, String tag, int level, String fromTag, String toTag) {
+    }
+
+    /**
+     * The binding of each element of {@code path}, in order; {@code null} for the node the last level of a
+     * variable-length relationship reached, which is the end entity (the next element, or the same one when it also
+     * has the entity's label).
+     */
+    protected List<Binding> bindings(Path path) {
+        List<Set<String>> labels = path.labels();
+        Map<String, Integer> levels = new HashMap<>();
+        labels.forEach(set -> set.stream().filter(ranges()::containsKey).forEach(hop -> levels.merge(hop, 1, Integer::sum)));
+
+        Map<String, Integer> relationships = new HashMap<>();
+        Map<String, Integer> nodes = new HashMap<>();
+        List<Binding> bindings = new ArrayList<>(labels.size());
+        for (Set<String> set : labels) {
+            Optional<String> label = set.stream().filter(l -> rangeOfNode(l) == null).findFirst();
+            if (!label.isPresent()) {
+                String hop = rangeOfNode(set.iterator().next());
+                int level = nodes.merge(hop, 1, Integer::sum);
+                bindings.add(level < levels.get(hop)
+                        ? new Binding(hop, RelationRangeOp.nodeTag(ranges().get(hop)._2().geteTag(), level), level, null, null)
+                        : null);
+            } else if (ranges().containsKey(label.get())) {
+                Tuple3<EEntityBase, Rel, EEntityBase> range = ranges().get(label.get());
+                String relTag = range._2().geteTag();
+                int level = relationships.merge(label.get(), 1, Integer::sum);
+                bindings.add(new Binding(label.get(), RelationRangeOp.relationshipTag(relTag, level), level,
+                        level == 1 ? range._1().geteTag() : RelationRangeOp.nodeTag(relTag, level - 1),
+                        level == levels.get(label.get()) ? range._3().geteTag() : RelationRangeOp.nodeTag(relTag, level)));
+            } else {
+                bindings.add(new Binding(label.get(), label.get(), 0, null, null));
+            }
+        }
+        return bindings;
+    }
+
+    /** the hop label of the variable-length relationship whose node label this is, or null */
+    private String rangeOfNode(String label) {
+        if (!label.endsWith(RelationRangeOp.NODE_LABEL_SUFFIX)) {
+            return null;
+        }
+        String hop = label.substring(0, label.length() - RelationRangeOp.NODE_LABEL_SUFFIX.length());
+        return ranges().containsKey(hop) ? hop : null;
+    }
+
+    /** the variable-length relationships of the plan by hop label (none in tests that build cursors without it) */
+    protected Map<String, Tuple3<EEntityBase, Rel, EEntityBase>> ranges() {
+        return ranges == null ? Collections.emptyMap() : ranges;
+    }
+
+    /** a relationship's {@code prev<dir>next} label (the GTA's) and its ends */
+    private static Tuple2<String, Tuple3<EEntityBase, Rel, EEntityBase>> relationEnds(Plan flatPlan, RelationOp relationOp) {
+        Optional<EntityOp> prevEntityOp = PlanUtil.prev(flatPlan, relationOp, EntityOp.class);
+        Optional<EntityOp> nextEntityOp = PlanUtil.next(flatPlan, relationOp, EntityOp.class);
+
+        String relationLabel = prevEntityOp.get().getAsgEbase().geteBase().geteTag() +
+                ConversionUtil.convertDirectionGraphic(relationOp.getAsgEbase().geteBase().getDir()) +
+                nextEntityOp.get().getAsgEbase().geteBase().geteTag();
+
+        return new Tuple2<>(relationLabel,
+                new Tuple3<>(prevEntityOp.get().getAsgEbase().geteBase(),
+                        relationOp.getAsgEbase().geteBase(),
+                        nextEntityOp.get().getAsgEbase().geteBase()));
+    }
+
+    protected com.yangdb.fuse.model.logical.Vertex<Entity> toEntity(Vertex vertex, String tag) {
         String eType = vertex.label();
         List<Property> properties = Stream.ofAll(vertex::properties)
                 .map(this::toProperty)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
-                .filter(p -> projection().keeps(element.geteTag(), p.getpType()))
+                .filter(p -> projection().keeps(tag, p.getpType()))
                 .toJavaList();
 
         Entity.Builder builder = Entity.Builder.instance();
         builder.withEID(vertex.id().toString());
         builder.withEType(eType);
-        builder.withETag(new HashSet<>(Collections.singletonList(element.geteTag())));
+        builder.withETag(new HashSet<>(Collections.singletonList(tag)));
         builder.withProperties(properties);
         return builder.build();
     }
@@ -244,11 +314,11 @@ public class PathsTraversalCursor extends BaseCursor {
         return endStubTags;
     }
 
-    protected Relationship toRelationship(Edge edge, EEntityBase prevEntity, Rel rel, EEntityBase nextEntity) {
+    protected Relationship toRelationship(Edge edge, String prevTag, Rel rel, String relTag, String nextTag) {
         Relationship.Builder builder = Relationship.Builder.instance();
         builder.withRID(edge.id().toString());
         builder.withRType(rel.getrType());
-        builder.withRTag(rel.geteTag());
+        builder.withRTag(relTag);
         builder.withEID1(edge.outVertex().id().toString());
         builder.withEID2(edge.inVertex().id().toString());
         //add properties
@@ -263,13 +333,13 @@ public class PathsTraversalCursor extends BaseCursor {
 
         switch (rel.getDir()) {
             case R:
-                builder.withETag1(prevEntity.geteTag());
-                builder.withETag2(nextEntity.geteTag());
+                builder.withETag1(prevTag);
+                builder.withETag2(nextTag);
                 break;
 
             case L:
-                builder.withETag1(nextEntity.geteTag());
-                builder.withETag2(prevEntity.geteTag());
+                builder.withETag1(nextTag);
+                builder.withETag2(prevTag);
         }
 
         return builder.build();
@@ -281,11 +351,11 @@ public class PathsTraversalCursor extends BaseCursor {
      * is {@code prev}.
      */
     protected static void setUndirectedEndTags(Relationship relationship, Edge edge, Vertex prevVertex,
-                                               EEntityBase prevEntity, EEntityBase nextEntity) {
+                                               String prevTag, String nextTag) {
         Vertex out = edge.outVertex();
         boolean outIsPrev = Objects.equals(out.id(), prevVertex.id()) && Objects.equals(out.label(), prevVertex.label());
-        relationship.seteTag1(outIsPrev ? prevEntity.geteTag() : nextEntity.geteTag());
-        relationship.seteTag2(outIsPrev ? nextEntity.geteTag() : prevEntity.geteTag());
+        relationship.seteTag1(outIsPrev ? prevTag : nextTag);
+        relationship.seteTag2(outIsPrev ? nextTag : prevTag);
     }
 
     protected Optional<Property> toProperty(org.apache.tinkerpop.gremlin.structure.Property vertexProperty) {
@@ -302,6 +372,8 @@ public class PathsTraversalCursor extends BaseCursor {
     protected Ontology.Accessor ont;
     protected Map<String, EEntityBase> eEntityBases;
     protected Map<String, Tuple3<EEntityBase, Rel, EEntityBase>> eRels;
+    /** F2.2: the variable-length relationships by hop label */
+    protected Map<String, Tuple3<EEntityBase, Rel, EEntityBase>> ranges;
 
     protected com.yangdb.fuse.model.ontology.Property typeProperty;
 

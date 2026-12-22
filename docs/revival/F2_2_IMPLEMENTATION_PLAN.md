@@ -188,6 +188,23 @@ sizes are estimates in units (EFFICIENCY.md section 2), with new territory at ab
   later phase, not here: record it in KNOWN_ISSUES if the order is not stable.
 - **Stop point:** if the generated tags break the projection (Q15) of named items, refuse projection beyond `a`,
   `b`, `p` and `*` in the first release, and log it.
+- **Built (2026-12-22):** `RelationRangeOpTranslationStrategy`, registered in both discrete sets (M1 ships with the
+  Dragons assembly, M2): `repeat(<hop> .otherV().as(<hop>_n) .filter(eachRelationshipOnce)).emit(loops>=n).times(m)`,
+  the hop built by the set itself from the one-hop `RelationOp` and its `RelationFilterOp`. b's `EntityOp` labels the
+  repeat's last node (no `otherV()`); its `EntityFilterOp` checks b's type and filter. The promise translators refuse
+  the op. The paths cursors (and the count, csv and graph cursors built on them) number the levels:
+  `<relTag>_r<i>`, `<relTag>_n<i>`; `DistinctMatches.key` numbers a repeated label, so the order of the levels counts.
+  The count cursor counts each pattern variable once per path. The cursor and query drivers refuse every cursor not built on the paths cursor (paths, forwardPaths, graph, csv and count run), also when a cursor is asked for after the query is stored.
+  Found while building it:
+  - **Q63:** the engine's traverser left its path out of `equals`, so TinkerPop merged two partial paths that reach
+    one node at the same level, and the second's rows became copies of the first's. Fixed in `ThinPathTraverser`.
+  - Named-item projection (Q15) works with the generated tags: they are not in the return spec, so `RETURN a, b`
+    drops the levels and `RETURN p` / `RETURN *` keep them. The stop point did not trigger.
+  - The F3 profile shows the range op as one step (the hop's label), with one search per level; a step per level
+    (note section 5) is not built: the controller does not know the level.
+  - The Docker e2e gets one directed case (rows counted on the stored edges); PR 6 adds the path oracle.
+  - That case found Q64: the engine plans through `UnionPlanSearcher`, whose query split dropped the mark, so the
+    range ran as one hop (8 rows for 95 paths). Each split now keeps the mark; checked on a local engine (95 rows).
 
 ### PR 5: `maxPaths` budget (only if Q4 is yes)
 

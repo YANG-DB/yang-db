@@ -37,7 +37,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -97,21 +96,23 @@ public class CountTraversalCursor extends PathsTraversalCursor {
     }
 
     /**
-     * The elements of a path that RETURN lists (7.11b); every element when there is no return spec, as before.
+     * The elements of a path that RETURN lists (7.11b); every element when there is no return spec, as before. A
+     * variable-length relationship (F2.2) counts once per path, as the one variable it is, and the nodes inside it
+     * are not counted: the count is of paths, not of the hops they take.
      */
     protected List<Element> returnedElements(Path path) {
         List<Object> objects = path.objects();
-        if (!projection().isActive()) {
-            return objects.stream().map(e -> (Element) e).collect(Collectors.toList());
-        }
-        List<Set<String>> labels = path.labels();
+        List<Binding> bindings = bindings(path);
         List<Element> returned = new ArrayList<>();
         for (int i = 0; i < objects.size(); i++) {
             Element element = (Element) objects.get(i);
-            String label = labels.get(i).iterator().next();
-            String tag = element instanceof Edge && this.eRels != null && this.eRels.containsKey(label)
-                    ? this.eRels.get(label)._2().geteTag()
-                    : label;
+            Binding binding = bindings.get(i);
+            if (binding == null || binding.level() > 1 || (binding.level() == 1 && element instanceof Vertex)) {
+                continue;
+            }
+            String tag = element instanceof Edge && this.eRels != null && this.eRels.containsKey(binding.label())
+                    ? this.eRels.get(binding.label())._2().geteTag()
+                    : binding.label();
             if (projection().returned(tag)) {
                 returned.add(element);
             }

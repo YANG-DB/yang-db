@@ -33,7 +33,13 @@ import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.transport.cursor.CountCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateCsvCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
 import javaslang.collection.Stream;
 
 import java.util.Collections;
@@ -69,6 +75,11 @@ public abstract class CursorDriverBase implements CursorDriver {
                     new FuseError.Conflict(Query.class.getSimpleName(), "the plan of query " + queryId
                             + " is not available after a restart or on another engine task; post the query again to run it")));
         }
+        Optional<FuseError> variableLength = variableLengthRefusal(queryResource.get().getAsgQuery(), cursorRequest);
+        if (variableLength.isPresent()) {
+            //F2.2: also when the cursor is asked for after the query is stored
+            return Optional.of(new CursorResourceInfo().error(variableLength.get()));
+        }
         //outer query cursor id
         String cursorId = queryResource.get().getNextCursorId();
         //inner cursors for inner queries
@@ -94,6 +105,28 @@ public abstract class CursorDriverBase implements CursorDriver {
                 cursorId,
                 cursorRequest,
                 urlSupplier.pageStoreUrl(queryId, cursorId)));
+    }
+
+    /**
+     * F2.2: the cursors built on the paths cursor, the only one that maps a variable-length relationship's levels to
+     * their {@code <relTag>_r<i>} / {@code <relTag>_n<i>} tags. Exact classes: a subclass is a different cursor.
+     */
+    private static final java.util.Set<Class<?>> VARIABLE_LENGTH_CURSORS = new java.util.HashSet<>(java.util.Arrays.asList(
+            CreatePathsCursorRequest.class, CreateForwardOnlyPathTraversalCursorRequest.class,
+            CreateGraphCursorRequest.class, CreateCsvCursorRequest.class, CountCursorRequest.class));
+
+    /** F2.2: why another cursor is refused with a variable-length relationship */
+    public static final String CURSOR_WITH_VARIABLE_LENGTH = " cursor is not supported with variable-length "
+            + "relationships [:T*n..m]: use the paths, forwardPaths, graph, csv or count cursor.";
+
+    /** F2.2: a refusal (400) when the query has a variable-length relationship and the cursor can't read its levels */
+    public static Optional<FuseError> variableLengthRefusal(AsgQuery query, CreateCursorRequest cursorRequest) {
+        if (query == null || query.getVariableLength() == null || cursorRequest == null
+                || VARIABLE_LENGTH_CURSORS.contains(cursorRequest.getClass())) {
+            return Optional.empty();
+        }
+        return Optional.of(new FuseError.Refusal("Unsupported Cypher pattern",
+                "the " + cursorRequest.getCursorType() + CURSOR_WITH_VARIABLE_LENGTH));
     }
 
     private void createInnerCursor(QueryResource query, CreateCursorRequest cursorRequest) {

@@ -31,6 +31,7 @@ import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.Property;
 import com.yangdb.fuse.model.query.Rel;
@@ -66,7 +67,8 @@ public class RelationFilterOpTranslationStrategy extends PlanOpTranslationStrate
     protected GraphTraversal translateImpl(GraphTraversal traversal, PlanWithCost<Plan, PlanDetailedCost> plan, PlanOp planOp, TranslationContext context) {
         RelationFilterOp relationFilterOp = (RelationFilterOp) planOp;
         Optional<RelationOp> relationOp = PlanUtil.adjacentPrev(plan.getPlan(), relationFilterOp);
-        if (!relationOp.isPresent()) {
+        // F2.2: a variable-length relationship's filter holds on every hop, inside the repeat (RelationRangeOpTranslationStrategy)
+        if (!relationOp.isPresent() || relationOp.get() instanceof RelationRangeOp) {
             return traversal;
         }
 

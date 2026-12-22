@@ -29,6 +29,7 @@ import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.properties.RedundantSelectionRelProp;
 import com.yangdb.fuse.unipop.predicates.SelectP;
 import javaslang.collection.Stream;
@@ -57,7 +58,8 @@ public class RelationSelectionTranslationStrategy extends PlanOpTranslationStrat
         RelationFilterOp relationFilterOp = (RelationFilterOp) planOp;
         Optional<RelationOp> lastRelationOp = PlanUtil.prev(planWithCost.getPlan(), relationFilterOp, RelationOp.class);
 
-        if (!lastRelationOp.isPresent()) {
+        // F2.2: translated inside the repeat of a variable-length relationship (RelationRangeOpTranslationStrategy)
+        if (!lastRelationOp.isPresent() || lastRelationOp.get() instanceof RelationRangeOp) {
             return traversal;
         }
 

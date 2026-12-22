@@ -98,7 +98,7 @@ public class FilterEntityLoaderLayoutTraversalTest {
     }
 
     /** a graph over the discrete controllers on the embedded node */
-    static UniGraph graph(Client client, GraphElementSchemaProvider schemaProvider, StrategyProvider strategies) throws Exception {
+    public static UniGraph graph(Client client, GraphElementSchemaProvider schemaProvider, StrategyProvider strategies) throws Exception {
         OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
         configuration.setClusterName(CLUSTER_NAME);
         configuration.setElasticGraphScrollSize(1000);
@@ -127,7 +127,7 @@ public class FilterEntityLoaderLayoutTraversalTest {
     }
 
     /** a relationship document as the loader writes it (one per direction) */
-    static Map<String, Object> relationship(String type, String direction, String a, String aType, String b, String bType) {
+    public static Map<String, Object> relationship(String type, String direction, String a, String aType, String b, String bType) {
         Map<String, Object> entityA = new HashMap<>();
         entityA.put("id", a);
         entityA.put("type", aType);
@@ -162,7 +162,7 @@ public class FilterEntityLoaderLayoutTraversalTest {
                         relationshipSchema("Own", end("entityA.id", "BlackDragon", "Dragon"), end("entityB.id", "Person", null), Direction.IN, own)));
     }
 
-    static GraphEdgeSchema.End end(String idField, String label, String storedType) {
+    public static GraphEdgeSchema.End end(String idField, String label, String storedType) {
         List<GraphRedundantPropertySchema> redundant = Collections.singletonList(
                 new GraphRedundantPropertySchema.Impl("id", idField, "string"));
         return storedType == null ?
@@ -172,7 +172,7 @@ public class FilterEntityLoaderLayoutTraversalTest {
     }
 
     /** an edge schema as the factory generates it for a loader-layout relationship */
-    static GraphEdgeSchema relationshipSchema(String type, GraphEdgeSchema.End a, GraphEdgeSchema.End b, Direction direction, StaticIndexPartitions index) {
+    public static GraphEdgeSchema relationshipSchema(String type, GraphEdgeSchema.End a, GraphEdgeSchema.End b, Direction direction, StaticIndexPartitions index) {
         return new GraphEdgeSchema.Impl(type, new GraphElementConstraint.Impl(__.has(T.label, type)),
                 Optional.of(a), Optional.of(b), direction,
                 Optional.of(new GraphEdgeSchema.DirectionSchema.Impl("direction", "out", "in")),

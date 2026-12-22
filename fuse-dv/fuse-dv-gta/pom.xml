@@ -58,6 +58,12 @@
             <type>test-jar</type>
             <scope>test</scope>
         </dependency>
+        <!-- F2.2: the embedded node, for VariableLengthTraversalTest -->
+        <dependency>
+            <groupId>com.yangdb</groupId>
+            <artifactId>fuse-test-framework</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.yangdb</groupId>
             <artifactId>fuse-asg</artifactId>
