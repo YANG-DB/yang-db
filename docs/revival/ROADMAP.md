@@ -626,7 +626,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 2026-12-22 #485 the AWS smoke records failure messages (`checks.failure_messages`, UUIDs masked), so a failed check says why in the results file.
 - [x] 2026-12-22 #486 standing-domain spin-up and tear-down workflows (`aws-domain-up`, `aws-domain-down`): an instance-type short list, domains named `yangdb-smoke-` plus a secret suffix.
 - [x] 2026-12-22 #487 run ids and the deployer role name removed from public files.
-- [ ] 2026-12-22 **planner count cap** (in review, #488): planner start counts are exact above 10,000 (the count asks OpenSearch for the exact hit total); tick this when #488 merges.
+- [x] 2026-12-22 #488 **planner count cap**: planner start counts are exact above 10,000 (the count asks OpenSearch for the exact hit total).
 - [ ] **Engine CSV load streaming**: in progress (PR pending).
 - [ ] Planned, not run: **the 3-node 10M-row run** (the spin-up is dispatched and waits for approval).
 - [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
