@@ -2012,10 +2012,27 @@ esac
 
     def test_up_refuses_a_bad_name_or_shape_before_any_aws_call(self):
         for env in ({"SMOKE_EXISTING_DOMAIN": ""}, {"SMOKE_EXISTING_DOMAIN": self.NAME}, {"SMOKE_EXISTING_DOMAIN": "3-9"},
-                    {"SMOKE_ZONE_AWARE": "true", "SMOKE_DATA_NODES": "1"}, {"DOMAIN_INSTANCE_TYPE": "x; rm"}, {"DOMAIN_VOLUME_GB": "0"}):
+                    {"SMOKE_ZONE_AWARE": "true", "SMOKE_DATA_NODES": "1"}, {"DOMAIN_INSTANCE_TYPE": "x; rm"}, {"DOMAIN_INSTANCE_TYPE": "r8g.16xlarge.search"}, {"DOMAIN_INSTANCE_TYPE": "t3.small.search"}, {"DOMAIN_VOLUME_GB": "0"}):
             r = self.run_sh(SMOKE_SH, "domain-up", **dict({"SMOKE_DATA_NODES": "3"}, **env))
             self.assertEqual(2, r.returncode, (env, r.stderr))
             self.assertFalse(os.path.exists(self.log), env)
+
+    def test_up_accepts_each_instance_type_of_the_short_list(self):
+        for itype in ("r8g.medium.search", "r8g.large.search", "r8g.xlarge.search", "r8g.2xlarge.search"):
+            self.domains()
+            if os.path.exists(self.log):
+                os.remove(self.log)
+            r = self.run_sh(SMOKE_SH, "domain-up", SMOKE_DATA_NODES="3", DOMAIN_INSTANCE_TYPE=itype)
+            self.assertEqual(0, r.returncode, (itype, r.stderr))
+            self.assertIn(f"InstanceType={itype},", self.calls())
+
+    def test_the_workflow_choice_is_the_same_list_as_the_script(self):
+        text = open(UP_WORKFLOW).read()
+        block = re.search(r"instance_type:\n(?:        .*\n)*?        options:\n((?:          - .*\n)+)", text).group(1)
+        options = re.findall(r'"(.+?)"', block)
+        script = re.search(r'STANDING_INSTANCE_TYPES="([^"]+)"', open(SMOKE_SH).read()).group(1).split()
+        self.assertEqual(script, options)
+        self.assertRegex(text, r'instance_type:\n(?:        .*\n)*?        type: choice')
 
     def test_the_template_puts_zero_replicas_on_the_engine_and_smoke_indices_as_master_user(self):
         self.domains(self.NAME)

@@ -25,9 +25,14 @@ on:
           - "3"
         default: "3"
       instance_type:
-        description: "Instance type of the data nodes"
+        description: "Instance type of the data nodes (smoke.sh domain-up refuses any other)"
         required: false
-        type: string
+        type: choice
+        options:
+          - "r8g.medium.search"
+          - "r8g.large.search"
+          - "r8g.xlarge.search"
+          - "r8g.2xlarge.search"
         default: "r8g.large.search"
       volume_gb:
         description: "gp3 volume per data node, GiB"

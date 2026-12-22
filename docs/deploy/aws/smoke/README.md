@@ -327,7 +327,7 @@ policy, the wait loop and the masking of `smoke.sh create`).
   nor the endpoint is ever printed or written to the job summary (`::add-mask::` for each, `<redacted>` in the echoed commands); nothing is uploaded as an
   artifact. The job summary has the shape, the duration and the status.
 - **Spin up** ("AWS standing domain: spin up"): refuses, before creating anything, if a domain of that name exists. Inputs and defaults: OpenSearch
-  `3.9`, `data_nodes` 3 of `instance_type` `r8g.large.search`, `volume_gb` 100 (gp3, per node), `dedicated_masters` off (none), `zone_aware` off.
+  `3.9`, `data_nodes` 3 of `instance_type` `r8g.large.search` (a choice: `r8g.medium.search`, `r8g.large.search`, `r8g.xlarge.search`, `r8g.2xlarge.search`; `smoke.sh domain-up` refuses any other), `volume_gb` 100 (gp3, per node), `dedicated_masters` off (none), `zone_aware` off.
   Fixed: public access, HTTPS enforced (TLS 1.2+), node-to-node and at-rest encryption with the AWS-owned key, fine-grained access control with the
   deployer role as IAM master user (no internal user database), an access policy for only the deployer and the engine role. No S3 Tables, no
   Identity Center, no OpenSearch UI. The domain is **tagged `yangdb-standing=true`**. It waits until Active (at most 45 minutes), assumes the

@@ -430,12 +430,18 @@ standing_exists() {
 # One sanitized line for the job summary: shape, durations, status. No identifier.
 summary_line() { [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$*" >> "$GITHUB_STEP_SUMMARY"; }
 
+# The instance types the spin-up accepts (the workflow's choice input is the same list)
+STANDING_INSTANCE_TYPES="r8g.medium.search r8g.large.search r8g.xlarge.search r8g.2xlarge.search"
+
 cmd_domain_up() {
     : "${DEPLOYER_ROLE_ARN:?set DEPLOYER_ROLE_ARN (the role that becomes the master user of the domain)}"
     INSTANCE_TYPE="${DOMAIN_INSTANCE_TYPE:-r8g.large.search}"
     VOLUME_GB="${DOMAIN_VOLUME_GB:-100}"
     redact "$DOMAIN" "$STANDING_SUFFIX" "$DEPLOYER_ROLE_ARN" "$(printf '%s' "$DEPLOYER_ROLE_ARN" | cut -d: -f5)"   # before the first line of output
-    [[ "$INSTANCE_TYPE" =~ ^[a-z0-9]+\.[a-z0-9]+\.search$ ]] || { echo "refused: DOMAIN_INSTANCE_TYPE must look like r8g.large.search" >&2; exit 2; }
+    case " $STANDING_INSTANCE_TYPES " in
+        *" $INSTANCE_TYPE "*) ;;
+        *) echo "refused: DOMAIN_INSTANCE_TYPE must be one of: $STANDING_INSTANCE_TYPES" >&2; exit 2 ;;
+    esac
     [[ "$VOLUME_GB" =~ ^[1-9][0-9]*$ ]] || { echo "refused: DOMAIN_VOLUME_GB must be a number of GiB" >&2; exit 2; }
     preflight || exit 2   # the suffix (set, valid) and the shape, before any AWS call
     if standing_exists; then
