@@ -176,6 +176,12 @@ jobs:
         if: ${{ github.event.inputs.use_existing_domain == 'true' }}
         run: bash docs/deploy/aws/smoke/smoke.sh attach
 
+      # use_existing_domain: before the engine loads anything, delete the stale composable template yangdb-standing-no-replicas if the domain
+      # still has it (it hid the engine's mappings); a 404 is success. Records present_deleted or absent for results.json
+      - name: Remove the stale index template from the standing domain (as master user)
+        if: ${{ github.event.inputs.use_existing_domain == 'true' }}
+        run: bash docs/deploy/aws/smoke/smoke.sh domain-template
+
       - name: Create the FGAC role and map the engine role (as master user)
         run: bash docs/deploy/aws/smoke/smoke.sh fgac
 

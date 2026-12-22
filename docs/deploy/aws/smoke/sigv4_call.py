@@ -8,11 +8,20 @@ Credentials come from the environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
 arguments. Prints the response body to stdout and `HTTP <status>` to stderr; exits 0 for a status below 400, else 1.
 Needs botocore (pip install botocore==1.44.22); imported by smoke_checks.py, which uses call().
 """
-import argparse, json, os, sys, urllib.error, urllib.request
+import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
 
 from botocore.auth import SigV4Auth
 from botocore.awsrequest import AWSRequest
 from botocore.credentials import Credentials
+
+
+def wire_url(url):
+    """The URL with its path percent-encoded the way botocore's SigV4 canonical form encodes it (everything but / and ~; an existing %XX is kept, so it is idempotent). botocore
+    signs the path as the canonical request's URI-encoded wire path; a literal comma (GET /_cat/shards/a,b) or * in the path is then
+    signed as %2C, while a service that canonicalizes the path it received gets a different string and answers 403 "signature we
+    calculated does not match". Sending %2C makes the signed and the sent path the same string."""
+    u = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit(u._replace(path=urllib.parse.quote(u.path, safe="/~%")))
 
 
 def call(method, url, body=None, region=None, service="es", timeout=120):
@@ -24,6 +33,7 @@ def call(method, url, body=None, region=None, service="es", timeout=120):
     if body is not None and not isinstance(body, (bytes, str)):
         body = json.dumps(body)
     data = body.encode() if isinstance(body, str) else body
+    url = wire_url(url)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     creds = Credentials(os.environ["AWS_ACCESS_KEY_ID"], os.environ["AWS_SECRET_ACCESS_KEY"],
                         os.environ.get("AWS_SESSION_TOKEN"))

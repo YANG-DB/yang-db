@@ -277,6 +277,11 @@ What changes in the run:
   `1536m`; empty by default = the image's 1g, because the runner has limited RAM). A bad value stops the run in
   `smoke.sh preflight`, before any AWS call. The value is not a measured optimum, and a heap above what the runner can
   give is your call. `results.json` gets `"engine_heap": "<value>"` (`null` when not set).
+- **The stale template.** After `attach`, before the engine loads anything, the run calls `smoke.sh domain-template` (the same step as the spin-up's):
+  it deletes the composable index template `yangdb-standing-no-replicas` as master user, and a 404 (already absent) is success. A domain built
+  before the fix has the template, and with it the engine's legacy-template mappings are hidden (horse got 5 shards, the engine's reads came back empty).
+  `results.json` records `"standing_template": "present_deleted"` or `"absent"` (`null` on a created domain), no name or endpoint. The checks add a row
+  that the bulk-loaded `horse` index has 1 primary shard, failing at the 5 the hidden template gave.
 - `results.json` gets `"standing_domain": true` (`false` on a created domain) and `bulk_rows`. `instance_type` and `volume_gb` are read from
   the domain itself. A run committed as a benchmark is named `<scale>-standing.json` (the benchmark page labels it "standing domain"; `standing_domain` must be true in it). No name or endpoint is ever written (the writer removes strings that look like one).
 

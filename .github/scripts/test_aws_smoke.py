@@ -860,7 +860,7 @@ class BulkAndMinimalRole(unittest.TestCase):
         sc.probe_service(ProductionChecks.FakeDomain(handler))
         self.assertTrue(any("projection_dragons" in r[0] and "123456 bytes, 900 documents" in str(r[2]) for r in sc.rows))
 
-    def storage_handler(self, stats, settings='{"horse": {"settings": {"index": {"number_of_shards": "5", "number_of_replicas": "1"}}}}'):
+    def storage_handler(self, stats, settings='{"horse": {"settings": {"index": {"number_of_shards": "1", "number_of_replicas": "1"}}}}'):
         def handler(m, p, b):
             if "_stats/store,docs" in p:
                 return stats if isinstance(stats, tuple) else (200, stats)
@@ -875,10 +875,19 @@ class BulkAndMinimalRole(unittest.TestCase):
             '{"_all": {"primaries": {"store": {"size_in_bytes": 1000}, "docs": {"count": 8}}, "total": {"store": {"size_in_bytes": 2000}}}}'))
         sc.measure_storage(d)
         self.assertEqual({"index": "horse", "primary_store_bytes": 1000, "total_store_bytes": 2000, "docs": 8, "bytes_per_row_primary": 125.0,
-                          "replicas": 1, "shards": 5}, sc.results["storage"])
+                          "replicas": 1, "shards": 1}, sc.results["storage"])
         self.assertEqual(("POST", "/horse/_refresh"), d.calls[0])
-        self.assertEqual(["info"], [r[3] for r in sc.rows])
+        self.assertEqual(["info", "pass"], [r[3] for r in sc.rows])
         self.assertIn("125.0 bytes per row", sc.rows[0][2])
+
+    def test_a_horse_index_with_five_shards_fails_a_named_row_because_the_legacy_template_was_hidden(self):
+        sc = self.sc()
+        five = '{"horse": {"settings": {"index": {"number_of_shards": "5", "number_of_replicas": "1"}}}}'
+        sc.measure_storage(ProductionChecks.FakeDomain(self.storage_handler(
+            '{"_all": {"primaries": {"store": {"size_in_bytes": 1000}, "docs": {"count": 8}}, "total": {"store": {"size_in_bytes": 2000}}}}', five)))
+        row = [r for r in sc.rows if "primary shard" in r[0]][0]
+        self.assertEqual("FAIL", row[3])
+        self.assertEqual("5 shards", row[2])
 
     def test_storage_with_no_docs_has_a_null_bytes_per_row(self):
         sc = self.sc()
@@ -886,7 +895,7 @@ class BulkAndMinimalRole(unittest.TestCase):
             '{"_all": {"primaries": {"store": {"size_in_bytes": 208}, "docs": {"count": 0}}, "total": {"store": {"size_in_bytes": 416}}}}')))
         self.assertEqual(0, sc.results["storage"]["docs"])
         self.assertIsNone(sc.results["storage"]["bytes_per_row_primary"])
-        self.assertEqual(["info"], [r[3] for r in sc.rows])
+        self.assertEqual(["info", "pass"], [r[3] for r in sc.rows])
 
     def test_a_failing_storage_read_is_an_info_row_not_measured_and_never_a_fail(self):
         for stats in ((404, "{}"), (200, "not json"), (200, '{"_all": {}}'), (403, "{}")):
@@ -1864,6 +1873,21 @@ esac
         self.assertEqual("--standing-domain", self.run_script(SMOKE_SH, "standing-args").stdout.strip())
         self.assertEqual("", self.run_script(SMOKE_SH, "standing-args", SMOKE_USE_EXISTING_DOMAIN="false").stdout.strip())
 
+    def test_standing_args_carry_what_the_template_step_found(self):
+        for state in ("present_deleted", "absent"):
+            self.assertEqual(f"--standing-domain --standing-template {state}",
+                             self.run_script(SMOKE_SH, "standing-args", SMOKE_STANDING_TEMPLATE=state).stdout.strip())
+        self.assertEqual("", self.run_script(SMOKE_SH, "standing-args", SMOKE_USE_EXISTING_DOMAIN="false", SMOKE_STANDING_TEMPLATE="absent").stdout.strip())
+
+    def test_the_standing_smoke_removes_the_stale_template_after_attach_and_before_the_engine_loads_anything(self):
+        steps = steps_of(workflow_text())
+        names = [next((l for l in st.splitlines() if "name:" in l), "") for st in steps]
+        idx = {k: next(i for i, st in enumerate(steps) if k in st) for k in ("smoke.sh attach", "smoke.sh domain-template", "smoke.sh fgac", "--cleanup-stage start", "smoke.sh engine")}
+        self.assertLess(idx["smoke.sh attach"], idx["smoke.sh domain-template"])
+        for later in ("smoke.sh fgac", "--cleanup-stage start", "smoke.sh engine"):
+            self.assertLess(idx["smoke.sh domain-template"], idx[later], later)
+        self.assertIn("use_existing_domain == 'true'", steps[idx["smoke.sh domain-template"]], names)
+
     # the workflow
     def test_workflow_input_secret_and_step_gates(self):
         text = workflow_text()
@@ -2050,6 +2074,18 @@ esac
         r = self.run_sh(SMOKE_SH, "domain-template", FAKE_SIGV4_RC="1", FAKE_SIGV4_ERR="HTTP 403")
         self.assertEqual(1, r.returncode)
         self.assertIn("could not be removed", r.stderr)
+
+    def test_the_template_step_records_whether_it_deleted_one_for_the_results(self):
+        self.domains(self.NAME)
+        env = os.path.join(self.tmp, "github_env")
+        r = self.run_sh(SMOKE_SH, "domain-template", GITHUB_ENV=env)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("SMOKE_STANDING_TEMPLATE=present_deleted\n", open(env).read())
+        os.remove(env)
+        r = self.run_sh(SMOKE_SH, "domain-template", GITHUB_ENV=env, FAKE_SIGV4_RC="1", FAKE_SIGV4_ERR="HTTP 404")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("SMOKE_STANDING_TEMPLATE=absent\n", open(env).read())
+        self.assert_no_identifier(r)
 
     # ---- tear down ----
     def test_down_refuses_without_the_exact_word_delete_before_any_aws_call(self):
@@ -2342,6 +2378,9 @@ class StandingDomainCleanup(unittest.TestCase):
         sc2 = self.sc()
         sc2.new_results("small", "t3.small.search", 10, None, "2.19", "2026-12-17")
         self.assertIs(False, sc2.results["standing_domain"])
+        self.assertIsNone(sc2.results["standing_template"])
+        sc2.new_results("small", "t3.small.search", 10, None, "2.19", "2026-12-17", standing=True, standing_template="present_deleted")
+        self.assertEqual("present_deleted", sc2.results["standing_template"])
 
     def test_the_cleanup_phase_refuses_to_run_without_standing_domain(self):
         sc = self.sc()
@@ -2602,6 +2641,63 @@ class SignedCall(unittest.TestCase):
         self.assertEqual("tok", seen["headers"]["X-Amz-Security-Token"])
         self.assertEqual(b'{"cluster_permissions": []}', seen["body"])
         self.assertNotIn("secret-example", str(seen["headers"]))
+
+
+    def test_a_comma_in_the_path_is_sent_encoded_and_signed_as_the_service_canonicalizes_the_sent_path(self):
+        """Offline: botocore's canonical URI is the percent-encoding of the WIRE path, so the wire path must already be encoded or the
+        signed string and the sent one differ (the _cat/shards/a,b 403). Whether the service accepts the signature only a real run shows."""
+        seen = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen["path"] = self.path
+                seen["auth"] = self.headers["Authorization"]
+                seen["date"] = self.headers["X-Amz-Date"]
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"[]")
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        sys.path.insert(0, os.path.join(SMOKE))
+        try:
+            import sigv4_call
+            from botocore.auth import SigV4Auth
+            from botocore.awsrequest import AWSRequest
+            from botocore.credentials import Credentials
+            env = {"AWS_ACCESS_KEY_ID": "AKIDEXAMPLE", "AWS_SECRET_ACCESS_KEY": "secret-example"}
+            old = {k: os.environ.get(k) for k in env}
+            os.environ.update(env)
+            try:
+                base = f"http://127.0.0.1:{server.server_port}"
+                status, _ = sigv4_call.call("GET", base + "/_cat/shards/dragon,person,idx_*?format=json&h=index,shard", region="us-east-2")
+            finally:
+                for k, v in old.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+            self.assertEqual(200, status)
+            self.assertEqual("/_cat/shards/dragon%2Cperson%2Cidx_%2A?format=json&h=index,shard", seen["path"])
+            self.assertEqual(base + "/_cat/shards/a%2Cb/_x?q=1,2", sigv4_call.wire_url(base + "/_cat/shards/a,b/_x?q=1,2"))
+            self.assertEqual(base + "/_cat/shards/a%2Cb", sigv4_call.wire_url(base + "/_cat/shards/a%2Cb"), "already encoded: not encoded twice")
+            self.assertEqual(base + "/a%2Fb/%25", sigv4_call.wire_url(base + "/a%2Fb/%25"), "an encoded slash or percent stays as it was")
+            self.assertEqual(base + "/_cluster/health?wait_for_status=green", sigv4_call.wire_url(base + "/_cluster/health?wait_for_status=green"))
+            # the signed canonical URI is the encoding of the sent path (the SigV4 rule for every service but S3)
+            req = AWSRequest(method="GET", url=base + seen["path"], headers={})
+            canonical = SigV4Auth(Credentials("A", "B"), "es", "us-east-2").canonical_request(req).split("\n")[1]
+            self.assertEqual("/_cat/shards/dragon%252Cperson%252Cidx_%252A", canonical)
+            # what botocore signed for the old raw-comma wire path: one encoding, where the sent-path rule above gives two (whether the service
+            # wants one or two for this path is the part only a real run confirms)
+            raw = AWSRequest(method="GET", url=base + "/_cat/shards/dragon,person", headers={})
+            self.assertEqual("/_cat/shards/dragon%2Cperson", SigV4Auth(Credentials("A", "B"), "es", "us-east-2").canonical_request(raw).split("\n")[1])
+        finally:
+            server.shutdown()
+            server.server_close()
+            sys.path.remove(SMOKE)
 
 
 PROM = """# HELP fuse_cursors_open Cursors currently open in the resource store
