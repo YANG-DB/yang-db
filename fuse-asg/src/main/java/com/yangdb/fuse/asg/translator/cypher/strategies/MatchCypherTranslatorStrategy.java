@@ -28,6 +28,7 @@ import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
+import com.yangdb.fuse.model.asgQuery.AsgVariableLength;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.Rel;
 import org.opencypher.v9_0.ast.*;
@@ -59,18 +60,21 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         this.whereClause = whereClause;
         this.returnClause = returnClause;
         this.maxHops = AsgShortestPath.DEFAULT_MAX_HOPS;
+        this.variableLengthMaxHops = AsgVariableLength.DEFAULT_MAX_HOPS;
         this.ontologies = null;
     }
 
     /**
-     * @param maxHops    F2.1: the engine maximum n of {@code shortestPath((a)-[:T*..n]-(b))}
-     * @param ontologies the ontology of a query by name, for the shortestPath type rule
+     * @param maxHops               F2.1: the engine maximum n of {@code shortestPath((a)-[:T*..n]-(b))}
+     * @param variableLengthMaxHops F2.2: the engine maximum m of {@code (a)-[:T*n..m]-(b)}
+     * @param ontologies            the ontology of a query by name, for the shortestPath type rule
      */
     public MatchCypherTranslatorStrategy(Iterable<CypherElementTranslatorStrategy> strategies, WhereClauseNodeCypherTranslator whereClause,
-                                         ReturnClauseNodeCypherTranslator returnClause, int maxHops,
+                                         ReturnClauseNodeCypherTranslator returnClause, int maxHops, int variableLengthMaxHops,
                                          Function<String, Optional<Ontology.Accessor>> ontologies) {
         this(strategies, whereClause, returnClause);
         this.maxHops = maxHops;
+        this.variableLengthMaxHops = variableLengthMaxHops;
         this.ontologies = ontologies;
     }
 
@@ -213,6 +217,12 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         return names;
     }
 
+    private static int patternParts(SingleQuery part) {
+        return asJavaCollectionConverter(part.clauses()).asJavaCollection().stream()
+                .filter(c -> c instanceof Match && !((Match) c).optional()).findFirst()
+                .map(m -> ((Match) m).pattern().patternParts().size()).orElse(0);
+    }
+
     private void manageReturnStatement(AsgQuery query, CypherStrategyContext context, SingleQuery part) {
         final Seq<Clause> clauses = part.clauses();
         final Optional<Clause> clause = asJavaCollectionConverter(clauses).asJavaCollection()
@@ -221,7 +231,10 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         if (!clause.isPresent()) return;
 
         Return aReturn = (Return) clause.get();
-        if (query.getShortestPath() != null && shortestPathReturn(aReturn, pathVariables(part))) return;
+        if (query.getShortestPath() != null && pathReturn(aReturn, pathVariables(part), ShortestPathCypherRules::notSupported)) return;
+        // F2.2: with one pattern part, p is the whole result; beside other parts, ReturnClause refuses p as before
+        if (query.getVariableLength() != null && patternParts(part) == 1
+                && pathReturn(aReturn, pathVariables(part), VariableLengthCypherRules::notSupported)) return;
         // handle return aliases and functions (distinct / groupBy )
         returnClause.apply(aReturn, query, context, pathVariables(part));
     }
@@ -246,6 +259,12 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         if (!shortestPaths.isEmpty()) {
             applyShortestPath(shortestPaths, patternParts.size(), match, context, query);
         } else {
+            // F2.2: the variable-length relationship, if any, is checked before anything is translated
+            context.variableLength(VariableLengthCypherRules.check(patternParts,
+                    match.where().isEmpty() ? Optional.empty() : Optional.of(match.where().get().expression()),
+                    asJavaCollectionConverter(part.clauses()).asJavaCollection().stream()
+                            .filter(c -> c instanceof Return).map(c -> (Return) c).findFirst(),
+                    variableLengthMaxHops).orElse(null));
             //for multi patterns match clause
             patternParts.forEach(p -> applyPattern(p.element(), context, query));
         }
@@ -290,12 +309,14 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
     }
 
     /**
-     * F2.1: {@code RETURN p}, p bound to the shortestPath, means the whole path, like {@code RETURN *}. Any other use
-     * of p ({@code length(p)}, {@code nodes(p)}, p beside other items) is refused.
+     * F2.1, F2.2: {@code RETURN p}, p bound to the shortestPath or to a pattern with a variable-length relationship,
+     * means the whole path, like {@code RETURN *}. Any other use of p ({@code length(p)}, {@code nodes(p)}, p beside
+     * other items) is refused with {@code notSupported}.
      *
      * @return true when the RETURN is {@code RETURN p} and needs no further translation
      */
-    private static boolean shortestPathReturn(Return aReturn, Set<String> pathVariables) {
+    private static boolean pathReturn(Return aReturn, Set<String> pathVariables,
+                                      Function<String, FuseError.FuseErrorException> notSupported) {
         final List<ReturnItem> items = new java.util.ArrayList<>(asJavaCollectionConverter(aReturn.returnItems().items()).asJavaCollection());
         if (items.size() == 1 && items.get(0).expression() instanceof Variable
                 && pathVariables.contains(((Variable) items.get(0).expression()).name())
@@ -305,7 +326,7 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
         for (ReturnItem item : items) {
             for (LogicalVariable v : asJavaCollectionConverter(item.expression().dependencies()).asJavaCollection()) {
                 if (pathVariables.contains(v.name())) {
-                    throw ShortestPathCypherRules.notSupported("the path variable '" + v.name() + "' in '" + item.name()
+                    throw notSupported.apply("the path variable '" + v.name() + "' in '" + item.name()
                             + "' (only RETURN " + v.name() + " is)");
                 }
             }
@@ -321,5 +342,6 @@ public class MatchCypherTranslatorStrategy implements CypherTranslatorStrategy {
     private WhereClauseNodeCypherTranslator whereClause;
     private ReturnClauseNodeCypherTranslator returnClause;
     private int maxHops;
+    private int variableLengthMaxHops;
     private Function<String, Optional<Ontology.Accessor>> ontologies;
 }

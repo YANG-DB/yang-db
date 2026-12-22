@@ -680,6 +680,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `shortestPath((a)-[:T*..n]-(b))`, runs a ladder of fixed-length queries (default 4 hops, `query.shortestPath.maxHops`
   up to 6). A count cursor with `shortestPath` is refused with the reason. e2e `shortest_path_check` covers it.
   Design: [F2_PATHS.md](F2_PATHS.md).
+- **F2.2 (in progress, 0.19.0):** the translator now accepts `[:T*n..m]` (one type, `m` up to
+  `query.variableLength.maxHops`, default 5, and a node with a label and a filter) and marks the one hop; the query
+  driver refuses a marked query ("Variable-length paths are not supported yet") until the planner runs it. Open bounds,
+  `*0..`, untyped or union types and unanchored patterns get their own refusals. The F2.1 message above is gone.
+  Plan: [F2_2_IMPLEMENTATION_PLAN.md](F2_2_IMPLEMENTATION_PLAN.md).
 
 ### Q37 — An undirected relationship between two nodes of one type could bind both ends to the same node · **fixed** (for 0.14.0)
 Found by 7.13 (2026-12-04, CI diagnostics) on QG, `match (p1:Person)-[own1:Own]-(d1:Dragon),

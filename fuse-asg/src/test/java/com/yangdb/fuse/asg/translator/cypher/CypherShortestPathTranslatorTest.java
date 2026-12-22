@@ -180,15 +180,6 @@ public class CypherShortestPathTranslatorTest {
     //region refusals (F2_PATHS.md section 6)
 
     @Test
-    public void testVariableLengthOutsideShortestPathIsRefused() {
-        String q38 = "Variable-length relationships are supported only inside shortestPath() (F2.1)";
-        assertRefused("MATCH (a:Person)-[:knows*1..3]->(b:Person) RETURN *", q38);
-        assertRefused("MATCH (a:Person)-[k:knows*]->(b:Person) RETURN *", q38);
-        assertRefused("MATCH (a:Person)-[:knows*2]->(b:Person) RETURN *", q38);
-        assertRefused("MATCH (a:Person)-[:knows]->(c:Person)-[:knows*..2]->(b:Person) RETURN *", q38);
-    }
-
-    @Test
     public void testAllShortestPathsIsRefused() {
         assertRefused("MATCH allShortestPaths((a:Person)-[:knows*..3]-(b:Person))" + WHERE + "RETURN *",
                 "allShortestPaths() is not supported; use shortestPath()");

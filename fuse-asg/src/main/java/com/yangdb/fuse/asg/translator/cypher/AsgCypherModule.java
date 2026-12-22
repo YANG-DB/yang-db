@@ -30,6 +30,7 @@ import com.yangdb.fuse.dispatcher.modules.ModuleBase;
 import com.yangdb.fuse.dispatcher.query.QueryTransformer;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
+import com.yangdb.fuse.model.asgQuery.AsgVariableLength;
 import com.yangdb.fuse.model.query.QueryInfo;
 import org.jooby.Env;
 
@@ -55,6 +56,7 @@ public class AsgCypherModule extends ModuleBase {
         QueryLanguages.register(binder, CreateQueryRequestMetadata.TYPE_CYPHERQL).to(AsgCypherTransformer.class);
 
         binder.bindConstant().annotatedWith(named(AsgShortestPath.MAX_HOPS_KEY)).to(shortestPathMaxHops(conf));
+        binder.bindConstant().annotatedWith(named(AsgVariableLength.MAX_HOPS_KEY)).to(variableLengthMaxHops(conf));
     }
 
     /**
@@ -62,11 +64,22 @@ public class AsgCypherModule extends ModuleBase {
      * 1..{@value AsgShortestPath#MAX_HOPS_LIMIT} stops the engine from starting.
      */
     static int shortestPathMaxHops(Config conf) {
-        if (conf == null || !conf.hasPath(AsgShortestPath.MAX_HOPS_KEY)) return AsgShortestPath.DEFAULT_MAX_HOPS;
-        final int maxHops = conf.getInt(AsgShortestPath.MAX_HOPS_KEY);
-        if (maxHops < 1 || maxHops > AsgShortestPath.MAX_HOPS_LIMIT) {
-            throw new IllegalArgumentException(AsgShortestPath.MAX_HOPS_KEY + " = " + maxHops + " is outside 1.."
-                    + AsgShortestPath.MAX_HOPS_LIMIT);
+        return maxHops(conf, AsgShortestPath.MAX_HOPS_KEY, AsgShortestPath.DEFAULT_MAX_HOPS, AsgShortestPath.MAX_HOPS_LIMIT);
+    }
+
+    /**
+     * F2.2: {@value AsgVariableLength#MAX_HOPS_KEY}, default {@value AsgVariableLength#DEFAULT_MAX_HOPS}. A value
+     * outside 1..{@value AsgVariableLength#MAX_HOPS_LIMIT} stops the engine from starting.
+     */
+    static int variableLengthMaxHops(Config conf) {
+        return maxHops(conf, AsgVariableLength.MAX_HOPS_KEY, AsgVariableLength.DEFAULT_MAX_HOPS, AsgVariableLength.MAX_HOPS_LIMIT);
+    }
+
+    private static int maxHops(Config conf, String key, int defaultValue, int limit) {
+        if (conf == null || !conf.hasPath(key)) return defaultValue;
+        final int maxHops = conf.getInt(key);
+        if (maxHops < 1 || maxHops > limit) {
+            throw new IllegalArgumentException(key + " = " + maxHops + " is outside 1.." + limit);
         }
         return maxHops;
     }
