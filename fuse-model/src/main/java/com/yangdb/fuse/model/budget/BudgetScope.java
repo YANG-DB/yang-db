@@ -98,7 +98,7 @@ public final class BudgetScope {
             return false;
         }
         Long max = budget.getMaxFrontier();
-        if (max != null && frontierByHop.merge(hop, (long) frontier, Long::sum) > max) {
+        if (passes(frontierByHop, hop, frontier, max)) {
             return breached(MAX_FRONTIER, max, hop);
         }
         return true;
@@ -114,7 +114,7 @@ public final class BudgetScope {
             return false;
         }
         Long max = budget.getMaxPaths();
-        if (max != null && pathsByLevel.merge(hop + '\u0000' + level, 1L, Long::sum) > max) {
+        if (passes(pathsByLevel, hop + '\u0000' + level, 1, max)) {
             return breached(MAX_PATHS, max, hop);
         }
         return true;
@@ -143,10 +143,15 @@ public final class BudgetScope {
 
     private synchronized boolean admitEdge(String hop, Object from) {
         Long max = budget.getMaxEdgesPerNode();
-        if (max != null && edgesByNode.merge(hop + '\u0000' + from, 1L, Long::sum) > max) {
+        if (passes(edgesByNode, hop + '\u0000' + from, 1, max)) {
             return breached(MAX_EDGES_PER_NODE, max, hop);
         }
         return admitNode(hop);
+    }
+
+    /** adds {@code count} to the key's count: whether it now passes {@code max} (never, without a max) */
+    private static boolean passes(Map<String, Long> counts, String key, long count, Long max) {
+        return max != null && counts.merge(key, count, Long::sum) > max;
     }
 
     private synchronized boolean inTime(String hop) {
