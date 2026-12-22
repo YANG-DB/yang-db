@@ -406,12 +406,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q59 — Under a burst of concurrent new connections, one is sometimes closed with no answer · **open** (cause not found)
 - **Found by** the CI two-engine smoke rehearsal (2026-12-17), which failed on several PRs with "99 of 100 right"
-  (runs 50151722241 attempt 1, 50158248464, 50158334074, 50158345708). Once the row said what the wrong answer was
-  (PR `fix/smoke-rehearsal-99-of-100`), run 50164137254 attempt 2 showed it: `RemoteDisconnected: Remote end closed
+  (runs [run id removed] attempt 1, [run id removed], [run id removed], [run id removed]). Once the row said what the wrong answer was
+  (PR `fix/smoke-rehearsal-99-of-100`), run [run id removed] attempt 2 showed it: `RemoteDisconnected: Remote end closed
   connection without response`, on one of 10 concurrent `POST /fuse/query`.
-- **Evidence:** the request never reached the engine. In run 50158248464 the engine log (synchronous logback, no async
+- **Evidence:** the request never reached the engine. In run [run id removed] the engine log (synchronous logback, no async
   appender) has 99 `success run` lines for the 100 direct one-hop queries, and nothing at WARN or ERROR; in run
-  50164137254 it has 9 `createAndFetch` lines for the 10 concurrent creates. No answer was ever wrong rows: every
+  [run id removed] it has 9 `createAndFetch` lines for the 10 concurrent creates. No answer was ever wrong rows: every
   engine-handled request answered right. Not seen in the one-engine rehearsal step, only in the two-engine step (two
   engines, nginx and three published ports on one runner); about one run in three.
 - **Cause not found.** The connection is closed either by Docker's loopback port proxy (`localhost:8888` goes
