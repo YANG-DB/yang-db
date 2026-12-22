@@ -14,8 +14,9 @@ test it.
 flowchart TB
     subgraph run["Runtime: what the server runs"]
         service["fuse-service<br/>REST server, controllers"]
-        ext["extensions/graphql<br/>examples/dragons/ext<br/>(plugins)"]
+        ext["extensions/graphql<br/>extensions/mapping<br/>examples/dragons/ext<br/>(plugins)"]
     end
+    mcp["fuse-mcp<br/>MCP server for agents<br/>(REST client, own process)"]
     subgraph front["Query front end"]
         asg["fuse-asg<br/>Cypher/SPARQL → ASG,<br/>rewrite + validation"]
         dvasg["fuse-dv-asg<br/>schema-aware ASG rewrites"]
@@ -46,6 +47,7 @@ flowchart TB
     dvunipop --> core
     core --> api --> model
     core --> client
+    mcp -. HTTP .-> service
 ```
 
 Arrows point from a module to what it depends on (compile scope, simplified). The layering, bottom to top:
@@ -60,8 +62,26 @@ Arrows point from a module to what it depends on (compile scope, simplified). Th
 | L5 | [`fuse-dv-asg`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-asg/README.md) → …, dv-core, asg · [`fuse-dv-gta`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-gta/README.md) → …, dv-core |
 | L6 | [`fuse-dv-epb`](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-epb/README.md) → …, dv-asg, dv-core, dv-stat |
 | L7 | [`fuse-service`](https://github.com/YANG-DB/yang-db/blob/main/fuse-service/README.md) → asg, dv-asg, core, extension-api, dv-epb, dv-core, dv-gta |
-| L8 | [`extensions/graphql`](https://github.com/YANG-DB/yang-db/blob/main/extensions/graphql/README.md), `examples/dragons/ext` → service and below |
+| L8 | [`extensions/graphql`](https://github.com/YANG-DB/yang-db/blob/main/extensions/graphql/README.md), [`extensions/mapping`](https://github.com/YANG-DB/yang-db/blob/main/extensions/mapping/README.md), `examples/dragons/ext` → service and below |
 | L9 | [`distribution`](https://github.com/YANG-DB/yang-db/blob/main/distribution/README.md) → everything (packaging only) |
+| Outside the layers | [`fuse-mcp`](https://github.com/YANG-DB/yang-db/blob/main/fuse-mcp/README.md) → no in-repo module; it calls `fuse-service` over HTTP |
+
+### The layers are a contract
+
+This table is the project's dependency rule, and reviews check changes against it:
+
+- A module depends only on modules in lower layers, in its `pom.xml` and in its imports. Within a layer, modules
+  don't depend on each other.
+- A change that adds a dependency edge, or moves a module to another layer, updates this table and the diagram in the
+  same PR and says why in the PR description. If the edge goes upward, move the shared code down instead (usually
+  into `fuse-model` or `fuse-core`).
+- Plugins (L8) build on `fuse-extension-api` and the service's extension points. New plugin code prefers those to
+  `fuse-dv-*` internals, so the engine can change without breaking plugins.
+- `fuse-mcp` stays a REST client: whatever an agent needs goes into the REST API first.
+- Test infrastructure (`fuse-test-framework`) belongs in `test` scope only. Known exception, flagged and not yet
+  fixed: `examples/dragons/ext` declares it at compile scope.
+
+Nothing checks this mechanically yet (the ROADMAP lists the gate); until it does, the reviewer checks it by eye.
 
 ## Build profiles
 
@@ -303,6 +323,19 @@ The first real plugin. `GraphQLExtension` (registered in `META-INF/services`) co
   which imports a GraphQL SDL schema as an ontology
 
 It uses graphql-java 24.
+
+### extensions/mapping
+Module README: [extensions/mapping/README.md](https://github.com/YANG-DB/yang-db/blob/main/extensions/mapping/README.md)
+
+The mapping assistant (ROADMAP F32): reads existing indices and suggests an ontology and index provider for them
+(`/fuse/mapping`). It has a plugin interface of its own for other suggestion sources.
+
+### fuse-mcp
+Module README: [fuse-mcp/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-mcp/README.md)
+
+The MCP server for agents, run as its own process next to the agent. It depends on no engine module: every tool is
+a call to the REST API through `YangDbApi`. `CypherGuard` keeps it read-only. User guide:
+[docs/info/mcp.md](../../info/mcp.md).
 
 ### examples/dragons
 Module README: [examples/dragons/README.md](https://github.com/YANG-DB/yang-db/blob/main/examples/dragons/README.md)

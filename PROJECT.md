@@ -127,6 +127,8 @@ latest CI run on `main` that passed: the site's deployment publishes it (`docs/c
 | [`fuse-geojson`](fuse-geojson/README.md) | GeoJSON support |
 | [`fuse-test`](fuse-test/README.md) | Test framework with an embedded OpenSearch node |
 | [`extensions/graphql`](extensions/graphql/README.md) | The GraphQL language, as a plugin |
+| [`extensions/mapping`](extensions/mapping/README.md) | The mapping assistant: suggests an ontology and index provider for existing indices, as a plugin |
+| [`fuse-mcp`](fuse-mcp/README.md) | The MCP server for AI agents: a read-only client of the REST API, run next to the agent |
 | [`distribution`](distribution/README.md) | Assembles the runnable engine (with the Dragons sample configuration) into `distrib/dragon`; the Docker image is built from it. Built with `-P dragons-assembly` |
 | [`examples/dragons`](examples/dragons/README.md) | The Dragons sample domain: the `DragonsModule` service extension (`ext`) and the tutorial data generator (`datagen`). Not part of the default build |
 

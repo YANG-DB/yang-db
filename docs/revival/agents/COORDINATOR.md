@@ -131,6 +131,16 @@ The coordinator's full build uses the defaults (9200/9300) **with Docker stopped
   `docs/deploy/aws.md` and `docs/deploy/aws/`.
 - **Trust but verify:** read each diff before merging. Agents' green module tests have repeatedly *not* meant the
   service works, because the service runs a different path (§8). Only the e2e suite settles a fix.
+- **Structural review (about 15 minutes; CI already checks syntax and style).** Start from the PR's self-audit (see
+  CLAUDE.md, "Self-audit before opening a PR"), then check these:
+  - *New files and classes:* does each duplicate or split something that exists? `rg` for the concept, not the name.
+  - *Boundaries:* any new pom dependency or cross-module import must match
+    [the layer table](../../tutorial/architecture/modules.md#the-layers-are-a-contract). If an edge changed, the table changed with it.
+  - *Data flow at the edges:* REST routes, OpenSearch calls, saved results and the extension SPI. Engine types
+    (plans, cursors, client objects) must not leak into REST answers or plugin APIs.
+  - *Bloat:* `try/catch` that only logs, null checks on values that can't be null, wrappers that only forward.
+  - *Added against deleted:* `git diff --shortstat origin/main...HEAD`. A change to existing code that only adds
+    lines needs a reason; new features and tests are expected to add.
 
 ## 6. Merge procedure (external drive quirks)
 **Merge policy (owner, 2026-12-17):** merge small/minor PRs (docs-only, tests-only, CI/script fixes, small bug fixes,
