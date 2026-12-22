@@ -22,6 +22,7 @@ package com.yangdb.fuse.services.controllers;
 
 import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.driver.PageDriver;
+import com.yangdb.fuse.dispatcher.resource.PageReleasedException;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
@@ -127,22 +128,42 @@ public class StandardPageController implements PageController<PageController,Pag
 
     @Override
     public ContentResponse<PageResourceInfo> getInfo(String queryId, String cursorId, String pageId) {
-        return Builder.<PageResourceInfo>builder(OK, NOT_FOUND)
-                .data(driver().getInfo(queryId, cursorId, pageId))
-                .compose();
+        try {
+            return Builder.<PageResourceInfo>builder(OK, NOT_FOUND)
+                    .data(driver().getInfo(queryId, cursorId, pageId))
+                    .compose();
+        } catch (PageReleasedException e) {
+            return released(e);
+        }
     }
 
     @Override
     public ContentResponse<Object> getData(String queryId, String cursorId, String pageId) {
-        return builder(OK, NOT_FOUND)
-                .data(driver().getData(queryId, cursorId, pageId))
-                .compose();
+        try {
+            return builder(OK, NOT_FOUND)
+                    .data(driver().getData(queryId, cursorId, pageId))
+                    .compose();
+        } catch (PageReleasedException e) {
+            return released(e);
+        }
     }
 
     @Override
     public ContentResponse<Object> format(String queryId, String cursorId, String pageId, LogicalGraphCursorRequest.GraphFormat format) {
-        return builder(OK, NOT_FOUND)
-                .data(driver().format(queryId, cursorId, pageId,format))
+        try {
+            return builder(OK, NOT_FOUND)
+                    .data(driver().format(queryId, cursorId, pageId,format))
+                    .compose();
+        } catch (PageReleasedException e) {
+            return released(e);
+        }
+    }
+
+    /** a page whose rows the engine no longer holds and that was not saved: 404, saying why and what to change */
+    static <T> ContentResponse<T> released(PageReleasedException e) {
+        return Builder.<T>builder(NOT_FOUND, NOT_FOUND)
+                .data(Optional.empty())
+                .error(new FuseError.FuseErrorException(new FuseError.NotFound(Query.class.getSimpleName(), e.getMessage())))
                 .compose();
     }
 

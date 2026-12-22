@@ -99,6 +99,30 @@ public class PageResource<T> {
     public PageState getState() {
         return isAvailable?PageState.ACTIVE:PageState.PREPARING;
     }
+
+    /** the size of the page's rows in bytes of JSON, or -1 when not measured or over the limit it was measured to */
+    public long getDataBytes() {
+        return dataBytes;
+    }
+
+    public void setDataBytes(long dataBytes) {
+        this.dataBytes = dataBytes;
+    }
+
+    /**
+     * true once the engine no longer holds the page's rows (the cursor kept newer pages within
+     * {@code fuse.cursor.keptPageBytes}); the page's id, sizes and times stay, and a saved copy (F35.2) still serves it
+     */
+    public boolean isReleased() {
+        return released;
+    }
+
+    /** drops the page's rows from memory; see {@link #isReleased()} */
+    public void release() {
+        //flagged first: a reader that finds no rows also finds the flag (PageDriverBase.findPage)
+        this.released = true;
+        this.data = null;
+    }
     //endregion
 
     //region Private Methods
@@ -107,6 +131,8 @@ public class PageResource<T> {
         clone.timeCreated = this.timeCreated;
         clone.actualSize = this.actualSize;
         clone.isAvailable = this.isAvailable;
+        clone.dataBytes = this.dataBytes;
+        clone.released = this.released;
         return clone;
     }
     //endregion
@@ -114,10 +140,12 @@ public class PageResource<T> {
     //region Fields
     private String pageId;
     private Date timeCreated;
-    private T data;
+    private volatile T data;
     private long executionTime;
     private int requestedSize;
     private int actualSize;
     private boolean isAvailable;
+    private long dataBytes = -1;
+    private volatile boolean released;
     //endregion
 }

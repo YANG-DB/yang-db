@@ -51,6 +51,17 @@ public class FuseMetricsTest {
     }
 
     @Test
+    public void testJvmHeapIsScraped() {
+        //Micrometer's JVM memory binder: one gauge per pool, area="heap" for the heap pools
+        double used = FuseMetrics.registry().get("jvm.memory.used").tag("area", "heap").gauges().stream()
+                .mapToDouble(g -> g.value()).sum();
+        Assert.assertTrue("used " + used, used > 0);
+        String text = scrape();
+        Assert.assertTrue(text, text.contains("jvm_memory_used_bytes{area=\"heap\""));
+        Assert.assertTrue(text, text.contains("jvm_memory_max_bytes{area=\"heap\""));
+    }
+
+    @Test
     public void testPlannerCacheHitsAndMisses() {
         Cache<String, String> cache = Caffeine.newBuilder().recordStats().build();
         FuseMetrics.bindPlannerCache(cache);

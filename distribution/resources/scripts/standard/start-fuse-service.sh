@@ -59,4 +59,7 @@ echo java ${jvmOpens} -Xmx${heapSize} -Xms${heapSize} ${systemProperties} ${debu
 # and 21 refuse, and the engine doesn't start (J1). The same set the tests get (test.jvm.opens in the root pom); JDK 11
 # accepts these flags too. (--illegal-access, used before, was removed in JDK 17.)
 jvmOpens="--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.util.regex=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.nio=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED"
-java ${jvmOpens} -Xmx${heapSize} -Xms${heapSize} ${systemProperties} ${debugParams} -cp ${classPath} ${mainClass} ${configFile} ${activeProfile} ${logbackConfigurationFilename}
+# out of heap, the JVM exits instead of answering errors for minutes: Docker, ECS or systemd restarts it (2,000,000-row
+# AWS smoke, docs/benchmarks/LARGE_RUN_2M_FAILURES.md)
+oomOpts="-XX:+ExitOnOutOfMemoryError"
+java ${jvmOpens} ${oomOpts} -Xmx${heapSize} -Xms${heapSize} ${systemProperties} ${debugParams} -cp ${classPath} ${mainClass} ${configFile} ${activeProfile} ${logbackConfigurationFilename}

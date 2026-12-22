@@ -53,6 +53,18 @@ public class ResourceStoreFactory implements ResourceStore {
         this.durable = durable == null || durable;
     }
 
+    /** the in-memory store, which holds the cursors and their pages */
+    ResourceStore memoryStore() {
+        return stores.iterator().next();
+    }
+
+    /** {@link InMemoryResourceStore#doneTtlMillisName} of the in-memory store */
+    @Inject(optional = true)
+    public void setDoneTtlMillis(@Named(InMemoryResourceStore.doneTtlMillisName) long doneTtlMillis) {
+        //the constructor makes it an InMemoryResourceStore
+        ((InMemoryResourceStore) memoryStore()).setDoneTtlMillis(doneTtlMillis);
+    }
+
     @Inject
     public ResourceStoreFactory(
             @Named(injectionName) ResourceStore store) {

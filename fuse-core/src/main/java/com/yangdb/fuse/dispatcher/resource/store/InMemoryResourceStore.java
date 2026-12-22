@@ -53,6 +53,13 @@ import java.util.stream.Collectors;
  */
 public class InMemoryResourceStore implements ResourceStore {
     static final long CHECK_INTERVAL_MS = 30_000;
+    /**
+     * setting: the idle time after which a query whose cursors were all read to the end (each answered an empty page
+     * after its last rows) expires, when that is shorter than its ttl; 0 or less leaves it its ttl. A durable engine
+     * still serves the query's saved pages after that (F35.2), as after a restart.
+     */
+    public static final String doneTtlMillisName = "fuse.cursor.doneTtlMillis";
+    public static final long DEFAULT_DONE_TTL_MILLIS = 60_000;
 
     private static final ScheduledExecutorService EXPIRY = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "query-resource-expiry");
@@ -109,10 +116,12 @@ public class InMemoryResourceStore implements ResourceStore {
         return queryResource.flatMap(queryResource1 -> queryResource1.getCursorResource(cursorId));
     }
 
+    /** a page whose rows are held: a released page ({@link PageResource#isReleased()}) is left to the saved copy */
     @Override
     public Optional<PageResource> getPageResource(String queryId, String cursorId, String pageId) {
         Optional<CursorResource> cursorResource = this.getCursorResource(queryId, cursorId);
-        return cursorResource.flatMap(cursorResource1 -> cursorResource1.getPageResource(pageId));
+        return cursorResource.flatMap(cursorResource1 -> cursorResource1.getPageResource(pageId))
+                .filter(page -> !page.isReleased());
     }
 
     @Override
@@ -186,7 +195,7 @@ public class InMemoryResourceStore implements ResourceStore {
         long now = this.clock.getAsLong();
         List<String> expired = this.queryResources.entrySet().stream()
                 .filter(e -> {
-                    long ttl = e.getValue().getQueryMetadata().getTtl();
+                    long ttl = ttl(e.getValue());
                     Long last = this.lastUsed.get(e.getKey());
                     return ttl > 0 && last != null && now - last > ttl;
                 })
@@ -194,6 +203,27 @@ public class InMemoryResourceStore implements ResourceStore {
                 .collect(Collectors.toList());
         expired.forEach(this::deleteQueryResource);
         return expired.size();
+    }
+
+    /**
+     * a query's ttl; once every cursor it has answered a page with no rows after its last rows (what a client reading
+     * to the end asks for last, {@link CursorResource#isDrained()}), no more than {@link #doneTtlMillis}: nothing but
+     * re-reads is left to ask of it. A ttl of 0 or less still keeps it until it is deleted.
+     */
+    long ttl(QueryResource query) {
+        final long ttl = query.getQueryMetadata().getTtl();
+        if (ttl <= 0 || doneTtlMillis <= 0 || doneTtlMillis >= ttl) return ttl;
+        boolean any = false;
+        for (CursorResource cursor : query.getCursorResources()) {
+            if (!cursor.isDrained()) return ttl;
+            any = true;
+        }
+        return any ? doneTtlMillis : ttl;
+    }
+
+    /** see {@link #doneTtlMillisName}; 0 or less leaves a finished query its own ttl */
+    public void setDoneTtlMillis(long doneTtlMillis) {
+        this.doneTtlMillis = doneTtlMillis;
     }
 
     private void removeExpiredQuietly() {
@@ -227,5 +257,6 @@ public class InMemoryResourceStore implements ResourceStore {
     private final Map<String, QueryResource> queryResources;
     private final Map<String, Long> lastUsed;
     private final LongSupplier clock;
+    private volatile long doneTtlMillis = DEFAULT_DONE_TTL_MILLIS;
     //endregion
 }

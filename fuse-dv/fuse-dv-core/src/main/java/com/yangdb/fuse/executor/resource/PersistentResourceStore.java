@@ -202,16 +202,22 @@ public class PersistentResourceStore implements ResourceStore {
 
     /**
      * a page's rows as JSON, or empty when they are over {@link #pageMaxBytes} (then the page is not saved, and a log
-     * line says so)
+     * line says so). Serializing stops once past the limit, so a large page is never written out whole;
+     * {@code knownBytes}, when 0 or more, is the rows' size measured already (then a page over the limit isn't
+     * serialized at all).
      */
-    Optional<String> pageJson(String pageKey, Object data) throws IOException {
-        final String json = mapper.writeValueAsString(data);
-        final int bytes = json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
-        if (bytes > pageMaxBytes) {
-            LOGGER.info("page {} not saved: {} bytes of rows, over {} = {}", pageKey, bytes, pageMaxBytesName, pageMaxBytes);
+    Optional<String> pageJson(String pageKey, Object data, long knownBytes) throws IOException {
+        if (knownBytes > pageMaxBytes || pageMaxBytes <= 0) {
+            LOGGER.info("page {} not saved: {} bytes of rows, over {} = {}", pageKey,
+                    knownBytes >= 0 ? knownBytes : "some", pageMaxBytesName, pageMaxBytes);
             return Optional.empty();
         }
-        return Optional.of(json);
+        final Optional<byte[]> json = com.yangdb.fuse.dispatcher.resource.PageBytes.serialize(mapper, data, pageMaxBytes);
+        if (!json.isPresent()) {
+            LOGGER.info("page {} not saved: more than {} bytes of rows, over {}", pageKey, pageMaxBytes, pageMaxBytesName);
+            return Optional.empty();
+        }
+        return Optional.of(new String(json.get(), java.nio.charset.StandardCharsets.UTF_8));
     }
 
     @Override
@@ -796,7 +802,7 @@ public class PersistentResourceStore implements ResourceStore {
             final long created = pageResource.getTimeCreated().getTime();
             final Object data = pageResource.getData();
             final String pageKey = pageDocId(queryId, cursorId, pageResource.getPageId());
-            final Optional<String> json = data == null ? Optional.empty() : pageJson(pageKey, data);
+            final Optional<String> json = data == null ? Optional.empty() : pageJson(pageKey, data, pageResource.getDataBytes());
             if (data != null && !json.isPresent()) return false;
             ensureSystemIndex();
             IndexResponse response = client.prepareIndex(SYSTEM)

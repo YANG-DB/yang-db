@@ -4,6 +4,7 @@ import com.yangdb.fuse.dispatcher.driver.PageDriver;
 import com.yangdb.fuse.dispatcher.driver.PageDriverBase;
 import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.dispatcher.resource.PageReleasedException;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore;
@@ -106,6 +107,33 @@ public class StandardPageControllerInterruptedTest {
         PageDriver driver = mock(PageDriver.class);
         when(driver.create(eq("q"), eq("1"), anyInt())).thenThrow(new IllegalStateException("boom"));
         controller(driver).create("q", "1", new CreatePageRequest(5));
+    }
+
+    @Test
+    public void testPageWhoseRowsWereReleasedIsNotFoundWithTheReason() {
+        //the engine kept newer pages within fuse.cursor.keptPageBytes and had no saved copy: 404 (documented), saying why
+        PageDriver driver = mock(PageDriver.class);
+        PageReleasedException released = new PageReleasedException("q", "1", "2");
+        when(driver.getData("q", "1", "2")).thenThrow(released);
+        when(driver.getInfo("q", "1", "2")).thenThrow(released);
+        when(driver.format(eq("q"), eq("1"), eq("2"), org.mockito.ArgumentMatchers.any())).thenThrow(released);
+        ContentResponse<Object> data = controller(driver).getData("q", "1", "2");
+        Assert.assertEquals(Status.NOT_FOUND, data.status());
+        Assert.assertNull(data.getData());
+        FuseError error = ((FuseError.FuseErrorException) data.getError()).getError();
+        Assert.assertTrue(error instanceof FuseError.NotFound);
+        Assert.assertTrue(error.getErrorDescription(), error.getErrorDescription().contains("fuse.cursor.keptPageBytes"));
+        ContentResponse<PageResourceInfo> info = controller(driver).getInfo("q", "1", "2");
+        Assert.assertEquals(Status.NOT_FOUND, info.status());
+        assertNotFoundError(info, "Page[2]");
+        Assert.assertEquals(Status.NOT_FOUND, controller(driver).format("q", "1", "2", null).status());
+    }
+
+    @Test
+    public void testPageThatWasNeverThereIsStillNotFound() {
+        PageDriver driver = mock(PageDriver.class);
+        when(driver.getData("q", "1", "9")).thenReturn(Optional.empty());
+        Assert.assertEquals(Status.NOT_FOUND, controller(driver).getData("q", "1", "9").status());
     }
 
     private static void assertNotFoundError(ContentResponse<PageResourceInfo> response, String expectedInText) {
