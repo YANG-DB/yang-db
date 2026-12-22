@@ -234,7 +234,7 @@ What changes in the run:
 
 - `smoke.sh create` is skipped; `smoke.sh attach` reads the endpoint with `describe-domain` and fails with a clear
   message unless the domain is Active and not Processing. The domain's name is **`yangdb-smoke-` followed by the
-  environment secret `AWS_SMOKE_EXISTING_DOMAIN`**: the secret holds **only the suffix** (1 to 15 lowercase letters, digits,
+  environment secret `AWS_SMOKE_EXISTING_DOMAIN`**: the secret holds **only the suffix** (3 to 15 lowercase letters, digits,
   hyphens; not an endpoint, not the full name, not digits-digits like `2-19`, which is the per-run domain's name). It is a
   secret, so it is masked in the public log, and so is the full name.
 - **The domain is never deleted.** The delete step, and the fresh-credentials step before it, run only when

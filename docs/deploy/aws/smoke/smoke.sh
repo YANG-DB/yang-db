@@ -182,7 +182,7 @@ preflight() {
         [ -n "$STANDING_SUFFIX" ] || problem "use_existing_domain: the environment secret AWS_SMOKE_EXISTING_DOMAIN (the suffix of the domain name) is empty or missing"
         # the secret holds only the suffix: the domain is ${PREFIX}<suffix>. A value that already starts with the prefix is the old full name
         [[ "$STANDING_SUFFIX" != "${PREFIX}"* ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must hold only the suffix of the name (the domain is ${PREFIX}<suffix>), not the full name"
-        [[ -z "$STANDING_SUFFIX" || "$STANDING_SUFFIX" =~ ^[a-z0-9][a-z0-9-]{0,14}$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must be a suffix of 1 to 15 lowercase letters, digits, hyphens (the whole name is at most 28 characters), not an endpoint or an ARN"
+        [[ -z "$STANDING_SUFFIX" || "$STANDING_SUFFIX" =~ ^[a-z0-9][a-z0-9-]{2,14}$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must be a suffix of 3 to 15 lowercase letters, digits, hyphens (the whole name is at most 28 characters), not an endpoint or an ARN"
         # a per-run domain is ${PREFIX}<major>-<minor>: a suffix of that form would be the name of the per-run domain
         [[ ! "$STANDING_SUFFIX" =~ ^[0-9]+-[0-9]+$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must not look like a version (digits-digits): that is the name of the per-run smoke domain"
     fi
@@ -221,7 +221,21 @@ cluster_config() {
 # and mask each with ::add-mask::. run() and hide() print <redacted> in their place. Empty for create and attach, which print as before.
 REDACT=()
 hide() { local s="$*" v; for v in ${REDACT[@]+"${REDACT[@]}"}; do s="${s//"$v"/<redacted>}"; done; echo "$s"; }
-redact() { local v; for v in "$@"; do [ -z "$v" ] || { echo "::add-mask::$v"; REDACT+=("$v"); }; done; }
+# longest value first, so a short one (a suffix of digits) cannot cut a longer one (the account) into pieces before it is replaced
+redact() {
+    local v i new placed
+    for v in "$@"; do
+        [ -n "$v" ] || continue
+        echo "::add-mask::$v"
+        new=(); placed=0
+        for i in ${REDACT[@]+"${REDACT[@]}"}; do
+            if [ "$placed" = 0 ] && [ "${#v}" -gt "${#i}" ]; then new+=("$v"); placed=1; fi
+            new+=("$i")
+        done
+        [ "$placed" = 1 ] || new+=("$v")
+        REDACT=("${new[@]}")
+    done
+}
 run() { echo "+ $(hide "$*")"; "$@"; }
 log() { echo "== $(hide "$*")"; }
 
@@ -403,8 +417,14 @@ cmd_attach() {
 # print, and nothing they write to $GITHUB_STEP_SUMMARY, names the domain, the account, a role or the endpoint (redact masks each).
 # They never set SMOKE_DOMAIN_CREATED: the smoke run's delete step stays unable to delete a standing domain.
 
+# A failed listing stops the script: "could not list" is never read as "absent" (tear-down would report success on a domain that is still there)
 standing_exists() {
-    aws opensearch list-domain-names --region "$REGION" --query 'DomainNames[].DomainName' --output text | tr '\t' '\n' | grep -Fx -- "$DOMAIN" > /dev/null
+    local names
+    names="$(aws opensearch list-domain-names --region "$REGION" --query 'DomainNames[].DomainName' --output text)" || {
+        echo "cannot list the domains in $REGION (es:ListDomainNames): stopping" >&2
+        exit 1
+    }
+    printf '%s\n' "$names" | tr '\t' '\n' | grep -Fx -- "$DOMAIN" > /dev/null
 }
 
 # One sanitized line for the job summary: shape, durations, status. No identifier.
@@ -433,7 +453,6 @@ cmd_domain_up() {
     redact "$ENDPOINT"
     local took=$((SECONDS - started))
     log "Active after $took seconds"
-    if [ -n "${GITHUB_ENV:-}" ]; then echo "SMOKE_ENDPOINT=$ENDPOINT" >> "$GITHUB_ENV"; fi
     summary_line "### Standing domain: spin up"
     summary_line "Active after ${took} seconds. OpenSearch ${VERSION}, ${DATA_NODES} x ${INSTANCE_TYPE}, ${VOLUME_GB} GiB gp3 per node, dedicated masters ${DEDICATED_MASTERS}, zone aware ${ZONE_AWARE}, public access, HTTPS (TLS 1.2+), node-to-node and at-rest encryption, fine-grained access control (IAM master user)."
 }

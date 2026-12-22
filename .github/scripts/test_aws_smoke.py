@@ -1920,6 +1920,7 @@ class StandingDomainLifecycle(unittest.TestCase):
 echo "$*" >> "{self.log}"
 case "$*" in
   *list-domain-names*)
+    [ -z "${{FAKE_LIST_FAIL:-}}" ] || exit 255
     if [ -f "{self.pending}" ]; then
       read -r name left < "{self.pending}"
       if [ "$left" -gt 0 ]; then echo "$name $((left - 1))" > "{self.pending}"
@@ -2002,7 +2003,7 @@ esac
             self.assertIn(part, c)
         self.assertNotIn("VPCOptions", c)
         self.assertNotIn("delete-domain", self.calls())
-        env = open(self.gh_env).read()
+        env = open(self.gh_env).read() if os.path.exists(self.gh_env) else ""
         self.assertNotIn("SMOKE_DOMAIN_CREATED", env)   # nothing may mark the standing domain as a per-run one
         self.assertIn("::add-mask::" + self.NAME, r.stdout)
         self.assertIn("::add-mask::" + self.SUFFIX, r.stdout)
@@ -2054,6 +2055,23 @@ esac
         self.assertGreaterEqual(r.stdout.count("waiting for deletion"), 2)
         self.assertIn("Deleted after", r.stdout)
         self.assert_no_identifier(r)
+
+    def test_a_failed_listing_is_never_read_as_absent(self):
+        self.domains(self.NAME)
+        r = self.run_sh(SMOKE_SH, "domain-down", DOMAIN_DOWN_CONFIRM="delete", FAKE_LIST_FAIL="1")
+        self.assertEqual(1, r.returncode)
+        self.assertNotIn("delete-domain", self.calls())
+        self.assertNotIn("nothing to delete", r.stdout)
+        r = self.run_sh(SMOKE_SH, "domain-up", SMOKE_DATA_NODES="3", FAKE_LIST_FAIL="1")
+        self.assertEqual(1, r.returncode)
+        self.assertNotIn("create-domain", self.calls())
+
+    def test_a_suffix_made_of_account_digits_does_not_defeat_the_masking(self):
+        self.domains()
+        r = self.run_sh(SMOKE_SH, "domain-up", SMOKE_DATA_NODES="3", SMOKE_EXISTING_DOMAIN="234")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertNotIn("123456789012", self.visible(r))
+        self.assertNotIn("1<redacted>", self.visible(r))   # the account was replaced whole, not cut by the shorter value
 
     def test_down_with_no_such_domain_deletes_nothing_and_succeeds(self):
         self.domains("yangdb-smoke-2-19")
@@ -2123,8 +2141,6 @@ esac
 
     def test_attach_to_a_name_with_the_prefix_works_and_never_deletes(self):
         self.domains(self.NAME)
-        with open(os.path.join(self.tmp, "aws"), "a"):
-            pass
         fake = os.path.join(self.tmp, "aws")
         text = open(fake).read().replace("  *DomainStatus.Processing*) echo False ;;", """  *DomainStatus.Processing*) echo False ;;
   *DomainStatus.DomainProcessingStatus*) echo Active ;;
@@ -2216,7 +2232,7 @@ esac
         import yaml
         for path in (UP_WORKFLOW, DOWN_WORKFLOW):
             doc = yaml.safe_load(open(path))
-            self.assertIn("workflow_dispatch", doc[True] if True in doc else doc["on"])
+            self.assertIn("workflow_dispatch", doc[True])
 
     @unittest.skipUnless(shutil.which("actionlint"), "actionlint is not installed")
     def test_actionlint(self):
