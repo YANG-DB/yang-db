@@ -130,6 +130,40 @@ cut it short:
 
 A truncated cursor is finished: its later pages are empty, and they carry the same `truncated` field.
 
+## Budgets on a variable-length query
+
+A variable-length relationship `[:T*n..m]` ([syntax](cypher-return.md#variable-length-paths)) is one hop that
+repeats once per level, so all five budgets apply to it. Three points differ from a fixed pattern:
+
+- `maxNodes` is cumulative over the cursor: the nodes of every level and every page add up. The engine ships
+  `maxNodes = 5000000`; whether a plain scan should count this way is an open owner decision
+  (KNOWN_ISSUES Q68), so a read of more nodes than that needs a raised cap.
+- `maxFrontier` adds up the frontiers of all the levels of the relationship (one hop), over the cursor.
+- `maxPaths` counts the partial paths held at one level, after the paths that reuse a relationship are dropped, per hop
+  and level; a long pattern stops at the level that grows too wide.
+
+A `maxFrontier` breach with `onBreach: fail` is refused (422) since 0.19.0 (KNOWN_ISSUES Q67), for every query, not only variable-length ones. Older engines answered 201
+with rows missing and no flag, so on an older engine treat `maxFrontier` as a silent cap.
+
+What each cursor answers, for the query
+`MATCH (a:Person)-[:Know*1..3]-(b:Person) WHERE a.name = 'Braden Heaney' RETURN *` on the tutorial data, with each budget
+at 50 (the e2e's setting, run on a local engine; not run on a domain). The check names are the cases of the Docker e2e `variable_length_check` (**E**) and the tests of
+`VariableLengthTraversalTest` (**IT**). **fail** is HTTP 422 naming the budget and the hop; **truncate** is HTTP 201 with
+part of the paths and the `truncated` flag naming the budget.
+
+| Cursor | maxNodes | maxFrontier | maxPaths | Paging |
+|---|---|---|---|---|
+| `paths` | fail 422 (E); truncate 201, part of the paths, flag `maxNodes` (E) | fail 422 (E); truncate 201, part, flag `maxFrontier` (E) | fail 422 (E, IT); truncate 201, part, flag `maxPaths` (E, IT) | Every path once across the pages (E, IT). Under `maxPaths`: fail is refused on the first page, even with a page size of 1 (E, IT); truncate flags every page and returns no path twice (E, IT). Under `maxNodes` and `maxFrontier`: not measured |
+| `forwardPaths` | fail 422, truncate 201 with part and flag (E) | same (E) | same (E) | pages as for `paths` (E); the `IT` tests are on `paths` only; under `maxNodes` and `maxFrontier`: not measured |
+| `graph` | fail 422 (E); truncate 201, one graph of part of the paths' relationships, flag (E) | fail 422 (E); truncate 201, part, flag (E) | fail 422 (E); truncate 201, part, flag (E) | Each page answers the graph so far, which grows to exactly the paths' elements (E). `maxPaths` fail: 422 on the first page (E). Under `maxNodes` and `maxFrontier`, and truncate paging: not measured |
+| `count` | fail 422 (E); truncate 201, a count below the full one, flag (E) | fail 422 (E); truncate 201, a lower count, flag (E) | fail 422 (E); truncate 201, a lower count, flag (E) | The first page counts every path whatever the page size; later pages carry no count (E). `maxPaths` fail: 422 on the first page (E). Under `maxNodes` and `maxFrontier`, and truncate paging: not measured |
+| `csv` | fail 422 (E); truncate 201, fewer lines, flag (E) | fail 422 (E); truncate 201, fewer lines, flag (E) | fail 422 (E); truncate 201, fewer lines, flag (E) | One line per path across the pages (E). Under `maxPaths`: fail is refused on the first page; truncate flags every page (E). Under `maxNodes` and `maxFrontier`: not measured |
+| `projection`, `subgraph`, `neighbourhood` | refused, HTTP 400 "the projection cursor is not supported with variable-length relationships" (the cursor's name in the message), before any budget applies (E) | same | same | not applicable |
+
+Which paths a truncated answer keeps depends on the search order, so the e2e compares them with the oracle (a subset, none
+twice), not with a fixed list. The projection, subgraph and neighbourhood refusals were also measured by hand (no check named) for every
+budget and `onBreach` combination: all 400.
+
 ## Good to know
 
 - The planner's count requests (to choose a plan) are not counted; only the traversal is.

@@ -50,7 +50,7 @@ rather query it there than copy it somewhere else.
 | Data must be loaded or synced | **No**: the ontology maps onto the indices | Yes (bulk loader from S3, or writes) | Yes (import or writes) | Yes |
 | Query languages | Cypher, GraphQL, SPARQL, V1 | Gremlin, openCypher, SPARQL | Cypher | Gremlin |
 | Writes through queries | No; bulk load API (planned: F6) | Yes | Yes, with transactions | Yes |
-| Variable-length paths | Not yet (planned: F2) | Yes | Yes | Yes (`repeat()`) |
+| Variable-length paths | Yes, in Cypher: `[:T*n..m]` with an upper bound, all paths (0.19.0) | Yes | Yes | Yes (`repeat()`) |
 | Graph algorithms | Not yet (planned: F11) | Neptune Analytics | Graph Data Science library | Spark graph computer |
 | Full-text and aggregations | Aggregations over saved results; full-text filters through V1 (`match`, `match_phrase`, `query_string`, fuzzy) and Cypher string operators from 0.13.0; full-text predicates in Cypher planned (F34); [use cases](https://yang-db.github.io/yang-db/examples/search/) | Through an OpenSearch integration | Full-text indexes | Through the mixed index |
 | License | Apache 2.0 | Managed service | GPLv3 Community; commercial Enterprise | Apache 2.0 |
