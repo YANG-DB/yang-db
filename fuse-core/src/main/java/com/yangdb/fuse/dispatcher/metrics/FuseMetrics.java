@@ -25,6 +25,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 
@@ -46,6 +47,8 @@ public final class FuseMetrics {
     static {
         Gauge.builder(OPEN_CURSORS, () -> openCursors.getAsLong())
                 .description("Cursors currently open in the resource store").register(REGISTRY);
+        //the JVM's memory pools (jvm_memory_used_bytes, jvm_memory_max_bytes; area="heap" sums to the heap)
+        new JvmMemoryMetrics().bindTo(REGISTRY);
     }
 
     private FuseMetrics() {

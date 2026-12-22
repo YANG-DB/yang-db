@@ -128,6 +128,16 @@ public class ExecutorModule extends ModuleBase {
                 .annotatedWith(Names.named(PersistentResourceStore.cursorLeaseName))
                 .toInstance(conf.hasPath(PersistentResourceStore.cursorLeaseName) ?
                         conf.getLong(PersistentResourceStore.cursorLeaseName) : PersistentResourceStore.DEFAULT_CURSOR_LEASE_MILLIS);
+        binder.bind(Long.class)
+                .annotatedWith(Names.named(com.yangdb.fuse.dispatcher.driver.PageDriverBase.keptPageBytesName))
+                .toInstance(conf.hasPath(com.yangdb.fuse.dispatcher.driver.PageDriverBase.keptPageBytesName) ?
+                        conf.getLong(com.yangdb.fuse.dispatcher.driver.PageDriverBase.keptPageBytesName) :
+                        com.yangdb.fuse.dispatcher.driver.PageDriverBase.DEFAULT_KEPT_PAGE_BYTES);
+        binder.bind(Long.class)
+                .annotatedWith(Names.named(com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore.doneTtlMillisName))
+                .toInstance(conf.hasPath(com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore.doneTtlMillisName) ?
+                        conf.getLong(com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore.doneTtlMillisName) :
+                        com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore.DEFAULT_DONE_TTL_MILLIS);
         binder.bind(Integer.class)
                 .annotatedWith(Names.named(PersistentResourceStore.sweepMinutesName))
                 .toInstance(conf.hasPath(PersistentResourceStore.sweepMinutesName) ?

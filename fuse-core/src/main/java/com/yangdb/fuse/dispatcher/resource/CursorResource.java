@@ -30,6 +30,7 @@ import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -62,7 +63,8 @@ public class CursorResource implements CursorRuntimeProvision {
     public CursorResource(String cursorId, Cursor cursor, QueryProfileInfo profileInfo, CreateCursorRequest cursorRequest) {
         this.cursorId = cursorId;
         this.profileInfo = profileInfo;
-        this.pageResources = new HashMap<>();
+        //in the order the pages were made: the oldest page's rows are released first
+        this.pageResources = new LinkedHashMap<>();
         this.pageStatus = new HashMap<>();
         this.cursor = cursor;
         this.cursorRequest = cursorRequest;
@@ -80,26 +82,64 @@ public class CursorResource implements CursorRuntimeProvision {
         return this.timeCreated;
     }
 
-    public Iterable<PageResource> getPageResources() {
-        return this.pageResources.values();
+    public synchronized Iterable<PageResource> getPageResources() {
+        return new java.util.ArrayList<>(this.pageResources.values());
     }
 
     public Map<String, PageState> getPageStatus() {
         return pageStatus;
     }
 
-    public Optional<PageResource> getPageResource(String pageId) {
+    /** the page, also one whose rows were released ({@link PageResource#isReleased()}) */
+    public synchronized Optional<PageResource> getPageResource(String pageId) {
         return Optional.ofNullable(this.pageResources.get(pageId));
     }
 
-    public void addPageResource(String pageId, PageResource pageResource) {
+    public synchronized void addPageResource(String pageId, PageResource pageResource) {
         this.pageResources.put(pageId, pageResource);
         this.pageStatus.put(pageId, pageResource.getState());
     }
 
-    public void deletePageResource(String pageId) {
+    public synchronized void deletePageResource(String pageId) {
         this.pageResources.remove(pageId);
         this.pageStatus.put(pageId,PageState.DELETED);
+    }
+
+    /**
+     * releases the rows of the oldest pages until the rows still held, over all pages but the newest, come to no more
+     * than {@code maxBytes} (bytes of JSON, {@link PageResource#getDataBytes()}). The newest page is always held: the
+     * request that made it answers with it, and a composite query reads its inner query's newest page. A page whose
+     * size is unknown counts as over any limit. A negative limit keeps every page (the behaviour before 0.19).
+     *
+     * @return how many pages had their rows released
+     */
+    public synchronized int releaseOldPages(long maxBytes) {
+        if (maxBytes < 0 || this.pageResources.size() < 2) return 0;
+        final java.util.List<PageResource> held = new java.util.ArrayList<>();
+        for (PageResource page : this.pageResources.values()) {
+            if (!page.isReleased() && page.getData() != null) held.add(page);
+        }
+        if (held.isEmpty()) return 0;
+        //the newest page is not counted and never released
+        held.remove(held.size() - 1);
+        int released = 0;
+        for (PageResource page : held) {
+            if (heldBytes(held) <= maxBytes) break;
+            page.release();
+            released++;
+        }
+        return released;
+    }
+
+    /** the bytes of the pages in {@code pages} not yet released; a page of unknown size makes it Long.MAX_VALUE */
+    private static long heldBytes(java.util.List<PageResource> pages) {
+        long total = 0;
+        for (PageResource page : pages) {
+            if (page.isReleased()) continue;
+            if (page.getDataBytes() < 0) return Long.MAX_VALUE;
+            total += page.getDataBytes();
+        }
+        return total;
     }
 
     public String getNextPageId() {
@@ -144,6 +184,18 @@ public class CursorResource implements CursorRuntimeProvision {
         this.state = state;
     }
 
+    /**
+     * true once the cursor answered a page with no rows after its last rows: a client reading to the end has seen the
+     * end (a page shorter than asked, but not empty, marks the cursor {@link #DONE} only)
+     */
+    public boolean isDrained() {
+        return drained;
+    }
+
+    public void setDrained() {
+        this.drained = true;
+    }
+
     /** true for a cursor read back from the system index, which has no iterator in this engine task (F35.3a) */
     public boolean isRestored() {
         return restored;
@@ -170,6 +222,7 @@ public class CursorResource implements CursorRuntimeProvision {
     private Date timeCreated;
     private volatile String state = OPEN;
     private boolean restored;
+    private volatile boolean drained;
     private BudgetScope budgetScope;
 
     private Map<String, PageResource> pageResources;

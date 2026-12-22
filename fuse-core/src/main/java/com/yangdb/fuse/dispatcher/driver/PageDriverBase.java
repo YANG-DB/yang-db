@@ -25,6 +25,8 @@ import com.google.inject.Inject;
 import com.yangdb.fuse.client.export.GraphWriterStrategy;
 import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.dispatcher.resource.PageBytes;
+import com.yangdb.fuse.dispatcher.resource.PageReleasedException;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
@@ -49,6 +51,14 @@ import java.util.Optional;
  * Created by Roman on 12/15/2017.
  */
 public abstract class PageDriverBase implements PageDriver {
+    /**
+     * setting: the bytes of rows (as JSON) a cursor keeps in memory for its earlier pages, besides its newest page. When
+     * a new page takes it over, the oldest pages' rows are released: their ids, sizes and times stay, and a saved copy
+     * (F35.2) still serves them; a released page with no saved copy answers 404. A negative value keeps every page
+     * until its query is deleted or expires (before 0.19); 0 keeps only the newest page.
+     */
+    public static final String keptPageBytesName = "fuse.cursor.keptPageBytes";
+    public static final long DEFAULT_KEPT_PAGE_BYTES = 16L * 1024 * 1024;
 
     //todo replace with proper writers injected via IOC
     private GraphWriterStrategy writerStrategy;
@@ -61,6 +71,11 @@ public abstract class PageDriverBase implements PageDriver {
         this.urlSupplier = urlSupplier;
         this.writerStrategy = writerStrategy;
 
+    }
+
+    @Inject(optional = true)
+    public void setKeptPageBytes(@com.google.inject.name.Named(keptPageBytesName) Long keptPageBytes) {
+        this.keptPageBytes = keptPageBytes == null ? DEFAULT_KEPT_PAGE_BYTES : keptPageBytes;
     }
     //endregion
 
@@ -91,12 +106,18 @@ public abstract class PageDriverBase implements PageDriver {
                 : Math.max(0, Math.min(pageSize, maxRows - queryResource.get().getRowsPaged(cursorId)));
         PageResource<QueryResultBase> pageResource = this.createResource(queryResource.get(), cursorResource.get(), pageId, size);
         if (maxRows >= 0) queryResource.get().addRowsPaged(cursorId, pageResource.getActualSize());
+        //measured while serializing, stopping past the cap: a page over it is the only one this cursor keeps
+        if (keptPageBytes >= 0 && pageResource.getData() != null)
+            pageResource.setDataBytes(PageBytes.measure(pageResource.getData(), keptPageBytes).orElse(-1));
         this.resourceStore.addPageResource(queryId, cursorId, pageResource);
+        cursorResource.get().releaseOldPages(keptPageBytes);
         // a page shorter than asked for means the cursor is exhausted: its Point in Time, if any, isn't needed anymore
         if (pageResource.getActualSize() < pageSize) {
             com.yangdb.fuse.dispatcher.provision.PointInTimes.release(
                     com.yangdb.fuse.dispatcher.provision.PointInTimes.cursorContext(queryId, cursorId));
             cursorResource.get().setState(CursorResource.DONE);
+            //an empty page after the last rows: the client has seen the end, so the query may expire sooner
+            if (pageResource.getActualSize() == 0) cursorResource.get().setDrained();
         }
         //F35.3a: the saved cursor's heartbeat and state, so another engine task can tell it running, done or interrupted
         this.resourceStore.updateCursor(queryId, cursorId, cursorResource.get().getState());
@@ -174,10 +195,16 @@ public abstract class PageDriverBase implements PageDriver {
         Optional<PageResource> held = this.resourceStore.getQueryResource(queryId)
                 .flatMap(queryResource -> queryResource.getCursorResource(cursorId))
                 .flatMap(cursorResource -> cursorResource.getPageResource(pageId));
-        if (held.isPresent()) {
+        if (held.isPresent() && !held.get().isReleased()) {
             return held;
         }
-        return this.resourceStore.getPageResource(queryId, cursorId, pageId);
+        //a page whose rows this engine released is served from its saved copy, as another engine task would
+        Optional<PageResource> saved = this.resourceStore.getPageResource(queryId, cursorId, pageId)
+                .filter(page -> !page.isReleased());
+        if (saved.isPresent() || !held.isPresent()) {
+            return saved;
+        }
+        throw new PageReleasedException(queryId, cursorId, pageId);
     }
 
     @Override
@@ -242,5 +269,6 @@ public abstract class PageDriverBase implements PageDriver {
     //region Fields
     protected ResourceStore resourceStore;
     protected final AppUrlSupplier urlSupplier;
+    private long keptPageBytes = DEFAULT_KEPT_PAGE_BYTES;
     //endregion
 }

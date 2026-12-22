@@ -366,6 +366,18 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   minutes) runs out, so delete a large query when you are done with it. The fix is not yet re-measured on AWS: the
   smoke test's large scale reruns it. Raise `TaskMemory` (and the image's `--heapSize`, about three quarters of it)
   for many concurrent large cursors.
+  Since 0.19 a cursor also bounds the pages it has served: besides its newest page it keeps at most
+  `fuse.cursor.keptPageBytes` of earlier pages' rows (default 16 MiB of JSON, about 2 to 3 times that in heap); the
+  oldest pages' rows are released first. A released page stays listed; reading it again is served from its saved
+  copy in `fuse_system` (pages up to `fuse.resources.pageMaxBytes`), else answers 404 saying why. -1 keeps every page
+  (as before). Before, a cursor kept every page until its query was deleted or expired: about 0.5 KB of heap per row
+  served, measured with synthetic rows in `PageDriverBaseKeptPagesTest`. A query whose cursors were all read to the
+  end (each answered the empty page after its last rows) expires after `fuse.cursor.doneTtlMillis` idle (default
+  60000) when that is shorter than its `ttl`; its saved pages are still served afterwards.
+- **Heap exhaustion.** `start-fuse-service.sh` (the image's entrypoint) starts the JVM with
+  `-XX:+ExitOnOutOfMemoryError`: an engine out of heap exits and ECS starts a new task, instead of answering errors
+  until restarted. Watch the heap in `/fuse/metrics`: `jvm_memory_used_bytes{area="heap"}` against
+  `jvm_memory_max_bytes{area="heap"}` (one series per heap pool: sum them).
 - **More tasks.** `DesiredCount` adds tasks for more concurrent users. Sticky sessions keep a client on the task that
   holds its query's cursor.
   Today's scaling is by `DesiredCount` only: no autoscaling policy ships in the blueprint, and nothing here measures
@@ -380,7 +392,9 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   /fuse/query/{id}/projection` for one query, or `DELETE /fuse/projection?olderThan=7d` from a scheduled job to
   expire them. `GET /fuse/projection` lists them.
 - **Metrics.** `GET /fuse/metrics` returns Prometheus text: `fuse_query_latency_seconds` (a timer per `language`),
-  `fuse_cursors_open`, and `fuse_planner_cache_hit_rate` / `fuse_planner_cache_gets_total`. To scrape it from ECS,
+  `fuse_cursors_open`, `fuse_planner_cache_hit_rate` / `fuse_planner_cache_gets_total`, and (0.19) Micrometer's JVM
+  memory gauges `jvm_memory_used_bytes` / `jvm_memory_max_bytes` / `jvm_memory_committed_bytes`, tagged `area`
+  (`heap`, `nonheap`) and `id` (the memory pool). To scrape it from ECS,
   either run the CloudWatch agent as a sidecar with a `prometheus` scrape job on `localhost:8888/fuse/metrics`
   (metrics land in CloudWatch under the `CWAgent` namespace), or run an ADOT (OpenTelemetry) collector sidecar whose
   Prometheus receiver scrapes the same path and remote-writes to an Amazon Managed Service for Prometheus

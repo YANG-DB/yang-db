@@ -1,5 +1,7 @@
 package com.yangdb.fuse.dispatcher.resource.store;
 
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
@@ -80,5 +82,90 @@ public class InMemoryResourceStoreTest {
                 .get(com.yangdb.fuse.dispatcher.metrics.FuseMetrics.OPEN_CURSORS).gauge().value(), 0);
         store.deleteCursorResource("q", "c1");
         Assert.assertEquals(1, store.cursorCount());
+    }
+
+    private static CursorResource cursor(String id, boolean drained) {
+        CursorResource cursor = new CursorResource(id, null, null, null);
+        if (drained) {
+            cursor.setState(CursorResource.DONE);
+            cursor.setDrained();
+        }
+        return cursor;
+    }
+
+    @Test
+    public void testQueryReadToTheEndExpiresAfterTheShorterDoneTtl() {
+        store.addQueryResource(query("q", 300_000));
+        store.addCursorResource("q", cursor("1", true));
+        Assert.assertEquals(InMemoryResourceStore.DEFAULT_DONE_TTL_MILLIS, store.ttl(store.getQueryResource("q").get()));
+        now += InMemoryResourceStore.DEFAULT_DONE_TTL_MILLIS;
+        Assert.assertEquals(0, store.removeExpired());
+        now += 1;
+        Assert.assertEquals(1, store.removeExpired());
+    }
+
+    @Test
+    public void testQueryWithACursorNotReadToTheEndKeepsItsTtl() {
+        store.addQueryResource(query("q", 300_000));
+        store.addCursorResource("q", cursor("1", true));
+        CursorResource done = cursor("2", false);
+        //done (a short page) but the client has not asked for the empty page after it
+        done.setState(CursorResource.DONE);
+        store.addCursorResource("q", done);
+        now += 300_000;
+        Assert.assertEquals(0, store.removeExpired());
+        now += 1;
+        Assert.assertEquals(1, store.removeExpired());
+    }
+
+    @Test
+    public void testQueryWithNoCursorKeepsItsTtl() {
+        store.addQueryResource(query("q", 300_000));
+        Assert.assertEquals(300_000, store.ttl(store.getQueryResource("q").get()));
+    }
+
+    @Test
+    public void testDoneTtlNeverLengthensOrSwitchesOnAQueryTtl() {
+        store.addQueryResource(query("short", 10_000));
+        store.addCursorResource("short", cursor("1", true));
+        Assert.assertEquals(10_000, store.ttl(store.getQueryResource("short").get()));
+        store.addQueryResource(query("forever", 0));
+        store.addCursorResource("forever", cursor("1", true));
+        now += 1_000_000_000L;
+        Assert.assertEquals(1, store.removeExpired());
+        Assert.assertTrue(store.getQueryResource("forever").isPresent());
+    }
+
+    @Test
+    public void testDoneTtlOfZeroLeavesTheQueryTtl() {
+        store.setDoneTtlMillis(0);
+        store.addQueryResource(query("q", 300_000));
+        store.addCursorResource("q", cursor("1", true));
+        Assert.assertEquals(300_000, store.ttl(store.getQueryResource("q").get()));
+    }
+
+    @Test
+    public void testFactoryPassesTheDoneTtlSettingToItsMemoryStore() {
+        ResourceStoreFactory factory = new ResourceStoreFactory(new InMemoryResourceStore(() -> now));
+        factory.setDurable(false);
+        factory.setDoneTtlMillis(5_000L);
+        factory.addQueryResource(query("q", 300_000));
+        factory.addCursorResource("q", cursor("1", true));
+        InMemoryResourceStore memory = (InMemoryResourceStore) factory.memoryStore();
+        Assert.assertEquals(5_000, memory.ttl(factory.getQueryResource("q").get()));
+        factory.setDoneTtlMillis(null);
+        Assert.assertEquals(InMemoryResourceStore.DEFAULT_DONE_TTL_MILLIS, memory.ttl(factory.getQueryResource("q").get()));
+    }
+
+    @Test
+    public void testReleasedPageIsLeftToTheSavedCopy() {
+        store.addQueryResource(query("q", 300_000));
+        store.addCursorResource("q", cursor("1", false));
+        PageResource<String> page = new PageResource<>("1", "rows", 5, 0).withActualSize(1).available();
+        store.addPageResource("q", "1", page);
+        Assert.assertTrue(store.getPageResource("q", "1", "1").isPresent());
+        page.release();
+        Assert.assertFalse(store.getPageResource("q", "1", "1").isPresent());
+        Assert.assertTrue("still listed by its cursor", store.getCursorResource("q", "1").get().getPageResource("1").isPresent());
     }
 }
