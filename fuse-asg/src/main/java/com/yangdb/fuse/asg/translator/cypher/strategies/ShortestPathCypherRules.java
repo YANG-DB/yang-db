@@ -37,8 +37,9 @@ import java.util.stream.Collectors;
 import static scala.collection.JavaConverters.asJavaCollectionConverter;
 
 /**
- * F2.1 (docs/revival/F2_PATHS.md, sections 1, 4 and 6): which {@code shortestPath(...)} patterns are translated, and
- * the explicit refusals of every other variable-length form (Q38). All checks run before anything is translated.
+ * F2.1 (docs/revival/F2_PATHS.md, sections 1, 4 and 6): which {@code shortestPath(...)} patterns are translated.
+ * Variable-length relationships outside {@code shortestPath(...)} are checked by {@link VariableLengthCypherRules}.
+ * All checks run before anything is translated.
  */
 public final class ShortestPathCypherRules {
     public static final String ERROR = "Unsupported Cypher pattern";
@@ -96,8 +97,7 @@ public final class ShortestPathCypherRules {
                     "supported: shortestPath() from (%s) back to (%s) is a cycle. Only tree-shaped patterns can be " +
                     "matched.", a, a)));
         }
-        final Set<String> filtered = where.map(w -> asJavaCollectionConverter(w.dependencies()).asJavaCollection()
-                .stream().map(LogicalVariable::name).collect(Collectors.toSet())).orElse(java.util.Collections.emptySet());
+        final Set<String> filtered = whereVariables(where);
         for (String name : filtered) {
             if (!name.equals(a) && !name.equals(b)) {
                 throw notSupported("a WHERE filter on '" + name + "' (only the two ends may be filtered)");
@@ -113,12 +113,6 @@ public final class ShortestPathCypherRules {
                     "to '%s'", type, l, type, l, l));
         }
         return new Form(left, relationship, right, hops);
-    }
-
-    /** Q38: a {@code *} length anywhere outside a checked {@code shortestPath(...)} */
-    public static FuseError.FuseErrorException variableLengthOutsideShortestPath() {
-        return error("Variable-length relationships are supported only inside shortestPath() (F2.1); general " +
-                "variable-length paths are planned (F2.2)");
     }
 
     public static FuseError.FuseErrorException notSupported(String what) {
@@ -142,10 +136,20 @@ public final class ShortestPathCypherRules {
         return (int) n;
     }
 
+    /** the variables a WHERE expression reads; empty without a WHERE */
+    static Set<String> whereVariables(Optional<Expression> where) {
+        return where.map(w -> asJavaCollectionConverter(w.dependencies()).asJavaCollection()
+                .stream().map(LogicalVariable::name).collect(Collectors.toSet())).orElse(java.util.Collections.emptySet());
+    }
+
+    /** a node with a label and a filter: inline properties, or its variable in {@code filtered} (the WHERE's) */
+    static boolean isAnchored(NodePattern node, Set<String> filtered) {
+        final String name = variable(node);
+        return !node.labels().isEmpty() && (node.properties().nonEmpty() || (name != null && filtered.contains(name)));
+    }
+
     private static void anchored(NodePattern node, String name, Set<String> filtered) {
-        final boolean labelled = !node.labels().isEmpty();
-        final boolean hasFilter = node.properties().nonEmpty() || (name != null && filtered.contains(name));
-        if (!labelled || !hasFilter) {
+        if (!isAnchored(node, filtered)) {
             throw error(String.format("shortestPath() needs a label and a filter on both ends; '%s' has none",
                     name == null ? "(anonymous node)" : name));
         }
@@ -168,11 +172,11 @@ public final class ShortestPathCypherRules {
         return node.labels().head().name();
     }
 
-    private static String variable(NodePattern node) {
+    static String variable(NodePattern node) {
         return node.variable().isEmpty() ? null : node.variable().get().name();
     }
 
-    private static FuseError.FuseErrorException error(String description) {
+    static FuseError.FuseErrorException error(String description) {
         return new FuseError.FuseErrorException(ERROR, new FuseError.Refusal(ERROR, description));
     }
 }

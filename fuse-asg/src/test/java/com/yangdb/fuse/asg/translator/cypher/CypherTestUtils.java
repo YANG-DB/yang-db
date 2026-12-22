@@ -22,6 +22,11 @@ class CypherTestUtils {
 
     /** @param shortestPathMaxHops F2.1 engine maximum; the match strategy also gets the ontology (type rule) */
     public CypherTestUtils setUp(String ontologyExpectedJson, int shortestPathMaxHops) throws Exception {
+        return setUp(ontologyExpectedJson, shortestPathMaxHops, com.yangdb.fuse.model.asgQuery.AsgVariableLength.DEFAULT_MAX_HOPS);
+    }
+
+    /** @param variableLengthMaxHops F2.2 engine maximum of m in [:T*n..m] */
+    public CypherTestUtils setUp(String ontologyExpectedJson, int shortestPathMaxHops, int variableLengthMaxHops) throws Exception {
         ont = new Ontology.Accessor(new ObjectMapper().readValue(ontologyExpectedJson, Ontology.class));
         //translators
         translatorStrategies = Arrays.asList(
@@ -56,7 +61,7 @@ class CypherTestUtils {
 
         whereClause = new WhereClauseNodeCypherTranslator(whereExpressionStrategies);
         returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies, name -> java.util.Optional.of(ont));
-        match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause, shortestPathMaxHops,
+        match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause, shortestPathMaxHops, variableLengthMaxHops,
                 name -> java.util.Optional.of(ont));
         return this;
     }

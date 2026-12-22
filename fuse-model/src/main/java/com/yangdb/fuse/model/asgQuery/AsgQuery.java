@@ -173,6 +173,18 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
         this.shortestPath = shortestPath;
     }
 
+    /**
+     * F2.2: set when the Cypher query has a variable-length relationship {@code [:T*n..m]}; null otherwise. The
+     * relationship is translated as one hop; see {@link AsgVariableLength}.
+     */
+    public AsgVariableLength getVariableLength() {
+        return variableLength;
+    }
+
+    public void setVariableLength(AsgVariableLength variableLength) {
+        this.variableLength = variableLength;
+    }
+
     public static final long SCORE_ORDER_NO_LIMIT = -1L;
 //endregion
 
@@ -229,6 +241,7 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     private Map<String, List<String>> returnSpec = new java.util.LinkedHashMap<>();
     private Long scoreOrder;
     private AsgShortestPath shortestPath;
+    private AsgVariableLength variableLength;
 
     private Collection<NamedParameter> parameters = new ArrayList<>();
     private Collection<AsgEBase<? extends EBase>> elements = new ArrayList<>();

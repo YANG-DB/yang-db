@@ -27,6 +27,7 @@ import com.yangdb.fuse.asg.translator.cypher.strategies.*;
 import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.*;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
+import com.yangdb.fuse.model.asgQuery.AsgVariableLength;
 import com.yangdb.fuse.dispatcher.ontology.OntologyTransformerProvider;
 
 import java.util.ArrayList;
@@ -38,19 +39,25 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
     private final OntologyProvider ontologyProvider;
     private final OntologyTransformerProvider transformerProvider;
     private final int shortestPathMaxHops;
+    private final int variableLengthMaxHops;
 
     //region Constructors
     public M1CypherAsgStrategyRegistrar(OntologyProvider ontologyProvider, OntologyTransformerProvider transformerProvider) {
-        this(ontologyProvider, transformerProvider, AsgShortestPath.DEFAULT_MAX_HOPS);
+        this(ontologyProvider, transformerProvider, AsgShortestPath.DEFAULT_MAX_HOPS, AsgVariableLength.DEFAULT_MAX_HOPS);
     }
 
-    /** @param shortestPathMaxHops F2.1: {@value AsgShortestPath#MAX_HOPS_KEY}, checked by {@link AsgCypherModule} */
+    /**
+     * @param shortestPathMaxHops   F2.1: {@value AsgShortestPath#MAX_HOPS_KEY}, checked by {@link AsgCypherModule}
+     * @param variableLengthMaxHops F2.2: {@value AsgVariableLength#MAX_HOPS_KEY}, checked by {@link AsgCypherModule}
+     */
     @Inject
     public M1CypherAsgStrategyRegistrar(OntologyProvider ontologyProvider, OntologyTransformerProvider transformerProvider,
-                                        @Named(AsgShortestPath.MAX_HOPS_KEY) int shortestPathMaxHops) {
+                                        @Named(AsgShortestPath.MAX_HOPS_KEY) int shortestPathMaxHops,
+                                        @Named(AsgVariableLength.MAX_HOPS_KEY) int variableLengthMaxHops) {
         this.ontologyProvider = ontologyProvider;
         this.transformerProvider = transformerProvider;
         this.shortestPathMaxHops = shortestPathMaxHops;
+        this.variableLengthMaxHops = variableLengthMaxHops;
     }
 
     //endregion
@@ -94,7 +101,7 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies,
                 name -> ontologyProvider == null ? java.util.Optional.empty()
                         : ontologyProvider.get(name).map(com.yangdb.fuse.model.ontology.Ontology.Accessor::new));
-        match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause, shortestPathMaxHops,
+        match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause, shortestPathMaxHops, variableLengthMaxHops,
                 name -> ontologyProvider == null ? java.util.Optional.empty()
                         : ontologyProvider.get(name).map(com.yangdb.fuse.model.ontology.Ontology.Accessor::new));
 

@@ -67,6 +67,16 @@ public class CypherStrategyContext {
         return this;
     }
 
+    /** F2.2: the MATCH's checked variable-length relationship; null when it has none */
+    public VariableLengthCypherRules.Form getVariableLength() {
+        return variableLength;
+    }
+
+    public CypherStrategyContext variableLength(VariableLengthCypherRules.Form variableLength) {
+        this.variableLength = variableLength;
+        return this;
+    }
+
     /** the query's named parameters, for {@code $name} in a condition (ROADMAP F16): never null */
     public java.util.Map<String, Object> getParameters() {
         return parameters;
@@ -80,6 +90,7 @@ public class CypherStrategyContext {
     //region Fields
     private java.util.Map<String, Object> parameters = java.util.Collections.emptyMap();
     private boolean shortestPath;
+    private VariableLengthCypherRules.Form variableLength;
     private Statement statement;
     private Optional<com.bpodgursky.jbool_expressions.Expression> where ;
 

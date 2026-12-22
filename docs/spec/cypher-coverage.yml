@@ -205,8 +205,8 @@ rows:
     feature: "variable-length path [*m..n]"
     group: pattern
     status: refused
-    evidence: test:CypherShortestPathTranslatorTest#testVariableLengthOutsideShortestPathIsRefused
-    note: "Q38: every * outside shortestPath() is refused (it ran as one hop before); general variable-length paths are F2.2"
+    evidence: test:CypherVariableLengthTranslatorTest#testOpenUpperBoundIsRefused
+    note: "F2.2 (in progress): [:T*n..m] with one type, an upper bound m <= query.variableLength.maxHops (default 5) and an anchored node is translated and checked, then refused with 'Variable-length paths are not supported yet' until the engine runs it; open bounds, *0.., untyped or union types and unanchored patterns are refused with their own messages (Q38: never run as one hop)"
   - id: pat-shortest
     feature: "shortestPath()"
     group: pattern

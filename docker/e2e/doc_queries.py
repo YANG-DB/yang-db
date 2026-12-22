@@ -2647,8 +2647,19 @@ def shortest_path_check(fuse, os_url):
 
     a, b = source, by_len.get(1, source)
     for label, q, want in [
-        ("* outside shortestPath", "MATCH (a:Person)-[:Know*1..3]-(b:Person)" + where(a, b) + "RETURN *",
-         "Variable-length relationships are supported only inside shortestPath()"),
+        # F2.2 PR 2: a checked variable-length query is refused until the engine runs it; every other form by its rule
+        ("* outside shortestPath, not run yet", "MATCH (a:Person)-[:Know*1..3]-(b:Person)" + where(a, b) + "RETURN *",
+         "Variable-length paths are not supported yet"),
+        ("* with no upper bound", "MATCH (a:Person)-[:Know*]-(b:Person)" + where(a, b) + "RETURN *",
+         "Variable-length relationships need an upper bound"),
+        ("* over its maximum", "MATCH (a:Person)-[:Know*1..9]-(b:Person)" + where(a, b) + "RETURN *",
+         "is over the engine maximum 5 (query.variableLength.maxHops)"),
+        ("* of length 0", "MATCH (a:Person)-[:Know*0..2]-(b:Person)" + where(a, b) + "RETURN *",
+         "Zero-length relationships"),
+        ("* untyped", "MATCH (a:Person)-[*1..2]-(b:Person)" + where(a, b) + "RETURN *",
+         "need exactly one relationship type"),
+        ("* unanchored", "MATCH (a:Person)-[:Know*1..2]-(b:Person) RETURN *",
+         "need a label and a filter on at least one node"),
         ("allShortestPaths", "MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN *",
          "allShortestPaths() is not supported"),
         ("unbounded", "MATCH shortestPath((a:Person)-[:Know*]-(b:Person))" + where(a, b) + "RETURN *",

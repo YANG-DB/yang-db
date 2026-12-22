@@ -26,6 +26,7 @@ import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.EqualityExpr
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
+import com.yangdb.fuse.model.asgQuery.AsgVariableLength;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
@@ -123,10 +124,6 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
 
 
     public void apply(RelationshipPattern element, AsgQuery query, CypherStrategyContext context) {
-        if (element.length().nonEmpty() && !context.isShortestPath()) {
-            // Q38: the length used to be dropped, so [*1..3] ran as one hop
-            throw ShortestPathCypherRules.variableLengthOutsideShortestPath();
-        }
         final Option<LogicalVariable> variable = element.variable();
 
         int current = maxEntityNum(query)+1;
@@ -155,6 +152,15 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
 
         context.getScope().addNext(rel);
         context.scope(rel);
+        if (element.length().nonEmpty() && !context.isShortestPath()) {
+            // F2.2: one hop marked with n..m, checked by VariableLengthCypherRules (Q38: never a plain one hop)
+            final VariableLengthCypherRules.Form form = context.getVariableLength();
+            if (form == null || form.relationship != element) {
+                // never a plain one hop: a length that was not checked is refused
+                throw VariableLengthCypherRules.notSupported("a relationship length outside the checked MATCH pattern");
+            }
+            query.setVariableLength(new AsgVariableLength(current, form.minHops, form.maxHops));
+        }
 
         final Option<Expression> properties = element.properties();
         if (properties.nonEmpty()) {
