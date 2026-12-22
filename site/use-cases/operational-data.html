@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operational data as a graph, through zero-ETL · YANG-DB</title>
+<meta name="description" content="If your operational data already flows into OpenSearch through OpenSearch Ingestion, YANG-DB can map those indices and let an agent follow the links between records. You do not build a separate graph pipeline.">
+<meta property="og:title" content="Operational data as a graph, through zero-ETL · YANG-DB">
+<meta property="og:description" content="If your operational data already flows into OpenSearch through OpenSearch Ingestion, YANG-DB can map those indices and let an agent follow the links between records. You do not build a separate graph pipeline.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%2358a6ff' stroke-width='2'%3E%3Cline x1='8' y1='9' x2='16' y2='23'/%3E%3Cline x1='24' y1='9' x2='16' y2='23'/%3E%3C/g%3E%3Ccircle cx='8' cy='9' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='24' cy='9' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='16' cy='23' r='4' fill='%23f0883e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2" opacity=".7"><line x1="8" y1="9" x2="16" y2="23"/><line x1="24" y1="9" x2="16" y2="23"/></g><circle cx="8" cy="9" r="4" fill="#58a6ff"/><circle cx="24" cy="9" r="4" fill="#58a6ff"/><circle cx="16" cy="23" r="4" fill="#f0883e"/></svg>
+      YANG-DB
+    </a>
+    <div class="links">
+      <a href="/#use-cases">Use cases</a>
+      <a class="opt" href="/design-partners.html">Design partners</a>
+      <a class="opt" href="/#faq">FAQ</a>
+      <a href="/#engage"><b>Book a demo</b></a>
+    </div>
+  </div>
+</nav>
+
+<main id="top">
+<header class="hero">
+  <div class="wrap">
+    <p class="small muted"><a href="/#use-cases">&larr; All use cases</a></p>
+    <div class="eyebrow">Use case</div>
+    <h1 style="margin-top:14px">Operational data as a graph, through zero-ETL</h1>
+    <p style="margin-top:18px"><span class="badge b-prev">Design-partner preview</span></p>
+    <p class="lead">If your operational data already flows into OpenSearch through OpenSearch Ingestion, YANG-DB can map those indices and let an agent follow the links between records. You do not build a separate graph pipeline.</p>
+    <div class="cta"><a class="btn primary" href="/?interest=design-partner&amp;usecase=operational#engage">Try this on your data</a><a class="btn" href="/?interest=demo&amp;usecase=operational#engage">Book a demo</a></div>
+  </div>
+</header>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="eyebrow">The question</div>
+    <h2 style="margin-top:14px">What an agent can answer, and the evidence behind it</h2>
+    <div class="cols c2" style="margin-top:28px">
+      <div class="card"><h3>Who this is for</h3><p>Teams whose operational data lives in DynamoDB or DocumentDB.</p></div>
+      <div class="card"><h3>An agent can answer</h3><p>&ldquo;Which orders, customers and devices are linked to this account?&rdquo;</p></div>
+    </div>
+    <div class="card" style="margin-top:18px"><h3>The evidence path shows</h3><p>The records across tables that connect the account to the answer.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Where it stands</div>
+    <h2 style="margin-top:14px">What exists today, and what does not</h2>
+    <div class="cols c2" style="margin-top:28px">
+      <div class="card"><h3>Today</h3><ul><li>The mapping step works on any OpenSearch index today: the mapping assistant (<code>POST /fuse/mapping/suggest</code>) proposes types and links from your index mappings and checks them against your data.</li><li>Querying and evidence paths work on the mapped indices in the same way as in the retrieval use case.</li></ul></div>
+      <div class="card"><h3>Not yet</h3><p>The packaged flow (ingest from DynamoDB or DocumentDB, then map and query) is not built yet. This is a design-partner preview: we want to prove it on your data, with you.</p></div>
+    </div>
+    <div class="card" style="margin-top:18px"><h3>What we would ask of you</h3><p>One DynamoDB or DocumentDB table set that you are willing to bring into OpenSearch, and one question that crosses tables. See the <a href="/design-partners.html">design-partner program</a> for the full ask, and what you get.</p></div>
+    <div class="cta"><a class="btn primary" href="/?interest=design-partner&amp;usecase=operational#engage">Try this on your data</a></div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="eyebrow">More use cases</div>
+    <div class="cols c2" style="margin-top:22px">
+<a class="card" href="/use-cases/retrieval.html" style="color:inherit;text-decoration:none"><span class="badge b-now">Available now</span><h3>Enterprise retrieval with citations</h3><p>Teams building RAG or agents over documents, tickets, people and accounts already in OpenSearch.</p></a>
+<a class="card" href="/use-cases/observability.html" style="color:inherit;text-decoration:none"><span class="badge b-prev">Design-partner preview</span><h3>Observability: blast radius</h3><p>Platform and SRE teams with traces and logs in OpenSearch.</p></a>
+<a class="card" href="/use-cases/financial-risk.html" style="color:inherit;text-decoration:none"><span class="badge b-prev">Design-partner preview</span><h3>Financial and risk relationships</h3><p>Risk, compliance and research teams with news, filings and entity data in OpenSearch.</p></a>
+<a class="card" href="/use-cases/commerce.html" style="color:inherit;text-decoration:none"><span class="badge b-plan">Planned</span><h3>Commerce: related products for shopping agents</h3><p>Retail and marketplace teams with catalogs and behavior data in OpenSearch.</p></a>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="lk">
+      <a href="/">Home</a>
+      <a href="/design-partners.html">Design partners</a>
+      <a href="https://github.com/YANG-DB/yang-db">GitHub</a>
+      <a href="https://yang-db.github.io/yang-db/">Project site</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/info/mcp.md">MCP for agents</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/llms.txt">llms.txt</a>
+    </div>
+    <div>Open source, Apache 2.0. <span id="contact-line"></span></div>
+  </div>
+</footer>
+<script src="/config.js"></script>
+<script src="/page.js"></script>
+</body>
+</html>

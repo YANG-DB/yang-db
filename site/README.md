@@ -7,6 +7,7 @@ Plain HTML, CSS and a little JavaScript: no build step, no dependencies. The cop
 | File | What it is |
 |---|---|
 | `index.html` | The home page: hero, problem, what it does, how it works, use cases, proof, comparison, design partners, partners, form, FAQ |
+| `use-cases/*.html`, `design-partners.html`, `page.js` | One page per use case and the design-partner page. Written to the status in `docs/sales/site-content.md`; shared footer script `page.js`. The form preselects from `?interest=` and `?usecase=` |
 | `styles.css` | Styles. Same colour and type tokens as `docs/index.html`; follows the visitor's light or dark setting |
 | `app.js` | The form (posts JSON to `formEndpoint`), the Serverless note, the footer contact line |
 | `config.js` | **The settings to fill in before publishing:** `formEndpoint`, `contactEmail`, `origin` |

@@ -1661,6 +1661,9 @@ Listed in the order recommended.
       - [x] **Privacy notice (2026-12-21):** `site/privacy.html`, a standard notice for the contact form (what is stored,
         salted IP hash, Google Firebase as processor, 24-month retention, rights), linked from the form and footer. The
         owner must confirm the responsible party and the retention period; it is not legal advice.
+      - [x] **Sub-pages (2026-12-21):** one page per use case (`site/use-cases/*.html`, each with its honest status, what exists
+        today and what does not) and `site/design-partners.html` (program, ask, what is not supported yet); the form
+        preselects from `?interest=` and `?usecase=`; `site_check.py` now covers every page.
 - [ ] F55 **AWS storage tiers and managed offerings** *(research, 2026-12-19; needs a go-ahead and an estimate per
       item)*: how YANG-DB can use Graviton, UltraWarm, cold storage, managed storage (OR1/OR2/OM2), OpenSearch Serverless,
       zero-ETL and S3 Tables (Iceberg) to cost less and scale further. A graph hop is many small lookups in sequence, so

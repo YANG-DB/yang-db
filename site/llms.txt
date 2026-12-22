@@ -4,6 +4,14 @@
 
 Status (2026-12): release 0.18.1. Read-only. Smoke-tested on Amazon OpenSearch Service 2.19 and 3.9 (single-node domains); builds and tests against OpenSearch 3.10.1 in Docker. Not supported yet: OpenSearch Serverless, variable-length paths, graph algorithms, per-user authorization in the graph, multi-node and multi-engine AWS runs. No published result yet on answer quality against plain vector RAG.
 
+## Pages
+- [Use case: enterprise retrieval with citations](/use-cases/retrieval.html) (available now)
+- [Use case: operational data through zero-ETL](/use-cases/operational-data.html) (design-partner preview)
+- [Use case: observability blast radius](/use-cases/observability.html) (design-partner preview)
+- [Use case: financial and risk relationships](/use-cases/financial-risk.html) (design-partner preview)
+- [Use case: commerce related products](/use-cases/commerce.html) (planned)
+- [Design-partner program](/design-partners.html)
+
 ## Docs
 - [Project site](https://yang-db.github.io/yang-db/): overview, releases, roadmap
 - [GitHub repository](https://github.com/YANG-DB/yang-db): source and license
