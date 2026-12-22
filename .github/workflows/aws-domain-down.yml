@@ -1,0 +1,66 @@
+# AWS standing domain: tear down. Deletes ONLY the domain named yangdb-smoke-<the environment secret AWS_SMOKE_EXISTING_DOMAIN> and waits
+# until it is gone. Run by the owner, by hand, with confirm = delete (anything else stops the job before any AWS call). It deletes that one
+# exact name, never a sweep of yangdb-smoke-* domains (the per-run smoke's domains have their own delete). The smoke workflow itself never
+# deletes the standing domain. Same environment (aws-smoke: reviewer approval, main only), role and concurrency group as the smoke and the
+# spin-up. Runbook and IAM permissions: docs/deploy/aws/smoke/README.md ("Spin up and tear down the standing domain").
+# tests: .github/scripts/test_aws_smoke.py (StandingDomainLifecycle).
+name: "AWS standing domain: tear down"
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type delete to delete the standing domain (anything else stops the job before any AWS call)"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: aws-smoke
+  cancel-in-progress: false
+
+jobs:
+  domain-down:
+    name: Tear down the standing domain
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: aws-smoke
+    env:
+      AWS_REGION: us-east-2
+      DOMAIN_DOWN_CONFIRM: ${{ github.event.inputs.confirm }}
+      SMOKE_USE_EXISTING_DOMAIN: "true"
+      SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
+      DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+    steps:
+      # first: nothing else runs, and no AWS call is made, unless the confirmation is exactly "delete"
+      - name: Check the confirmation
+        run: |
+          if [ "$DOMAIN_DOWN_CONFIRM" != delete ]; then
+            echo "Refused: confirm must be exactly 'delete'. Nothing was called." >&2
+            exit 1
+          fi
+
+      - name: Mask the account ID and the domain name
+        run: |
+          acct=$(printf '%s' "$DEPLOYER_ROLE_ARN" | cut -d: -f5)
+          [ -n "$acct" ] && echo "::add-mask::$acct"
+          [ -n "$SMOKE_EXISTING_DOMAIN" ] && echo "::add-mask::yangdb-smoke-$SMOKE_EXISTING_DOMAIN"
+          exit 0
+      - uses: actions/checkout@v4
+
+      # no AWS call: the secret holds a valid suffix
+      - name: Check the settings (no AWS call)
+        run: bash docs/deploy/aws/smoke/smoke.sh preflight
+
+      - name: Assume the deployer role (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      # Deletes the domain of the secret and nothing else, waits until it is gone (at most 30 minutes); fails if it is still there
+      - name: Delete the standing domain and verify it is gone
+        run: bash docs/deploy/aws/smoke/smoke.sh domain-down
