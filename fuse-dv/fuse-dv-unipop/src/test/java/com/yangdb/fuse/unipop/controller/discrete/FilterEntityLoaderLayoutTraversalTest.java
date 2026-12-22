@@ -29,6 +29,7 @@ import org.opensearch.action.search.SearchType;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.transport.client.Client;
 import org.unipop.configuration.UniGraphConfiguration;
+import org.unipop.process.strategyregistrar.StrategyProvider;
 import org.unipop.query.controller.ControllerManager;
 import org.unipop.query.controller.UniQueryController;
 import org.unipop.structure.UniGraph;
@@ -83,8 +84,8 @@ public class FilterEntityLoaderLayoutTraversalTest {
         int n = 0;
         for (Map.Entry<String, List<String>> owner : OWNS.entrySet()) {
             for (String d : owner.getValue()) {
-                bulk.add(client.prepareIndex(OWN).setId("own" + n + ".out").setSource(own("out", owner.getKey(), "Person", d, "Dragon")));
-                bulk.add(client.prepareIndex(OWN).setId("own" + n + ".in").setSource(own("in", d, "Dragon", owner.getKey(), "Person")));
+                bulk.add(client.prepareIndex(OWN).setId("own" + n + ".out").setSource(relationship("Own", "out", owner.getKey(), "Person", d, "Dragon")));
+                bulk.add(client.prepareIndex(OWN).setId("own" + n + ".in").setSource(relationship("Own", "in", d, "Dragon", owner.getKey(), "Person")));
                 n++;
             }
         }
@@ -93,6 +94,11 @@ public class FilterEntityLoaderLayoutTraversalTest {
             client.admin().indices().prepareRefresh(index).get();
         }
 
+        graph = graph(client, schema(), new DiscreteTraversalTest.NewStandardStrategyProvider());
+    }
+
+    /** a graph over the discrete controllers on the embedded node */
+    static UniGraph graph(Client client, GraphElementSchemaProvider schemaProvider, StrategyProvider strategies) throws Exception {
         OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
         configuration.setClusterName(CLUSTER_NAME);
         configuration.setElasticGraphScrollSize(1000);
@@ -104,8 +110,7 @@ public class FilterEntityLoaderLayoutTraversalTest {
         uniGraphConfiguration.setBulkStart(1000);
         MetricRegistry registry = new MetricRegistry();
         SearchOrderProviderFactory orderProvider = context -> SearchOrderProvider.of(SearchOrderProvider.EMPTY, SearchType.DEFAULT);
-        GraphElementSchemaProvider schemaProvider = schema();
-        graph = new FuseUniGraph(uniGraphConfiguration, uniGraph -> new ControllerManager() {
+        return new FuseUniGraph(uniGraphConfiguration, uniGraph -> new ControllerManager() {
             @Override
             public Set<UniQueryController> getControllers() {
                 return ImmutableSet.of(
@@ -118,10 +123,11 @@ public class FilterEntityLoaderLayoutTraversalTest {
             @Override
             public void close() {
             }
-        }, new DiscreteTraversalTest.NewStandardStrategyProvider());
+        }, strategies);
     }
 
-    private static Map<String, Object> own(String direction, String a, String aType, String b, String bType) {
+    /** a relationship document as the loader writes it (one per direction) */
+    static Map<String, Object> relationship(String type, String direction, String a, String aType, String b, String bType) {
         Map<String, Object> entityA = new HashMap<>();
         entityA.put("id", a);
         entityA.put("type", aType);
@@ -129,7 +135,7 @@ public class FilterEntityLoaderLayoutTraversalTest {
         entityB.put("id", b);
         entityB.put("type", bType);
         Map<String, Object> doc = new HashMap<>();
-        doc.put("type", "Own");
+        doc.put("type", type);
         doc.put("direction", direction);
         doc.put("entityA", entityA);
         doc.put("entityB", entityB);
@@ -150,13 +156,13 @@ public class FilterEntityLoaderLayoutTraversalTest {
         return new GraphElementSchemaProvider.Impl(
                 Arrays.asList(person, dragon, blackDragon),
                 Arrays.asList(
-                        ownSchema(end("entityA.id", "Person", null), end("entityB.id", "Dragon", null), Direction.OUT, own),
-                        ownSchema(end("entityA.id", "Dragon", null), end("entityB.id", "Person", null), Direction.IN, own),
+                        relationshipSchema("Own", end("entityA.id", "Person", null), end("entityB.id", "Dragon", null), Direction.OUT, own),
+                        relationshipSchema("Own", end("entityA.id", "Dragon", null), end("entityB.id", "Person", null), Direction.IN, own),
                         // (Person)-[Own]->(BlackDragon) from the BlackDragon side; its documents store Dragon
-                        ownSchema(end("entityA.id", "BlackDragon", "Dragon"), end("entityB.id", "Person", null), Direction.IN, own)));
+                        relationshipSchema("Own", end("entityA.id", "BlackDragon", "Dragon"), end("entityB.id", "Person", null), Direction.IN, own)));
     }
 
-    private static GraphEdgeSchema.End end(String idField, String label, String storedType) {
+    static GraphEdgeSchema.End end(String idField, String label, String storedType) {
         List<GraphRedundantPropertySchema> redundant = Collections.singletonList(
                 new GraphRedundantPropertySchema.Impl("id", idField, "string"));
         return storedType == null ?
@@ -165,8 +171,9 @@ public class FilterEntityLoaderLayoutTraversalTest {
                         Optional.empty(), Optional.empty(), Optional.of(storedType));
     }
 
-    private static GraphEdgeSchema ownSchema(GraphEdgeSchema.End a, GraphEdgeSchema.End b, Direction direction, StaticIndexPartitions index) {
-        return new GraphEdgeSchema.Impl("Own", new GraphElementConstraint.Impl(__.has(T.label, "Own")),
+    /** an edge schema as the factory generates it for a loader-layout relationship */
+    static GraphEdgeSchema relationshipSchema(String type, GraphEdgeSchema.End a, GraphEdgeSchema.End b, Direction direction, StaticIndexPartitions index) {
+        return new GraphEdgeSchema.Impl(type, new GraphElementConstraint.Impl(__.has(T.label, type)),
                 Optional.of(a), Optional.of(b), direction,
                 Optional.of(new GraphEdgeSchema.DirectionSchema.Impl("direction", "out", "in")),
                 Optional.empty(), Optional.of(index), Collections.emptyList(),

@@ -102,7 +102,9 @@ public abstract class UniBulkStep<S, E> extends AbstractStep<S, E> {
     //region AbstractStep Implementation
     @Override
     protected Traverser.Admin<E> processNextStart() throws NoSuchElementException {
-        if (this.results.equals(EmptyIterator.instance())) {
+        // read the starts again once the results ran out: a step inside repeat() gets new starts after that (F2.2).
+        // The results of a read that found no starts are empty for good (javaslang's flatMap checks its source once)
+        if (!this.results.hasNext()) {
             this.results = process();
         }
 
