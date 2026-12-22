@@ -47,7 +47,6 @@ import org.unipop.process.strategyregistrar.StandardStrategyProvider;
 import org.unipop.query.controller.ControllerManager;
 import org.unipop.query.controller.UniQueryController;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -74,15 +73,10 @@ public class DiscreteElementReduceControllerTotalHitsTest {
         GlobalElasticEmbeddedNode.getInstance(DiscreteTraversalTest.CLUSTER_NAME);
         OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
         configuration.setClusterName(DiscreteTraversalTest.CLUSTER_NAME);
-        configuration.setElasticGraphScrollSize(1000);
-        configuration.setElasticGraphMaxSearchSize(1_000_000_000L);
-        configuration.setElasticGraphDefaultSearchSize(10_000_000L);
-        configuration.setElasticGraphScrollTime(600000);
 
         GraphElementSchemaProvider schemaProvider = new GraphElementSchemaProvider.Impl(
                 Collections.singletonList(new GraphVertexSchema.Impl("Horse", new StaticIndexPartitions(INDEX),
-                        Arrays.asList(new GraphElementPropertySchema.Impl("name", "string"),
-                                new GraphElementPropertySchema.Impl("distance", "int")))),
+                        Collections.singletonList(new GraphElementPropertySchema.Impl("distance", "int")))),
                 Collections.emptyList());
 
         UniGraphConfiguration uniGraphConfiguration = new UniGraphConfiguration();
@@ -122,7 +116,6 @@ public class DiscreteElementReduceControllerTotalHitsTest {
                 Map<String, Object> horse = new HashMap<>();
                 horse.put("id", "h" + i);
                 horse.put("type", "Horse");
-                horse.put("name", "horse number " + i);
                 horse.put("distance", i);
                 i++;
                 return horse;
