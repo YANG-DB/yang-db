@@ -24,6 +24,15 @@
     el.addEventListener("click", function () { interest.value = el.getAttribute("data-interest"); });
   });
 
+  // Links from other pages can preselect the form: /?interest=design-partner&usecase=retrieval#engage
+  var params = new URLSearchParams(window.location.search);
+  var wanted = params.get("interest");
+  if (wanted && Array.prototype.some.call(interest.options, function (o) { return o.value === wanted; })) interest.value = wanted;
+  var uc = params.get("usecase");
+  if (uc) {
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="usecase"]'), function (b) { if (b.value === uc) b.checked = true; });
+  }
+
   function show(text, ok) {
     msg.textContent = text;
     msg.className = "notice" + (ok ? " ok" : "");
