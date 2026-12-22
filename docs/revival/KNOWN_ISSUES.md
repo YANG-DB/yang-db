@@ -385,7 +385,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Tests:** `DiscreteLargeScanMemoryTest` (150,000 vertices in an embedded OpenSearch; the live heap may grow less than
   25 MB while 120,000 rows are read: before the fix it grew 94 MB) and `UniBulkStepMemoryTest` (a bulk step half read
   must hold none of the first 1,000 rows: before the fix it held all 1,000).
-- **Verified on AWS** (2026-12-19, smoke run 50436832464, `main` at the #464 merge, 2,000,000 Horse rows, engine heap 2g):
+- **Verified on AWS** (2026-12-19, `main` at the #464 merge, 2,000,000 Horse rows, engine heap 2g):
   62 checks passed, 0 failed. The 2M projection saved 2,000,500 rows and read back in 2,001 pages; concurrency with the
   rows loaded was 50 of 50 right at 12.7 q/s (before: 5 of 50 at 0.1 q/s). Not part of this fix: counting Horse in pages
   of 10,000 takes about 125 s.
