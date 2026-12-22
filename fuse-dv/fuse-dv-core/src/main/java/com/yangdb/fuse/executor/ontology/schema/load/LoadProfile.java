@@ -25,9 +25,11 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -95,22 +97,39 @@ public class LoadProfile {
      * runs {@code load} inside the profile. The load's own exception propagates after the settings are restored.
      */
     public void around(Collection<String> indices, Runnable load) {
-        if (!settings.profile() || indices.isEmpty()) {
-            load.run();
-            return;
-        }
-        List<String> applied = new ArrayList<>();
+        Session session = open();
         try {
-            for (String index : indices) {
-                try {
-                    enter(index, applied);
-                } catch (RuntimeException e) {
-                    logger.warn("load profile not applied to {}: {}", index, e.toString());
-                }
-            }
+            indices.forEach(session::enter);
             load.run();
         } finally {
-            leave(indices, applied);
+            session.close();
+        }
+    }
+
+    /** a load whose indices are known only as its rows arrive: {@link Session#enter} each before sending to it */
+    public Session open() {
+        return new Session();
+    }
+
+    /** the indices one load put in the profile; {@link #close} restores and refreshes them */
+    public final class Session {
+        private final Set<String> indices = new LinkedHashSet<>();
+        private final List<String> applied = new ArrayList<>();
+
+        /** puts {@code index} in the profile the first time this load sees it */
+        public void enter(String index) {
+            if (!settings.profile() || !indices.add(index))
+                return;
+            try {
+                LoadProfile.this.enter(index, applied);
+            } catch (RuntimeException e) {
+                logger.warn("load profile not applied to {}: {}", index, e.toString());
+            }
+        }
+
+        public void close() {
+            if (!indices.isEmpty())
+                leave(indices, applied);
         }
     }
 

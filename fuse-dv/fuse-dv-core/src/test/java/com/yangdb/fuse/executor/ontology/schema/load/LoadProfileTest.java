@@ -100,6 +100,25 @@ public class LoadProfileTest {
     }
 
     @Test
+    public void testSessionAppliesEachIndexOnceWhenFirstSeenAndRestoresAllAtClose() {
+        FakeOps ops = new FakeOps().index("a", null, 1).index("b", null, 1);
+        LoadProfile.Session session = new LoadProfile(ops, on()).open();
+        session.enter("a");
+        session.enter("a");
+        Assert.assertEquals(Arrays.asList("apply a"), ops.calls);
+        session.enter("b");
+        session.close();
+        Assert.assertEquals(Arrays.asList("apply a", "apply b", "restore a", "restore b", "refresh [a, b]"), ops.calls);
+    }
+
+    @Test
+    public void testSessionThatSawNoIndexTouchesNothing() {
+        FakeOps ops = new FakeOps().index("a", null, 1);
+        new LoadProfile(ops, on()).open().close();
+        Assert.assertTrue(ops.calls.isEmpty());
+    }
+
+    @Test
     public void testReplicasStayZeroWhenTheyWereZero() {
         FakeOps ops = new FakeOps().index("a", null, 0);
         List<Integer> during = new ArrayList<>();

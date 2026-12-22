@@ -32,6 +32,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 
 /**
  * Sends index requests in bulks of at most {@link LoadSettings#maxRows()} rows / {@link LoadSettings#maxBytes()} bytes.
@@ -65,36 +66,58 @@ public class ChunkedBulkLoader {
         this.sleeper = sleeper;
     }
 
-    /** the number of chunks {@code requests} is split into: the same split {@link #send} makes */
-    public List<List<IndexRequest>> split(List<IndexRequest> requests) {
-        List<List<IndexRequest>> chunks = new ArrayList<>();
-        List<IndexRequest> current = new ArrayList<>();
-        long bytes = 0;
-        for (IndexRequest request : requests) {
+    /** sends {@code requests} in chunks: the same as adding them one by one to an {@link #open} load */
+    public void send(List<IndexRequest> requests, Response upload) {
+        Chunks chunks = open(upload);
+        requests.forEach(chunks::add);
+        chunks.close();
+    }
+
+    /** a load whose rows are added one by one: only the chunk being filled is held */
+    public Chunks open(Response upload) {
+        return new Chunks(upload);
+    }
+
+    /**
+     * Fills a chunk and sends it when the next row would pass {@link LoadSettings#maxRows()} or
+     * {@link LoadSettings#maxBytes()}. The failure of a whole chunk names the total ("bulk 2 of 3"), which is known only
+     * at {@link #close}, so those failures are added to the report then.
+     */
+    public final class Chunks {
+        private final Response upload;
+        private final List<IntFunction<FuseError>> failedChunks = new ArrayList<>();
+        private List<IndexRequest> current = new ArrayList<>();
+        private long bytes;
+        private int sent;
+
+        private Chunks(Response upload) {
+            this.upload = upload;
+        }
+
+        public void add(IndexRequest request) {
             long size = request.source() == null ? 0 : request.source().length();
-            if (!current.isEmpty() && (current.size() >= settings.maxRows() || bytes + size > settings.maxBytes())) {
-                chunks.add(current);
-                current = new ArrayList<>();
-                bytes = 0;
-            }
+            if (!current.isEmpty() && (current.size() >= settings.maxRows() || bytes + size > settings.maxBytes()))
+                flush();
             current.add(request);
             bytes += size;
         }
-        if (!current.isEmpty())
-            chunks.add(current);
-        return chunks;
-    }
 
-    public void send(List<IndexRequest> requests, Response upload) {
-        List<List<IndexRequest>> chunks = split(requests);
-        int number = 0;
-        for (List<IndexRequest> chunk : chunks) {
-            number++;
-            sendChunk(chunk, number, chunks.size(), upload);
+        /** sends the last chunk and reports the chunks that failed */
+        public void close() {
+            if (!current.isEmpty())
+                flush();
+            failedChunks.forEach(failure -> upload.failure(failure.apply(sent)));
+        }
+
+        private void flush() {
+            sent++;
+            sendChunk(current, sent, upload, failedChunks);
+            current = new ArrayList<>();
+            bytes = 0;
         }
     }
 
-    private void sendChunk(List<IndexRequest> chunk, int number, int total, Response upload) {
+    private void sendChunk(List<IndexRequest> chunk, int number, Response upload, List<IntFunction<FuseError>> failedChunks) {
         List<IndexRequest> pending = chunk;
         long wait = settings.backoffMs();
         for (int attempt = 0; ; attempt++) {
@@ -119,18 +142,19 @@ public class ChunkedBulkLoader {
                 pending = rejected;
             } catch (Exception err) {
                 if (!isRejection(err) || attempt >= settings.retries()) {
-                    upload.failure(new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: %s",
-                            number, total, pending.size(), err)));
-                    logger.error("bulk {} of {} failed: {}", number, total, err.toString());
+                    int rows = pending.size();
+                    failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: %s",
+                            number, total, rows, err)));
+                    logger.error("bulk {} failed: {}", number, err.toString());
                     return;
                 }
             }
-            logger.warn("bulk {} of {} rejected, retry {} of {} in {} ms", number, total, attempt + 1, settings.retries(), wait);
+            logger.warn("bulk {} rejected, retry {} of {} in {} ms", number, attempt + 1, settings.retries(), wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                upload.failure(new FuseError("commit failed", String.format("bulk %d of %d interrupted while waiting to retry", number, total)));
+                failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d interrupted while waiting to retry", number, total)));
                 return;
             }
             wait = Math.min(wait * 2, 30_000);

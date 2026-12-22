@@ -104,7 +104,6 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
 
     @Override
     public LoadResponse<String, FuseError> load(String type, String label, File data, GraphDataLoader.Directive directive) throws IOException {
-        DataTransformerContext context;
         String contentType = Files.probeContentType(data.toPath());
         if(Objects.isNull(contentType))
             contentType = getZipType(data);
@@ -124,43 +123,28 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
             }
         }
 
-        context = transformer.transform(readCsv(type, label, new FileReader(data.getAbsoluteFile())), directive);
-        return load(context, directive);
+        try (Reader reader = new BufferedReader(new FileReader(data.getAbsoluteFile()))) {
+            return load(readCsv(type, label, reader), directive);
+        }
     }
 
     @Override
     public LoadResponse<String, FuseError> load(String type, String label, String payload, GraphDataLoader.Directive directive) throws IOException {
-        //todo
-        DataTransformerContext context = transformer.transform(new CSVTransformer.CsvElement() {
-            @Override
-            public String label() {
-                return label;
-            }
-
-            @Override
-            public String type() {
-                return type;
-            }
-
-            @Override
-            public Reader content() {
-                return new StringReader(payload);
-            }
-        }, directive);
-        return load(context, directive);
+        return load(readCsv(type, label, new StringReader(payload)), directive);
     }
 
     /**
-     * load data into E/S
-     *
-     * @param context
-     * @param directive
-     * @return
+     * load data into E/S: the rows are read, translated and sent one chunk ({@link LoadSettings#maxRows()} rows) at a
+     * time, so the heap a load needs does not grow with the file (only the report's list of loaded ids does)
      */
-    private LoadResponse<String, FuseError> load(DataTransformerContext context, GraphDataLoader.Directive directive) {
-        //send the rows in chunks, inside the bulk-load profile
-        Response upload = LoadUtils.loadChunked(schema, client, context, LoadUtils.opType(directive), loadSettings);
-        return new LoadResponseImpl().response(context.getTransformationResponse()).response(upload);
+    private LoadResponse<String, FuseError> load(CSVTransformer.CsvElement csv, GraphDataLoader.Directive directive) {
+        Response transformation = new Response("Transformation");
+        Response upload = LoadUtils.loadChunked(schema, client, LoadUtils.opType(directive), loadSettings,
+                batches -> transformer.transform(csv, loadSettings.maxRows(), batch -> {
+                    transformation.failure(batch.getTransformationResponse().getFailures());
+                    batches.accept(batch);
+                }));
+        return new LoadResponseImpl().response(transformation).response(upload);
     }
 
     private CSVTransformer.CsvElement readCsv(String type, String label, Reader reader) {

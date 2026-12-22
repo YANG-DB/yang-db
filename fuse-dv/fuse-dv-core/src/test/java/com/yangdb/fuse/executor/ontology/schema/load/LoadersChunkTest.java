@@ -44,7 +44,10 @@ public class LoadersChunkTest {
     @Test
     public void testCsvLoaderSendsALargeFileInChunks() throws Exception {
         CSVTransformer transformer = Mockito.mock(CSVTransformer.class);
-        Mockito.when(transformer.transform(Mockito.any(), Mockito.any())).thenReturn(context(250, 0));
+        Mockito.doAnswer(i -> {
+            i.<java.util.function.Consumer<DataTransformerContext<Object>>>getArgument(2).accept(context(250, 0));
+            return null;
+        }).when(transformer).transform(Mockito.any(), Mockito.anyInt(), Mockito.any());
         IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(client, transformer, schema);
         loader.setLoadSettings(settings);
 

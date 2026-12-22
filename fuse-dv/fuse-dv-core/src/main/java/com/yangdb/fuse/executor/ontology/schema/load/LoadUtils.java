@@ -45,11 +45,10 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Optional;
 import java.util.TimeZone;
+import java.util.function.Consumer;
 
 /**
  * documents bulk loading utilities
@@ -103,28 +102,48 @@ public class LoadUtils {
      */
     public static Response loadChunked(PartitionResolver schema, Client client, DataTransformerContext<Object> context,
                                        IndexRequest.OpType opType, LoadSettings settings) {
-        return loadChunked(schema, context, opType, settings,
-                new ChunkedBulkLoader(settings, request -> client.bulk(request).actionGet()),
-                new LoadProfile(new ClientIndexOps(client), settings));
+        return loadChunked(schema, client, opType, settings, batches -> batches.accept(context));
     }
 
-    static Response loadChunked(PartitionResolver schema, DataTransformerContext<Object> context, IndexRequest.OpType opType,
-                                LoadSettings settings, ChunkedBulkLoader loader, LoadProfile profile) {
+    /**
+     * Loads documents that arrive in batches (a CSV read a few rows at a time): each batch is turned into index requests
+     * and sent as above, so a load holds one batch and one chunk, not the whole file.
+     *
+     * @param source hands each batch to the consumer it is given, in order
+     */
+    public static Response loadChunked(PartitionResolver schema, Client client, IndexRequest.OpType opType, LoadSettings settings,
+                                       Consumer<Consumer<DataTransformerContext<Object>>> source) {
+        return loadChunked(schema, opType, new ChunkedBulkLoader(settings, request -> client.bulk(request).actionGet()),
+                new LoadProfile(new ClientIndexOps(client), settings), source);
+    }
+
+    static Response loadChunked(PartitionResolver schema, IndexRequest.OpType opType, ChunkedBulkLoader loader, LoadProfile profile,
+                                Consumer<Consumer<DataTransformerContext<Object>>> source) {
         Response upload = new Response("upload");
-        List<IndexRequest> requests = new ArrayList<>();
-        for (List<DocumentBuilder> documents : Arrays.asList(context.getEntities(), context.getRelations())) {
-            for (DocumentBuilder document : documents) {
-                try {
-                    if (document.isSuccess())
-                        requests.add(indexRequest(schema, document, opType));
-                } catch (FuseError.FuseErrorException e) {
-                    upload.failure(e.getError());
+        LoadProfile.Session session = profile.open();
+        try {
+            ChunkedBulkLoader.Chunks chunks = loader.open(upload);
+            source.accept(context -> {
+                for (List<DocumentBuilder> documents : Arrays.asList(context.getEntities(), context.getRelations())) {
+                    for (DocumentBuilder document : documents) {
+                        if (!document.isSuccess())
+                            continue;
+                        IndexRequest request;
+                        try {
+                            request = indexRequest(schema, document, opType);
+                        } catch (FuseError.FuseErrorException e) {
+                            upload.failure(e.getError());
+                            continue;
+                        }
+                        session.enter(request.index());
+                        chunks.add(request);
+                    }
                 }
-            }
+            });
+            chunks.close();
+        } finally {
+            session.close();
         }
-        Set<String> indices = new LinkedHashSet<>();
-        requests.forEach(request -> indices.add(request.index()));
-        profile.around(indices, () -> loader.send(requests, upload));
         return upload;
     }
 

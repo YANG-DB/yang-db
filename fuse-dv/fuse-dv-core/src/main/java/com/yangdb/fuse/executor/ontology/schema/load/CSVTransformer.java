@@ -49,6 +49,7 @@ import org.opensearch.transport.client.Client;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.*;
+import java.util.function.Consumer;
 
 import static com.yangdb.fuse.executor.opensearch.ElasticIndexProviderMappingFactory.*;
 import static com.yangdb.fuse.executor.ontology.DataTransformer.Utils.TYPE;
@@ -93,28 +94,68 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         this.mapper = new ObjectMapper();
     }
 
+    /** the whole file in one context; {@link #transform(CsvElement, int, Consumer)} reads it a batch at a time */
     @Override
     public DataTransformerContext transform(CSVTransformer.CsvElement data, GraphDataLoader.Directive directive) {
         DataTransformerContext context = new DataTransformerContext(mapper);
+        transform(data, Integer.MAX_VALUE, batch -> {
+            context.getEntities().addAll(batch.getEntities());
+            context.getRelations().addAll(batch.getRelations());
+            context.getTransformationResponse().failure(batch.getTransformationResponse().getFailures());
+        });
+        return context;
+    }
+
+    /**
+     * Reads the rows one by one and hands them to {@code batches} translated, at most {@code batchRows} rows a batch,
+     * so a load holds one batch and not the whole file. A row the parser can't read ends the file: the rows before it
+     * are handed on, and the last batch reports the error.
+     */
+    public void transform(CSVTransformer.CsvElement data, int batchRows, Consumer<DataTransformerContext<Object>> batches) {
         try (CSVParser csvRecords = new CSVParser(data.content(), CSVFormat.DEFAULT
                 .withFirstRecordAsHeader()
                 .withIgnoreHeaderCase()
                 .withTrim())) {
-
-            List<CSVRecord> dataRecords = csvRecords.getRecords();
-            if (accessor.entity(data.label()).isPresent()) {
-                EntityType entityType = accessor.entity$(data.label());
-                dataRecords.forEach(r -> context.withEntity(translate(context, entityType, r.toMap())));
-            } else if (accessor.relation(data.label()).isPresent()) {
-                RelationshipType relType = accessor.relation$(data.label());
-                // the declared redundant fields the rows don't carry, read from the entities already loaded (Q32)
-                Map<String, Map<String, Object>> sides = sideSources(relType, dataRecords);
-                //store both sides
-                dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "in", sides)));
-                dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "out", sides)));
+            Iterator<CSVRecord> rows = csvRecords.iterator();
+            List<CSVRecord> batch = new ArrayList<>();
+            while (true) {
+                try {
+                    if (!rows.hasNext())
+                        break;
+                    batch.add(rows.next());
+                } catch (IllegalStateException e) {
+                    // commons-csv wraps the IOException of a malformed row (an unclosed quote) in an IllegalStateException
+                    DataTransformerContext<Object> last = translate(data.label(), batch);
+                    last.getTransformationResponse().failure(new FuseError("CSV parse error",
+                            String.format("the rows after row %d were not loaded: %s", csvRecords.getRecordNumber(), e.getMessage())));
+                    batches.accept(last);
+                    return;
+                }
+                if (batch.size() >= batchRows) {
+                    batches.accept(translate(data.label(), batch));
+                    batch = new ArrayList<>();
+                }
             }
+            if (!batch.isEmpty())
+                batches.accept(translate(data.label(), batch));
         } catch (IOException e) {
             throw new FuseError.FuseErrorException("Error while building graph Element from csv row ", e);
+        }
+    }
+
+    /** the documents of {@code dataRecords}: one per entity row, two (in and out) per relation row */
+    private DataTransformerContext<Object> translate(String label, List<CSVRecord> dataRecords) {
+        DataTransformerContext<Object> context = new DataTransformerContext<>(mapper);
+        if (accessor.entity(label).isPresent()) {
+            EntityType entityType = accessor.entity$(label);
+            dataRecords.forEach(r -> context.withEntity(translate(context, entityType, r.toMap())));
+        } else if (accessor.relation(label).isPresent()) {
+            RelationshipType relType = accessor.relation$(label);
+            // the declared redundant fields the rows don't carry, read from the entities already loaded (Q32)
+            Map<String, Map<String, Object>> sides = sideSources(relType, dataRecords);
+            //store both sides
+            dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "in", sides)));
+            dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "out", sides)));
         }
         return context;
     }

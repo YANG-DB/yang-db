@@ -31,6 +31,11 @@ public class LoadUtilsTest {
         return client;
     }
 
+    /** the context as the one batch of a load */
+    private static Response loadChunked(DataTransformerContext<Object> context, ChunkedBulkLoader loader, LoadProfile profile) {
+        return LoadUtils.loadChunked(RESOLVER, IndexRequest.OpType.INDEX, loader, profile, batches -> batches.accept(context));
+    }
+
     // ---- characterization: what the loader did before F10a (still available as load / submit) ----
 
     @Test
@@ -77,7 +82,7 @@ public class LoadUtilsTest {
         List<Integer> sizes = new ArrayList<>();
         LoadSettings settings = new LoadSettings(1_000, Long.MAX_VALUE, 0, 1, true, false);
         LoadProfileTest.FakeOps ops = new LoadProfileTest.FakeOps().index("idx_dragon", null, 1);
-        Response upload = LoadUtils.loadChunked(RESOLVER, context(2_500, 500), IndexRequest.OpType.INDEX, settings,
+        Response upload = loadChunked(context(2_500, 500),
                 new ChunkedBulkLoader(settings, r -> {
                     sizes.add(r.requests().size());
                     return allOk(r);
@@ -92,7 +97,7 @@ public class LoadUtilsTest {
     public void testLoadChunkedRestoresTheSettingsWhenTheTransportFails() {
         LoadSettings settings = new LoadSettings(10, Long.MAX_VALUE, 0, 1, true, false);
         LoadProfileTest.FakeOps ops = new LoadProfileTest.FakeOps().index("idx_dragon", "5s", 1);
-        Response upload = LoadUtils.loadChunked(RESOLVER, context(25, 0), IndexRequest.OpType.INDEX, settings,
+        Response upload = loadChunked(context(25, 0),
                 new ChunkedBulkLoader(settings, r -> {
                     throw new IllegalStateException("node went away");
                 }), new LoadProfile(ops, settings));
@@ -108,12 +113,36 @@ public class LoadUtilsTest {
         DataTransformerContext<Object> context = context(2, 0);
         context.getEntities().add(new DocumentBuilder(error));
         List<Integer> sizes = new ArrayList<>();
-        Response upload = LoadUtils.loadChunked(RESOLVER, context, IndexRequest.OpType.INDEX, settings,
+        Response upload = loadChunked(context,
                 new ChunkedBulkLoader(settings, r -> {
                     sizes.add(r.requests().size());
                     return allOk(r);
                 }), new LoadProfile(new LoadProfileTest.FakeOps(), settings));
         Assert.assertEquals(Arrays.asList(2), sizes);
+    }
+
+    @Test
+    public void testLoadChunkedSendsEachBatchBeforeTheNextArrivesAndProfilesEveryIndexOnce() {
+        LoadSettings settings = new LoadSettings(100, Long.MAX_VALUE, 0, 1, true, false);
+        LoadProfileTest.FakeOps ops = new LoadProfileTest.FakeOps().index("idx_dragon", null, 1).index("idx_fire", null, 1);
+        PartitionResolver resolver = Mockito.mock(PartitionResolver.class);
+        Mockito.when(resolver.getPartition(Mockito.anyString())).thenAnswer(i ->
+                new com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions("Idx_" + i.getArgument(0)));
+        List<Integer> sent = new ArrayList<>();
+        List<Integer> sentBeforeBatch = new ArrayList<>();
+        Response upload = LoadUtils.loadChunked(resolver, IndexRequest.OpType.INDEX, new ChunkedBulkLoader(settings, r -> {
+            sent.add(r.requests().size());
+            return allOk(r);
+        }), new LoadProfile(ops, settings), batches -> {
+            for (int batch = 0; batch < 3; batch++) {
+                sentBeforeBatch.add(sent.stream().mapToInt(Integer::intValue).sum());
+                batches.accept(batch == 2 ? context(0, 150) : context(150, 0));
+            }
+        });
+        Assert.assertEquals("a full chunk goes out before the next batch is read", Arrays.asList(0, 100, 200), sentBeforeBatch);
+        Assert.assertEquals(450, upload.getSuccesses().size());
+        Assert.assertEquals(Arrays.asList("apply idx_dragon", "apply idx_fire", "restore idx_dragon", "restore idx_fire",
+                "refresh [idx_dragon, idx_fire]"), ops.calls);
     }
 
     @Test
