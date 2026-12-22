@@ -34,6 +34,8 @@ import java.util.Objects;
  *     relationship it follows (a node reached twice counts twice)</li>
  *     <li>{@code maxFrontier}: nodes one hop expands, over the cursor</li>
  *     <li>{@code maxEdgesPerNode}: relationships one hop follows from a single node</li>
+ *     <li>{@code maxPaths}: partial paths a variable-length relationship ({@code [:T*n..m]}, F2.2) holds at one level,
+ *     over the cursor</li>
  *     <li>{@code timeoutMs}: time one page call may spend in the traversal</li>
  *     <li>{@code onBreach}: {@code fail} (the default) refuses the call with an error naming the budget and the hop;
  *     {@code truncate} stops the traversal and returns what it found, flagged {@code truncated}</li>
@@ -44,6 +46,7 @@ public class TraversalBudget {
     public static final String MAX_NODES = "maxNodes";
     public static final String MAX_FRONTIER = "maxFrontier";
     public static final String MAX_EDGES_PER_NODE = "maxEdgesPerNode";
+    public static final String MAX_PATHS = "maxPaths";
     public static final String TIMEOUT_MS = "timeoutMs";
 
     public enum OnBreach {
@@ -61,6 +64,12 @@ public class TraversalBudget {
         this.onBreach = onBreach;
     }
 
+    /** F2.2: the same budget with a {@code maxPaths} limit */
+    public TraversalBudget withMaxPaths(Long maxPaths) {
+        this.maxPaths = maxPaths;
+        return this;
+    }
+
     /**
      * the budget a cursor runs with: each limit is the lower of the configured cap and the requested one (a request
      * can't raise a cap); {@code onBreach} is the request's, else the configured one, else {@code fail}
@@ -75,7 +84,7 @@ public class TraversalBudget {
                 lower(caps.maxFrontier, asked.maxFrontier),
                 lower(caps.maxEdgesPerNode, asked.maxEdgesPerNode),
                 lower(caps.timeoutMs, asked.timeoutMs),
-                onBreach);
+                onBreach).withMaxPaths(lower(caps.maxPaths, asked.maxPaths));
     }
 
     private static Long lower(Long cap, Long asked) {
@@ -91,7 +100,8 @@ public class TraversalBudget {
     /** whether any limit is set: without one the traversal runs unchecked */
     @JsonIgnore
     public boolean isLimited() {
-        return maxNodes != null || maxFrontier != null || maxEdgesPerNode != null || timeoutMs != null;
+        return maxNodes != null || maxFrontier != null || maxEdgesPerNode != null || maxPaths != null
+                || timeoutMs != null;
     }
 
     public Long getMaxNodes() {
@@ -118,6 +128,14 @@ public class TraversalBudget {
         this.maxEdgesPerNode = maxEdgesPerNode;
     }
 
+    public Long getMaxPaths() {
+        return maxPaths;
+    }
+
+    public void setMaxPaths(Long maxPaths) {
+        this.maxPaths = maxPaths;
+    }
+
     public Long getTimeoutMs() {
         return timeoutMs;
     }
@@ -140,24 +158,26 @@ public class TraversalBudget {
         if (!(o instanceof TraversalBudget)) return false;
         TraversalBudget that = (TraversalBudget) o;
         return Objects.equals(maxNodes, that.maxNodes) && Objects.equals(maxFrontier, that.maxFrontier)
-                && Objects.equals(maxEdgesPerNode, that.maxEdgesPerNode) && Objects.equals(timeoutMs, that.timeoutMs)
+                && Objects.equals(maxEdgesPerNode, that.maxEdgesPerNode) && Objects.equals(maxPaths, that.maxPaths)
+                && Objects.equals(timeoutMs, that.timeoutMs)
                 && onBreach == that.onBreach;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(maxNodes, maxFrontier, maxEdgesPerNode, timeoutMs, onBreach);
+        return Objects.hash(maxNodes, maxFrontier, maxEdgesPerNode, maxPaths, timeoutMs, onBreach);
     }
 
     @Override
     public String toString() {
         return "TraversalBudget{maxNodes=" + maxNodes + ", maxFrontier=" + maxFrontier + ", maxEdgesPerNode="
-                + maxEdgesPerNode + ", timeoutMs=" + timeoutMs + ", onBreach=" + onBreach + '}';
+                + maxEdgesPerNode + ", maxPaths=" + maxPaths + ", timeoutMs=" + timeoutMs + ", onBreach=" + onBreach + '}';
     }
 
     private Long maxNodes;
     private Long maxFrontier;
     private Long maxEdgesPerNode;
+    private Long maxPaths;
     private Long timeoutMs;
     private OnBreach onBreach;
 }

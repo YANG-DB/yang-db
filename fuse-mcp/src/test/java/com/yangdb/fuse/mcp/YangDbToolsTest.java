@@ -118,10 +118,11 @@ public class YangDbToolsTest {
     @Test
     public void testRunCypherBudgetKeepsTheResultFormatsCursor() throws Exception {
         api.answers.put("/fuse/query/cypher", "{}");
-        tools.runCypher("Dragons", "MATCH (d) RETURN d", 7, "projection", java.util.Map.<String, Object>of("maxFrontier", 10));
+        tools.runCypher("Dragons", "MATCH (d) RETURN d", 7, "projection", java.util.Map.<String, Object>of("maxFrontier", 10, "maxPaths", 50));
         JsonNode cursor = mapper.readTree(api.lastBody).path("createCursorRequest");
         Assert.assertEquals("projection", cursor.path("cursorType").asText());
         Assert.assertEquals(10, cursor.path("budget").path("maxFrontier").asInt());
+        Assert.assertEquals(50, cursor.path("budget").path("maxPaths").asInt());
         Assert.assertEquals(7, cursor.path("createPageRequest").path("pageSize").asInt());
         // the query is kept, as the GET run route keeps it: a projection is read back by its id
         Assert.assertEquals(1, api.calls.size());

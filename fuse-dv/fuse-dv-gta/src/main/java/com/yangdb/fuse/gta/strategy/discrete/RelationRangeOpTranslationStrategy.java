@@ -25,6 +25,7 @@ import com.yangdb.fuse.dispatcher.utils.PlanUtil;
 import com.yangdb.fuse.executor.cursor.DistinctMatches;
 import com.yangdb.fuse.gta.strategy.PlanOpTranslationStrategy;
 import com.yangdb.fuse.gta.strategy.PlanOpTranslationStrategyBase;
+import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.execution.plan.PlanOp;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
@@ -44,13 +45,15 @@ import java.util.function.Predicate;
 
 /**
  * F2.2: a variable-length relationship {@code (a)-[:T*n..m]->(b)} ({@link RelationRangeOp}) as a bounded repeat of its
- * one hop: {@code repeat(<hop> .otherV().as(<hop>_n) .filter(each relationship once)).emit(loops >= n).times(m)}.
+ * one hop: {@code repeat(<hop> .otherV().as(<hop>_n) .filter(each relationship once) .filter(within maxPaths))
+ * .emit(loops >= n).times(m)}.
  * <p>
  * The hop is what the strategy set makes of the one-hop {@link RelationOp} and its {@link RelationFilterOp} (type,
  * direction and inline properties), so it is not a copy of that code. Every level carries the same labels (the phase 0
  * spike: labels added per level are not reliable), the cursors number the levels by position. A path that uses one
  * relationship twice is dropped at the level it does so (Cypher: relationships unique, nodes may repeat); the cursors
- * drop it too ({@link DistinctMatches}), this only keeps it from growing. The end node is b's: the entity strategies
+ * drop it too ({@link DistinctMatches}), this only keeps it from growing. The paths kept at each level count against the
+ * cursor's {@code maxPaths} budget ({@link WithinPathBudget}). The end node is b's: the entity strategies
  * label it and check its type and filter after the repeat.
  */
 public class RelationRangeOpTranslationStrategy extends PlanOpTranslationStrategyBase {
@@ -81,7 +84,7 @@ public class RelationRangeOpTranslationStrategy extends PlanOpTranslationStrateg
         List<Step<?, ?>> steps = body.asAdmin().getSteps();
         String hopLabel = steps.stream().flatMap(step -> step.getLabels().stream()).findFirst()
                 .orElseThrow(() -> new IllegalStateException("the hop of " + range + " has no label"));
-        body.otherV().as(hopLabel + RelationRangeOp.NODE_LABEL_SUFFIX).filter(new EachRelationshipOnce());
+        body.otherV().as(hopLabel + RelationRangeOp.NODE_LABEL_SUFFIX).filter(new EachRelationshipOnce()).filter(new WithinPathBudget(hopLabel));
 
         return traversal.repeat(body).emit(new FromLevel(range.getMinHops())).times(range.getMaxHops());
     }
@@ -141,6 +144,40 @@ public class RelationRangeOpTranslationStrategy extends PlanOpTranslationStrateg
         public String toString() {
             return "eachRelationshipOnce";
         }
+    }
+
+    /**
+     * the partial path is one more held at its level, counted against the cursor's {@code maxPaths} budget
+     * ({@link BudgetScope#path}); without a budget every path passes. Inside the repeat a traverser's {@code loops()}
+     * is the number of levels before this one.
+     */
+    public static final class WithinPathBudget implements Predicate<Traverser<?>> {
+        public WithinPathBudget(String hop) {
+            this.hop = hop;
+        }
+
+        @Override
+        public boolean test(Traverser<?> traverser) {
+            BudgetScope budget = BudgetScope.current();
+            return budget == null || budget.path(hop, traverser.loops() + 1);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof WithinPathBudget && ((WithinPathBudget) o).hop.equals(hop);
+        }
+
+        @Override
+        public int hashCode() {
+            return hop.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "maxPaths";
+        }
+
+        private final String hop;
     }
     //endregion
 

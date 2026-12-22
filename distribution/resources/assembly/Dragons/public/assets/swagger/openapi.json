@@ -5287,6 +5287,11 @@
             "format": "int64",
             "description": "Relationships one hop follows from a single node"
           },
+          "maxPaths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Partial paths a variable-length relationship [:T*n..m] holds at one level, over the cursor (engine default 100,000)"
+          },
           "timeoutMs": {
             "type": "integer",
             "format": "int64",

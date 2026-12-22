@@ -4,26 +4,30 @@ A hop through a node with millions of relationships can read millions of documen
 what one cursor's traversal may read. When the traversal passes a cap it either fails at once with an error naming
 the cap and the hop, or stops and returns what it found, flagged `truncated`. (ROADMAP F26, release 0.17.0.)
 
-## The four budgets
+## The five budgets
 
 | Budget | What is counted | Counted over |
 |---|---|---|
 | `maxNodes` | the nodes the traversal reaches: the starting nodes, plus the far end of every relationship it follows (a node reached twice counts twice) | the cursor (all its pages) |
-| `maxFrontier` | the nodes one hop expands (the hop's frontier) | the cursor, per hop |
+| `maxFrontier` | the nodes one hop expands (the hop's frontier); the levels of a variable-length relationship `[:T*n..m]` are one hop, so their frontiers add up | the cursor, per hop |
 | `maxEdgesPerNode` | the relationships one hop follows from a single node | the cursor, per hop and node |
+| `maxPaths` | the partial paths a variable-length relationship `[:T*n..m]` (F2.2, 0.19.0) holds at one level, after paths that use a relationship twice are dropped | the cursor, per hop and level |
 | `timeoutMs` | the time one page call spends in the traversal | each page call |
 
 They are counted where a hop reads from OpenSearch, on the results as they are read: a hop that passes a cap stops
-reading (no further scroll pages are fetched), and counting adds no request.
+reading (no further scroll pages are fetched), and counting adds no request. `maxPaths` is counted as each level keeps
+a path, so a long pattern stops at the level that grows too wide.
 
 ## Defaults: the engine's caps
 
-The engine's configuration (`application.conf`) sets the caps. A cap that is unset, or 0, is not checked.
+The engine's configuration (`application.conf`) sets the caps. A cap that is unset, or 0, is not checked, except
+`maxPaths`: unset, it is 100,000 (a starting value, not measured on a domain); 0 turns it off.
 
 ```hocon
 fuse.traversal.budget.maxNodes = 5000000
 fuse.traversal.budget.maxFrontier = 1000000
 fuse.traversal.budget.maxEdgesPerNode = 100000
+fuse.traversal.budget.maxPaths = 100000      # the engine's default when unset
 fuse.traversal.budget.timeoutMs = 600000
 fuse.traversal.budget.onBreach = fail        # or truncate
 ```
@@ -52,7 +56,7 @@ curl -s -XPOST localhost:8888/fuse/query -H 'Content-Type: application/json' -d 
 
 | Field | Meaning |
 |---|---|
-| `maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `timeoutMs` | as in the table above; left out = the engine's cap |
+| `maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `maxPaths`, `timeoutMs` | as in the table above; left out = the engine's cap |
 | `onBreach` | `fail` (the default, unless the engine sets `truncate`): refuse the call. `truncate`: stop the traversal and return what was found |
 
 Every cursor type takes a budget: `paths`, `forwardPaths`, `graph`, `count`, `csv`, `projection` and

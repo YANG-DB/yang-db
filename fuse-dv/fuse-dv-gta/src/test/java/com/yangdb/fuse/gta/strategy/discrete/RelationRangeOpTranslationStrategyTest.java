@@ -7,6 +7,9 @@ import com.yangdb.fuse.gta.translation.ChainedPlanOpTraversalTranslator;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
+import com.yangdb.fuse.model.budget.BudgetExceededException;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.model.budget.TraversalBudget;
 import com.yangdb.fuse.model.execution.plan.PlanOp;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.OptionalOp;
@@ -107,7 +110,7 @@ public class RelationRangeOpTranslationStrategyTest {
 
     private static String repeat(String direction, String hop, int n, int m) {
         return "RepeatStep([" + direction + "@[" + hop + "], " + HOP_FILTER + ", EdgeOtherVertexStep@[" + hop + "_n], "
-                + "LambdaFilterStep(eachRelationshipOnce), RepeatEndStep],until(loops(" + m + ")),emit([LambdaFilterStep(loops>=" + n + ")]))";
+                + "LambdaFilterStep(eachRelationshipOnce), LambdaFilterStep(maxPaths), RepeatEndStep],until(loops(" + m + ")),emit([LambdaFilterStep(loops>=" + n + ")]))";
     }
 
     private static final String B_FILTER = "VertexStep(OUT,[promiseFilter],edge), HasStep([constraint.eq(Constraint.by([AndStep([[HasStep([~label.eq(Person)])], [HasStep([name.eq(Bob)])]])]))]), EdgeOtherVertexStep@[B]";
@@ -258,6 +261,30 @@ public class RelationRangeOpTranslationStrategyTest {
         RelationRangeOpTranslationStrategy.EachRelationshipOnce once = new RelationRangeOpTranslationStrategy.EachRelationshipOnce();
         Assert.assertFalse(once.test(traverser(back, 2)));
         Assert.assertTrue(once.test(traverser(cycle, 2)));
+    }
+
+    @Test
+    public void testPathBudgetCountsEachLevelOnItsOwn() {
+        RelationRangeOpTranslationStrategy.WithinPathBudget within = new RelationRangeOpTranslationStrategy.WithinPathBudget("A--B");
+        Path empty = ImmutablePath.make();
+        // no budget bound: every path passes
+        Assert.assertTrue(within.test(traverser(empty, 0)));
+        BudgetScope scope = new BudgetScope(new TraversalBudget().withMaxPaths(2L));
+        scope.run(() -> {
+            // loops() inside the repeat is the levels before this one: 0 is level 1
+            Assert.assertTrue(within.test(traverser(empty, 0)));
+            Assert.assertTrue(within.test(traverser(empty, 0)));
+            Assert.assertTrue(within.test(traverser(empty, 1)));
+            Assert.assertTrue(within.test(traverser(empty, 1)));
+            try {
+                within.test(traverser(empty, 1));
+                Assert.fail("a third path at level 2 passes maxPaths=2");
+            } catch (BudgetExceededException e) {
+                Assert.assertEquals(TraversalBudget.MAX_PATHS, e.getBreach().getBudget());
+                Assert.assertEquals("A--B", e.getBreach().getHop());
+            }
+            return null;
+        });
     }
 
     @Test

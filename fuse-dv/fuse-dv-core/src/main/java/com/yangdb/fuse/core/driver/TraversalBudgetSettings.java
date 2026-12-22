@@ -25,11 +25,14 @@ import com.yangdb.fuse.model.budget.TraversalBudget;
 
 /**
  * F26: the engine's traversal budget caps, from {@code fuse.traversal.budget.*}: {@code maxNodes}, {@code maxFrontier},
- * {@code maxEdgesPerNode}, {@code timeoutMs} (each optional: unset is unlimited) and {@code onBreach} ({@code fail},
- * the default, or {@code truncate}). A cursor request's {@code budget} can lower each cap, never raise it.
+ * {@code maxEdgesPerNode}, {@code timeoutMs} (each optional: unset is unlimited), {@code maxPaths} (F2.2: unset is
+ * {@link #DEFAULT_MAX_PATHS}) and {@code onBreach} ({@code fail}, the default, or {@code truncate}). Zero or less is no
+ * cap. A cursor request's {@code budget} can lower each cap, never raise it.
  */
 public class TraversalBudgetSettings {
     public static final String PREFIX = "fuse.traversal.budget.";
+    /** F2.2: partial paths a variable-length relationship holds at one level. A starting value, not measured. */
+    public static final long DEFAULT_MAX_PATHS = 100_000L;
 
     public static TraversalBudgetSettings fromConfig(Config conf) {
         return new TraversalBudgetSettings(new TraversalBudget(
@@ -38,7 +41,9 @@ public class TraversalBudgetSettings {
                 positive(conf, TraversalBudget.MAX_EDGES_PER_NODE),
                 positive(conf, TraversalBudget.TIMEOUT_MS),
                 conf.hasPath(PREFIX + "onBreach")
-                        ? TraversalBudget.OnBreach.valueOf(conf.getString(PREFIX + "onBreach")) : null));
+                        ? TraversalBudget.OnBreach.valueOf(conf.getString(PREFIX + "onBreach")) : null)
+                .withMaxPaths(conf.hasPath(PREFIX + TraversalBudget.MAX_PATHS)
+                        ? positive(conf, TraversalBudget.MAX_PATHS) : Long.valueOf(DEFAULT_MAX_PATHS)));
     }
 
     /** a cap; zero or less means no cap */

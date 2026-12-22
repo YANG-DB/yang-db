@@ -70,7 +70,7 @@ public class YangDbMcpServerTest {
         SyncToolSpecification spec = specs.stream().filter(s -> s.tool().name().equals("run_cypher")).findFirst().orElseThrow(AssertionError::new);
         Map<String, Object> budget = (Map<String, Object>) spec.tool().inputSchema().properties().get("budget");
         Assert.assertEquals("object", budget.get("type"));
-        Assert.assertEquals("[maxNodes, maxFrontier, maxEdgesPerNode, timeoutMs, onBreach]", ((Map<String, Object>) budget.get("properties")).keySet().toString());
+        Assert.assertEquals("[maxNodes, maxFrontier, maxEdgesPerNode, maxPaths, timeoutMs, onBreach]", ((Map<String, Object>) budget.get("properties")).keySet().toString());
         Assert.assertFalse(spec.tool().inputSchema().required().contains("budget"));
     }
 

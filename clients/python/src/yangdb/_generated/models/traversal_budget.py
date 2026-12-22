@@ -30,6 +30,8 @@ class TraversalBudget:
                 followed
             max_frontier (int | Unset): Nodes one hop expands, over the cursor
             max_edges_per_node (int | Unset): Relationships one hop follows from a single node
+            max_paths (int | Unset): Partial paths a variable-length relationship [:T*n..m] holds at one level, over the
+                cursor (engine default 100,000)
             timeout_ms (int | Unset): Time one page call may spend in the traversal
             on_breach (TraversalBudgetOnBreach | Unset): fail: refuse the call (422 on the page route) naming the budget and
                 the hop; truncate: return what was found, flagged truncated Default: TraversalBudgetOnBreach.FAIL.
@@ -38,6 +40,7 @@ class TraversalBudget:
     max_nodes: int | Unset = UNSET
     max_frontier: int | Unset = UNSET
     max_edges_per_node: int | Unset = UNSET
+    max_paths: int | Unset = UNSET
     timeout_ms: int | Unset = UNSET
     on_breach: TraversalBudgetOnBreach | Unset = TraversalBudgetOnBreach.FAIL
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -52,6 +55,8 @@ class TraversalBudget:
         max_frontier = self.max_frontier
 
         max_edges_per_node = self.max_edges_per_node
+
+        max_paths = self.max_paths
 
         timeout_ms = self.timeout_ms
 
@@ -71,6 +76,8 @@ class TraversalBudget:
             field_dict["maxFrontier"] = max_frontier
         if max_edges_per_node is not UNSET:
             field_dict["maxEdgesPerNode"] = max_edges_per_node
+        if max_paths is not UNSET:
+            field_dict["maxPaths"] = max_paths
         if timeout_ms is not UNSET:
             field_dict["timeoutMs"] = timeout_ms
         if on_breach is not UNSET:
@@ -89,6 +96,8 @@ class TraversalBudget:
 
         max_edges_per_node = d.pop("maxEdgesPerNode", UNSET)
 
+        max_paths = d.pop("maxPaths", UNSET)
+
         timeout_ms = d.pop("timeoutMs", UNSET)
 
         _on_breach = d.pop("onBreach", UNSET)
@@ -105,6 +114,7 @@ class TraversalBudget:
             max_nodes=max_nodes,
             max_frontier=max_frontier,
             max_edges_per_node=max_edges_per_node,
+            max_paths=max_paths,
             timeout_ms=timeout_ms,
             on_breach=on_breach,
         )
