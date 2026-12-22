@@ -232,6 +232,17 @@ sizes are estimates in units (EFFICIENCY.md section 2), with new territory at ab
   `PROJECT.md` limitations, `docs/info/mcp.md` and the MCP guide resource, KNOWN_ISSUES Q38 closed for F2.2, the
   note's status to "built (phase 1)".
 - **Risk:** the Dragons `Know` graph is small; it does not show cost. Cost waits for S4 (section 6).
+- **Built, 6a (2026-12-22): the e2e oracle and cases.** `doc_queries.py` gains `_relationships`, `_adjacency` and
+  `_paths` (the edge-unique walks) beside `_bfs`, and `variable_length_check`, which replaces PR 4's count-only case. Each
+  case compares rows with the oracle walk for walk; the F2.2 refusal rows moved there from `shortest_path_check`. Run on
+  a local engine (embedded OpenSearch, tutorial data); every case passes. Found and fixed:
+  - **Q66:** the graph cursor failed (500) on a row with a level node: its generated tag is not in the query.
+  - **Q67:** a `maxFrontier` breach with `fail` answered 201 with rows missing (any query, not only F2.2): the logging
+    search wrapper swallowed the refusal.
+  - The union split now keeps the projected fields (only the plan description read them; Q64 note).
+  - Paging under `maxPaths`: the count adds up over the pages, so pages hold the walks one page holds; with `fail` the
+    refusal comes on the first page, because the first page already reads a level in bulk.
+  The docs (6b) are not in 6a.
 
 ## 4. Test and TCK plan
 

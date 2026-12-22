@@ -65,9 +65,12 @@ public class AsgUnionSplitQueryTransformer implements QueryTransformer<AsgQuery,
                         .withReturnSpec(query.getReturnSpec())
                         .build())
                 // F2.2: the planner reads the variable-length mark from the query it plans; without it a marked
-                // relationship ran as one hop (the mark names the relationship by eNum, which each split keeps)
+                // relationship ran as one hop (the mark names the relationship by eNum, which each split keeps).
+                // The projected fields are kept too: no planner step reads them (the cursors read the stored query),
+                // but a split without them printed a plan description without its projection
                 .map(split -> {
                     split.setVariableLength(query.getVariableLength());
+                    split.setProjectedFields(query.getProjectedFields());
                     return split;
                 })
                 .map(q -> queryTransformer.transform(q))

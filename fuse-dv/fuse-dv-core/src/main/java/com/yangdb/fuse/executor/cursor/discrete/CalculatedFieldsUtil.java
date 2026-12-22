@@ -23,11 +23,13 @@ package com.yangdb.fuse.executor.cursor.discrete;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
+import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.properties.CalculatedEProp;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 public class CalculatedFieldsUtil {
@@ -42,7 +44,11 @@ public class CalculatedFieldsUtil {
      * @return
      */
     public static List<CalculatedEProp> findCalculaedFields(AsgQuery query, String eTag) {
-        final List<AsgEBase<EPropGroup>> groups = AsgQueryUtil.nextDescendants(AsgQueryUtil.getByTag(query.getStart(), eTag).get(), EPropGroup.class);
+        // Q66: a variable-length level's node (<relTag>_n<i>, F2.2) is tagged by the cursor, not in the query: it has no fields
+        final Optional<AsgEBase<EBase>> element = AsgQueryUtil.getByTag(query.getStart(), eTag);
+        if (!element.isPresent())
+            return Collections.emptyList();
+        final List<AsgEBase<EPropGroup>> groups = AsgQueryUtil.nextDescendants(element.get(), EPropGroup.class);
         if (groups.isEmpty())
             return Collections.emptyList();
 

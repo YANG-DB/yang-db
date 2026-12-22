@@ -364,6 +364,35 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q67 — A `maxFrontier` breach with `onBreach: fail` answered 201 with rows missing · **fixed** (F2.2 PR 6a)
+- **Found by** the F2.2 PR 6 e2e (2026-12-22, local engine, embedded OpenSearch, tutorial data): `MATCH (a:Person)-[:Know*1..3]-(b:Person)
+  WHERE a.name = 'Braden Heaney' RETURN *` with `budget: {maxFrontier: 50}` answered HTTP 201 with 127 of the 1558 rows, no
+  error and no `truncated` flag. Not specific to F2.2: `MATCH (a:Person)-[:Know]-(b:Person) RETURN *` with the same budget
+  answered 201 with 0 of 950 rows. `maxNodes` and `maxPaths` were refused (422) as documented.
+- **Cause:** the engine wraps every search controller in a logging wrapper (`LoggingSearchVertexController`,
+  `LoggingSearchController`, fuse-dv-unipop) that answers any exception with an empty iterator. The frontier is checked
+  in `BudgetedSearch.edges` before the search is sent, inside that wrapper, so the `BudgetExceededException` was logged
+  ("failed search") and the hop returned nothing. `maxNodes`, `maxEdgesPerNode` and `maxPaths` are counted later, as
+  the results are read, outside the wrapper, so they reached the caller. By the same code path a `timeoutMs` breach found at
+  the start of a hop was swallowed too (read from the code, not measured). The F26 tests ran the budgeted controllers without the logging wrapper.
+- **Fix:** both wrappers pass a budget refusal on (`BudgetedSearch.emptyUnlessRefused`); any other failure keeps its old
+  answer (an empty hop). Checked on the local engine: the two queries above now answer 422 naming `maxFrontier=50` and
+  the hop.
+- **Tests:** `LoggingSearchBudgetRefusalTest` (three of its four tests failed before the fix; the fourth pins the old
+  answer to other failures); the Docker e2e `variable_length_check` runs each budget with `fail` and `truncate` on every
+  cursor that runs a variable-length query.
+
+### Q66 — The graph cursor failed (HTTP 500) on a variable-length query with two or more levels · **fixed** (F2.2 PR 6a)
+- **Found by** the F2.2 PR 6 e2e (2026-12-22, local engine): `MATCH (a:Person)-[:Know*1..2]->(b:Person) WHERE a.name =
+  'Braden Heaney' RETURN *` with `cursorType=graph` answered HTTP 500 `Cursor Error: No value present`.
+- **Cause:** `GraphTraversalCursor` looks up each entity tag in the query for its calculated fields
+  (`CalculatedFieldsUtil.findCalculaedFields`, `getByTag(...).get()`). A level's node is tagged `<relTag>_n<i>` by the
+  paths cursor (F2.2 PR 4); that tag is not in the query, so the lookup threw. One-level rows have no such node.
+- **Fix:** a tag that is not in the query has no calculated fields (an empty list). Checked on the local engine: the
+  graph cursor answers the walks' 71 nodes and 95 relationships for that query.
+- **Tests:** `GraphTraversalCursorTest#testGraphKeepsAVariableLengthLevelNodeWhoseTagIsNotInTheQuery` (failed before
+  the fix); the e2e `variable_length_check` graph cases (undirected `*1..3` and the mid-chain query, against the oracle).
+
 ### Q65 — A composable index template matching an engine index silently hides the engine's mappings and settings · **open** (engine follow-up)
 - **Found by** the standing-domain smoke (2026-12-22): engine reads came back empty. The smoke's `domain-template` step had put a
   composable `_index_template` (`yangdb-standing-no-replicas`) whose patterns included the tutorial indices.
@@ -389,6 +418,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   length; `*2..2` 87; the count cursor `Know: 95`; the e2e `shortestPath()` and variable-length checks all pass.
 - **Tests:** `AsgUnionSplitQueryTransformerTests#testEachSplitKeepsTheVariableLengthMark`,
   `VariableLengthPlannerTest#testUnionPlanSearcherKeepsTheMarkOfEachSplit` (both failed before the fix).
+- **Also found (PR 4), settled in PR 6a:** the split dropped the query's projected fields too. Nothing that plans or runs
+  a split reads them: the cursors (the csv cursor's columns) and the GTA read the stored query, not the split. The only
+  reader of a split's projected fields is the plan description (`AsgQueryDescriptor`), which printed it without its
+  projection. Each split now keeps them (`AsgUnionSplitQueryTransformerTests#testEachSplitKeepsTheProjectedFields`,
+  failed before). The split also drops `scoreOrder` and the `shortestPath()` mark; both are read from the stored query
+  only (`StandardCursorDriver`, `QueryDriverBase`), so they are left as they are.
 
 ### Q63 — Two traversers on one element with different paths were merged into one row · **fixed** (F2.2 PR 4)
 - **Found by** F2.2 PR 4 (2026-12-22): `(a {name})-[:Know*1..3]-(b)` lost every path whose first relationship was

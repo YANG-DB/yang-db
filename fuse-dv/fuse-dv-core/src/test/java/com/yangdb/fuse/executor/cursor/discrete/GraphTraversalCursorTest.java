@@ -150,6 +150,20 @@ public class GraphTraversalCursorTest {
     }
 
     @Test
+    public void testGraphKeepsAVariableLengthLevelNodeWhoseTagIsNotInTheQuery() {
+        // Q66: (p)-[:Know*1..2]->(d) - the level node is tagged Rel_#2_n1 by the paths cursor; the query has no such
+        // tag. The graph cursor looked the tag up for calculated fields and failed with "No value present" (HTTP 500).
+        GraphTraversalCursor cursor = new GraphTraversalCursor(inner(page(
+                Arrays.asList(entity("Person", "1", "p"), entity("Person", "2", "Rel_#2_n1"), entity("Person", "3", "d")),
+                Arrays.asList(relationship("Know", "1_2", "Rel_#2_r1"), relationship("Know", "2_3", "Rel_#2_r2")))));
+
+        AssignmentsQueryResult<Entity, Relationship> graph = cursor.getNextResults(10);
+
+        Assert.assertEquals(Arrays.asList("Person:1", "Person:2", "Person:3"), keys(graph));
+        Assert.assertEquals(2, graph.getAssignments().get(0).getRelationships().size());
+    }
+
+    @Test
     public void testGraphCountsAnEntitysRelationshipsOnTheEntityOfThatTag() {
         // p: Person, with a calculated field that counts its relationships to d
         AsgQuery asg = AsgQuery.Builder.start("q", "Dragons")

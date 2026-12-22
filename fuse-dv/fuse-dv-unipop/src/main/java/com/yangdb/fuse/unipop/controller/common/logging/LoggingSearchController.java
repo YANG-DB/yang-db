@@ -33,6 +33,7 @@ import java.util.Collections;
 import java.util.Iterator;
 
 import static com.yangdb.fuse.dispatcher.logging.LogMessage.Level.trace;
+import static com.yangdb.fuse.unipop.controller.common.BudgetedSearch.emptyUnlessRefused;
 
 /**
  * Created by Roman on 12/14/2017.
@@ -52,7 +53,7 @@ public class LoggingSearchController implements SearchQuery.SearchController {
     @Override
     public <E extends Element> Iterator<E> search(SearchQuery<E> searchQuery) {
         return new LoggingSyncMethodDecorator<Iterator<E>>(this.logger, this.metricRegistry, search, trace)
-                .decorate(() -> this.searchController.search(searchQuery), new Passthrough<>((ex) -> Collections.emptyIterator()));
+                .decorate(() -> this.searchController.search(searchQuery), new Passthrough<>((ex) -> emptyUnlessRefused(ex, Collections.emptyIterator())));
     }
 
     @Override
