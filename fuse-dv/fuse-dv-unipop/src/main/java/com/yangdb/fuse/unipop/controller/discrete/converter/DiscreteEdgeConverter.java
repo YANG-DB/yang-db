@@ -239,11 +239,12 @@ public class DiscreteEdgeConverter<E extends Element> implements ElementConverte
     }
 
     private boolean matchesStoredType(Optional<GraphEdgeSchema.End> end, Map<String, Object> properties) {
-        if (!end.isPresent() || !end.get().getLabel().isPresent()) {
+        if (!end.isPresent() || !end.get().getStoredType().isPresent()) {
             return true;
         }
         Optional<String> storedType = storedType(end.get(), properties);
-        return !storedType.isPresent() || storedType.get().equals(end.get().getLabel().get());
+        // the type the end's documents store: its label, or a Filter entity's base (F51.1)
+        return !storedType.isPresent() || storedType.get().equals(end.get().getStoredType().get());
     }
 
     /** the stored type of an end, read from the {@code <side>.type} field next to its {@code <side>.id} field */

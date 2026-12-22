@@ -131,7 +131,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         try {
             ObjectNode element = mapper.createObjectNode();
             Entity entity = indexProvider.getEntity(entityType.geteType())
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("CSV Transformation Error", "No matching node found with label " + entityType.geteType())));
+                    .map(com.yangdb.fuse.executor.ontology.schema.EventMappings::loadable).orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("CSV Transformation Error", "No matching node found with label " + entityType.geteType())));
             //put id (take according to ontology id field mapping or generate UUID of none found)
             StringJoiner joiner = new StringJoiner(".");
             entityType.getIdField().forEach(field -> joiner.add(node.getOrDefault(field, UUID.randomUUID().toString())));
@@ -269,7 +269,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
 
         //get type (label) of the side node
         Entity entity = indexProvider.getEntity(sideType)
-                .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("Logical Graph Transformation Error", "No matching node found with label " + sideType)));
+                .map(com.yangdb.fuse.executor.ontology.schema.EventMappings::loadable).orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("Logical Graph Transformation Error", "No matching node found with label " + sideType)));
 
         //put classifiers
         entitySide.put(ID, sideId);

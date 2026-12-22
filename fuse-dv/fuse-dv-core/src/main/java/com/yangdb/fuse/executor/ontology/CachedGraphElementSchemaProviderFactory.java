@@ -22,6 +22,7 @@ package com.yangdb.fuse.executor.ontology;
 
 import com.google.inject.Inject;
 import com.google.inject.name.Named;
+import com.yangdb.fuse.dispatcher.ontology.IndexProviderFactory;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 
@@ -39,22 +40,40 @@ public class CachedGraphElementSchemaProviderFactory implements GraphElementSche
         this.schemaProviders = new HashMap<>();
         this.sync = new Object();
     }
+
+    /**
+     * F51.1: when set, the schema of an ontology is rebuilt when its index provider was registered again since it was
+     * built (a changed Filter query takes effect without a restart). Each engine node checks its own provider, per query.
+     */
+    @Inject(optional = true)
+    public void setIndexProviderFactory(IndexProviderFactory indexProviderFactory) {
+        this.indexProviderFactory = indexProviderFactory;
+    }
     //endregion
 
     //region GraphElementSchemaProviderFactory Implementation
     @Override
     public GraphElementSchemaProvider get(Ontology ontology) {
+        long version = this.indexProviderFactory == null ? 0L : this.indexProviderFactory.version(ontology.getOnt());
         synchronized (this.sync) {
-            return this.schemaProviders.computeIfAbsent(ontology.getOnt(),
-                    ont -> new GraphElementSchemaProvider.Cached(this.schemaProviderFactory.get(ontology)));
+            GraphElementSchemaProvider cached = this.schemaProviders.get(ontology.getOnt());
+            Long builtFrom = this.versions.get(ontology.getOnt());
+            if (cached == null || builtFrom == null || builtFrom != version) {
+                cached = new GraphElementSchemaProvider.Cached(this.schemaProviderFactory.get(ontology));
+                this.schemaProviders.put(ontology.getOnt(), cached);
+                this.versions.put(ontology.getOnt(), version);
+            }
+            return cached;
         }
     }
     //endregion
 
     //region Fields
     private GraphElementSchemaProviderFactory schemaProviderFactory;
+    private IndexProviderFactory indexProviderFactory;
 
     private Map<String, GraphElementSchemaProvider> schemaProviders;
+    private final Map<String, Long> versions = new HashMap<>();
     private Object sync;
     //endregion
 }

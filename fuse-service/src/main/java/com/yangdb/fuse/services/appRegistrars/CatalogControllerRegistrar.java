@@ -25,6 +25,7 @@ import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.logging.Route;
 import com.yangdb.fuse.model.execution.plan.descriptors.OntologyDescriptor;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.Status;
@@ -86,7 +87,13 @@ public class CatalogControllerRegistrar extends AppControllerRegistrarBase<Catal
                 ,req -> {
                     Route.of("postIndexProvider").write();
                     IndexProvider provider = req.body(IndexProvider.class);
-                    IndexProvider added = app.require(IndexProviderFactory.class).add(provider);
+                    IndexProvider added;
+                    try {
+                        // F51.1: an unknown mapping kind, a bad Filter query or a too-new provider is refused (400)
+                        added = app.require(IndexProviderFactory.class).add(provider);
+                    } catch (FuseError.FuseErrorException e) {
+                        return Results.with(e.getError(), 400).type("application/json");
+                    }
                     ContentResponse<IndexProvider> response = ContentResponse.Builder.<IndexProvider>builder(Status.CREATED, Status.BAD_REQUEST)
                             .data(Optional.of(added)).compose();
                     return Results.with(response, response.status().getStatus());

@@ -3,6 +3,8 @@ package com.yangdb.fuse.unipop.controller.discrete.converter;
 import com.yangdb.fuse.unipop.controller.common.converter.DataItem;
 import com.yangdb.fuse.unipop.controller.discrete.context.DiscreteElementControllerContext;
 import com.yangdb.fuse.unipop.controller.discrete.context.DiscreteVertexControllerContext;
+import com.yangdb.fuse.unipop.controller.discrete.context.DiscreteVertexFilterControllerContext;
+import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.unipop.promise.Constraint;
 import com.yangdb.fuse.unipop.promise.TraversalConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.*;
@@ -19,6 +21,7 @@ import org.junit.Test;
 import org.opensearch.action.OriginalIndices;
 import org.opensearch.core.common.bytes.BytesArray;
 import org.opensearch.core.index.shard.ShardId;
+import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.SearchHit;
 import org.opensearch.search.SearchShardTarget;
 import org.unipop.process.Profiler;
@@ -188,5 +191,157 @@ public class VertexLabelResolutionTest {
                 Arrays.asList(loader("Person", "people"), loader("Dragon", "dragons")),
                 Collections.singletonList(own("Dragon")));
         Assert.assertTrue(convertOwn(schema, ownDocument("own2.out", "p1", "h7", "Horse")).isEmpty());
+    }
+
+    // ---------------------------------------------------------------- F51.1: a Filter entity over the same documents
+
+    static GraphVertexSchema cancelled() {
+        return new FilterVertexSchema("CancelledFlight", "Flight", QueryBuilders.termQuery("Cancelled", true),
+                new GraphElementConstraint.Impl(__.and(__.has("FlightNum", new ExistsP<>()),
+                        __.has(GlobalConstants.HasKeys.FILTER_QUERY, FilterQueryP.of(QueryBuilders.termQuery("Cancelled", true))))),
+                Optional.empty(), Optional.of(new StaticIndexPartitions(FLIGHTS)), Collections.emptyList(),
+                Optional.of("FlightNum"));
+    }
+
+    static GraphVertexSchema blackDragon() {
+        return new FilterVertexSchema("BlackDragon", "Dragon", QueryBuilders.termQuery("color", "BLACK"),
+                new GraphElementConstraint.Impl(__.and(__.has(T.label, "Dragon"),
+                        __.has(GlobalConstants.HasKeys.FILTER_QUERY, FilterQueryP.of(QueryBuilders.termQuery("color", "BLACK"))))),
+                Optional.empty(), Optional.of(new StaticIndexPartitions("dragons")), Collections.emptyList(), Optional.empty());
+    }
+
+    static String label(GraphElementSchemaProvider schema, SearchHit hit, String... searched) {
+        return new DiscreteVertexConverter<Vertex>(vertexSearch(schema, searched), Profiler.Noop.instance)
+                .convert(hit).iterator().next().label();
+    }
+
+    @Test
+    public void testAFilterEntityOnAnEventIndexDoesNotBreakItsBase() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(flight(), cancelled()), Collections.emptyList());
+        SearchHit hit = hit("doc1", FLIGHTS, "{\"FlightNum\":\"F1\",\"Cancelled\":true}");
+        Assert.assertEquals("Flight", label(schema, hit, "Flight"));
+        Assert.assertEquals("CancelledFlight", label(schema, hit, "CancelledFlight"));
+        // an untyped search, or one for both: a document is its base's
+        Assert.assertEquals("Flight", label(schema, hit));
+        Assert.assertEquals("Flight", label(schema, hit, "Flight", "CancelledFlight"));
+        Assert.assertEquals("CancelledFlight", label(schema, hit, "CancelledFlight", "Dragon"));
+        Assert.assertEquals("Flight", new VertexSchemaLabels(schema).schemaOf(null, FLIGHTS).get().getLabel());
+    }
+
+    @Test
+    public void testAFilterEntityInTheLoaderLayoutDoesNotRelabelItsBase() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Dragon", "dragons"), blackDragon()), Collections.emptyList());
+        SearchHit hit = hit("d1", "dragons", "{\"type\":\"Dragon\",\"color\":\"BLACK\"}");
+        Assert.assertEquals("Dragon", label(schema, hit, "Dragon"));
+        Assert.assertEquals("BlackDragon", label(schema, hit, "BlackDragon"));
+        Assert.assertEquals("Dragon", label(schema, hit));
+        Assert.assertEquals("Dragon", new VertexSchemaLabels(schema).schemaOf("Dragon", "dragons").get().getLabel());
+    }
+
+    @Test
+    public void testTheFarEndCheckTurnsTheBasesVertexIntoTheFilterEntitys() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(flight(), cancelled()), Collections.emptyList());
+        UniGraph graph = mock(UniGraph.class);
+        Vertex reached = new DiscreteVertex("F1", "Flight", graph, Collections.emptyMap());
+        DiscreteVertexFilterControllerContext context = new DiscreteVertexFilterControllerContext(graph, noStep(),
+                Collections.singletonList(reached), Optional.of(Constraint.by(__.has(T.label, "CancelledFlight"))),
+                Collections.emptyList(), schema, 100);
+        List<Edge> edges = new ArrayList<>();
+        new DiscreteVertexFilterConverter(context, Profiler.Noop.instance)
+                .convert(hit("doc1", FLIGHTS, "{\"FlightNum\":\"F1\",\"Cancelled\":true}")).forEach(edges::add);
+        Assert.assertEquals(1, edges.size());
+        // leaves the traverser's vertex (keyed by type and id), arrives at the Filter entity's
+        Assert.assertSame(reached, edges.get(0).outVertex());
+        Assert.assertEquals("CancelledFlight", edges.get(0).inVertex().label());
+        Assert.assertEquals("CancelledFlight", ((org.unipop.structure.UniEdge) edges.get(0)).otherVertex().label());
+        Assert.assertEquals("F1", edges.get(0).inVertex().id());
+    }
+
+    @Test
+    public void testTheFarEndCheckOfTheBaseIsUnchanged() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(flight(), cancelled()), Collections.emptyList());
+        UniGraph graph = mock(UniGraph.class);
+        Vertex reached = new DiscreteVertex("F1", "Flight", graph, Collections.emptyMap());
+        DiscreteVertexFilterControllerContext context = new DiscreteVertexFilterControllerContext(graph, noStep(),
+                Collections.singletonList(reached), Optional.of(Constraint.by(__.has(T.label, "Flight"))),
+                Collections.emptyList(), schema, 100);
+        List<Edge> edges = new ArrayList<>();
+        new DiscreteVertexFilterConverter(context, Profiler.Noop.instance)
+                .convert(hit("doc1", FLIGHTS, "{\"FlightNum\":\"F1\"}")).forEach(edges::add);
+        Assert.assertEquals("Flight", edges.get(0).outVertex().label());
+        Assert.assertEquals("Flight", edges.get(0).inVertex().label());
+    }
+
+    /** (BlackDragon)<-[Own]-(Person), read from the dragon's side: the documents store entityA.type = Dragon */
+    static GraphEdgeSchema ownedBlackDragon(boolean storedType) {
+        GraphEdgeSchema.End dragonEnd = storedType ?
+                new GraphEdgeSchema.End.Impl(Collections.singletonList("entityA.id"), Optional.of("BlackDragon"),
+                        Collections.emptyList(), Optional.empty(), Optional.empty(), Optional.of("Dragon")) :
+                new GraphEdgeSchema.End.Impl(Collections.singletonList("entityA.id"), Optional.of("BlackDragon"));
+        return new GraphEdgeSchema.Impl("Own",
+                new GraphElementConstraint.Impl(__.has(T.label, "Own")),
+                Optional.of(dragonEnd),
+                Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList("entityB.id"), Optional.of("Person"))),
+                Direction.IN,
+                Optional.of(new GraphEdgeSchema.DirectionSchema.Impl("direction", "out", "in")),
+                Optional.empty(),
+                Optional.of(new StaticIndexPartitions("own")),
+                Collections.emptyList());
+    }
+
+    static List<Edge> convertFromBlackDragon(GraphElementSchemaProvider schema) {
+        UniGraph graph = mock(UniGraph.class);
+        Vertex dragon = new DiscreteVertex("d1", "BlackDragon", graph, Collections.emptyMap());
+        DiscreteVertexControllerContext context = new DiscreteVertexControllerContext(graph, noStep(), schema,
+                Optional.of(Constraint.by(__.has(T.label, "Own"))), Collections.emptyList(), 100, Direction.IN,
+                Collections.singletonList(dragon));
+        Map<String, Object> entityA = new HashMap<>();
+        entityA.put("id", "d1");
+        entityA.put("type", "Dragon");
+        Map<String, Object> entityB = new HashMap<>();
+        entityB.put("id", "p1");
+        entityB.put("type", "Person");
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("entityA", entityA);
+        properties.put("entityB", entityB);
+        properties.put("direction", "in");
+        List<Edge> edges = new ArrayList<>();
+        new DiscreteEdgeConverter<Edge>(context, Profiler.Noop.instance).convert(new DataItem() {
+            @Override
+            public Object id() {
+                return "own1.in";
+            }
+
+            @Override
+            public Map<String, Object> properties() {
+                return properties;
+            }
+        }).forEach(edges::add);
+        return edges;
+    }
+
+    @Test
+    public void testAFilterEntitysEndMatchesTheBaseTypeItsDocumentsStore() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Person", "people"), loader("Dragon", "dragons"), blackDragon()),
+                Collections.singletonList(ownedBlackDragon(true)));
+        List<Edge> edges = convertFromBlackDragon(schema);
+        Assert.assertEquals(1, edges.size());
+        Assert.assertEquals("p1", edges.get(0).outVertex().id());
+        Assert.assertEquals("Person", edges.get(0).outVertex().label());
+        Assert.assertEquals("BlackDragon", edges.get(0).inVertex().label());
+    }
+
+    @Test
+    public void testWithoutTheStoredTypeEveryRelationshipOfAFilterEntityWouldBeSkipped() {
+        // the breakage the design note found: the end's label alone never matches the stored entityA.type
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Person", "people"), loader("Dragon", "dragons"), blackDragon()),
+                Collections.singletonList(ownedBlackDragon(false)));
+        Assert.assertTrue(convertFromBlackDragon(schema).isEmpty());
     }
 }

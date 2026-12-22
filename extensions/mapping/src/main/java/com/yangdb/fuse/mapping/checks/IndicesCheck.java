@@ -51,7 +51,8 @@ public class IndicesCheck implements MappingCheck {
     public List<CheckResult> check(CheckContext ctx) {
         List<CheckResult> out = new ArrayList<>();
         for (Entity e : ctx.indexProvider().getEntities()) {
-            if (DERIVED.equals(mapping(e)) || "nested".equals(e.getPartition())) continue;
+            // a Filter entity reads its base's indices (F51.1): the filters check covers it
+            if (DERIVED.equals(mapping(e)) || "nested".equals(e.getPartition()) || "filter".equalsIgnoreCase(mapping(e))) continue;
             check(ctx, out, "entity:" + e.getType(), indexNames(e.getPartition(), e.getProps()), EVENT.equals(mapping(e)));
         }
         for (Relation r : ctx.indexProvider().getRelations()) {

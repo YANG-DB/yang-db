@@ -65,7 +65,7 @@ public class CountsCheck implements MappingCheck {
                     if (st != null) most = Math.max(most, st.distinct);
                 }
                 report(ctx, out, element, most, "about %d distinct values (the largest source)");
-            } else if (!"nested".equals(e.getPartition())) {
+            } else if (!"nested".equals(e.getPartition()) && !"filter".equalsIgnoreCase(mapping(e))) {
                 List<String> indices = ctx.resolve(indexNames(e.getPartition(), e.getProps()));
                 if (indices.isEmpty()) continue;
                 report(ctx, out, element, ctx.count(String.join(",", indices)), "%d documents");

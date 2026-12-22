@@ -132,7 +132,8 @@ public class Entity implements BaseTypeElement<Entity> {
 
     @Override
     protected Entity clone()  {
-        return new Entity(this.type,this.partition,this.mapping,this.props.clone(),
+        // a Filter entity (F51.1) has no props of its own
+        return new Entity(this.type,this.partition,this.mapping,this.props == null ? null : this.props.clone(),
                 this.nested.stream().map(Entity::clone).collect(Collectors.toList()),
                 new HashMap<>(this.additionalProperties));
     }

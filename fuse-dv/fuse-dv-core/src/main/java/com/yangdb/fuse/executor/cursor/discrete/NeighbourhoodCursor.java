@@ -238,7 +238,11 @@ public class NeighbourhoodCursor extends BaseCursor {
                         .map(GraphElementPropertySchema.IndexingSchema::getName).orElse(property.getName());
                 numeric = property.getType() != null && NUMERIC.contains(property.getType().toLowerCase());
             }
-            return new Target(tag, type, indices, textField, knnField, aggregateField, numeric);
+            Target resolved = new Target(tag, type, indices, textField, knnField, aggregateField, numeric);
+            // F51.1: a Filter entity's query, ANDed into the search so the cursor is safe on its own
+            resolved.filterQuery = schema instanceof com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema ?
+                    ((com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema) schema).getQuery() : null;
+            return resolved;
         }
 
         private static GraphElementPropertySchema property(GraphVertexSchema schema, String type, String name, String what) {
@@ -273,6 +277,8 @@ public class NeighbourhoodCursor extends BaseCursor {
         final String knnField;
         final String aggregateField;
         final boolean aggregateNumeric;
+        /** a Filter entity's query (F51.1), or null */
+        org.opensearch.index.query.QueryBuilder filterQuery;
     }
 
     /** the distinct ids reached under the tag, in the order reached, and the cap that cut them short (if any) */
@@ -367,6 +373,10 @@ public class NeighbourhoodCursor extends BaseCursor {
     static SearchSourceBuilder source(CreateNeighbourhoodCursorRequest request, Target target, Collection<String> ids,
                                       int size) {
         QueryBuilder neighbourhood = QueryBuilders.idsQuery().addIds(ids.toArray(new String[0]));
+        if (target.filterQuery != null) {
+            // F51.1: only the base's documents that are the Filter entity's, here and as the knn filter
+            neighbourhood = QueryBuilders.boolQuery().filter(neighbourhood).filter(target.filterQuery);
+        }
         SearchSourceBuilder source = new SearchSourceBuilder().size(size).trackTotalHits(true);
         if (request.getKnn() != null) {
             List<Float> vector = request.getKnn().getVector();

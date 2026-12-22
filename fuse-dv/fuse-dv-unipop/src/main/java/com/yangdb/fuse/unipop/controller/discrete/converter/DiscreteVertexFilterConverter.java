@@ -48,6 +48,10 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
     public DiscreteVertexFilterConverter(VertexControllerContext context,Profiler profiler) {
         this.context = context;
         this.labels = new VertexSchemaLabels(context.getSchemaProvider());
+        // the label filtered for, which may be a Filter entity over the bulk's type (F51.1)
+        this.searchedLabels = context.getConstraint().isPresent() ?
+                new TraversalValuesByKeyProvider().getValueByKey(context.getConstraint().get().getTraversal(), T.label.getAccessor()) :
+                Collections.emptySet();
         this.profiler = profiler;
         context.getStepDescriptor().getDescription()
                 .ifPresent(v->this.profiler.get().setCount(v,0));
@@ -61,7 +65,7 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
         //        ##Es 5 optimization for searchHit deprecated Logger
         //        Map<String, Object> source = SearchHitUtils.convertToMap(hit);
         Map<String, Object> source = new HashMap<>(hit.getSourceAsMap());
-        Optional<GraphVertexSchema> schema = this.labels.schemaOf(source.get("type"), hit.getIndex());
+        Optional<GraphVertexSchema> schema = this.labels.schemaOf(source.get("type"), hit.getIndex(), this.searchedLabels);
         if (!schema.isPresent()) {
             return Collections.emptyList();
         }
@@ -70,8 +74,10 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
         Object id = com.yangdb.fuse.unipop.schemaProviders.SchemaFields.id(schema.get(), hit.getId(), source);
         source = new HashMap<>(com.yangdb.fuse.unipop.schemaProviders.SchemaFields.rename(schema.get(), source));
         Vertex contextVertex = context.getVertex(id);
-        // same id, different type (Dragon 7 found for Horse 7): not a match
-        if (contextVertex == null || !label.equals(contextVertex.label())) {
+        // same id, different type (Dragon 7 found for Horse 7): not a match. A Filter entity's vertex is reached as its
+        // base (relationships store the base's type, F51.1): the base's vertex that passed becomes the Filter entity's
+        boolean asFilter = contextVertex != null && schema.get().getFilterOf().map(contextVertex.label()::equals).orElse(false);
+        if (contextVertex == null || !(label.equals(contextVertex.label()) || asFilter)) {
             return Collections.emptyList();
         }
 
@@ -88,10 +94,12 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
                 context.getGraph(),
                 contextVertexProperties);
 
+        // the edge leaves the bulk's vertex (the traverser it continues is keyed by its type and id) and its other end
+        // is the vertex under the filtered label
         return Collections.singletonList(new DiscreteEdge(
                 v.id(),
                 GlobalConstants.Labels.PROMISE_FILTER,
-                v,
+                asFilter ? contextVertex : v,
                 v,
                 v,
                 context.getGraph(),
@@ -114,5 +122,6 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
     private Profiler profiler = Profiler.Noop.instance ;
     private VertexControllerContext context;
     private VertexSchemaLabels labels;
+    private java.util.Set<String> searchedLabels;
     //endregion
 }

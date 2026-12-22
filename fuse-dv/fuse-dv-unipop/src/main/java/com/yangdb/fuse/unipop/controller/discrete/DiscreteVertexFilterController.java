@@ -121,7 +121,12 @@ public class DiscreteVertexFilterController extends VertexControllerBase {
         if (constraint.isPresent()) {
             Set<String> labels = new TraversalValuesByKeyProvider().getValueByKey(constraint.get().getTraversal(), T.label.getAccessor());
             if (!labels.isEmpty()) {
-                vertices = Stream.ofAll(vertices).filter(vertex -> labels.contains(vertex.label())).toJavaList();
+                // a Filter entity (F51.1) is reached as its base: relationships store the base's type. Its base's
+                // vertices are checked against the Filter entity's query and come back under its label
+                Set<String> accepted = new java.util.HashSet<>(labels);
+                labels.forEach(label -> Stream.ofAll(schemaProvider.getVertexSchemas(label))
+                        .forEach(schema -> schema.getFilterOf().ifPresent(accepted::add)));
+                vertices = Stream.ofAll(vertices).filter(vertex -> accepted.contains(vertex.label())).toJavaList();
             }
         }
         if (vertices.isEmpty()) {

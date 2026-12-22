@@ -310,6 +310,12 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
         rootProperties.put(ROW_ID, parseType(ontology, "long"));
 
         IndexProvider projection = new IndexProvider(this.indexProvider);
+        // a Filter entity (F51.1) is projected like its base: its rows carry the base's fields
+        projection.getEntities().replaceAll(e -> !EventMappings.isFilter(e) ? e :
+                new Entity(e.getType(), null, e.getMapping(),
+                        this.indexProvider.getEntity(com.yangdb.fuse.model.schema.IndexProviderRules.of(e))
+                                .map(Entity::getProps).orElse(null),
+                        new ArrayList<>(), new HashMap<>()));
         //remove nested entities since we upgraded them to the root level
         projection.getEntities().forEach(e -> e.getNested().clear());
 

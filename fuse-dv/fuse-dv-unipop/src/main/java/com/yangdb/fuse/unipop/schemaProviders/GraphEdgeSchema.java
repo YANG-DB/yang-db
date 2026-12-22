@@ -105,6 +105,14 @@ public interface GraphEdgeSchema extends GraphElementSchema {
         Optional<GraphElementRouting> getRouting();
         Optional<IndexPartitions> getIndexPartitions();
 
+        /**
+         * the type stored for this end in the relationship document ({@code entityA.type}): its label, except at a
+         * Filter entity's end (ROADMAP F51.1), where the document stores the base entity's type
+         */
+        default Optional<String> getStoredType() {
+            return getLabel();
+        }
+
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         @JsonIgnoreProperties(ignoreUnknown = true)
         class Impl implements End {
@@ -139,6 +147,17 @@ public interface GraphEdgeSchema extends GraphElementSchema {
                 this.routing = routing;
                 this.indexPartitions = indexPartitions;
             }
+
+            /** F51.1: an end whose documents store another type than its label (a Filter entity's base) */
+            public Impl(Iterable<String> idFields,
+                        Optional<String> label,
+                        Iterable<GraphRedundantPropertySchema> redundantPropertySchemas,
+                        Optional<GraphElementRouting> routing,
+                        Optional<IndexPartitions> indexPartitions,
+                        Optional<String> storedType) {
+                this(idFields, label, redundantPropertySchemas, routing, indexPartitions);
+                this.storedType = storedType;
+            }
             //endregion
 
             //region End Implementation
@@ -172,9 +191,15 @@ public interface GraphEdgeSchema extends GraphElementSchema {
             public Optional<IndexPartitions> getIndexPartitions() {
                 return this.indexPartitions;
             }
+
+            @Override
+            public Optional<String> getStoredType() {
+                return this.storedType == null ? this.label : this.storedType;
+            }
             //endregion
 
             //region Fields
+            private Optional<String> storedType;
             private Iterable<String> idFields;
             private Optional<String> label;
             private Map<String, GraphRedundantPropertySchema> redundantPropertySchemas;

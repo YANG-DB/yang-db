@@ -82,6 +82,8 @@ public class GlobalConstants {
         public static final String COUNT = "count";
         /** F34.4: the start search is the top matches by relevance score; the value is the limit (-1 for none) */
         public static final String SCORE_ORDER = "scoreOrder";
+        /** F51.1: a Filter entity's query in its vertex schema's constraint (value: a parsed OpenSearch query) */
+        public static final String FILTER_QUERY = "filterQuery";
     }
 
     public static class Labels {

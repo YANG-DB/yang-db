@@ -5,3 +5,4 @@ com.yangdb.fuse.mapping.checks.UniqueIdsCheck
 com.yangdb.fuse.mapping.checks.LinkCoverageCheck
 com.yangdb.fuse.mapping.checks.DerivedEntitiesCheck
 com.yangdb.fuse.mapping.checks.CountsCheck
+com.yangdb.fuse.mapping.checks.FilterQueryCheck

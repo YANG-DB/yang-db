@@ -154,7 +154,7 @@ public class EntityTransformer implements DataTransformer<DataTransformerContext
         try {
             ObjectNode element = mapper.createObjectNode();
             Entity entity = indexProvider.getEntity(node.label())
-                    .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("Logical Graph Transformation Error", "No matching node found with label " + node.label())));
+                    .map(com.yangdb.fuse.executor.ontology.schema.EventMappings::loadable).orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("Logical Graph Transformation Error", "No matching node found with label " + node.label())));
             //translate entity
             translateEntity(mapper, indexProvider, accessor, context, node, element, entity);
 
@@ -326,7 +326,7 @@ public class EntityTransformer implements DataTransformer<DataTransformerContext
 
         //get type (label) of the side node
         Entity entity = indexProvider.getEntity(source.get().label())
-                .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("Logical Graph Transformation Error", "No matching node found with label " + source.get().label())));
+                .map(com.yangdb.fuse.executor.ontology.schema.EventMappings::loadable).orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("Logical Graph Transformation Error", "No matching node found with label " + source.get().label())));
 
         //put classifiers
         entitySide.put(ID, source.get().getId());

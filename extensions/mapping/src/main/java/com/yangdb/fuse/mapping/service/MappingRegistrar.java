@@ -101,8 +101,9 @@ public class MappingRegistrar implements AppRegistrar {
                     return Results.with(ContentResponse.Builder.<RegisterResult>builder(Status.OK, Status.BAD_REQUEST)
                             .data(Optional.of(refused)).compose(), 409);
                 }
-                app.require(CatalogController.class).addOntology(request.ontology);
+                // the provider first: a provider the engine refuses (F51.1) registers nothing
                 app.require(IndexProviderFactory.class).add(request.indexProvider);
+                app.require(CatalogController.class).addOntology(request.ontology);
                 boolean initialized = false;
                 if (request.init) {
                     app.require(DataLoaderController.class).init(request.ontology.getOnt());
@@ -115,6 +116,9 @@ public class MappingRegistrar implements AppRegistrar {
                 return Results.with(response, response.status().getStatus());
             } catch (IllegalArgumentException e) {
                 return Results.with(new FuseError("Mapping registration failed", e.getMessage()), 400).type("application/json");
+            } catch (FuseError.FuseErrorException e) {
+                // F51.1: the index provider breaks a rule every engine applies (an unknown mapping kind, a bad filter)
+                return Results.with(e.getError(), 400).type("application/json");
             }
         });
 

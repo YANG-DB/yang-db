@@ -153,6 +153,15 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
 
     private Set<String> getContextRelevantLabels(CompositeControllerContext context) {
         if (context.getVertexControllerContext().isPresent()) {
+            // a vertex filter of a bulk (DiscreteVertexFilterController): the label filtered for, which may be a
+            // Filter entity over the bulk's type (F51.1); otherwise, and for relationship searches, the bulk's type
+            if (context.getElementType().equals(ElementType.vertex) && context.getConstraint().isPresent()) {
+                Set<String> labels = new TraversalValuesByKeyProvider().getValueByKey(
+                        context.getConstraint().get().getTraversal(), T.label.getAccessor());
+                if (!labels.isEmpty()) {
+                    return labels;
+                }
+            }
             return getVertexContextRelevantLabels(context);
         }
 
@@ -167,9 +176,13 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
         }
 
         if (labels.isEmpty()) {
-            labels = Stream.ofAll(context.getElementType().equals(ElementType.vertex) ?
-                    context.getSchemaProvider().getVertexLabels() :
-                    context.getSchemaProvider().getEdgeLabels()).toJavaSet();
+            // every type: a Filter entity's documents are its base's, already in the search (F51.1)
+            labels = context.getElementType().equals(ElementType.vertex) ?
+                    Stream.ofAll(context.getSchemaProvider().getVertexLabels())
+                            .filter(label -> Stream.ofAll(context.getSchemaProvider().getVertexSchemas(label))
+                                    .forAll(schema -> !schema.getFilterOf().isPresent()))
+                            .toJavaSet() :
+                    Stream.ofAll(context.getSchemaProvider().getEdgeLabels()).toJavaSet();
         }
 
         return labels;

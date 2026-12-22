@@ -26,22 +26,29 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.structure.T;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * The vertex schema of a stored document.
  * <ul>
- *   <li>A document with a {@code type} field: the schema whose {@code has(T.label, type)} constraint matches it
- *       (indices written by YANG-DB's loaders).</li>
+ *   <li>A search for a single type: that type's schema. The searched label decides, because one document can have two
+ *       schemas: its entity's and a Filter entity's over it (ROADMAP F51.1).</li>
+ *   <li>Otherwise, a document with a {@code type} field: the schema whose {@code has(T.label, type)} constraint matches
+ *       it (indices written by YANG-DB's loaders).</li>
  *   <li>A document without one, such as an existing event index (ROADMAP F21): the single vertex schema mapped to the
  *       document's index. An index that maps to more than one type can't be resolved this way.</li>
  * </ul>
+ * Filter entities' schemas take no part in the last two: a document is its base entity's, and is a Filter entity only
+ * when that was searched for (an untyped {@code (n)} returns the base).
  */
 public final class VertexSchemaLabels {
     public VertexSchemaLabels(GraphElementSchemaProvider schemaProvider) {
+        this.schemaProvider = schemaProvider;
         Stream.ofAll(schemaProvider.getVertexSchemas()).forEach(schema -> {
+            if (schema.getFilterOf().isPresent()) {
+                filtersByBase.computeIfAbsent(schema.getFilterOf().get(), base -> new ArrayList<>()).add(schema);
+                return;
+            }
             Stream.ofAll(new TraversalValuesByKeyProvider().getValueByKey(
                     schema.getConstraint().getTraversalConstraint(), T.label.getAccessor()))
                     .headOption()
@@ -58,6 +65,7 @@ public final class VertexSchemaLabels {
         });
     }
 
+    /** the schema of a document read without knowing what was searched for: never a Filter entity's */
     public Optional<GraphVertexSchema> schemaOf(Object type, String index) {
         GraphVertexSchema schema = type == null ? null : byType.get(type.toString());
         if (schema == null && index != null) {
@@ -66,7 +74,40 @@ public final class VertexSchemaLabels {
         return Optional.ofNullable(schema);
     }
 
+    /**
+     * the schema of a document returned by a search for {@code searched} labels (empty: unknown)
+     */
+    public Optional<GraphVertexSchema> schemaOf(Object type, String index, Set<String> searched) {
+        if (searched.size() == 1) {
+            List<GraphVertexSchema> schemas = Stream.ofAll(schemaProvider.getVertexSchemas(searched.iterator().next())).toJavaList();
+            if (!schemas.isEmpty()) {
+                return Optional.of(onIndex(schemas, index));
+            }
+        }
+        Optional<GraphVertexSchema> base = schemaOf(type, index);
+        if (searched.isEmpty() || !base.isPresent() || searched.contains(base.get().getLabel())) {
+            return base;
+        }
+        // a Filter entity of the document's base was searched for, the base itself was not
+        return Optional.of(Stream.ofAll(filtersByBase.getOrDefault(base.get().getLabel(), Collections.emptyList()))
+                .find(filter -> searched.contains(filter.getLabel()))
+                .getOrElse(base.get()));
+    }
+
+    /** a type with a schema per index (the loader layout's static partitions): the one of the document's index */
+    private static GraphVertexSchema onIndex(List<GraphVertexSchema> schemas, String index) {
+        if (schemas.size() == 1 || index == null) {
+            return schemas.get(0);
+        }
+        return Stream.ofAll(schemas)
+                .find(schema -> schema.getIndexPartitions().isPresent() &&
+                        Stream.ofAll(schema.getIndexPartitions().get().getIndices()).contains(index))
+                .getOrElse(schemas.get(0));
+    }
+
+    private final GraphElementSchemaProvider schemaProvider;
     private final Map<String, GraphVertexSchema> byType = new HashMap<>();
     private final Map<String, GraphVertexSchema> byIndex = new HashMap<>();
     private final Map<String, Integer> schemasPerIndex = new HashMap<>();
+    private final Map<String, List<GraphVertexSchema>> filtersByBase = new HashMap<>();
 }

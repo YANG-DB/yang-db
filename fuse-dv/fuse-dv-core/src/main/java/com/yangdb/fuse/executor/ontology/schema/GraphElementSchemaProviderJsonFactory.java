@@ -104,9 +104,67 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
                     .orElseGet(() -> IndexProvider.Builder.generate(ontology));
             return new GraphElementSchemaProviderJsonFactory(provider, ontology).get(ontology);
         }
+        // the assembly's provider registered again after startup (F51.1: a changed filter query takes effect)
+        if (ontology != null && this.indexProviderFactory != null) {
+            Optional<IndexProvider> current = this.indexProviderFactory.get(ontology.getOnt());
+            if (current.isPresent() && current.get() != this.indexProvider) {
+                return new GraphElementSchemaProviderJsonFactory(current.get(), ontology).get(ontology);
+            }
+        }
+        validateFilterEntities();
         return new GraphElementSchemaProvider.Impl(
                 getVertexSchemas(),
                 getEdgeSchemas());
+    }
+
+    /**
+     * F51.1: a Filter entity is an ontology entity whose properties are its base's, and whose relationship pairs are
+     * its base's with the base replaced ((Person)-[Own]->(BlackDragon) needs (Person)-[Own]->(Dragon))
+     */
+    private void validateFilterEntities() {
+        for (Entity e : indexProvider.getEntities()) {
+            if (!EventMappings.isFilter(e)) {
+                continue;
+            }
+            String base = IndexProviderRules.of(e);
+            EntityType filter = accessor.entity(e.getType()).orElseThrow(() -> schemaError(
+                    "Filter entity " + e.getType() + " is not an entity of the ontology " + accessor.name()));
+            EntityType baseType = accessor.entity(base).orElseThrow(() -> schemaError(
+                    "Filter entity " + e.getType() + ": its base " + base + " is not an entity of the ontology"));
+            List<String> extra = filter.getProperties().stream().filter(p -> !baseType.getProperties().contains(p))
+                    .collect(Collectors.toList());
+            if (!extra.isEmpty()) {
+                throw schemaError("Filter entity " + e.getType() + ": properties " + extra + " are not properties of its base " + base);
+            }
+        }
+        for (RelationshipType relation : accessor.relations()) {
+            for (EPair pair : relation.getePairs()) {
+                String a = baseOf(pair.geteTypeA());
+                String b = baseOf(pair.geteTypeB());
+                if (a.equals(pair.geteTypeA()) && b.equals(pair.geteTypeB())) {
+                    continue;
+                }
+                boolean baseRelated = relation.getePairs().stream()
+                        .anyMatch(other -> other.geteTypeA().equals(a) && other.geteTypeB().equals(b));
+                if (!baseRelated) {
+                    throw schemaError("relationship " + relation.getName() + ": the pair (" + pair.geteTypeA() + ")->("
+                            + pair.geteTypeB() + ") of a Filter entity needs its base's pair (" + a + ")->(" + b + ")");
+                }
+            }
+        }
+    }
+
+    /** the base of a Filter entity, or the type itself */
+    private String baseOf(String type) {
+        return indexProvider.getEntity(type).filter(EventMappings::isFilter).map(IndexProviderRules::of).orElse(type);
+    }
+
+    private boolean isFilter(String type) {
+        return indexProvider.getEntity(type).filter(EventMappings::isFilter).isPresent();
+    }
+
+    private static FuseError.FuseErrorException schemaError(String message) {
+        return new FuseError.FuseErrorException(message, new FuseError.Refusal("Schema generation exception", message));
     }
 
     private List<GraphEdgeSchema> getEdgeSchemas() {
@@ -161,7 +219,13 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
         List<GraphRedundantPropertySchema> targetProperties = r.getRedundant(GlobalConstants.EdgeSchema.DEST).stream()
                 .map(red -> new GraphRedundantPropertySchema.Impl(red.getName(), red.getRedundantName(), red.getType()))
                 .collect(Collectors.toList());
-        return pairs.stream().map(pair -> {
+        return pairs.stream()
+                // F51.1: a Filter entity at the target: hops into it read the base's pair and check the far end
+                .filter(pair -> !isFilter(pair.geteTypeB()))
+                .map(pair -> {
+            if (isFilter(pair.geteTypeA())) {
+                return filterSourceFieldEdgeSchema(r, pair, targetIdField, targetProperties);
+            }
             // a pair reads its source's indices only: a type stored in several types' documents (HasService from spans
             // and logs, Q25) lists all their indices, and the source's id field alone may not tell them apart (logs
             // carry spanId too). Indices the relation names that the source doesn't keep the relation's whole list
@@ -190,6 +254,51 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
         }).collect(Collectors.toList());
     }
 
+    /**
+     * F51.1: a Field relationship read from a Filter entity's documents. Its source constraint is the base's ANDed
+     * with the filter query (the documents that don't match are not read as relationships), and it is usable from the
+     * Filter entity only: from the target, the base's pair is read and the far end checked.
+     */
+    private GraphEdgeSchema filterSourceFieldEdgeSchema(Relation r, EPair pair, String targetIdField,
+                                                        List<GraphRedundantPropertySchema> targetProperties) {
+        Entity filter = indexProvider.getEntity(pair.geteTypeA()).get();
+        String base = IndexProviderRules.of(filter);
+        EPair basePair = new EPair(base, pair.geteTypeB());
+        StaticIndexPartitions partitions = new StaticIndexPartitions(pairIndices(r, basePair));
+        Optional<Entity> baseEntity = indexProvider.getEntity(base).filter(EventMappings::isEvent);
+        org.apache.tinkerpop.gremlin.process.traversal.Traversal baseConstraint = baseEntity
+                .map(source -> (org.apache.tinkerpop.gremlin.process.traversal.Traversal)
+                        __.has(EventMappings.idField(source), new org.unipop.process.predicate.ExistsP<>()))
+                .orElseGet(() -> __.has(T.label, base));
+        GraphElementConstraint sourceConstraint = new GraphElementConstraint.Impl(
+                __.and(baseConstraint, __.has(GlobalConstants.HasKeys.FILTER_QUERY, FilterQueryP.of(filterQuery(filter)))));
+        String sourceIdField = baseEntity.map(EventMappings::idField).orElse(GlobalConstants._ID);
+        return new GraphEdgeSchema.Impl(
+                r.getType(),
+                sourceConstraint,
+                Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(sourceIdField), Optional.of(pair.geteTypeA()),
+                        Collections.emptyList(), Optional.empty(), Optional.of(partitions))),
+                Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(targetIdField), Optional.of(pair.geteTypeB()),
+                        targetProperties, Optional.empty(), Optional.empty())),
+                Direction.OUT,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(partitions),
+                Collections.emptyList(),
+                Collections.singleton(GraphEdgeSchema.Application.endA));
+    }
+
+    /** a Filter entity's query, checked against the allow-list and parsed */
+    private static org.opensearch.index.query.QueryBuilder filterQuery(Entity filter) {
+        Object query = IndexProviderRules.query(filter);
+        try {
+            FilterQuery.fields(query);
+            return FilterQueries.parse(query);
+        } catch (IllegalArgumentException e) {
+            throw schemaError("Filter entity " + filter.getType() + ": " + e.getMessage());
+        }
+    }
+
     /** the relation's indices that hold the pair's source entity, or all of them when none is listed for it */
     private List<String> pairIndices(Relation r, EPair pair) {
         List<String> all = r.getProps().getValues();
@@ -205,6 +314,10 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
         // an entity with no documents of its own (F21): no vertex schema, it is reached through Field relationships
         if (EventMappings.isDerived(e)) {
             return Collections.emptyList();
+        }
+        // the documents of another entity that match a query (F51.1)
+        if (EventMappings.isFilter(e)) {
+            return generateFilterVertexSchemas(e);
         }
         // one vertex per document of an existing index; matched by a field every document has, not by a type field
         if (EventMappings.isEvent(e)) {
@@ -264,6 +377,36 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
     }
 
 
+    /**
+     * F51.1: a copy of each of the base's vertex schemas under the Filter entity's label, with the base's constraint
+     * ANDed with the query (for the loader layout the base's {@code type} term, not the Filter entity's), and the
+     * Filter entity's properties read from the base's fields
+     */
+    private List<GraphVertexSchema> generateFilterVertexSchemas(Entity e) {
+        String base = IndexProviderRules.of(e);
+        Entity baseEntity = indexProvider.getEntity(base).orElseThrow(() ->
+                schemaError("Filter entity " + e.getType() + ": its base " + base + " is not an entity of the index provider"));
+        if (EventMappings.isFilter(baseEntity) || EventMappings.isDerived(baseEntity)) {
+            throw schemaError("Filter entity " + e.getType() + ": its base " + base + " must be an entity with documents of its own");
+        }
+        org.opensearch.index.query.QueryBuilder query = filterQuery(e);
+        List<String> properties = accessor.entity(e.getType()).map(EntityType::getProperties).orElse(Collections.emptyList());
+        return generateGraphVertexSchema(baseEntity).stream()
+                .map(schema -> (GraphVertexSchema) new FilterVertexSchema(
+                        e.getType(),
+                        base,
+                        query,
+                        new GraphElementConstraint.Impl(__.and(
+                                schema.getConstraint().getTraversalConstraint(),
+                                __.has(GlobalConstants.HasKeys.FILTER_QUERY, FilterQueryP.of(query)))),
+                        schema.getRouting(),
+                        schema.getIndexPartitions(),
+                        javaslang.collection.Stream.ofAll(schema.getProperties())
+                                .filter(p -> properties.contains(p.getName())).toJavaList(),
+                        schema.getIdField()))
+                .collect(Collectors.toList());
+    }
+
     private Optional<List<EPair>> getEdgeSchemaOntologyPairs(String edge) {
         Optional<RelationshipType> relation = accessor.relation(edge);
         return relation.map(RelationshipType::getePairs);
@@ -278,10 +421,34 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
         List<EPair> pairList = pairs.get();
         validateSchema(pairList);
 
+        // F51.1: a pair with a Filter entity at an end is read from that end only (expanding from the Filter entity's
+        // vertices); into a Filter entity, the base's pair is read and the far end checked against its query
         return concat(
-                pairList.stream().map(p -> constructEdgeSchema(r, v, partitions, p, Direction.OUT)),
-                pairList.stream().map(p -> constructEdgeSchema(r, v, partitions, p, Direction.IN)))
+                pairList.stream().filter(p -> !isFilterPair(p) || isFilter(p.geteTypeA()))
+                        .map(p -> constructEdgeSchema(r, v, partitions, p, Direction.OUT)),
+                pairList.stream().filter(p -> !isFilterPair(p) || isFilter(p.geteTypeB()))
+                        .map(p -> constructEdgeSchema(r, v, partitions, p, Direction.IN)))
                 .collect(Collectors.toList());
+    }
+
+    private boolean isFilterPair(EPair pair) {
+        return isFilter(pair.geteTypeA()) || isFilter(pair.geteTypeB());
+    }
+
+    /**
+     * an end of a relationship document: its label is the vertex type; a Filter entity's documents store its base's
+     * type (F51.1). At the far end (B) a Filter entity is its base: the far-end check makes it the Filter entity
+     */
+    private GraphEdgeSchema.End edgeEnd(String idField, String type, boolean near, String side, Relation r) {
+        String base = baseOf(type);
+        List<GraphRedundantPropertySchema> redundant = getGraphRedundantPropertySchemas(side, base, r);
+        if (base.equals(type)) {
+            return new GraphEdgeSchema.End.Impl(Collections.singletonList(idField), Optional.of(type), redundant);
+        }
+        return near ?
+                new GraphEdgeSchema.End.Impl(Collections.singletonList(idField), Optional.of(type), redundant,
+                        Optional.empty(), Optional.empty(), Optional.of(base)) :
+                new GraphEdgeSchema.End.Impl(Collections.singletonList(idField), Optional.of(base), redundant);
     }
 
     private GraphEdgeSchema.Impl constructEdgeSchema(Relation r, String v, IndexPartitions partitions, EPair p, Direction direction) {
@@ -290,14 +457,8 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
                 return new GraphEdgeSchema.Impl(
                         v,
                         new GraphElementConstraint.Impl(__.has(T.label, v)),
-                        Optional.of(new GraphEdgeSchema.End.Impl(
-                                Collections.singletonList(ENTITY_A_ID),
-                                Optional.of(p.geteTypeB()),
-                                getGraphRedundantPropertySchemas(ENTITY_B, p.geteTypeB(), r))),
-                        Optional.of(new GraphEdgeSchema.End.Impl(
-                                Collections.singletonList(ENTITY_B_ID),
-                                Optional.of(p.geteTypeA()),
-                                getGraphRedundantPropertySchemas(ENTITY_A, p.geteTypeA(), r))),
+                        Optional.of(edgeEnd(ENTITY_A_ID, p.geteTypeB(), true, ENTITY_B, r)),
+                        Optional.of(edgeEnd(ENTITY_B_ID, p.geteTypeA(), false, ENTITY_A, r)),
                         direction,
                         Optional.of(new GraphEdgeSchema.DirectionSchema.Impl(DIRECTION, OUT, IN)),
                         Optional.empty(),
@@ -309,14 +470,8 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
                 return new GraphEdgeSchema.Impl(
                         v,
                         new GraphElementConstraint.Impl(__.has(T.label, v)),
-                        Optional.of(new GraphEdgeSchema.End.Impl(
-                                Collections.singletonList(ENTITY_A_ID),
-                                Optional.of(p.geteTypeA()),
-                                getGraphRedundantPropertySchemas(ENTITY_A, p.geteTypeA(), r))),
-                        Optional.of(new GraphEdgeSchema.End.Impl(
-                                Collections.singletonList(ENTITY_B_ID),
-                                Optional.of(p.geteTypeB()),
-                                getGraphRedundantPropertySchemas(ENTITY_B, p.geteTypeB(), r))),
+                        Optional.of(edgeEnd(ENTITY_A_ID, p.geteTypeA(), true, ENTITY_A, r)),
+                        Optional.of(edgeEnd(ENTITY_B_ID, p.geteTypeB(), false, ENTITY_B, r)),
                         direction,
                         Optional.of(new GraphEdgeSchema.DirectionSchema.Impl(DIRECTION, OUT, IN)),
                         Optional.empty(),
