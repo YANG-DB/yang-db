@@ -219,6 +219,11 @@ public class FilterEntityLoaderLayoutTraversalTest {
         Assert.assertEquals(Collections.singleton("BlackDragon"), labels(found));
         Assert.assertEquals(black(), ids(check(start(__.has(T.label, "Person")).out("Own"),
                 __.and(__.has(T.label, "Dragon"), __.has("color", "BLACK"))).toList()));
+        // checked with another label beside it, the Filter entity's query still applies
+        List<Vertex> mixed = check(start(__.has(T.label, "Person")).out("Own"),
+                __.has(T.label, org.apache.tinkerpop.gremlin.process.traversal.P.within("BlackDragon", "Person"))).toList();
+        Assert.assertEquals(black(), ids(mixed));
+        Assert.assertEquals(Collections.singleton("BlackDragon"), labels(mixed));
         // (p:Person)-[:Own]->(d:Dragon) still returns every owned dragon, once
         List<Vertex> dragons = check(start(__.has(T.label, "Person")).out("Own"), __.has(T.label, "Dragon")).toList();
         Assert.assertEquals(COLORS.keySet(), ids(dragons));

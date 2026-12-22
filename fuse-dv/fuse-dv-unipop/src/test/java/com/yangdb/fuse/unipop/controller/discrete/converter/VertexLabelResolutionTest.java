@@ -253,6 +253,34 @@ public class VertexLabelResolutionTest {
         Assert.assertEquals("BlackDragon", labels.schemaOf("Dragon", "shared", Collections.singleton("BlackDragon")).get().getLabel());
     }
 
+    /** (n:BlackDragon|Horse): a dragon the search returned for it is the Filter entity; a horse stays a horse */
+    @Test
+    public void testAFilterEntityCheckedWithAnotherLabelIsStillTheFilterEntity() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Dragon", "dragons"), loader("Horse", "horses"), blackDragon()), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        Set<String> searched = new HashSet<>(Arrays.asList("BlackDragon", "Horse"));
+        Assert.assertEquals("BlackDragon", labels.schemaOf("Dragon", "dragons", searched).get().getLabel());
+        Assert.assertEquals("Horse", labels.schemaOf("Horse", "horses", searched).get().getLabel());
+    }
+
+    /** two Filter entities of one base in one node: which query a document matched is unknown, so it is refused */
+    @Test
+    public void testTwoFilterEntitiesOfOneBaseInOneNodeAreRefusedNotGuessed() {
+        GraphVertexSchema redDragon = new FilterVertexSchema("RedDragon", "Dragon", QueryBuilders.termQuery("color", "RED"),
+                new GraphElementConstraint.Impl(__.and(__.has(T.label, "Dragon"),
+                        __.has(GlobalConstants.HasKeys.FILTER_QUERY, FilterQueryP.of(QueryBuilders.termQuery("color", "RED"))))),
+                Optional.empty(), Optional.of(new StaticIndexPartitions("dragons")), Collections.emptyList(), Optional.empty());
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Dragon", "dragons"), blackDragon(), redDragon), Collections.emptyList());
+        try {
+            new VertexSchemaLabels(schema).schemaOf("Dragon", "dragons", new HashSet<>(Arrays.asList("BlackDragon", "RedDragon")));
+            Assert.fail("a document was labelled with one of two Filter entities without knowing which it matched");
+        } catch (IllegalArgumentException expected) {
+            Assert.assertTrue(expected.getMessage(), expected.getMessage().contains("query each of them separately"));
+        }
+    }
+
     @Test
     public void testTheFarEndCheckTurnsTheBasesVertexIntoTheFilterEntitys() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(

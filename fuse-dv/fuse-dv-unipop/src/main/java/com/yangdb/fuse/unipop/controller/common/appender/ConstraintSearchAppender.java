@@ -155,10 +155,11 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
         if (context.getVertexControllerContext().isPresent()) {
             Set<String> bulk = getVertexContextRelevantLabels(context);
             // the far-end check of a bulk (DiscreteVertexFilterController) for a Filter entity of the bulk's type
-            // (F51.1): the Filter entity's constraint, which ANDs its query; otherwise the bulk's type
+            // (F51.1): the labels checked for, whose constraints AND each Filter entity's query (also when other
+            // labels are checked with it, as in (n:BlackDragon|Horse)); otherwise the bulk's type
             if (context.getElementType().equals(ElementType.vertex)) {
                 Set<String> filtered = getConstraintLabels(context);
-                boolean filterOfBulk = !filtered.isEmpty() && Stream.ofAll(filtered).forAll(label ->
+                boolean filterOfBulk = Stream.ofAll(filtered).exists(label ->
                         Stream.ofAll(context.getSchemaProvider().getVertexSchemas(label))
                                 .exists(schema -> schema.getFilterOf().isPresent() && bulk.contains(schema.getFilterOf().get())));
                 if (filterOfBulk) {

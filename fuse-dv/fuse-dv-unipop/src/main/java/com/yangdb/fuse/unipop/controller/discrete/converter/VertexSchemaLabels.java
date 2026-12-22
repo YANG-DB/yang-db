@@ -103,9 +103,16 @@ public final class VertexSchemaLabels {
             return base;
         }
         // a Filter entity of the document's base was searched for, the base itself was not
-        return Optional.of(Stream.ofAll(filtersByBase.getOrDefault(base.get().getLabel(), Collections.emptyList()))
-                .find(filter -> searched.contains(filter.getLabel()))
-                .getOrElse(base.get()));
+        List<GraphVertexSchema> filters = Stream.ofAll(filtersByBase.getOrDefault(base.get().getLabel(), Collections.emptyList()))
+                .filter(filter -> searched.contains(filter.getLabel()))
+                .toJavaList();
+        if (filters.size() > 1) {
+            // the search doesn't say which of their queries the document matched: refuse rather than guess
+            throw new IllegalArgumentException("a pattern node typed with several Filter entities of " + base.get().getLabel()
+                    + " " + Stream.ofAll(filters).map(GraphVertexSchema::getLabel).toJavaList()
+                    + " is not supported; query each of them separately");
+        }
+        return Optional.of(filters.isEmpty() ? base.get() : filters.get(0));
     }
 
     /** a type with a schema per index (the loader layout's static partitions): the one of the document's index */
