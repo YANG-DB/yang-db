@@ -222,16 +222,18 @@ class BenchmarkReport(unittest.TestCase):
                 self.assertTrue(isinstance(v, (int, float)))
             self.assertIn(br.num(d["bulk_load"]["rows_per_second"]), page, name)   # and as a table cell
             for e in d["projection"]:
-                self.assertIn(br.num(e["write_ms"], "ms"), page, name)
+                if e["write_ms"] is not None:   # a projection that failed has no numbers
+                    self.assertIn(br.num(e["write_ms"], "ms"), page, name)
             for probe, e in d["latency_ms"].items():
                 self.assertIn(br.lat(e), page, name)
 
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "large-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.medium, 2 GB engine heap", blob["runs"][3]["label"])
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][4]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][3]["label"])
+        self.assertTrue(blob["runs"][4]["label"].startswith("Medium, standing domain, r8g.large"))
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][5]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]
