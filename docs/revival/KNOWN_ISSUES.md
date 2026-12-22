@@ -1209,11 +1209,11 @@ data, rewrite the count examples in query-the-data.md to use `Know` (`count(k) >
 
 ### AR1 — Test framework on the production classpath · **open**
 `examples/dragons/ext/pom.xml` declares `fuse-test-framework` at compile scope, so the Dragons extension and the
-distribution assembly carry the embedded-OpenSearch test code into the runnable server. This breaks the module
+distribution assembly carry the embedded-OpenSearch test code into the runnable server (the root pom's
+`dependencyManagement` sets no scope, so it defaults to compile). This breaks the module
 map's rule that test infrastructure is test scope only
-([layers](../tutorial/architecture/modules.md#the-layers-are-a-contract)). Fix: find what `ext` uses from it at
-runtime, move that into `ext` or `fuse-core`, and set the dependency to `<scope>test</scope>`. Check the
-distribution jar list before and after. Minor: `fuse-dv-gta/pom.xml` declares the `fuse-asg` test dependency twice.
+([layers](../tutorial/architecture/modules.md#the-layers-are-a-contract)). `ext`'s main sources don't use it, so
+the fix is likely `<scope>test</scope>` on that dependency. Check the distribution jar list before and after.
 
 ## Previously flagged (still disabled)
 Tests `@Ignore`d during the OpenSearch 1.3.0 migration, each with an explanatory comment:

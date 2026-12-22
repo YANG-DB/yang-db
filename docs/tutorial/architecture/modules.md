@@ -76,12 +76,13 @@ This table is the project's dependency rule, and reviews check changes against i
   same PR and says why in the PR description. If the edge goes upward, move the shared code down instead (usually
   into `fuse-model` or `fuse-core`).
 - Plugins (L8) build on `fuse-extension-api` and the service's extension points. New plugin code prefers those to
-  `fuse-dv-*` internals, so the engine can change without breaking plugins.
+  `fuse-dv-*` internals, so the engine can change without breaking plugins. (Today `extensions/graphql` and
+  `extensions/mapping` both use `fuse-dv-core`; don't widen that.)
 - `fuse-mcp` stays a REST client: whatever an agent needs goes into the REST API first.
 - Test infrastructure (`fuse-test-framework`) belongs in `test` scope only. Known exception, flagged and not yet
   fixed: `examples/dragons/ext` declares it at compile scope.
 
-Nothing checks this mechanically yet (the ROADMAP lists the gate); until it does, the reviewer checks it by eye.
+Nothing checks this mechanically yet, so the reviewer checks it by eye.
 
 ## Build profiles
 

@@ -5,8 +5,7 @@ Code, Claude Desktop, any MCP client) read a graph: look up the ontology, run re
 read saved results. It runs next to the agent and talks to the service over stdio on one side and HTTP on the other.
 
 Maven artifact: `com.yangdb:fuse-mcp`.
-Architecture layer: outside the engine's layers. It depends on no other module in this repository and reaches the
-engine only through its REST API, so it can run on any machine that can reach the service.
+Architecture layer: outside the engine's layers; it depends on no other module in this repository.
 The full module map is in [the architecture tutorial](../docs/tutorial/architecture/modules.md); the user guide is
 [docs/info/mcp.md](../docs/info/mcp.md).
 
