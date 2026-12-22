@@ -411,7 +411,7 @@ so a flaw in a check shows there and not in a paid run. It checks the checks, no
 The AWS account ID is not recorded in this repository. Region `us-east-2`.
 
 - **OIDC provider** `token.actions.githubusercontent.com` in IAM, audience `sts.amazonaws.com`.
-- **`yangdb-smoke-deployer`**, trusted through that provider with web identity federation, limited to repository
+- **The deployer role** (any name), trusted through that provider with web identity federation, limited to repository
   `YANG-DB/yang-db` and environment `aws-smoke` (condition on `sub` =
   `repo:YANG-DB/yang-db:environment:aws-smoke`). Permissions: `es:CreateDomain`, `es:DeleteDomain`, `es:Describe*`,
   `es:ESHttp*` on `arn:aws:es:us-east-2:<account-id>:domain/yangdb-smoke-*`, and `sts:AssumeRole` on
@@ -419,7 +419,7 @@ The AWS account ID is not recorded in this repository. Region `us-east-2`.
   to a resource, so `*`), `es:AddTags` on the same domains (the `purpose` tag), and `sts:GetCallerIdentity` (always
   allowed). If the first run says `AccessDenied` on one of these, add it here.
 - **`yangdb-smoke-engine`**, with no permissions policy of its own (access to the domain comes from the domain's access
-  policy and the FGAC role), and a trust policy that lets `yangdb-smoke-deployer` assume it.
+  policy and the FGAC role), and a trust policy that lets the deployer role (name your choice) assume it.
 
 Two assumptions about AWS that the first run must confirm: that a request signed by an assumed-role session of these
 roles is matched by the domain's access policy and by FGAC under the role's ARN (the documented behaviour for IAM

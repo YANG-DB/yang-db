@@ -2388,7 +2388,7 @@ class MultiTask(unittest.TestCase):
         self.assertEqual("FAIL", self.verdicts(sc)["multi-task: 2 one-hop queries from 1 workers, task 1 directly"][0])
 
     def test_a_load_answer_that_is_not_right_says_what_it_was(self):
-        # CI 2026-12-17 (runs 50151722241, 50158248464, 50158334074): "99 of 100 right" and nothing else; the row now
+        # CI 2026-12-17 (runs [run id removed], [run id removed], [run id removed]): "99 of 100 right" and nothing else; the row now
         # says what the wrong answer was: the status and body, the relationship count, or the exception
         sc = self.sc()
         self.fake(sc)
@@ -2429,7 +2429,7 @@ class MultiTask(unittest.TestCase):
         self.assertFalse(sc.only_bad_gateway({"queries": 100, "right": 90, "not_right": ["HTTP 502: x", "HTTP 502: x"]}))
 
     def test_a_connection_closed_with_no_answer_is_asked_again_once_and_said(self):
-        # Q59: CI runs 50158248464 and 50164137254 (attempt 2): one request of a burst got RemoteDisconnected, and the
+        # Q59: CI runs [run id removed] and [run id removed] (attempt 2): one request of a burst got RemoteDisconnected, and the
         # engine log has no line for it (99 runs logged for 100 asked; 9 creates for 10). It never reached the engine.
         sc = self.sc()
         self.fake(sc)
@@ -2478,7 +2478,7 @@ class MultiTask(unittest.TestCase):
             self.assertEqual((2, 1), (len(calls), len(again)), type(e).__name__)
 
     def test_concurrency_check_asks_a_dropped_connection_again_and_says_so(self):
-        # CI run 50164137254 attempt 2: the 10 concurrent POST /query raised RemoteDisconnected out of check_concurrency
+        # CI run [run id removed] attempt 2: the 10 concurrent POST /query raised RemoteDisconnected out of check_concurrency
         sc = self.sc()
         want = sc.edges_with_both_ends(*sc.HOPS[0][5:])
         sc.engine_run = lambda *a, **k: ({}, want, {})

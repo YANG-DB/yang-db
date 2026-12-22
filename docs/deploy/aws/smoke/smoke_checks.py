@@ -617,7 +617,7 @@ def no_answer(e):
 def once_more(call, asked_again):
     """call(), and once more when it got no HTTP answer (no_answer): appends what the first try said to asked_again.
     Q59: under a burst of 10 concurrent new connections, one now and then is closed with no answer and never reaches
-    the engine (its log has no line for it; CI runs 50158248464 and 50164137254). A second failure is raised."""
+    the engine (its log has no line for it; CI runs [run id removed] and [run id removed]). A second failure is raised."""
     try:
         return call()
     except Exception as e:  # noqa: BLE001 - only a connection with no answer is asked again
