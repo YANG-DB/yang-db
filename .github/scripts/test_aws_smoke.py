@@ -2752,7 +2752,8 @@ class ResultsJson(unittest.TestCase):
         self.assertEqual({"p50": 20, "p95": 40, "max": 40, "runs": 4}, r["latency_ms"]["count of Dragon"])
         self.assertEqual(20000, r["bulk_load"]["rows_per_second"])
         self.assertEqual(14, r["restart_healthy_seconds"])
-        self.assertEqual({"passed": 1, "failed": 1, "info": 2, "failed_names": ["check_load"]}, r["checks"])
+        self.assertEqual({"passed": 1, "failed": 1, "info": 2, "failed_names": ["check_load"],
+                          "failure_messages": {"check_load": "domain=-; engine=[removed] [removed] [removed]"}}, r["checks"])
         self.assertEqual([], r["projection"])
         self.assertIsNone(r["concurrency_with_bulk_rows"])
 
@@ -2764,6 +2765,43 @@ class ResultsJson(unittest.TestCase):
         self.addCleanup(shutil.rmtree, os.path.dirname(path))
         sc.write_results(path)
         self.assertEqual(["[removed]"], json.load(open(path))["checks"]["failed_names"])
+
+    def test_a_failed_check_keeps_its_error_type_and_no_identifier_in_results_json(self):
+        sc = self.sc()
+        sc.mask_extra[:] = ["my-endpoint.example", "9876543210"]
+        sc.add("count of Horse", "HTTP 500: OutOfMemoryError search-abc.us-east-2.es.amazonaws.com",
+               "EngineError: arn:aws:iam::123456789012:role/smoke-role 10.0.0.1 a@b.c yangdb-smoke-2-19 "
+               "request 3f2b8c1e-1a2b-4c3d-8e9f-0123456789ab run 9876543210 host my-endpoint.example", False)
+        sc.add("long", "-", "x" * 1000, False)
+        sc.add("fine", 1, 1, True)
+        sc.tally_checks()
+        path = os.path.join(tempfile.mkdtemp(), "r.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        text = open(path).read()
+        for pat in self.PATTERNS + sc.RESULTS_FORBIDDEN + ["my-endpoint", "9876543210", "smoke-role", "3f2b8c1e"]:
+            self.assertIsNone(re.search(pat, text), pat)
+        msgs = json.loads(text)["checks"]["failure_messages"]
+        self.assertEqual({"count of Horse", "long"}, set(msgs))
+        self.assertIn("HTTP 500: OutOfMemoryError", msgs["count of Horse"])
+        self.assertIn("EngineError:", msgs["count of Horse"])
+        self.assertLessEqual(len(msgs["long"]), 300)
+
+    def test_failure_messages_of_the_probe_phase_are_merged_into_the_checks_file(self):
+        sc = self.sc()
+        sc.add("first", "-", "HTTP 500", False)
+        sc.tally_checks()
+        path = os.path.join(tempfile.mkdtemp(), "r.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        sc.new_results(None, None, None, None, "2.19")
+        sc.rows.clear()
+        sc.add("second", "-", "HTTP 503", False)
+        sc.tally_checks()
+        sc.write_results(path)
+        c = json.load(open(path))["checks"]
+        self.assertEqual(["first", "second"], c["failed_names"])
+        self.assertEqual({"first": "domain=-; engine=HTTP 500", "second": "domain=-; engine=HTTP 503"}, c["failure_messages"])
 
     def test_nothing_measured_is_null_or_empty_not_zero(self):
         sc = self.sc()

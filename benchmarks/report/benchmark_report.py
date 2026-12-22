@@ -18,7 +18,7 @@ GH = "https://github.com/YANG-DB/yang-db/blob/main/"
 # The scales of the report, in order: (name in the JSON file and its file name, title). huge later: add ("huge", "Huge") here.
 SCALES = [("small", "Small"), ("medium", "Medium"), ("large", "Large")]
 # Same patterns as RESULTS_FORBIDDEN in docs/deploy/aws/smoke/smoke_checks.py (a test keeps them equal).
-FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b"]
+FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b", r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"]
 # The probes of the latency rows, in the order shown; any other probe in a file is shown after them.
 LATENCY_PROBES = ["count of Dragon", "one hop MemberOf", "first page of 10 Persons"]
 LATENCY_BULK_PROBES = LATENCY_PROBES + ["count of Horse (bulk rows)", "first page of 10 Horses"]

@@ -77,7 +77,7 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   engine, most first], throughput {one_task, balanced:
   {workers, queries, right, not_right, asked_again, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
   cursors_open_after}]), cluster (null for one node and no dedicated masters; else {data_nodes, zone_aware, dedicated_masters, status
-  (the health colour, set by the probe phase), shards_per_node [shards on each data node, most first, numbers only]}), checks {passed, failed, info, failed_names}. Anything not produced is null. The file carries no run id,
+  (the health colour, set by the probe phase), shards_per_node [shards on each data node, most first, numbers only]}), checks {passed, failed, info, failed_names, failure_messages {check name: "domain=<what the domain said>; engine=<what the engine said>", masked, at most 300 characters; the error type survives}}. Anything not produced is null. The file carries no run id,
   endpoint, domain name, account, role, user, ARN, e-mail, IP or host name: the writer replaces any string that looks like one.
 """
 import argparse, threading, concurrent.futures, datetime, http.client, math, csv, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -110,7 +110,8 @@ RESULTS_SCHEMA_VERSION = 1
 BULK_LOAD_EMPTY = {"seconds": None, "rows_per_second": None, "requests": None, "request_rows": None, "requests_answered": None,
                    "rows_stored": None, "failed_rows": None, "error": None}
 # What the results file must never hold (the unit test scans a fake run for the same patterns)
-RESULTS_FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b"]
+RESULTS_FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b", r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"]
+mask_extra = []   # words of this run that failure messages must not carry (set in main: the endpoint, the GitHub run id, the domain and engine role names)
 forbidden = []   # (call, detail): every 403 seen
 engine_http = load_tutorial.http
 
@@ -161,7 +162,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "concurrency": None, "concurrency_with_bulk_rows": None,
         "restart_healthy_seconds": None, "multi_task": None, "cluster": None, "storage": None,
         "probe": {"write_rejected": None, "search_rejected": None, "projection_index_bytes": None},
-        "checks": {"passed": 0, "failed": 0, "info": 0, "failed_names": []}})
+        "checks": {"passed": 0, "failed": 0, "info": 0, "failed_names": [], "failure_messages": {}}})
 
 
 def rec(key, value, ctx=False):
@@ -190,6 +191,7 @@ def write_results(path):
         mine, c = results, out["checks"]
         out["checks"] = {k: c[k] + mine["checks"][k] for k in ("passed", "failed", "info")}
         out["checks"]["failed_names"] = c["failed_names"] + mine["checks"]["failed_names"]
+        out["checks"]["failure_messages"] = {**c.get("failure_messages", {}), **mine["checks"]["failure_messages"]}
         if mine.get("cleanup"):   # the end-of-run cleanup of a standing domain
             out["cleanup"] = mine["cleanup"]
         if (mine.get("cluster") or {}).get("status") is not None:   # the probe phase measured the cluster
@@ -205,7 +207,15 @@ def write_results(path):
 def tally_checks():
     """The check counts and the name of every failed check, from the rows of this run."""
     results["checks"] = {"passed": sum(r[3] == "pass" for r in rows), "failed": sum(r[3] == "FAIL" for r in rows),
-                         "info": sum(r[3] == "info" for r in rows), "failed_names": [r[0] for r in rows if r[3] == "FAIL"]}
+                         "info": sum(r[3] == "info" for r in rows), "failed_names": [r[0] for r in rows if r[3] == "FAIL"],
+                         "failure_messages": {r[0]: failure_message(r) for r in rows if r[3] == "FAIL"}}
+
+
+def failure_message(row):
+    """What a failed row said, for results.json: both columns, masked as the rows' error texts are (log_tail.masked, with the
+    endpoint and the run id of this run as extra words) and cut at 300 characters. The exception class, HTTP status and engine error
+    text are kept: the message is there to tell the error type."""
+    return f"domain={masked(str(row[1]), mask_extra)}; engine={masked(str(row[2]), mask_extra)}"[:300]
 
 
 def add(check, domain, engine, ok):
@@ -1867,6 +1877,7 @@ def main(argv=None):
     if bool(tasks) != bool(a.balancer):
         p.error("--tasks and --balancer go together")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
+    mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID"), os.environ.get("SMOKE_DOMAIN"), os.environ.get("ENGINE_ROLE_NAME")]
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
     new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, engine_image=a.engine_image, engine_heap=a.engine_heap)
