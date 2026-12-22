@@ -503,7 +503,7 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 | Release | Theme | Items |
 |---|---|---|
 | **0.18.0** | Operations and agents | F12 (Python client, done: P1–P5 merged), F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, sizing under way, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools (owner's decision 2026-12-17: a call may raise as well as lower the caps), a note that returned data is untrusted text, a tool next to the server that embeds text for a `knn` query (owner's decision 2026-12-17: Amazon Bedrock first, behind a provider interface so other providers can plug in later; **streamable HTTP moved to 0.19.0**, with AWS-based authentication to be confirmed), the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test; small items: Q57, Q58, the AWS benchmark report. **Moved to 0.19.0 on 2026-12-17 (owner's decision):** F2.2 variable-length paths and the showcase datasets S3 IMDb, S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
-| **0.19.0** | Variable-length paths, showcase datasets, business entities and semantic layer; engine load and routing | MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks (moved from 0.18.0, 2026-12-17). Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), a load-aware router only if least outstanding requests proves not enough, and a smoke run on separate Fargate tasks (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
+| **0.19.0** | Variable-length paths, showcase datasets, business entities and semantic layer; engine load and routing | MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks (moved from 0.18.0, 2026-12-17). Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), a load-aware router only if least outstanding requests proves not enough, and a smoke run on separate Fargate tasks (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index; done 2026-12-22), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
 
 ### 0.19.0 (planned): engine load and routing (added 2026-12-17, owner's decision)
@@ -512,7 +512,7 @@ Load-aware routing between engine tasks, in steps; each step only if the one bef
 outstanding requests measured in the smoke test (several engine containers on one runner), is built (see "Several engine
 tasks on one runner" under the AWS smoke test).
 
-- [ ] **Engine load report:** per-node load gauges in `GET /fuse/metrics` and in the node heartbeat `fuse_node_info`: requests
+- [ ] **Engine load report** *(the JVM heap gauges are in `/fuse/metrics` since #482)*: per-node load gauges in `GET /fuse/metrics` and in the node heartbeat `fuse_node_info`: requests
       in flight, open cursors, queue depth, CPU, heap, query latency p50. Today `/fuse/metrics` has the query timer per
       language (which misses `GET /query/cypher/run`, KNOWN_ISSUES Q58), open cursors and the planner cache, and no
       in-flight, CPU or heap gauge.
@@ -523,7 +523,7 @@ tasks on one runner" under the AWS smoke test).
       attribute names (no query text or row values by default), sampling, and the cost per request, not measured.
 - [ ] **Engine CSV load streaming** *(added 2026-12-18, from the 750,000-row standing-domain run)*: stream the engine's CSV load (the engine heap decided the
       750,000-row result, see above). With it: an out-of-memory exit flag (the engine exits instead of staying half alive) and a heap gauge in the
-      load report.
+      load report. The out-of-memory exit flag and the heap gauge are done (#482), and so is bounding the pages a cursor keeps; the CSV load streaming is not.
 - [ ] **AWS smoke at 3 data nodes and on larger data** *(owner's decision 2026-12-18)*: prepare the 3-node domain and a larger load; own go-ahead
       and estimate card per run.
 - [ ] **1 TB multi-node, multi-engine run on EC2** *(planned)*: sized in [SIZING_1TB.md](../benchmarks/SIZING_1TB.md); the owner chose 3 data
@@ -605,14 +605,24 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 2026-12-18 #455 AWS smoke: a standing domain runs the medium or large workload, the engine version is checked, small-standing benchmark recorded.
 - [x] 2026-12-18 #456 AWS smoke: `engine_image` input runs the published image instead of building.
 - [x] 2026-12-18 #457 AWS smoke: `engine_heap` input.
+- [x] 2026-12-18 #458 benchmarks: the large standing-domain run (750,000 rows, 2 GB engine heap) recorded, engine heap shown in the report.
+- [x] 2026-12-19 #460 AWS smoke records storage: the size on disk of the `horse` index and bytes per row in `results.json` (measured after a refresh, before any force-merge; a failed read is an info row, never a failure).
+- [x] 2026-12-19 #461 CI: scripts-only PRs (smoke scripts, benchmark report, `docs/benchmarks`) skip Build & test and Docker e2e, next to docs-only PRs.
+- [x] 2026-12-19 #462 AWS smoke: a standing domain may have several data nodes; `data_nodes`, `zone_aware` and `dedicated_masters` declare its shape and the attach step refuses a mismatch; the domain is never created, resized or deleted.
 - [x] 2026-12-18 **0.18.0 released** (image `ghcr.io/yang-db/yang.db:0.18.0`); the published-image e2e passed.
 - [x] 2026-12-18 **AWS smoke findings.** Multi-engine run: 3 engines balanced on one runner (not scale-out). Standing-domain run: 750,000 rows
       loaded in 3 requests of 250,000 (one request failed twice before the load was chunked). A 1 GB engine heap was too small for the
       queries after that load; a 2 GB heap passed. The heap is inferred as the cause because the same checks passed when only the heap changed;
-      no heap was measured. Recorded in the benchmark report (PR in review).
+      no heap was measured. Recorded in the benchmark report (merged as #458).
 - [x] 2026-12-19 **Q61** a large result no longer fills the engine heap: each search kept every hit it had read (javaslang
       `Stream.flatMap` keeps its source's head), so 2,000,000 rows filled a 2 GB heap in pages of 10,000; 8 places now read
-      through an `Iterator` and a 300,000-row scan stays flat. Rerun on AWS 2026-12-19 (run 50436832464, 2,000,000 rows, 2 GB heap): 62 checks passed, 0 failed; the 2M projection saved 2,000,500 rows and read back in 2,001 pages; concurrency 50 of 50 right at 12.7 q/s. Counting Horse in pages of 10,000 still takes about 125 s. The benchmark report (`docs/benchmarks/aws.html`) now shows this run in place of the 750,000-row one.
+      through an `Iterator` and a 300,000-row scan stays flat. Rerun on AWS 2026-12-19 (2,000,000 rows, 2 GB heap): 62 checks passed, 0 failed; the 2M projection saved 2,000,500 rows and read back in 2,001 pages; concurrency 50 of 50 right at 12.7 q/s. Counting Horse in pages of 10,000 still takes about 125 s. The benchmark report (`docs/benchmarks/aws.html`) now shows this run in place of the 750,000-row one.
+- [x] **2,000,000-row run on the standing domain** (r8g.medium, 2 GB engine heap, before the Q61 fix): load 2,000,000 rows in 8 requests of 250,000, 97.0 s, 20,609 rows/s, 0 failed; the `horse` index held 146,351,013 primary bytes for 2,000,500 docs, 73.2 bytes per row (1 shard, 0 replicas, measured after refresh, before force-merge); 57 passed, 6 failed, 30 info. The six failures came from Q61 (search hits kept in memory), already fixed on main; the page-retention cost found on top of it is smaller but real, now bounded by #482.
+- [x] 2026-12-22 #479 [why the 2,000,000-row run failed six checks](../benchmarks/LARGE_RUN_2M_FAILURES.md) (investigation, docs only; a cursor keeps every page it served until the query expires).
+- [x] 2026-12-22 #480 F51.1 design note ([F51_1_FILTER_ENTITIES.md](F51_1_FILTER_ENTITIES.md)).
+- [x] 2026-12-22 #482 engine cursor page memory: a cursor keeps its newest page and at most `fuse.cursor.keptPageBytes` (16 MiB by default) of earlier pages' rows, a released page is re-read from its saved copy or answers 404 with the reason, a finished read is released after `fuse.cursor.doneTtlMillis` (60 s), `/fuse/metrics` has the JVM heap gauges (`jvm_memory_*`), and the engine starts with `-XX:+ExitOnOutOfMemoryError`.
+- [x] 2026-12-22 #483 **F51.1 filter entities**: a mapping of kind `Filter` (`of`, `query`) names a subset of an entity's documents (`CancelledFlight` of `Flight`); the query is ANDed into every search on it, checked against an allow-list at registration, and an older engine refuses a provider that carries one.
+- [ ] Planned, not run: **standing-domain spin-up and tear-down workflows** (in progress); **the 3-node 10M-row run**; **smoke recording failure messages** (in progress). The 10,000 planner count cap is a separate open item.
 - [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
 
 ## Release 0.18.1 ✅ (patch of 0.18.0, released 2026-12-19)
@@ -1713,7 +1723,7 @@ Listed in the order recommended.
       S2), "shares device" between accounts (S5). The hard parts: a stable ID for a derived entity (a key template such
       as `session:{user}:{bucket}`), pushing a filter on the entity down into its query, planner statistics, and
       freshness. Design note first.
-  - [ ] F51.1 **Filter entities** *(small–medium)*: a mapping carries a DSL `query` fragment, filter context only,
+  - [x] F51.1 **Filter entities** *(small–medium; done 2026-12-22, #483, design #480)*: a mapping carries a DSL `query` fragment, filter context only,
         ANDed into every search on that entity; statistics from `_count`. Safe for answers, covers most business
         subsets.
   - [ ] F51.2 **Aggregated entities, virtual** *(medium–large, later)*: a composite aggregation plus a key template,
