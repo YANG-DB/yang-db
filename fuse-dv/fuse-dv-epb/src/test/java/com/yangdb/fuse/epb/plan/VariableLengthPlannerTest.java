@@ -38,8 +38,8 @@ import javaslang.collection.Stream;
 import org.junit.Assert;
 import org.junit.Test;
 
-import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static com.yangdb.fuse.model.OntologyTestUtils.DRAGON;
@@ -49,6 +49,9 @@ import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.rel;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.relProp;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.typed;
 import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.eq;
+import static org.mockito.Matchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * F2.2 PR 3: the planner plans a marked relationship as a {@link RelationRangeOp}, starts at the anchored end, and
@@ -93,22 +96,8 @@ public class VariableLengthPlannerTest {
     };
 
     private static BottomUpPlanSearcher<Plan, PlanDetailedCost, AsgQuery> planner(Long maxNodes) {
-        OntologyProvider ontologyProvider = new OntologyProvider() {
-            @Override
-            public Optional<Ontology> get(String id) {
-                return Optional.of(ONTOLOGY);
-            }
-
-            @Override
-            public Collection<Ontology> getAll() {
-                return Collections.singleton(ONTOLOGY);
-            }
-
-            @Override
-            public Ontology add(Ontology ontology) {
-                return ontology;
-            }
-        };
+        OntologyProvider ontologyProvider = mock(OntologyProvider.class);
+        when(ontologyProvider.get(any())).thenReturn(Optional.of(ONTOLOGY));
         return new BottomUpPlanSearcher<>(
                 new M1PlanExtensionStrategy(ontologyProvider, ont -> DfsTestUtils.buildSchemaProvider(new Ontology.Accessor(ont))),
                 new NoPruningPruneStrategy<>(),
@@ -138,7 +127,7 @@ public class VariableLengthPlannerTest {
     }
 
     private static RelationRangeOp rangeOf(Plan plan) {
-        java.util.List<RelationOp> ops = Stream.ofAll(plan.getOps()).filter(op -> op instanceof RelationOp).map(op -> (RelationOp) op).toJavaList();
+        List<RelationOp> ops = Stream.ofAll(plan.getOps()).filter(op -> op instanceof RelationOp).map(op -> (RelationOp) op).toJavaList();
         Assert.assertEquals(plan.toString(), 1, ops.size());
         Assert.assertEquals(plan.toString(), RelationRangeOp.class, ops.get(0).getClass());
         return (RelationRangeOp) ops.get(0);

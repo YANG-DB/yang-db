@@ -169,7 +169,7 @@ public class EntityRelationEntityPatternCostEstimator implements PatternCostEsti
      * the engine's {@code maxNodes} budget when one is set, since a traversal past it fails or is cut.
      */
     static double rangeEstimate(double n1, double oneHop, RelationRangeOp range, Long maxNodes) {
-        if (n1 <= 0) return 0;
+        if (!(n1 > 0)) return 0; //no start nodes, or no estimate of them (NaN)
         double fanOut = oneHop / n1;
         double estimate = 0;
         for (int k = range.getMinHops(); k <= range.getMaxHops(); k++) estimate += n1 * Math.pow(fanOut, k);

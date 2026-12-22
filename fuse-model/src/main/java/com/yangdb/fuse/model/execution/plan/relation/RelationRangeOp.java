@@ -36,12 +36,14 @@ import com.yangdb.fuse.model.query.Rel;
  */
 public class RelationRangeOp extends RelationOp {
     //region Constructors
+    /** on the relationship's node itself */
     public RelationRangeOp(AsgEBase<Rel> relation, int minHops, int maxHops) {
         super(relation);
         this.minHops = minHops;
         this.maxHops = maxHops;
     }
 
+    /** on a copy of the relationship walked in {@code direction} */
     public RelationRangeOp(AsgEBase<Rel> relation, Rel.Direction direction, int minHops, int maxHops) {
         super(relation, direction);
         this.minHops = minHops;
@@ -90,7 +92,7 @@ public class RelationRangeOp extends RelationOp {
     //endregion
 
     //region Fields
-    private int minHops;
-    private int maxHops;
+    private final int minHops;
+    private final int maxHops;
     //endregion
 }
