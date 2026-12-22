@@ -173,7 +173,7 @@ Refused, each with an explicit message:
 - `*` anywhere outside `shortestPath(...)` is a general variable-length path: see
   [Variable-length paths](#variable-length-paths) for what runs and what is refused;
 - `allShortestPaths(...)`;
-- an unbounded length (`*`, `*2..`), a lower bound other than 1, or an n over the maximum;
+- for `shortestPath`: an unbounded length (`*`, `*2..`), a lower bound other than 1, or an n over the maximum;
 - a `shortestPath` with other patterns beside it, and `length(p)`, `nodes(p)`, or `p` returned next to other items;
 - **the count cursor** (`cursorType=count`): it would count every path of the shortest length between the matching
   ends, not the one shortest path the query returns. Use the paths or csv cursor instead: they return the single
@@ -213,7 +213,7 @@ Semantics:
   `-[:Know*1..3]-` follows each relationship in either direction.
 - **Directions.** `->`, `<-` and `-` all work, and every level follows the direction you write.
 - **Bounds.** The upper bound is required: `*` and `*n..` are refused. `*m` is exactly m, `*..m` is 1 to m, `*n..m` is n
-  to m. A lower bound of 0 is refused. The upper bound is at most the engine's maximum, `query.variableLength.maxHops`
+  to m. A lower bound of 0 is refused. `MATCH p = ...` works for these paths. The upper bound is at most the engine's maximum, `query.variableLength.maxHops`
   (default 5, allowed 1 to 8).
 - **Anchored.** At least one node of the pattern needs a label and a filter (in `WHERE` or inline), so the walk
   starts from a bounded set of nodes.
@@ -221,11 +221,10 @@ Semantics:
 - **The rows.** `RETURN *` and `RETURN p` keep every node and relationship of the path. The elements between the ends
   are tagged by position: `<relTag>_r<i>` for the relationship at level i and `<relTag>_n<i>` for the node it
   reaches (`<relTag>` is the relationship's tag in the query). `RETURN a, b` returns only the listed variables.
-- **Cursors.** `paths`, `forwardPaths`, `graph`, `csv` and `count` run. The `count` cursor counts paths (one per
-  path, each pattern variable once per path), not nodes. The `projection`, `subgraph` and `neighbourhood` cursors are
-  refused.
+- **Cursors.** `paths`, `forwardPaths`, `graph`, `csv` and `count` run. The `count` cursor counts paths (each pattern variable once per
+  path), not nodes. The other cursors are refused; the e2e runs `projection`, `subgraph` and `neighbourhood`.
 - **Cypher only.** The V1 query language is unchanged.
-- **Budgets.** All five [traversal budgets](traversal-budgets.md) apply, and `maxPaths` is made for this feature; the
+- **Budgets.** The [traversal budgets](traversal-budgets.md) (`maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `maxPaths`, `timeoutMs`) apply, and `maxPaths` is made for this feature; the
   [cursor by budget table](traversal-budgets.md#budgets-on-a-variable-length-query) says what each cursor answers.
 
 Refused, always HTTP 400 with the message's start (the Docker e2e `variable_length_check` runs each):

@@ -220,7 +220,7 @@ rows:
     status: refused
     evidence: test:CypherReturnTranslatorTest#pathVariableRefused
     tck: "expressions/path"
-    note: ""
+    note: "except in shortestPath() and in a variable-length pattern, where RETURN p works"
   - id: op-and
     feature: "AND"
     group: operator
