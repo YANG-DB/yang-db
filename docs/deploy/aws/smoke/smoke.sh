@@ -5,8 +5,11 @@
 #   smoke.sh refresh    start a second engine (port 8889) on renewable credentials (credential_process), first ones valid 15 minutes
 #   smoke.sh renew      write a fresh set of engine-role credentials for that engine
 #   smoke.sh create     create the domain yangdb-smoke-<version> and wait until it is active (refuses a second one)
-#   smoke.sh attach     use_existing_domain only: read the endpoint of the standing domain (name in SMOKE_EXISTING_DOMAIN), require it to be
+#   smoke.sh attach     use_existing_domain only: read the endpoint of the standing domain (name yangdb-smoke-<SMOKE_EXISTING_DOMAIN>), require it to be
 #                       Active and not Processing; creates nothing and never deletes (README.md, "Run against a standing domain")
+#   smoke.sh domain-up   the standing domain (name yangdb-smoke-<SMOKE_EXISTING_DOMAIN>): refuse if it exists, create it, wait until Active (workflow aws-domain-up.yml)
+#   smoke.sh domain-template  as the master user, put the index template yangdb-standing-no-replicas (replicas 0) on the standing domain
+#   smoke.sh domain-down  delete ONLY the standing domain, only with DOMAIN_DOWN_CONFIRM=delete, wait until it is gone (aws-domain-down.yml)
 #   smoke.sh image-args print --engine-image <tag> when SMOKE_ENGINE_IMAGE is set, --engine-heap <size> when SMOKE_ENGINE_HEAP is set (nothing otherwise)
 #   smoke.sh standing-args print --standing-domain for use_existing_domain (nothing otherwise)
 #   smoke.sh fgac       as the domain's master user, create the FGAC role from ../fgac-role.json and map the engine role
@@ -36,7 +39,10 @@
 #                          leading v, never latest); it becomes ENGINE_IMAGE and the workflow does not build. Checked by preflight. Unset = build
 #   SMOKE_USE_EXISTING_DOMAIN  false (default) or true: run against a standing domain made by hand instead of creating one. The
 #                          domain is then never created and never deleted by this script (SMOKE_DOMAIN_CREATED stays unset)
-#   SMOKE_EXISTING_DOMAIN  with use_existing_domain: the domain NAME (a masked secret in the workflow), not the endpoint
+#   SMOKE_EXISTING_DOMAIN  with use_existing_domain: the SUFFIX of the domain name (a masked secret in the workflow; the domain is yangdb-smoke-<it>), not the endpoint
+#   DOMAIN_INSTANCE_TYPE   domain-up only, default r8g.large.search; DOMAIN_VOLUME_GB default 100 (gp3 GiB per node); the node count, zone awareness and
+#                          dedicated masters are SMOKE_DATA_NODES / SMOKE_ZONE_AWARE / SMOKE_DEDICATED_MASTERS (domain-up needs no scale)
+#   DOMAIN_DOWN_CONFIRM    domain-down only: must be exactly "delete", checked before any aws call
 #   SMOKE_SCALE            off (default), medium or large: the domain size and the load size (see the constants below). With
 #                          use_existing_domain medium and large mean the load size only: nothing is created or resized, the instance
 #                          type and volume come from the domain
@@ -54,15 +60,21 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REGION="${AWS_REGION:?set AWS_REGION, e.g. us-east-2}"
+# shellcheck source=/dev/null
+. "$HERE/standing.sh"
 VERSION="${OPENSEARCH_VERSION:-2.19}"
 PREFIX="yangdb-smoke-"
 if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
     echo "OPENSEARCH_VERSION must look like 2.19, not '$VERSION'" >&2
     exit 2
 fi
+# The standing-domain commands (domain-up, domain-template, domain-down) always work on the domain named by SMOKE_EXISTING_DOMAIN
+case "${1:-}" in domain-up|domain-template|domain-down) SMOKE_USE_EXISTING_DOMAIN=true ;; esac
 USE_EXISTING="${SMOKE_USE_EXISTING_DOMAIN:-false}"
 if [ "$USE_EXISTING" = true ]; then
-    DOMAIN="${SMOKE_EXISTING_DOMAIN:-}"   # the standing domain: never created, never deleted here
+    # the standing domain: its name is yangdb-smoke-<the secret's value>. Never created or deleted by attach or by a smoke run
+    STANDING_SUFFIX="${SMOKE_EXISTING_DOMAIN:-}"
+    DOMAIN="${STANDING_SUFFIX:+${PREFIX}${STANDING_SUFFIX}}"
 else
     DOMAIN="${PREFIX}${VERSION//./-}"
 fi
@@ -167,9 +179,12 @@ preflight() {
     if [ "$bad" = 0 ] && [ "$USE_EXISTING" = true ]; then
         # data_nodes, zone_aware and dedicated_masters DECLARE the standing domain's shape (attach compares them with describe-domain and
         # refuses a difference): this run never creates, resizes or changes it
-        [ -n "$DOMAIN" ] || problem "use_existing_domain: the environment secret AWS_SMOKE_EXISTING_DOMAIN (the domain name) is empty or missing"
-        [[ "$DOMAIN" != "${PREFIX}"* ]] || problem "use_existing_domain: the standing domain's name must not start with ${PREFIX}: the create-and-delete run deletes every ${PREFIX}* domain, so such a name is not safe"
-        [[ -z "$DOMAIN" || "$DOMAIN" =~ ^[a-z][a-z0-9-]{2,27}$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must be a domain name (3 to 28 lowercase letters, digits, hyphens), not an endpoint or an ARN"
+        [ -n "$STANDING_SUFFIX" ] || problem "use_existing_domain: the environment secret AWS_SMOKE_EXISTING_DOMAIN (the suffix of the domain name) is empty or missing"
+        # the secret holds only the suffix: the domain is ${PREFIX}<suffix>. A value that already starts with the prefix is the old full name
+        [[ "$STANDING_SUFFIX" != "${PREFIX}"* ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must hold only the suffix of the name (the domain is ${PREFIX}<suffix>), not the full name"
+        [[ -z "$STANDING_SUFFIX" || "$STANDING_SUFFIX" =~ ^[a-z0-9][a-z0-9-]{2,14}$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must be a suffix of 3 to 15 lowercase letters, digits, hyphens (the whole name is at most 28 characters), not an endpoint or an ARN"
+        # a per-run domain is ${PREFIX}<major>-<minor>: a suffix of that form would be the name of the per-run domain
+        [[ ! "$STANDING_SUFFIX" =~ ^[0-9]+-[0-9]+$ ]] || problem "use_existing_domain: AWS_SMOKE_EXISTING_DOMAIN must not look like a version (digits-digits): that is the name of the per-run smoke domain"
     fi
     if [ "$bad" = 0 ]; then
         if [ "$ZONE_AWARE" = true ]; then
@@ -202,8 +217,27 @@ cluster_config() {
     echo "$c"
 }
 
-run() { echo "+ $*"; "$@"; }
-log() { echo "== $*"; }
+# Values no log line may show (the standing domain's name, the account, role ARNs, the endpoint): the standing-domain commands fill this
+# and mask each with ::add-mask::. run() and hide() print <redacted> in their place. Empty for create and attach, which print as before.
+REDACT=()
+hide() { local s="$*" v; for v in ${REDACT[@]+"${REDACT[@]}"}; do s="${s//"$v"/<redacted>}"; done; echo "$s"; }
+# longest value first, so a short one (a suffix of digits) cannot cut a longer one (the account) into pieces before it is replaced
+redact() {
+    local v i new placed
+    for v in "$@"; do
+        [ -n "$v" ] || continue
+        echo "::add-mask::$v"
+        new=(); placed=0
+        for i in ${REDACT[@]+"${REDACT[@]}"}; do
+            if [ "$placed" = 0 ] && [ "${#v}" -gt "${#i}" ]; then new+=("$v"); placed=1; fi
+            new+=("$i")
+        done
+        [ "$placed" = 1 ] || new+=("$v")
+        REDACT=("${new[@]}")
+    done
+}
+run() { echo "+ $(hide "$*")"; "$@"; }
+log() { echo "== $(hide "$*")"; }
 
 account_id() { aws sts get-caller-identity --query Account --output text; }
 
@@ -213,13 +247,13 @@ wait_active() {
     while :; do
         processing="$(aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query 'DomainStatus.Processing' --output text)"
         endpoint="$(aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query 'DomainStatus.Endpoint' --output text)"
-        echo "  $(date -u +%H:%M:%S) processing=$processing endpoint=$endpoint"
+        echo "  $(date -u +%H:%M:%S) processing=$processing endpoint=$([ ${#REDACT[@]} -eq 0 ] && echo "$endpoint" || echo "<hidden>")"
         if [ "$processing" = "False" ] && [ -n "$endpoint" ] && [ "$endpoint" != "None" ]; then
             ENDPOINT="$endpoint"
             return 0
         fi
         if [ "$SECONDS" -ge "$deadline" ]; then
-            echo "The domain $DOMAIN was not active after $((CREATE_TIMEOUT_SECONDS / 60)) minutes." >&2
+            hide "The domain $DOMAIN was not active after $((CREATE_TIMEOUT_SECONDS / 60)) minutes." >&2
             return 1
         fi
         sleep 30
@@ -230,30 +264,13 @@ endpoint_of() {
     aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query 'DomainStatus.Endpoint' --output text
 }
 
-cmd_create() {
-    if [ "$USE_EXISTING" = true ]; then
-        echo "refused: create never runs with use_existing_domain (the standing domain is attached, not created)" >&2
-        exit 2
-    fi
-    preflight || exit 2   # before any AWS call
-    : "${DEPLOYER_ROLE_ARN:?set DEPLOYER_ROLE_ARN (the role that becomes the master user of the domain)}"
-    log "Domain $DOMAIN, OpenSearch_$VERSION, $REGION, scale=$SCALE ($INSTANCE_TYPE, ${VOLUME_GB} GB gp3), data nodes $DATA_NODES, zone aware $ZONE_AWARE, dedicated masters $DEDICATED_MASTERS"
-
-    # one smoke domain at a time: a left-over one costs money and may be what a failed run needs to be looked at
-    local existing
-    existing="$(aws opensearch list-domain-names --region "$REGION" \
-        --query "DomainNames[?starts_with(DomainName, '${PREFIX}')].DomainName" --output text)"
-    if [ -n "$existing" ]; then
-        echo "A smoke domain already exists in $REGION: $existing" >&2
-        echo "Refusing to create another. Look at it, then run docs/deploy/aws/smoke/teardown.sh" >&2
-        exit 1
-    fi
-
-    local account engine_arn policy policy_json
+# The access policy of a domain this script creates, as one line: only the deployer and the engine role may sign requests to it
+# (FGAC then decides what each may do).
+access_policy_json() {
+    local account engine_arn policy
     account="$(account_id)"
     engine_arn="arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}"
     policy="$(mktemp)"
-    # only the deployer and the engine role may sign requests to this domain (FGAC then decides what each may do)
     cat > "$policy" <<EOF
 {
   "Version": "2012-10-17",
@@ -270,12 +287,18 @@ EOF
     # CreateDomain validates accessPolicies against the pattern ".*", which does not match a line break, a final one
     # included: one line and no newline at the end
     # (the $(...) below also strips any trailing newline)
-    policy_json="$(python3 -c 'import json,sys; sys.stdout.write(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$policy")"
-    echo "access policy: $policy_json"
+    python3 -c 'import json,sys; sys.stdout.write(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$policy"
+    rm -f "$policy"
+}
 
-    # Ownership: only a domain this run starts creating is one it may delete (teardown.sh and the workflow's delete step need
-    # SMOKE_DOMAIN_CREATED=1). Set before the call, so a create that fails halfway is still cleaned up.
-    if [ -n "${GITHUB_ENV:-}" ]; then echo "SMOKE_DOMAIN_CREATED=1" >> "$GITHUB_ENV"; fi
+# aws opensearch create-domain with the shape of the globals (cluster_config, VOLUME_GB, VERSION); $1 is the purpose tag, $2 the policy,
+# the rest is passed to aws (the output selection). Shared by create (per-run domain) and domain-up (standing domain).
+create_domain_call() {
+    local purpose="$1" policy_json="$2" tags
+    shift 2
+    tags=("Key=purpose,Value=${purpose}")
+    # the standing domain is marked, so no sweep of yangdb-smoke-* domains touches it (standing.sh)
+    [ "$purpose" != yangdb-standing ] || tags+=("Key=${STANDING_TAG_KEY},Value=true")
     run aws opensearch create-domain --region "$REGION" --domain-name "$DOMAIN" \
         --engine-version "OpenSearch_${VERSION}" \
         --cluster-config "$(cluster_config)" \
@@ -285,16 +308,51 @@ EOF
         --domain-endpoint-options EnforceHTTPS=true,TLSSecurityPolicy=Policy-Min-TLS-1-2-2019-07 \
         --advanced-security-options "Enabled=true,InternalUserDatabaseEnabled=false,MasterUserOptions={MasterUserARN=${DEPLOYER_ROLE_ARN}}" \
         --access-policies "$policy_json" \
-        --tag-list Key=purpose,Value=yangdb-smoke \
-        --query 'DomainStatus.DomainName' --output text
-    rm -f "$policy"
+        --tag-list "${tags[@]}" "$@"
+}
+
+cmd_create() {
+    if [ "$USE_EXISTING" = true ]; then
+        echo "refused: create never runs with use_existing_domain (the standing domain is attached, not created)" >&2
+        exit 2
+    fi
+    preflight || exit 2   # before any AWS call
+    : "${DEPLOYER_ROLE_ARN:?set DEPLOYER_ROLE_ARN (the role that becomes the master user of the domain)}"
+    log "Domain $DOMAIN, OpenSearch_$VERSION, $REGION, scale=$SCALE ($INSTANCE_TYPE, ${VOLUME_GB} GB gp3), data nodes $DATA_NODES, zone aware $ZONE_AWARE, dedicated masters $DEDICATED_MASTERS"
+
+    # one smoke domain at a time: a left-over one costs money and may be what a failed run needs to be looked at. The standing domain
+    # (tag yangdb-standing) is not one of them; if a domain's tags cannot be read, refuse (fail safe)
+    local existing="" n kind
+    for n in $(aws opensearch list-domain-names --region "$REGION" \
+        --query "DomainNames[?starts_with(DomainName, '${PREFIX}')].DomainName" --output text); do
+        kind="$(domain_kind "$n")"
+        case "$kind" in
+            standing) ;;
+            plain) existing="$existing $n" ;;
+            *) echo "Cannot read the tags of $n (es:ListTags): cannot tell it from the standing domain. Refusing to create." >&2; exit 1 ;;
+        esac
+    done
+    if [ -n "$existing" ]; then
+        echo "A smoke domain already exists in $REGION:$existing" >&2
+        echo "Refusing to create another. Look at it, then run docs/deploy/aws/smoke/teardown.sh" >&2
+        exit 1
+    fi
+
+    local policy_json
+    policy_json="$(access_policy_json)"
+    echo "access policy: $policy_json"
+
+    # Ownership: only a domain this run starts creating is one it may delete (teardown.sh and the workflow's delete step need
+    # SMOKE_DOMAIN_CREATED=1). Set before the call, so a create that fails halfway is still cleaned up.
+    if [ -n "${GITHUB_ENV:-}" ]; then echo "SMOKE_DOMAIN_CREATED=1" >> "$GITHUB_ENV"; echo "SMOKE_DOMAIN=$DOMAIN" >> "$GITHUB_ENV"; fi
+    create_domain_call yangdb-smoke "$policy_json" --query 'DomainStatus.DomainName' --output text
 
     log "Waiting for the domain to be active (at most $((CREATE_TIMEOUT_SECONDS / 60)) minutes)"
     local started=$SECONDS
     wait_active
     log "Active after $((SECONDS - started)) seconds: https://$ENDPOINT"
     if [ -n "${GITHUB_ENV:-}" ]; then
-        { echo "SMOKE_DOMAIN=$DOMAIN"; echo "SMOKE_ENDPOINT=$ENDPOINT"; echo "SMOKE_CREATE_SECONDS=$((SECONDS - started))"; } >> "$GITHUB_ENV"
+        { echo "SMOKE_ENDPOINT=$ENDPOINT"; echo "SMOKE_CREATE_SECONDS=$((SECONDS - started))"; } >> "$GITHUB_ENV"
     fi
 }
 
@@ -302,6 +360,7 @@ EOF
 # only). It never sets SMOKE_DOMAIN_CREATED, so nothing in this run may delete the domain.
 cmd_attach() {
     [ "$USE_EXISTING" = true ] || { echo "attach is for use_existing_domain only" >&2; exit 2; }
+    redact "$DOMAIN" "$STANDING_SUFFIX"
     preflight || exit 2
     local processing status endpoint deleted itype volume engine_version
     q() { aws opensearch describe-domain --region "$REGION" --domain-name "$DOMAIN" --query "DomainStatus.$1" --output text; }
@@ -350,6 +409,114 @@ cmd_attach() {
         } >> "$GITHUB_ENV"
     fi
     return 0
+}
+
+# ---- the standing domain: spin up and tear down (workflows aws-domain-up.yml and aws-domain-down.yml) ----------------------------------
+# The domain is named yangdb-smoke-<the environment secret AWS_SMOKE_EXISTING_DOMAIN>, the one use_existing_domain attaches to. spin-up tags it
+# yangdb-standing=true, so the per-run smoke's checks and sweeps skip it (standing.sh). No line these commands
+# print, and nothing they write to $GITHUB_STEP_SUMMARY, names the domain, the account, a role or the endpoint (redact masks each).
+# They never set SMOKE_DOMAIN_CREATED: the smoke run's delete step stays unable to delete a standing domain.
+
+# A failed listing stops the script: "could not list" is never read as "absent" (tear-down would report success on a domain that is still there)
+standing_exists() {
+    local names
+    names="$(aws opensearch list-domain-names --region "$REGION" --query 'DomainNames[].DomainName' --output text)" || {
+        echo "cannot list the domains in $REGION (es:ListDomainNames): stopping" >&2
+        exit 1
+    }
+    printf '%s\n' "$names" | tr '\t' '\n' | grep -Fx -- "$DOMAIN" > /dev/null
+}
+
+# One sanitized line for the job summary: shape, durations, status. No identifier.
+summary_line() { [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$*" >> "$GITHUB_STEP_SUMMARY"; }
+
+# The instance types the spin-up accepts (the workflow's choice input is the same list)
+STANDING_INSTANCE_TYPES="r8g.medium.search r8g.large.search r8g.xlarge.search r8g.2xlarge.search"
+
+cmd_domain_up() {
+    : "${DEPLOYER_ROLE_ARN:?set DEPLOYER_ROLE_ARN (the role that becomes the master user of the domain)}"
+    INSTANCE_TYPE="${DOMAIN_INSTANCE_TYPE:-r8g.large.search}"
+    VOLUME_GB="${DOMAIN_VOLUME_GB:-100}"
+    redact "$DOMAIN" "$STANDING_SUFFIX" "$DEPLOYER_ROLE_ARN" "$(printf '%s' "$DEPLOYER_ROLE_ARN" | cut -d: -f5)"   # before the first line of output
+    case " $STANDING_INSTANCE_TYPES " in
+        *" $INSTANCE_TYPE "*) ;;
+        *) echo "refused: DOMAIN_INSTANCE_TYPE must be one of: $STANDING_INSTANCE_TYPES" >&2; exit 2 ;;
+    esac
+    [[ "$VOLUME_GB" =~ ^[1-9][0-9]*$ ]] || { echo "refused: DOMAIN_VOLUME_GB must be a number of GiB" >&2; exit 2; }
+    preflight || exit 2   # the suffix (set, valid) and the shape, before any AWS call
+    if standing_exists; then
+        echo "refused: the standing domain already exists in $REGION. Nothing is created. Tear it down first (aws-domain-down.yml), or use it as it is." >&2
+        exit 1
+    fi
+    local account policy_json started=$SECONDS
+    account="$(account_id)"
+    redact "arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}" "$account" "$ENGINE_ROLE_NAME"
+    policy_json="$(access_policy_json)"
+    log "Creating the standing domain: OpenSearch_$VERSION, $REGION, $DATA_NODES x $INSTANCE_TYPE, ${VOLUME_GB} GiB gp3 per node, dedicated masters $DEDICATED_MASTERS, zone aware $ZONE_AWARE"
+    create_domain_call yangdb-standing "$policy_json" --query 'DomainStatus.DomainName' --output text > /dev/null
+    log "Waiting for the domain to be active (at most $((CREATE_TIMEOUT_SECONDS / 60)) minutes)"
+    wait_active
+    redact "$ENDPOINT"
+    local took=$((SECONDS - started))
+    log "Active after $took seconds"
+    summary_line "### Standing domain: spin up"
+    summary_line "Active after ${took} seconds. OpenSearch ${VERSION}, ${DATA_NODES} x ${INSTANCE_TYPE}, ${VOLUME_GB} GiB gp3 per node, dedicated masters ${DEDICATED_MASTERS}, zone aware ${ZONE_AWARE}, public access, HTTPS (TLS 1.2+), node-to-node and at-rest encryption, fine-grained access control (IAM master user)."
+}
+
+# The engine's indices and the smoke's own get no replica copies: the domain has no node to hold them off the primary's node when it is
+# small, and the benchmark numbers should not depend on it. Explicit index settings of a request still win over a template.
+STANDING_TEMPLATE=yangdb-standing-no-replicas
+STANDING_ENGINE_PATTERNS='[".yangdb_load_profile",".idgenerator","fuse_node_info","fuse_system","projection","projection_*","smoke_probe_*"]'
+
+cmd_domain_template() {
+    local endpoint body i
+    redact "$DOMAIN" "$STANDING_SUFFIX"
+    preflight || exit 2
+    endpoint="$(endpoint_of)"
+    [ -n "$endpoint" ] && [ "$endpoint" != "None" ] || { echo "the standing domain has no endpoint" >&2; exit 1; }
+    redact "$endpoint"
+    body="$(mktemp)"
+    jq -n --argjson engine "$STANDING_ENGINE_PATTERNS" --argjson tutorial "$DRAGONS_PATTERNS" \
+        '{index_patterns: ($engine + $tutorial | unique), priority: 1, template: {settings: {index: {number_of_replicas: 0}}}}' > "$body"
+    # a domain that has just turned Active can still refuse the master user's first calls for a moment
+    for i in 1 2 3 4 5; do
+        if python3 "$HERE/sigv4_call.py" PUT "https://${endpoint}/_index_template/${STANDING_TEMPLATE}" --data "$body" > /dev/null; then
+            rm -f "$body"
+            log "Index template ${STANDING_TEMPLATE} applied (number_of_replicas 0)"
+            summary_line "Index template \`${STANDING_TEMPLATE}\` applied: number_of_replicas 0 for the engine's and the smoke's indices."
+            return 0
+        fi
+        echo "template call refused (attempt $i of 5); waiting 20 seconds" >&2
+        sleep 20
+    done
+    rm -f "$body"
+    echo "the index template could not be applied" >&2
+    exit 1
+}
+
+cmd_domain_down() {
+    [ "${DOMAIN_DOWN_CONFIRM:-}" = delete ] || { echo "refused: the confirmation must be exactly 'delete'. Nothing was called." >&2; exit 2; }   # before any aws call
+    redact "$DOMAIN" "$STANDING_SUFFIX"
+    preflight || exit 2   # the secret holds a valid suffix, and not one that makes the per-run smoke's name
+    if ! standing_exists; then
+        log "The standing domain does not exist in $REGION: nothing to delete"
+        summary_line "### Standing domain: tear down"
+        summary_line "No such domain: nothing to delete."
+        return 0
+    fi
+    local started=$SECONDS deadline=$((SECONDS + 1800))
+    run aws opensearch delete-domain --region "$REGION" --domain-name "$DOMAIN" --query 'DomainStatus.DomainName' --output text > /dev/null
+    while standing_exists; do
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            echo "The standing domain is STILL PRESENT after 30 minutes. Delete it in the console: it costs money while it exists." >&2
+            exit 1
+        fi
+        echo "waiting for deletion"
+        sleep 30
+    done
+    log "Deleted after $((SECONDS - started)) seconds"
+    summary_line "### Standing domain: tear down"
+    summary_line "Deleted after $((SECONDS - started)) seconds."
 }
 
 cmd_fgac() {
@@ -594,9 +761,12 @@ case "${1:-}" in
     standing-args) cmd_standing_args ;;
     image-args) cmd_image_args ;;
     attach) cmd_attach ;;
+    domain-up) cmd_domain_up ;;
+    domain-template) cmd_domain_template ;;
+    domain-down) cmd_domain_down ;;
     create) cmd_create ;;
     fgac) cmd_fgac ;;
     assume) cmd_assume ;;
     engine) cmd_engine ;;
-    *) sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    *) sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

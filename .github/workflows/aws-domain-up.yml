@@ -1,0 +1,169 @@
+# AWS standing domain: spin up. Creates the standing OpenSearch domain (the one the smoke workflow's use_existing_domain attaches to),
+# waits until it is Active, and applies the index template yangdb-standing-no-replicas. It costs money for as long as the domain
+# exists: it starts only by hand (Actions > "AWS standing domain: spin up" > Run workflow), never on a pull request or a push, and its
+# environment (aws-smoke) makes a person approve each run. Refuses, before creating anything, if the domain already exists.
+# The domain is named yangdb-smoke-<the environment secret AWS_SMOKE_EXISTING_DOMAIN>: never an input, never printed. It is tagged
+# yangdb-standing=true so the per-run smoke's sweeps skip it. Tear-down: aws-domain-down.yml.
+# Runbook, shape and IAM permissions: docs/deploy/aws/smoke/README.md ("Spin up and tear down the standing domain").
+# tests: .github/scripts/test_aws_smoke.py (StandingDomainLifecycle).
+name: "AWS standing domain: spin up"
+
+on:
+  workflow_dispatch:
+    inputs:
+      opensearch_version:
+        description: "OpenSearch version of the domain, e.g. 3.9 (the service must offer it)"
+        required: true
+        default: "3.9"
+      data_nodes:
+        description: "Data nodes (no dedicated masters unless dedicated_masters is set)"
+        required: false
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+        default: "3"
+      instance_type:
+        description: "Instance type of the data nodes (smoke.sh domain-up refuses any other)"
+        required: false
+        type: choice
+        options:
+          - "r8g.medium.search"
+          - "r8g.large.search"
+          - "r8g.xlarge.search"
+          - "r8g.2xlarge.search"
+        default: "r8g.large.search"
+      volume_gb:
+        description: "gp3 volume per data node, GiB"
+        required: false
+        type: string
+        default: "100"
+      dedicated_masters:
+        description: "Add 3 dedicated master nodes (m6g.large.search)"
+        required: false
+        type: boolean
+        default: false
+      zone_aware:
+        description: "Spread the data nodes over availability zones (needs data_nodes 2 or 3)"
+        required: false
+        type: boolean
+        default: false
+      then_smoke:
+        description: "When the domain is Active, dispatch the AWS smoke test against it (use_existing_domain). That run still needs its own reviewer approval"
+        required: false
+        type: boolean
+        default: false
+      scale:
+        description: "then_smoke only: the smoke's scale input (off, medium, large)"
+        required: false
+        type: choice
+        options:
+          - "off"
+          - medium
+          - large
+        default: large
+      scale_rows:
+        description: "then_smoke only: the smoke's scale_rows input (rows of the bulk load)"
+        required: false
+        type: string
+        default: "2000000"
+      engine_heap:
+        description: "then_smoke only: the smoke's engine_heap input (JVM heap of the engine container)"
+        required: false
+        type: string
+        default: "2g"
+
+# actions: write lets the last step dispatch aws-smoke.yml with the workflow token (then_smoke)
+permissions:
+  id-token: write
+  contents: read
+  actions: write
+
+# the same group as the smoke and the tear-down: spin up, smoke and tear down never overlap
+concurrency:
+  group: aws-smoke
+  cancel-in-progress: false
+
+jobs:
+  domain-up:
+    name: Spin up the standing domain (OpenSearch ${{ github.event.inputs.opensearch_version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: aws-smoke
+    env:
+      AWS_REGION: us-east-2
+      OPENSEARCH_VERSION: ${{ github.event.inputs.opensearch_version }}
+      SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '3' }}
+      SMOKE_ZONE_AWARE: ${{ github.event.inputs.zone_aware || 'false' }}
+      SMOKE_DEDICATED_MASTERS: ${{ github.event.inputs.dedicated_masters || 'false' }}
+      DOMAIN_INSTANCE_TYPE: ${{ github.event.inputs.instance_type || 'r8g.large.search' }}
+      DOMAIN_VOLUME_GB: ${{ github.event.inputs.volume_gb || '100' }}
+      # the suffix of the standing domain's name (a masked secret): the domain is yangdb-smoke-<it>. smoke.sh domain-up works on it and nothing else
+      SMOKE_USE_EXISTING_DOMAIN: "true"
+      SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
+      DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+    steps:
+      # The role ARN holds the AWS account ID. The secret is masked in the log; mask the account ID alone as well.
+      - name: Mask the account ID and the domain name
+        run: |
+          acct=$(printf '%s' "$DEPLOYER_ROLE_ARN" | cut -d: -f5)
+          [ -n "$acct" ] && echo "::add-mask::$acct"
+          [ -n "$SMOKE_EXISTING_DOMAIN" ] && echo "::add-mask::yangdb-smoke-$SMOKE_EXISTING_DOMAIN"
+          exit 0
+      - uses: actions/checkout@v4
+
+      # Before any AWS call: the secret holds a valid suffix, the shape is valid
+      - name: Check the settings (no AWS call)
+        run: bash docs/deploy/aws/smoke/smoke.sh preflight
+
+      - name: Install the tools (botocore for the signed calls)
+        run: pip install botocore==1.44.22
+
+      # v6.3.2, pinned by commit (the same as the smoke)
+      - name: Assume the deployer role (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      # Refuses if the domain exists. Creates it (tagged yangdb-standing=true) and waits for Active: up to 45 minutes, inside the credentials' hour
+      - name: Create the standing domain and wait until it is active
+        run: bash docs/deploy/aws/smoke/smoke.sh domain-up
+
+      # The wait can take most of the first credentials' hour: fresh ones for the template call
+      - name: Assume the deployer role again (fresh credentials for the template)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Apply the index template yangdb-standing-no-replicas (as master user)
+        run: bash docs/deploy/aws/smoke/smoke.sh domain-template
+
+      # then_smoke: the smoke's own run, attached to this domain. The shape inputs are the ones this run created, so the smoke's check
+      # of the declared shape against the real domain passes. It waits for this job to end (same concurrency group), then for its own approval.
+      - name: Dispatch the smoke test against the standing domain
+        if: ${{ github.event.inputs.then_smoke == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SMOKE_SCALE_INPUT: ${{ github.event.inputs.scale }}
+          SMOKE_ROWS_INPUT: ${{ github.event.inputs.scale_rows }}
+          SMOKE_HEAP_INPUT: ${{ github.event.inputs.engine_heap }}
+        run: |
+          gh workflow run aws-smoke.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" \
+            -f opensearch_version="$OPENSEARCH_VERSION" \
+            -f use_existing_domain=true \
+            -f data_nodes="$SMOKE_DATA_NODES" \
+            -f dedicated_masters="$SMOKE_DEDICATED_MASTERS" \
+            -f zone_aware="$SMOKE_ZONE_AWARE" \
+            -f scale="$SMOKE_SCALE_INPUT" \
+            -f scale_rows="$SMOKE_ROWS_INPUT" \
+            -f engine_heap="$SMOKE_HEAP_INPUT" \
+            -f engine_tasks=1 \
+            -f credential_renewal=false \
+            -f minimize_permissions=false
+          {
+            echo "### Smoke test dispatched"
+            echo "The AWS smoke test was started against the standing domain (scale $SMOKE_SCALE_INPUT, $SMOKE_ROWS_INPUT rows, engine heap $SMOKE_HEAP_INPUT). It needs its own reviewer approval in the aws-smoke environment before it runs."
+          } >> "$GITHUB_STEP_SUMMARY"

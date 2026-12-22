@@ -64,7 +64,7 @@ on:
         type: boolean
         default: false
       use_existing_domain:
-        description: "Run against the standing domain made by hand (its name is the environment secret AWS_SMOKE_EXISTING_DOMAIN) instead of creating and deleting one: no create or delete wait, and the domain is NEVER deleted. data_nodes, zone_aware and dedicated_masters then DECLARE the domain's shape (defaults: one node, no zone_aware, no dedicated_masters); the run reads the real shape and refuses to start if the count, zone awareness or dedicated-master state differs. scale medium or large then mean the load size only (rows, chunked bulk load, rerun): nothing is created or resized, the instance type and volume are the domain's own. The smoke's own indices are removed at the start and the end. Setup: docs/deploy/aws/smoke/README.md"
+        description: "Run against the standing domain made by hand (its name is yangdb-smoke- followed by the environment secret AWS_SMOKE_EXISTING_DOMAIN) instead of creating and deleting one: no create or delete wait, and the domain is NEVER deleted. data_nodes, zone_aware and dedicated_masters then DECLARE the domain's shape (defaults: one node, no zone_aware, no dedicated_masters); the run reads the real shape and refuses to start if the count, zone awareness or dedicated-master state differs. scale medium or large then mean the load size only (rows, chunked bulk load, rerun): nothing is created or resized, the instance type and volume are the domain's own. The smoke's own indices are removed at the start and the end. Setup: docs/deploy/aws/smoke/README.md"
         required: false
         type: boolean
         default: false
@@ -104,7 +104,7 @@ jobs:
       SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '1' }}
       SMOKE_ZONE_AWARE: ${{ github.event.inputs.zone_aware || 'false' }}
       SMOKE_DEDICATED_MASTERS: ${{ github.event.inputs.dedicated_masters || 'false' }}
-      # use_existing_domain: the standing domain's NAME (a masked secret), read by smoke.sh attach; false = the usual create and delete
+      # use_existing_domain: the standing domain's name SUFFIX (a masked secret; the domain is yangdb-smoke-<it>), read by smoke.sh attach; false = the usual create and delete
       SMOKE_USE_EXISTING_DOMAIN: ${{ github.event.inputs.use_existing_domain || 'false' }}
       SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
       # engine_image: a published image (checked by smoke.sh preflight, which runs before anything else); empty = build it below
@@ -364,10 +364,10 @@ jobs:
           role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
           aws-region: us-east-2
 
-      # Last, and always, for a domain THIS run created: a domain left behind costs money. Deletes every yangdb-smoke-* domain, then
-      # checks that none is left; if the deployer role's credentials expired, run docs/deploy/aws/smoke/teardown.sh by hand.
+      # Last, and always, for a domain THIS run created: a domain left behind costs money. Deletes the exact domain smoke.sh create named
+      # (SMOKE_DOMAIN; teardown.sh also skips one tagged yangdb-standing=true), then checks it is gone; if the deployer role's credentials expired, run docs/deploy/aws/smoke/teardown.sh by hand.
       # SAFETY: SMOKE_DOMAIN_CREATED=1 is set only by smoke.sh create. With use_existing_domain it is never set, so a standing
-      # domain is never deleted (teardown.sh refuses as well).
+      # domain is never deleted (teardown.sh refuses as well, and skips a domain tagged yangdb-standing=true).
       - name: Delete the domain and verify it is gone
         if: ${{ always() && env.SMOKE_DOMAIN_CREATED == '1' }}
-        run: bash docs/deploy/aws/smoke/teardown.sh
+        run: bash docs/deploy/aws/smoke/teardown.sh "$SMOKE_DOMAIN"
