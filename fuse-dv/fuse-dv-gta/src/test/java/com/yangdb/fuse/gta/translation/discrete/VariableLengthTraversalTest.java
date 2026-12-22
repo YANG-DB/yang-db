@@ -395,7 +395,7 @@ public class VariableLengthTraversalTest {
         List<List<Assignment>> pages = pages(scope, 3);
         List<Assignment> rows = pages.stream().flatMap(List::stream).collect(Collectors.toList());
         Assert.assertTrue(pages.size() + " pages", pages.size() > 2);
-        Assert.assertEquals(enumerate(true, 1, 3), paths(rows));
+        Assert.assertEquals(enumerate(true, 1, 3), paths(rows)); // paths() also checks no row repeats
         Assert.assertNull(scope.getBreach());
     }
 
@@ -415,7 +415,7 @@ public class VariableLengthTraversalTest {
     }
 
     @Test
-    public void testPagingPastMaxPathsTruncatesOnceAndLaterPagesAreEmpty() {
+    public void testPagingPastMaxPathsTruncatesAndAnswersEachPathOnce() {
         BudgetScope scope = new BudgetScope(new TraversalBudget(null, null, null, null, TraversalBudget.OnBreach.truncate)
                 .withMaxPaths(widestLevel(3) - 1));
         List<Assignment> rows = pages(scope, 2).stream().flatMap(List::stream).collect(Collectors.toList());

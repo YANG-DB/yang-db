@@ -2591,7 +2591,7 @@ def _adjacency(rels, undirected=False):
     adj = defaultdict(list)
     for r, a, b in rels:
         adj[a].append((r, b))
-        if undirected:
+        if undirected and a != b:  # a self-loop is one way to walk, not two
             adj[b].append((r, a))
     return adj
 
@@ -2729,14 +2729,16 @@ def variable_length_check(fuse, os_url):
     failed = 0
     persons = {d["id"]: d for d in scan(os_url, "person")}
     names = Counter(d.get("name") for d in persons.values())
-    unique = sorted((i for i, d in persons.items() if names[d.get("name")] == 1 and "'" not in d.get("name", "")),
+    unique = sorted((i for i, d in persons.items() if d.get("name") and names[d["name"]] == 1 and "'" not in d["name"]),
                     key=lambda x: int(x) if str(x).isdigit() else 0)
-    know = _relationships(os_url, "know")
+    dragons = {d["id"] for d in scan(os_url, "dragon")}
+    # relationships whose two ends are stored, as the engine can only answer those
+    know = [r for r in _relationships(os_url, "know") if r[1] in persons and r[2] in persons]
     und, out = _adjacency(know, undirected=True), _adjacency(know)
-    fire = _adjacency(_relationships(os_url, "idx_fire_*"))
+    fire = _adjacency(r for r in _relationships(os_url, "idx_fire_*") if r[1] in dragons and r[2] in dragons)
     owns = defaultdict(list)  # a person's dragons: (Own relationship id, dragon id)
     for r, a, d in _relationships(os_url, "own"):
-        if r.startswith("dragon_"):
+        if r.startswith("dragon_") and a in persons and d in dragons:  # the own index holds horses too (same ids)
             owns[a].append((r, d))
 
     def check(label, ok, shown):
@@ -2759,12 +2761,14 @@ def variable_length_check(fuse, os_url):
                 return e.code, json.loads(text)
             except ValueError:
                 return e.code, text
+        except Exception as e:  # noqa: BLE001 - a dropped connection fails this case, not the whole run
+            return 0, f"{type(e).__name__}: {e}"
 
     def page_of(d):
         try:
             return d["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
         except (KeyError, IndexError, TypeError):
-            return (d.get("data") if isinstance(d, dict) else None) or {}
+            return {}
 
     def cursor_of(d):
         """(query id, cursor id) of a created query, or (None, None)"""
@@ -2778,12 +2782,16 @@ def variable_length_check(fuse, os_url):
             return 200, http("GET", f"{fuse}/query/{qid}/cursor/{cid}/nextPageData?pageSize={page_size}")
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode(errors="replace")
+        except Exception as e:  # noqa: BLE001
+            return 0, f"{type(e).__name__}: {e}"
 
     def walks(rows, start="a", end="b"):
         return Counter(_walk(row, start, end) for row in rows)
 
     def compare(want, got):
-        """'' when the multisets agree, else what differs (a few of each)"""
+        """'' when the multisets agree, else what differs (a few of each); an empty oracle proves nothing"""
+        if not want:
+            return "the oracle has no walk for this case: pick another source"
         if want == got:
             return ""
         missing, extra = list((want - got).elements())[:2], list((got - want).elements())[:2]
@@ -2791,12 +2799,13 @@ def variable_length_check(fuse, os_url):
 
     def error_of(status, d):
         text = d if isinstance(d, str) else json.dumps(d)
-        return f"HTTP {status}: " + text[text.find("errorDescription"):][:200]
+        return f"HTTP {status}: " + text[max(text.find("errorDescription"), 0):][:200]
 
-    if not unique or not und.get(unique[0]):
-        print("  FAIL  no Person with Know edges and a unique name")
+    # the first person with a unique name and a directed walk of two Know relationships, so every form has rows
+    source = next((i for i in unique if _paths(out, i, 2, 2)), None)
+    if source is None:
+        print("  FAIL  no Person with a unique name has a directed walk of two Know relationships")
         return 1
-    source = next(i for i in unique if und.get(i))
     name = persons[source]["name"]
     where = f" WHERE a.name = '{name}' "
 
@@ -2898,7 +2907,12 @@ def variable_length_check(fuse, os_url):
             if status != 200:
                 return status, got + [page]
             got.append(page.get("data") or {})
+            if cursor == "graph" and graph_size(got[-1]) == graph_size(got[-2]):
+                break  # each graph page is the graph so far: it stopped growing
         return 201, got
+
+    def graph_size(page):
+        return len((page.get("assignments") or [{}])[0].get("relationships") or [])
 
     def lines(got):
         return sum(len(p.get("csvLines") or []) for p in got)
@@ -2920,7 +2934,7 @@ def variable_length_check(fuse, os_url):
             counts = [(p.get("assignments") or [{}])[0].get("Know") for p in got[:2]]
             ok, shown = counts == [total, None], f"Know on the first two pages: {counts}"
         else:
-            sizes = [len((p.get("assignments") or [{}])[0].get("relationships") or []) for p in got]
+            sizes = [graph_size(p) for p in got]
             last = (got[-1].get("assignments") or [{}])[0]
             ok = (sizes == sorted(sizes) and sizes[0] < len(want_rels)
                   and {(e["eType"], e["id"]) for e in last.get("entities") or []} == want_nodes
@@ -2930,14 +2944,18 @@ def variable_length_check(fuse, os_url):
         if cursor in ("paths", "forwardPaths", "csv"):
             status, got = pages(cursor, capped)
             flags = [(p.get("truncated") or {}).get("budget") for p in got]
-            paged = walks([r for p in got for r in p.get("assignments") or []]) if cursor != "csv" else None
-            same = paged == one if cursor != "csv" else lines(got) == sum(one.values())
-            check(f"variable length paging, {cursor} cursor, maxPaths=300 truncate: the walks of one page, each page flagged",
-                  status == 201 and same and 0 < sum(one.values()) < total and set(flags) == {"maxPaths"},
-                  f"one page {sum(one.values())} walks; {len(got)} pages, flags {sorted(set(map(str, flags)))}")
+            if cursor == "csv":
+                n, part = lines(got), True
+            else:
+                paged = walks([r for p in got for r in p.get("assignments") or []])
+                n, part = sum(paged.values()), not (paged - deep_paths)  # real walks, none twice
+            # the walks kept depend on the search order, so they are compared with the oracle, not with another call
+            check(f"variable length paging, {cursor} cursor, maxPaths=300 truncate: part of the walks, each page flagged",
+                  status == 201 and part and 0 < n < total and set(flags) == {"maxPaths"},
+                  f"{len(got)} pages, {n} walks (one page: {sum(one.values())}), flags {sorted(set(map(str, flags)))}")
         status, got = pages(cursor, {"maxPaths": 300})
         check(f"variable length paging, {cursor} cursor, maxPaths=300 fail: 422 on the first page",
-              status == 422 and "maxPaths=300" in json.dumps(got[-1]), error_of(status, got[-1]) if status != 201 else "HTTP 201")
+              status == 422 and len(got) == 1 and "maxPaths=300" in json.dumps(got[-1]), error_of(status, got[-1]) if status != 201 else "HTTP 201")
 
     # budgets on the deep query: fail refuses (422) naming the budget and the hop, truncate answers part of the
     # walks and says which budget ran out; the same on every cursor that runs. 50 is below each count the deep query
@@ -2950,7 +2968,7 @@ def variable_length_check(fuse, os_url):
                   status == 422 and f"{budget}=50 at hop 'a<-->b'" in text, error_of(status, d) if status != 201 else "HTTP 201")
             status, d = post(deep, cursor, {budget: 50, "onBreach": "truncate"})
             pg = page_of(d)
-            flag = pg.get("truncated") if isinstance(pg, dict) else None
+            flag = pg.get("truncated")
             rows = pg.get("assignments") or []
             if cursor in ("paths", "forwardPaths"):
                 got = walks(rows)

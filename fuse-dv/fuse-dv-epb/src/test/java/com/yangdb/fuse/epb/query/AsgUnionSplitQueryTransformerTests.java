@@ -337,6 +337,7 @@ public class AsgUnionSplitQueryTransformerTests {
         Assert.assertEquals(2, queries.size());
         for (AsgQuery split : queries) {
             Assert.assertEquals(query.getProjectedFields(), split.getProjectedFields());
+            Assert.assertNotSame("each split has its own copy", query.getProjectedFields(), split.getProjectedFields());
             Assert.assertTrue(com.yangdb.fuse.model.execution.plan.descriptors.AsgQueryDescriptor.print(split)
                     .contains("Projected fields:"));
         }

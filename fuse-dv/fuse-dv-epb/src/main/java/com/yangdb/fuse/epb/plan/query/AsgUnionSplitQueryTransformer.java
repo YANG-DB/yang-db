@@ -70,7 +70,7 @@ public class AsgUnionSplitQueryTransformer implements QueryTransformer<AsgQuery,
                 // but a split without them printed a plan description without its projection
                 .map(split -> {
                     split.setVariableLength(query.getVariableLength());
-                    split.setProjectedFields(query.getProjectedFields());
+                    split.setProjectedFields(new HashMap<>(query.getProjectedFields()));
                     return split;
                 })
                 .map(q -> queryTransformer.transform(q))

@@ -549,7 +549,8 @@ relationships in scroll pages of `opensearch.scroll_size`), not measured on a do
 `SearchLatency` and `ThreadpoolSearchRejected` metrics and lower the caps if a single query moves them. A breach is
 answered with HTTP 422 (on the page route and on the routes that fetch a first page, `POST /fuse/query` and the `/run` routes) and does no harm to the domain: the hop stops reading at the cap.
 Before 0.19.0 a `maxFrontier` breach with `onBreach: fail` was not refused: the call answered 201 with the hop's rows
-missing and no `truncated` flag (Q67). On an older engine, treat `maxFrontier` as a silent cap, not a refusal.
+missing and no `truncated` flag (Q67; by the same code path a `timeoutMs` breach at the start of a hop, not measured).
+On an older engine, treat `maxFrontier` as a silent cap, not a refusal.
 
 The planner also reads `maxNodes` (F2.2, 0.19.0): it caps its cost estimate of a variable-length relationship
 `[:T*n..m]` at that value. The pattern-estimator configurations use it; the shipped count-based configuration doesn't.
