@@ -31,8 +31,8 @@ import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.*;
 import static org.junit.Assert.*;
 
 /**
- * F2.2 PR 2: a query marked with a variable-length relationship is refused by the driver, before it is planned or
- * stored, until the range op runs it (PR 4). It must never run as the one hop it is translated to.
+ * F2.2: a query marked with a variable-length relationship is stored and planned like any other since PR 4 (the range
+ * op runs it); only the projection cursor is refused, before anything is stored (PR 2 refused every marked query).
  */
 public class QueryDriverBaseVariableLengthTest {
     private InMemoryResourceStore store;
@@ -81,16 +81,6 @@ public class QueryDriverBaseVariableLengthTest {
         return driver.create(new CreateJsonQueryRequest("vl", "vl", "cypher", "MATCH ...", "Dragons", cursor)).get();
     }
 
-    private void assertRefusedBeforeAnythingRuns(QueryResourceInfo info) {
-        assertNotNull(info.getError());
-        assertTrue("Q39: a refusal is HTTP 400", info.getError() instanceof FuseError.Refusal);
-        assertEquals("Unsupported Cypher pattern", info.getError().getErrorCode());
-        assertTrue(info.getError().getErrorDescription(),
-                info.getError().getErrorDescription().startsWith("Variable-length paths are not supported yet"));
-        assertEquals("refused before the rewrite and the planner", 0, rewrites);
-        assertFalse("nothing is stored", store.getQueryResource("vl").isPresent());
-    }
-
     @Test
     public void testUnmarkedQueryIsStoredAsBefore() {
         marked = false;
@@ -101,20 +91,34 @@ public class QueryDriverBaseVariableLengthTest {
     }
 
     @Test
-    public void testMarkedQueryIsRefusedNotRunAsOneHop() {
-        assertRefusedBeforeAnythingRuns(run(null));
+    public void testMarkedQueryIsStoredAndKeepsItsMark() {
+        QueryResourceInfo info = run(null);
+        assertNull(info.getError());
+        assertEquals(1, rewrites);
+        assertNotNull("the planner reads the mark after the rewrite",
+                store.getQueryResource("vl").get().getAsgQuery().getVariableLength());
     }
 
     @Test
-    public void testMarkedQueryIsRefusedWithEveryCursor() {
-        assertRefusedBeforeAnythingRuns(run(new CountCursorRequest()));
-        assertRefusedBeforeAnythingRuns(run(new ProjectionCursorRequest()));
+    public void testMarkedQueryIsStoredWithTheCountCursor() {
+        assertNull(run(new CountCursorRequest()).getError());
     }
 
     @Test
-    public void testTheRefusalSaysWhatToDoInstead() {
-        String description = run(null).getError().getErrorDescription();
-        assertTrue(description, description.contains("Write the hops out"));
-        assertTrue(description, description.contains("shortestPath()"));
+    public void testProjectionCursorIsRefusedBeforeAnythingIsStored() {
+        QueryResourceInfo info = run(new ProjectionCursorRequest());
+        assertNotNull(info.getError());
+        assertTrue("Q39: a refusal is HTTP 400", info.getError() instanceof FuseError.Refusal);
+        assertEquals("Unsupported Cypher pattern", info.getError().getErrorCode());
+        assertTrue(info.getError().getErrorDescription(),
+                info.getError().getErrorDescription().startsWith("the projection cursor is not supported with variable-length"));
+        assertEquals("refused before the rewrite and the planner", 0, rewrites);
+        assertFalse("nothing is stored", store.getQueryResource("vl").isPresent());
+    }
+
+    @Test
+    public void testUnmarkedQueryKeepsTheProjectionCursor() {
+        marked = false;
+        assertNull(run(new ProjectionCursorRequest()).getError());
     }
 }

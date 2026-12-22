@@ -52,6 +52,22 @@ public class RelationRangeOp extends RelationOp {
     //endregion
 
     //region Static
+    /**
+     * The traversal label of the node each level reaches is the hop's label and this suffix. Every level has the same
+     * labels (labels added per level are not reliable inside {@code repeat()}: the phase 0 spike), so the position in
+     * the path is the level; the paths cursors number them.
+     */
+    public static final String NODE_LABEL_SUFFIX = "_n";
+
+    /** the tag of the i-th relationship (1-based) of a variable-length step in a result row: {@code <relTag>_r<i>} */
+    public static String relationshipTag(String relTag, int level) {
+        return relTag + "_r" + level;
+    }
+
+    /** the tag of the node between level i and level i + 1 in a result row: {@code <relTag>_n<i>} */
+    public static String nodeTag(String relTag, int level) {
+        return relTag + "_n" + level;
+    }
 
     /** the op of {@code relation}: a range op when {@code query} marks it as variable-length, else a one-hop op */
     public static RelationOp of(AsgQuery query, AsgEBase<Rel> relation) {

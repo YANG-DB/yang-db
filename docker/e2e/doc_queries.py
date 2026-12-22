@@ -2589,11 +2589,12 @@ def shortest_path_check(fuse, os_url):
     persons = {d["id"]: d for d in scan(os_url, "person")}
     names = Counter(d.get("name") for d in persons.values())
     unique = {i for i, d in persons.items() if d.get("name") and names[d["name"]] == 1 and "'" not in d["name"]}
-    und, out = defaultdict(set), defaultdict(set)
-    for d in scan(os_url, "know"):
+    und, out, out_edges = defaultdict(set), defaultdict(set), defaultdict(list)
+    for i, d in enumerate(scan(os_url, "know")):
         a, b = d["entityA"]["id"], d["entityB"]["id"]
         if d.get("direction") == "out" and a in persons and b in persons:
             und[a].add(b); und[b].add(a); out[a].add(b)
+            out_edges[a].append((i, b))  # one "out" document per relationship: i is its identity
 
     def name(i): return persons[i]["name"]
     def where(a, b): return f" WHERE a.name = '{name(a)}' AND b.name = '{name(b)}' "
@@ -2647,9 +2648,7 @@ def shortest_path_check(fuse, os_url):
 
     a, b = source, by_len.get(1, source)
     for label, q, want in [
-        # F2.2 PR 2: a checked variable-length query is refused until the engine runs it; every other form by its rule
-        ("* outside shortestPath, not run yet", "MATCH (a:Person)-[:Know*1..3]-(b:Person)" + where(a, b) + "RETURN *",
-         "Variable-length paths are not supported yet"),
+        # F2.2: the forms the engine does not run are refused by their rule
         ("* with no upper bound", "MATCH (a:Person)-[:Know*]-(b:Person)" + where(a, b) + "RETURN *",
          "Variable-length relationships need an upper bound"),
         ("* over its maximum", "MATCH (a:Person)-[:Know*1..9]-(b:Person)" + where(a, b) + "RETURN *",
@@ -2674,6 +2673,24 @@ def shortest_path_check(fuse, os_url):
         msg = r.get("error") or " ".join(r.get("errors") or [])
         # Q39: a refusal is HTTP 400, not 500
         check(f"refused: {label}", want in msg and msg.startswith("HTTP 4"), f"{q}\n        got: {msg[:200] or 'no error'}")
+    # F2.2 PR 4: the first variable-length query that runs. Expected rows: the directed paths of 1..2 Know
+    # relationships from a, each relationship used once (Cypher; nodes may repeat), counted on the stored edges.
+    # A count only; PR 6 adds the path oracle and the other forms and cursors.
+    def directed_paths(src, n, m):
+        found, stack = 0, [(src, ())]
+        while stack:
+            at, used = stack.pop()
+            found += n <= len(used)
+            if len(used) < m:
+                stack.extend((to, used + (e,)) for e, to in out_edges.get(at, ()) if e not in used)
+        return found
+
+    q = f"MATCH (a:Person)-[:Know*1..2]->(b:Person) WHERE a.name = '{name(source)}' RETURN *"
+    r = run(fuse, q)
+    want = directed_paths(source, 1, 2)
+    check(f"variable length: {name(source)} -[:Know*1..2]-> b, expected {want} rows",
+          not r.get("error") and not r["errors"] and r["rows"] == want,
+          f"{q}\n        got: {r.get('error') or r['errors'][:1] or 'rows=' + str(r['rows'])}")
     # the count cursor would count every path of the shortest length; the error says so and what to use instead
     q = "MATCH p = shortestPath((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN p"
     r = run(fuse, q, "count")

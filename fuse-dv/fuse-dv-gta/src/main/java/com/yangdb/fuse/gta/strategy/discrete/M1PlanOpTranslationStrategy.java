@@ -49,6 +49,7 @@ public class M1PlanOpTranslationStrategy extends CompositePlanOpTranslationStrat
                 ),
                 new GoToEntityOpTranslationStrategy(),
                 new RelationOpTranslationStrategy(),
+                new RelationRangeOpTranslationStrategy(this),
                 new CompositePlanOpTranslationStrategy(
                         new RelationFilterOpTranslationStrategy(),
                         new AggregationFilterOpTranslationStrategy(EntityTranslationOptions.none),

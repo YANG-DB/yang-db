@@ -226,6 +226,21 @@ public class ThinPath implements Path {
         return false;
     }
 
+    /**
+     * Two paths are equal when they hold the same elements under the same labels, in order. Traversers that differ
+     * only by their path must not be merged into one (F2.2: two paths of a variable-length relationship that reach
+     * the same node at the same level).
+     */
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof ThinPath && ((ThinPath) o).objects.equals(this.objects) && ((ThinPath) o).ordinals.equals(this.ordinals);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * this.objects.hashCode() + this.ordinals.hashCode();
+    }
+
     @Override
     public Path subPath(String fromLabel, String toLabel) {
         if (fromLabel == null && toLabel == null) {

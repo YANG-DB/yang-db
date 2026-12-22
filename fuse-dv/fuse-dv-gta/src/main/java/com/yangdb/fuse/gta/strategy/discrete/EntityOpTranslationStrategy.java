@@ -29,9 +29,11 @@ import com.yangdb.fuse.model.execution.plan.PlanOp;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
+import com.yangdb.fuse.model.execution.plan.entity.EntityFilterOp;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.entity.EConcrete;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
@@ -73,6 +75,9 @@ public class EntityOpTranslationStrategy extends PlanOpTranslationStrategyBase {
             if (previousPlanOp.isPresent() &&
                     (previousPlanOp.get() instanceof RelationOp ||
                             previousPlanOp.get() instanceof RelationFilterOp)) {
+                if (PlanUtil.prev(plan.getPlan(), planOp, RelationOp.class).get() instanceof RelationRangeOp) {
+                    return afterRange(traversal, context, plan, entityOp);
+                }
                 switch (this.options) {
                     case none:
                         return traversalEntity(traversal, context, plan, entityOp);
@@ -83,6 +88,22 @@ public class EntityOpTranslationStrategy extends PlanOpTranslationStrategyBase {
         }
 
         return traversal;
+    }
+
+    /**
+     * F2.2: the repeat of a variable-length relationship ends on the node its last level reached
+     * (RelationRangeOpTranslationStrategy), so there is no otherV() here: the entity's label goes on that node. Its
+     * type and filter are checked by the EntityFilterOp that follows; without one, by a filter step here.
+     */
+    private GraphTraversal afterRange(GraphTraversal traversal, TranslationContext context,
+                                      PlanWithCost<Plan, PlanDetailedCost> plan, EntityOp entityOp) {
+        Optional<PlanOp> next = PlanUtil.adjacentNext(plan.getPlan(), entityOp);
+        if (next.isPresent() && next.get() instanceof EntityFilterOp) {
+            return traversal.as(entityOp.getAsgEbase().geteBase().geteTag());
+        }
+        traversal.outE(GlobalConstants.Labels.PROMISE_FILTER);
+        appendEntity(traversal, entityOp.getAsgEbase().geteBase(), context.getOnt());
+        return traversal.otherV().as(entityOp.getAsgEbase().geteBase().geteTag());
     }
 
     private GraphTraversal traversalEntity(GraphTraversal traversal, TranslationContext context, EntityOp entityOp) {

@@ -364,6 +364,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q63 — Two traversers on one element with different paths were merged into one row · **fixed** (F2.2 PR 4)
+- **Found by** F2.2 PR 4 (2026-12-22): `(a {name})-[:Know*1..3]-(b)` lost every path whose first relationship was
+  the second one to reach a node at a level, and returned the first one's path twice instead. The engine's traverser
+  (`ThinPathTraverser`, fuse-dv-unipop) left the path out of `equals` and `hashCode` (the comparison was commented
+  out, and `ThinPath` had no `equals`), so TinkerPop merged traversers that reach one element by different paths into
+  one with bulk 2 wherever they meet in a set: the loop-back starts of a `repeat()` and, by the same rule, the starts of
+  a branch (`OPTIONAL MATCH`, `UNION`). Counts were right (bulk), rows were not.
+- **Fix:** `ThinPath` compares its elements and labels; `ThinPathTraverser` adds the path to `equals` and `hashCode`.
+  Traversers with equal paths still merge.
+- **Not checked:** whether an `OPTIONAL MATCH` or `UNION` query lost rows this way before the fix (no measured case).
+- **Tests:** `ThinPathTraverserTest`; `VariableLengthTraversalTest` (rows against an enumerator; failed before the fix).
+
 ### Q62 — A CSV row that fails translation is dropped from the answer without a trace · **open**
 - **Found by** streaming the CSV load (#493, 2026-12-22): the `Transformation` part of the load response is always
   empty, so a row that fails translation is left out of the stored ids and nothing says which row or why.
@@ -680,10 +692,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `shortestPath((a)-[:T*..n]-(b))`, runs a ladder of fixed-length queries (default 4 hops, `query.shortestPath.maxHops`
   up to 6). A count cursor with `shortestPath` is refused with the reason. e2e `shortest_path_check` covers it.
   Design: [F2_PATHS.md](F2_PATHS.md).
-- **F2.2 (in progress, 0.19.0):** the translator now accepts `[:T*n..m]` (one type, `m` up to
-  `query.variableLength.maxHops`, default 5, and a node with a label and a filter) and marks the one hop; the query
-  driver refuses a marked query ("Variable-length paths are not supported yet") until the planner runs it. Open bounds,
-  `*0..`, untyped or union types and unanchored patterns get their own refusals. The F2.1 message above is gone.
+- **F2.2 (in progress, 0.19.0):** `[:T*n..m]` runs since PR 4 (one type, `m` up to `query.variableLength.maxHops`,
+  default 5, and a node with a label and a filter): a bounded `repeat()` of the one hop, every relationship used once,
+  one row per path. Intermediate elements show as `<relTag>_r<i>` / `<relTag>_n<i>`. Open bounds, `*0..`, untyped or
+  union types, unanchored patterns, `RETURN r`, path functions and the projection cursor are refused with their own
+  messages. The F2.1 message above is gone.
   Plan: [F2_2_IMPLEMENTATION_PLAN.md](F2_2_IMPLEMENTATION_PLAN.md).
 
 ### Q37 — An undirected relationship between two nodes of one type could bind both ends to the same node · **fixed** (for 0.14.0)

@@ -79,21 +79,22 @@ public class ThinPathTraverser<T> extends B_O_S_SE_SL_Traverser<T> {
         this.path = this.path.extend(labels);
     }
 
-    /*@Override
+    /**
+     * The path is part of a traverser's identity. TinkerPop merges equal traversers into one with a larger bulk where
+     * they meet in a set (the starts of a repeat body, of a branch); without the path, two traversers on the same
+     * element with different paths became one, and the rows of the second were the first's (F2.2: two paths that
+     * reach a node at the same level of a variable-length relationship).
+     */
+    @Override
     public int hashCode() {
-        return this.t.hashCode() + this.path.hashCode();
-    }*/
+        return super.hashCode() * 31 + this.path.hashCode();
+    }
 
-
-    /*@Override
+    @Override
     public boolean equals(Object object) {
-        return object instanceof B_O_S_SE_SL_Traverser
-                && ((ThinPathTraverser) object).t.equals(this.t)
-                && ((ThinPathTraverser) object).future.equals(this.future)
-                && ((ThinPathTraverser) object).loops == this.loops
-                && ((ThinPathTraverser) object).path.equals(this.path)
-                && (null == this.sack || (null != this.sideEffects && null != this.sideEffects.getSackMerger()));
-    }*/
+        return super.equals(object) && object instanceof ThinPathTraverser
+                && ((ThinPathTraverser<?>) object).path.equals(this.path);
+    }
     //endregion
 
     //region Fields

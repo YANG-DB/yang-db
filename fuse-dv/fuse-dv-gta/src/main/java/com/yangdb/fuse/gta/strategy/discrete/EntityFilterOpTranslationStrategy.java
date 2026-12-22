@@ -53,6 +53,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.Step;
 import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
+import org.apache.tinkerpop.gremlin.process.traversal.step.branch.RepeatStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.filter.HasStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.map.EdgeOtherVertexStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.map.VertexStep;
@@ -135,7 +136,11 @@ public class EntityFilterOpTranslationStrategy extends PlanOpTranslationStrategy
     private GraphTraversal cleanPreviousFilteringSteps(GraphTraversal traversal) {
         TraversalUtil.remove(traversal, TraversalUtil.lastConsecutiveSteps(traversal, HasStep.class));
         Optional<VertexStep> lastVertexStep = TraversalUtil.last(traversal, VertexStep.class);
-        if (lastVertexStep.isPresent() && isFilterVertexStep(lastVertexStep.get())) {
+        // F2.2: after a variable-length relationship the entity is the repeat's last node; a filter step before the
+        // repeat belongs to an earlier entity
+        Optional<RepeatStep> lastRepeat = TraversalUtil.last(traversal, RepeatStep.class);
+        if (lastVertexStep.isPresent() && isFilterVertexStep(lastVertexStep.get()) &&
+                !(lastRepeat.isPresent() && TraversalUtil.isBefore(traversal, lastVertexStep.get(), lastRepeat.get()))) {
             Optional<EdgeOtherVertexStep> nextOtherStep = TraversalUtil.next(traversal, lastVertexStep.get(), EdgeOtherVertexStep.class);
             nextOtherStep.ifPresent(edgeOtherVertexStep -> TraversalUtil.remove(traversal, edgeOtherVertexStep));
             TraversalUtil.remove(traversal, TraversalUtil.lastConsecutiveSteps(traversal, HasStep.class));
