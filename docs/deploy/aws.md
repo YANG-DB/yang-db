@@ -560,6 +560,10 @@ this way). The smoke test raises `maxNodes` and `timeoutMs` for a bulk load, see
 The planner also reads `maxNodes` (F2.2, 0.19.0): it caps its cost estimate of a variable-length relationship
 `[:T*n..m]` at that value. The pattern-estimator configurations use it; the shipped count-based configuration doesn't.
 
+For a variable-length query, `maxNodes` is cumulative over the cursor (every level and page add up) and `maxPaths` is counted per hop
+and level, after paths that reuse a relationship are dropped. Which values suit a domain is not measured: the local runs used 50 on the
+tutorial's small `Know` graph only.
+
 The longest variable-length relationship the engine accepts is a query setting, not a budget:
 `query.variableLength.maxHops` (F2.2, 0.19.0), default 5, allowed 1 to 8; any other value stops the engine at start.
 A pattern with a larger upper bound, or none (`*`, `*n..`), is refused with HTTP 400. Not measured on a

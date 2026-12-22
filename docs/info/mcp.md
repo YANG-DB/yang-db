@@ -31,12 +31,12 @@ server gives it what it needs to write a good one.
 
 | Resource | What it holds |
 |---|---|
-| `yangdb://guide/cypher` | A cheat sheet: the Cypher the engine accepts and the forms it refuses (a second `MATCH`, `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`, `DISTINCT`, aliases, aggregates in `RETURN`, `ORDER BY` / `SKIP` / `LIMIT` outside the score form, variable-length paths outside `shortestPath()`, type unions, path variables, cyclic patterns), with worked examples: one hop, two hops, a filter, text search, a count through `projection` and `aggregate_projection`, and a subgraph through `paths`. |
+| `yangdb://guide/cypher` | A cheat sheet: the Cypher the engine accepts and the forms it refuses (a second `MATCH`, `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`, `DISTINCT`, aliases, aggregates in `RETURN`, `ORDER BY` / `SKIP` / `LIMIT` outside the score form, variable-length paths with no upper bound, no label and filter, or a type union, and the `projection`, `subgraph` and `neighbourhood` cursors on them, type unions, path variables, cyclic patterns), with worked examples: one hop, two hops, a filter, text search, a count through `projection` and `aggregate_projection`, and a subgraph through `paths`. It also says that `[:T*n..m]` runs (all paths, one row per path, an upper bound, a label and a filter on a node) and that the `maxHops` and `maxPaths` limits can stop a deep or wide pattern. |
 | `yangdb://ontologies` | The same data as `list_ontologies`. |
 | `yangdb://ontology/{ontology}` | A resource template: the same data as `get_ontology` for one ontology. |
 
 The resources call the same code as the tools, so the two views cannot drift. The cheat sheet states only what the
-engine's refusal tests show; when the engine accepts more (variable-length paths, `WITH`, aggregates are on the
+engine's refusal tests show; when the engine accepts more (`WITH` and aggregates are on the
 roadmap), it is updated with them.
 
 **Refusals that teach.** When the guard or the service refuses a query in `run_cypher` or `explain_cypher`, the tool

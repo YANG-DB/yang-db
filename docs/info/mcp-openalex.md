@@ -76,7 +76,7 @@ result never enters the agent's context. `list_projections` and `read_projection
 MATCH (a:Paper)-[:cites]->(b:Paper)-[:cites]->(c:Paper) WHERE c.citedByCount > 500 RETURN a.title, c.title
 ```
 
-Hops are written out because variable-length paths are refused outside `shortestPath()`. Rows with the two titles.
+Hops are written out here, though a variable-length `[:cites*2]` also runs on engine 0.19.0 and later. Rows with the two titles.
 
 ## What the agent is told when it asks for too much
 

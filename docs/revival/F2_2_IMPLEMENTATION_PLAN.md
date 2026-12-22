@@ -243,6 +243,12 @@ sizes are estimates in units (EFFICIENCY.md section 2), with new territory at ab
   - Paging under `maxPaths`: the count adds up over the pages, so pages hold the walks one page holds; with `fail` the
     refusal comes on the first page, because the first page already reads a level in bulk.
   The docs (6b) are not in 6a.
+- **Built, 6b (2026-12-22): the docs.** The cursor-by-budget table (from PR 505's evidence) in `traversal-budgets.md`
+  with the Q67 and Q68 notes; a "Variable-length paths" section in `cypher-return.md` (plain code blocks, because the
+  page check runs every `cypher` block); the `pat-varlength` row's note in `cypher-coverage.yml` and the regenerated
+  `cypher-compatibility.html`; `PROJECT.md`, `overview.md`, `mcp.md`, `mcp-openalex.md`, the MCP cheat sheet and its
+  hint (`AgentGuidance`), `aws.md`. The ROADMAP, `docs/index.html` and the dashboard snapshot are left to the docs batch.
+  Not measured: the cost on a large graph.
 
 ## 4. Test and TCK plan
 

@@ -170,8 +170,8 @@ The rules:
 - `->`, `<-` and `-` all work, and every hop follows the direction you write.
 
 Refused, each with an explicit message:
-- `*` anywhere outside `shortestPath(...)`, such as `-[:Know*1..3]->`: general variable-length paths are planned
-  (F2.2);
+- `*` anywhere outside `shortestPath(...)` is a general variable-length path: see
+  [Variable-length paths](#variable-length-paths) for what runs and what is refused;
 - `allShortestPaths(...)`;
 - an unbounded length (`*`, `*2..`), a lower bound other than 1, or an n over the maximum;
 - a `shortestPath` with other patterns beside it, and `length(p)`, `nodes(p)`, or `p` returned next to other items;
@@ -193,6 +193,58 @@ Q39). Other errors stay 500.
 ```cypher
 MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person)) WHERE a.name = 'Braden Heaney' AND b.name = 'Evert Weber' RETURN *
 ```
+
+## Variable-length paths
+
+`[:T*n..m]` follows a relationship type from n to m hops (F2.2, 0.19.0). The queries below are plain code blocks on
+purpose: the page check runs only the `cypher` blocks.
+
+```
+MATCH (a:Person)-[:Know*1..3]-(b:Person) WHERE a.name = 'Braden Heaney' RETURN *
+MATCH p = (a:Person)-[:Know*..2]->(b:Person) WHERE a.name = 'Braden Heaney' RETURN p
+MATCH (a:Person)-[:Know*2]->(b:Person) WHERE a.name = 'Braden Heaney' RETURN b
+MATCH (a:Person)-[:Own]->(d:Dragon)-[:Fire*1..2]->(e:Dragon) WHERE a.name = 'Braden Heaney' RETURN *
+```
+
+Semantics:
+- **All paths.** The answer is every path of n to m relationships from the matching start nodes, not the shortest. A
+  node may appear more than once on a path; a relationship may not (a path never uses the same relationship twice).
+- **One row per path.** Two paths that use the same relationships in a different order are two rows. An undirected
+  `-[:Know*1..3]-` follows each relationship in either direction.
+- **Directions.** `->`, `<-` and `-` all work, and every level follows the direction you write.
+- **Bounds.** The upper bound is required: `*` and `*n..` are refused. `*m` is exactly m, `*..m` is 1 to m, `*n..m` is n
+  to m. A lower bound of 0 is refused. The upper bound is at most the engine's maximum, `query.variableLength.maxHops`
+  (default 5, allowed 1 to 8).
+- **Anchored.** At least one node of the pattern needs a label and a filter (in `WHERE` or inline), so the walk
+  starts from a bounded set of nodes.
+- **One relationship type** for the relationship that has the `*`.
+- **The rows.** `RETURN *` and `RETURN p` keep every node and relationship of the path. The elements between the ends
+  are tagged by position: `<relTag>_r<i>` for the relationship at level i and `<relTag>_n<i>` for the node it
+  reaches (`<relTag>` is the relationship's tag in the query). `RETURN a, b` returns only the listed variables.
+- **Cursors.** `paths`, `forwardPaths`, `graph`, `csv` and `count` run. The `count` cursor counts paths (one per
+  path, each pattern variable once per path), not nodes. The `projection`, `subgraph` and `neighbourhood` cursors are
+  refused.
+- **Cypher only.** The V1 query language is unchanged.
+- **Budgets.** All five [traversal budgets](traversal-budgets.md) apply, and `maxPaths` is made for this feature; the
+  [cursor by budget table](traversal-budgets.md#budgets-on-a-variable-length-query) says what each cursor answers.
+
+Refused, always HTTP 400 with the message's start (the Docker e2e `variable_length_check` runs each):
+
+| Query form | Message (start or part) |
+|---|---|
+| `[:Know*]` (no upper bound) | `Variable-length relationships need an upper bound` |
+| `[:Know*1..9]` over the maximum | `is over the engine maximum 5 (query.variableLength.maxHops)` (the number is the configured maximum) |
+| `[:Know*0..2]` | `Zero-length relationships` |
+| `[*1..2]` (no relationship type) | `need exactly one relationship type` |
+| no node with a label and a filter | `need a label and a filter on at least one node` |
+| the `projection`, `subgraph` or `neighbourhood` cursor | `the projection cursor is not supported with variable-length relationships` (the cursor's name) |
+
+Also refused: a type union `[:A|B*1..2]`, `RETURN r` for the relationship that has the `*`, and path functions such as
+`length(p)`.
+
+What it costs: each level reads the relationships of the level before, so the paths a query can hold grow with the node
+degree to the power m. `maxPaths`, `maxFrontier`, `maxNodes` and `timeoutMs` stop a query that grows too wide. The cost
+on a large graph is not measured: the tutorial's `Know` graph is small.
 
 ## What each cursor returns
 

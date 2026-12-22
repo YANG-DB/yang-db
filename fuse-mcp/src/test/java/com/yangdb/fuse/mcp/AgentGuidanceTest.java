@@ -97,6 +97,13 @@ public class AgentGuidanceTest {
     }
 
     @Test
+    public void testVariableLengthRefusalHintNamesTheBoundAndTheCheatSheetListsTheForm() {
+        taught("Unsupported Cypher pattern: Variable-length relationships need an upper bound", "an upper bound");
+        Assert.assertTrue(AgentGuidance.CHEAT_SHEET.contains("[:T*1..3]"));
+        Assert.assertTrue(AgentGuidance.CHEAT_SHEET.contains("maxPaths"));
+    }
+
+    @Test
     public void testEachKnownRefusalGetsAHintAndKeepsItsOriginalText() {
         taught("Unsupported Cypher clause: The OPTIONAL MATCH clause is not supported: only MATCH ... [WHERE ...] RETURN is translated.", "OPTIONAL MATCH");
         taught("Unsupported Cypher clause: The MATCH clause is not supported: only one MATCH clause is translated (list further patterns in the same MATCH, separated by commas).", "separated by commas");

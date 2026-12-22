@@ -59,6 +59,9 @@ public final class AgentGuidance {
             + "- Text search in WHERE: search.match, search.match_phrase, search.query_string, search.fuzzy.\n"
             + "- RETURN *, whole variables (RETURN d) and properties of pattern variables (RETURN d.name).\n"
             + "- shortestPath((a:L)-[:T*..n]-(b:L)) with both ends filtered by a property; n is at most the server's limit (default 4).\n"
+            + "- Variable-length paths (-[:T*1..3]->, all paths, one row per path, a relationship used once per path): one relationship "
+            + "type, an upper bound (at most the server's limit, default 5; * and *2.. are refused), and a label and a filter on a "
+            + "node of the pattern. A deep or wide pattern can stop at the server's maxHops or maxPaths limit.\n"
             + "- ORDER BY search.score(n) DESC [LIMIT k], only on a single node with a search predicate in WHERE.\n\n"
             + "## Refused (the engine answers with an explicit error, never a silently different result)\n"
             + "- A second MATCH, OPTIONAL MATCH, WITH, UNWIND, UNION, CALL: put every pattern in one MATCH, comma separated.\n"
@@ -66,8 +69,9 @@ public final class AgentGuidance {
             + "or properties and do the arithmetic yourself. To count or group, run with resultFormat 'projection' and call "
             + "aggregate_projection.\n"
             + "- ORDER BY (other than the score form), SKIP, LIMIT alone: ask for a smaller pageSize and page through the result.\n"
-            + "- Variable-length paths (-[*1..3]->) outside shortestPath(): write the hops out, for example "
-            + "(a)-[:R]->(b)-[:R]->(c).\n"
+            + "- Variable-length paths without an upper bound (-[:T*]->), without a label and a filter on a node, with a type union "
+            + "or no type, and with the projection, subgraph or neighbourhood cursors: add the bound, or write the hops out, for "
+            + "example (a)-[:R]->(b)-[:R]->(c).\n"
             + "- Relationship type union ([:A|B]) and node label union: one query per type.\n"
             + "- Path variables (MATCH p = ...), cyclic patterns (end on a node already matched), parameters ($x) in a query "
             + "sent through run_cypher, writes (CREATE, MERGE, SET, DELETE, ...).\n\n"
@@ -109,8 +113,9 @@ public final class AgentGuidance {
                     + "yourself; for UNWIND use WHERE x.p IN ['a','b'].";
         }
         if (m.contains("variable-length")) {
-            return "Write the hops out, MATCH (a:A)-[:R]->(b:B)-[:R]->(c:B) ..., or use shortestPath((a:A)-[:R*..4]-(b:A)) with a "
-                    + "property filter on both ends.";
+            return "Give one relationship type, an upper bound and a label with a filter on a node: MATCH (a:A)-[:R*1..3]->(b:B) "
+                    + "WHERE a.name = '...'; write the hops out, MATCH (a:A)-[:R]->(b:B)-[:R]->(c:B) ...; or use "
+                    + "shortestPath((a:A)-[:R*..4]-(b:A)) with a property filter on both ends.";
         }
         if (m.contains("relationship type union") || m.contains("label union")) {
             return "Run one query per relationship type (or label) and combine the results.";
