@@ -45,11 +45,10 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Optional;
 import java.util.TimeZone;
+import java.util.function.Consumer;
 
 /**
  * documents bulk loading utilities
@@ -103,28 +102,61 @@ public class LoadUtils {
      */
     public static Response loadChunked(PartitionResolver schema, Client client, DataTransformerContext<Object> context,
                                        IndexRequest.OpType opType, LoadSettings settings) {
-        return loadChunked(schema, context, opType, settings,
-                new ChunkedBulkLoader(settings, request -> client.bulk(request).actionGet()),
-                new LoadProfile(new ClientIndexOps(client), settings));
+        return loadChunked(schema, client, opType, settings, batches -> batches.accept(context));
     }
 
-    static Response loadChunked(PartitionResolver schema, DataTransformerContext<Object> context, IndexRequest.OpType opType,
-                                LoadSettings settings, ChunkedBulkLoader loader, LoadProfile profile) {
+    /**
+     * Loads documents that arrive in batches (a CSV read a few rows at a time): each batch is turned into index requests
+     * and sent as above, so a load holds one batch and one chunk, not the whole file.
+     *
+     * @param source hands each batch to the consumer it is given, in order
+     */
+    public static Response loadChunked(PartitionResolver schema, Client client, IndexRequest.OpType opType, LoadSettings settings,
+                                       Consumer<Consumer<DataTransformerContext<Object>>> source) {
+        return loadChunked(schema, opType, new ChunkedBulkLoader(settings, request -> client.bulk(request).actionGet()),
+                new LoadProfile(new ClientIndexOps(client), settings), source);
+    }
+
+    static Response loadChunked(PartitionResolver schema, IndexRequest.OpType opType, ChunkedBulkLoader loader, LoadProfile profile,
+                                Consumer<Consumer<DataTransformerContext<Object>>> source) {
         Response upload = new Response("upload");
-        List<IndexRequest> requests = new ArrayList<>();
-        for (List<DocumentBuilder> documents : Arrays.asList(context.getEntities(), context.getRelations())) {
-            for (DocumentBuilder document : documents) {
-                try {
-                    if (document.isSuccess())
-                        requests.add(indexRequest(schema, document, opType));
-                } catch (FuseError.FuseErrorException e) {
-                    upload.failure(e.getError());
+        LoadProfile.Session session = profile.open();
+        ChunkedBulkLoader.Chunks chunks = loader.open(upload);
+        boolean[] started = {false};
+        try {
+            source.accept(context -> {
+                started[0] = true;
+                for (List<DocumentBuilder> documents : Arrays.asList(context.getEntities(), context.getRelations())) {
+                    for (DocumentBuilder document : documents) {
+                        if (!document.isSuccess())
+                            continue;
+                        IndexRequest request;
+                        try {
+                            request = indexRequest(schema, document, opType);
+                        } catch (FuseError.FuseErrorException e) {
+                            upload.failure(e.getError());
+                            continue;
+                        }
+                        session.enter(request.index());
+                        chunks.add(request);
+                    }
                 }
+            });
+        } catch (RuntimeException e) {
+            // nothing sent yet: the load failed as a whole, as before streaming
+            if (!started[0])
+                throw e;
+            // rows already went out: send the rest and answer with what was stored and why the load stopped
+            upload.failure(e instanceof FuseError.FuseErrorException ? ((FuseError.FuseErrorException) e).getError()
+                    : new FuseError("load stopped", e.toString()));
+        } finally {
+            try {
+                if (started[0])
+                    chunks.close();
+            } finally {
+                session.close();
             }
         }
-        Set<String> indices = new LinkedHashSet<>();
-        requests.forEach(request -> indices.add(request.index()));
-        profile.around(indices, () -> loader.send(requests, upload));
         return upload;
     }
 

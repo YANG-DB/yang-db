@@ -438,12 +438,16 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   The model must also be enabled in the account's Bedrock console. The stored vectors must come from the same
   model and dimension (1024 by default); the OpenAlex sample's 384-dimension vectors do not match. Not run on AWS yet.
 - **Size of one load request (the engine's side).** The CSV load route (`POST /fuse/load/ontology/{id}/csv/load`)
-  holds the whole posted file in the engine's heap while it loads it: the text, a document and an index request per
-  row, and the id of every stored row for the answer. `load.bulk.*` below bounds what goes to the domain, not this.
-  With the image's 1 GB heap (`--heapSize`), the smoke test loaded 500,000 generated rows in one request on
-  `m6g.large.search`, and 750,000 in one request failed with no row stored (the likely cause, engine heap, is not
-  confirmed: [investigation](../benchmarks/BULK_LOAD_INVESTIGATION.md)). Post a large load in several requests (the
-  smoke test now sends 250,000 rows per request at scale medium and large), or raise `TaskMemory` and `--heapSize`.
+  reads, translates and sends the rows one chunk (`load.bulk.maxRows`) at a time, so the documents and index
+  requests no longer pile up for the whole file. What still grows with the request: the posted text itself (the HTTP
+  server receives the whole body, up to `netty.http.MaxContentLength`, before the engine sees it; the `csv/upload`
+  route spools the file to disk instead) and the id of every stored row, which the answer lists (about 50 bytes of
+  heap a row). Measured in a unit test against a stub domain: 500,000 rows needed more than 512 MB of heap before and
+  64 MB after; 2,000,000 rows load in 256 MB, nearly all of it the ids for the answer. Before this change, with the
+  image's 1 GB heap (`--heapSize`), the smoke test loaded 500,000 generated rows in one request on `m6g.large.search`,
+  and 750,000 in one request failed with no row stored ([investigation](../benchmarks/BULK_LOAD_INVESTIGATION.md));
+  not rerun on AWS since. Posting a large load in several requests (the smoke test sends 250,000 rows per request at
+  scale medium and large) still keeps the posted text and the answer small.
 - **Bulk sizes for loads** (`load.bulk.maxRows`, `load.bulk.maxMb`, `load.bulk.retries`, `load.bulk.backoffMs`).
   The defaults, 10,000 rows and 5 MB per bulk, five retries after a 429 with a doubling backoff from 200 ms, are
   starting points that fit every row of the table, **not measured limits for each instance type**. The table

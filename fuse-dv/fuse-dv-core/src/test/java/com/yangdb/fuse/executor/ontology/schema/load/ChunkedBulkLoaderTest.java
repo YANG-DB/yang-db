@@ -50,6 +50,38 @@ public class ChunkedBulkLoaderTest {
     }
 
     @Test
+    public void testAnOpenLoadSendsEachChunkAsSoonAsItIsFull() {
+        Fake fake = new Fake();
+        Response upload = new Response("upload");
+        ChunkedBulkLoader.Chunks chunks = new ChunkedBulkLoader(settings(100, Long.MAX_VALUE, 0), r -> {
+            fake.sizes.add(r.requests().size());
+            return allOk(r);
+        }).open(upload);
+        requests(201, 20).forEach(chunks::add);
+        Assert.assertEquals("the third chunk is not full yet", Arrays.asList(100, 100), fake.sizes);
+        chunks.close();
+        Assert.assertEquals(Arrays.asList(100, 100, 1), fake.sizes);
+        Assert.assertEquals(201, upload.getSuccesses().size());
+    }
+
+    @Test
+    public void testAFailedChunkIsReportedWithTheTotalOnlyAtClose() {
+        int[] calls = {0};
+        Response upload = new Response("upload");
+        ChunkedBulkLoader.Chunks chunks = new ChunkedBulkLoader(settings(10, Long.MAX_VALUE, 0), r -> {
+            if (++calls[0] == 1)
+                throw new IllegalStateException("node went away");
+            return allOk(r);
+        }, ms -> { }).open(upload);
+        requests(25, 20).forEach(chunks::add);
+        Assert.assertTrue("the total is not known before close", upload.getFailures().isEmpty());
+        chunks.close();
+        Assert.assertEquals(15, upload.getSuccesses().size());
+        Assert.assertEquals(1, upload.getFailures().size());
+        Assert.assertTrue(upload.getFailures().get(0).getErrorDescription().contains("bulk 1 of 3 (10 rows)"));
+    }
+
+    @Test
     public void testChunksByBytes() {
         List<IndexRequest> requests = requests(10, 100);
         long each = requests.get(0).source().length();

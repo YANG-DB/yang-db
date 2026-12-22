@@ -16,6 +16,7 @@ import org.opensearch.transport.client.Client;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static com.yangdb.fuse.executor.ontology.schema.load.LoadTestSupport.allOk;
 import static com.yangdb.fuse.executor.ontology.schema.load.LoadTestSupport.context;
@@ -44,7 +45,10 @@ public class LoadersChunkTest {
     @Test
     public void testCsvLoaderSendsALargeFileInChunks() throws Exception {
         CSVTransformer transformer = Mockito.mock(CSVTransformer.class);
-        Mockito.when(transformer.transform(Mockito.any(), Mockito.any())).thenReturn(context(250, 0));
+        Mockito.doAnswer(i -> {
+            i.<Consumer<DataTransformerContext<Object>>>getArgument(2).accept(context(250, 0));
+            return null;
+        }).when(transformer).transform(Mockito.any(), Mockito.anyInt(), Mockito.any());
         IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(client, transformer, schema);
         loader.setLoadSettings(settings);
 
