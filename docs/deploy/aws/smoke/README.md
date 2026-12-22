@@ -80,8 +80,9 @@ Horse rows are measured by the two added `Horse` rows; the traversal budget chec
 Budgets under a bulk load: `fuse.traversal.budget.maxNodes` is counted across all the pages of one cursor, so it caps a paged read of the
 bulk rows, and the image ships 5,000,000 (a 10,000,500-row run answered 422 on its paged count and its projection; KNOWN_ISSUES Q68). For
 medium and large the smoke appends `maxNodes` (twice the bulk rows, never below 5,000,000) and `timeoutMs` (0.34 ms per row, never below
-600,000; three times the rate of the 100,000-row write, not measured at larger sizes, a starting value) to the engine's config in both
-engine starts, and records them in `results.json` as `engine_budget` (null for the small scale: the image's own caps). A check that gets
+600,000; three times the rate of the 100,000-row write, not measured at larger sizes, a starting value). At the default 250,000 rows of medium both floors win, so the values equal the image's; they
+rise past them from about 2,500,000 bulk rows (maxNodes) and 1,765,000 rows (timeoutMs) to the engine's config in both
+engine starts, and records them in `results.json` as `engine_budget` (null for scale off: the image's own caps). A check that gets
 422 keeps only the budget, limit and hop of the engine's error in its failure message.
 
 Why this instance and size: the [AWS quotas page](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html)

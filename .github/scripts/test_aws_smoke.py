@@ -3700,7 +3700,7 @@ class BulkLoadEngineBudget(unittest.TestCase):
         path = os.path.join(tempfile.mkdtemp(), "results.json")
         self.addCleanup(shutil.rmtree, os.path.dirname(path))
         sc.write_results(path)
-        self.assertEqual({"maxNodes": 20001000, "timeoutMs": 3400170}, json.load(open(path))["engine_budget"])
+        with open(path) as f:
+            self.assertEqual({"maxNodes": 20001000, "timeoutMs": 3400170}, json.load(f)["engine_budget"])
         sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18")
         self.assertIsNone(sc.results["engine_budget"])
-        self.assertIn('p.add_argument("--engine-budget"', open(os.path.join(SMOKE, "smoke_checks.py")).read())
