@@ -62,6 +62,7 @@ Production questions (every figure is measured in the run, no threshold is assum
 
 results.json (--results-json PATH, schema_version 1; the benchmark report docs/benchmarks/aws.html is built from it):
   scale, instance_type, volume_gb (from --scale, --instance-type, --volume-gb), bulk_rows, opensearch_version, date (UTC day),
+  engine_budget ({maxNodes, timeoutMs} smoke.sh raised for a bulk load, from --engine-budget; null = the image's own caps),
   bulk_load {seconds, rows_per_second (both null unless every request was answered), requests, request_rows,
   requests_answered, rows_stored (the domain's Horse count after minus before), failed_rows, error (the HTTP status and the
   start of the answer of the request that stopped the load, or the first failed row; masked)}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
@@ -147,7 +148,7 @@ class Domain:
         return json.loads(text)["count"] if status == 200 else f"HTTP {status}"
 
 
-def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False, engine_image=None, engine_heap=None, standing_template=None):
+def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False, engine_image=None, engine_heap=None, standing_template=None, engine_budget=None):
     """Every key exists from the start with null (not measured); the checks fill them in."""
     results.clear()
     results.update({
@@ -156,6 +157,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "date": today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
         "engine_image": engine_image or None,   # the published image the run used (ghcr.io/yang-db/yang.db:X.Y.Z), null when the workflow built it
         "engine_heap": engine_heap or None,   # the engine container's heap (workflow input engine_heap, e.g. 2g), null = the image's default
+        "engine_budget": engine_budget or None,   # the fuse.traversal.budget.* caps smoke.sh set for a bulk load {maxNodes, timeoutMs}; null = the image's own
         "standing_domain": bool(standing), "cleanup": None,   # standing_domain: the run used a domain made by hand (no name is ever written)
         "standing_template": standing_template or None,   # the stale composable template at the start of a standing-domain run: present_deleted | absent
         "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
@@ -600,6 +602,28 @@ def check_scale_reads(fuse, domain, runs=10):
         results_ctx = ""
 
 
+def budget_refusal(body):
+    """The ': budget=maxNodes limit=5000000 hop=A' of a 422 body (the fields FuseError carries next to errorDescription, at
+    any depth: docs/tutorial/sample/dragons/traversal-budgets.md), or '' when the body names no budget (the status alone)."""
+    def find(o):
+        if isinstance(o, dict):
+            if o.get("budget") or o.get("hop"):
+                return o
+            o = list(o.values())
+        for v in (o if isinstance(o, list) else []):
+            hit = find(v)
+            if hit:
+                return hit
+        return None
+    try:
+        hit = find(json.loads(body))
+    except ValueError:
+        return ""
+    if not hit:
+        return ""
+    return ": " + " ".join(f"{k}={masked(str(hit[k]))[:40]}" for k in ("budget", "limit", "hop") if hit.get(k) is not None)
+
+
 def error_text(e, limit=300):
     """What a failed call says, for a row: the HTTP status and the start of the answer's body (the engine's own error
     text, which `HTTP Error 500: Internal Server Error` alone hides), or the exception. Words that could name the
@@ -609,6 +633,8 @@ def error_text(e, limit=300):
             body = e.read().decode("utf-8", "replace") if e.fp is not None else ""
         except Exception:  # noqa: BLE001 - a body that can't be read is no body
             body = ""
+        if e.code == 422:   # a refused budget: only the budget, its limit and the hop (no requestId, no urls)
+            return "HTTP 422" + budget_refusal(body)
         body = masked(body)[:limit]
         return f"HTTP {e.code}" + (f": {body}" if body else "")
     return f"{type(e).__name__}: {masked(str(e))[:limit]}"
@@ -1865,6 +1891,7 @@ def main(argv=None):
     p.add_argument("--engine-image", help="the published engine image of the run (smoke.sh image-args), recorded as engine_image in results.json; "
                    "with it, --mcp-cmd is not passed (the fuse-mcp jar comes from the build, which this run skips) and the mcp process row is info")
     p.add_argument("--engine-heap", help="the engine container's heap of the run (smoke.sh image-args), recorded as engine_heap in results.json")
+    p.add_argument("--engine-budget", help="the budget caps smoke.sh set for a bulk load (smoke.sh image-args), name=value,..., recorded as engine_budget in results.json")
     p.add_argument("--standing-domain", action="store_true", help="the domain was made by hand and outlives the run (smoke.sh standing-args): "
                    "recorded as standing_domain in results.json; no name is written. Required by --phase cleanup")
     p.add_argument("--standing-template", choices=("present_deleted", "absent"), help="smoke.sh domain-template found the stale composable template and "
@@ -1887,7 +1914,8 @@ def main(argv=None):
     mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID"), os.environ.get("SMOKE_DOMAIN"), os.environ.get("ENGINE_ROLE_NAME")]
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
-    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, standing_template=a.standing_template, engine_image=a.engine_image, engine_heap=a.engine_heap)
+    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, standing_template=a.standing_template, engine_image=a.engine_image, engine_heap=a.engine_heap,
+                engine_budget={k: int(v) for k, v in (kv.split("=") for kv in a.engine_budget.split(","))} if a.engine_budget else None)
     if (a.zone_aware and a.data_nodes < 2):
         p.error("--zone-aware needs --data-nodes 2 or 3")
     if a.data_nodes > 1 or a.dedicated_masters:   # recorded in both phases; the probe phase fills in the measured part

@@ -558,6 +558,36 @@ cmd_assume() {
     echo "engine role assumed; credentials are in ENGINE_AWS_* (the deployer's AWS_* are left alone)"
 }
 
+# The traversal budget caps a bulk load needs, one name=value per word (nothing for scale off, which loads 100,000 rows under
+# the image's caps). maxNodes counts across all the pages of one cursor (StandardPageDriver makes one BudgetScope per
+# cursor), so a paged scan of the bulk rows breaches the image's 5,000,000 at about 5,000,001 nodes and the engine answers
+# 422: twice the bulk rows, and never below the image's 5,000,000. timeoutMs: 100,000 rows wrote in 11.3 s on a real run, so
+# 0.34 ms per row is three times that rate; NOT measured at this size, a starting value (never below the image's 600,000).
+budget_overrides() {
+    [ "$SCALE" != off ] || return 0
+    local nodes=$((BULK_ROWS * 2)) ms=$((BULK_ROWS * 34 / 100))
+    [ "$nodes" -ge 5000000 ] || nodes=5000000
+    [ "$ms" -ge 600000 ] || ms=600000
+    echo "maxNodes=$nodes timeoutMs=$ms"
+}
+
+# The extra engine config (stdout): the domain, the sigv4 sign-in, and for a bulk load (scale medium or large) the budget
+# overrides of budget_overrides. These keys come last, so they win over the image's.
+engine_conf() {
+    local endpoint="$1" kv
+    cat <<EOF
+
+opensearch.hosts = [ "https://${endpoint}:443" ]
+opensearch.auth.type = sigv4
+opensearch.auth.region = "${REGION}"
+opensearch.auth.service = es
+opensearch.index.codec = ""
+opensearch.index.projection_codec = ""
+fuse.resources.sweepMinutes = 1
+EOF
+    for kv in $(budget_overrides); do echo "fuse.traversal.budget.${kv%%=*} = ${kv#*=}"; done
+}
+
 cmd_engine() {
     : "${ENGINE_AWS_ACCESS_KEY_ID:?run assume first}"
     local endpoint conf
@@ -568,16 +598,7 @@ cmd_engine() {
     # container's environment. sweepMinutes = 1 makes the background sweep of fuse_system run during the test.
     # The two codec lines set no index.codec (the cluster default applies): zstd on Amazon
     # OpenSearch Service is not verified, and it is not what this test is about.
-    cat > "$conf" <<EOF
-
-opensearch.hosts = [ "https://${endpoint}:443" ]
-opensearch.auth.type = sigv4
-opensearch.auth.region = "${REGION}"
-opensearch.auth.service = es
-opensearch.index.codec = ""
-opensearch.index.projection_codec = ""
-fuse.resources.sweepMinutes = 1
-EOF
+    engine_conf "$endpoint" > "$conf"
     echo "extra engine config:"; cat "$conf"
     chmod 644 "$conf"
     local t net=()
@@ -659,16 +680,7 @@ cmd_refresh() {
     write_process_credentials "$dir"
     chmod 644 "$dir/current.json" "$dir/config"
     conf="$(mktemp)"
-    cat > "$conf" <<EOF
-
-opensearch.hosts = [ "https://${endpoint}:443" ]
-opensearch.auth.type = sigv4
-opensearch.auth.region = "${REGION}"
-opensearch.auth.service = es
-opensearch.index.codec = ""
-opensearch.index.projection_codec = ""
-fuse.resources.sweepMinutes = 1
-EOF
+    engine_conf "$endpoint" > "$conf"
     chmod 644 "$conf"
     run docker rm -f yangdb-smoke-renew >/dev/null 2>&1 || true
     # no AWS key in this container's environment: the SDK finds the profile, which asks `cat /creds/current.json`
@@ -713,11 +725,14 @@ cmd_scale_meta() {
 }
 
 # --engine-image <tag> when the run uses a published image (results.json engine_image), nothing when the workflow built it;
-# --engine-heap <size> when SMOKE_ENGINE_HEAP is set (results.json engine_heap). Preflight has checked the format by then
+# --engine-heap <size> when SMOKE_ENGINE_HEAP is set (results.json engine_heap); --engine-budget name=value,... for a bulk
+# load (results.json engine_budget, budget_overrides). Preflight has checked the format by then
 cmd_image_args() {
     local out=""
     [ -z "$PUBLISHED_IMAGE" ] || out="--engine-image $PUBLISHED_IMAGE"
     [ -z "${SMOKE_ENGINE_HEAP:-}" ] || out="${out:+$out }--engine-heap $SMOKE_ENGINE_HEAP"
+    local budget; budget="$(budget_overrides)"   # results.json engine_budget: the caps the engine ran under
+    [ -z "$budget" ] || out="${out:+$out }--engine-budget ${budget// /,}"
     [ -z "$out" ] || echo "$out"
 }
 

@@ -77,6 +77,13 @@ with the bulk rows in the domain, then the restart check; the probe, minimize an
 the two latency rows of each kind to see the effect of size. The reruns repeat the Dragon and Person queries, so the
 Horse rows are measured by the two added `Horse` rows; the traversal budget check still runs on the tutorial graph.
 
+Budgets under a bulk load: `fuse.traversal.budget.maxNodes` is counted across all the pages of one cursor, so it caps a paged read of the
+bulk rows, and the image ships 5,000,000 (a 10,000,500-row run answered 422 on its paged count and its projection; KNOWN_ISSUES Q68). For
+medium and large the smoke appends `maxNodes` (twice the bulk rows, never below 5,000,000) and `timeoutMs` (0.34 ms per row, never below
+600,000; three times the rate of the 100,000-row write, not measured at larger sizes, a starting value) to the engine's config in both
+engine starts, and records them in `results.json` as `engine_budget` (null for the small scale: the image's own caps). A check that gets
+422 keeps only the budget, limit and hop of the engine's error in its failure message.
+
 Why this instance and size: the [AWS quotas page](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html)
 lists `m6g.large.search` with EBS gp3 from 10 GiB to 1 TiB (100 GB is inside it) and a 10 MiB limit on one HTTP request
 payload; the engine sends a load in chunks of 10,000 rows or 5 MB by default, under that limit. The engine holds a whole

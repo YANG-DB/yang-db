@@ -364,6 +364,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q68 — An unanchored paged scan of one type counts its nodes across the whole cursor, so it caps a bulk read at `maxNodes` · **open**, owner decision
+- **Found by** the 10,000,500-row AWS smoke run (2026-12-22): two checks, the paged count of the bulk Horse rows and the projection of about
+  10,000,000 rows, failed with HTTP 422. The image ships `fuse.traversal.budget.maxNodes = 5000000`; `StandardPageDriver` makes one
+  `BudgetScope` per cursor, so the nodes of every page add up, and a paged scan of 10,000,500 rows breaches at about 5,000,001.
+  Confirmed from the code and the shipped config, not from the run's message. A request's budget can only lower a cap, so a client can't avoid it.
+- **Design question for the owner:** should a scan with no anchor, one type and no hop count its nodes across the whole cursor? Today it
+  caps every legitimate bulk read at the engine cap; the cap exists for a hop through a node with millions of relationships, which a plain
+  scan does not do. Options: count per page for such a scan, leave a separate cap for it, or leave it as is and document that a bulk read needs
+  a raised `maxNodes`.
+- **Not changed.** The smoke raises `maxNodes` (twice the bulk rows, at least the image's) and `timeoutMs` for a bulk load and records the caps in
+  `results.json` (`engine_budget`); the 422 message of a failed check keeps the budget, limit and hop.
+
 ### Q67 — A `maxFrontier` breach with `onBreach: fail` answered 201 with rows missing · **fixed** (F2.2 PR 6a)
 - **Found by** the F2.2 PR 6 e2e (2026-12-22, local engine, embedded OpenSearch, tutorial data): `MATCH (a:Person)-[:Know*1..3]-(b:Person)
   WHERE a.name = 'Braden Heaney' RETURN *` with `budget: {maxFrontier: 50}` answered HTTP 201 with 127 of the 1558 rows, no
