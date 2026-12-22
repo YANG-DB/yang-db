@@ -364,6 +364,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q62 — A CSV row that fails translation is dropped from the answer without a trace · **open**
+- **Found by** streaming the CSV load (#493, 2026-12-22): the `Transformation` part of the load response is always
+  empty, so a row that fails translation is left out of the stored ids and nothing says which row or why.
+- **Not fixed.** Flagged while working on #493.
+
 ### Q61 — A large result filled the engine heap however small its pages · **fixed**
 - **Found by** the AWS smoke test at scale large (2026-12-19; 2,000,000 Horse rows, engine `--heapSize 2g`): the
   normal run of `MATCH (h:Horse) WHERE h.distance < 1000 RETURN *` through a `paths` cursor in pages of 10,000 failed
