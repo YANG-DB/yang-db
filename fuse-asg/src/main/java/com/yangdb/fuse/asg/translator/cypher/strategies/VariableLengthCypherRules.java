@@ -92,8 +92,9 @@ public final class VariableLengthCypherRules {
 
         final Set<String> filtered = ShortestPathCypherRules.whereVariables(where);
         if (nodes(holder.element()).stream().noneMatch(node -> ShortestPathCypherRules.isAnchored(node, filtered))) {
-            throw error("Variable-length relationships need a label and a filter on at least one end: give a node of "
-                    + "the pattern both, such as (a:Person {name: 'x'}) or (a:Person) WHERE a.name = 'x'");
+            throw error("Variable-length relationships need a label and a filter on at least one node of their "
+                    + "pattern: give one node both, usually an end, such as (a:Person {name: 'x'}) or (a:Person) "
+                    + "WHERE a.name = 'x'");
         }
 
         if (relationship.variable().nonEmpty()) {
@@ -157,7 +158,10 @@ public final class VariableLengthCypherRules {
         return found;
     }
 
-    /** the variables the RETURN items read ({@code RETURN *} reads none by name) */
+    /**
+     * the variables the RETURN items read. {@code RETURN *} reads none by name: like {@code RETURN p}, it returns the
+     * whole path, so a named variable-length relationship comes back as the path's relationships (PR 4).
+     */
     private static Set<String> returned(Optional<Return> aReturn) {
         final Set<String> names = new java.util.HashSet<>();
         aReturn.ifPresent(r -> {

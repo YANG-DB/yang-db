@@ -2659,7 +2659,7 @@ def shortest_path_check(fuse, os_url):
         ("* untyped", "MATCH (a:Person)-[*1..2]-(b:Person)" + where(a, b) + "RETURN *",
          "need exactly one relationship type"),
         ("* unanchored", "MATCH (a:Person)-[:Know*1..2]-(b:Person) RETURN *",
-         "need a label and a filter on at least one end"),
+         "need a label and a filter on at least one node"),
         ("allShortestPaths", "MATCH allShortestPaths((a:Person)-[:Know*..3]-(b:Person))" + where(a, b) + "RETURN *",
          "allShortestPaths() is not supported"),
         ("unbounded", "MATCH shortestPath((a:Person)-[:Know*]-(b:Person))" + where(a, b) + "RETURN *",

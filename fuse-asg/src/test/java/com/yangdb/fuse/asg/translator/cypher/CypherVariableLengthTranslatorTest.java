@@ -158,6 +158,19 @@ public class CypherVariableLengthTranslatorTest {
     }
 
     @Test
+    public void testFilterOnTheFarEndAnchorsAndIsKept() {
+        assertOneHopMarked("MATCH (a:Person)-[:knows*1..2]->(b:Person) WHERE b.name = 'y' RETURN *",
+                "MATCH (a:Person)-[:knows]->(b:Person) WHERE b.name = 'y' RETURN *");
+    }
+
+    @Test
+    public void testReturnStarWithANamedVariableLengthRelationshipIsTheWholePath() {
+        // a choice recorded for PR 4: RETURN * returns k as the path's relationships, like RETURN p
+        assertOneHopMarked("MATCH (a:Person)-[k:knows*1..2]->(b:Person)" + WHERE + "RETURN *",
+                "MATCH (a:Person)-[k:knows]->(b:Person)" + WHERE + "RETURN *");
+    }
+
+    @Test
     public void testReturnOfThePathVariableMeansTheWholePath() {
         AsgQuery query = translate("MATCH p = (a:Person)-[:knows*1..2]->(b:Person)" + WHERE + "RETURN p");
         assertNotNull(query.getVariableLength());
@@ -233,7 +246,7 @@ public class CypherVariableLengthTranslatorTest {
 
     @Test
     public void testUnanchoredPatternIsRefused() {
-        String anchor = "Variable-length relationships need a label and a filter on at least one end";
+        String anchor = "Variable-length relationships need a label and a filter on at least one node";
         assertRefused("MATCH (a:Person)-[:knows*1..2]->(b:Person) RETURN *", anchor);
         // a filter without a label, and a label without a filter
         assertRefused("MATCH (a)-[:knows*1..2]->(b:Person) WHERE a.name = 'x' RETURN *", anchor);

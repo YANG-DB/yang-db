@@ -155,6 +155,10 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
         if (element.length().nonEmpty() && !context.isShortestPath()) {
             // F2.2: one hop marked with n..m, checked by VariableLengthCypherRules (Q38: never a plain one hop)
             final VariableLengthCypherRules.Form form = context.getVariableLength();
+            if (form == null || form.relationship != element) {
+                // never a plain one hop: a length that was not checked is refused
+                throw VariableLengthCypherRules.notSupported("a relationship length outside the checked MATCH pattern");
+            }
             query.setVariableLength(new AsgVariableLength(current, form.minHops, form.maxHops));
         }
 
