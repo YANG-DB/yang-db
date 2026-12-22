@@ -364,6 +364,21 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q64 — The engine planned a variable-length relationship as one hop · **fixed** (F2.2 PR 4)
+- **Found by** the PR 4 Docker e2e (2026-12-22): `MATCH (a:Person)-[:Know*1..2]->(b:Person) WHERE a.name = 'Braden
+  Heaney' RETURN *` returned 8 rows (the one-hop answer); the stored Know edges give 95 paths (8 of one relationship,
+  87 of two). `*2..2` also returned the 8 one-hop rows. The stored ASG kept the mark, but the stored plan had a
+  `RelationOp`, not a `RelationRangeOp`.
+- **Cause:** the engine plans through `UnionPlanSearcher`, which splits the query at `some` quantifiers
+  (`AsgUnionSplitQueryTransformer`) and rebuilds each split as a new `AsgQuery` without the mark. The planner read no
+  mark and planned one hop. The planner tests called `BottomUpPlanSearcher` directly, and the GTA test built its plan
+  by hand, so none of them went through the split.
+- **Fix:** each split keeps the query's mark (the mark names the relationship by eNum, which the split keeps).
+  Checked on a local engine (embedded OpenSearch, tutorial data loaded by `load_tutorial.py`): 95 rows, 8 + 87 by
+  length; `*2..2` 87; the count cursor `Know: 95`; the e2e `shortestPath()` and variable-length checks all pass.
+- **Tests:** `AsgUnionSplitQueryTransformerTests#testEachSplitKeepsTheVariableLengthMark`,
+  `VariableLengthPlannerTest#testUnionPlanSearcherKeepsTheMarkOfEachSplit` (both failed before the fix).
+
 ### Q63 — Two traversers on one element with different paths were merged into one row · **fixed** (F2.2 PR 4)
 - **Found by** F2.2 PR 4 (2026-12-22): `(a {name})-[:Know*1..3]-(b)` lost every path whose first relationship was
   the second one to reach a node at a level, and returned the first one's path twice instead. The engine's traverser

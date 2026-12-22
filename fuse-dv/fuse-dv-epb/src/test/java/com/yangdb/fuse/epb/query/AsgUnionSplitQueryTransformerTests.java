@@ -3,6 +3,7 @@ package com.yangdb.fuse.epb.query;
 import com.yangdb.fuse.epb.plan.query.AsgUnionSplitQueryTransformer;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import javaslang.collection.Stream;
+import java.util.List;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -306,5 +307,20 @@ public class AsgUnionSplitQueryTransformerTests {
                         start("q1", "ont").next(typed(1, "1")).next(typed(12, "1")).build())
                         .toJavaSet(),
                 queries);
+    }
+
+    /** F2.2 (KNOWN_ISSUES Q64): every split keeps the variable-length mark, which the planner reads */
+    @Test
+    public void testEachSplitKeepsTheVariableLengthMark() {
+        AsgQuery query = start("q1", "ont").next(typed(1, "1")).next(quant1(2, some)).in(typed(3, "1"), typed(4, "1")).build();
+        com.yangdb.fuse.model.asgQuery.AsgVariableLength mark = new com.yangdb.fuse.model.asgQuery.AsgVariableLength(3, 1, 2);
+        query.setVariableLength(mark);
+
+        List<AsgQuery> queries = Stream.ofAll(new AsgUnionSplitQueryTransformer(q -> q).transform(query)).toJavaList();
+
+        Assert.assertEquals(2, queries.size());
+        for (AsgQuery split : queries) {
+            Assert.assertSame(mark, split.getVariableLength());
+        }
     }
 }

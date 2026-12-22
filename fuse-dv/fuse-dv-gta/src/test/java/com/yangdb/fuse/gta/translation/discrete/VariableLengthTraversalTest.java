@@ -205,6 +205,21 @@ public class VariableLengthTraversalTest {
         return paths;
     }
 
+    /** the plan the planner picks when it starts at B: B first, the relationship reversed, A's filter at the end */
+    private static List<Assignment> rowsFromTheFarEnd(Rel.Direction dir, int n, int m) {
+        AsgQuery query = query(dir);
+        Rel rel = (Rel) at(query, 2).geteBase();
+        Rel reversed = new Rel(rel.geteNum(), rel.getrType(), dir == Rel.Direction.R ? Rel.Direction.L
+                : dir == Rel.Direction.L ? Rel.Direction.R : dir, rel.getWrapper(), rel.getNext(), rel.getB());
+        reversed.seteTag(rel.geteTag());
+        AsgEBase<Rel> reversedRel = AsgEBase.Builder.<Rel>get().withEBase(reversed).build();
+        PlanWithCost<Plan, PlanDetailedCost> plan = new PlanWithCost<>(new Plan(new EntityOp(at(query, 3)), new EntityFilterOp(at(query, 301)),
+                new RelationRangeOp(reversedRel, n, m), new RelationFilterOp(at(query, 201)),
+                new EntityOp(at(query, 1)), new EntityFilterOp(at(query, 101))),
+                new PlanDetailedCost(new DoubleCost(1.0), Collections.emptyList()));
+        return new PathsTraversalCursor(context(query, plan, new CreatePathsCursorRequest())).getNextResults(1000).getAssignments();
+    }
+
     // the tests
 
     @Test
@@ -320,5 +335,11 @@ public class VariableLengthTraversalTest {
         Assert.assertNotNull("the truncated flag's source", scope.getBreach());
         Assert.assertEquals(TraversalBudget.MAX_NODES, scope.getBreach().getBudget());
         Assert.assertTrue(paths.size() + " paths", paths.size() < enumerate(true, 1, 3).size());
+    }
+
+    @Test
+    public void testPlanFromTheFarEndFindsTheSamePaths() {
+        List<Assignment> rows = rowsFromTheFarEnd(Rel.Direction.R, 1, 2);
+        Assert.assertEquals(rows.toString(), enumerate(false, 1, 2).size(), rows.size());
     }
 }

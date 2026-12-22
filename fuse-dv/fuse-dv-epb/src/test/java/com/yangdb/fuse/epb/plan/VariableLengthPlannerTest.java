@@ -2,6 +2,7 @@ package com.yangdb.fuse.epb.plan;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
+import com.yangdb.fuse.dispatcher.validation.QueryValidator;
 import com.yangdb.fuse.epb.plan.estimation.CostEstimationConfig;
 import com.yangdb.fuse.epb.plan.estimation.pattern.RegexPatternCostEstimator;
 import com.yangdb.fuse.epb.plan.estimation.pattern.estimators.M1PatternCostEstimator;
@@ -34,6 +35,7 @@ import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
 import com.yangdb.fuse.model.query.properties.RelPropGroup;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
+import com.yangdb.fuse.model.validation.ValidationResult;
 import javaslang.collection.Stream;
 import org.junit.Assert;
 import org.junit.Test;
@@ -196,5 +198,23 @@ public class VariableLengthPlannerTest {
         RelationRangeOp range = rangeOf(restored);
         Assert.assertEquals(Rel.Direction.L, range.getAsgEbase().geteBase().getDir());
         Assert.assertEquals(3, range.getMaxHops());
+    }
+
+    /**
+     * The engine plans through {@link UnionPlanSearcher}, which splits the query and plans each split (KNOWN_ISSUES Q64):
+     * each split keeps the mark, so the range op is planned, not one hop
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testUnionPlanSearcherKeepsTheMarkOfEachSplit() {
+        OntologyProvider ontologyProvider = mock(OntologyProvider.class);
+        when(ontologyProvider.get(any())).thenReturn(Optional.of(ONTOLOGY));
+        QueryValidator<AsgQuery> validator = mock(QueryValidator.class);
+        when(validator.validate(any())).thenReturn(ValidationResult.OK);
+        PlanWithCost<Plan, PlanDetailedCost> plan = new UnionPlanSearcher(planner(null), validator, ontologyProvider)
+                .search(fire(true, 1, 2));
+        RelationRangeOp range = rangeOf(plan.getPlan());
+        Assert.assertEquals(1, range.getMinHops());
+        Assert.assertEquals(2, range.getMaxHops());
     }
 }

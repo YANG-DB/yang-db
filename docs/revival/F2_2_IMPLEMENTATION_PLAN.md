@@ -203,6 +203,8 @@ sizes are estimates in units (EFFICIENCY.md section 2), with new territory at ab
   - The F3 profile shows the range op as one step (the hop's label), with one search per level; a step per level
     (note section 5) is not built: the controller does not know the level.
   - The Docker e2e gets one directed case (rows counted on the stored edges); PR 6 adds the path oracle.
+  - That case found Q64: the engine plans through `UnionPlanSearcher`, whose query split dropped the mark, so the
+    range ran as one hop (8 rows for 95 paths). Each split now keeps the mark; checked on a local engine (95 rows).
 
 ### PR 5: `maxPaths` budget (only if Q4 is yes)
 
