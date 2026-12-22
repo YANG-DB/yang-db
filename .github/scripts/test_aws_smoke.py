@@ -2684,12 +2684,14 @@ class SignedCall(unittest.TestCase):
             self.assertEqual("/_cat/shards/dragon%2Cperson%2Cidx_%2A?format=json&h=index,shard", seen["path"])
             self.assertEqual(base + "/_cat/shards/a%2Cb/_x?q=1,2", sigv4_call.wire_url(base + "/_cat/shards/a,b/_x?q=1,2"))
             self.assertEqual(base + "/_cat/shards/a%2Cb", sigv4_call.wire_url(base + "/_cat/shards/a%2Cb"), "already encoded: not encoded twice")
+            self.assertEqual(base + "/a%2Fb/%25", sigv4_call.wire_url(base + "/a%2Fb/%25"), "an encoded slash or percent stays as it was")
             self.assertEqual(base + "/_cluster/health?wait_for_status=green", sigv4_call.wire_url(base + "/_cluster/health?wait_for_status=green"))
             # the signed canonical URI is the encoding of the sent path (the SigV4 rule for every service but S3)
             req = AWSRequest(method="GET", url=base + seen["path"], headers={})
             canonical = SigV4Auth(Credentials("A", "B"), "es", "us-east-2").canonical_request(req).split("\n")[1]
             self.assertEqual("/_cat/shards/dragon%252Cperson%252Cidx_%252A", canonical)
-            # and a raw comma signed the old way gives a different string, which is the mismatch
+            # what botocore signed for the old raw-comma wire path: one encoding, where the sent-path rule above gives two (whether the service
+            # wants one or two for this path is the part only a real run confirms)
             raw = AWSRequest(method="GET", url=base + "/_cat/shards/dragon,person", headers={})
             self.assertEqual("/_cat/shards/dragon%2Cperson", SigV4Auth(Credentials("A", "B"), "es", "us-east-2").canonical_request(raw).split("\n")[1])
         finally:
