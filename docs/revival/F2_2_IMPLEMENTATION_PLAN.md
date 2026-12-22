@@ -194,7 +194,7 @@ sizes are estimates in units (EFFICIENCY.md section 2), with new territory at ab
   repeat's last node (no `otherV()`); its `EntityFilterOp` checks b's type and filter. The promise translators refuse
   the op. The paths cursors (and the count, csv and graph cursors built on them) number the levels:
   `<relTag>_r<i>`, `<relTag>_n<i>`; `DistinctMatches.key` numbers a repeated label, so the order of the levels counts.
-  The count cursor counts each pattern variable once per path. The driver refuses only the projection cursor now.
+  The count cursor counts each pattern variable once per path. The cursor and query drivers refuse every cursor not built on the paths cursor (paths, forwardPaths, graph, csv and count run), also when a cursor is asked for after the query is stored.
   Found while building it:
   - **Q63:** the engine's traverser left its path out of `equals`, so TinkerPop merged two partial paths that reach
     one node at the same level, and the second's rows became copies of the first's. Fixed in `ThinPathTraverser`.

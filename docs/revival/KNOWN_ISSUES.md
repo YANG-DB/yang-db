@@ -695,8 +695,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **F2.2 (in progress, 0.19.0):** `[:T*n..m]` runs since PR 4 (one type, `m` up to `query.variableLength.maxHops`,
   default 5, and a node with a label and a filter): a bounded `repeat()` of the one hop, every relationship used once,
   one row per path. Intermediate elements show as `<relTag>_r<i>` / `<relTag>_n<i>`. Open bounds, `*0..`, untyped or
-  union types, unanchored patterns, `RETURN r`, path functions and the projection cursor are refused with their own
-  messages. The F2.1 message above is gone.
+  union types, unanchored patterns, `RETURN r`, path functions and the cursors not built on the paths cursor
+  (projection, graphHierarchy, subgraph, neighbourhood, ...) are refused with their own messages. The F2.1 message above is gone.
   Plan: [F2_2_IMPLEMENTATION_PLAN.md](F2_2_IMPLEMENTATION_PLAN.md).
 
 ### Q37 — An undirected relationship between two nodes of one type could bind both ends to the same node · **fixed** (for 0.14.0)

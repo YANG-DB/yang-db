@@ -88,7 +88,10 @@ public class RelationRangeOpTranslationStrategy extends PlanOpTranslationStrateg
     //endregion
 
     //region Predicates
-    /** {@code emit(loops >= n)}: TinkerPop 3.2.5 has no {@code loops()} step, so a predicate (named, for the plan's string) */
+    /**
+     * {@code emit(loops >= n)}. TinkerPop's {@code LoopTraversal} tests the same, but it prints {@code loops(n)} like
+     * {@code times(m)}'s until, so the plan's string couldn't tell emit from until; the predicate form is the one the spike ran.
+     */
     public static final class FromLevel implements Predicate<Traverser<?>> {
         public FromLevel(int minHops) {
             this.minHops = minHops;

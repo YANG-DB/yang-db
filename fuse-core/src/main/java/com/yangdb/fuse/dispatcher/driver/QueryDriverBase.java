@@ -494,10 +494,10 @@ public abstract class QueryDriverBase implements QueryDriver {
             QueryInfo<String> queryInfo = new QueryInfo<>(request.getQuery(), request.getName(), request.getType(), request.getOntology())
                     .parameters(request.getParameters());
             AsgQuery asgQuery = transform(queryInfo);
-            if (asgQuery.getVariableLength() != null && request.getCreateCursorRequest() instanceof ProjectionCursorRequest) {
-                // F2.2: the projection cursor stores the named elements only; a path's levels have generated tags
-                throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError.Refusal(
-                        "Unsupported Cypher pattern", PROJECTION_WITH_VARIABLE_LENGTH));
+            Optional<FuseError> variableLength = CursorDriverBase.variableLengthRefusal(asgQuery, request.getCreateCursorRequest());
+            if (variableLength.isPresent()) {
+                // F2.2: refused before anything is stored; only the paths-based cursors read a path's levels
+                throw new FuseError.FuseErrorException("Unsupported Cypher pattern", variableLength.get());
             }
             // F2.1: a shortestPath query runs as its first rung (fixed length k) that returns a row, capped at one row
             final boolean shortestPath = asgQuery.getShortestPath() != null;
@@ -552,10 +552,6 @@ public abstract class QueryDriverBase implements QueryDriver {
                     new FuseError(Query.class.getSimpleName(),err)));
         }
     }
-
-    /** F2.2: the projection cursor is refused with a variable-length relationship, as with shortestPath() */
-    public static final String PROJECTION_WITH_VARIABLE_LENGTH = "the projection cursor is not supported with "
-            + "variable-length relationships [:T*n..m]: use the paths, graph, csv or count cursor.";
 
     /** F2.1: why the count cursor is refused with shortestPath() in 0.15.0, and what to use instead */
     /** Q53: the error code of a refused traversal budget */
