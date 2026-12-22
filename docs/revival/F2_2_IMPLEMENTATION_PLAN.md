@@ -1,6 +1,6 @@
 # F2.2: variable-length paths, implementation plan
 
-Status: **plan, waiting for the owner's answers** (2026-12-22). Release **0.19.0**, first item: S4 LDBC SNB and S5
+Status: **plan; the owner accepted the recommendation on all nine questions** (2026-12-22). Release **0.19.0**, first item: S4 LDBC SNB and S5
 fraud depend on it. Planning only: no engine code changes with this note.
 
 Reads with: [F2_2_VARIABLE_PATHS.md](F2_2_VARIABLE_PATHS.md) (the design note, "the note" below),
@@ -43,9 +43,9 @@ follow from the code:
 | GTA has a `promise` strategy set beside `discrete` | fuse-dv-gta `strategy/promise/M2PlanOpTranslationStrategy` | the range op is built for `discrete` only; `promise` refuses it with a message, not a translation error |
 | The hop's label is `prevTag<dir>nextTag`, set with `.as(label)` | discrete `RelationOpTranslationStrategy` | inside a repeat, that label repeats on every level: `Path.get(label)` then returns a list. The range strategy sets a positional label per level instead (the phase 0 spike checks this works inside `repeat()`) |
 
-### Open: questions for the owner (ask, don't decide)
+### Decided: questions for the owner
 
-The note's five decisions are still pending. With what the code read added, the questions are:
+**Answered 2026-12-22: the owner accepted the recommended answer to all nine.** Summary: B with a spike and a fallback to A; Cypher semantics (all paths, relationships unique); an upper bound is required, `query.variableLength.maxHops` default 5, allowed 1..8; keep the F26 rules and add `maxPaths` (default 100,000, not measured, a starting value); a label and a filter on at least one end; positional intermediate tags accepted as a public contract; a variable step in the middle of a chain is in phase 1; Cypher only in 0.19.0 (V1 stays on its rewrite); the owner reviews the spike's findings before PR 2. The questions as asked:
 
 1. **Engine (note Decision 1):** build option B, a bounded `repeat()` plan op gated by a phase 0 spike, and fall
    back to option A (F2.1 rungs) if the spike fails? (Recommended: yes. C, a separate BFS executor, not now.)
