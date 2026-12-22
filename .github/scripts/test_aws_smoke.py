@@ -474,6 +474,17 @@ class ProductionChecks(unittest.TestCase):
         self.assertEqual("HTTP 409", sc.error_text(urllib.error.HTTPError("u", 409, "c", {}, None)))
         self.assertEqual("EngineError: cut", sc.error_text(sc.EngineError("cut")))
 
+    def test_a_422_keeps_the_budget_limit_and_hop_and_drops_every_identifier(self):
+        sc = self.sc()
+        for body in ('{"data": {"error": {"errorCode": "traversal budget", "errorDescription": "traversal budget exceeded", '
+                     '"budget": "maxNodes", "limit": 5000000, "hop": "A", "requestId": "req-123-abc", "url": "https://search-x.us-east-2.es.amazonaws.com/q"}}}',
+                     '{"error": {"message": "text", "budget": "maxNodes", "limit": 5000000, "hop": "A"}, "requestId": "req-123-abc"}'):
+            text = sc.error_text(urllib.error.HTTPError("u", 422, "Unprocessable", {}, io.BytesIO(body.encode())))
+            self.assertEqual("HTTP 422: budget=maxNodes limit=5000000 hop=A", text)
+        self.assertEqual("HTTP 422", sc.error_text(urllib.error.HTTPError("u", 422, "u", {}, io.BytesIO(b'{"requestId": "req-123-abc"}'))))
+        self.assertEqual("HTTP 422", sc.error_text(urllib.error.HTTPError("u", 422, "u", {}, io.BytesIO(b"not json req-123-abc"))))
+        self.assertEqual("HTTP 422", sc.error_text(urllib.error.HTTPError("u", 422, "u", {}, None)))
+
     def test_scale_reads_count_in_pages_never_one_page_of_every_row(self):
         # the AWS 500k run: GET /query/cypher/run with pageSize 100000 over 500,500 Horses answered HTTP 500
         sc = self.sc()
@@ -3637,3 +3648,59 @@ esac
                 sc.main(base + ["--zone-aware"])
         finally:
             sc.probe_service, sc.check_multi_node, sc.write_summary = orig
+
+
+class BulkLoadEngineBudget(unittest.TestCase):
+    """A paged scan of the bulk rows adds its nodes up per cursor, so a bulk load raises maxNodes and timeoutMs for the run
+    and results.json says so; scale off keeps the image's caps."""
+
+    def sh(self, *args, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("SMOKE_", "GITHUB_", "ENGINE_"))}
+        e.update(AWS_REGION="us-east-2", **env)
+        return subprocess.run(["bash", SMOKE_SH, *args], env=e, capture_output=True, text=True)
+
+    def extra_conf(self, command, **env):
+        """The extra engine config the command mounts into its container (a fake docker copies the mounted file)."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        creds_json = '{"AccessKeyId": "AKFAKE", "SecretAccessKey": "SKFAKE", "SessionToken": "TKFAKE", "Expiration": "2030-01-01T00:00:00Z"}'
+        for name, body in (("aws", f'case "$*" in *DomainStatus.Endpoint*) echo search-x.us-east-2.es.amazonaws.com ;; *assume-role*) echo \'{creds_json}\' ;; esac'),
+                           ("docker", f'for a in "$@"; do case "$a" in *:/tmp/smoke-extra.conf:ro) cp "${{a%%:*}}" "{tmp}/extra.conf" ;; esac; done'),
+                           ("curl", "exit 0")):
+            with open(os.path.join(tmp, name), "w") as f:
+                f.write("#!/usr/bin/env bash\n" + body + "\n")
+            os.chmod(os.path.join(tmp, name), 0o755)
+        creds = dict(PATH=tmp + os.pathsep + os.environ["PATH"], ENGINE_AWS_ACCESS_KEY_ID="AKFAKE", ENGINE_AWS_SECRET_ACCESS_KEY="SKFAKE",
+                     ENGINE_AWS_SESSION_TOKEN="TKFAKE", SMOKE_CREDS_DIR=os.path.join(tmp, "creds"))
+        r = self.sh(command, **creds, **env)
+        self.assertEqual(0, r.returncode, r.stderr)
+        return open(os.path.join(tmp, "extra.conf")).read()
+
+    def test_a_bulk_load_raises_the_caps_in_both_engine_configs(self):
+        big = dict(SMOKE_SCALE="large", SMOKE_BULK_ROWS="10000500")
+        for command in ("engine", "refresh"):
+            conf = self.extra_conf(command, **big)
+            self.assertIn("fuse.traversal.budget.maxNodes = 20001000\n", conf, command)
+            self.assertIn("fuse.traversal.budget.timeoutMs = 3400170\n", conf, command)
+
+    def test_the_caps_never_go_below_the_images_and_scale_off_sets_none(self):
+        conf = self.extra_conf("engine", SMOKE_SCALE="medium")
+        self.assertIn("fuse.traversal.budget.maxNodes = 5000000\n", conf)
+        self.assertIn("fuse.traversal.budget.timeoutMs = 600000\n", conf)
+        self.assertNotIn("fuse.traversal.budget", self.extra_conf("engine"))
+        self.assertNotIn("fuse.traversal.budget", self.extra_conf("refresh"))
+        self.assertEqual("", self.sh("image-args").stdout.strip())
+
+    def test_image_args_name_the_caps_and_results_json_records_them(self):
+        args = self.sh("image-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="10000500").stdout.strip()
+        self.assertEqual("--engine-budget maxNodes=20001000,timeoutMs=3400170", args)
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        sc.new_results("large", "m6g.large.search", 100, None, "2.19", "2026-12-18", engine_budget={"maxNodes": 20001000, "timeoutMs": 3400170})
+        path = os.path.join(tempfile.mkdtemp(), "results.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        with open(path) as f:
+            self.assertEqual({"maxNodes": 20001000, "timeoutMs": 3400170}, json.load(f)["engine_budget"])
+        sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18")
+        self.assertIsNone(sc.results["engine_budget"])

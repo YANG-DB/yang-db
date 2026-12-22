@@ -552,6 +552,11 @@ Before 0.19.0 a `maxFrontier` breach with `onBreach: fail` was not refused: the 
 missing and no `truncated` flag (Q67; by the same code path a `timeoutMs` breach at the start of a hop, not measured).
 On an older engine, treat `maxFrontier` as a silent cap, not a refusal.
 
+`maxNodes` is counted across all the pages of one cursor, not per page, so it also caps a paged read of a large type: a scan of
+more than 5,000,000 rows (the quickstart value, and the one the image ships) answers 422 at about the 5,000,001st node, however small the
+pages. Raise it for a domain that holds more rows than that and is read whole (KNOWN_ISSUES Q68 asks whether such a scan should count
+this way). The smoke test raises `maxNodes` and `timeoutMs` for a bulk load, see [the smoke README](aws/smoke/README.md).
+
 The planner also reads `maxNodes` (F2.2, 0.19.0): it caps its cost estimate of a variable-length relationship
 `[:T*n..m]` at that value. The pattern-estimator configurations use it; the shipped count-based configuration doesn't.
 
