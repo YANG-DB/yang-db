@@ -487,6 +487,13 @@ indices keep what they have until you reindex.
 | `opensearch.index.shards` | 3 | 1 | primary shards of an entity or relation index |
 | `opensearch.index.replicas` | 1 | 0 | replicas of every index created |
 
+**Do not put a composable index template over the engine's indices.** The engine creates an index bare and relies on a legacy
+`_template` it puts first for the mappings and settings (types, shards, codec, replicas). OpenSearch ignores every legacy template
+once a composable `_index_template` matches the index, silently: the index is created without them (a keyword field becomes
+`text`, shards and replicas fall back to the domain's defaults) and the engine's reads can come back empty, with no error. Keep
+any template of yours off the entity, relation and `projection*` index names, or remove it (the standing smoke domain had one
+for replicas; it is now deleted at spin-up, see the smoke README).
+
 **The codec on Amazon OpenSearch Service 2.19: checked (2026-12-10).** `zstd` and `zstd_no_dict` exist in OpenSearch since 2.9
 (upstream docs). On a real 2.19 domain the smoke test created an index with each of `zstd`, `zstd_no_dict`, `best_compression`
 and `default` (2 shards, 0 replicas), read the codec back and force-merged each: all accepted. Other versions of the service

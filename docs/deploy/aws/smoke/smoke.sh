@@ -8,7 +8,7 @@
 #   smoke.sh attach     use_existing_domain only: read the endpoint of the standing domain (name yangdb-smoke-<SMOKE_EXISTING_DOMAIN>), require it to be
 #                       Active and not Processing; creates nothing and never deletes (README.md, "Run against a standing domain")
 #   smoke.sh domain-up   the standing domain (name yangdb-smoke-<SMOKE_EXISTING_DOMAIN>): refuse if it exists, create it, wait until Active (workflow aws-domain-up.yml)
-#   smoke.sh domain-template  as the master user, put the index template yangdb-standing-no-replicas (replicas 0) on the standing domain
+#   smoke.sh domain-template  as the master user, delete the stale index template yangdb-standing-no-replicas from the standing domain (it hid the engine's mappings)
 #   smoke.sh domain-down  delete ONLY the standing domain, only with DOMAIN_DOWN_CONFIRM=delete, wait until it is gone (aws-domain-down.yml)
 #   smoke.sh image-args print --engine-image <tag> when SMOKE_ENGINE_IMAGE is set, --engine-heap <size> when SMOKE_ENGINE_HEAP is set (nothing otherwise)
 #   smoke.sh standing-args print --standing-domain for use_existing_domain (nothing otherwise)
@@ -463,34 +463,33 @@ cmd_domain_up() {
     summary_line "Active after ${took} seconds. OpenSearch ${VERSION}, ${DATA_NODES} x ${INSTANCE_TYPE}, ${VOLUME_GB} GiB gp3 per node, dedicated masters ${DEDICATED_MASTERS}, zone aware ${ZONE_AWARE}, public access, HTTPS (TLS 1.2+), node-to-node and at-rest encryption, fine-grained access control (IAM master user)."
 }
 
-# The engine's indices and the smoke's own get no replica copies: the domain has no node to hold them off the primary's node when it is
-# small, and the benchmark numbers should not depend on it. Explicit index settings of a request still win over a template.
+# No index template on the standing domain. The engine creates its indices bare and relies on the legacy _template API for their mappings and
+# settings; OpenSearch ignores every legacy template once a composable (_index_template) one matches the index. An earlier version of this
+# step put a composable template over the engine's indices: the mappings were lost (a type became text, horse got 5 shards instead of 1) and
+# the engine's reads came back empty. Replicas 0 come from the image's opensearch.index.replicas=0, and the smoke's own indices set theirs.
+# So the step only deletes that stale template, which repairs a domain that already has it.
 STANDING_TEMPLATE=yangdb-standing-no-replicas
-STANDING_ENGINE_PATTERNS='[".yangdb_load_profile",".idgenerator","fuse_node_info","fuse_system","projection","projection_*","smoke_probe_*"]'
 
 cmd_domain_template() {
-    local endpoint body i
+    local endpoint i err rc
     redact "$DOMAIN" "$STANDING_SUFFIX"
     preflight || exit 2
     endpoint="$(endpoint_of)"
     [ -n "$endpoint" ] && [ "$endpoint" != "None" ] || { echo "the standing domain has no endpoint" >&2; exit 1; }
     redact "$endpoint"
-    body="$(mktemp)"
-    jq -n --argjson engine "$STANDING_ENGINE_PATTERNS" --argjson tutorial "$DRAGONS_PATTERNS" \
-        '{index_patterns: ($engine + $tutorial | unique), priority: 1, template: {settings: {index: {number_of_replicas: 0}}}}' > "$body"
-    # a domain that has just turned Active can still refuse the master user's first calls for a moment
+    # a domain that has just turned Active can still refuse the master user's first calls for a moment; a 404 is the wanted state
     for i in 1 2 3 4 5; do
-        if python3 "$HERE/sigv4_call.py" PUT "https://${endpoint}/_index_template/${STANDING_TEMPLATE}" --data "$body" > /dev/null; then
-            rm -f "$body"
-            log "Index template ${STANDING_TEMPLATE} applied (number_of_replicas 0)"
-            summary_line "Index template \`${STANDING_TEMPLATE}\` applied: number_of_replicas 0 for the engine's and the smoke's indices."
+        rc=0
+        err="$(python3 "$HERE/sigv4_call.py" DELETE "https://${endpoint}/_index_template/${STANDING_TEMPLATE}" 2>&1 > /dev/null)" || rc=$?
+        if [ "$rc" = 0 ] || [ "$err" = "HTTP 404" ]; then
+            log "Index template ${STANDING_TEMPLATE} is absent (a composable template hides the engine's mappings)"
+            summary_line "Index template \`${STANDING_TEMPLATE}\` is absent: a composable template over the engine's indices would hide their legacy-template mappings."
             return 0
         fi
-        echo "template call refused (attempt $i of 5); waiting 20 seconds" >&2
+        echo "template call refused (attempt $i of 5): $err; waiting 20 seconds" >&2
         sleep 20
     done
-    rm -f "$body"
-    echo "the index template could not be applied" >&2
+    echo "the stale index template could not be removed" >&2
     exit 1
 }
 
