@@ -36,6 +36,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.entity.GoToEntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 
 import java.lang.reflect.Method;
 import java.util.*;
@@ -82,21 +83,22 @@ public class RegexPatternCostEstimator implements CostEstimator<Plan, PlanDetail
     }
     //endregion
 
+    /** a relationship step is a one-hop RelationOp or an F2.2 RelationRangeOp (the light descriptor names the op class) */
     public enum Pattern {
         //option2
         ENTITY_RELATION_ENTITY("^(?<" + ENTITY_ONE.value + ">" + EntityOp.class.getSimpleName() + ")" + ":" + "(?<" + OPTIONAL_ENTITY_ONE_FILTER.value + ">" + EntityFilterOp.class.getSimpleName() + ":)?" +
-                "(?<" + RELATION.value + ">" + RelationOp.class.getSimpleName() + ")" + ":" + "(?<" + OPTIONAL_REL_FILTER.value + ">" + RelationFilterOp.class.getSimpleName() + ":)?" +
+                "(?<" + RELATION.value + ">" + RelationOp.class.getSimpleName() + "|" + RelationRangeOp.class.getSimpleName() + ")" + ":" + "(?<" + OPTIONAL_REL_FILTER.value + ">" + RelationFilterOp.class.getSimpleName() + ":)?" +
                 "(?<" + ENTITY_TWO.value + ">" + EntityOp.class.getSimpleName() + ")" + "(:" + "(?<" + OPTIONAL_ENTITY_TWO_FILTER.value + ">" + EntityFilterOp.class.getSimpleName() + "))?$"),
         //option 1
         ENTITY("^(?<" + ENTITY_ONLY.value + ">" + EntityOp.class.getSimpleName() + ")" + "(:" + "(?<" + OPTIONAL_ENTITY_ONLY_FILTER.value + ">" + EntityFilterOp.class.getSimpleName() + "))?$"),
         //option 3 And node
         GOTO_ENTITY_RELATION_ENTITY("^(?<" + GOTO_ENTITY.value+">" + GoToEntityOp.class.getSimpleName() + ")" + ":" +
-                "(?<" + RELATION.value + ">" + RelationOp.class.getSimpleName() + ")" + ":" + "(?<" + OPTIONAL_REL_FILTER.value + ">" + RelationFilterOp.class.getSimpleName() + ":)?" +
+                "(?<" + RELATION.value + ">" + RelationOp.class.getSimpleName() + "|" + RelationRangeOp.class.getSimpleName() + ")" + ":" + "(?<" + OPTIONAL_REL_FILTER.value + ">" + RelationFilterOp.class.getSimpleName() + ":)?" +
                 "(?<" + ENTITY_TWO.value + ">" + EntityOp.class.getSimpleName() + ")" + "(:" + "(?<" + OPTIONAL_ENTITY_TWO_FILTER.value + ">" + EntityFilterOp.class.getSimpleName() + "))?$"),
 
         ENTITY_JOIN("^(?<" + JOIN.value + ">" + EntityJoinOp.class.getSimpleName() + ")$" ),
         ENTITY_JOIN_RELATION_ENTITY("^(?<" + JOIN.value+">" + EntityJoinOp.class.getSimpleName() + ")" + ":" +
-                "(?<" + RELATION.value + ">" + RelationOp.class.getSimpleName() + ")" + ":" + "(?<" + OPTIONAL_REL_FILTER.value + ">" + RelationFilterOp.class.getSimpleName() + ":)?" +
+                "(?<" + RELATION.value + ">" + RelationOp.class.getSimpleName() + "|" + RelationRangeOp.class.getSimpleName() + ")" + ":" + "(?<" + OPTIONAL_REL_FILTER.value + ">" + RelationFilterOp.class.getSimpleName() + ":)?" +
                 "(?<" + ENTITY_TWO.value + ">" + EntityOp.class.getSimpleName() + ")" + "(:" + "(?<" + OPTIONAL_ENTITY_TWO_FILTER.value + ">" + EntityFilterOp.class.getSimpleName() + "))?$"),
         GOTO("^(((?<" + ENTITY_ONE.value + ">" +EntityOp.class.getSimpleName() + ")" + "(:" + "(?<"+ OPTIONAL_ENTITY_ONE_FILTER.value + ">" + EntityFilterOp.class.getSimpleName() + "))?)|(?<" + JOIN.value + ">"+ EntityJoinOp.class.getSimpleName()+"))"+":(?<" + GOTO_ENTITY.value+">" + GoToEntityOp.class.getSimpleName() + ")$" );
 

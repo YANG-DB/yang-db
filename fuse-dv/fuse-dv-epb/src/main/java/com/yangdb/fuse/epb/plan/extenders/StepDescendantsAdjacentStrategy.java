@@ -28,7 +28,7 @@ import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.entity.EntityFilterOp;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
-import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
@@ -63,7 +63,7 @@ public class StepDescendantsAdjacentStrategy implements PlanExtensionStrategy<Pl
 
         Plan newPlan = plan.get();
         for (AsgEBase<Rel> nextRelation : nextRelations) {
-            Optional<Plan> computedPlan = compute(nextRelation, newPlan);
+            Optional<Plan> computedPlan = compute(query, nextRelation, newPlan);
             if (computedPlan.isPresent()) {
                 plans.add(computedPlan.get());
             }
@@ -72,7 +72,7 @@ public class StepDescendantsAdjacentStrategy implements PlanExtensionStrategy<Pl
         return plans;
     }
 
-    private Optional<Plan> compute(AsgEBase<Rel> nextRelation, Plan newPlan) {
+    private Optional<Plan> compute(AsgQuery query, AsgEBase<Rel> nextRelation, Plan newPlan) {
 
         Optional<AsgEBase<RelPropGroup>> nextRelationPropGroup = AsgQueryUtil.bDescendant(nextRelation, RelPropGroup.class);
 
@@ -86,7 +86,7 @@ public class StepDescendantsAdjacentStrategy implements PlanExtensionStrategy<Pl
                 AsgQueryUtil.nextAdjacentDescendant(toEntityQuant.get(), EPropGroup.class) :
                 AsgQueryUtil.nextAdjacentDescendant(toEntity.get(), EPropGroup.class);
 
-        newPlan = newPlan.withOp(new RelationOp(nextRelation));
+        newPlan = newPlan.withOp(RelationRangeOp.of(query, nextRelation));
         if (nextRelationPropGroup.isPresent()) {
             newPlan = newPlan.withOp(new RelationFilterOp(nextRelationPropGroup.get()));
         }

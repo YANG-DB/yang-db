@@ -34,6 +34,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityFilterOp;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.OntologyFinalizer;
 import com.yangdb.fuse.model.query.Rel;
@@ -84,7 +85,8 @@ public class RedundantFilterPlanExtensionStrategy implements PlanExtensionStrate
         }
 
         Optional<RelationOp> lastRelationOp = PlanUtil.prev(flatPlan, lastEntityOp.get(), RelationOp.class);
-        if (!lastRelationOp.isPresent()) {
+        // F2.2: a range op's relationship filter holds on every hop; the far end's properties hold at the last node only
+        if (!lastRelationOp.isPresent() || lastRelationOp.get() instanceof RelationRangeOp) {
             return Collections.singleton(plan.get());
         }
 

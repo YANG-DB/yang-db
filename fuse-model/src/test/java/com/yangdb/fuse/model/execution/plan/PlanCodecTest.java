@@ -22,6 +22,7 @@ import com.yangdb.fuse.model.execution.plan.entity.GoToEntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationGroupingOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.properties.EProp;
@@ -246,6 +247,24 @@ public class PlanCodecTest {
         assertEquals(redundant, ((EntityFilterOp) restored.op(3)).getAsgEbase().geteBase());
         assertNotSame(restored.node(101), ((EntityFilterOp) restored.op(3)).getAsgEbase());
         assertEquals(Rel.Direction.L, ((RelationOp) restored.op(4)).getAsgEbase().geteBase().getDir());
+    }
+
+    @Test
+    public void testRelationRangeOpReadsBackAsARangeWithItsHopsOnTheAsgOrReversed() throws Exception {
+        //F2.2: a stored plan keeps the variable-length op, never a one-hop RelationOp in its place
+        Restored restored = roundTrip(withCost(new EntityOp(node(1)), new RelationRangeOp(node(2), 1, 3), new EntityOp(node(3)),
+                new RelationRangeOp(node(5), Rel.Direction.L, 2, 5), new EntityOp(node(6))));
+        RelationRangeOp onAsg = (RelationRangeOp) restored.op(1);
+        assertEquals(RelationRangeOp.class, onAsg.getClass());
+        assertSame(restored.node(2), onAsg.getAsgEbase());
+        assertEquals(1, onAsg.getMinHops());
+        assertEquals(3, onAsg.getMaxHops());
+        RelationRangeOp reversed = (RelationRangeOp) restored.op(3);
+        assertNotSame(restored.node(5), reversed.getAsgEbase());
+        assertEquals(Rel.Direction.L, reversed.getAsgEbase().geteBase().getDir());
+        assertEquals(2, reversed.getMinHops());
+        assertEquals(5, reversed.getMaxHops());
+        assertTrue(codec.encodeOrThrow(withCost(new RelationRangeOp(node(2), 1, 3)), asg).contains("\"op\":\"RelationRangeOp\""));
     }
 
     @Test

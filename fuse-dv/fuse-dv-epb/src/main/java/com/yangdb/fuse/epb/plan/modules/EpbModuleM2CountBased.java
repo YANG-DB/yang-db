@@ -70,7 +70,7 @@ public class EpbModuleM2CountBased extends BaseEpbModule {
                 this.bind(StatisticsProviderFactory.class).to(ElasticCountStatisticsProviderFactory.class).asEagerSingleton();
 
                 this.bind(CostEstimationConfig.class)
-                        .toInstance(new CostEstimationConfig(conf.getDouble("epb.cost.alpha"), conf.getDouble("epb.cost.delta")));
+                        .toInstance(CostEstimationConfig.fromConfig(conf));
                 this.bind(new TypeLiteral<PatternCostEstimator<Plan, CountEstimatesCost, IncrementalEstimationContext<Plan, PlanDetailedCost, AsgQuery>>>() {
                 }).to(M2PatternCostEstimator.class).asEagerSingleton();
 
