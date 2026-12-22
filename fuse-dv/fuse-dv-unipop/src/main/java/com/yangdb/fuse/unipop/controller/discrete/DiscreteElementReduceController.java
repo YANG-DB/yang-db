@@ -103,7 +103,9 @@ public class DiscreteElementReduceController implements ReduceQuery.SearchContro
             buildVertexQuery(reduceQuery, searchBuilder);
         }
 
-        SearchRequestBuilder searchRequest = searchBuilder.build(client, GlobalConstants.INCLUDE_AGGREGATION);
+        // the count is the hit total: without track_total_hits OpenSearch stops counting at 10,000
+        SearchRequestBuilder searchRequest = searchBuilder.build(client, GlobalConstants.INCLUDE_AGGREGATION)
+                .setTrackTotalHits(true);
         SearchResponse response = searchRequest.execute().actionGet();
         long totalHits = response.getHits().getTotalHits().value();
         //report count
