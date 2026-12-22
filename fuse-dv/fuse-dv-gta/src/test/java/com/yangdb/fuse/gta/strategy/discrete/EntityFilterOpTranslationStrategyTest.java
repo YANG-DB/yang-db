@@ -285,6 +285,44 @@ public class EntityFilterOpTranslationStrategyTest {
         Assert.assertEquals(expectedTraversal, actualTraversal);
     }
 
+    /**
+     * ROADMAP F51.1 (R3): a hop into a Filter entity (BlackDragon) is checked at the far end under the Filter entity's
+     * own label; the unipop far-end check reads the base's documents and ANDs the Filter query.
+     */
+    @Test
+    public void testHopIntoFilterEntityIsCheckedAtTheFarEndByItsLabel() {
+        AsgQuery query = AsgQuery.Builder.start("name", "ontName")
+                .next(typed(1, "1", "A"))
+                .next(rel(2, "1", R))
+                .next(typed(3, "3", "B"))
+                .next(ePropGroup(9))
+                .build();
+        Plan plan = new Plan(
+                new EntityOp(AsgQueryUtil.<EEntityBase>element(query, 1).get()),
+                new RelationOp(AsgQueryUtil.<Rel>element(query, 2).get()),
+                new EntityOp(AsgQueryUtil.<EEntityBase>element(query, 3).get()),
+                new EntityFilterOp(AsgQueryUtil.<EPropGroup>element(query, 9).get())
+        );
+
+        Ontology ontology = Mockito.mock(Ontology.class);
+        when(ontology.getEntityTypes()).thenAnswer(invocationOnMock -> Arrays.asList(
+                EntityType.Builder.get().withEType("2").withName("Dragon").build(),
+                EntityType.Builder.get().withEType("3").withName("BlackDragon").build()));
+        when(ontology.getProperties()).then(invocationOnMock -> new HashSet<>());
+
+        TranslationContext context = Mockito.mock(TranslationContext.class);
+        when(context.getOnt()).thenAnswer(invocationOnMock -> new Ontology.Accessor(ontology));
+
+        EntityFilterOpTranslationStrategy strategy = new EntityFilterOpTranslationStrategy(EntityTranslationOptions.none);
+        GraphTraversal actualTraversal = strategy.translate(__.start(), new PlanWithCost<>(plan, null), plan.getOps().get(3), context);
+        GraphTraversal expectedTraversal = __.start()
+                .outE(GlobalConstants.Labels.PROMISE_FILTER)
+                .has(GlobalConstants.HasKeys.CONSTRAINT, Constraint.by(__.start().has(T.label, P.eq("BlackDragon"))))
+                .otherV().as("B");
+
+        Assert.assertEquals(expectedTraversal, actualTraversal);
+    }
+
     @Test
     public void test_entity1_rel2_entity3_concrete_filter9() {
         AsgQuery query = simpleQuery3("name", "ontName");

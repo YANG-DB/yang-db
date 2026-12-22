@@ -21,7 +21,7 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
-import com.yangdb.fuse.services.BuildVersion;
+import com.yangdb.fuse.model.BuildVersion;
 import org.jooby.Jooby;
 
 public class HealthAppRegistrar implements AppRegistrar {

@@ -1,4 +1,4 @@
-package com.yangdb.fuse.services;
+package com.yangdb.fuse.model;
 
 /*-
  * #%L
@@ -27,10 +27,11 @@ import java.util.Properties;
 /**
  * The project version this engine was built from, read from {@code yangdb-version.properties} (Maven filters
  * {@code ${project.version}} into it). {@code "unknown"} when the file is missing or not filtered (an IDE build).
+ * The file is the engine's (fuse-service); this class sits in fuse-model so the index-provider rules can read it.
  */
 public final class BuildVersion {
     private static final String RESOURCE = "/yangdb-version.properties";
-    static final String UNKNOWN = "unknown";
+    public static final String UNKNOWN = "unknown";
 
     private BuildVersion() {
     }

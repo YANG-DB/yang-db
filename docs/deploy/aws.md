@@ -223,6 +223,12 @@ e2e suite checks that it returns the same rows as the reshaped copy (ROADMAP F21
 
 The fields that link documents should be `keyword` fields.
 
+**Named subsets (0.19, ROADMAP F51.1).** A `Filter` entity, such as `CancelledFlight` of `Flight`, reads its base's
+indices with a query ANDed in, so it needs no index and no permission beyond the base's. Two operational rules:
+upgrade every engine task to 0.19.0 or later before registering a provider with one (the provider carries
+`minEngineVersion`, and older engines refuse it), and register it on every task, as any provider. See
+[IndexProvider.md](../info/components/IndexProvider.md#filter-entities-since-0190).
+
 **Or let the engine suggest the pair (0.12, ROADMAP F32).** `POST /fuse/mapping/suggest {"indices": ["your-index-pattern-*"]}`
 reads your indices' mappings and runs aggregations on them. It answers with an ontology and an index provider to
 review, with the reason for each element, and changes nothing. `POST /fuse/mapping/validate` checks a pair against your data the same way, and advises on index templates (keyword ids, `doc_values`), patterns for rolling indices and where queries should start.

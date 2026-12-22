@@ -35,6 +35,7 @@ import org.unipop.process.Profiler;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Created by roman.margolis on 12/09/2017.
@@ -44,6 +45,7 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
     public DiscreteVertexConverter(ElementControllerContext context,Profiler profiler) {
         this.context = context;
         this.labels = new VertexSchemaLabels(context.getSchemaProvider());
+        this.searchedLabels = VertexSchemaLabels.searchedLabels(context);
 
         this.profiler = profiler;
         context.getStepDescriptor().getDescription()
@@ -63,7 +65,7 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
             source.put("score", searchHit.getScore());
         }
 
-        GraphVertexSchema schema = this.labels.schemaOf(source.get("type"), searchHit.getIndex()).orElseThrow(() ->
+        GraphVertexSchema schema = this.labels.schemaOf(source.get("type"), searchHit.getIndex(), this.searchedLabels).orElseThrow(() ->
                 new IllegalStateException("No vertex schema for document " + searchHit.getId() + " in index "
                         + searchHit.getIndex() + ": it has no known type field and its index maps to more than one type"));
         String label = schema.getLabel();
@@ -93,5 +95,6 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
     private Profiler profiler = Profiler.Noop.instance ;
     private ElementControllerContext context;
     private VertexSchemaLabels labels;
+    private Set<String> searchedLabels;
     //endregion
 }

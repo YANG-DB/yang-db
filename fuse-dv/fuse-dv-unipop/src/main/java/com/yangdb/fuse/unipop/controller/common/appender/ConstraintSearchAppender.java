@@ -153,23 +153,41 @@ public class ConstraintSearchAppender implements SearchAppender<CompositeControl
 
     private Set<String> getContextRelevantLabels(CompositeControllerContext context) {
         if (context.getVertexControllerContext().isPresent()) {
-            return getVertexContextRelevantLabels(context);
+            Set<String> bulk = getVertexContextRelevantLabels(context);
+            // the far-end check of a bulk (DiscreteVertexFilterController) for a Filter entity of the bulk's type
+            // (F51.1): the labels checked for, whose constraints AND each Filter entity's query (also when other
+            // labels are checked with it, as in (n:BlackDragon|Horse)); otherwise the bulk's type
+            if (context.getElementType().equals(ElementType.vertex)) {
+                Set<String> filtered = getConstraintLabels(context);
+                boolean filterOfBulk = Stream.ofAll(filtered).exists(label ->
+                        Stream.ofAll(context.getSchemaProvider().getVertexSchemas(label))
+                                .exists(schema -> schema.getFilterOf().isPresent() && bulk.contains(schema.getFilterOf().get())));
+                if (filterOfBulk) {
+                    return filtered;
+                }
+            }
+            return bulk;
         }
 
         return getElementContextRelevantLabels(context);
     }
 
-    private Set<String> getElementContextRelevantLabels(ElementControllerContext context) {
-        Set<String> labels = Collections.emptySet();
-        if (context.getConstraint().isPresent()) {
-            TraversalValuesByKeyProvider traversalValuesByKeyProvider = new TraversalValuesByKeyProvider();
-            labels = traversalValuesByKeyProvider.getValueByKey(context.getConstraint().get().getTraversal(), T.label.getAccessor());
-        }
+    private Set<String> getConstraintLabels(ElementControllerContext context) {
+        return context.getConstraint().isPresent() ?
+                new TraversalValuesByKeyProvider().getValueByKey(context.getConstraint().get().getTraversal(), T.label.getAccessor()) :
+                Collections.emptySet();
+    }
 
+    private Set<String> getElementContextRelevantLabels(ElementControllerContext context) {
+        Set<String> labels = getConstraintLabels(context);
         if (labels.isEmpty()) {
-            labels = Stream.ofAll(context.getElementType().equals(ElementType.vertex) ?
-                    context.getSchemaProvider().getVertexLabels() :
-                    context.getSchemaProvider().getEdgeLabels()).toJavaSet();
+            // every type: a Filter entity's documents are its base's, already in the search (F51.1)
+            labels = context.getElementType().equals(ElementType.vertex) ?
+                    Stream.ofAll(context.getSchemaProvider().getVertexLabels())
+                            .filter(label -> Stream.ofAll(context.getSchemaProvider().getVertexSchemas(label))
+                                    .forAll(schema -> !schema.getFilterOf().isPresent()))
+                            .toJavaSet() :
+                    Stream.ofAll(context.getSchemaProvider().getEdgeLabels()).toJavaSet();
         }
 
         return labels;

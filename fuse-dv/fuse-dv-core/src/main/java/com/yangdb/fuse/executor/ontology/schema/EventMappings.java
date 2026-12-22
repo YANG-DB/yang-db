@@ -39,6 +39,9 @@ import java.util.Map;
  *       relationship's {@code entityB} redundant fields.</li>
  *   <li>{@code "Field"} (relation): stored in the document of its source entity (the ontology pair's {@code eTypeA}),
  *       once; the target id is in {@code targetIdField}. Usable from both ends.</li>
+ *   <li>{@code "Filter"} (entity, ROADMAP F51.1): the documents of another entity ({@code "of"}) that match an
+ *       OpenSearch query ({@code "query"}), with the base's indices, id field and fields. See
+ *       {@link com.yangdb.fuse.model.schema.IndexProviderRules} for its rules.</li>
  * </ul>
  * None of them creates templates or indices: the index is the user's.
  */
@@ -61,13 +64,26 @@ public final class EventMappings {
         return DERIVED.equalsIgnoreCase(entity.getMapping());
     }
 
+    /**
+     * F51.1: a loader writes a Filter entity's documents as its base's: the base's index, type and stored end types.
+     * Loading under the Filter entity's type is refused.
+     */
+    public static Entity loadable(Entity entity) {
+        if (com.yangdb.fuse.model.schema.IndexProviderRules.isFilter(entity)) {
+            throw new FuseError.FuseErrorException(new FuseError.Refusal("Load error", "entity " + entity.getType()
+                    + " is a Filter entity of " + com.yangdb.fuse.model.schema.IndexProviderRules.of(entity)
+                    + ": load its documents as " + com.yangdb.fuse.model.schema.IndexProviderRules.of(entity)));
+        }
+        return entity;
+    }
+
     public static boolean isField(Relation relation) {
         return FIELD.equalsIgnoreCase(relation.getMapping());
     }
 
     /** mapped onto an index that already exists: no template, no index creation */
     public static boolean isExisting(Entity entity) {
-        return isEvent(entity) || isDerived(entity);
+        return isEvent(entity) || isDerived(entity) || com.yangdb.fuse.model.schema.IndexProviderRules.isFilter(entity);
     }
 
     public static boolean isExisting(Relation relation) {

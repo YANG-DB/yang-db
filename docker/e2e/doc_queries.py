@@ -1346,6 +1346,167 @@ def flights_compare_check(fuse):
     return failed
 
 
+def _ids_of(r, etype):
+    """the ids of the entities of one type in a query's answer"""
+    ids = set()
+    def walk(o):
+        if isinstance(o, dict):
+            if o.get("eType") == etype: ids.add(o.get("id") or o.get("eID"))
+            [walk(v) for v in o.values()]
+        elif isinstance(o, list):
+            [walk(v) for v in o]
+    walk(r.get("raw"))
+    return ids
+
+
+def _with_filter(ontology, provider, name, base, query, pairs):
+    """copies of an ontology and its index provider with a Filter entity (F51.1): the base's properties, the base's
+    pairs with the base replaced"""
+    ontology, provider = json.loads(json.dumps(ontology)), json.loads(json.dumps(provider))
+    base_type = next(e for e in ontology["entityTypes"] if e["eType"] == base)
+    ontology["entityTypes"].append({"eType": name, "name": name, "metadata": ["id", "type"],
+                                    "properties": list(base_type.get("properties", []))})
+    for r in ontology["relationshipTypes"]:
+        r["ePairs"] += [{"eTypeA": name if p["eTypeA"] == base else p["eTypeA"],
+                         "eTypeB": name if p["eTypeB"] == base else p["eTypeB"]}
+                        for p in r["ePairs"] if (r["rType"], p["eTypeA"], p["eTypeB"]) in pairs]
+    provider["entities"].append({"type": name, "mapping": "Filter", "of": base, "query": query})
+    return ontology, provider
+
+
+def _register(fuse, ontology, provider):
+    http("POST", f"{fuse}/catalog/indexProvider", provider)
+    http("POST", f"{fuse}/catalog/ontology", ontology)
+
+
+def filter_entity_check(fuse, os_url):
+    """ROADMAP F51.1: Filter entities, a named subset of an entity's documents ({"mapping": "Filter", "of": base,
+    "query": ...}). Each one is compared with its property-filter twin and with the expected rows from the stored data:
+    CancelledFlight on the event index (FlightEvents) and in the loader layout (Flights), BlackDragon on Dragons.
+    Adding a Filter entity leaves the base's answers alone, and a bad Filter entity is refused (HTTP 400).
+    Returns the number of failed checks."""
+    print("\nFilter entities: CancelledFlight and BlackDragon against their twins (F51.1)")
+    failed = 0
+
+    def check(title, ok, detail=""):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}" + (f"\n        {detail}" if detail else ""))
+
+    docs = [json.loads(line) for line in open(FLIGHTS_FIXTURE) if line.strip()]
+    cancelled = {d["FlightNum"] for d in docs if d["Cancelled"]}
+    hub = Counter(d["OriginAirportID"] for d in docs if d["Cancelled"]).most_common(1)[0][0]
+    from_hub = {d["FlightNum"] for d in docs if d["Cancelled"] and d["OriginAirportID"] == hub}
+    flight_pairs = {("DepartsFrom", "Flight", "Airport"), ("ArrivesAt", "Flight", "Airport"), ("OperatedBy", "Flight", "Carrier")}
+
+    # the event index: FlightEvents with CancelledFlight
+    ontology = json.load(open(os.path.join(EVENT_DIR, "FlightEvents.json")))
+    provider = json.load(open(os.path.join(EVENT_DIR, "FlightEvents-indexProvider.json")))
+    before = run(fuse, "Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", ontology="FlightEvents")
+    try:
+        _register(fuse, *_with_filter(ontology, provider, "CancelledFlight", "Flight", {"term": {"Cancelled": True}}, flight_pairs))
+        check("register FlightEvents with CancelledFlight", True)
+    except Exception as e:  # noqa: BLE001
+        check("register FlightEvents with CancelledFlight", False, f"{type(e).__name__}: {str(e)[:300]}")
+        return failed
+    for layout, ont in [("event index", "FlightEvents")]:
+        r = run(fuse, "Match (f:CancelledFlight) return *", ontology=ont)
+        twin = run(fuse, "Match (f:Flight {cancelled: 'true'}) return *", ontology=ont)
+        got, want = _ids_of(r, "CancelledFlight"), _ids_of(twin, "Flight")
+        check(f"{layout}: Match (f:CancelledFlight) return *", not r.get("error") and got == want == cancelled,
+              f"got {r.get('error') or len(got)}, twin {twin.get('error') or len(want)}, expected {len(cancelled)}")
+        r = run(fuse, "Match (f:CancelledFlight)-[o:OperatedBy]->(c:Carrier) return *", ontology=ont)
+        twin = run(fuse, "Match (f:Flight {cancelled: 'true'})-[o:OperatedBy]->(c:Carrier) return *", ontology=ont)
+        check(f"{layout}: (f:CancelledFlight)-[:OperatedBy]->(c:Carrier) is its twin",
+              not r.get("error") and r["rels"] == twin["rels"] == len(cancelled) and _ids_of(r, "CancelledFlight") == cancelled,
+              f"got {r.get('error') or r['rels']}, twin {twin.get('error') or twin['rels']}, expected {len(cancelled)}")
+        q = f"Match (a:Airport {{id: '{hub}'}})<-[d:DepartsFrom]-(f:CancelledFlight) return *"
+        r = run(fuse, q, ontology=ont)
+        check(f"{layout}: {q}", not r.get("error") and _ids_of(r, "CancelledFlight") == from_hub,
+              f"got {r.get('error') or sorted(_ids_of(r, 'CancelledFlight'))}, expected {sorted(from_hub)}")
+    after = run(fuse, "Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", ontology="FlightEvents")
+    check("the base Flight answers as before", not after.get("error") and after["rels"] == before["rels"] == len(docs),
+          f"before {before.get('error') or before['rels']}, after {after.get('error') or after['rels']}")
+    _register(fuse, ontology, provider)
+
+    # the loader layout: Flights (registered by flights_check with a generated provider) with CancelledFlight
+    flights = http("GET", f"{fuse}/catalog/ontology/Flights")["data"]
+    generated = {"ontology": "Flights",
+                 "entities": [{"type": e["name"], "partition": "STATIC", "mapping": "INDEX", "props": {"values": [e["name"].lower()]}}
+                              for e in flights["entityTypes"]],
+                 "relations": [{"type": r["name"], "partition": "STATIC", "mapping": "INDEX", "symmetric": False,
+                                "props": {"values": [r["name"].lower()]}} for r in flights["relationshipTypes"]]}
+    try:
+        _register(fuse, *_with_filter(flights, generated, "CancelledFlight", "Flight", {"term": {"cancelled": "true"}}, flight_pairs))
+        r = run(fuse, "Match (f:CancelledFlight)-[o:OperatedBy]->(c:Carrier) return *", ontology="Flights")
+        twin = run(fuse, "Match (f:Flight {cancelled: 'true'})-[o:OperatedBy]->(c:Carrier) return *", ontology="Flights")
+        check("loader layout: (f:CancelledFlight)-[:OperatedBy]->(c:Carrier) is its twin",
+              not r.get("error") and r["rels"] == twin["rels"] == len(cancelled) and _ids_of(r, "CancelledFlight") == _ids_of(twin, "Flight"),
+              f"got {r.get('error') or r['rels']}, twin {twin.get('error') or twin['rels']}, expected {len(cancelled)}")
+        q = f"Match (a:Airport {{id: '{hub}'}})<-[d:DepartsFrom]-(f:CancelledFlight) return *"
+        r = run(fuse, q, ontology="Flights")
+        twin = run(fuse, q.replace("(f:CancelledFlight)", "(f:Flight {cancelled: 'true'})"), ontology="Flights")
+        check(f"loader layout: {q}", not r.get("error") and len(_ids_of(r, "CancelledFlight")) == len(_ids_of(twin, "Flight")) == len(from_hub),
+              f"got {r.get('error') or len(_ids_of(r, 'CancelledFlight'))}, twin {twin.get('error') or len(_ids_of(twin, 'Flight'))}, expected {len(from_hub)}")
+    except Exception as e:  # noqa: BLE001
+        check("loader layout: CancelledFlight on Flights", False, f"{type(e).__name__}: {str(e)[:300]}")
+    finally:
+        _register(fuse, flights, generated)
+
+    # Dragons: BlackDragon of Dragon in the loader layout, both directions of Own
+    dragons = scan(os_url, "dragon")
+    color = "BLACK" if any(d.get("color") == "BLACK" for d in dragons) else Counter(d.get("color") for d in dragons).most_common(1)[0][0]
+    black = {d["id"] for d in dragons if d.get("color") == color}
+    ontology = http("GET", f"{fuse}/catalog/ontology/Dragons")["data"]
+    provider = http("GET", f"{fuse}/catalog/indexProvider/Dragons")["data"]
+    count_q = "Match (d:Dragon) return *"
+    before = run(fuse, count_q)
+    try:
+        _register(fuse, *_with_filter(ontology, provider, "BlackDragon", "Dragon", {"term": {"color": color}},
+                                      {("Own", "Person", "Dragon")}))
+        r = run(fuse, "Match (d:BlackDragon) return *")
+        check(f"Match (d:BlackDragon) return *  (color {color})", not r.get("error") and _ids_of(r, "BlackDragon") == black,
+              f"got {r.get('error') or len(_ids_of(r, 'BlackDragon'))}, expected {len(black)}")
+        for q, twin_q in [
+            ("Match (p:Person)-[o:Own]->(d:BlackDragon) return *", f"Match (p:Person)-[o:Own]->(d:Dragon {{color: '{color}'}}) return *"),
+            ("Match (d:BlackDragon)<-[o:Own]-(p:Person) return *", f"Match (d:Dragon {{color: '{color}'}})<-[o:Own]-(p:Person) return *"),
+        ]:
+            r, twin = run(fuse, q), run(fuse, twin_q)
+            ok = not r.get("error") and not twin.get("error") and r["rels"] == twin["rels"] > 0 \
+                and _ids_of(r, "BlackDragon") == _ids_of(twin, "Dragon") and _ids_of(r, "Person") == _ids_of(twin, "Person")
+            check(f"{q} is its twin", ok, f"got {r.get('error') or r['rels']}, twin {twin.get('error') or twin['rels']}")
+        after = run(fuse, count_q)
+        check("the base Dragon answers as before", not after.get("error") and after["ents"] == before["ents"],
+              f"before {before.get('error') or before['ents']}, after {after.get('error') or after['ents']}")
+    except Exception as e:  # noqa: BLE001
+        check("BlackDragon on Dragons", False, f"{type(e).__name__}: {str(e)[:300]}")
+    finally:
+        _register(fuse, ontology, provider)
+
+    # refused at registration, with the reason
+    flights_provider = json.load(open(os.path.join(EVENT_DIR, "FlightEvents-indexProvider.json")))
+    for title, entity in [
+        ("a Filter of a Derived entity", {"type": "BusyAirport", "mapping": "Filter", "of": "Airport", "query": {"term": {"Origin": "x"}}}),
+        ("a script clause", {"type": "OddFlight", "mapping": "Filter", "of": "Flight", "query": {"script": {"script": "true"}}}),
+        ("props on a Filter entity", {"type": "OddFlight", "mapping": "Filter", "of": "Flight", "query": {"term": {"Cancelled": True}},
+                                      "props": {"values": ["x"]}}),
+        ("an unknown mapping kind", {"type": "OddFlight", "mapping": "Bogus", "props": {"values": ["x"]}}),
+        ("an idTemplate (reserved)", {"type": "OddFlight", "mapping": "Filter", "of": "Flight", "query": {"term": {"Cancelled": True}},
+                                      "idTemplate": "x-{FlightNum}"}),
+    ]:
+        bad = json.loads(json.dumps(flights_provider))
+        bad["entities"].append(entity)
+        try:
+            http("POST", f"{fuse}/catalog/indexProvider", bad)
+            check(f"refused: {title}", False, "accepted")
+        except urllib.error.HTTPError as e:
+            check(f"refused: {title}", e.code == 400, f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}")
+    r = run(fuse, "Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", ontology="FlightEvents")
+    check("a refused provider leaves the registered one", not r.get("error") and r["rels"] == len(docs),
+          f"got {r.get('error') or r['rels']}")
+    return failed
+
+
 def mapping_check(fuse, os_url):
     """ROADMAP F32.1-F32.2: the mapping assistant (extensions/mapping) suggests a mapping for the OTel span index from
     the index alone; its checks pass the hand-written pair and refuse a broken one; the suggestion is registered through
@@ -2755,6 +2916,7 @@ def main(argv=None):
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
+    failed += filter_entity_check(a.fuse, a.opensearch)
     failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
     failed += knn_check(a.fuse, a.opensearch)

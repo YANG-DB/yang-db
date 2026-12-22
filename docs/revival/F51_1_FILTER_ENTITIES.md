@@ -1,10 +1,10 @@
 # F51.1: Filter entities (design note)
 
-Status: **draft, decisions pending** (2026-12-21). Target release **0.19.0**. See [ROADMAP F51](ROADMAP.md),
+Status: **decided; built in the F51.1 pull request** (2026-12-21; decisions below). Target release **0.19.0**. See [ROADMAP F51](ROADMAP.md),
 [F21_EVENT_INDICES.md](F21_EVENT_INDICES.md) (the `Event` / `Derived` / `Field` mapping kinds this builds on), the
 [index provider reference](../info/components/IndexProvider.md#existing-indices-event-derived-and-field-since-0120)
 and [MATERIALIZED_GRAPH_VIEWS.md](MATERIALIZED_GRAPH_VIEWS.md) (F38, which F51.3 joins). Docs only: no engine code
-changes with this note.
+changes with this note (the implementation came in its own PR).
 
 ## The problem
 
@@ -261,3 +261,29 @@ filter entity. Both need converter changes. Model: Opus (changes query answers).
 6. **Mixed versions.** Is "upgrade every node before registering a `Filter` mapping" acceptable as a release-note
    rule, or should the index provider carry a minimum engine version that older nodes refuse?
 7. **Track total hits.** Fix the 10,000 count cap in planner costs (section 4) with F51.1, or as its own item?
+
+## Decisions (owner, 2026-12-21) and how they were built
+
+1. **Explicit ontology.** The ontology lists the `Filter` entity's properties and pairs; the schema factory checks
+   that they are a subset of the base's and that each pair has its base pair.
+2. **Document field names** in `query`, no translation through `fields`.
+3. **Filter relationships later.** `mapping: Filter` on a relation is refused, and `idTemplate` is reserved and
+   refused.
+4. **Allow-list:** `term`, `terms`, `range`, `exists`, `bool`, `match`, `match_phrase`. `regexp`, `wildcard`,
+   scripts and every other clause are refused with the clause's name and path.
+5. **Eviction by version, per node.** Each node's provider store keeps a version per ontology that a registration
+   bumps; the schema cache rebuilds an ontology's schema when its version changed, checked per query.
+6. **Minimum engine version.** A provider with a `Filter` entity carries `minEngineVersion` (`0.19.0`); an older
+   engine refuses the unknown mapping kind, and unknown kinds and stray `of` / `query` keys are refused, not ignored.
+7. **Track total hits:** not fixed here; its own item.
+
+Deviations from sections 2 and 3, found while building:
+- **Hops into a `Filter` entity** read the base's pair and check the far end (the `PROMISE_FILTER` step relabels a
+  base vertex that passes the query as the `Filter` entity), instead of a pair schema per `Filter` entity at both
+  ends. Pair schemas with a `Filter` end exist only from the `Filter` side, with the stored type of that end the
+  base's (`GraphEdgeSchema.End.getStoredType`). For `Field` relationships the `Filter` source gets the base's schema
+  with the query pushed down; a `Filter` target has no schema of its own.
+- **Untyped patterns** (`(n)`) are handled in unipop, not in the translator: `Filter` schemas are left out of the
+  type and index resolution and of searches with no label, so a document comes back once, as its base.
+- **Vertex labels** come from the search: a document of the base index found by a search for the `Filter` label is
+  labelled with it, so adding a `Filter` entity doesn't change the base's labels.

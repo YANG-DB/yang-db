@@ -36,4 +36,12 @@ public interface IndexProviderFactory {
     Collection<IndexProvider> getAll();
 
     IndexProvider add(IndexProvider provider);
+
+    /**
+     * the version of the ontology's provider on this engine: it changes when the provider is registered again, so a
+     * schema built from an older provider can be rebuilt (F51.1). Checked per query.
+     */
+    default long version(String id) {
+        return 0L;
+    }
 }

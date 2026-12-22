@@ -32,6 +32,8 @@ public class M1QueryTranslator extends CompositeQueryTranslator {
     public M1QueryTranslator() {
         super(
                 new HiddenQueryTranslator(
+                        // F51.1: a Filter entity's query, before anything reads its key as a field
+                        new FilterQueryTranslator(),
                         new CompareQueryTranslator(true),
                         new ExclusiveChainTranslator(
                                 new ContainsGeoBoundsQueryTranslator("geoValue"),

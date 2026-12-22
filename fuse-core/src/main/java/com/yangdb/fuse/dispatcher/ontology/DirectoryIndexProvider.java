@@ -25,6 +25,7 @@ package com.yangdb.fuse.dispatcher.ontology;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.schema.IndexProvider;
+import com.yangdb.fuse.model.schema.IndexProviderRules;
 import javaslang.Tuple2;
 import javaslang.collection.Stream;
 import org.apache.commons.io.FilenameUtils;
@@ -58,7 +59,8 @@ public class DirectoryIndexProvider implements IndexProviderFactory {
                     .filter(file -> FilenameUtils.getExtension(file.getName()).equals("conf"))
                     .map(file -> {
                         try {
-                            return mapper.readValue(file, IndexProvider.class);
+                            // F51.1: a mapping this engine doesn't understand is refused, not read as something else
+                            return IndexProviderRules.validate(mapper.readValue(file, IndexProvider.class), com.yangdb.fuse.model.BuildVersion.get());
                         } catch (IOException e) {
                             throw new FuseError.FuseErrorException( "Error reading index provider ",e,new FuseError("Error reading index provider ",file.getName()));
                         }
@@ -78,14 +80,28 @@ public class DirectoryIndexProvider implements IndexProviderFactory {
         return map.values();
     }
 
+    /** checked against {@link IndexProviderRules} first: a refused provider leaves the registered one in place */
     @Override
     public IndexProvider add(IndexProvider indexProvider) {
-        map.put(indexProvider.getOntology(),indexProvider);
+        IndexProviderRules.validate(indexProvider, com.yangdb.fuse.model.BuildVersion.get());
+        synchronized (this.versions) {
+            map.put(indexProvider.getOntology(),indexProvider);
+            this.versions.merge(indexProvider.getOntology(), 1L, Long::sum);
+        }
         return indexProvider;
+    }
+
+    /** how many times the ontology's provider was registered on this engine: 0 for one read at startup (F51.1) */
+    @Override
+    public long version(String id) {
+        synchronized (this.versions) {
+            return this.versions.getOrDefault(id, 0L);
+        }
     }
     //endregion
 
     //region Fields
     private Map<String, IndexProvider> map;
+    private final Map<String, Long> versions = new HashMap<>();
     //endregion
 }

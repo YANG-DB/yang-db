@@ -85,7 +85,8 @@ public class QueryBuilder {
         geoShape,
         geoBox,
         geoDistance,
-        boost
+        boost,
+        raw
     }
 
     private enum SeekMode {
@@ -763,6 +764,26 @@ public class QueryBuilder {
         return this;
     }
 
+    /**
+     * ROADMAP F51.1: an OpenSearch query parsed from an index provider (a Filter entity's {@code query}), added as it
+     * is. A leaf, like {@link #exists(String)}.
+     */
+    public QueryBuilder raw(org.opensearch.index.query.QueryBuilder query) {
+        if (this.root == null) {
+            throw new UnsupportedOperationException("'raw' may not appear as first statement");
+        }
+
+        if (this.current.op != Op.filter && current.op != Op.must && current.op != Op.mustNot && current.op != Op.should) {
+            throw new UnsupportedOperationException("'raw' may only appear in the 'filter', 'must', 'mustNot' or 'should' context");
+        }
+
+        Composite rawComposite = new RawComposite(query, current);
+        this.current.children.add(rawComposite);
+        this.current = rawComposite;
+
+        return this;
+    }
+
     public QueryBuilder queryBuilderFilter(QueryBuilder queryBuilder) {
         return this.queryBuilderFilter(null, queryBuilder);
     }
@@ -982,7 +1003,7 @@ public class QueryBuilder {
     }
 
     public boolean hasFilters() {
-        List<Op> filterOps = Arrays.asList(Op.exists, Op.ids, Op.range, Op.term, Op.terms, Op.type);
+        List<Op> filterOps = Arrays.asList(Op.exists, Op.ids, Op.range, Op.term, Op.terms, Op.type, Op.raw);
         Composite filter = this.root.seek(composite -> {
             return filterOps.contains(composite.getOp());
         }, SeekMode.full);
@@ -1966,6 +1987,26 @@ public class QueryBuilder {
 
         //region Fields
         private String value;
+        //endregion
+    }
+
+    public class RawComposite extends Composite {
+        //region Constructor
+        public RawComposite(org.opensearch.index.query.QueryBuilder query, Composite parent) {
+            super(null, Op.raw, parent);
+            this.query = query;
+        }
+        //endregion
+
+        //region Composite Implementation
+        @Override
+        protected Object build() {
+            return this.query;
+        }
+        //endregion
+
+        //region Fields
+        private final org.opensearch.index.query.QueryBuilder query;
         //endregion
     }
 

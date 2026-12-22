@@ -25,6 +25,7 @@ import com.yangdb.fuse.mapping.spi.FieldInfo;
 import com.yangdb.fuse.mapping.spi.FieldStats;
 import com.yangdb.fuse.mapping.spi.MappingCheck;
 import com.yangdb.fuse.model.schema.Entity;
+import com.yangdb.fuse.model.schema.IndexProviderRules;
 import com.yangdb.fuse.model.schema.Relation;
 
 import java.util.ArrayList;
@@ -65,7 +66,7 @@ public class CountsCheck implements MappingCheck {
                     if (st != null) most = Math.max(most, st.distinct);
                 }
                 report(ctx, out, element, most, "about %d distinct values (the largest source)");
-            } else if (!"nested".equals(e.getPartition())) {
+            } else if (!"nested".equals(e.getPartition()) && !IndexProviderRules.isFilter(e)) {
                 List<String> indices = ctx.resolve(indexNames(e.getPartition(), e.getProps()));
                 if (indices.isEmpty()) continue;
                 report(ctx, out, element, ctx.count(String.join(",", indices)), "%d documents");

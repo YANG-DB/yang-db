@@ -43,6 +43,14 @@ public interface GraphVertexSchema extends GraphElementSchema {
         return Optional.empty();
     }
 
+    /**
+     * the base entity type of a Filter entity's schema (ROADMAP F51.1, {@link FilterVertexSchema}): its documents are
+     * the base's that match a query. Empty for every other schema.
+     */
+    default Optional<String> getFilterOf() {
+        return Optional.empty();
+    }
+
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     @JsonIgnoreProperties(ignoreUnknown = true)
     class Impl extends GraphElementSchema.Impl implements GraphVertexSchema {

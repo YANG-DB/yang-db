@@ -621,4 +621,32 @@ public class NeighbourhoodCursorTest {
         assertEquals(NeighbourhoodCursor.DEFAULT_MAX_IDS, NeighbourhoodCursor.Factory.maxIdsCap(
                 ConfigFactory.parseString(NeighbourhoodCursor.MAX_IDS_CONFIG + " = 0")));
     }
+
+    /** ROADMAP F51.1 (R11): the search of a Filter entity's neighbourhood keeps its query beside the ids */
+    @Test
+    public void testFilterEntityTargetAndsItsQueryWithTheIds() {
+        AsgQuery query = start("q", "Dragons")
+                .next(typed(1, "Person", "A"))
+                .next(rel(2, "own", Rel.Direction.R, "B"))
+                .next(typed(3, "BlackDragon", "C"))
+                .build();
+        org.opensearch.index.query.QueryBuilder black = org.opensearch.index.query.QueryBuilders.termQuery("color", "BLACK");
+        GraphVertexSchema blackDragon = new com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema("BlackDragon", "Dragon",
+                black, new com.yangdb.fuse.unipop.schemaProviders.GraphElementConstraint.Impl(
+                org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__.has(org.apache.tinkerpop.gremlin.structure.T.label, "Dragon")),
+                java.util.Optional.empty(), java.util.Optional.of(new StaticIndexPartitions("dragon")),
+                Collections.singletonList(new GraphElementPropertySchema.Impl("color", "string")), java.util.Optional.empty());
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(Collections.singletonList(blackDragon),
+                Collections.emptyList());
+        NeighbourhoodCursor.Target target = NeighbourhoodCursor.Target.resolve(request(), query, null, schema);
+        assertEquals(Collections.singletonList("dragon"), target.indices);
+        String source = NeighbourhoodCursor.source(request(), target, Arrays.asList("d1", "d2"), 10).toString();
+        assertTrue(source, source.contains("\"color\""));
+        assertTrue(source, source.contains("BLACK"));
+        assertTrue(source, source.contains("d1"));
+
+        // the base's neighbourhood: the ids alone, as before
+        String base = NeighbourhoodCursor.source(request(), target(request()), Arrays.asList("d1"), 10).toString();
+        assertFalse(base, base.contains("BLACK"));
+    }
 }
