@@ -7,7 +7,7 @@ fake `aws` command and a local stub server.
 
     python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
 """
-import contextlib, http.server, importlib, importlib.util, io, json, os, re, urllib.error, shutil, stat, subprocess, sys, tempfile, threading, unittest
+import contextlib, http.server, importlib, importlib.util, io, json, os, re, urllib.error, urllib.parse, shutil, stat, subprocess, sys, tempfile, threading, unittest
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
@@ -2643,9 +2643,10 @@ class SignedCall(unittest.TestCase):
         self.assertNotIn("secret-example", str(seen["headers"]))
 
 
-    def test_a_comma_in_the_path_is_sent_encoded_and_signed_as_the_service_canonicalizes_the_sent_path(self):
-        """Offline: botocore's canonical URI is the percent-encoding of the WIRE path, so the wire path must already be encoded or the
-        signed string and the sent one differ (the _cat/shards/a,b 403). Whether the service accepts the signature only a real run shows."""
+    def test_a_comma_in_the_path_or_query_is_sent_encoded_and_signed_as_the_service_canonicalizes_the_sent_request(self):
+        """Offline: botocore's canonical URI is the percent-encoding of the WIRE path and its canonical query is the wire query as it is,
+        while the SigV4 rule has the service encode every query character but A-Z a-z 0-9 - _ . ~: a raw comma (?h=index,node) is
+        signed as "," and checked as %2C (the _cat/shards 403). Whether the service accepts the signature only a real run shows."""
         seen = {}
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -2681,15 +2682,20 @@ class SignedCall(unittest.TestCase):
                     else:
                         os.environ[k] = v
             self.assertEqual(200, status)
-            self.assertEqual("/_cat/shards/dragon%2Cperson%2Cidx_%2A?format=json&h=index,shard", seen["path"])
-            self.assertEqual(base + "/_cat/shards/a%2Cb/_x?q=1,2", sigv4_call.wire_url(base + "/_cat/shards/a,b/_x?q=1,2"))
-            self.assertEqual(base + "/_cat/shards/a%2Cb", sigv4_call.wire_url(base + "/_cat/shards/a%2Cb"), "already encoded: not encoded twice")
+            self.assertEqual("/_cat/shards/dragon%2Cperson%2Cidx_%2A?format=json&h=index%2Cshard", seen["path"])
+            self.assertEqual(base + "/_cat/shards/a%2Cb/_x?q=1%2C2&flag", sigv4_call.wire_url(base + "/_cat/shards/a,b/_x?q=1,2&flag"))
+            self.assertEqual(base + "/_cat/shards/a%2Cb?h=a%2Cb", sigv4_call.wire_url(base + "/_cat/shards/a%2Cb?h=a%2Cb"), "already encoded: not encoded twice")
             self.assertEqual(base + "/a%2Fb/%25", sigv4_call.wire_url(base + "/a%2Fb/%25"), "an encoded slash or percent stays as it was")
             self.assertEqual(base + "/_cluster/health?wait_for_status=green", sigv4_call.wire_url(base + "/_cluster/health?wait_for_status=green"))
             # the signed canonical URI is the encoding of the sent path (the SigV4 rule for every service but S3)
             req = AWSRequest(method="GET", url=base + seen["path"], headers={})
-            canonical = SigV4Auth(Credentials("A", "B"), "es", "us-east-2").canonical_request(req).split("\n")[1]
-            self.assertEqual("/_cat/shards/dragon%252Cperson%252Cidx_%252A", canonical)
+            canonical = SigV4Auth(Credentials("A", "B"), "es", "us-east-2").canonical_request(req)
+            self.assertEqual("/_cat/shards/dragon%252Cperson%252Cidx_%252A", canonical.split("\n")[1])
+            # the signed canonical query is the one the service builds from the sent query: decode, then encode all but A-Z a-z 0-9 - _ . ~
+            service = "&".join(sorted(urllib.parse.quote(urllib.parse.unquote(k), safe="-_.~") + "=" + urllib.parse.quote(urllib.parse.unquote(v), safe="-_.~")
+                                      for k, _, v in (q.partition("=") for q in seen["path"].split("?", 1)[1].split("&"))))
+            self.assertEqual("format=json&h=index%2Cshard", service)
+            self.assertEqual(service, canonical.split("\n")[2])
             # what botocore signed for the old raw-comma wire path: one encoding, where the sent-path rule above gives two (whether the service
             # wants one or two for this path is the part only a real run confirms)
             raw = AWSRequest(method="GET", url=base + "/_cat/shards/dragon,person", headers={})

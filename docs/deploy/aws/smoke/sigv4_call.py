@@ -16,12 +16,14 @@ from botocore.credentials import Credentials
 
 
 def wire_url(url):
-    """The URL with its path percent-encoded the way botocore's SigV4 canonical form encodes it (everything but / and ~; an existing %XX is kept, so it is idempotent). botocore
-    signs the path as the canonical request's URI-encoded wire path; a literal comma (GET /_cat/shards/a,b) or * in the path is then
-    signed as %2C, while a service that canonicalizes the path it received gets a different string and answers 403 "signature we
-    calculated does not match". Sending %2C makes the signed and the sent path the same string."""
+    """The URL with its path and its query names and values percent-encoded (an existing %XX is kept, so it is idempotent), so the
+    request sent is the one signed. botocore copies the query string into the canonical request as it is, while the service
+    encodes every character but A-Z a-z 0-9 - _ . ~ in it: a literal comma (?h=index,node) is signed as "," and checked as %2C,
+    and the service answers 403 "signature we calculated does not match". The path is sent encoded too (a comma or * in it)."""
     u = urllib.parse.urlsplit(url)
-    return urllib.parse.urlunsplit(u._replace(path=urllib.parse.quote(u.path, safe="/~%")))
+    q = lambda s: urllib.parse.quote(s, safe="-_.~%")
+    query = "&".join(q(k) + sep + q(v) for k, sep, v in (p.partition("=") for p in u.query.split("&"))) if u.query else ""
+    return urllib.parse.urlunsplit(u._replace(path=urllib.parse.quote(u.path, safe="/~%"), query=query))
 
 
 def call(method, url, body=None, region=None, service="es", timeout=120):
