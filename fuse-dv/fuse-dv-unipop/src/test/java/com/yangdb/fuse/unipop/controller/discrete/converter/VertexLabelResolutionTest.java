@@ -240,6 +240,19 @@ public class VertexLabelResolutionTest {
         Assert.assertEquals("Dragon", new VertexSchemaLabels(schema).schemaOf("Dragon", "dragons").get().getLabel());
     }
 
+    /** a document of another type, found by a search for one label, keeps the type it stores */
+    @Test
+    public void testADocumentOfAnotherTypeKeepsItsStoredType() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Dragon", "shared"), loader("Horse", "shared"), blackDragon()), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        Set<String> dragon = Collections.singleton("Dragon");
+        Assert.assertEquals("Horse", labels.schemaOf("Horse", "shared", dragon).get().getLabel());
+        Assert.assertEquals("Horse", labels.schemaOf("Horse", "shared", Collections.singleton("BlackDragon")).get().getLabel());
+        Assert.assertEquals("Dragon", labels.schemaOf("Dragon", "shared", dragon).get().getLabel());
+        Assert.assertEquals("BlackDragon", labels.schemaOf("Dragon", "shared", Collections.singleton("BlackDragon")).get().getLabel());
+    }
+
     @Test
     public void testTheFarEndCheckTurnsTheBasesVertexIntoTheFilterEntitys() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(

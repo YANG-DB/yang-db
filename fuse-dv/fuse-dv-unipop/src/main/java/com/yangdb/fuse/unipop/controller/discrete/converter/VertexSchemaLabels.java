@@ -65,6 +65,13 @@ public final class VertexSchemaLabels {
         });
     }
 
+    /** the labels a search was for: a document of a Filter entity's base is that Filter entity when it was (F51.1) */
+    public static Set<String> searchedLabels(com.yangdb.fuse.unipop.controller.common.context.ElementControllerContext context) {
+        return context.getConstraint().isPresent() ?
+                new TraversalValuesByKeyProvider().getValueByKey(context.getConstraint().get().getTraversal(), T.label.getAccessor()) :
+                Collections.emptySet();
+    }
+
     /** the schema of a document read without knowing what was searched for: never a Filter entity's */
     public Optional<GraphVertexSchema> schemaOf(Object type, String index) {
         GraphVertexSchema schema = type == null ? null : byType.get(type.toString());
@@ -75,13 +82,20 @@ public final class VertexSchemaLabels {
     }
 
     /**
-     * the schema of a document returned by a search for {@code searched} labels (empty: unknown)
+     * the schema of a document returned by a search for {@code searched} labels (empty: unknown). A document whose
+     * {@code type} names another entity than the one searched (or its Filter entity's base) keeps its own type.
      */
     public Optional<GraphVertexSchema> schemaOf(Object type, String index, Set<String> searched) {
         if (searched.size() == 1) {
             List<GraphVertexSchema> schemas = Stream.ofAll(schemaProvider.getVertexSchemas(searched.iterator().next())).toJavaList();
+            GraphVertexSchema stored = type == null ? null : byType.get(type.toString());
             if (!schemas.isEmpty()) {
-                return Optional.of(onIndex(schemas, index));
+                GraphVertexSchema chosen = onIndex(schemas, index);
+                if (stored == null || stored.getLabel().equals(chosen.getLabel())
+                        || chosen.getFilterOf().equals(Optional.of(stored.getLabel()))) {
+                    return Optional.of(chosen);
+                }
+                return Optional.of(stored);
             }
         }
         Optional<GraphVertexSchema> base = schemaOf(type, index);

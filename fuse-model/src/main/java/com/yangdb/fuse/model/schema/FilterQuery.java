@@ -74,6 +74,7 @@ public final class FilterQuery {
         Map<String, Object> map = (Map<String, Object>) body;
         switch (name) {
             case "bool":
+                int before = fields.size();
                 for (Map.Entry<String, Object> entry : map.entrySet()) {
                     if (!BOOL_KEYS.contains(entry.getKey())) {
                         throw new IllegalArgumentException(at + " has \"" + entry.getKey() + "\"; a bool takes " + BOOL_KEYS);
@@ -86,6 +87,10 @@ public final class FilterQuery {
                     for (int i = 0; i < clauses.size(); i++) {
                         walk(clauses.get(i), at + "." + entry.getKey() + "[" + i + "]", fields);
                     }
+                }
+                if (fields.size() == before) {
+                    // no clause: it matches every document, and the Filter entity would be its whole base
+                    throw new IllegalArgumentException(at + " has no clause; a bool needs filter, must, must_not or should clauses");
                 }
                 return;
             case "exists":

@@ -32,7 +32,6 @@ import com.yangdb.fuse.model.schema.IndexProviderRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static com.yangdb.fuse.mapping.spi.MappingCheck.CheckResult.Severity.*;
 
@@ -60,7 +59,7 @@ public class FilterQueryCheck implements MappingCheck {
             return out;
         }
         try {
-            IndexProviderRules.validate(new IndexProvider(ctx.indexProvider()), "unknown");
+            IndexProviderRules.validate(new IndexProvider(ctx.indexProvider()), com.yangdb.fuse.model.BuildVersion.get());
         } catch (FuseError.FuseErrorException e) {
             out.add(ctx.finding(ERROR, "indexProvider", e.getError().getErrorDescription()));
             return out;
@@ -68,10 +67,9 @@ public class FilterQueryCheck implements MappingCheck {
         for (Entity e : ctx.indexProvider().getEntities()) {
             if (!IndexProviderRules.isFilter(e)) continue;
             String element = "entity:" + e.getType();
-            Optional<Entity> base = ctx.indexProvider().getEntities().stream()
-                    .filter(b -> b.getType().equals(IndexProviderRules.of(e))).findFirst();
-            if (!base.isPresent()) continue;   // validate reported it
-            List<String> indices = ctx.indicesOf(base.get());
+            // validate passed: the base exists
+            Entity base = ctx.indexProvider().getEntity(IndexProviderRules.of(e)).get();
+            List<String> indices = ctx.indicesOf(base);
             if (indices.isEmpty()) continue;   // the indices check reports the base
             for (String field : FilterQuery.fields(IndexProviderRules.query(e))) {
                 List<String> missing = new ArrayList<>();
@@ -81,7 +79,7 @@ public class FilterQueryCheck implements MappingCheck {
                 }
                 if (missing.size() == indices.size()) {
                     out.add(ctx.finding(ERROR, element, "the query reads " + field + ", which no index of "
-                            + base.get().getType() + " has: the entity would be empty").fact("field", field).fact("indices", missing));
+                            + base.getType() + " has: the entity would be empty").fact("field", field).fact("indices", missing));
                 } else if (!missing.isEmpty()) {
                     out.add(ctx.finding(WARNING, element, "the query reads " + field + ", which " + missing + " lack")
                             .fact("field", field).fact("indices", missing));

@@ -184,6 +184,21 @@ public class IndexProviderRulesTest {
         }
     }
 
+    /** a bool without clauses matches every document: the Filter entity would be its whole base */
+    @Test
+    public void testABoolWithoutClausesIsRefused() throws Exception {
+        for (String everything : Arrays.asList("{\"bool\":{\"boost\":1}}", "{\"bool\":{\"filter\":[]}}",
+                "{\"bool\":{\"must\":[{\"bool\":{\"should\":[]}}]}}")) {
+            try {
+                FilterQuery.fields(query(everything));
+                Assert.fail("expected a refusal of " + everything);
+            } catch (IllegalArgumentException expected) {
+                Assert.assertTrue(expected.getMessage(), expected.getMessage().contains("has no clause"));
+            }
+        }
+        Assert.assertEquals(Arrays.asList("a"), FilterQuery.fields(query("{\"bool\":{\"must_not\":[{\"exists\":{\"field\":\"a\"}}]}}")));
+    }
+
     @Test
     public void testMalformedFragmentsAreRefused() throws Exception {
         for (String malformed : Arrays.asList("[]", "{}", "{\"term\":{\"a\":1},\"range\":{\"b\":{}}}",

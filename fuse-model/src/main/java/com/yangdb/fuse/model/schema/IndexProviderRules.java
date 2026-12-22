@@ -63,13 +63,13 @@ public final class IndexProviderRules {
 
     /** the base entity type of a Filter entity */
     public static String of(Entity entity) {
-        Object of = entity.getAdditionalProperties() == null ? null : entity.getAdditionalProperties().get(OF);
+        Object of = entity.getAdditionalProperties().get(OF);
         return of == null ? null : of.toString();
     }
 
     /** the raw query object of a Filter entity (a map, as Jackson read it) */
     public static Object query(Entity entity) {
-        return entity.getAdditionalProperties() == null ? null : entity.getAdditionalProperties().get(QUERY);
+        return entity.getAdditionalProperties().get(QUERY);
     }
 
     /**
@@ -126,7 +126,7 @@ public final class IndexProviderRules {
     private static void checkEntity(IndexProvider provider, Entity entity) {
         String owner = "entity " + entity.getType();
         checkKind(owner, entity.getMapping(), ENTITY_KINDS);
-        Map<String, Object> extra = entity.getAdditionalProperties() == null ? Collections.emptyMap() : entity.getAdditionalProperties();
+        Map<String, Object> extra = entity.getAdditionalProperties();
         if (extra.containsKey(ID_TEMPLATE)) {
             throw new IllegalArgumentException(owner + ": \"" + ID_TEMPLATE + "\" is reserved for a later release and not supported");
         }
@@ -154,7 +154,7 @@ public final class IndexProviderRules {
         if (of == null || of.isEmpty()) {
             throw new IllegalArgumentException(owner + ": a Filter entity needs \"of\": the entity whose documents it filters");
         }
-        Entity base = provider.getEntities().stream().filter(e -> of.equals(e.getType())).findFirst().orElseThrow(() ->
+        Entity base = provider.getEntity(of).orElseThrow(() ->
                 new IllegalArgumentException(owner + ": its base \"" + of + "\" is not an entity of this index provider"));
         if (isFilter(base)) {
             throw new IllegalArgumentException(owner + ": its base " + of + " is a Filter entity; AND the two queries into one instead");
@@ -162,7 +162,7 @@ public final class IndexProviderRules {
         if ("derived".equalsIgnoreCase(base.getMapping())) {
             throw new IllegalArgumentException(owner + ": its base " + of + " is a Derived entity, which has no documents to filter");
         }
-        if (base.getPartition() != null && "nested".equalsIgnoreCase(base.getPartition())) {
+        if ("nested".equalsIgnoreCase(base.getPartition())) {
             throw new IllegalArgumentException(owner + ": its base " + of + " is nested in another entity's documents");
         }
         Object query = query(entity);
@@ -182,7 +182,7 @@ public final class IndexProviderRules {
             throw new IllegalArgumentException(owner + ": relationships defined by a query are not supported yet");
         }
         checkKind(owner, relation.getMapping(), RELATION_KINDS);
-        Map<String, Object> extra = relation.getAdditionalProperties() == null ? Collections.emptyMap() : relation.getAdditionalProperties();
+        Map<String, Object> extra = relation.getAdditionalProperties();
         for (String key : Arrays.asList(QUERY, OF, ID_TEMPLATE)) {
             if (extra.containsKey(key)) {
                 throw new IllegalArgumentException(owner + ": \"" + key + "\" is not supported on a relationship");

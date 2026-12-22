@@ -44,6 +44,7 @@ import com.yangdb.fuse.model.results.NeighbourhoodQueryResult;
 import com.yangdb.fuse.model.results.Relationship;
 import com.yangdb.fuse.model.transport.cursor.CreateNeighbourhoodCursorRequest;
 import com.yangdb.fuse.unipop.controller.search.KnnQueryBuilder;
+import com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
@@ -240,8 +241,8 @@ public class NeighbourhoodCursor extends BaseCursor {
             }
             Target resolved = new Target(tag, type, indices, textField, knnField, aggregateField, numeric);
             // F51.1: a Filter entity's query, ANDed into the search so the cursor is safe on its own
-            resolved.filterQuery = schema instanceof com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema ?
-                    ((com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema) schema).getQuery() : null;
+            resolved.filterQuery = schema instanceof FilterVertexSchema ?
+                    ((FilterVertexSchema) schema).getQuery() : null;
             return resolved;
         }
 
@@ -278,7 +279,7 @@ public class NeighbourhoodCursor extends BaseCursor {
         final String aggregateField;
         final boolean aggregateNumeric;
         /** a Filter entity's query (F51.1), or null */
-        org.opensearch.index.query.QueryBuilder filterQuery;
+        QueryBuilder filterQuery;
     }
 
     /** the distinct ids reached under the tag, in the order reached, and the cap that cut them short (if any) */

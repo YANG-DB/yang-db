@@ -64,16 +64,12 @@ public final class EventMappings {
         return DERIVED.equalsIgnoreCase(entity.getMapping());
     }
 
-    public static boolean isFilter(Entity entity) {
-        return com.yangdb.fuse.model.schema.IndexProviderRules.isFilter(entity);
-    }
-
     /**
      * F51.1: a loader writes a Filter entity's documents as its base's: the base's index, type and stored end types.
      * Loading under the Filter entity's type is refused.
      */
     public static Entity loadable(Entity entity) {
-        if (isFilter(entity)) {
+        if (com.yangdb.fuse.model.schema.IndexProviderRules.isFilter(entity)) {
             throw new FuseError.FuseErrorException(new FuseError.Refusal("Load error", "entity " + entity.getType()
                     + " is a Filter entity of " + com.yangdb.fuse.model.schema.IndexProviderRules.of(entity)
                     + ": load its documents as " + com.yangdb.fuse.model.schema.IndexProviderRules.of(entity)));
@@ -87,7 +83,7 @@ public final class EventMappings {
 
     /** mapped onto an index that already exists: no template, no index creation */
     public static boolean isExisting(Entity entity) {
-        return isEvent(entity) || isDerived(entity) || isFilter(entity);
+        return isEvent(entity) || isDerived(entity) || com.yangdb.fuse.model.schema.IndexProviderRules.isFilter(entity);
     }
 
     public static boolean isExisting(Relation relation) {

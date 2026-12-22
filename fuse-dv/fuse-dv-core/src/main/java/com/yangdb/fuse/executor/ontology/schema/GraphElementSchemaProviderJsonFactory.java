@@ -25,6 +25,7 @@ import com.typesafe.config.Config;
 import com.yangdb.fuse.dispatcher.ontology.IndexProviderFactory;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.model.schema.MappingIndexType;
+import com.yangdb.fuse.model.schema.IndexProviderRules;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.ontology.EPair;
@@ -98,17 +99,14 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
     @Override
     public GraphElementSchemaProvider get(Ontology ontology) {
         // another ontology than the one this factory was built for (an ontology registered at runtime, not the
-        // assembly): build its schema from its own index provider (KNOWN_ISSUES L6)
-        if (ontology != null && this.indexProviderFactory != null && !ontology.getOnt().equals(this.accessor.name())) {
-            IndexProvider provider = this.indexProviderFactory.get(ontology.getOnt())
-                    .orElseGet(() -> IndexProvider.Builder.generate(ontology));
-            return new GraphElementSchemaProviderJsonFactory(provider, ontology).get(ontology);
-        }
-        // the assembly's provider registered again after startup (F51.1: a changed filter query takes effect)
+        // assembly): build its schema from its own index provider (KNOWN_ISSUES L6). The assembly's own provider,
+        // when it was registered again after startup (F51.1: a changed Filter query takes effect)
         if (ontology != null && this.indexProviderFactory != null) {
+            boolean other = !ontology.getOnt().equals(this.accessor.name());
             Optional<IndexProvider> current = this.indexProviderFactory.get(ontology.getOnt());
-            if (current.isPresent() && current.get() != this.indexProvider) {
-                return new GraphElementSchemaProviderJsonFactory(current.get(), ontology).get(ontology);
+            if (other || (current.isPresent() && current.get() != this.indexProvider)) {
+                IndexProvider provider = current.orElseGet(() -> IndexProvider.Builder.generate(ontology));
+                return new GraphElementSchemaProviderJsonFactory(provider, ontology).get(ontology);
             }
         }
         validateFilterEntities();
@@ -123,7 +121,7 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
      */
     private void validateFilterEntities() {
         for (Entity e : indexProvider.getEntities()) {
-            if (!EventMappings.isFilter(e)) {
+            if (!IndexProviderRules.isFilter(e)) {
                 continue;
             }
             String base = IndexProviderRules.of(e);
@@ -156,11 +154,11 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
 
     /** the base of a Filter entity, or the type itself */
     private String baseOf(String type) {
-        return indexProvider.getEntity(type).filter(EventMappings::isFilter).map(IndexProviderRules::of).orElse(type);
+        return indexProvider.getEntity(type).filter(IndexProviderRules::isFilter).map(IndexProviderRules::of).orElse(type);
     }
 
     private boolean isFilter(String type) {
-        return indexProvider.getEntity(type).filter(EventMappings::isFilter).isPresent();
+        return indexProvider.getEntity(type).filter(IndexProviderRules::isFilter).isPresent();
     }
 
     private static FuseError.FuseErrorException schemaError(String message) {
@@ -316,7 +314,7 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
             return Collections.emptyList();
         }
         // the documents of another entity that match a query (F51.1)
-        if (EventMappings.isFilter(e)) {
+        if (IndexProviderRules.isFilter(e)) {
             return generateFilterVertexSchemas(e);
         }
         // one vertex per document of an existing index; matched by a field every document has, not by a type field
@@ -386,7 +384,7 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
         String base = IndexProviderRules.of(e);
         Entity baseEntity = indexProvider.getEntity(base).orElseThrow(() ->
                 schemaError("Filter entity " + e.getType() + ": its base " + base + " is not an entity of the index provider"));
-        if (EventMappings.isFilter(baseEntity) || EventMappings.isDerived(baseEntity)) {
+        if (IndexProviderRules.isFilter(baseEntity) || EventMappings.isDerived(baseEntity)) {
             throw schemaError("Filter entity " + e.getType() + ": its base " + base + " must be an entity with documents of its own");
         }
         org.opensearch.index.query.QueryBuilder query = filterQuery(e);

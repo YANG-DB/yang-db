@@ -23,6 +23,7 @@ package com.yangdb.fuse.mapping.checks;
 import com.yangdb.fuse.mapping.spi.CheckContext;
 import com.yangdb.fuse.mapping.spi.MappingCheck;
 import com.yangdb.fuse.model.schema.Entity;
+import com.yangdb.fuse.model.schema.IndexProviderRules;
 import com.yangdb.fuse.model.schema.Relation;
 
 import java.util.ArrayList;
@@ -52,7 +53,7 @@ public class IndicesCheck implements MappingCheck {
         List<CheckResult> out = new ArrayList<>();
         for (Entity e : ctx.indexProvider().getEntities()) {
             // a Filter entity reads its base's indices (F51.1): the filters check covers it
-            if (DERIVED.equals(mapping(e)) || "nested".equals(e.getPartition()) || "filter".equalsIgnoreCase(mapping(e))) continue;
+            if (DERIVED.equals(mapping(e)) || "nested".equals(e.getPartition()) || IndexProviderRules.isFilter(e)) continue;
             check(ctx, out, "entity:" + e.getType(), indexNames(e.getPartition(), e.getProps()), EVENT.equals(mapping(e)));
         }
         for (Relation r : ctx.indexProvider().getRelations()) {

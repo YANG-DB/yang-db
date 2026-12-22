@@ -33,7 +33,6 @@ import org.opensearch.search.SearchHit;
 import org.unipop.process.Profiler;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -46,10 +45,7 @@ public class DiscreteVertexConverter<E extends Element> implements ElementConver
     public DiscreteVertexConverter(ElementControllerContext context,Profiler profiler) {
         this.context = context;
         this.labels = new VertexSchemaLabels(context.getSchemaProvider());
-        // the labels the search was for: a document of a Filter entity's base is that Filter entity when it was searched (F51.1)
-        this.searchedLabels = context.getConstraint().isPresent() ?
-                new TraversalValuesByKeyProvider().getValueByKey(context.getConstraint().get().getTraversal(), T.label.getAccessor()) :
-                Collections.emptySet();
+        this.searchedLabels = VertexSchemaLabels.searchedLabels(context);
 
         this.profiler = profiler;
         context.getStepDescriptor().getDescription()

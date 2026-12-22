@@ -48,10 +48,7 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
     public DiscreteVertexFilterConverter(VertexControllerContext context,Profiler profiler) {
         this.context = context;
         this.labels = new VertexSchemaLabels(context.getSchemaProvider());
-        // the label filtered for, which may be a Filter entity over the bulk's type (F51.1)
-        this.searchedLabels = context.getConstraint().isPresent() ?
-                new TraversalValuesByKeyProvider().getValueByKey(context.getConstraint().get().getTraversal(), T.label.getAccessor()) :
-                Collections.emptySet();
+        this.searchedLabels = VertexSchemaLabels.searchedLabels(context);
         this.profiler = profiler;
         context.getStepDescriptor().getDescription()
                 .ifPresent(v->this.profiler.get().setCount(v,0));
