@@ -503,7 +503,8 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 | Release | Theme | Items |
 |---|---|---|
 | **0.18.0** | Operations and agents | F12 (Python client, done: P1–P5 merged), F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, sizing under way, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools (owner's decision 2026-12-17: a call may raise as well as lower the caps), a note that returned data is untrusted text, a tool next to the server that embeds text for a `knn` query (owner's decision 2026-12-17: Amazon Bedrock first, behind a provider interface so other providers can plug in later; **streamable HTTP moved to 0.19.0**, with AWS-based authentication to be confirmed), the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test; small items: Q57, Q58, the AWS benchmark report. **Moved to 0.19.0 on 2026-12-17 (owner's decision):** F2.2 variable-length paths and the showcase datasets S3 IMDb, S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
-| **0.19.0** | Variable-length paths, showcase datasets, business entities and semantic layer; engine load and routing | MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks (moved from 0.18.0, 2026-12-17). Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), a load-aware router only if least outstanding requests proves not enough, and a smoke run on separate Fargate tasks (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index; done 2026-12-22), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), F49 (constraints in mappings that the planner uses), F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export); shown on S2 OpenTelemetry (`Service` and `calls` derived from spans). F51.2 and F50 later |
+| **0.19.0** | Variable-length paths, showcase datasets, engine load and bigger runs | MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud. Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), engine CSV load streaming (in progress, PR pending), planner count cap (planner start counts exact above 10,000; in review, #488), a load-aware router only if least outstanding requests proves not enough, and the smoke runs on 3 data nodes and on 10-million-row loads (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index; done 2026-12-22). **Narrowed 2026-12-22 (owner's decision):** the rest moved to 0.20.0 |
+| **0.20.0** | Semantic layer, business entities, observability and the 1 TB run | F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export), F49 (constraints in mappings that the planner uses), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), S6 ICIJ Offshore Leaks, S7 with vectors, OpenTelemetry support and S2 OpenTelemetry on spans (`Service` and `calls` derived from spans), F35.3b PR B and C, and the 1 TB multi-node, multi-engine run on EC2. F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
 
 ### 0.19.0 (planned): engine load and routing (added 2026-12-17, owner's decision)
@@ -516,19 +517,19 @@ tasks on one runner" under the AWS smoke test).
       in flight, open cursors, queue depth, CPU, heap, query latency p50. Today `/fuse/metrics` has the query timer per
       language (which misses `GET /query/cypher/run`, KNOWN_ISSUES Q58), open cursors and the planner cache, and no
       in-flight, CPU or heap gauge.
-- [ ] **OpenTelemetry support** *(added 2026-12-17; today none: the engine emits no OTel signals, only the Prometheus-format
+- [ ] **OpenTelemetry support** *(0.20.0, moved from 0.19.0 on 2026-12-22; added 2026-12-17; today none: the engine emits no OTel signals, only the Prometheus-format
       `/fuse/metrics`)*: traces for a query (request, plan, each OpenSearch call, cursor page) and the same metrics as
       OTLP, so one collector (an ADOT or OpenTelemetry Collector sidecar, see `docs/deploy/aws.md`) can send them to
       CloudWatch, X-Ray or any OTLP backend. Open questions: the OpenTelemetry Java agent against the SDK in code, span
       attribute names (no query text or row values by default), sampling, and the cost per request, not measured.
 - [ ] **Engine CSV load streaming** *(added 2026-12-18, from the 750,000-row standing-domain run)*: stream the engine's CSV load (the engine heap decided the
       750,000-row result, see above). With it: an out-of-memory exit flag (the engine exits instead of staying half alive) and a heap gauge in the
-      load report. The out-of-memory exit flag and the heap gauge are done (#482), and so is bounding the pages a cursor keeps; the CSV load streaming is not.
+      load report. The out-of-memory exit flag and the heap gauge are done (#482), and so is bounding the pages a cursor keeps; the CSV load streaming is in progress (PR pending).
 - [ ] **AWS smoke at 3 data nodes and on larger data** *(owner's decision 2026-12-18)*: prepare the 3-node domain and a larger load; own go-ahead
       and estimate card per run.
-- [ ] **1 TB multi-node, multi-engine run on EC2** *(planned)*: sized in [SIZING_1TB.md](../benchmarks/SIZING_1TB.md); the owner chose 3 data
+- [ ] **1 TB multi-node, multi-engine run on EC2** *(0.20.0; planned)*: sized in [SIZING_1TB.md](../benchmarks/SIZING_1TB.md); the owner chose 3 data
       nodes, so the sizing is to be redone for 3. Nothing has run; AWS cost not measured.
-- [ ] **F2.2 variable-length paths, S3 to S6, MCP streamable HTTP, S7 with vectors, F35.3b PR B and C** stay in 0.19.0 (see the table above).
+- [ ] **F2.2 variable-length paths, S3 to S5 and MCP streamable HTTP** stay in 0.19.0; **S6, S7 with vectors, F35.3b PR B and C** moved to 0.20.0 on 2026-12-22 (see the table above).
 - [ ] **Load-aware router:** a router that weights engine nodes by that heartbeat, built only if measurements show that the
       load balancer's least outstanding requests is not enough.
 - [ ] **AWS smoke runs on a cluster, after the 0.18.0 release** *(added 2026-12-17; not run so far)*: (1) several engine
@@ -622,7 +623,12 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 2026-12-22 #480 F51.1 design note ([F51_1_FILTER_ENTITIES.md](F51_1_FILTER_ENTITIES.md)).
 - [x] 2026-12-22 #482 engine cursor page memory: a cursor keeps its newest page and at most `fuse.cursor.keptPageBytes` (16 MiB by default) of earlier pages' rows, a released page is re-read from its saved copy or answers 404 with the reason, a finished read is released after `fuse.cursor.doneTtlMillis` (60 s), `/fuse/metrics` has the JVM heap gauges (`jvm_memory_*`), and the engine starts with `-XX:+ExitOnOutOfMemoryError`.
 - [x] 2026-12-22 #483 **F51.1 filter entities**: a mapping of kind `Filter` (`of`, `query`) names a subset of an entity's documents (`CancelledFlight` of `Flight`); the query is ANDed into every search on it, checked against an allow-list at registration, and an older engine refuses a provider that carries one.
-- [ ] Planned, not run: **standing-domain spin-up and tear-down workflows** (in progress); **the 3-node 10M-row run**; **smoke recording failure messages** (in progress). The 10,000 planner count cap is a separate open item.
+- [x] 2026-12-22 #485 the AWS smoke records failure messages (`checks.failure_messages`, UUIDs masked), so a failed check says why in the results file.
+- [x] 2026-12-22 #486 standing-domain spin-up and tear-down workflows (`aws-domain-up`, `aws-domain-down`): an instance-type short list, domains named `yangdb-smoke-` plus a secret suffix.
+- [x] 2026-12-22 #487 run ids and the deployer role name removed from public files.
+- [ ] 2026-12-22 **planner count cap** (in review, #488): planner start counts are exact above 10,000 (the count asks OpenSearch for the exact hit total); tick this when #488 merges.
+- [ ] **Engine CSV load streaming**: in progress (PR pending).
+- [ ] Planned, not run: **the 3-node 10M-row run** (the spin-up is dispatched and waits for approval).
 - [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
 
 ## Release 0.18.1 ✅ (patch of 0.18.0, released 2026-12-19)
@@ -645,7 +651,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
   - [x] AWS smoke: next-page error path #411, scale input #413, projection and Horse checks in pages and run 9 recorded #416 #419, results.json and report #417 #424, topology page #421, several engine tasks on one runner #423 #426, fake-key unit test #427, dropped connection asked once more (Q59) #428, `fuse-mcp` over stdio #436, lone 502 a warning #444, Q54 engine-log window #404.
   - [x] Planning and process: F2.2 design note #425, F2.2 and showcase datasets moved to 0.19.0 #429, OpenTelemetry on the roadmap #441, AWS multi-task and multi-node runs after 0.18.0 #443, merge and docs-batching rules #438, CI skips on docs-only PRs #440, roadmap batches #398 #435.
 - [x] Carried to the next release, listed in the notes: Q54/Q59 (dropped connection, cause unconfirmed), Q60, the cursor-id race when two tasks make cursors on a read-back query (unverified), Q57, Q36, Q45, F35.3b PR B/C and F35.4b.
-- [ ] **Moved to 0.19.0:** F2.2, S3 to S6, MCP streamable HTTP, S7 with vectors, OpenTelemetry, load gauges, load-aware router, AWS smoke on several engine tasks and on a multi-node domain.
+- [ ] **Moved to 0.19.0:** F2.2, S3 to S6, MCP streamable HTTP, S7 with vectors, OpenTelemetry, load gauges, load-aware router, AWS smoke on several engine tasks and on a multi-node domain. On 2026-12-22 S6, S7 with vectors and OpenTelemetry moved on to 0.20.0.
 
 ## Release 0.17.1 ✅ (patch of 0.17.0, prepared 2026-12-15, released 2026-12-16)
 - [x] Branch `release-prep-0.17.1` (PR into `release/0.17.x`): poms (26) and the MCP server version set to `0.17.1`, notes
@@ -1581,7 +1587,7 @@ here), queried with SPARQL through R2RML mappings, with RDFS / OWL 2 QL reasonin
 Ossie is not a query engine: it is a hub-and-spoke interchange format for BI semantic layers (datasets,
 relationships, metrics, `ai_context`) with converters to dbt, Cube, Tableau, Snowflake, Power BI and others.
 Listed in the order recommended.
-- [ ] F45 **SPARQL that standard tools can use** *(0.19.0)*: fix the open SPARQL projection bullet of Q36 first, then publish a
+- [ ] F45 **SPARQL that standard tools can use** *(0.20.0, moved from 0.19.0 on 2026-12-22)*: fix the open SPARQL projection bullet of Q36 first, then publish a
       coverage table like F36's (Ontop covers almost all of SPARQL 1.1), then `CONSTRUCT` and `ASK`, then an endpoint
       that follows the W3C SPARQL 1.1 Protocol (content negotiation, standard result formats), so RDF clients and
       editors can talk to YANG-DB. *(medium; Opus, changes query answers)*
@@ -1697,15 +1703,15 @@ Listed in the order recommended.
       Done 2026-12-11: `aiContext` `{description, synonyms[], instructions, exampleQuestions[]}` on `EntityType`,
       `RelationshipType` and `Property`, optional and omitted when empty; in the Dragons ontology; tests in
       `AiContextTest` and `CatalogOntologyAiContextTest`.
-- [ ] F47 **Class and property hierarchies at query time** *(0.19.0)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
+- [ ] F47 **Class and property hierarchies at query time** *(0.20.0, moved from 0.19.0 on 2026-12-22)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
       OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
       union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.
       *(medium; Opus, changes query answers)*
-- [ ] F48 **Standard mappings in and out, and an RDF export** *(0.19.0)*: import R2RML, or RML for JSON sources (a closer fit
+- [ ] F48 **Standard mappings in and out, and an RDF export** *(0.20.0, moved from 0.19.0 on 2026-12-22)*: import R2RML, or RML for JSON sources (a closer fit
       for documents), into YANG-DB's mappings (F21); export the mapped graph as N-Triples or Turtle, like
       `ontop materialize` (today only CSV, JSON and XML convert into RDF, `CsvToRdfConverter` and its siblings).
       *(medium)*
-- [ ] F49 **Constraints in mappings that the planner uses** *(0.19.0)*: declare unique keys, foreign keys, not-null and
+- [ ] F49 **Constraints in mappings that the planner uses** *(0.20.0, moved from 0.19.0 on 2026-12-22)*: declare unique keys, foreign keys, not-null and
       cardinality on mapped indices (Ontop's lens constraints), so the planner can drop redundant joins and choose
       better plans. Design note first. *(medium–large; Opus, changes query answers)*
 - [ ] F50 **Ossie interchange and metrics**: export the ontology as an Ossie model (indices as datasets, relationship
@@ -1714,7 +1720,7 @@ Listed in the order recommended.
       matrix in the style of Ossie's `interop/` (also for OWL and the GraphQL schema). Export as SHACL shapes is a
       follow-up for F7. *(medium)*
 
-- [ ] F51 **Logical entities defined by a query** *(0.19.0; proposed 2026-12-10)*: a business entity or
+- [ ] F51 **Logical entities defined by a query** *(F51.1 in 0.19.0, done; F51.3 in 0.20.0; proposed 2026-12-10)*: a business entity or
       relationship type defined as a query over indices rather than as one index, the Global-As-View pattern of
       virtual knowledge graphs. Prior art: R2RML's `rr:sqlQuery` logical tables and Ontop lenses, RML logical sources,
       Ossie / Cube / LookML derived datasets, SQL:2023 property graphs over views (Oracle), and Elasticsearch /
@@ -1755,7 +1761,7 @@ in any Dashboards, including Amazon OpenSearch Service.
         on users' real trace data.
       - **Path depth:** deep call chains need variable-length paths (F2.2).
 
-**More showcase datasets** (proposed 2026-12-02, planned for **0.19.0**, moved from 0.18.0 on 2026-12-17; see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
+**More showcase datasets** (proposed 2026-12-02, S3 to S5 planned for **0.19.0** (moved from 0.18.0 on 2026-12-17), S6 and S7 with vectors for **0.20.0** (moved 2026-12-22); see the [release plan](#release-plan-set-2026-12-02)). S1 and S2 cover transport and observability, and Dragons covers a
 synthetic social graph. These add well-known public data from other domains, each chosen for a kind of graph question
 the existing examples don't ask. Each one follows the S1/S2 pattern: a loader under `examples/<name>/`, 5–10 queries in
 e2e, an interactive page under `docs/examples/<name>/`, and queries that use paths, patterns, `NOT` and `search.*`.

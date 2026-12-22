@@ -275,7 +275,7 @@ filter entity. Both need converter changes. Model: Opus (changes query answers).
    bumps; the schema cache rebuilds an ontology's schema when its version changed, checked per query.
 6. **Minimum engine version.** A provider with a `Filter` entity carries `minEngineVersion` (`0.19.0`); an older
    engine refuses the unknown mapping kind, and unknown kinds and stray `of` / `query` keys are refused, not ignored.
-7. **Track total hits:** not fixed here; its own item.
+7. **Track total hits:** not fixed here; its own item, built as the planner count cap (in review, #488).
 
 Deviations from sections 2 and 3, found while building:
 - **Hops into a `Filter` entity** read the base's pair and check the far end (the `PROMISE_FILTER` step relabels a
