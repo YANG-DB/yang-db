@@ -262,6 +262,40 @@ active hours, Opus** for phases 0-2 (planner, executor), Sonnet for phase 3 docs
 | 3 | e2e oracle and cases, TCK re-run, Cypher page, coverage yml row `pat-varlength`, aws.md, PROJECT.md limits | 2 |
 | later | `*0..`, `RETURN r`, two variable steps, visited-set mode, V1 `RelPattern` / `findPath` moved onto the op | separate |
 
+## Phase 0 spike: findings (2026-12-22)
+
+Test: `VariableLengthRepeatTraversalTest` (fuse-dv-unipop), on the embedded node in the loader layout (one document
+per direction, ids `<id>.out` / `<id>.in`), with the production `FuseStandardStrategyProvider`. Six dragons, each
+fires on the next two and freezes the one opposite. The traversal is the one the GTA will build:
+`V().as(A).has(constraint) .repeat(outE().as(A-->B).has(constraint Fire).otherV()[type check].as(A-->B_n))
+.emit(loops >= n).times(m).path()`. Searches are counted at the client.
+
+**Found first: the bulk `repeat()` returned nothing.** With `emit()`, `until()` or any lambda step in the body,
+`UniGraphRepeatStep` returned no paths and sent no hop search. A plain `repeat().times(m)` only seemed to work because
+TinkerPop's `RepeatUnrollStrategy` unrolls it into m hops before unipop sees it. Cause: `UniGraphRepeatStep` asks the
+body for a result before it adds the starts, so the body's first `UniBulkStep` reads an empty input; javaslang's
+`flatMap` checks its source once and stays empty, and `UniBulkStep` only read its starts again after a `reset()`.
+Fix (one line, `UniBulkStep.processNextStart`): read the starts again whenever the results ran out.
+
+| Check | Result | Evidence |
+|---|---|---|
+| (a) the edge constraint is folded into the search inside the repeat | **pass** | the strategized body is `UniGraphVertexStep(OUT,edge)@[A-->B]` with no `HasStep` left; each hop search's query holds `"Fire"` and not `Freeze`; 14 paths from d0 over 3 levels, all Fire (a leaked constraint would add the Freeze relationships) |
+| (b) one search per bulk per level, not per traverser | **pass** (after the fix) | from d0, levels of 1, 2 and 4 traversers: 1 start search + 3 hop searches; from all six dragons (6, 12, 24 traversers, 84 paths): again 1 + 3; with the far end's type check (promise filter) in the body: 1 + 2 per level = 7 |
+| (c) a label per level in `path.labels()` | **pass, with a change** | every level's relationship and node are in the path, in order, under the body's static labels: `[A], [A-->B], [A-->B_n], [A-->B], [A-->B_n], …`. The level is the position. An element is in the path only if its step has a label (the traversers keep labelled paths). Labels added at run time (`traverser.addLabels(tag + loops)`) were not reliable: they replaced the step's own label, or lost the element before them. `Path.get(Pop.all, label)` returned one element, not one per level. So the GTA keeps static labels and the cursor numbers them: the cursors read `path.labels()` by index already, and the i-th `A-->B` becomes `<relTag>_r<i>` there (PR 4) |
+| (d) `bothE()` gives the two documents of one relationship one id | **pass** | `DiscreteEdgeConverter` drops the `.out` / `.in` suffix: from d0, 16 two-hop paths, of which the 4 that walk back over the relationship they came by have the same id (`Fire:Fire0_1`) at both levels, so `DistinctMatches.usesEachRelationshipOnce` (type and id) drops them |
+| (e) `BudgetedSearch` counts every level | **pass** | `maxNodes` 13 passes and 12 fails at hop `A-->B` (1 start + 2 + 4 + 6 relationships read); `maxFrontier` 6 passes and 5 fails (1 + 2 + 3 distinct dragons) |
+
+Also found:
+
+- **`maxFrontier` adds up over the levels**, because every level is the same hop (`A-->B`) for `BudgetScope`. Over
+  pages it already adds up, so this is in line with F26; aws.md should say it when the feature ships (PR 5).
+- **Not tested: a level split over several bulks.** `UniBulkStep` caches its bulk-size factory in a static field, so
+  a second graph in the same JVM cannot get a smaller `bulk.max` (pre-existing, flagged, not fixed). A frontier
+  above `unipop.bulk.max` is split into more searches; the end step adds each result back before the next bulk is
+  read, so levels should stay apart, but this is not shown.
+- **`emit(loops >= n)` needs a lambda** in TinkerPop 3.2.5 (no `loops()` step): a small `Predicate` class in the GTA.
+- **Go for option B.** The fix is the only engine change; everything else the plan assumed holds.
+
 ## Surprises found while writing this
 
 - unipop already has a bulk `repeat()` step registered in the engine's strategy provider, never emitted by a plan.
