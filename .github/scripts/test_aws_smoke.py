@@ -1943,7 +1943,7 @@ esac
         with open(os.path.join(self.tmp, "python3"), "w") as f:
             f.write(f"""#!/usr/bin/env bash
 case "$1" in
-  *sigv4_call.py) echo "$*" >> "{self.sig}"; prev=""; for a in "$@"; do [ "$prev" != --data ] || cat "$a" >> "{self.sig}"; prev="$a"; done; exit "${{FAKE_SIGV4_RC:-0}}" ;;
+  *sigv4_call.py) echo "$*" >> "{self.sig}"; prev=""; for a in "$@"; do [ "$prev" != --data ] || cat "$a" >> "{self.sig}"; prev="$a"; done; [ -z "${{FAKE_SIGV4_ERR:-}}" ] || echo "$FAKE_SIGV4_ERR" >&2; exit "${{FAKE_SIGV4_RC:-0}}" ;;
   *) exec "{sys.executable}" "$@" ;;
 esac
 """)
@@ -2034,17 +2034,22 @@ esac
         self.assertEqual(script, options)
         self.assertRegex(text, r'instance_type:\n(?:        .*\n)*?        type: choice')
 
-    def test_the_template_puts_zero_replicas_on_the_engine_and_smoke_indices_as_master_user(self):
+    def test_the_template_step_deletes_the_stale_composable_template_and_puts_none(self):
         self.domains(self.NAME)
         r = self.run_sh(SMOKE_SH, "domain-template")
         self.assertEqual(0, r.returncode, r.stderr)
         sig = open(self.sig).read()
-        self.assertIn("PUT https://search-x.us-east-2.es.amazonaws.com/_index_template/yangdb-standing-no-replicas --data", sig)
-        body = json.loads(sig[sig.index("{"):])
-        self.assertEqual(0, body["template"]["settings"]["index"]["number_of_replicas"])
-        for p in (".yangdb_load_profile", ".idgenerator", "fuse_node_info", "projection", "fuse_system", "smoke_knn", "smoke_probe_*", "dragon"):
-            self.assertIn(p, body["index_patterns"])
+        self.assertIn("DELETE https://search-x.us-east-2.es.amazonaws.com/_index_template/yangdb-standing-no-replicas", sig)
+        self.assertNotIn("PUT", sig, "a composable template over the engine's indices hides its legacy-template mappings")
         self.assert_no_identifier(r)
+
+    def test_the_template_step_accepts_404_as_already_absent_and_fails_on_other_errors(self):
+        self.domains(self.NAME)
+        r = self.run_sh(SMOKE_SH, "domain-template", FAKE_SIGV4_RC="1", FAKE_SIGV4_ERR="HTTP 404")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = self.run_sh(SMOKE_SH, "domain-template", FAKE_SIGV4_RC="1", FAKE_SIGV4_ERR="HTTP 403")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("could not be removed", r.stderr)
 
     # ---- tear down ----
     def test_down_refuses_without_the_exact_word_delete_before_any_aws_call(self):
@@ -3443,6 +3448,21 @@ esac
         sc.check_multi_node(self.domain(nodes=2, health="yellow"), 2)
         self.assertEqual("FAIL", sc.rows[0][3])
         self.assertEqual("yellow", sc.results["cluster"]["status"])
+
+    def test_the_shard_listing_asks_only_for_the_engine_indices_and_a_refusal_names_what_was_asked(self):
+        sc = self.sc()
+        d = self.domain()
+        sc.check_multi_node(d, 2)
+        asked = [p.split("?")[0] for m, p in d.seen if p.startswith("/_cat/shards")]
+        self.assertEqual(["/_cat/shards/" + ",".join(sc.ENGINE_INDICES)], asked)
+        sc.rows.clear()
+        refused = self.domain()
+        inner = refused.handler
+        refused.handler = lambda m, p, b: (403, "no permissions") if p.startswith("/_cat/shards") else inner(m, p, b)
+        sc.check_multi_node(refused, 2)
+        row = [r for r in sc.rows if r[0] == "shards per node"][0]
+        self.assertEqual("FAIL", row[3])
+        self.assertIn("HTTP 403 for GET /_cat/shards/dragon,", row[2])
 
     def test_a_node_without_shards_fails_the_spread_row(self):
         sc = self.sc()

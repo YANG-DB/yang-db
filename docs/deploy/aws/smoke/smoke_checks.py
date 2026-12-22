@@ -1263,10 +1263,11 @@ def check_multi_node(domain, n, zone_aware=False, masters=False):
                 f"{got.get('status', f'HTTP {status}')}, timed out: {got.get('timed_out')}", got.get("status") == "green")
     finally:
         domain.call("DELETE", f"/{MULTI_NODE_SCRATCH}")
-    status, text = domain.call("GET", "/_cat/shards?format=json&h=index,shard,prirep,state,node")
+    asked = "/_cat/shards/" + ",".join(ENGINE_INDICES) + "?format=json&h=index,shard,prirep,state,node"   # not all indices: the deployer role is denied the system ones
+    status, text = domain.call("GET", asked)
     shard_rows = engine_shards(json.loads(text or "[]")) if status == 200 else None
     if shard_rows is None:
-        add("shards per node", "-", f"HTTP {status}", False)
+        add("shards per node", "-", f"HTTP {status} for GET {asked.split('?')[0]}: {text[:140]}", False)
     else:
         spread = shards_per_node(shard_rows)
         cl["shards_per_node"] = spread

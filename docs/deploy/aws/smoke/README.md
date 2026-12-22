@@ -332,9 +332,10 @@ policy, the wait loop and the masking of `smoke.sh create`).
   Fixed: public access, HTTPS enforced (TLS 1.2+), node-to-node and at-rest encryption with the AWS-owned key, fine-grained access control with the
   deployer role as IAM master user (no internal user database), an access policy for only the deployer and the engine role. No S3 Tables, no
   Identity Center, no OpenSearch UI. The domain is **tagged `yangdb-standing=true`**. It waits until Active (at most 45 minutes), assumes the
-  role again, and as master user puts the index template `yangdb-standing-no-replicas` (`number_of_replicas` 0 for `.yangdb_load_profile`,
-  `.idgenerator`, `fuse_node_info`, `fuse_system`, `projection`, `projection_*`, `smoke_probe_*` and the Dragons tutorial indices and `smoke_knn`).
-  A request that sets `number_of_replicas` itself still wins over a template. The credentials: the first hour covers the create and the wait (the
+  role again, and as master user deletes the index template `yangdb-standing-no-replicas` if the domain has it (an earlier version of the spin-up
+  put it; it matched the engine's indices and, because OpenSearch ignores legacy `_template`s once a composable `_index_template` matches, hid the
+  mappings and settings the engine relies on: the engine's reads came back empty). No template is put: replicas 0 come from the quickstart config the engine image is
+  built on (`opensearch.index.replicas = 0`), and the smoke's own indices set theirs. The credentials: the first hour covers the create and the wait (the
   same 45-minute limit as the smoke); a new assume-role gives the template call its own.
 - **`then_smoke`** (default off): when the domain is Active, the last step runs `gh workflow run aws-smoke.yml` with the workflow token
   (`actions: write`), `use_existing_domain=true`, the shape this run created (`data_nodes`, `dedicated_masters`, `zone_aware`, so the smoke's shape check
@@ -367,7 +368,7 @@ these (placeholders: account `123456789012`; nothing here says which are already
 - `es:ListDomainNames` (resource `*`) and `es:CreateDomain` / `es:AddTags` / `es:ESHttp*` are what the smoke already uses: check.
 - `es:UpdateDomainConfig` is not called by these workflows; it is listed because the console and later changes need it: check whether you want it.
 - `iam:PassRole` is **not** needed to create a domain with an IAM master user and no service role: check (not verified against AWS).
-- The master-user call (the index template) is signed by the deployer role as the domain's FGAC master user (`es:ESHttp*` above).
+- The master-user call (the removal of the stale index template) is signed by the deployer role as the domain's FGAC master user (`es:ESHttp*` above).
 
 
 ## What it costs

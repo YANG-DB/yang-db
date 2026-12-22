@@ -364,6 +364,17 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q65 — A composable index template matching an engine index silently hides the engine's mappings and settings · **open** (engine follow-up)
+- **Found by** the standing-domain smoke (2026-12-22): engine reads came back empty. The smoke's `domain-template` step had put a
+  composable `_index_template` (`yangdb-standing-no-replicas`) whose patterns included the tutorial indices.
+- **Cause:** the engine creates an index bare and relies on a legacy `_template` for its mappings and settings
+  (`DataLoaderUtils`, `ElasticIndexProviderMappingFactory`). OpenSearch ignores legacy templates when a composable template matches,
+  without an error: `type` became `text`, `horse` got 5 shards instead of 1.
+- **Fixed on the smoke side:** the step now deletes that template instead of putting it (`smoke.sh domain-template`).
+- **Open (engine):** create each index with explicit settings and mappings in the create request (not through a legacy template), or
+  fail loudly when the created index lacks the expected mapping, so a matching composable template can't hide them. Documented
+  meanwhile in `docs/deploy/aws.md` ("Index settings").
+
 ### Q64 — The engine planned a variable-length relationship as one hop · **fixed** (F2.2 PR 4)
 - **Found by** the PR 4 Docker e2e (2026-12-22): `MATCH (a:Person)-[:Know*1..2]->(b:Person) WHERE a.name = 'Braden
   Heaney' RETURN *` returned 8 rows (the one-hop answer); the stored Know edges give 95 paths (8 of one relationship,

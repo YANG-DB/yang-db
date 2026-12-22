@@ -1,5 +1,5 @@
 # AWS standing domain: spin up. Creates the standing OpenSearch domain (the one the smoke workflow's use_existing_domain attaches to),
-# waits until it is Active, and applies the index template yangdb-standing-no-replicas. It costs money for as long as the domain
+# waits until it is Active, and removes a stale index template yangdb-standing-no-replicas if one is there. It costs money for as long as the domain
 # exists: it starts only by hand (Actions > "AWS standing domain: spin up" > Run workflow), never on a pull request or a push, and its
 # environment (aws-smoke) makes a person approve each run. Refuses, before creating anything, if the domain already exists.
 # The domain is named yangdb-smoke-<the environment secret AWS_SMOKE_EXISTING_DOMAIN>: never an input, never printed. It is tagged
@@ -138,7 +138,7 @@ jobs:
           role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
           aws-region: us-east-2
 
-      - name: Apply the index template yangdb-standing-no-replicas (as master user)
+      - name: Remove the stale index template yangdb-standing-no-replicas (as master user)
         run: bash docs/deploy/aws/smoke/smoke.sh domain-template
 
       # then_smoke: the smoke's own run, attached to this domain. The shape inputs are the ones this run created, so the smoke's check
