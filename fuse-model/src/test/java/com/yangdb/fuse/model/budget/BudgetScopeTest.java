@@ -97,6 +97,31 @@ public class BudgetScopeTest {
     }
 
     @Test
+    public void testPathsCountPerLevelAndFailNamingMaxPaths() {
+        BudgetScope scope = new BudgetScope(new TraversalBudget().withMaxPaths(2L));
+        assertTrue(scope.path("B", 1));
+        assertTrue(scope.path("B", 1));
+        // another level, and another hop, count on their own
+        assertTrue(scope.path("B", 2));
+        assertTrue(scope.path("D", 1));
+        BudgetExceededException e = failure(() -> scope.path("B", 1));
+        assertEquals(TraversalBudget.MAX_PATHS, e.getBreach().getBudget());
+        assertEquals("B", e.getBreach().getHop());
+        assertTrue(e.getMessage(), e.getMessage().contains("maxPaths=2 at hop 'B'"));
+        assertTrue(e.getMessage(), e.getMessage().contains("fuse.traversal.budget.maxPaths"));
+    }
+
+    @Test
+    public void testPathsTruncateStopsEveryHop() {
+        BudgetScope scope = new BudgetScope(new TraversalBudget(null, null, null, null, truncate).withMaxPaths(1L));
+        assertTrue(scope.path("B", 1));
+        assertFalse(scope.path("B", 1));
+        assertEquals(TraversalBudget.MAX_PATHS, scope.getBreach().getBudget());
+        assertFalse(scope.path("B", 2));
+        assertFalse(scope.enter("D", 1));
+    }
+
+    @Test
     public void testNodesCountStartNodesAndEdgeEnds() {
         BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, null, null));
         assertEquals(2, drain(scope.nodes("A", Arrays.asList("a", "b").iterator())).size());

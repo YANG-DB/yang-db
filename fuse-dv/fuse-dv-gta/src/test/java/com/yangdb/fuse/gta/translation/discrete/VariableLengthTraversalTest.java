@@ -327,6 +327,54 @@ public class VariableLengthTraversalTest {
         }
     }
 
+    /** the most partial paths one level holds: the edge-unique paths of 1, 2, ... m relationships, the largest set */
+    private static long widestLevel(int m) {
+        long widest = 0;
+        for (int k = 1; k <= m; k++) {
+            widest = Math.max(widest, enumerate(true, k, k).size());
+        }
+        return widest;
+    }
+
+    @Test
+    public void testMaxPathsCountsEachLevelOnItsOwn() {
+        AsgQuery query = query(Rel.Direction.RL);
+        long widest = widestLevel(3), all = enumerate(true, 1, 3).size();
+        Assert.assertTrue("the levels together pass the widest one", all > widest);
+        BudgetScope scope = new BudgetScope(new TraversalBudget().withMaxPaths(widest));
+        Assert.assertEquals(all, scope.run(() -> traversal(plan(query, 1, 3)).toList()).size());
+        Assert.assertNull(scope.getBreach());
+    }
+
+    @Test
+    public void testMaxPathsFailNamesTheBudgetAndTheHop() {
+        AsgQuery query = query(Rel.Direction.RL);
+        long limit = widestLevel(3) - 1;
+        try {
+            new BudgetScope(new TraversalBudget().withMaxPaths(limit)).run(() -> traversal(plan(query, 1, 3)).toList());
+            Assert.fail("expected maxPaths to be exceeded");
+        } catch (BudgetExceededException e) {
+            Assert.assertEquals(TraversalBudget.MAX_PATHS, e.getBreach().getBudget());
+            Assert.assertEquals(limit, e.getBreach().getLimit());
+            Assert.assertEquals("A<-->B", e.getBreach().getHop());
+            Assert.assertTrue(e.getMessage(), e.getMessage().contains("maxPaths=" + limit));
+        }
+    }
+
+    @Test
+    public void testMaxPathsTruncateKeepsThePathsFoundSoFar() {
+        AsgQuery query = query(Rel.Direction.RL);
+        BudgetScope scope = new BudgetScope(new TraversalBudget(null, null, null, null, TraversalBudget.OnBreach.truncate)
+                .withMaxPaths(widestLevel(3) - 1));
+        List<Assignment> rows = scope.run(() -> new PathsTraversalCursor(context(query, plan(query, 1, 3), new CreatePathsCursorRequest()))
+                .getNextResults(1000).getAssignments());
+        Assert.assertEquals(TraversalBudget.MAX_PATHS, scope.getBreach().getBudget());
+        Set<List<String>> all = enumerate(true, 1, 3), got = paths(rows);
+        Assert.assertFalse("some paths are found", got.isEmpty());
+        Assert.assertTrue(got.size() + " of " + all.size(), got.size() < all.size());
+        Assert.assertTrue("every row is a real path", all.containsAll(got));
+    }
+
     @Test
     public void testBudgetTruncateStopsAndRemembersWhy() {
         AsgQuery query = query(Rel.Direction.RL);

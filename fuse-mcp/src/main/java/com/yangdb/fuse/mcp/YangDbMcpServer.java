@@ -155,6 +155,7 @@ public final class YangDbMcpServer {
             + "\"maxNodes\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Nodes the traversal may reach\"},"
             + "\"maxFrontier\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Nodes one hop may expand\"},"
             + "\"maxEdgesPerNode\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Relationships one hop may follow from one node\"},"
+            + "\"maxPaths\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Partial paths a variable-length relationship [:T*n..m] may hold at one level\"},"
             + "\"timeoutMs\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Milliseconds the traversal may take\"},"
             + "\"onBreach\":{\"type\":\"string\",\"enum\":[\"fail\",\"truncate\"],\"description\":\"fail (default): an error naming the limit; "
             + "truncate: the rows found so far, flagged truncated\"}"

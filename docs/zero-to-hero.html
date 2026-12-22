@@ -1470,6 +1470,7 @@ renderPipe();
     ["maxNodes", "nodes reached: the starting nodes plus the far end of every relationship followed (twice reached counts twice)", "the cursor, all pages", 5000000, m],
     ["maxFrontier", "nodes one hop expands", "the cursor, per hop", 1000000, 2000000],
     ["maxEdgesPerNode", "relationships one hop follows from one node", "per hop and node", 100000, 100],
+    ["maxPaths", "partial paths a variable-length relationship holds at one level", "per hop and level", 100000, 1000],
     ["timeoutMs", "time one page call spends traversing", "each page call", 600000, 5000]
   ];
   function render(){

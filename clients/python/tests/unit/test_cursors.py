@@ -6,9 +6,9 @@ from yangdb.results import Ontology, Page
 
 def test_paths_and_budget():
     assert Cursor.paths().to_dict() == {"cursorType": "paths"}
-    b = Budget(max_nodes=3, max_frontier=4, max_edges_per_node=5, timeout_ms=6, on_breach="truncate")
+    b = Budget(max_nodes=3, max_frontier=4, max_edges_per_node=5, max_paths=7, timeout_ms=6, on_breach="truncate")
     assert Cursor.paths(b).to_dict()["budget"] == {
-        "maxNodes": 3, "maxFrontier": 4, "maxEdgesPerNode": 5, "timeoutMs": 6, "onBreach": "truncate"}
+        "maxNodes": 3, "maxFrontier": 4, "maxEdgesPerNode": 5, "maxPaths": 7, "timeoutMs": 6, "onBreach": "truncate"}
     assert Budget().to_dict() == {"onBreach": "fail"}
 
 

@@ -134,7 +134,7 @@ unchanged. The agent can then rewrite the query and try again.
 - **Page size:** `pageSize` defaults to 100 and is capped by `YANGDB_MCP_MAX_PAGE_SIZE` (default 100); a larger value
   is lowered to the cap, not refused. Page through a result with `read_projection` and `after`.
 - **Traversal budget:** `run_cypher` takes an optional `budget` (`maxNodes`, `maxFrontier`, `maxEdgesPerNode`,
-  `timeoutMs`, `onBreach`: `fail` or `truncate`). The engine's own caps stay the ceiling. Details:
+  `maxPaths`, `timeoutMs`, `onBreach`: `fail` or `truncate`). The engine's own caps stay the ceiling. Details:
   [traversal budgets in mcp.md](mcp.md#traversal-budgets) and the
   [budgets tutorial](../tutorial/sample/dragons/traversal-budgets.md).
 - **Read-only:** a query with `CREATE`, `MERGE`, `DELETE`, `SET` and the other write words is refused before it is sent.

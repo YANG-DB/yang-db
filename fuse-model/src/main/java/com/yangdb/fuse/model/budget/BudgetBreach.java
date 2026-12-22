@@ -40,7 +40,7 @@ public class BudgetBreach {
     /** F29: the neighbourhood cursor's cap on the distinct ids of its filter */
     public static final String MAX_IDS = "maxIds";
 
-    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code timeoutMs} */
+    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code maxPaths}, {@code timeoutMs} */
     public String getBudget() {
         return budget;
     }
