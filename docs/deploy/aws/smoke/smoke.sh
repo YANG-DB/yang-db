@@ -471,7 +471,7 @@ cmd_domain_up() {
 STANDING_TEMPLATE=yangdb-standing-no-replicas
 
 cmd_domain_template() {
-    local endpoint i err rc
+    local endpoint i err rc state
     redact "$DOMAIN" "$STANDING_SUFFIX"
     preflight || exit 2
     endpoint="$(endpoint_of)"
@@ -482,8 +482,11 @@ cmd_domain_template() {
         rc=0
         err="$(python3 "$HERE/sigv4_call.py" DELETE "https://${endpoint}/_index_template/${STANDING_TEMPLATE}" 2>&1 > /dev/null)" || rc=$?
         if [ "$rc" = 0 ] || [ "$err" = "HTTP 404" ]; then
-            log "Index template ${STANDING_TEMPLATE} is absent (a composable template hides the engine's mappings)"
-            summary_line "Index template \`${STANDING_TEMPLATE}\` is absent: a composable template over the engine's indices would hide their legacy-template mappings."
+            state=present_deleted; [ "$rc" = 0 ] || state=absent
+            log "Index template ${STANDING_TEMPLATE} is absent (${state}; a composable template hides the engine's mappings)"
+            summary_line "Index template \`${STANDING_TEMPLATE}\` is absent (${state}): a composable template over the engine's indices would hide their legacy-template mappings."
+            # the smoke run (aws-smoke.yml) passes this on to the checks as --standing-template (standing-args)
+            [ -z "${GITHUB_ENV:-}" ] || echo "SMOKE_STANDING_TEMPLATE=${state}" >> "$GITHUB_ENV"
             return 0
         fi
         echo "template call refused (attempt $i of 5): $err; waiting 20 seconds" >&2
@@ -719,7 +722,8 @@ cmd_image_args() {
 }
 
 cmd_standing_args() {
-    [ "$USE_EXISTING" = true ] && echo "--standing-domain" || true
+    [ "$USE_EXISTING" = true ] || return 0
+    echo "--standing-domain${SMOKE_STANDING_TEMPLATE:+ --standing-template $SMOKE_STANDING_TEMPLATE}"
 }
 
 cmd_cluster_args() {

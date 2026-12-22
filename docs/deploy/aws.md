@@ -492,7 +492,7 @@ indices keep what they have until you reindex.
 once a composable `_index_template` matches the index, silently: the index is created without them (a keyword field becomes
 `text`, shards and replicas fall back to the domain's defaults) and the engine's reads can come back empty, with no error. Keep
 any template of yours off the entity, relation and `projection*` index names, or remove it (the standing smoke domain had one
-for replicas; it is now deleted at spin-up, see the smoke README).
+for replicas; it is now deleted at spin-up and again at the start of every smoke run on a standing domain, so a domain made before the fix is repaired by its next smoke run, see the smoke README).
 
 **The codec on Amazon OpenSearch Service 2.19: checked (2026-12-10).** `zstd` and `zstd_no_dict` exist in OpenSearch since 2.9
 (upstream docs). On a real 2.19 domain the smoke test created an index with each of `zstd`, `zstd_no_dict`, `best_compression`

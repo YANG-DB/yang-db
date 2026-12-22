@@ -147,7 +147,7 @@ class Domain:
         return json.loads(text)["count"] if status == 200 else f"HTTP {status}"
 
 
-def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False, engine_image=None, engine_heap=None):
+def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, version=None, today=None, standing=False, engine_image=None, engine_heap=None, standing_template=None):
     """Every key exists from the start with null (not measured); the checks fill them in."""
     results.clear()
     results.update({
@@ -157,6 +157,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "engine_image": engine_image or None,   # the published image the run used (ghcr.io/yang-db/yang.db:X.Y.Z), null when the workflow built it
         "engine_heap": engine_heap or None,   # the engine container's heap (workflow input engine_heap, e.g. 2g), null = the image's default
         "standing_domain": bool(standing), "cleanup": None,   # standing_domain: the run used a domain made by hand (no name is ever written)
+        "standing_template": standing_template or None,   # the stale composable template at the start of a standing-domain run: present_deleted | absent
         "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
         "latency_ms": {}, "latency_ms_with_bulk_rows": {},
         "concurrency": None, "concurrency_with_bulk_rows": None,
@@ -1075,6 +1076,7 @@ DEFAULT_LOAD_ACTIONS = ('["write","indices:admin/create","indices:admin/settings
 CODECS = ["zstd", "zstd_no_dict", "best_compression", "default"]
 
 
+EXPECTED_STORAGE_SHARDS = 1
 STORAGE_INDEX = "horse"   # the index the bulk load writes (label Horse, see check_bulk_load)
 
 
@@ -1118,6 +1120,8 @@ def measure_storage(domain, index=STORAGE_INDEX):
         per = f"{st['bytes_per_row_primary']} bytes per row" if st["docs"] else "no rows, no bytes per row"
         add(label, "-", f"primary {st['primary_store_bytes']} bytes, total {st['total_store_bytes']} bytes, {st['docs']} docs, {per}, "
             f"{st['shards']} shards, {st['replicas']} replicas", None)
+        if st["shards"] is not None and index == STORAGE_INDEX:   # the engine's legacy template gives 1; a composable template over it gave 5
+            add(f"bulk-loaded index {index} has the {EXPECTED_STORAGE_SHARDS} primary shard its legacy template sets", "-", f"{st['shards']} shards", st["shards"] == EXPECTED_STORAGE_SHARDS)
 
 
 def probe_service(domain):
@@ -1863,6 +1867,8 @@ def main(argv=None):
     p.add_argument("--engine-heap", help="the engine container's heap of the run (smoke.sh image-args), recorded as engine_heap in results.json")
     p.add_argument("--standing-domain", action="store_true", help="the domain was made by hand and outlives the run (smoke.sh standing-args): "
                    "recorded as standing_domain in results.json; no name is written. Required by --phase cleanup")
+    p.add_argument("--standing-template", choices=("present_deleted", "absent"), help="smoke.sh domain-template found the stale composable template and "
+                   "deleted it, or found none (smoke.sh standing-args); recorded as standing_template in results.json")
     p.add_argument("--cleanup-stage", choices=["start", "end"], default="end", help="--phase cleanup: start (before the checks; its outcome is kept in "
                    "--cleanup-state) or end (adds both to results.json under cleanup)")
     p.add_argument("--cleanup-state", default="cleanup_start.json", help="--phase cleanup: where the start stage keeps its outcome for the end stage")
@@ -1881,7 +1887,7 @@ def main(argv=None):
     mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID"), os.environ.get("SMOKE_DOMAIN"), os.environ.get("ENGINE_ROLE_NAME")]
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
-    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, engine_image=a.engine_image, engine_heap=a.engine_heap)
+    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, standing_template=a.standing_template, engine_image=a.engine_image, engine_heap=a.engine_heap)
     if (a.zone_aware and a.data_nodes < 2):
         p.error("--zone-aware needs --data-nodes 2 or 3")
     if a.data_nodes > 1 or a.dedicated_masters:   # recorded in both phases; the probe phase fills in the measured part
