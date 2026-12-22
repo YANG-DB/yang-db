@@ -206,6 +206,9 @@ def run_order(results):
             hp = heap_text(results[n].get("engine_heap"))
             if hp:
                 label += f", {hp} engine heap"
+            nodes = get(results[n], "cluster", "data_nodes")
+            if isinstance(nodes, int) and nodes > 1:
+                label += f", {nodes} data nodes"
         if n.endswith(MULTI_SUFFIX):
             k = get(results[n], "multi_task", "engine_tasks")
             label += f", {k} engines" if isinstance(k, int) else ", several engines"
@@ -360,6 +363,23 @@ PAGE = """<!DOCTYPE html>
       answered 500 with Java heap space and concurrent queries fell to 5 of 50 right. After the fix, 62 checks passed and 0 failed; the 2,000,000-row
       projection saved 2,000,500 rows, and 50 of 50 concurrent queries were right. This was a single run. Counting the Horse rows in pages of 10,000
       takes about 125 seconds, which was not changed by the fix. The 750,000-row run described above is replaced by this one in the table.</p>
+    <p class="muted">The Large run shown now is the run of 2026-12-22 on three data nodes (r8g.large, a 2 GB engine heap, no standing index template):
+      10,000,000 rows stored in 454.6 seconds (21,997 rows per second), 69.7 bytes per row on the primary, the Horse index on 1 shard with 0 replicas, the cluster
+      green, and 50 of 50 concurrent queries right (with and without the bulk rows). 62 checks passed and 3 failed. Two of the failures are the count of the
+      Horse rows in pages of 10,000 and the projection of about 10,000,000 rows: both answered HTTP 422, and the cause is being investigated (the results
+      do not name it). The third, the shards-per-node check, was a request-signing fault for query-string commas that was fixed afterwards in the signer.
+      The Medium standing run of the same day (100,000 rows, three data nodes, after the template fix) passed 65 checks and failed 1, the same
+      shards-per-node check. The 2,000,000-row run of 2026-12-19 on one r8g.medium node described above is replaced by the 10,000,000-row run in this page
+      (it remains in the repository history). AWS cost was not measured.</p>
+  </div>
+</section>
+
+<section id="failed">
+  <div class="wrap">
+    <h2>Failed runs and why</h2>
+    <p class="muted">Two runs on 2026-12-22 failed 29 of their checks each and are not shown in the charts: one with 10,000,000 rows, one with 100,000 rows, both on
+      three data nodes. The cause was a stale index template on the standing domain that hid the engine's own mappings; it was found afterwards and the smoke
+      scripts were fixed. Their numbers are kept as files under <a href="@@GH@@docs/benchmarks/aws/failed">docs/benchmarks/aws/failed</a>, not as results.</p>
   </div>
 </section>
 

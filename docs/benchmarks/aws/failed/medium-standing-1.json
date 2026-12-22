@@ -1,0 +1,187 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 100000,
+    "requests": 1,
+    "requests_answered": 1,
+    "rows_per_second": 33157,
+    "rows_stored": 100000,
+    "seconds": 3.0
+  },
+  "bulk_rows": 100000,
+  "checks": {
+    "failed": 29,
+    "failed_names": [
+      "count of Dragon",
+      "count of Person",
+      "count of Horse",
+      "count of Kingdom",
+      "count of Guild",
+      "one hop MemberOf, Person to Guild (the CSV edges whose two vertices exist)",
+      "one hop Own, Person to Dragon (the CSV edges whose two vertices exist)",
+      "10 workers, 50 one-hop queries, each answers 83",
+      "save a projection (projection_dragons)",
+      "budget: no budget, every row and no truncated flag",
+      "budget: maxNodes=3 with onBreach fail is refused with 422 naming the budget and the hop",
+      "budget: maxNodes=3 on the cursor page route is refused with 422 naming the budget and the hop",
+      "budget: maxNodes=3 with onBreach truncate gives fewer rows and the truncated flag",
+      "subgraph: resultType subgraph, rows read",
+      "subgraph: distinct Own edges = the CSV edges whose two vertices exist",
+      "subgraph: hops (Person 0, Dragon 1, Own 1), each edge Own between a Person and a Dragon",
+      "mcp: GET /query/cypher/run answers a page of Dragon rows (run_cypher)",
+      "check_mcp_routes",
+      "mcp process: tools/call run_cypher returns rows",
+      "projection, about 100000 rows: rows saved against rows of the normal run",
+      "projection, about 100000 rows: rows saved against rows of the normal run",
+      "count of Horse (bulk rows), in pages of 10000",
+      "10 workers, 50 one-hop queries, each answers 83",
+      "budget: no budget, every row and no truncated flag",
+      "budget: maxNodes=3 with onBreach fail is refused with 422 naming the budget and the hop",
+      "budget: maxNodes=3 on the cursor page route is refused with 422 naming the budget and the hop",
+      "budget: maxNodes=3 with onBreach truncate gives fewer rows and the truncated flag",
+      "count of Dragon after the restart",
+      "shards per node"
+    ],
+    "info": 38,
+    "passed": 34
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 21,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 16,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": "green",
+    "zone_aware": false
+  },
+  "concurrency": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 51.2,
+    "right": 0,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 67.9,
+    "right": 0,
+    "workers": 10
+  },
+  "date": "2026-12-22",
+  "engine_heap": "2g",
+  "engine_image": null,
+  "instance_type": "r8g.large.search",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 137,
+      "p50": 121,
+      "p95": 130,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 122,
+      "p50": 118,
+      "p95": 122,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 136,
+      "p50": 121,
+      "p95": 132,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {
+    "count of Dragon": {
+      "max": 132,
+      "p50": 125,
+      "p95": 129,
+      "runs": 20
+    },
+    "count of Horse (bulk rows, pages of 10000)": {
+      "max": 150,
+      "p50": 147,
+      "p95": 150,
+      "runs": 2
+    },
+    "first page of 10 Horses": {
+      "max": 175,
+      "p50": 127,
+      "p95": 175,
+      "runs": 10
+    },
+    "first page of 10 Persons": {
+      "max": 130,
+      "p50": 123,
+      "p95": 125,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 131,
+      "p50": 125,
+      "p95": 128,
+      "runs": 20
+    }
+  },
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": 0,
+    "write_rejected": 0
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 45,
+      "normal_run_ms": 185,
+      "read_back_ms": 28,
+      "read_back_pages": 1,
+      "read_first_page_p50_ms": 23,
+      "rerun_first_page_p50_ms": 125,
+      "saved_rows": null,
+      "target_rows": 100000,
+      "write_ms": 126
+    },
+    {
+      "aggregate_p50_ms": 44,
+      "normal_run_ms": 152,
+      "read_back_ms": 26,
+      "read_back_pages": 1,
+      "read_first_page_p50_ms": 23,
+      "rerun_first_page_p50_ms": 128,
+      "saved_rows": null,
+      "target_rows": 100000,
+      "write_ms": 124
+    }
+  ],
+  "restart_healthy_seconds": 6,
+  "scale": "medium",
+  "schema_version": 1,
+  "standing_domain": true,
+  "storage": {
+    "bytes_per_row_primary": 92.1,
+    "docs": 100500,
+    "index": "horse",
+    "primary_store_bytes": 9260047,
+    "replicas": 0,
+    "shards": 5,
+    "total_store_bytes": 9260047
+  },
+  "volume_gb": 100
+}
