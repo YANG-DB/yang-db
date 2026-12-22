@@ -334,8 +334,8 @@ policy, the wait loop and the masking of `smoke.sh create`).
   Identity Center, no OpenSearch UI. The domain is **tagged `yangdb-standing=true`**. It waits until Active (at most 45 minutes), assumes the
   role again, and as master user deletes the index template `yangdb-standing-no-replicas` if the domain has it (an earlier version of the spin-up
   put it; it matched the engine's indices and, because OpenSearch ignores legacy `_template`s once a composable `_index_template` matches, hid the
-  mappings and settings the engine relies on: the engine's reads came back empty). No template is put: replicas 0 come from the engine image's
-  `opensearch.index.replicas=0`, and the smoke's own indices set theirs. The credentials: the first hour covers the create and the wait (the
+  mappings and settings the engine relies on: the engine's reads came back empty). No template is put: replicas 0 come from the quickstart config the engine image is
+  built on (`opensearch.index.replicas = 0`), and the smoke's own indices set theirs. The credentials: the first hour covers the create and the wait (the
   same 45-minute limit as the smoke); a new assume-role gives the template call its own.
 - **`then_smoke`** (default off): when the domain is Active, the last step runs `gh workflow run aws-smoke.yml` with the workflow token
   (`actions: write`), `use_existing_domain=true`, the shape this run created (`data_nodes`, `dedicated_masters`, `zone_aware`, so the smoke's shape check

@@ -466,7 +466,7 @@ cmd_domain_up() {
 # No index template on the standing domain. The engine creates its indices bare and relies on the legacy _template API for their mappings and
 # settings; OpenSearch ignores every legacy template once a composable (_index_template) one matches the index. An earlier version of this
 # step put a composable template over the engine's indices: the mappings were lost (a type became text, horse got 5 shards instead of 1) and
-# the engine's reads came back empty. Replicas 0 come from the image's opensearch.index.replicas=0, and the smoke's own indices set theirs.
+# the engine's reads came back empty. Replicas 0 come from the quickstart config the image is built on (opensearch.index.replicas = 0), and the smoke's own indices set theirs.
 # So the step only deletes that stale template, which repairs a domain that already has it.
 STANDING_TEMPLATE=yangdb-standing-no-replicas
 
