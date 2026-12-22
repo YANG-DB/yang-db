@@ -58,11 +58,14 @@ public class CsvLoadStreamingTest {
     }
 
     /** a client whose bulks all succeed; stub-only, so it keeps no reference to the requests it gets */
-    static Client okClient() {
+    static Client okClient(List<Integer> sizes) {
         Client client = Mockito.mock(Client.class, Mockito.withSettings().stubOnly());
         Mockito.when(client.bulk(Mockito.any())).thenAnswer(i -> {
+            BulkRequest request = i.getArgument(0);
+            if (sizes != null)
+                sizes.add(request.requests().size());
             PlainActionFuture<BulkResponse> future = new PlainActionFuture<>();
-            future.onResponse(allOk((BulkRequest) i.getArgument(0)));
+            future.onResponse(allOk(request));
             return future;
         });
         return client;
@@ -71,10 +74,10 @@ public class CsvLoadStreamingTest {
     static File horses(int rows) throws Exception {
         File file = File.createTempFile("horses", ".csv");
         file.deleteOnExit();
-        try (BufferedWriter out = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
-            out.write("id,name,weight,maxSpeed,distance\n");
-            for (int i = 0; i < rows; i++)
-                out.write("H" + i + ",horse number " + i + "," + (100 + i % 300) + "," + (30 + i % 40) + "," + (i % 500) + "\n");
+        try (Reader in = new HorseRows(rows); BufferedWriter out = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
+            char[] buffer = new char[8192];
+            for (int n = in.read(buffer); n >= 0; n = in.read(buffer))
+                out.write(buffer, 0, n);
         }
         return file;
     }
@@ -107,7 +110,7 @@ public class CsvLoadStreamingTest {
     @Test
     public void testLargeCsvFileLoadsEveryRowInChunks() throws Exception {
         File csv = horses(ROWS);
-        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(okClient(), horseTransformer(null), horseSchema());
+        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(okClient(null), horseTransformer(null), horseSchema());
         loader.setLoadSettings(new LoadSettings(LoadSettings.DEFAULT_MAX_ROWS, LoadSettings.DEFAULT_MAX_MB * 1024L * 1024L, 0, 1, false, false));
         LoadResponse<String, FuseError>[] response = new LoadResponse[1];
         long start = System.currentTimeMillis();
@@ -210,7 +213,7 @@ public class CsvLoadStreamingTest {
 
     @Test
     public void testMalformedRowLoadsTheRowsBeforeItAndReportsTheError() throws Exception {
-        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(okClient(), horseTransformer(null), horseSchema());
+        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(okClient(null), horseTransformer(null), horseSchema());
         loader.setLoadSettings(new LoadSettings(1, Long.MAX_VALUE, 0, 1, false, false));
         LoadResponse<String, FuseError> response = loader.load("Entity", "Horse",
                 "id,name,weight,maxSpeed,distance\nH1,a,1,1,1\nH2,b,1,1,1\nH3,\"unclosed,1,1,1\n", GraphDataLoader.Directive.INSERT);
@@ -224,14 +227,7 @@ public class CsvLoadStreamingTest {
     @Test
     public void testStringPayloadLoadsThroughTheSameChunks() throws Exception {
         List<Integer> sizes = new ArrayList<>();
-        Client client = Mockito.mock(Client.class, Mockito.withSettings().stubOnly());
-        Mockito.when(client.bulk(Mockito.any())).thenAnswer(i -> {
-            BulkRequest request = i.getArgument(0);
-            sizes.add(request.requests().size());
-            PlainActionFuture<BulkResponse> future = new PlainActionFuture<>();
-            future.onResponse(allOk(request));
-            return future;
-        });
+        Client client = okClient(sizes);
         IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(client, horseTransformer(null), horseSchema());
         loader.setLoadSettings(new LoadSettings(2, Long.MAX_VALUE, 0, 1, false, false));
         StringBuilder payload = new StringBuilder();
@@ -242,5 +238,26 @@ public class CsvLoadStreamingTest {
         LoadResponse<String, FuseError> response = loader.load("Entity", "Horse", payload.toString(), GraphDataLoader.Directive.INSERT);
         Assert.assertEquals(Arrays.asList(2, 2, 1), sizes);
         Assert.assertEquals(5, response.getResponses().get(1).getSuccesses().size());
+    }
+
+    @Test
+    public void testHeaderOnlyFileSendsNothingAndReportsNothing() throws Exception {
+        List<Integer> sizes = new ArrayList<>();
+        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(okClient(sizes), horseTransformer(null), horseSchema());
+        LoadResponse<String, FuseError> response = loader.load("Entity", "Horse", "id,name,weight,maxSpeed,distance\n", GraphDataLoader.Directive.INSERT);
+        Assert.assertTrue(sizes.isEmpty());
+        Assert.assertTrue(response.getResponses().get(1).getSuccesses().isEmpty());
+        Assert.assertTrue(response.getResponses().get(0).getFailures().isEmpty());
+    }
+
+    @Test
+    public void testMalformedFirstRowLoadsNothingAndReportsTheError() throws Exception {
+        List<Integer> sizes = new ArrayList<>();
+        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(okClient(sizes), horseTransformer(null), horseSchema());
+        LoadResponse<String, FuseError> response = loader.load("Entity", "Horse",
+                "id,name,weight,maxSpeed,distance\nH1,\"unclosed,1,1,1\n", GraphDataLoader.Directive.INSERT);
+        Assert.assertTrue(sizes.isEmpty());
+        Assert.assertEquals(1, response.getResponses().get(0).getFailures().size());
+        Assert.assertTrue(response.getResponses().get(0).getFailures().get(0).getErrorDescription().startsWith("the rows after row 0 were not loaded"));
     }
 }

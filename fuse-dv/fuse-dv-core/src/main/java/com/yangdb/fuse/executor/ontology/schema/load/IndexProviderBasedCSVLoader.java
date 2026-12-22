@@ -123,7 +123,7 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
             }
         }
 
-        try (Reader reader = new BufferedReader(new FileReader(data.getAbsoluteFile()))) {
+        try (Reader reader = new FileReader(data.getAbsoluteFile())) {
             return load(readCsv(type, label, reader), directive);
         }
     }

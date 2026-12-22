@@ -121,9 +121,11 @@ public class LoadUtils {
                                 Consumer<Consumer<DataTransformerContext<Object>>> source) {
         Response upload = new Response("upload");
         LoadProfile.Session session = profile.open();
+        ChunkedBulkLoader.Chunks chunks = loader.open(upload);
+        boolean[] started = {false};
         try {
-            ChunkedBulkLoader.Chunks chunks = loader.open(upload);
             source.accept(context -> {
+                started[0] = true;
                 for (List<DocumentBuilder> documents : Arrays.asList(context.getEntities(), context.getRelations())) {
                     for (DocumentBuilder document : documents) {
                         if (!document.isSuccess())
@@ -140,9 +142,20 @@ public class LoadUtils {
                     }
                 }
             });
-            chunks.close();
+        } catch (RuntimeException e) {
+            // nothing sent yet: the load failed as a whole, as before streaming
+            if (!started[0])
+                throw e;
+            // rows already went out: send the rest and answer with what was stored and why the load stopped
+            upload.failure(e instanceof FuseError.FuseErrorException ? ((FuseError.FuseErrorException) e).getError()
+                    : new FuseError("load stopped", e.toString()));
         } finally {
-            session.close();
+            try {
+                if (started[0])
+                    chunks.close();
+            } finally {
+                session.close();
+            }
         }
         return upload;
     }

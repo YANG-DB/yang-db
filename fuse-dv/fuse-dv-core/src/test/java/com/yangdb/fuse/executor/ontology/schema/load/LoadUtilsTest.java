@@ -146,6 +146,39 @@ public class LoadUtilsTest {
     }
 
     @Test
+    public void testAFailureAfterTheFirstBatchSendsWhatWasReadAndReportsIt() {
+        LoadSettings settings = new LoadSettings(100, Long.MAX_VALUE, 0, 1, true, false);
+        LoadProfileTest.FakeOps ops = new LoadProfileTest.FakeOps().index("idx_dragon", "5s", 1);
+        List<Integer> sizes = new ArrayList<>();
+        Response upload = LoadUtils.loadChunked(RESOLVER, IndexRequest.OpType.INDEX, new ChunkedBulkLoader(settings, r -> {
+            sizes.add(r.requests().size());
+            return allOk(r);
+        }), new LoadProfile(ops, settings), batches -> {
+            batches.accept(context(150, 0));
+            throw new IllegalStateException("side lookup failed");
+        });
+        Assert.assertEquals("the half-full chunk still goes out", Arrays.asList(100, 50), sizes);
+        Assert.assertEquals(150, upload.getSuccesses().size());
+        Assert.assertEquals(1, upload.getFailures().size());
+        Assert.assertTrue(upload.getFailures().get(0).getErrorDescription().contains("side lookup failed"));
+        Assert.assertEquals("5s", ops.refresh.get("idx_dragon"));
+    }
+
+    @Test
+    public void testAFailureBeforeAnyBatchFailsTheWholeLoad() {
+        LoadSettings settings = new LoadSettings(100, Long.MAX_VALUE, 0, 1, true, false);
+        try {
+            LoadUtils.loadChunked(RESOLVER, IndexRequest.OpType.INDEX, new ChunkedBulkLoader(settings, LoadTestSupport::allOk),
+                    new LoadProfile(new LoadProfileTest.FakeOps(), settings), batches -> {
+                        throw new IllegalStateException("no header");
+                    });
+            Assert.fail("the load must fail as a whole");
+        } catch (IllegalStateException expected) {
+            Assert.assertEquals("no header", expected.getMessage());
+        }
+    }
+
+    @Test
     public void testIndexRequestCarriesIdOpTypeAndRouting() {
         DocumentBuilder doc = new DocumentBuilder(doc("7", "Dragon").getNode(), "7", "Dragon", java.util.Optional.of("route"));
         IndexRequest request = LoadUtils.indexRequest(RESOLVER, doc, IndexRequest.OpType.CREATE);
