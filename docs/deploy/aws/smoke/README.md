@@ -180,7 +180,8 @@ spread are what the checks expect, and that the node attribute is called `zone`.
 
 Every run writes **`results.json`** (`--results-json`): only measured numbers (scale name, instance type, volume GB, bulk rows,
 OpenSearch version, the UTC day, bulk load seconds and rows per second, each projection size, latency p50, p95 and max, concurrency,
-restart seconds, the domain's rejections, check counts and the names of failed checks); anything the run did not produce is `null`.
+restart seconds, the domain's rejections, check counts, the names of failed checks and, for each, a masked message of at most 300 characters in `checks.failure_messages`
+that keeps the error type: exception class, HTTP status, engine error text); anything the run did not produce is `null`.
 It holds no run id, endpoint, domain name, account, role, user, ARN, e-mail, IP or host name (the writer replaces any string that
 looks like one, and a test scans a fake run for them). The workflow uploads it as the artifact `aws-smoke-results` for 14 days and
 never prints it: the run page is public and run logs are deleted after each run, so the file is the only record of the numbers.

@@ -10,7 +10,7 @@ the run) is replaced by [removed], so the page shows what the engine said and no
 import argparse, os, re, sys
 
 # smoke_checks.RESULTS_FORBIDDEN is a subset (the unit test checks it)
-FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b"]
+FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-smoke-", r"\b\d{1,3}(?:\.\d{1,3}){3}\b", r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"]
 PROBLEM = re.compile(r"\b(ERROR|WARN|WARNING|SEVERE)\b|Exception\b|\bCaused by\b")
 
 
