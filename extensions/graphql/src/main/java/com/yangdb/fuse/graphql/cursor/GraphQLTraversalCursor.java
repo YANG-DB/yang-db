@@ -83,13 +83,13 @@ public class GraphQLTraversalCursor extends PathsTraversalCursor {
                     //todo verify existing current node has a relational field names as the label
                     //put new node as child node of current node with named relation label
                     ((CompositeLogicalNode)builder.getCurrentNode())
-                            .withChild(label, (LogicalNode) toEntity((Vertex) pathObject, this.eEntityBases.get(pathLabel)));
+                            .withChild(label, (LogicalNode) toEntity((Vertex) pathObject, this.eEntityBases.get(pathLabel).geteTag()));
                 } else {
-                    builder.withEntity(toEntity((Vertex) pathObject, this.eEntityBases.get(pathLabel)));
+                    builder.withEntity(toEntity((Vertex) pathObject, this.eEntityBases.get(pathLabel).geteTag()));
                 }
             } else if (Edge.class.isAssignableFrom(pathObject.getClass())) {
                 Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(pathLabel);
-                builder.withRelationship(toRelationship((Edge)pathObject,relTuple._1,relTuple._2,relTuple._3));
+                builder.withRelationship(toRelationship((Edge)pathObject,relTuple._1.geteTag(),relTuple._2,relTuple._2.geteTag(),relTuple._3.geteTag()));
             } else {
                 throw new UnsupportedOperationException("unexpected object in path");
             }
@@ -99,7 +99,7 @@ public class GraphQLTraversalCursor extends PathsTraversalCursor {
     }
 
     @Override
-    protected com.yangdb.fuse.model.logical.Vertex toEntity(Vertex vertex, EEntityBase element) {
+    protected com.yangdb.fuse.model.logical.Vertex toEntity(Vertex vertex, String tag) {
         String eType = vertex.label();
         List<Property> properties = Stream.ofAll(vertex::properties)
                 .map(this::toProperty)
@@ -107,7 +107,7 @@ public class GraphQLTraversalCursor extends PathsTraversalCursor {
                 .map(Optional::get)
                 .toJavaList();
         return new CompositeLogicalNode(vertex.id().toString(),eType)
-                .withTag(element.geteTag())
+                .withTag(tag)
                 .withProperties(properties);
 
     }
