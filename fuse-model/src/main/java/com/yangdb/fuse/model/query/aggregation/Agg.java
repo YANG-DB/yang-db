@@ -59,6 +59,22 @@ public class Agg extends AggLBase implements Tagged {
         setNext(next);
     }
 
+    //region Override Methods
+    @Override
+    public Agg clone() {
+        return clone(geteNum());
+    }
+
+    @Override
+    public Agg clone(int eNum) {
+        Agg clone = new Agg(eNum, eTag, getCon() == null ? null : getCon().clone(), getNext());
+        clone.setATag(getATag());
+        clone.setPer(getPer() == null ? null : getPer().clone());
+        clone.setB(getB());
+        return clone;
+    }
+    //endregion
+
     //region Properties
     public String geteTag() {
         return this.eTag;

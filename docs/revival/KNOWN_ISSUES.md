@@ -575,11 +575,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   on another engine task, such a query is skipped in the query list and `GET /fuse/query/{id}` on it fails. Not
   reproduced through the REST API; which queries produce an `Agg` node was not checked.
 - **Reach (checked in the code):** no translator (Cypher, SPARQL, GraphQL) makes an `Agg`: `count(...)` becomes a function
-  property on the relation. A v1 JSON query with an `Agg` could not be parsed for the same reason, so only a query built in
-  Java could be saved with one. Every other element type registered on `EBase` read back already.
-- **Fix:** default constructors on `Agg` and its base classes. That also makes a posted v1 query with an `Agg` parse, and no
-  planner step reads an `Agg`: tried on the planner, its condition was dropped in silence or the planning failed with a null
-  pointer. So `AsgStepsValidatorStrategy` refuses such a query and points to the `FunctionRelProp` count constraint.
+  property on the relation or the entity. A v1 JSON query with an `Agg` could not be parsed for the same reason, so only a
+  query built in Java could be saved with one. Every other element type registered on `EBase` read back already.
+- **Fix:** default constructors on `Agg` and its base classes, and an `Agg` copied by a rewrite stays an `Agg`. That also
+  makes a posted v1 query with an `Agg` parse, and no planner step reads an `Agg`: tried on the planner, its condition was
+  dropped in silence or the planning failed with a null pointer. So `AsgStepsValidatorStrategy` refuses such a query and
+  points to the `FunctionRelProp` count constraint. (The V1 schema lists `Agg` as "accepted, not specified", as it did
+  while it could not be parsed; that text is unchanged.)
 - **Tests:** `EBaseReadBackTest` (every registered element type, and an ASG with an `Agg` field by field; both failed before),
   `PlanCodecTest` (its group-by operators now wrap an `Agg`), `AsgStepsValidatorStrategyTest`.
 

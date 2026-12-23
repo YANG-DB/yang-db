@@ -1,11 +1,14 @@
 package com.yangdb.fuse.asg.strategy.validation;
 
+import com.yangdb.fuse.asg.strategy.type.RelationPatternRangeAsgStrategy;
 import com.yangdb.fuse.asg.validation.AsgStepsValidatorStrategy;
 import com.yangdb.fuse.model.OntologyTestUtils;
+import com.yangdb.fuse.model.Range;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.Rel;
+import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.RelProp;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
@@ -65,6 +68,22 @@ public class AsgStepsValidatorStrategyTest {
                 .apply(query, new AsgStrategyContext(new Ontology.Accessor(ontology)));
         Assert.assertFalse(validationResult.valid());
         Assert.assertEquals(AsgStepsValidatorStrategy.ERROR_3 + "Agg(4)", Stream.ofAll(validationResult.errors()).mkString(","));
+    }
+
+    @Test
+    public void testAnAggBehindAPatternIsStillRefusedAfterThePatternIsUnrolled() {
+        //the validators run on the rewritten query, where the pattern's tail is a copy per length
+        AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
+                .next(typed(1, PERSON.type))
+                .next(relPattern(2, OWN.getrType(), new Range(1, 2), R))
+                .next(endTypedPattern(new ETyped(3, "B", DRAGON.type, 4, 0)))
+                .next(agg(4, of(CountConstraintOp.gt, 15), "count(own)"))
+                .build();
+        AsgStrategyContext context = new AsgStrategyContext(new Ontology.Accessor(ontology));
+        new RelationPatternRangeAsgStrategy().apply(query, context);
+
+        Assert.assertTrue(Stream.ofAll(new AsgStepsValidatorStrategy().apply(query, context).errors())
+                .mkString(",").contains(AsgStepsValidatorStrategy.ERROR_3));
     }
 
     @Test

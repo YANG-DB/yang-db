@@ -57,7 +57,24 @@ public class EBaseReadBackTest {
 
         AsgQuery restored = PlanCodec.relink(mapper.readValue(mapper.writeValueAsString(query), AsgQuery.class));
 
-        Agg read = AsgQueryUtil.<Agg>element(restored, 2).get().geteBase();
+        assertSameAgg(written, AsgQueryUtil.<Agg>element(restored, 2).get().geteBase());
+        assertEquals(Arrays.asList(0, 1, 2, 3, 4), new ArrayList<>(AsgQueryUtil.eNums(restored)));
+    }
+
+    @Test
+    public void testAnAggCopiedUnderAnotherNumberStaysAnAgg() {
+        Agg written = new Agg(2, "count(own)", Constraint.of(CountConstraintOp.ge, 5), 3);
+        written.setATag("A");
+        written.setPer(new String[]{"A", "B"});
+        written.setB(9);
+
+        assertSameAgg(written, written.clone());
+        Agg renumbered = written.clone(12);
+        assertEquals(12, renumbered.geteNum());
+        assertSameAgg(written, renumbered);
+    }
+
+    private static void assertSameAgg(Agg written, Agg read) {
         assertEquals("count(own)", read.geteTag());
         assertEquals("A", read.getATag());
         assertEquals(CountConstraintOp.ge, read.getCon().getCountOp());
@@ -65,6 +82,5 @@ public class EBaseReadBackTest {
         assertArrayEquals(new String[]{"A", "B"}, read.getPer());
         assertEquals(9, read.getB());
         assertEquals(written.getNext(), read.getNext());
-        assertEquals(Arrays.asList(0, 1, 2, 3, 4), new ArrayList<>(AsgQueryUtil.eNums(restored)));
     }
 }
