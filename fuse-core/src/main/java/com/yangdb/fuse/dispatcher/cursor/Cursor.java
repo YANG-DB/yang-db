@@ -32,4 +32,13 @@ public interface Cursor<T> extends CursorRuntimeProvision {
     QueryResultBase getNextResults(int numResults);
     T getContext();
 
+    /**
+     * True while the cursor reads its query on its own, with no client call to mark the query as used: a projection
+     * drained on a background thread (Q70). The store keeps such a query from expiring, since its expiry clears the
+     * scrolls and Point in Time the cursor is still reading.
+     */
+    default boolean isBusy() {
+        return false;
+    }
+
 }

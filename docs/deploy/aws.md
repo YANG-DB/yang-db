@@ -132,7 +132,13 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   scroll and the engine clears it when it has read the rows. Run 8 on a managed domain showed the role without the clear
   action; the engine now logs a warning and still answers (Q51), but the scroll then stays open until its keep-alive ends, so
   `fgac-role.json` grants both. The engine also writes its node heartbeat to `fuse_node_info` every 30 s, so the same file
-  grants `indices_all` on `fuse_node_info*` (run 8's log showed a `403` every 30 s without it);
+  grants `indices_all` on `fuse_node_info*` (run 8's log showed a `403` every 30 s without it). Since 0.19 the heartbeat
+  document (id: the task's address) has a `load` object with the same gauges as `/fuse/metrics`, read when it is
+  written: `requestsInFlight`, `cursorsOpen`, `processCpu`, `systemCpu`, `heapUsedBytes`, `heapMaxBytes`,
+  `queryLatencyP50Seconds`, next to `updateTime`; one search on `fuse_node_info` shows every task's load, at most 30 s
+  old (the heap is the JVM's heap used and maximum; a CPU key is left out while the JVM has no value for it). The
+  heartbeat is written only with `fuse.node_status_reporter = com.yangdb.fuse.executor.resource.PersistantNodeStatusResource`
+  (the default keeps it in memory). Nothing reads it yet (no load-aware router); the permissions are unchanged;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
@@ -390,8 +396,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   Today's scaling is by `DesiredCount` only: no autoscaling policy ships in the blueprint, and nothing here measures
   throughput per task. Each task is independent and shares state only through `fuse_system`; sticky sessions are
   needed until F35.3b and F35.4b (planned for 0.18.0). Routing by load is planned for 0.19.0, not built: first the
-  load balancer's least outstanding requests, then per-task load gauges in `/fuse/metrics` and the heartbeat, and a
-  load-aware router only if that is not enough (section 4 of the page below). The picture of the layout and the call
+  load balancer's least outstanding requests, then per-task load gauges in `/fuse/metrics` and the heartbeat (built
+  in 0.19.0, see "Metrics" below), and a load-aware router only if that is not enough (section 4 of the page below). The picture of the layout and the call
   sequence: [topology, call sequence and planned routing](aws-topology.html).
 - **Load on the domain.** The engine's work reaches the domain as searches, so watch the domain's search latency and
   thread pool queues, and its slow log, when you open the graph to more users.
@@ -401,7 +407,15 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 - **Metrics.** `GET /fuse/metrics` returns Prometheus text: `fuse_query_latency_seconds` (a timer per `language`),
   `fuse_cursors_open`, `fuse_planner_cache_hit_rate` / `fuse_planner_cache_gets_total`, and (0.19) Micrometer's JVM
   memory gauges `jvm_memory_used_bytes` / `jvm_memory_max_bytes` / `jvm_memory_committed_bytes`, tagged `area`
-  (`heap`, `nonheap`) and `id` (the memory pool). To scrape it from ECS,
+  (`heap`, `nonheap`) and `id` (the memory pool). The 0.19 load report adds, per engine task: `fuse_requests_in_flight`
+  (HTTP requests being served, every method, the scrape itself included), `fuse_query_latency_p50_seconds` (median
+  query latency over the last 2 minutes, every language, an estimate; 0 with no query) and Micrometer's
+  `process_cpu_usage` / `system_cpu_usage` (0 to 1), `system_cpu_count` and `system_load_average_1m`. There is no
+  queue-depth gauge: requests wait in the web server's (Netty's) executor queues, which Jooby does not expose, and a
+  request counts as in flight only once it runs. The query timer covers the fixed `cypher`, `sparql` and `v1` routes
+  (`POST` and `run`, Q58) and the `/query/{lang}` ones; the generic `POST /fuse/query` is not timed. Since 0.19 the
+  older Codahale request timer (`request`, `responses.NNN`) counts every method, not only `GET`. The same gauges go
+  into the node heartbeat, see below. To scrape it from ECS,
   either run the CloudWatch agent as a sidecar with a `prometheus` scrape job on `localhost:8888/fuse/metrics`
   (metrics land in CloudWatch under the `CWAgent` namespace), or run an ADOT (OpenTelemetry) collector sidecar whose
   Prometheus receiver scrapes the same path and remote-writes to an Amazon Managed Service for Prometheus
@@ -437,6 +451,24 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 
   The model must also be enabled in the account's Bedrock console. The stored vectors must come from the same
   model and dimension (1024 by default); the OpenAlex sample's 384-dimension vectors do not match. Not run on AWS yet.
+  **MCP over HTTP (0.19.0, not run on AWS yet).** With `YANGDB_MCP_TRANSPORT=http`, `fuse-mcp` serves remote
+  agents at `/mcp` as its own task ([guide](../info/mcp.md#mcp-over-http-streamable-http-0190)). Off by default and
+  bound to `127.0.0.1` by default. To serve it behind the load balancer:
+  - **Connection.** Set `YANGDB_MCP_HTTP_HOST=0.0.0.0` in the container and `YANGDB_MCP_HTTP_ALLOWED_HOSTS` to the
+    public name (`mcp.example.com,mcp.example.com:443`; required off loopback, the server will not start without it);
+    any other `Host` is refused with `421`. TLS stays on the load
+    balancer, as for the engine. An agent's GET stream is a long-lived SSE response, so the load balancer's idle
+    timeout bounds it (the client reopens it; the right timeout is not measured).
+  - **Authentication.** A remote client sends the engine's own credential (`Authorization: ApiKey ydb_...`, a key
+    made with `POST /fuse/auth/keys`); `fuse-mcp` checks it with the engine's `GET /fuse/auth/whoami` on every request
+    and answers `401` otherwise. This needs the engine's authentication on (step 4): with it off every request is
+    refused, and `YANGDB_MCP_HTTP_AUTH=none` will not start on a non-loopback host. The tools call the engine with
+    `fuse-mcp`'s own `read` key (`YANGDB_API_KEY`, from Secrets Manager like the engine's secrets), so the caller's
+    key is checked, not forwarded. No IAM or SigV4 is involved between the agent and `fuse-mcp`.
+  - **Sessions are in memory** in one task. With more than one `fuse-mcp` task, a client whose next request reaches
+    another task gets `404` and has to initialize again: run one task, or turn on the target group's stickiness (not
+    tested). There is no unauthenticated route, and a health check that sends the task's IP as `Host` gets `421`;
+    whether to match on that code or add an open health route is an open question.
 - **Size of one load request (the engine's side).** The CSV load route (`POST /fuse/load/ontology/{id}/csv/load`)
   reads, translates and sends the rows one chunk (`load.bulk.maxRows`) at a time, so the documents and index
   requests no longer pile up for the whole file. What still grows with the request: the posted text itself (the HTTP
@@ -570,6 +602,16 @@ are read whole, raise `opensearch.default_search_size` in the engine's `applicat
 `"async": true` reads without the cursor's budget, so past the cap it fails (its progress says so) even when the cursor
 asked for `truncate`.
 
+A projection that runs longer than its query's `ttl` (default 5 minutes) failed before 0.19.0 (KNOWN_ISSUES Q70): the
+query expired under it, since only client calls count as use and polling `/projection/progress` is not one, and its
+expiry cleared the scroll the projection was still reading. The 10,000,500-row smoke run's background projection stopped
+at 4,230,000 rows after about 310 s, `failed` with an `OpenSearch exception [type=se...` text cut short by the smoke. The
+cause is read from the code; the full error of that run was not recorded. Now a query whose projection is still running
+does not expire, and its `ttl` counts again from when the projection ends. A failed background projection's `error`
+now carries the causes under the top error (a failed search says only `all shards failed` at the top), and the engine
+log has the whole stack (`projection of query ... failed`). Nothing to change in the domain or the role: the scroll's own
+keep-alive (`opensearch.scroll_time`, 600000 in the image) is renewed with every page.
+
 The planner also reads `maxNodes` (F2.2, 0.19.0): it caps its cost estimate of a variable-length relationship
 `[:T*n..m]` at that value. The pattern-estimator configurations use it; the shipped count-based configuration doesn't.
 
@@ -596,6 +638,14 @@ How big a domain you need depends on your data and your queries, and this guide 
 medium (one `m6g.large.search` node, 50 GB) and large (the same node, 100 GB), each with the rows it loaded, the time to load them,
 saving results and reading them back, query latency, concurrent queries and an engine restart. Read it as one sample per size, taken
 in one region on one day, on a single node with one engine in front of it.
+
+**1 TB plan and its Terraform (written 2026-12-22, never applied).** [SIZING_1TB.md](../benchmarks/SIZING_1TB.md)
+sizes a 1 TiB run for a variable data-node count (worked example: 9 x `r8g.xlarge.search`, 250 GiB gp3, 3 dedicated
+masters, 3 AZs). [aws/terraform/1tb](aws/terraform/1tb/README.md) builds its network (VPC, one private subnet per AZ,
+one NAT gateway), the domain as a **VPC domain** (encryption at rest and node-to-node, HTTPS only, an IAM access
+policy naming the engine role, FGAC off: see the README for why), the engine's EC2 role and instance profile (the
+Step 1 HTTP actions plus SSM, no keys, no SSH) and a budget alarm. State and tfvars stay out of git. Engines, loaders,
+the load balancer and the run workflow are a later part.
 
 **Scaling out (more engine tasks).** The smoke test's `engine_tasks` input (2 or 3, built 2026-12-17, not yet run on AWS)
 runs that many engine containers behind nginx `least_conn`, the closest local match to the load balancer's "least

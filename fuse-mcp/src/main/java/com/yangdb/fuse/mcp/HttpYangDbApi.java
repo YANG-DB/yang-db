@@ -79,7 +79,19 @@ public class HttpYangDbApi implements YangDbApi {
         return send(builder(path).DELETE().build());
     }
 
+    /**
+     * {@code GET /fuse/auth/whoami} as another caller: with that caller's Authorization value instead of this client's.
+     * The streamable HTTP transport checks a remote client's credential with it ({@link McpHttpGate}).
+     */
+    public String whoami(String callerAuthorization) throws IOException {
+        return send(builder("/fuse/auth/whoami", callerAuthorization).GET().build());
+    }
+
     private HttpRequest.Builder builder(String pathAndQuery) {
+        return builder(pathAndQuery, authorization);
+    }
+
+    private HttpRequest.Builder builder(String pathAndQuery, String authorization) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + pathAndQuery))
                 .timeout(timeout).header("Accept", "application/json");
         if (authorization != null) {

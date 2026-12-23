@@ -16,6 +16,8 @@
 
     <properties>
         <mcp.sdk.version>1.1.5</mcp.sdk.version>
+        <!-- the servlet container for the streamable HTTP transport (Servlet 6.1, which the SDK's servlet needs) -->
+        <jetty.version>12.1.16</jetty.version>
     </properties>
 
     <dependencies>
@@ -29,6 +31,12 @@
             <groupId>io.modelcontextprotocol.sdk</groupId>
             <artifactId>mcp-json-jackson2</artifactId>
             <version>${mcp.sdk.version}</version>
+        </dependency>
+        <!-- streamable HTTP (YANGDB_MCP_TRANSPORT=http): the SDK's servlet transport hosted in an embedded Jetty -->
+        <dependency>
+            <groupId>org.eclipse.jetty.ee11</groupId>
+            <artifactId>jetty-ee11-servlet</artifactId>
+            <version>${jetty.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

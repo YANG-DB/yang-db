@@ -21,11 +21,13 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 
+import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.metrics.FuseMetrics;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import org.jooby.Jooby;
 import org.jooby.MediaType;
 import org.jooby.Route;
+import org.jooby.metrics.Metrics;
 
 /**
  * F15: {@code GET /fuse/metrics} (Prometheus text format) and the per-language query timer. The timer is a route
@@ -33,9 +35,11 @@ import org.jooby.Route;
  */
 public class MetricsAppRegistrar implements AppRegistrar {
     public static final String METRICS_PATH = "/fuse/metrics";
-    /** the fixed cypher and sparql query routes: post (create) and run */
+    /** the fixed cypher, sparql and v1 query routes: post (create) and run */
     private static final java.util.regex.Pattern FIXED_LANGUAGE_ROUTE =
-            java.util.regex.Pattern.compile(".*/query/(cypher|sparql)(?:/run)?");
+            java.util.regex.Pattern.compile(".*/query/(cypher|sparql|v1)(?:/run)?");
+    /** jooby-metrics' counter of the requests its request timer has started and not finished */
+    static final String REQUESTS_ACTIVE = "request.actives";
     static final String START_ATTRIBUTE = "fuse.metrics.start";
 
     @Override
@@ -52,7 +56,16 @@ public class MetricsAppRegistrar implements AppRegistrar {
                 .send(FuseMetrics.registry().scrape()));
     }
 
-    /** the language of a /:lang route or a fixed cypher/sparql route (query post and run), null for every other route */
+    /**
+     * the jooby-metrics module with its request timer on every method ({@code request()} times GET only); the timer's
+     * {@code request.actives} counter is the {@code fuse_requests_in_flight} gauge
+     */
+    public static Metrics timeRequests(MetricRegistry registry) {
+        FuseMetrics.bindRequestsInFlight(registry.counter(REQUESTS_ACTIVE)::getCount);
+        return new Metrics(registry).request("*", "*");
+    }
+
+    /** the language of a /:lang route or a fixed cypher/sparql/v1 route (query post and run), null for every other route */
     static String language(String pattern, String lang) {
         if (pattern != null) {
             // Q58: the fixed routes of QueryControllerRegistrar serve before the generic /:lang ones

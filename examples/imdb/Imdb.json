@@ -1,0 +1,267 @@
+{
+  "ont": "Imdb",
+  "entityTypes": [
+    {
+      "eType": "Person",
+      "name": "Person",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "birthYear",
+        "deathYear"
+      ]
+    },
+    {
+      "eType": "Title",
+      "name": "Title",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "title",
+        "titleType",
+        "year",
+        "runtime",
+        "rating",
+        "votes"
+      ]
+    },
+    {
+      "eType": "Genre",
+      "name": "Genre",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "ActedIn",
+      "name": "ActedIn",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Title"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "character",
+        "ordering"
+      ]
+    },
+    {
+      "rType": "Directed",
+      "name": "Directed",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Title"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "Wrote",
+      "name": "Wrote",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Title"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "Produced",
+      "name": "Produced",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Title"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "HasGenre",
+      "name": "HasGenre",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Title",
+          "eTypeB": "Genre"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "EpisodeOf",
+      "name": "EpisodeOf",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Title",
+          "eTypeB": "Title"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "season",
+        "number"
+      ]
+    },
+    {
+      "rType": "CoStar",
+      "name": "CoStar",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Person"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "titles"
+      ]
+    },
+    {
+      "rType": "WorkedWith",
+      "name": "WorkedWith",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Person"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "titles"
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+    },
+    {
+      "pType": "birthYear",
+      "name": "birthYear",
+      "type": "int"
+    },
+    {
+      "pType": "deathYear",
+      "name": "deathYear",
+      "type": "int"
+    },
+    {
+      "pType": "title",
+      "name": "title",
+      "type": "text"
+    },
+    {
+      "pType": "titleType",
+      "name": "titleType",
+      "type": "string"
+    },
+    {
+      "pType": "year",
+      "name": "year",
+      "type": "int"
+    },
+    {
+      "pType": "runtime",
+      "name": "runtime",
+      "type": "int"
+    },
+    {
+      "pType": "rating",
+      "name": "rating",
+      "type": "float"
+    },
+    {
+      "pType": "votes",
+      "name": "votes",
+      "type": "int"
+    },
+    {
+      "pType": "character",
+      "name": "character",
+      "type": "text"
+    },
+    {
+      "pType": "ordering",
+      "name": "ordering",
+      "type": "int"
+    },
+    {
+      "pType": "season",
+      "name": "season",
+      "type": "int"
+    },
+    {
+      "pType": "number",
+      "name": "number",
+      "type": "int"
+    },
+    {
+      "pType": "titles",
+      "name": "titles",
+      "type": "int"
+    }
+  ]
+}

@@ -87,6 +87,12 @@ public class LoggingCursor implements Cursor {
         return cursor.getActiveScrolls();
     }
 
+    /** the store holds this wrapper, so it must see the wrapped cursor's busy drain (Q70) */
+    @Override
+    public boolean isBusy() {
+        return cursor.isBusy();
+    }
+
 
     @Override
     public boolean clearScrolls() {

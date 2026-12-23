@@ -1,0 +1,539 @@
+{
+  "ont": "LdbcSnb",
+  "entityTypes": [
+    {
+      "eType": "Person",
+      "name": "Person",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "firstName",
+        "lastName",
+        "gender",
+        "birthday",
+        "creationDate",
+        "locationIP",
+        "browserUsed",
+        "speaks",
+        "emails"
+      ]
+    },
+    {
+      "eType": "Forum",
+      "name": "Forum",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "title",
+        "creationDate"
+      ]
+    },
+    {
+      "eType": "Post",
+      "name": "Post",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "imageFile",
+        "creationDate",
+        "locationIP",
+        "browserUsed",
+        "language",
+        "content",
+        "length"
+      ]
+    },
+    {
+      "eType": "Comment",
+      "name": "Comment",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "creationDate",
+        "locationIP",
+        "browserUsed",
+        "content",
+        "length"
+      ]
+    },
+    {
+      "eType": "Tag",
+      "name": "Tag",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "TagClass",
+      "name": "TagClass",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "City",
+      "name": "City",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "Country",
+      "name": "Country",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "Continent",
+      "name": "Continent",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "Company",
+      "name": "Company",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    },
+    {
+      "eType": "University",
+      "name": "University",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name"
+      ]
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "KNOWS",
+      "name": "KNOWS",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Person"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "creationDate"
+      ]
+    },
+    {
+      "rType": "HAS_CREATOR",
+      "name": "HAS_CREATOR",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Post",
+          "eTypeB": "Person"
+        },
+        {
+          "eTypeA": "Comment",
+          "eTypeB": "Person"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "REPLY_OF",
+      "name": "REPLY_OF",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Comment",
+          "eTypeB": "Post"
+        },
+        {
+          "eTypeA": "Comment",
+          "eTypeB": "Comment"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "CONTAINER_OF",
+      "name": "CONTAINER_OF",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Forum",
+          "eTypeB": "Post"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "HAS_MODERATOR",
+      "name": "HAS_MODERATOR",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Forum",
+          "eTypeB": "Person"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "HAS_MEMBER",
+      "name": "HAS_MEMBER",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Forum",
+          "eTypeB": "Person"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "joinDate"
+      ]
+    },
+    {
+      "rType": "LIKES",
+      "name": "LIKES",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Post"
+        },
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Comment"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "creationDate"
+      ]
+    },
+    {
+      "rType": "HAS_TAG",
+      "name": "HAS_TAG",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Post",
+          "eTypeB": "Tag"
+        },
+        {
+          "eTypeA": "Comment",
+          "eTypeB": "Tag"
+        },
+        {
+          "eTypeA": "Forum",
+          "eTypeB": "Tag"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "HAS_INTEREST",
+      "name": "HAS_INTEREST",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Tag"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "IS_LOCATED_IN",
+      "name": "IS_LOCATED_IN",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "City"
+        },
+        {
+          "eTypeA": "Post",
+          "eTypeB": "Country"
+        },
+        {
+          "eTypeA": "Comment",
+          "eTypeB": "Country"
+        },
+        {
+          "eTypeA": "Company",
+          "eTypeB": "Country"
+        },
+        {
+          "eTypeA": "University",
+          "eTypeB": "City"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "STUDY_AT",
+      "name": "STUDY_AT",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "University"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "classYear"
+      ]
+    },
+    {
+      "rType": "WORK_AT",
+      "name": "WORK_AT",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Person",
+          "eTypeB": "Company"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "workFrom"
+      ]
+    },
+    {
+      "rType": "IS_PART_OF",
+      "name": "IS_PART_OF",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "City",
+          "eTypeB": "Country"
+        },
+        {
+          "eTypeA": "Country",
+          "eTypeB": "Continent"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "HAS_TYPE",
+      "name": "HAS_TYPE",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Tag",
+          "eTypeB": "TagClass"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "IS_SUBCLASS_OF",
+      "name": "IS_SUBCLASS_OF",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "TagClass",
+          "eTypeB": "TagClass"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    }
+  ],
+  "properties": [
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "pType": "firstName",
+      "name": "firstName",
+      "type": "string"
+    },
+    {
+      "pType": "lastName",
+      "name": "lastName",
+      "type": "string"
+    },
+    {
+      "pType": "gender",
+      "name": "gender",
+      "type": "string"
+    },
+    {
+      "pType": "birthday",
+      "name": "birthday",
+      "type": "long"
+    },
+    {
+      "pType": "creationDate",
+      "name": "creationDate",
+      "type": "long"
+    },
+    {
+      "pType": "locationIP",
+      "name": "locationIP",
+      "type": "string"
+    },
+    {
+      "pType": "browserUsed",
+      "name": "browserUsed",
+      "type": "string"
+    },
+    {
+      "pType": "speaks",
+      "name": "speaks",
+      "type": "string"
+    },
+    {
+      "pType": "emails",
+      "name": "emails",
+      "type": "string"
+    },
+    {
+      "pType": "title",
+      "name": "title",
+      "type": "text"
+    },
+    {
+      "pType": "imageFile",
+      "name": "imageFile",
+      "type": "string"
+    },
+    {
+      "pType": "language",
+      "name": "language",
+      "type": "string"
+    },
+    {
+      "pType": "content",
+      "name": "content",
+      "type": "text"
+    },
+    {
+      "pType": "length",
+      "name": "length",
+      "type": "int"
+    },
+    {
+      "pType": "name",
+      "name": "name",
+      "type": "string"
+    },
+    {
+      "pType": "joinDate",
+      "name": "joinDate",
+      "type": "long"
+    },
+    {
+      "pType": "classYear",
+      "name": "classYear",
+      "type": "int"
+    },
+    {
+      "pType": "workFrom",
+      "name": "workFrom",
+      "type": "int"
+    }
+  ]
+}

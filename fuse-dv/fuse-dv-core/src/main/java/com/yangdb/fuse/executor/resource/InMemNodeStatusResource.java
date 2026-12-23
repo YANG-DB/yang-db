@@ -20,7 +20,6 @@ package com.yangdb.fuse.executor.resource;
  * #L%
  */
 
-import com.codahale.metrics.Counter;
 import com.codahale.metrics.Gauge;
 import com.codahale.metrics.MetricRegistry;
 import com.google.inject.Inject;
@@ -73,9 +72,6 @@ public class InMemNodeStatusResource implements NodeStatusResource {
                     break;
                 case "threads.count" :
                     stats.put(key, ((Gauge) value).getValue());
-                    break;
-                case "cursor.count" :
-                    stats.put(key, ((Counter) value).getCount());
                     break;
             }
         });
