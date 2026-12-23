@@ -6,7 +6,7 @@ name_prefix = "example-domain"
 
 data_node_count         = 9
 data_node_instance_type = "r8g.xlarge.search"
-ebs_volume_gib          = 200
+ebs_volume_gib          = 250
 
 # Extra roles allowed to call the domain's API (the engine role is always allowed). Placeholder account id.
 allowed_principal_arns = ["arn:aws:iam::123456789012:role/example-admin"]

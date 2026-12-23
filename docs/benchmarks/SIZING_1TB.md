@@ -100,11 +100,12 @@ a graph with edges needs its own bytes-per-row measurement per index.
   |---|---|---|---|
   | 3 | 674 GiB | 700 GiB | 2,100 GiB |
   | 6 | 270 GiB | 300 GiB | 1,800 GiB |
-  | **9 (worked example)** | **169 GiB** | **200 GiB** | **1,800 GiB** |
+  | 9, one node lost (minimum reference) | 169 GiB | — | — |
+  | **9, a whole AZ lost (worked example, chosen)** | **225 GiB** | **250 GiB** | **2,250 GiB** |
 
-  With 9 nodes over 3 AZs (3 per AZ), losing a whole AZ leaves 6 nodes, which would need ≥ 225 GiB each to put every
-  replica back; 200 GiB does not cover that. Raise `ebs_volume_gib` to 250 if an AZ-loss margin is wanted (open
-  question 11). All *derived*.
+  With 9 nodes over 3 AZs (3 per AZ), losing a whole AZ leaves 6 nodes, which need ≥ 1,347 / 6 ≈ 225 GiB each to put
+  every replica back. The plan sizes for that (owner's choice, 2026-12-22): **250 GiB per node**, the Terraform
+  default. 169 GiB, the one-node-loss rule, stays as the minimum reference. All *derived*.
 - Primary shards for the Horse index: 512 GiB / 30 GiB ≈ 17.1, so **18 primaries** (≈ 28 GiB each, inside 10–30 GiB,
   a multiple of 3, 6 and 9), 36 shards with the replica: 4 per node on 9 nodes. General rule (the Terraform output
   `index_primary_shards`): `ceil(primary GiB / 30)` rounded up to a multiple of N. Set before the index is created
@@ -124,21 +125,22 @@ All: gp3, 1 replica, zone-aware without standby. Version: an input; the 10M refe
 | C | 6 x `r6g.large` | 300 GiB (2 TiB) | 3 x `m6g.large` | 3 | 6 | 0.33 | 12 vCPU, 96 GiB RAM in all; loss of one node is a sixth |
 | D | 6 x `r6g.xlarge` | 300 GiB (3 TiB) | 3 x `m6g.large` | 3 | 6 | 0.67 | 24 vCPU, 192 GiB RAM, 16 GiB heap each; 100 MiB request limit |
 | E | 6 x `r6g.2xlarge` | 300 GiB (6 TiB) | 3 x `m6g.large` | 3 | 6 | 1.33 | Closest to AWS's 1.5 vCPU per shard starting point; about twice D's node price (look up) |
-| **G (recommended, worked example)** | **9 x `r8g.xlarge.search`** | **200 GiB (3 TiB)** | **3 x `m6g.large.search`** | **3** | **4** | **1.0** | 36 vCPU, 288 GiB RAM, 16 GiB heap each; 100 MiB request limit; 12 nodes in all, inside the 8 GB master row. Same family as the 10M runs. Variant: 9 x `r8g.large.search` (the measured instance; 0.5 vCPU per shard, 8 GiB heap, 1532 GiB max) |
+| **G (recommended, worked example)** | **9 x `r8g.xlarge.search`** | **250 GiB (3 TiB)** | **3 x `m6g.large.search`** | **3** | **4** | **1.0** | 36 vCPU, 288 GiB RAM, 16 GiB heap each; 100 MiB request limit; 12 nodes in all, inside the 8 GB master row. Same family as the 10M runs. Variant: 9 x `r8g.large.search` (the measured instance; 0.5 vCPU per shard, 8 GiB heap, 1532 GiB max) |
 | F | 3 x standby (Multi-AZ with Standby) | — | 3 (forced) | 3 | — | — | Needs 2 replicas: 1.5 TiB on disk, not "1 TB with one replica". Not chosen |
 
 Not considered: `i3` (instance storage, sizes not verified here, no EBS to size), `or1`/`or2` (a different,
 remote-backed storage model with its own refresh rules; not comparable with the earlier runs, not verified for
 YANG-DB).
 
-**Recommendation: G** (was D until 2026-12-22). Nine `r8g.xlarge.search` data nodes, 200 GiB gp3 each, three AZs
+**Recommendation: G** (was D until 2026-12-22). Nine `r8g.xlarge.search` data nodes, 250 GiB gp3 each, three AZs
 (three nodes per AZ), three `m6g.large.search` dedicated masters, Horse index at 18 primary shards and 1 replica.
 Why:
 
 - it is the owner's target size (9 data nodes, 3 engines, one per AZ) and divides evenly: 3 nodes per AZ, 2 primaries
   and 4 shards per node;
-- storage fits with a node-loss margin (200 GiB against 169 needed) and far under the 3 TiB per-node maximum, so the
-  same domain takes the "1 TB of primary data" reading too with a larger volume (2,048 / 0.76 / 8 ≈ 337 GiB per node, use 350; *derived*);
+- storage fits with an AZ-loss margin (250 GiB against 225 needed; 169 for one node) and far under the 3 TiB
+  per-node maximum, so the same domain takes the "1 TB of primary data" reading too with a larger volume
+  (2,048 / 0.76 / 6 ≈ 449 GiB per node, use 450; *derived*);
 - shards stay inside the 10–30 GiB band; 1.0 vCPU per shard is closer to AWS's 1.5 starting point than D (0.67);
 - `r8g` is the family the 10M runs measured bytes per row and load rate on, so the reference numbers come from the
   same hardware generation (still a different size and layout: no promise follows from them);
@@ -150,7 +152,7 @@ which one ran.
 
 The smoke test cannot create G (`data_nodes` stops at 3, the instance type and volume are fixed per scale). The
 Terraform module [deploy/aws/terraform/1tb](../deploy/aws/terraform/1tb/README.md) creates G's domain, network and
-engine role as a VPC domain (defaults: 9 x `r8g.xlarge.search`, 200 GiB, 3 masters, 3 AZs); the engine fleet below is
+engine role as a VPC domain (defaults: 9 x `r8g.xlarge.search`, 250 GiB, 3 masters, 3 AZs); the engine fleet below is
 part 2.
 
 ## 3. EC2 fleet
@@ -180,14 +182,21 @@ keeps the heavy traffic inside the VPC without that exposure.
 ## 3a. Load rate: a reference, not a promise
 
 Measured on 10,000,000 Horse rows ([aws/large-standing.json](aws/large-standing.json)): 3 x `r8g.large.search`, no
-dedicated masters, not zone aware, one engine on the GitHub runner sending 40 requests of 250,000 rows. The first
-run loaded **21,997 rows/s**, the rerun that replaced it **13,820 rows/s** (the first run's file is in the git history of
-that path). **The cause of the difference is unknown.**
+dedicated masters, not zone aware, one engine on the GitHub runner sending 40 requests of 250,000 rows. Three runs:
 
-Arithmetic only: 7.9 billion rows (section 1) at 13,820 rows/s is about 159 hours; at 21,997 rows/s about 100 hours.
+| Run | Rows/s | 10M rows in |
+|---|---|---|
+| First (in the git history of that path) | 21,997 | 454.6 s |
+| Rerun (the committed file) | 13,820 | 723.6 s |
+| Third | 24,550 | 407.3 s |
+
+**The cause of the variance is unknown.**
+
+Arithmetic only, not a forecast: 7.9 billion rows (section 1) at 13,820 rows/s is about 159 hours, at 21,997 rows/s
+about 100 hours, at 24,550 rows/s about 89 hours.
 That is not a forecast for shape G: the instance size, node count, masters, zone awareness, the number of engines and
 loaders and the request size all differ from the measured run, and how the rate grows with them is not measured. Use
-the two figures to decide what to measure first (rows/s at 1% and 10% of the load, section 4) and how long a
+the three figures to decide what to measure first (rows/s at 1% and 10% of the load, section 4) and how long a
 dead-man timer must at least be (open question 9), not as a run-time estimate.
 
 ## 4. Bulk load: settings and what to measure
@@ -226,7 +235,7 @@ Prices vary by region and change over time. Look each up for the region you run 
 |---|---|---|---|---|
 | `r8g.xlarge.search` data node, per hour | 9 | look up | measure | count x price x hours |
 | `m6g.large.search` dedicated master, per hour | 3 | look up | measure | |
-| gp3 storage for the domain, per GB-month | 1,800 GiB (9 x 200) | look up | measure | GB x price x hours / hours-per-month on the pricing page |
+| gp3 storage for the domain, per GB-month | 2,250 GiB (9 x 250) | look up | measure | GB x price x hours / hours-per-month on the pricing page |
 | NAT gateway, per hour + per GB processed | 1 | look up ([VPC pricing](https://aws.amazon.com/vpc/pricing/)) | measure | |
 | gp3 IOPS / throughput above the included baseline | if raised | look up | measure | |
 | Engine EC2 instance, per hour | 3 | look up | measure | |
@@ -240,7 +249,7 @@ Prices vary by region and change over time. Look each up for the region you run 
 ## 6. Open questions
 
 1. Is the target 1 TB **in total with the replica** (this plan) or 1 TB of primary data (double every storage line;
-   G still fits: 350 GiB per node against a 3 TiB maximum; D 600 GiB)?
+   G still fits: 450 GiB per node against a 3 TiB maximum; D 600 GiB)?
 2. Bytes per row: 69.6 measured at 10M rows (section 1). Does it hold at billions of rows and 18 shards? Check at 1%
    and 10% of the load.
 3. Vertices only, or a graph with relations? Traversal at 1 TB needs edges; the generator makes Horse vertices only.
@@ -253,6 +262,6 @@ Prices vary by region and change over time. Look each up for the region you run 
 8. Does the engine send gzip to the domain? (not verified)
 9. How long may the run last, and which time limit (dead-man timer) is acceptable?
 10. Keep the 1 TiB index after the run (snapshot to S3, extra cost) or rebuild each time?
-11. Size for the loss of one node (200 GiB per node on G) or of a whole AZ (250 GiB)?
-12. Why did the two 10M runs load at 21,997 and 13,820 rows/s on the same shape (section 3a)? Worth one more 10M run
-    before the 1 TB run, so the reference is understood.
+11. Answered (2026-12-22): size for the loss of a whole AZ, 250 GiB per node on G.
+12. Why did three 10M runs on the same shape load at 21,997, 13,820 and 24,550 rows/s (section 3a)? The cause is
+    still unknown.

@@ -44,8 +44,9 @@ dispatched workflow that applies, runs, collects and destroys.
   9 for the default. Each private subnet is a `/20`.
 - **Storage check.** `ebs_volume_gib x (data_node_count - 1) x 0.95 x 0.8 >= target_total_gib`: the 5% OS and 20%
   service reserves of [AWS storage sizing](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp-storage.html)
-  (the 20% is capped at 20 GiB per node, so this is conservative), and one node may be lost. Defaults: 200 GiB x 8 x
-  0.76 = 1,216 GiB >= 1,024. Arithmetic, not measured.
+  (the 20% is capped at 20 GiB per node, so this is conservative), and one node may be lost. That is the floor; the default is sized
+  for losing a whole AZ (SIZING_1TB.md section 2): 250 GiB, where 6 x 250 x 0.76 = 1,140 GiB >= 1,024. Arithmetic,
+  not measured.
 - **Shards are per index**, set by the engine (`opensearch.index.shards`, `opensearch.index.replicas`,
   [aws.md, Index settings](../../../aws.md#index-settings)); the module only computes the suggested count
   (`index_primary_shards`, 18 for the defaults).
@@ -74,6 +75,9 @@ Set `budget_limit_usd` from that lookup, not from the placeholder in `example.tf
 a long time to create and delete (not measured here); count those hours.
 
 ## State
+
+Commit `.terraform.lock.hcl` after your first `terraform init` (it pins the provider versions; not committed yet
+because nobody has run `init` for this module outside CI).
 
 No backend is configured, so `terraform init` keeps state in a local `terraform.tfstate`. State holds the account id,
 ARNs and the domain endpoint: **never commit it** (`.gitignore` here excludes it). For anything shared (part 2's

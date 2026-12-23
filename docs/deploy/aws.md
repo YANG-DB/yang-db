@@ -598,7 +598,7 @@ saving results and reading them back, query latency, concurrent queries and an e
 in one region on one day, on a single node with one engine in front of it.
 
 **1 TB plan and its Terraform (written 2026-12-22, never applied).** [SIZING_1TB.md](../benchmarks/SIZING_1TB.md)
-sizes a 1 TiB run for a variable data-node count (worked example: 9 x `r8g.xlarge.search`, 200 GiB gp3, 3 dedicated
+sizes a 1 TiB run for a variable data-node count (worked example: 9 x `r8g.xlarge.search`, 250 GiB gp3, 3 dedicated
 masters, 3 AZs). [aws/terraform/1tb](aws/terraform/1tb/README.md) builds its network (VPC, one private subnet per AZ,
 one NAT gateway), the domain as a **VPC domain** (encryption at rest and node-to-node, HTTPS only, an IAM access
 policy naming the engine role, FGAC off: see the README for why), the engine's EC2 role and instance profile (the

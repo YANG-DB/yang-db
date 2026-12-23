@@ -77,9 +77,9 @@ variable "data_node_instance_type" {
 }
 
 variable "ebs_volume_gib" {
-  description = "gp3 volume per data node, GiB. SIZING_1TB.md section 2 gives the rule; the precondition on the domain checks it against target_total_gib."
+  description = "gp3 volume per data node, GiB. 250 sizes 9 nodes for the loss of a whole AZ (SIZING_1TB.md section 2); the precondition checks the one-node-loss floor against target_total_gib."
   type        = number
-  default     = 200
+  default     = 250
 }
 
 variable "dedicated_master_type" {
