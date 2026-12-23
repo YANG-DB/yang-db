@@ -870,6 +870,38 @@ class BulkAndMinimalRole(unittest.TestCase):
         with self.assertRaises(sc.EngineError):   # an answer without a state is no progress: no two-hour wait
             sc.projection_write("f", "MATCH (h:Horse) RETURN *", 5000000)
 
+    def test_failed_async_projection_keeps_up_to_2000_characters_of_its_error_masked(self):
+        sc = self.sc()
+        self._projection_fake(sc, 40)
+        inner = sc.engine_http
+        cause = ("OpenSearch exception [type=search_phase_execution_exception, reason=all shards failed]; caused by: "
+                 "OpenSearch exception [type=search_context_missing_exception, reason=No search context found for id [42]] "
+                 "request 123e4567-e89b-12d3-a456-426614174000 on node-a.example.amazonaws.com ")
+        long_error = cause + "x" * 3000
+
+        def http(m, u, b=None, t=0):
+            if m == "POST" and u.endswith("/query/cypher"):
+                return {"data": {"resourceId": "q9"}}
+            if u.endswith("/projection/progress"):
+                return {"data": {"state": "failed", "rows": 4230000, "pages": 423, "errors": 0, "error": long_error}}
+            return inner(m, u, b, t)
+        sc.engine_http = http
+        sc.check_projection_scale("f", ProductionChecks.FakeDomain(), 20000000, [10000000], page_size=10)
+        entry = sc.results["projection"][-1]
+        err = entry["write_error"]
+        self.assertIn("search_context_missing_exception", err)   # past the 300 characters an ordinary error keeps
+        self.assertIn('"pages": 423', err)
+        self.assertNotIn("123e4567", err)
+        self.assertNotIn("amazonaws", err)
+        self.assertGreater(len(err), 2000)
+        self.assertLess(len(err), 2000 + 300)   # the error is cut at 2,000, plus the record and the class name
+        self.assertTrue(err.startswith("ProjectionFailed: the projection did not finish cleanly"), err[:80])
+        self.assertIsInstance(entry["write_failed_after_ms"], int)
+        # the results file keeps it: nothing in it matches what scrubbing removes
+        self.assertEqual(err, sc.scrubbed(err))
+        # any other error still keeps 300 characters
+        self.assertEqual(len("EngineError: ") + 300, len(sc.error_text(sc.EngineError("y" * 1000))))
+
     def test_normal_run_is_counted_over_several_pages_and_ends_on_a_page_without_rows(self):
         sc = self.sc()
         self._projection_fake(sc, 25, rows=25)

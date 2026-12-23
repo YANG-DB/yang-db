@@ -364,6 +364,38 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q70 — A projection that ran longer than its query's `ttl` failed: the expired query cleared its scroll · **fixed**
+- **Found by** the 10,000,500-row AWS smoke run (2026-12-22, OpenSearch 3.9, engine heap 2g): the background projection
+  (`"async": true`) of `MATCH (h:Horse) RETURN *` went `failed` after 4,230,000 rows (423 pages of 10,000, 0 bulk errors)
+  at 310.6 s after it started (`startedAt` to `finishedAt` in the run's progress record), with an error text starting `OpenSearch exception [type=se` (the smoke kept 300 characters). The same
+  projection of 100,000 rows passed. An earlier blocking projection of 10,000,000 rows answered a bare HTTP 500.
+- **Cause** (from the code; the run's full error was not recorded, so the exception type is unverified): the in-memory
+  store removes a query that has not been used for longer than its `ttl` (`CreateQueryRequest.ttl`, default 300,000 ms;
+  checked every 30 s, so removal comes 300 to 330 s after the last use). Only client calls on the query, its cursors
+  or pages count as use; the async drain reads its query object directly, and `GET /query/{id}/projection/progress`
+  reads the progress registry, so nothing marked the query used after it was created. Its removal runs
+  `OpenScrolls.releaseQuery` (Q54), which clears the scroll the drain is still reading, and the next scroll page fails;
+  OpenSearch answers such a page with `search_phase_execution_exception` (all shards failed) over a
+  `search_context_missing_exception` (both start with `se`; which of the two the run saw is not known). A consistent
+  (PIT) cursor would lose its Point in Time the same way. 310 s falls in the 300 to 330 s window; at 100,000 rows the
+  drain ends long before it. The blocking 10,000,000-row 500 is probably the same (the drain runs inside the one request,
+  which marks the query used only when it starts); not verified, an HTTP or balancer timeout could also explain it.
+- **Ruled out by the code:** the scroll's own keep-alive (`opensearch.scroll_time`, 600,000 ms in the image) is sent
+  with every scroll page, and 0.73 s per page is far below it; one drain holds one scroll, far below
+  `search.max_open_scroll_context`; the engine's `timeoutMs` (3,400 s in that run) is longer than 310 s.
+- **Fix:** `Cursor.isBusy()` (a default method, `false`) is `true` on the projection cursor from the moment its drain
+  is queued until it ends (the `LoggingCursor` the engine stores, and `InnerQueryCursor`, pass it through); the in-memory store counts a query with a busy cursor as used at each expiry check, so its
+  `ttl` counts from when the drain ends. The progress `error` now holds the error and each cause and suppressed error
+  under it (`ProjectionProgressRegistry.describe`), and a failed background drain logs its whole stack. The smoke keeps
+  up to 2,000 characters of a failed background projection's `error` (masked) in `write_error`; other errors keep 300.
+- **What the next large run must show:** the 10,000,500-row projection `done` with every row saved. If it still fails,
+  `write_error` now carries the cause under the top error: that names it.
+- **Tests:** `InMemoryResourceStoreTest` (a busy cursor keeps its query through ten minutes of checks, then a full ttl,
+  also behind the `LoggingCursor` wrapper; an idle one expires), `InnerQueryCursorTest` (passes it through), `IndexProjectionCursorBusyTest` (busy through a slow page and idle after, async and blocking;
+  a failed drain keeps its causes; a refused drain is not left busy), `ProjectionProgressRegistryTest` (the causes kept
+  once each), `test_aws_smoke.py` (a 3,000-character projection error kept to 2,000 characters, request UUIDs and
+  host names masked).
+
 ### Q69 — A search with no limit ended in silence at the engine's scan cap (`opensearch.default_search_size`) · **fixed**
 - **Found by** the 10,000,500-row AWS smoke run (2026-12-22): a count over more than 10,000,000 rows answered exactly
   10,000,000. The cause below is confirmed from the code, not from the run.
