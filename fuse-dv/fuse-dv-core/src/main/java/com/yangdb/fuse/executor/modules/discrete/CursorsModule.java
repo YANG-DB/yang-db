@@ -25,6 +25,7 @@ import com.google.inject.multibindings.Multibinder;
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory.Binding;
 import com.yangdb.fuse.dispatcher.modules.ModuleBase;
 import com.yangdb.fuse.executor.cursor.discrete.*;
+import com.yangdb.fuse.executor.ontology.schema.load.LoadSettings;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.model.transport.cursor.*;
 import com.typesafe.config.Config;
@@ -105,7 +106,10 @@ public class CursorsModule extends ModuleBase {
         Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
                 ProjectionCursorRequest.CursorType,
                 ProjectionCursorRequest.class,
-                new IndexProjectionCursor.Factory(progress)));
+                new IndexProjectionCursor.Factory(progress,
+                        config.hasPath(IndexProjectionCursor.BULKS_IN_FLIGHT) ? config.getInt(IndexProjectionCursor.BULKS_IN_FLIGHT)
+                                : IndexProjectionCursor.DEFAULT_BULKS_IN_FLIGHT,
+                        LoadSettings.fromConfig(config))));
     }
     //endregion
 }

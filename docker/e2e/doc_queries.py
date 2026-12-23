@@ -201,7 +201,7 @@ def projection_check(fuse, os_url):
     print(f"  {'PASS' if ok else 'FAIL':5} projection    {q}\n        stored={stored} rows={rows['rels']} "
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
     return ((0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
-            + projection_progress_check(fuse, qid, stored) + projection_async_check(fuse)
+            + projection_progress_check(fuse, qid, stored) + projection_async_check(fuse, os_url)
             + projection_unknown_query_check(fuse))
 
 
@@ -242,16 +242,17 @@ def projection_progress_check(fuse, qid, stored):
         return 1
 
 
-def projection_async_check(fuse, timeout=120):
+def projection_async_check(fuse, os_url, timeout=120):
     """F22.3: a projection cursor created with async=true answers at once; its progress is polled until `done`, and the
-    rows saved equal the Person count of the same query run normally. Returns 0 or 1."""
+    rows saved equal the Person count of the same query run normally. Pages of 10 rows, so several bulk writes are in
+    flight at once: every row must be stored, once, whatever order they finish in. Returns 0 or 1."""
     try:
         expected = run(fuse, "Match (p:Person) return p")["ents"]["Person"]
         body = {"id": "async-projection-check", "name": "async projection", "ontology": "Dragons",
                 "query": {"ont": "Dragons", "name": "all persons", "elements": [
                     {"type": "Start", "eNum": 0, "next": 1},
                     {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Person"}]},
-                "createCursorRequest": {"cursorType": "projection", "async": True, "createPageRequest": {"pageSize": 100}}}
+                "createCursorRequest": {"cursorType": "projection", "async": True, "createPageRequest": {"pageSize": 10}}}
         qid = (http("POST", f"{fuse}/query", body)["data"] or {}).get("resourceId") or "async-projection-check"
         deadline = time.time() + timeout
         p = {}
@@ -260,8 +261,13 @@ def projection_async_check(fuse, timeout=120):
             if p.get("state") != "running":
                 break
             time.sleep(0.5)
-        ok = p.get("state") == "done" and p.get("rows") == expected and p.get("errors") == 0
-        print(f"  {'PASS' if ok else 'FAIL':5} projection async  expected={expected} progress={p}")
+        http("POST", f"{os_url}/projection_dragons/_refresh")
+        saved = http("POST", f"{os_url}/projection_dragons/_search", {"size": 0, "query": {"term": {"queryId": qid}},
+                     "track_total_hits": True, "aggs": {"rowIds": {"cardinality": {"field": "rowId"}}}})
+        stored, row_ids = saved["hits"]["total"]["value"], saved["aggregations"]["rowIds"]["value"]
+        ok = p.get("state") == "done" and p.get("rows") == expected == stored == row_ids and p.get("errors") == 0 \
+            and p.get("pages", 0) >= expected / 10 and "error" not in p
+        print(f"  {'PASS' if ok else 'FAIL':5} projection async  expected={expected} stored={stored} rowIds={row_ids} progress={p}")
         return 0 if ok else 1
     except Exception as e:  # noqa: BLE001
         print(f"  FAIL  projection async  {type(e).__name__}: {str(e)[:300]}")

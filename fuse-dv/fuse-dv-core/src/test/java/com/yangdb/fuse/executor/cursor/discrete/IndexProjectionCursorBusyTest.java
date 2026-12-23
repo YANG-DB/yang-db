@@ -1,15 +1,13 @@
 package com.yangdb.fuse.executor.cursor.discrete;
 
-import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
-import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
-import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import org.junit.Assert;
 import org.junit.Test;
 import org.mockito.Mockito;
+import org.opensearch.transport.client.Client;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -17,7 +15,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.mockito.Matchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.when;
 
 /**
  * Q70: a projection cursor is busy while its drain is queued or running, so the in-memory store keeps its query (whose
@@ -27,19 +24,7 @@ public class IndexProjectionCursorBusyTest {
 
     /** a projection cursor whose pages come from {@code page} instead of OpenSearch (no bulk write) */
     private static IndexProjectionCursor cursor(boolean async, ProjectionProgressRegistry progress, PageSource page) throws Exception {
-        IndexProjectionCursor cursor = Mockito.mock(IndexProjectionCursor.class, Mockito.CALLS_REAL_METHODS);
-        TraversalCursorContext context = Mockito.mock(TraversalCursorContext.class, Mockito.RETURNS_DEEP_STUBS);
-        when(context.getQueryResource().getQueryMetadata()).thenReturn(new QueryMetadata(null, "q1", "q1", false, 0L, 300_000L));
-        when(context.getCursorRequest()).thenReturn(new ProjectionCursorRequest().async(async));
-        java.lang.reflect.Field field = com.yangdb.fuse.executor.cursor.BaseCursor.class.getDeclaredField("context");
-        field.setAccessible(true);
-        field.set(cursor, context);
-        field = IndexProjectionCursor.class.getDeclaredField("progress");
-        field.setAccessible(true);
-        field.set(cursor, progress);
-        field = IndexProjectionCursor.class.getDeclaredField("drains"); // a mock runs no field initializer
-        field.setAccessible(true);
-        field.set(cursor, new AtomicInteger());
+        IndexProjectionCursor cursor = ProjectionCursors.cursor(async, progress, 4, Mockito.mock(Client.class));
         doAnswer(i -> page.next()).when(cursor).toQuery(anyInt());
         return cursor;
     }
@@ -54,14 +39,6 @@ public class IndexProjectionCursorBusyTest {
 
     private static AssignmentsQueryResult empty() {
         return AssignmentsQueryResult.Builder.instance().build();
-    }
-
-    private static ProjectionProgress.State awaitFinished(ProjectionProgressRegistry progress) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + 10_000;
-        while (progress.get("q1").get().getState() == ProjectionProgress.State.running && System.currentTimeMillis() < deadline) {
-            Thread.sleep(5);
-        }
-        return progress.get("q1").get().getState();
     }
 
     @Test
@@ -82,7 +59,7 @@ public class IndexProjectionCursorBusyTest {
         Assert.assertTrue(cursor.isBusy());
         slowConsumer.countDown();
 
-        Assert.assertEquals(ProjectionProgress.State.done, awaitFinished(progress));
+        Assert.assertEquals(ProjectionProgress.State.done, ProjectionCursors.awaitFinished(progress).getState());
         Assert.assertEquals(3, pages.get());
         Assert.assertFalse(cursor.isBusy());
     }
@@ -96,9 +73,38 @@ public class IndexProjectionCursorBusyTest {
 
         cursor.getNextResults(10);
 
-        Assert.assertEquals(ProjectionProgress.State.failed, awaitFinished(progress));
+        Assert.assertEquals(ProjectionProgress.State.failed, ProjectionCursors.awaitFinished(progress).getState());
         Assert.assertEquals("all shards failed; caused by: No search context found for id [7]", progress.get("q1").get().getError());
         Assert.assertFalse(cursor.isBusy());
+    }
+
+    /** a client that sees the record end finds the cursor idle: the drain stops being busy before it writes the end */
+    @Test
+    public void testDrainIsIdleBeforeItsRecordEnds() throws Exception {
+        for (boolean fails : new boolean[]{false, true}) {
+            IndexProjectionCursor[] self = new IndexProjectionCursor[1];
+            java.util.List<Boolean> busyAtTheEnd = new java.util.ArrayList<>();
+            ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1) {
+                @Override
+                public void done(String queryId, Throwable refused) {
+                    busyAtTheEnd.add(self[0].isBusy());
+                    super.done(queryId, refused);
+                }
+
+                @Override
+                public void failed(String queryId, Throwable cause) {
+                    busyAtTheEnd.add(self[0].isBusy());
+                    super.failed(queryId, cause);
+                }
+            };
+            self[0] = cursor(true, progress, () -> {
+                if (fails) throw new IllegalStateException("all shards failed");
+                return empty();
+            });
+            self[0].getNextResults(10);
+            ProjectionCursors.awaitFinished(progress);
+            Assert.assertEquals("fails: " + fails, java.util.Collections.singletonList(false), busyAtTheEnd);
+        }
     }
 
     @Test

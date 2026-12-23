@@ -1,16 +1,16 @@
 package com.yangdb.fuse.executor.cursor.discrete;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.yangdb.fuse.executor.cursor.BaseCursor;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
+import com.yangdb.fuse.executor.ontology.schema.PartitionResolver;
 import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
+import com.yangdb.fuse.executor.ontology.schema.load.BulkClient;
 import com.yangdb.fuse.executor.ontology.schema.load.DataTransformerContext;
+import com.yangdb.fuse.executor.ontology.schema.load.DocumentBuilder;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.model.profile.ProfileScope;
-import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
-import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import org.apache.tinkerpop.gremlin.process.traversal.Path;
 import org.apache.tinkerpop.gremlin.process.traversal.step.util.ImmutablePath;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
@@ -18,14 +18,15 @@ import org.junit.Assert;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.opensearch.action.bulk.BulkItemResponse;
-import org.opensearch.action.bulk.BulkRequestBuilder;
 import org.opensearch.action.bulk.BulkResponse;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.yangdb.fuse.executor.cursor.discrete.ProjectionCursors.set;
 import static org.mockito.Matchers.any;
 import static org.mockito.Matchers.anyInt;
 import static org.mockito.Mockito.doReturn;
@@ -40,10 +41,12 @@ public class IndexProjectionCursorTimingTest {
 
     /** one page with a row, then the empty page that ends the drain; each page sends one search */
     private static IndexProjectionCursor cursor(ProjectionProgressRegistry progress) throws Exception {
-        IndexProjectionCursor cursor = Mockito.mock(IndexProjectionCursor.class, Mockito.CALLS_REAL_METHODS);
-        TraversalCursorContext context = Mockito.mock(TraversalCursorContext.class, Mockito.RETURNS_DEEP_STUBS);
-        when(context.getQueryResource().getQueryMetadata()).thenReturn(new QueryMetadata(null, "q1", "q1", false, 0L, 300_000L));
-        when(context.getCursorRequest()).thenReturn(new ProjectionCursorRequest().async(false));
+        BulkClient client = new BulkClient((request, listener) -> {
+            sleep(WRITE_MS);
+            listener.onResponse(new BulkResponse(new BulkItemResponse[0], WRITE_MS));
+        });
+        IndexProjectionCursor cursor = ProjectionCursors.cursor(false, progress, 1, client.client);
+        TraversalCursorContext context = cursor.getContext();
         AtomicInteger pages = new AtomicInteger();
         Vertex vertex = Mockito.mock(Vertex.class);
         when(context.next(anyInt())).thenAnswer(i -> {
@@ -62,32 +65,26 @@ public class IndexProjectionCursorTimingTest {
         when(transformer.transform(any(), any())).thenAnswer(i -> {
             Assert.assertNull("the page's own scope is closed once its rows are read", ProfileScope.current());
             Thread.sleep(TRANSFORM_MS);
-            return noDocuments();
+            return oneDocument();
         });
-        BulkRequestBuilder bulk = Mockito.mock(BulkRequestBuilder.class);
-        when(bulk.get()).thenAnswer(i -> {
-            Thread.sleep(WRITE_MS);
-            return new BulkResponse(new BulkItemResponse[0], WRITE_MS);
-        });
-        when(context.getClient().prepareBulk()).thenReturn(bulk);
-
-        set(BaseCursor.class, cursor, "context", context);
-        set(IndexProjectionCursor.class, cursor, "progress", progress);
-        set(IndexProjectionCursor.class, cursor, "drains", new AtomicInteger()); // a mock runs no field initializer
+        set(IndexProjectionCursor.class, cursor, "resolver", new PartitionResolver.StaticPartitionResolver("projection_test"));
         set(IndexProjectionCursor.class, cursor, "transformer", transformer);
         return cursor;
     }
 
-    private static DataTransformerContext<Object> noDocuments() {
+    private static DataTransformerContext<Object> oneDocument() {
         DataTransformerContext<Object> documents = new DataTransformerContext<>(new ObjectMapper());
-        documents.withEntities(Collections.emptyList());
+        documents.withEntities(Collections.singletonList(
+                new DocumentBuilder(new ObjectMapper().createObjectNode(), "1", "Projection", Optional.empty())));
         return documents;
     }
 
-    private static void set(Class<?> type, Object target, String name, Object value) throws Exception {
-        java.lang.reflect.Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void assertAtLeastMs(String phase, long expectedMs, long nanos) {
@@ -117,7 +114,7 @@ public class IndexProjectionCursorTimingTest {
         ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
         IndexProjectionCursor cursor = cursor(progress);
         ProjectionTransformer transformer = Mockito.mock(ProjectionTransformer.class);
-        Mockito.doReturn(noDocuments()).when(transformer).transform(any(), any());
+        Mockito.doReturn(oneDocument()).when(transformer).transform(any(), any());
         set(IndexProjectionCursor.class, cursor, "transformer", transformer);
         ProfileScope scope = ProfileScope.open(ProfileScope.RUN);
         try {

@@ -94,7 +94,12 @@ public class ProjectionProgressRegistry {
     }
 
     public void done(String queryId) {
-        finish(queryId, ProjectionProgress.State.done, null);
+        done(queryId, null);
+    }
+
+    /** every row was read; {@code refused} says why some were not saved, null when all were */
+    public void done(String queryId, Throwable refused) {
+        finish(queryId, ProjectionProgress.State.done, refused == null ? null : describe(refused));
     }
 
     public void failed(String queryId, Throwable cause) {

@@ -496,6 +496,14 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   The engine retries a rejected chunk, so a few 429s slow a load down but don't fail it; many 429s in the domain's
   metrics mean fewer parallel loads or a smaller `maxMb`. The 512 MB heap of the Docker quickstart (a 51 MB limit)
   is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`benchmarks/engine/load_profile.py`).
+- **Bulk writes of a projection** (`fuse.projection.bulk.inFlight`, 4 by default). A projection keeps up to 4 bulks of
+  one page each in flight and retries a 429 with `load.bulk.retries` and `load.bulk.backoffMs`. The page size is the
+  bulk size (`load.bulk.maxRows` and `maxMb` don't apply), so one projection asks for up to 4 pages of indexing
+  pressure on the domain and holds up to 4 in the engine's heap. The engine opens at most 10 connections to one
+  endpoint (the OpenSearch client's default): two background projections, the most that run at once, can hold 8 of them,
+  and other queries share the rest. Lower it to 1 or 2 on a small domain or when
+  `ThreadpoolWriteRejected` rises. Faster on one local node ([measured](../benchmarks/PROJECTION_TIMING.md)); the
+  effect on an AWS domain is **not measured**. No new permission is needed.
 - **Heap floor: plan for a 2 GiB JVM heap or more on the data nodes** (an instance with 4 GiB of memory or more, since the
   heap is half the memory). In YANG-DB's own CI (one Docker OpenSearch node, no AWS domain), loading 10 copies of the
   tutorial data and then running the e2e queries on a 512 MB heap tripped the parent circuit breaker 4 times, and on a
