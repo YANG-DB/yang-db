@@ -89,8 +89,7 @@ public class IndexProjectionCursorBulksTest {
                 new IndexResponse(new ShardId("projection_test", "uuid", 0), "1", 1, 1, 1, true))}, 1);
     }
 
-    private static BulkResponse refused(BulkRequest request, String cause) {
-        String id = request.requests().get(0).id();
+    private static BulkResponse refused(BulkRequest request, String cause, String id) {
         return new BulkResponse(new BulkItemResponse[]{new BulkItemResponse(0, DocWriteRequest.OpType.INDEX,
                 new BulkItemResponse.Failure("projection_test", id, new IllegalArgumentException(cause + " in document " + id)))}, 1);
     }
@@ -151,7 +150,8 @@ public class IndexProjectionCursorBulksTest {
     public void testRefusedRowsAreCountedAndEveryDifferentCauseIsInTheProgress() throws Exception {
         IndexProjectionCursor cursor = cursor(false, 4, 5, null, new BulkClient((request, listener) -> {
             int page = Integer.parseInt(request.requests().get(0).id());
-            listener.onResponse(page == 5 ? stored() : refused(request, page % 2 == 0 ? "mapper [a]" : "limit of fields"));
+            // ids are signed: -3 and 1 are two documents with one cause
+            listener.onResponse(page == 5 ? stored() : refused(request, page % 2 == 0 ? "mapper [a]" : "limit of fields", page == 3 ? "-3" : "" + page));
         }));
         cursor.getNextResults(1);
 
@@ -161,7 +161,7 @@ public class IndexProjectionCursorBulksTest {
         Assert.assertEquals(4, p.getErrors());
         Assert.assertTrue(p.getError(), p.getError().contains("limit of fields in document 1"));
         Assert.assertTrue(p.getError(), p.getError().contains("mapper [a] in document 2"));
-        Assert.assertFalse("the same cause for another document is named once: " + p.getError(), p.getError().contains("document 3"));
+        Assert.assertFalse("the same cause for another document is named once: " + p.getError(), p.getError().contains("document -3"));
     }
 
     @Test

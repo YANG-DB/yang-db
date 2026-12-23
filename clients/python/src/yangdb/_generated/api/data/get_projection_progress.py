@@ -137,12 +137,13 @@ def sync_detailed(
     """ How far saving a query's results has got
 
      Progress of the query's `cursorType=projection` save: `state` (`running`, `done` or `failed`),
-    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused), where
-    the time went (`readNanos` waiting for searches, `engineNanos` in the engine, `writeNanos` waiting
-    for the bulk writes), `startedAt`, `finishedAt` and `error` (why it failed; with `errors`, also why
-    documents were refused, up to 10 different causes, and then it is set on a `done` projection too).
-    Kept in this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to
-    save on a background thread and poll this call.
+    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused; a bulk
+    that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
+    `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
+    and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
+    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
+    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
+    call.
 
     Args:
         query_id (str):
@@ -176,12 +177,13 @@ def sync(
     """ How far saving a query's results has got
 
      Progress of the query's `cursorType=projection` save: `state` (`running`, `done` or `failed`),
-    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused), where
-    the time went (`readNanos` waiting for searches, `engineNanos` in the engine, `writeNanos` waiting
-    for the bulk writes), `startedAt`, `finishedAt` and `error` (why it failed; with `errors`, also why
-    documents were refused, up to 10 different causes, and then it is set on a `done` projection too).
-    Kept in this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to
-    save on a background thread and poll this call.
+    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused; a bulk
+    that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
+    `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
+    and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
+    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
+    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
+    call.
 
     Args:
         query_id (str):
@@ -210,12 +212,13 @@ async def asyncio_detailed(
     """ How far saving a query's results has got
 
      Progress of the query's `cursorType=projection` save: `state` (`running`, `done` or `failed`),
-    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused), where
-    the time went (`readNanos` waiting for searches, `engineNanos` in the engine, `writeNanos` waiting
-    for the bulk writes), `startedAt`, `finishedAt` and `error` (why it failed; with `errors`, also why
-    documents were refused, up to 10 different causes, and then it is set on a `done` projection too).
-    Kept in this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to
-    save on a background thread and poll this call.
+    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused; a bulk
+    that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
+    `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
+    and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
+    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
+    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
+    call.
 
     Args:
         query_id (str):
@@ -249,12 +252,13 @@ async def asyncio(
     """ How far saving a query's results has got
 
      Progress of the query's `cursorType=projection` save: `state` (`running`, `done` or `failed`),
-    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused), where
-    the time went (`readNanos` waiting for searches, `engineNanos` in the engine, `writeNanos` waiting
-    for the bulk writes), `startedAt`, `finishedAt` and `error` (why it failed; with `errors`, also why
-    documents were refused, up to 10 different causes, and then it is set on a `done` projection too).
-    Kept in this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to
-    save on a background thread and poll this call.
+    `rows` and `pages` (bulk batches) saved so far, `errors` (documents the bulk writes refused; a bulk
+    that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
+    `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
+    and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
+    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
+    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
+    call.
 
     Args:
         query_id (str):

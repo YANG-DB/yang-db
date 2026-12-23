@@ -54,10 +54,6 @@ import static com.yangdb.fuse.model.results.AssignmentsQueryResult.Builder.insta
 public class IndexProjectionCursor extends PathsTraversalCursor {
 
     public static class Factory implements CursorFactory {
-        public Factory() {
-            this(new ProjectionProgressRegistry(), DEFAULT_BULKS_IN_FLIGHT, LoadSettings.DEFAULTS);
-        }
-
         /**
          * @param bulksInFlight see {@link #BULKS_IN_FLIGHT}
          * @param retry         the retries and the first wait of a refused bulk
@@ -125,10 +121,6 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
      *   }
      *
      */
-    public IndexProjectionCursor(TraversalCursorContext context) {
-        this(context, new ProjectionProgressRegistry(), DEFAULT_BULKS_IN_FLIGHT, LoadSettings.DEFAULTS);
-    }
-
     public IndexProjectionCursor(TraversalCursorContext context, ProjectionProgressRegistry progress, int bulksInFlight, LoadSettings retry) {
         super(context);
         this.progress = progress;
@@ -239,26 +231,30 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         progress.time(queryId, 0, 0, System.nanoTime() - start);
     }
 
-    /** every row of a bulk is saved or refused: only now they count */
+    /** a bulk is answered: only now its rows count as saved; one that failed as a whole counts as one error */
     void saved(Response bulk) {
         progress.page(context.getQueryResource().getQueryMetadata().getId(), bulk.getSuccesses().size(), bulk.getFailures().size());
-        for (FuseError refusal : bulk.getFailures()) {
-            if (refusals.size() < MAX_REFUSALS) {
-                // the texts name the document: two that differ only in numbers (ids are numbers) are one cause
-                refusals.putIfAbsent(String.valueOf(refusal.getErrorDescription()).replaceAll("\\d+", ""), refusal);
+        synchronized (refusals) {
+            for (FuseError refusal : bulk.getFailures()) {
+                if (refusals.size() < MAX_REFUSALS) {
+                    // the texts name the document: two that differ only in numbers (ids are numbers) are one cause
+                    refusals.putIfAbsent(String.valueOf(refusal.getErrorDescription()).replaceAll("-?\\d+", ""), refusal);
+                }
             }
         }
     }
 
     /** the causes of the refused documents as one error, or null when none was refused */
     private RuntimeException takeRefusals() {
-        if (refusals.isEmpty()) {
-            return null;
+        synchronized (refusals) {
+            if (refusals.isEmpty()) {
+                return null;
+            }
+            RuntimeException refused = new IllegalStateException("some rows were not saved");
+            refusals.values().forEach(refusal -> refused.addSuppressed(new FuseError.FuseErrorException(refusal.getErrorDescription(), refusal)));
+            refusals.clear();
+            return refused;
         }
-        RuntimeException refused = new IllegalStateException("some rows were not saved");
-        refusals.values().forEach(refusal -> refused.addSuppressed(new FuseError.FuseErrorException(refusal.getErrorDescription(), refusal)));
-        refusals.clear();
-        return refused;
     }
 
     /** reads the next page and sends its rows; returns the rows read, saved or not yet */

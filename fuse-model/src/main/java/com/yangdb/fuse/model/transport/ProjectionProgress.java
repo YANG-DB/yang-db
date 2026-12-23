@@ -60,7 +60,7 @@ public class ProjectionProgress {
     /** bulk batches saved so far */
     public long getPages() { return pages; }
 
-    /** documents the bulk writes refused */
+    /** documents the bulk writes refused; a bulk that failed as a whole counts as one */
     public long getErrors() { return errors; }
 
     /** time spent waiting for OpenSearch to answer the query's searches and scrolls */

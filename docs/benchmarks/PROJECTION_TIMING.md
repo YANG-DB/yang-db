@@ -4,9 +4,9 @@ A projection (`cursorType=projection`) runs a query and saves its rows in `proje
 its time splits between reading from OpenSearch, the engine's own work and the bulk writes, to answer one question: is a
 projection worth an OpenSearch plugin or a core contribution?
 
-**Short answer: no plugin now.** On a plain scan the bulk writes take about 61% of the time, because the engine sends one
-bulk, waits for it, and only then reads the next page. The first thing to try is engine-side: keep several bulk writes in
-flight. Measured 2026-12-23. Every number is marked **measured** or **inferred**; "not measured" means just that.
+**Short answer: no plugin now.** On a plain scan the bulk writes took about 61% of the time, because the engine sent one
+bulk, waited for it, and only then read the next page. It now keeps up to 4 bulk writes in flight, which made the scan
+1.9 times as fast and the traversal 1.4 times ([results](#several-bulks-in-flight-measured)). Measured 2026-12-23. Every number is marked **measured** or **inferred**; "not measured" means just that.
 
 ## What is timed
 
@@ -16,10 +16,10 @@ flight. Measured 2026-12-23. Every number is marked **measured** or **inferred**
 |---|---|
 | `readNanos` | waiting for the query's searches and scrolls, from sending each request to its parsed answer |
 | `engineNanos` | everything else before the write: the traversal between searches, dropping repeated matches, turning rows into documents, building the bulk; also the requests that prepare the index once, on the first page |
-| `writeNanos` | the bulk call: serialising and sending the request, OpenSearch's indexing, reading the answer |
+| `writeNanos` | the time reading stood still for the writes: serialising and sending each bulk, waiting for a free slot, sending refused bulks again (with the backoff), handling the answers, and waiting for the last bulks at the end. With several bulks in flight it is **not** the time OpenSearch spent writing |
 
 The phases run one after another on one thread, and in the runs below they add up to the wall time to within 0.02 s. A page
-whose read or transformation fails is not added, so the totals of a failed projection fall short by that page.
+whose read, transformation or wait for a slot fails is not added, so the totals of a failed projection fall short by that page.
 
 ## Setup
 
@@ -35,7 +35,35 @@ whose read or transformation fails is not added, so the totals of a failed proje
 **One local node is not an AWS cluster.** Here the network costs almost nothing, and the engine and OpenSearch share a
 fast CPU. The split on AWS is **not measured**.
 
-## The split (measured)
+## Several bulks in flight (measured)
+
+`fuse.projection.bulk.inFlight` is the most bulks a projection has in flight, counting the one it builds next: with 4, up
+to 3 are on their way while the next page is read. With 1 it waits for each bulk before reading on, as before. The same
+setup and data, measured again on the same day; medians of 3 runs of each, in 3 rounds, the engine restarted before each
+round of a setting and warmed up with a 200,000-row projection. Every run saved exactly the expected rows with no errors.
+
+| Projection, 10,000 rows per bulk | Wall (3 runs) | Rows/s | Read | Engine | Write |
+|---|---|---|---|---|---|
+| Scan, before this change | 29.5 s (28.9 to 31.0) | 33,958 | 3.8 s | 8.1 s | 17.6 s |
+| Scan, 1 in flight | 29.8 s (28.6 to 32.2) | 33,525 | 3.7 s | 8.0 s | 18.1 s |
+| Scan, 2 in flight | 18.1 s (16.8 to 19.5) | 55,188 | 4.3 s | 9.3 s | 4.5 s |
+| **Scan, 4 in flight (default)** | **15.9 s** (15.7 to 16.5) | **62,794** | 4.6 s | 9.2 s | 2.2 s |
+| Scan, 8 in flight | 15.5 s (15.4 to 17.3) | 64,732 | 4.4 s | 8.9 s | 2.2 s |
+| Traversal, before this change | 21.9 s (21.3 to 22.1) | 13,125 | 7.3 s | 5.9 s | 8.7 s |
+| Traversal, 1 in flight | 21.4 s (21.2 to 21.9) | 13,461 | 6.9 s | 5.9 s | 8.8 s |
+| Traversal, 2 in flight | 16.8 s (16.7 to 18.8) | 17,113 | 7.2 s | 6.4 s | 3.5 s |
+| **Traversal, 4 in flight (default)** | **15.9 s** (15.8 to 16.9) | **18,116** | 7.2 s | 7.2 s | 1.7 s |
+| Traversal, 8 in flight | 15.8 s (15.4 to 17.3) | 18,189 | 7.2 s | 7.1 s | 1.5 s |
+
+- **Why 4:** 8 was not faster beyond the noise and doubles what is held in memory and asked of OpenSearch. 2 gives most
+  of the gain, for a small cluster.
+- **What is left** is reading and the engine's own work, one after the other on one thread.
+- **Memory:** at most 4 bulks of one page are held. A saved Horse row is about 270 bytes of JSON, so about 11 MB here
+  (inferred). Wide rows or large pages cost more; there is no limit in bytes.
+- **Not measured:** an AWS domain, several nodes, several projections at once, a cluster that refuses bulks (the retry
+  is covered by unit tests), other bulk sizes with this setting.
+
+## The split with one bulk in flight (measured)
 
 Medians. Every run saved exactly the expected rows with no errors.
 
@@ -75,11 +103,9 @@ faster than the engine's write phase (about 47,600 rows/s), and why was not inve
 
 ## What would help, cheapest first
 
-1. **Several bulk writes in flight.** Four at a time wrote 2.5 times as fast as one (measured, without the engine; the engine may gain
+1. **Several bulk writes in flight. Done**, see [the results](#several-bulks-in-flight-measured). What was expected: four at a time wrote 2.5 times as fast as one (measured, without the engine; the engine may gain
    less). If the writes also overlap the reading, a scan is bounded by read plus engine, 13.4 s of the 34.7 s, so at most about 2.6 times
-   faster, and the traversal at most about 1.6 times (inferred, an upper bound). It needs a limit on the bulks in flight,
-   a retry of a refused bulk (`ChunkedBulkLoader` has one, the projection has not), and progress and errors that stay
-   right when bulks finish out of order.
+   faster, and the traversal at most about 1.6 times (inferred, an upper bound).
 2. **More primary shards for the projection index.** 4 shards added about 20% to four parallel bulks (measured, one node).
    With one bulk in flight, and on several nodes: not measured.
 3. **Cheaper row building in the engine.** At most 27% of a scan, spread over many small costs.
