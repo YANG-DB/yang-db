@@ -141,9 +141,10 @@ def sync_detailed(
     that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
     `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
     and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
-    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
-    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
-    call.
+    causes, and then it is set on a `done` projection too). `truncated` (`budget`, `limit`, `hop`) is
+    set when a budget with `onBreach: truncate` or an engine cap cut a `done` projection short. Kept in
+    this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to save on a
+    background thread and poll this call.
 
     Args:
         query_id (str):
@@ -181,9 +182,10 @@ def sync(
     that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
     `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
     and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
-    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
-    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
-    call.
+    causes, and then it is set on a `done` projection too). `truncated` (`budget`, `limit`, `hop`) is
+    set when a budget with `onBreach: truncate` or an engine cap cut a `done` projection short. Kept in
+    this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to save on a
+    background thread and poll this call.
 
     Args:
         query_id (str):
@@ -216,9 +218,10 @@ async def asyncio_detailed(
     that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
     `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
     and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
-    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
-    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
-    call.
+    causes, and then it is set on a `done` projection too). `truncated` (`budget`, `limit`, `hop`) is
+    set when a budget with `onBreach: truncate` or an engine cap cut a `done` projection short. Kept in
+    this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to save on a
+    background thread and poll this call.
 
     Args:
         query_id (str):
@@ -256,9 +259,10 @@ async def asyncio(
     that failed as a whole counts as one), where the time went (`readNanos` waiting for searches,
     `engineNanos` in the engine, `writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt`
     and `error` (why it failed; with `errors`, also why documents were refused, up to 10 different
-    causes, and then it is set on a `done` projection too). Kept in this engine's memory, so a restart
-    forgets it. Create the cursor with `"async": true` to save on a background thread and poll this
-    call.
+    causes, and then it is set on a `done` projection too). `truncated` (`budget`, `limit`, `hop`) is
+    set when a budget with `onBreach: truncate` or an engine cap cut a `done` projection short. Kept in
+    this engine's memory, so a restart forgets it. Create the cursor with `"async": true` to save on a
+    background thread and poll this call.
 
     Args:
         query_id (str):

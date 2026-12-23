@@ -21,6 +21,7 @@ package com.yangdb.fuse.executor.projection;
  */
 
 import com.google.inject.Singleton;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
 
 import java.util.Comparator;
@@ -90,6 +91,14 @@ public class ProjectionProgressRegistry {
             p.setReadNanos(p.getReadNanos() + readNanos);
             p.setEngineNanos(p.getEngineNanos() + engineNanos);
             p.setWriteNanos(p.getWriteNanos() + writeNanos);
+        }
+    }
+
+    /** Q72: what cut the rows short ({@code onBreach: truncate}, or the engine's cap on a LIMIT), null when nothing did */
+    public synchronized void truncated(String queryId, BudgetBreach breach) {
+        ProjectionProgress p = records.get(queryId);
+        if (p != null) {
+            p.setTruncated(breach);
         }
     }
 

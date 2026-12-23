@@ -1,13 +1,18 @@
 package com.yangdb.fuse.executor.cursor.discrete;
 
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.budget.TraversalBudget;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
+import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
+import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
+import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import org.junit.Assert;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.opensearch.transport.client.Client;
 
@@ -158,5 +163,76 @@ public class IndexProjectionCursorBusyTest {
             Assert.assertEquals(5, pages.get());
             Assert.assertEquals(plainScan, scope.getBreach() == null);
         }
+    }
+
+    /** Q72: before the fix the pool thread had no budget, so the scan cap failed the projection whatever onBreach said */
+    @Test
+    public void testAsyncDrainPastTheScanCapFollowsTheCursorsOnBreach() throws Exception {
+        for (TraversalBudget.OnBreach onBreach : TraversalBudget.OnBreach.values()) {
+            ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+            AtomicInteger pages = new AtomicInteger();
+            IndexProjectionCursor cursor = cursor(true, progress, () -> {
+                if (pages.incrementAndGet() == 2) {
+                    readPastTheScanCap(5);
+                }
+                return pages.get() < 3 ? rows() : empty();
+            });
+            BudgetScope scope = new BudgetScope(new TraversalBudget(null, null, null, null, onBreach));
+            scope.run(() -> cursor.getNextResults(10));
+
+            ProjectionProgress ended = ProjectionCursors.awaitFinished(progress);
+            if (onBreach == TraversalBudget.OnBreach.truncate) {
+                Assert.assertEquals(ended.getError(), ProjectionProgress.State.done, ended.getState());
+                Assert.assertEquals(BudgetBreach.SCAN_LIMIT, ended.getTruncated().getBudget());
+                Assert.assertEquals(5, ended.getTruncated().getLimit());
+            } else {
+                Assert.assertEquals(ProjectionProgress.State.failed, ended.getState());
+                Assert.assertTrue(ended.getError(), ended.getError().startsWith("scan limit reached"));
+                Assert.assertNull(ended.getTruncated());
+            }
+        }
+    }
+
+    /** what a controller does for a search with no limit of its own, once a hit past the engine's cap is seen */
+    private static void readPastTheScanCap(long cap) {
+        SearchBuilder search = new SearchBuilder();
+        search.setLimit(cap);
+        search.setCapped(true);
+        SearchHitScrollIterable hits = Mockito.mock(SearchHitScrollIterable.class);
+        ArgumentCaptor<Runnable> limitPassed = ArgumentCaptor.forClass(Runnable.class);
+        BudgetedSearch.capAtScanLimit(hits, search, null);
+        Mockito.verify(hits).onLimitPassed(limitPassed.capture());
+        limitPassed.getValue().run();
+    }
+
+    /** Q72: an async drain counts as the blocking one, except that each page has its own time */
+    @Test
+    public void testAsyncDrainCountsNodesAsTheBlockingOneAndTimesEachPageAlone() throws Exception {
+        for (boolean plainScan : new boolean[]{true, false}) {
+            ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+            AtomicInteger pages = new AtomicInteger();
+            IndexProjectionCursor cursor = cursor(true, progress, () -> {
+                BudgetScope.current().nodes("h", Arrays.asList(1, 2).iterator()).forEachRemaining(node -> { });
+                Thread.sleep(150);
+                return pages.incrementAndGet() < 5 ? rows() : empty();
+            });
+            // the five pages take more than timeoutMs together, each one less
+            BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, 600L, TraversalBudget.OnBreach.truncate), plainScan);
+            scope.run(() -> cursor.getNextResults(2));
+
+            ProjectionProgress ended = ProjectionCursors.awaitFinished(progress);
+            Assert.assertEquals(ended.getError(), ProjectionProgress.State.done, ended.getState());
+            Assert.assertEquals(plainScan ? null : TraversalBudget.MAX_NODES,
+                    ended.getTruncated() == null ? null : ended.getTruncated().getBudget());
+        }
+    }
+
+    @Test
+    public void testTheBudgetIsNotLeftOnThePoolThread() throws Exception {
+        ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+        IndexProjectionCursor cursor = cursor(true, progress, IndexProjectionCursorBusyTest::empty);
+        new BudgetScope(new TraversalBudget()).run(() -> cursor.getNextResults(10));
+        ProjectionCursors.awaitFinished(progress);
+        Assert.assertNull(progress.executor().submit(BudgetScope::current).get(10, TimeUnit.SECONDS));
     }
 }
