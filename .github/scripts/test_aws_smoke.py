@@ -790,6 +790,86 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertTrue(any("the write pays off" in str(r[2]) or "not faster" in str(r[2]) for r in sc.rows))
         self.assertTrue(any("aggregate over the saved rows" in r[0] for r in sc.rows))
 
+    def _server(self, handler):
+        srv = http.server.HTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def test_failed_projection_write_keeps_the_engine_body_and_the_elapsed_milliseconds(self):
+        sc = self.sc()
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if "cursorType=projection" in self.path:
+                    self.send_response(500); self.end_headers()
+                    self.wfile.write(b'{"error": "bulk write rejected: es_rejected_execution_exception", '
+                                     b'"requestId": "123e4567-e89b-12d3-a456-426614174000"}')
+                else:
+                    self.send_response(404); self.end_headers()
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self.send_response(404); self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        fuse = self._server(H)
+        self.addCleanup(setattr, sc, "engine_http", sc.engine_http)
+        self.addCleanup(setattr, sc, "engine_run_paged", sc.engine_run_paged)
+        sc.engine_run_paged = lambda *a, **k: ({"Horse": 40}, 1)
+        sc.engine_http = sc.load_tutorial.http
+        sc.check_projection_scale(fuse, ProductionChecks.FakeDomain(), 20000, [1000], page_size=10)
+        entry = sc.results["projection"][-1]
+        self.assertIn("HTTP 500", entry["write_error"])
+        self.assertIn("es_rejected_execution_exception", entry["write_error"])
+        self.assertNotIn("123e4567", entry["write_error"])
+        self.assertIsInstance(entry["write_failed_after_ms"], int)
+        fail = [r for r in sc.rows if r[3] == "FAIL"]
+        self.assertEqual(1, len(fail), sc.rows)
+        self.assertIn("es_rejected_execution_exception", fail[0][2])
+        self.assertRegex(fail[0][2], r" after \d+ ms$")
+        self.assertIsNone(entry["write_ms"])
+
+    def test_projection_write_is_one_blocking_call_below_the_async_threshold_and_polled_from_it(self):
+        sc = self.sc()
+        self.assertEqual(1000000, sc.ASYNC_PROJECTION_ROWS)
+        calls, states = [], iter(["running", "running", "done"])
+        self.addCleanup(setattr, sc, "engine_http", sc.engine_http)
+
+        def http(method, url, body=None, timeout=0):
+            calls.append((method, url.split("?")[0].split("/fuse")[-1], body))
+            if method == "POST":
+                return {"data": {"resourceId": "q9"}}
+            if url.endswith("/projection/progress"):
+                return {"data": {"state": next(states), "rows": 5}}
+            return {"data": {"resourceId": "q1", "results": []}}   # the blocking run
+        sc.engine_http = http
+        self.addCleanup(setattr, sc.time, "sleep", sc.time.sleep)
+        sc.time.sleep = lambda s: None
+        self.assertEqual("q1", sc.projection_write("f", "MATCH (h:Horse) RETURN *", 999999))
+        self.assertEqual(1, len(calls))
+        self.assertNotIn("async", str(calls))
+        calls.clear()
+        self.assertEqual("q9", sc.projection_write("f", "MATCH (h:Horse) RETURN *", 1000000))
+        self.assertEqual(["POST", "GET", "GET", "GET"], [c[0] for c in calls])
+        self.assertTrue(calls[0][1].endswith("/query/cypher"))
+        self.assertEqual({"cursorType": "projection", "async": True}, {k: calls[0][2]["createCursorRequest"][k] for k in ("cursorType", "async")})
+        self.assertTrue(all(c[1].endswith("/query/q9/projection/progress") for c in calls[1:]))
+
+    def test_async_projection_that_fails_is_an_engine_error_with_its_progress(self):
+        sc = self.sc()
+        self.addCleanup(setattr, sc, "engine_http", sc.engine_http)
+        sc.engine_http = lambda m, u, b=None, t=0: ({"data": {"resourceId": "q9"}} if m == "POST"
+                                                    else {"data": {"state": "failed", "rows": 7, "errors": 2}})
+        with self.assertRaises(sc.EngineError) as e:
+            sc.projection_write("f", "MATCH (h:Horse) RETURN *", 5000000)
+        self.assertIn("did not finish cleanly", str(e.exception))
+        self.assertIn('"errors": 2', str(e.exception))
+        sc.engine_http = lambda m, u, b=None, t=0: ({"data": {"resourceId": "q9"}} if m == "POST" else {"data": {}})
+        with self.assertRaises(sc.EngineError):   # an answer without a state is no progress: no two-hour wait
+            sc.projection_write("f", "MATCH (h:Horse) RETURN *", 5000000)
+
     def test_normal_run_is_counted_over_several_pages_and_ends_on_a_page_without_rows(self):
         sc = self.sc()
         self._projection_fake(sc, 25, rows=25)
@@ -831,7 +911,7 @@ class BulkAndMinimalRole(unittest.TestCase):
         seen = []
         http = sc.engine_http
         sc.engine_http = lambda m, u, b=None, t=0: (seen.append(u), http(m, u, b, t))[1]
-        sc.check_projection_scale("f", ProductionChecks.FakeDomain(counts={"projection_dragons": 40}), 1000000, [1000000], page_size=10)
+        sc.check_projection_scale("f", ProductionChecks.FakeDomain(counts={"projection_dragons": 40}), 1000000, [100000], page_size=10)
         writes = [u for u in seen if "cursorType=projection" in u]
         self.assertEqual(1, len(writes))
         self.assertIn(f"pageSize={sc.RUN_PAGE_SIZE}", writes[0])

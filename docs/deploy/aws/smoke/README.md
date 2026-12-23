@@ -77,6 +77,11 @@ with the bulk rows in the domain, then the restart check; the probe, minimize an
 the two latency rows of each kind to see the effect of size. The reruns repeat the Dragon and Person queries, so the
 Horse rows are measured by the two added `Horse` rows; the traversal budget check still runs on the tutorial graph.
 
+Projection writes: a target below 1,000,000 rows is saved by one blocking call; from 1,000,000 rows the smoke creates the cursor with
+`async: true` (`POST /fuse/query/cypher`) and polls `GET /fuse/query/{id}/projection/progress` until `done`. A failed write is a FAIL row
+that keeps the start of the engine's answer (masked) and the milliseconds it took, and `results.json` holds both (`write_error`,
+`write_failed_after_ms`).
+
 Budgets under a bulk load: `fuse.traversal.budget.maxNodes` is counted across all the pages of one cursor, so it caps a paged read of the
 bulk rows, and the image ships 5,000,000 (a 10,000,500-row run answered 422 on its paged count and its projection; KNOWN_ISSUES Q68). For
 medium and large the smoke appends `maxNodes` (twice the bulk rows, never below 5,000,000) and `timeoutMs` (0.34 ms per row, never below
