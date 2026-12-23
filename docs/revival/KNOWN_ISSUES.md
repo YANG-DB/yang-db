@@ -364,6 +364,38 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q73 — A `LIMIT` above `opensearch.max_search_size` is lowered to it in silence · **open** (read in the code, not reproduced)
+- **Where:** `SizeSearchAppender.append` sets a step's limit to `Math.min(limit, opensearch.max_search_size)`
+  (`ElasticGraphMaxSearchSize`, set in `ExecutorModule`, engine default 1,000,000,000). `DiscreteElementVertexController`
+  applies the same cap to the score order. Nothing marks the answer: no error and no `truncated` flag, unlike the scan cap
+  of Q69, which was made loud. Q69 listed this as "not changed"; this entry tracks it.
+- **Reach:** only a `LIMIT` above the cap; at the default of 1,000,000,000 no real query meets it. A deployment that lowers
+  `opensearch.max_search_size` would get fewer rows than it asked for, with no sign.
+- **Decision open:** refuse such a `LIMIT`, or return the rows with `truncated` set, as Q69 does for the scan cap.
+
+### Q72 — An async projection runs with no budget scope, so past `opensearch.default_search_size` it is always refused · **open** (read in the code, not reproduced)
+- **Where:** `IndexProjectionCursor.getNextResults` with `"async": true` submits `drain` to the projection pool
+  (`progress.executor()`); `drain` calls `super.getNextResults` directly. The per-cursor `BudgetScope` is made in
+  `StandardPageDriver.nextResults` and is held in a thread-local (`BudgetScope.current()`), so the pool thread has none.
+- **Effect:** `BudgetedSearch.capAtScanLimit` (Q69) with no scope throws `BudgetExceededException` (`scanLimit`) at the
+  first hit past the cap, whatever the cursor's `onBreach` (the cap is `opensearch.default_search_size`). So an async
+  projection of a scan with no limit of its own and more rows than the cap ends `failed`, and `onBreach: truncate` can't
+  turn that into a flagged partial result. A blocking projection runs under the page driver's scope and follows
+  `onBreach`. Q69 listed this as "not changed"; this entry tracks it. The scope's traversal caps (`maxNodes` and the
+  rest, Q68) likewise do not apply to an async drain; that is not tested here.
+- **Fix direction:** run the drain under the cursor's scope (`scope.run(...)` around each page, as the page driver does) and
+  record a `truncated` breach in the progress record.
+
+### Q71 — `SystemResourceKind.mapping()` declares the node heartbeat's `data` as a non-indexed keyword, but the engine writes an object · **open** (read in the code, not reproduced)
+- **Where:** `SystemResourceKind.mapping()` puts `data` among the fields built by `keyword(false)` (`type: keyword`,
+  `index: false`, `doc_values: false`). `PersistantNodeStatusResource.document()` writes `data` as a map of metrics
+  (`logStatus()`) on every node heartbeat (kind `node`). `PersistentResourceStore` writes `data` as a JSON string for a
+  query or cursor document, which fits the keyword.
+- **Effect:** if the system index is created from this mapping, a heartbeat document whose `data` is an object does not
+  fit a keyword field, and OpenSearch would be expected to reject it. Whether the heartbeat is rejected or whether the
+  index exists by other means (dynamic mapping, an older index) was not checked against a live engine.
+- **Fix direction:** write `data` as a JSON string in the heartbeat, or map it as `object` with `enabled: false`.
+
 ### Q70 — A projection that ran longer than its query's `ttl` failed: the expired query cleared its scroll · **fixed**
 - **Found by** the 10,000,500-row AWS smoke run (2026-12-22, OpenSearch 3.9, engine heap 2g): the background projection
   (`"async": true`) of `MATCH (h:Horse) RETURN *` went `failed` after 4,230,000 rows (423 pages of 10,000, 0 bulk errors)
@@ -412,9 +444,9 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   '<hop>'` (`budget: scanLimit`), and `truncate` returns the first N rows with `truncated: {"budget": "scanLimit", ...}`.
   A cursor that asks for `truncate` with no other limit now runs under a budget scope, so it gets the flag. A limit the
   query asked for still ends the search in silence: that is the answer's size.
-- **Not changed:** a `LIMIT` larger than `opensearch.max_search_size` is still lowered to it in silence
-  (`SizeSearchAppender`); a projection with `"async": true` reads on a thread without the cursor's budget, so a scan past
-  the cap there is always refused (recorded as a failed projection).
+- **Not changed:** a `LIMIT` larger than `opensearch.max_search_size` is still lowered to it in silence (Q73); a
+  projection with `"async": true` reads on a thread without the cursor's budget, so a scan past the cap there is always
+  refused and recorded as a failed projection (Q72).
 - **Tests:** `SearchHitScrollIterableTest` (below the cap, exactly at the cap on a page boundary and on the first page,
   past it on a scroll and on a point in time, hits already returned are not past it, a refusal clears the scroll first, an asked limit unchanged),
   `DiscreteScanCapTest` (embedded OpenSearch, cap 1,000: 500 rows, exactly 1,000 rows, 1,500 rows with no budget, `fail`
@@ -1368,6 +1400,16 @@ distribution assembly carry the embedded-OpenSearch test code into the runnable 
 map's rule that test infrastructure is test scope only
 ([layers](../tutorial/architecture/modules.md#the-layers-are-a-contract)). `ext`'s main sources don't use it, so
 the fix is likely `<scope>test</scope>` on that dependency. Check the distribution jar list before and after.
+
+### TS1 — Test configs and a smoke script that are not engine defects · **open**
+- Six test configs under `fuse-service/src/test/conf/` set `opensearch.default_search_size = 5000` (the scan cap of Q69,
+  engine default 10,000,000): `application.engine2.dev.conf`, `application.engine2.dev.M2.conf`,
+  `application.engine2.dev.M2.discrete.conf`, `application.engine2.dev.M2.discrete.count.conf`,
+  `application.engine3.dev.conf`, `application.test.engine3.m1.dfs.knowledge.public.conf`. A test on these configs that
+  reads more than 5,000 rows without a limit meets the scan-cap refusal, not the engine's default behaviour.
+- A report that running `docs/deploy/aws/smoke/smoke_checks.py` directly fails with a `NameError` on `ResultsJson` while CI
+  (`unittest discover`) passes was **not confirmed**: `smoke_checks.py` does not mention `ResultsJson`; the name is a test
+  class in `.github/scripts/test_aws_smoke.py` (used at two places in that file and defined in the same file). Nothing was run.
 
 ## Previously flagged (still disabled)
 Tests `@Ignore`d during the OpenSearch 1.3.0 migration, each with an explanatory comment:
