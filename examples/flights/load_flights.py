@@ -155,7 +155,10 @@ def outcomes(resp):
 
 # ---------------------------------------------------------------- load
 
-def load(fuse, os_url, data, reset, chunk_rows):
+def load(fuse, os_url, data, reset, chunk_rows, ontology_file=ONTOLOGY):
+    """registers the ontology of ontology_file (Flights by default; examples/fraud loads its own through here),
+    initialises its indices, loads `data` ({label: (kind, header, rows)}) through the CSV loader and compares the
+    stored document counts with the rows. Returns the number of problems."""
     problems = 0
     def step(name, fn, tolerate=None):
         nonlocal problems
@@ -175,12 +178,13 @@ def load(fuse, os_url, data, reset, chunk_rows):
     print(f"Init sequence against {fuse}")
     step("GET idgen/init", lambda: http("GET", f"{fuse}/idgen/init?names=Entity,Relation,Evalue,Rvalue,workerId"),
          tolerate="already exists")
-    with open(ONTOLOGY) as f:
+    with open(ontology_file) as f:
         onto = json.load(f)
-    step("POST catalog/ontology (Flights)", lambda: http("POST", f"{fuse}/catalog/ontology", onto))
+    name = onto["ont"]
+    step(f"POST catalog/ontology ({name})", lambda: http("POST", f"{fuse}/catalog/ontology", onto))
     if reset:  # after registering: drop needs the ontology to know which indices are its
-        step("GET load/ontology/Flights/drop (reset)", lambda: http("GET", f"{fuse}/load/ontology/Flights/drop"))
-    step("GET load/ontology/Flights/init", lambda: http("GET", f"{fuse}/load/ontology/Flights/init"))
+        step(f"GET load/ontology/{name}/drop (reset)", lambda: http("GET", f"{fuse}/load/ontology/{name}/drop"))
+    step(f"GET load/ontology/{name}/init", lambda: http("GET", f"{fuse}/load/ontology/{name}/init"))
 
     print("\nCSV load (directive=INSERT)")
     for label, (kind, header, rows) in data.items():
@@ -188,7 +192,7 @@ def load(fuse, os_url, data, reset, chunk_rows):
         ok, bad, first = 0, 0, None
         try:
             for body in csv_chunks(header, rows, chunk_rows):
-                resp = http("POST", f"{fuse}/load/ontology/Flights/csv/load?{qs}", body)
+                resp = http("POST", f"{fuse}/load/ontology/{name}/csv/load?{qs}", body)
                 c_ok, c_bad, c_first = outcomes(resp)
                 if isinstance(resp, dict) and resp.get("error"):
                     c_bad, c_first = max(c_bad, 1), c_first or resp["error"]

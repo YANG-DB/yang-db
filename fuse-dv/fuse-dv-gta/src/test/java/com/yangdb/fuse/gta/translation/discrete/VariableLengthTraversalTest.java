@@ -124,13 +124,18 @@ public class VariableLengthTraversalTest {
     // the query
 
     private static AsgQuery query(Rel.Direction dir) {
+        return query(dir, null);
+    }
+
+    /** the query with a filter on B's firstName too, when bName is given: the paths from p0 that end at bName */
+    private static AsgQuery query(Rel.Direction dir, String bName) {
         return AsgQuery.Builder.start("q", "Dragons")
                 .next(typed(1, PERSON.type, "A"))
                 .next(ePropGroup(101, EProp.of(101, "firstName", Constraint.of(eq, "p0"))))
                 .next(rel(2, KNOW.getrType(), dir, "r").below(relProp(201)))
                 .next(typed(3, PERSON.type, "B"))
                 .next(quant1(4, QuantType.all))
-                .in(ePropGroup(301))
+                .in(bName == null ? ePropGroup(301) : ePropGroup(301, EProp.of(301, "firstName", Constraint.of(eq, bName))))
                 .build();
     }
 
@@ -162,7 +167,10 @@ public class VariableLengthTraversalTest {
     }
 
     private static List<Assignment> rows(Rel.Direction dir, int n, int m) {
-        AsgQuery query = query(dir);
+        return rows(query(dir), n, m);
+    }
+
+    private static List<Assignment> rows(AsgQuery query, int n, int m) {
         return new PathsTraversalCursor(context(query, plan(query, n, m), new CreatePathsCursorRequest())).getNextResults(1000).getAssignments();
     }
 
@@ -207,7 +215,10 @@ public class VariableLengthTraversalTest {
 
     /** the plan the planner picks when it starts at B: B first, the relationship reversed, A's filter at the end */
     private static List<Assignment> rowsFromTheFarEnd(Rel.Direction dir, int n, int m) {
-        AsgQuery query = query(dir);
+        return rowsFromTheFarEnd(query(dir), dir, n, m);
+    }
+
+    private static List<Assignment> rowsFromTheFarEnd(AsgQuery query, Rel.Direction dir, int n, int m) {
         Rel rel = (Rel) at(query, 2).geteBase();
         Rel reversed = new Rel(rel.geteNum(), rel.getrType(), dir == Rel.Direction.R ? Rel.Direction.L
                 : dir == Rel.Direction.L ? Rel.Direction.R : dir, rel.getWrapper(), rel.getNext(), rel.getB());
@@ -218,6 +229,15 @@ public class VariableLengthTraversalTest {
                 new EntityOp(at(query, 1)), new EntityFilterOp(at(query, 101))),
                 new PlanDetailedCost(new DoubleCost(1.0), Collections.emptyList()));
         return new PathsTraversalCursor(context(query, plan, new CreatePathsCursorRequest())).getNextResults(1000).getAssignments();
+    }
+
+    /** the directed paths of enumerate(false, n, m) whose last relationship ends at node */
+    private static Set<List<String>> endingAt(String node, int n, int m) {
+        Map<String, String> to = new HashMap<>();
+        for (String[] r : RELATIONSHIPS) {
+            to.put(r[0], r[2]);
+        }
+        return enumerate(false, n, m).stream().filter(p -> node.equals(to.get(p.get(p.size() - 1)))).collect(Collectors.toSet());
     }
 
     // the tests
@@ -433,6 +453,28 @@ public class VariableLengthTraversalTest {
         Assert.assertNotNull("the truncated flag's source", scope.getBreach());
         Assert.assertEquals(TraversalBudget.MAX_NODES, scope.getBreach().getBudget());
         Assert.assertTrue(paths.size() + " paths", paths.size() < enumerate(true, 1, 3).size());
+    }
+
+    @Test
+    public void testFarEndFilterKeepsOnlyThePathsBackToTheStart() {
+        // S5's ring query (a {id})-[*n..m]->(b {id}) with a = b: the 2-cycle and the triangle, nothing that ends elsewhere
+        Set<List<String>> expected = endingAt("p0", 1, 3);
+        Assert.assertEquals(new HashSet<>(Arrays.asList(Arrays.asList("k01", "k10"), Arrays.asList("k01", "k12", "k20"))), expected);
+        Assert.assertEquals(expected, paths(rows(query(Rel.Direction.R, "p0"), 1, 3)));
+    }
+
+    @Test
+    public void testFarEndFilterOnAnotherNodeKeepsThePathsThatEndThere() {
+        Set<List<String>> expected = endingAt("p3", 1, 4);
+        Assert.assertFalse(expected.isEmpty());
+        Assert.assertEquals(expected, paths(rows(query(Rel.Direction.R, "p3"), 1, 4)));
+    }
+
+    @Test
+    public void testCyclePlannedFromTheFarEndFindsTheSameNumberOfPaths() {
+        // with both ends filtered the planner may start at B; the rows list the levels from where the plan started
+        List<Assignment> rows = rowsFromTheFarEnd(query(Rel.Direction.R, "p0"), Rel.Direction.R, 1, 3);
+        Assert.assertEquals(rows.toString(), endingAt("p0", 1, 3).size(), rows.size());
     }
 
     @Test

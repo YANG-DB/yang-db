@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud example · YANG-DB</title>
+<meta name="description" content="Bank transfers as a graph in YANG-DB: money that goes round in a ring, layering chains, money mules behind one device, fan-in and fan-out, found with variable-length paths over OpenSearch, with the traversal budgets that stop a query on a busy account.">
+<meta property="og:title" content="Fraud example · YANG-DB">
+<meta property="og:description" content="Synthetic transfers with planted fraud rings, chains and mules, found with Cypher variable-length paths on OpenSearch. Explore the schema and run the queries on your own YANG-DB.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%2358a6ff' stroke-width='2'%3E%3Cline x1='8' y1='9' x2='23' y2='8'/%3E%3Cline x1='8' y1='9' x2='16' y2='24'/%3E%3Cline x1='23' y1='8' x2='16' y2='24'/%3E%3C/g%3E%3Ccircle cx='8' cy='9' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='23' cy='8' r='4' fill='%23f0883e'/%3E%3Ccircle cx='16' cy='24' r='4' fill='%233fb950'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/example.css">
+<style>
+  .kinds td,.kinds th{white-space:normal}
+  .kinds td:first-child{white-space:nowrap}
+  .soon{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:28px}
+  .soon .card h3{margin:10px 0 6px;font-size:16px}
+  .soon .card p{margin:0;font-size:14px;color:var(--text-2)}
+  .soon .card pre{margin:12px 0 0}
+  .toc.toc4{grid-template-columns:repeat(4,1fr)}
+  @media (max-width:1000px){.toc.toc4{grid-template-columns:1fr 1fr}}
+  @media (max-width:520px){.toc.toc4{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html" aria-label="YANG-DB home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2" opacity=".55"><line x1="8" y1="9" x2="23" y2="8"/><line x1="8" y1="9" x2="16" y2="24"/><line x1="23" y1="8" x2="16" y2="24"/></g><circle cx="8" cy="9" r="4" fill="var(--c1)"/><circle cx="23" cy="8" r="4" fill="var(--c2)"/><circle cx="16" cy="24" r="4" fill="var(--c3)"/></svg>
+      YANG-DB <small>/ examples / fraud</small>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#connect">Connect</a>
+      <a href="#schema">Schema</a>
+      <a href="#indices">Indices</a>
+      <a href="#queries">Queries</a>
+      <a href="#budgets">Budgets</a>
+      <a href="#limits">Limits</a>
+      <a href="../otel/index.html">Traces</a>
+      <a href="../flights/index.html">Flights</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="conn" id="conn" data-state="demo"><i></i><span>Recorded results</span></button>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero" id="hero">
+  <canvas id="heroGraph" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="hero-inner">
+      <div class="crumbs"><a href="../../index.html">YANG-DB</a> › <span>Examples</span> › <span>Fraud</span></div>
+      <h1>Follow the <span class="grad">money</span>, as many hops as it takes.</h1>
+      <p class="sub">Bank transfers in OpenSearch, read as accounts sending money to accounts. Variable-length paths find what a join of a fixed depth misses: money that comes back to where it started, a loan moved through four accounts in a day, twelve mules behind one phone.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#queries">Run a query</a>
+        <a class="btn btn-ghost" href="#budgets">See the budgets</a>
+      </div>
+      <div class="hstats" aria-label="The generated data">
+        <div><b>294</b><span>accounts</span></div>
+        <div><b>1,120</b><span>transfers</span></div>
+        <div><b>3</b><span>planted rings</span></div>
+        <div><b>12</b><span>mules, one phone</span></div>
+        <div><b>1</b><span>busy hub</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding:48px 0 0">
+  <div class="wrap">
+    <nav class="toc toc4" aria-label="Steps">
+      <a href="#connect"><span class="k">Step 1</span><h4>Connect</h4><p>Generate the data, load it, point the page at your YANG-DB.</p></a>
+      <a href="#schema"><span class="k">Step 2</span><h4>Schema &amp; indices</h4><p>Accounts, people, devices, addresses, loans; transfers between accounts.</p></a>
+      <a href="#queries"><span class="k">Step 3</span><h4>Queries</h4><p>Fan-in, shared devices, rings, layering and mule chains.</p></a>
+      <a href="#budgets"><span class="k">Step 4</span><h4>Budgets</h4><p>What happens on an account with hundreds of transfers.</p></a>
+    </nav>
+  </div>
+</section>
+
+<!-- CONNECT -->
+<section id="connect">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 1 · Connect</div>
+      <h2>Run everything on your own engine.</h2>
+      <p class="lead">The page talks to YANG-DB's REST API straight from your browser. No results are recorded for this page yet, so connect an engine to run the queries; each query's text says the answer it should give on the generated data.</p>
+    </div>
+    <div class="connect">
+      <div class="card reveal">
+        <h3 style="margin:0">Your engine</h3>
+        <form class="field" id="connectForm">
+          <label class="sr" for="engineUrl">YANG-DB URL</label>
+          <input id="engineUrl" spellcheck="false" autocomplete="off" placeholder="http://localhost:8888/fuse">
+          <button class="btn btn-primary btn-sm" type="submit">Connect</button>
+        </form>
+        <ul class="checks" id="checks"><li>The engine answers at <code>/health</code></li><li>The <b>Fraud</b> ontology is registered</li><li>The Customer index has data</li></ul>
+        <div id="connNote" style="margin-top:14px"></div>
+        <p class="small" style="margin:14px 0 0">The engine allows requests from any origin, so this works from <code>yang-db.github.io</code> to <code>localhost</code>. If your browser blocks it (Safari blocks <code>http://</code> from an <code>https://</code> page), open a local copy instead: <code>docs/examples/fraud/index.html</code> in a clone of the repository. <button class="btn btn-ghost btn-sm" id="demoBtn" type="button" style="margin-top:8px">Stay offline</button></p>
+      </div>
+      <div class="card reveal">
+        <h3 style="margin:0">Start it and load the data</h3>
+        <ol class="steps-list">
+          <li><b>Start YANG-DB 0.19 or later and OpenSearch</b> with Docker (variable-length paths came in 0.19.0). The image is built from source:
+            <pre class="code nowrap has-copy"><button class="copy">Copy</button>cd docker &amp;&amp; ./buildDocker.sh Dragons
+docker compose -f docker-compose-os.yml up -d</pre></li>
+          <li><b>Generate and load the transfers</b>. The generator is seeded, so everyone gets the same rows and the same answers. It registers the <code>Fraud</code> ontology and loads every type through the CSV loader. From the repository root:
+            <pre class="code nowrap has-copy"><button class="copy">Copy</button>python3 examples/fraud/load_fraud.py --reset</pre>
+            <span class="small">Add <code>--csv-dir out</code> to keep the CSV files.</span></li>
+          <li><b>Connect</b> on the left, then <a href="#queries">run a query</a>.</li>
+        </ol>
+        <p class="small" style="margin:14px 0 0">More: <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/fraud/README.md">examples/fraud</a>, the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/cypher-return.md#variable-length-paths">variable-length path syntax</a> and the <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/traversal-budgets.md">traversal budgets</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SCHEMA -->
+<section id="schema" class="alt">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 2 · The schema</div>
+      <h2>Accounts send money to accounts.</h2>
+      <p class="lead">Six entity types and five relationship types (<a href="https://github.com/YANG-DB/yang-db/blob/main/examples/fraud/ontology/Fraud.json">Fraud.json</a>). <code>Transfer</code> joins an account to an account, so a path of transfers can be any length; everything else says who is behind an account. Click a type to see its properties; drag the nodes to rearrange them.</p>
+    </div>
+    <div class="panel schema reveal">
+      <div class="stage">
+        <svg id="schemaSvg" role="img" aria-label="The Fraud ontology: entity types as nodes, relationship types as arrows"></svg>
+        <div class="tools"><button class="btn btn-ghost btn-sm" id="schemaReset">Reset layout</button></div>
+        <div class="hint">Click a node or an arrow · drag to move</div>
+      </div>
+      <div class="inspector" id="inspector" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- INDICES -->
+<section id="indices">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">The indices</div>
+      <h2>One index per type, written by the loader.</h2>
+      <p class="lead">The loader writes YANG-DB's own layout: one index per entity type, and one per relationship type with each relationship stored twice, once from each end, so a hop in either direction is one search. The data is generated with planted fraud of a known shape: its ids say what it is (<code>A-R4-1</code> is the first account of the 4-account ring).</p>
+    </div>
+    <div class="runbar reveal" style="margin-top:28px"><button class="btn btn-ghost btn-sm" id="countLive" data-live-only disabled>Count through YANG-DB</button><span id="countOut" class="status"><span class="small">Counts are those of the generated data. Connect to count your engine's data.</span></span></div>
+    <div class="idx-grid reveal" id="idxGrid"></div>
+    <div class="doc-view" id="docView" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- QUERIES -->
+<section id="queries" class="alt">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 3 · Queries</div>
+      <h2>Rings, chains and mules, in Cypher.</h2>
+      <p class="lead">Pick a query, edit it if you like, and run it. <code>[:Transfer*2..5]</code> follows two to five transfers; a path never uses the same transfer twice, but may pass an account again, which is what a ring is. The answer each query states was computed from the generated rows by the same script the Docker e2e compares the engine with, row for row.</p>
+    </div>
+    <div class="panel bench reveal">
+      <div class="qlist" role="tablist" aria-label="Example queries" id="qlist"></div>
+      <div class="qmain">
+        <div class="qhead">
+          <div style="min-width:0;flex:1">
+            <span class="pill" id="qId">F1</span>
+            <h3 id="qTitle"></h3>
+            <p id="qAbout"></p>
+          </div>
+          <div class="mini"><svg id="miniSvg" role="img" aria-label="The types this query uses"></svg></div>
+        </div>
+        <div class="ta-wrap"><pre id="qPre" aria-hidden="true"></pre><textarea id="qText" spellcheck="false" aria-label="Cypher query"></textarea></div>
+        <div class="runbar">
+          <button class="btn btn-primary btn-sm" id="qRun">Run</button>
+          <label>Page size <select class="select" id="qSize"><option>25</option><option selected>50</option><option>100</option><option>500</option></select></label>
+          <span class="sp"></span>
+          <button class="btn btn-ghost btn-sm" id="qReset">Reset</button>
+          <button class="btn btn-ghost btn-sm" id="qCurl">Copy as curl</button>
+        </div>
+        <div class="callout" id="qPhys" hidden></div>
+        <div class="status" id="qStatus" aria-live="polite"></div>
+        <div class="tabs" role="tablist"><button class="tab" data-tab="graph">Graph</button><button class="tab" data-tab="table">Rows</button><button class="tab" data-tab="json">JSON</button></div>
+        <div class="tabpanel" id="qPanel"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BUDGETS -->
+<section id="budgets">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Step 4 · Budgets</div>
+      <h2>A busy account: stop, or say what was cut.</h2>
+      <p class="lead">The paths from an account grow with its number of transfers to the power of the depth. <code>A-HUB</code>, a payment processor, has 350 transfers. Two transfers out from it hold 605 paths at the second level; following transfers in either direction, three levels hold 159,888, more than the engine's default <code>maxPaths</code> of 100,000. These are the walks counted on the generated data; the engine's time and memory on them are not measured.</p>
+    </div>
+    <div class="tbl reveal kinds" style="margin-top:28px;max-height:none">
+      <table>
+        <thead><tr><th>Request</th><th>Budget</th><th>Answer</th></tr></thead>
+        <tbody>
+          <tr><td>F11, out to 2 transfers</td><td>the engine's caps</td><td>HTTP 201, all 789 paths (184 at the first level, 605 at the second)</td></tr>
+          <tr><td>F11</td><td><code>{"maxPaths": 200}</code></td><td>HTTP 422 at the second level: <code>traversal budget exceeded: maxPaths=200 at hop '…'</code>, with <code>"budget": "maxPaths", "limit": 200</code> next to the text</td></tr>
+          <tr><td>F11</td><td><code>{"maxPaths": 200, "onBreach": "truncate"}</code></td><td>HTTP 201 with part of the paths and <code>"truncated": {"budget": "maxPaths", "limit": 200, …}</code>. Which paths are kept depends on the search order</td></tr>
+          <tr><td><code>-[:Transfer*1..3]-</code> from the hub, either direction</td><td>the engine's caps</td><td>HTTP 422 at the third level, naming <code>maxPaths=100000</code></td></tr>
+          <tr><td><code>[:Transfer*1..6]</code></td><td>none applies</td><td>HTTP 400 before any search: <code>is over the engine maximum 5 (query.variableLength.maxHops)</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small reveal" style="margin-top:14px">The Docker e2e (<code>fraud_check</code> in <code>docker/e2e/doc_queries.py</code>) sends each of these requests. A budget is a field of the cursor request, so the queries above this section run without one; send it yourself:</p>
+    <pre class="code nowrap has-copy reveal"><button class="copy">Copy</button>curl -s -XPOST localhost:8888/fuse/query/cypher -H 'Content-Type: application/json' -d '{
+  "id": "hub", "name": "hub", "type": "cypher", "ontology": "Fraud",
+  "query": "MATCH (h:Account {id: '\''A-HUB'\''})-[:Transfer*1..2]->(b:Account) RETURN *",
+  "createCursorRequest": {"cursorType": "paths", "budget": {"maxPaths": 200, "onBreach": "truncate"},
+                          "createPageRequest": {"pageSize": 100}}}'</pre>
+    <p class="small reveal" style="margin-top:14px">How each budget counts on a variable-length query, and what every cursor answers: <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/tutorial/sample/dragons/traversal-budgets.md#budgets-on-a-variable-length-query">traversal budgets</a>.</p>
+  </div>
+</section>
+
+<!-- LIMITS -->
+<section id="limits" class="alt">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Limits</div>
+      <h2>What these queries cannot say yet.</h2>
+      <p class="lead">Variable-length paths are new in 0.19.0. These fraud questions need more than they offer today, so the queries above ask them in a narrower form.</p>
+    </div>
+    <div class="soon">
+      <div class="card reveal"><span class="pill c4">Start somewhere</span><h3>Every ring, from no account</h3><p>A ring query names its account at both ends (F6 to F8). Finding all rings at once needs <code>a = b</code> between two variables, and an unanchored path is refused. Start from suspects instead: the collector of F2, the accounts of F4.</p></div>
+      <div class="card reveal"><span class="pill c4">Q35 · F42</span><h3>A time window on every hop</h3><p>An inline <code>{day: …}</code> holds on every transfer of the path (F7, F9). A range, or "each transfer after the one before", needs <code>all(x IN r WHERE …)</code>, which is not supported.</p></div>
+      <div class="card reveal"><span class="pill c4">F2.2 phase 2</span><h3>Two variable steps, the path's length</h3><p>One variable-length relationship per <code>MATCH</code>; no <code>length(p)</code>, <code>relationships(p)</code> or <code>RETURN r</code> for it; no amounts summed along a path.</p></div>
+      <div class="card reveal"><span class="pill c4">Cursors</span><h3>Projection and subgraph</h3><p>The <code>projection</code>, <code>subgraph</code> and <code>neighbourhood</code> cursors refuse a variable-length query (HTTP 400); <code>paths</code>, <code>forwardPaths</code>, <code>graph</code>, <code>csv</code> and <code>count</code> run it.</p></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0;max-width:520px">YANG-DB: a graph query engine on OpenSearch. Apache 2.0. The transfers, people and companies are generated (names from short lists, no real data); the generator, the ontology and the loader are in <a href="https://github.com/YANG-DB/yang-db/tree/main/examples/fraud">examples/fraud</a>.</p>
+    <nav aria-label="Footer">
+      <a href="../../index.html">Home</a>
+      <a href="../otel/index.html">Traces example</a>
+      <a href="../flights/index.html">Flights example</a>
+      <a href="../dragons/index.html">Dragons example</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/examples/fraud/README.md">examples/fraud</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md">Known issues</a>
+      <a href="https://github.com/YANG-DB/yang-db">GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="../assets/example.js"></script>
+</body>
+</html>

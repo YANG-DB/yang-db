@@ -20,7 +20,9 @@ python3 docker/e2e/doc_queries.py --load --reset               # load the tutori
   `projection_flightevents` and aggregates them: one saved-results index per ontology, F22.3; the `subgraph` check
   compares its distinct nodes and edges, and their hops, with the `forwardPaths` rows of the same query, F27; the
   `neighbourhood` check searches, aggregates and runs knn among the dragons around one person, each answer computed
-  from the stored documents or by OpenSearch over the same ids, F29).
+  from the stored documents or by OpenSearch over the same ids, F29). The fraud check (`fraud_check`, S5) generates
+  [examples/fraud](../../examples/fraud)'s transfers, loads them and runs the fraud page's queries against an oracle
+  computed from the generated rows, variable-length ones row for row, then the traversal budgets on its payment hub.
   Without `--load` it runs against whatever data is loaded. `--only Q2 QE` runs a subset.
 
 Output per query: `PASS`, `FAIL` or `ERROR`. A failure caused by an open issue in
@@ -45,6 +47,7 @@ the page shows to visitors without an engine. Run it after changing a page's que
 
 ```bash
 python3 docker/e2e/load_tutorial.py --reset && python3 examples/flights/load_flights.py --reset
+python3 examples/otel/load_otel.py --reset && python3 examples/fraud/load_fraud.py --reset
 python3 docker/e2e/record_example_pages.py
 ```
 It writes into each ontology's `projection_<ontology>` index and deletes what it wrote.
