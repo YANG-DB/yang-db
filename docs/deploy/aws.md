@@ -597,6 +597,14 @@ medium (one `m6g.large.search` node, 50 GB) and large (the same node, 100 GB), e
 saving results and reading them back, query latency, concurrent queries and an engine restart. Read it as one sample per size, taken
 in one region on one day, on a single node with one engine in front of it.
 
+**1 TB plan and its Terraform (written 2026-12-22, never applied).** [SIZING_1TB.md](../benchmarks/SIZING_1TB.md)
+sizes a 1 TiB run for a variable data-node count (worked example: 9 x `r8g.xlarge.search`, 200 GiB gp3, 3 dedicated
+masters, 3 AZs). [aws/terraform/1tb](aws/terraform/1tb/README.md) builds its network (VPC, one private subnet per AZ,
+one NAT gateway), the domain as a **VPC domain** (encryption at rest and node-to-node, HTTPS only, an IAM access
+policy naming the engine role, FGAC off: see the README for why), the engine's EC2 role and instance profile (the
+Step 1 HTTP actions plus SSM, no keys, no SSH) and a budget alarm. State and tfvars stay out of git. Engines, loaders,
+the load balancer and the run workflow are a later part.
+
 **Scaling out (more engine tasks).** The smoke test's `engine_tasks` input (2 or 3, built 2026-12-17, not yet run on AWS)
 runs that many engine containers behind nginx `least_conn`, the closest local match to the load balancer's "least
 outstanding requests" algorithm (an approximation), without stickiness. All of them run on **one GitHub runner and share its

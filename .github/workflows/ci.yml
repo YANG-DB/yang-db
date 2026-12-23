@@ -118,6 +118,7 @@ jobs:
         run: |
           pip install botocore==1.44.22 openapi-spec-validator==0.9.0
           python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_terraform_1tb.py'
           python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
           python3 benchmarks/report/benchmark_report.py --check
           python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
@@ -135,6 +136,20 @@ jobs:
         with:
           fetch-depth: 0
       - run: python3 .github/scripts/check_snapshot.py || true
+
+  # The 1 TB benchmark Terraform (docs/deploy/aws/terraform/1tb): format and an offline validate, plus the static
+  # checks of test_terraform_1tb.py. No AWS credentials: `init -backend=false` only downloads the provider; plan and
+  # apply never run in CI.
+  terraform:
+    name: Terraform (1 TB plan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_terraform_1tb.py' -v
 
   # Python client skeleton (F12 P2): the generated code under clients/python/src/yangdb/_generated must be what the
   # pinned generator writes from the distribution's OpenAPI spec. After a spec change run
@@ -222,6 +237,7 @@ jobs:
         run: |
           pip install botocore==1.44.22 openapi-spec-validator==0.9.0
           python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_terraform_1tb.py'
           python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check

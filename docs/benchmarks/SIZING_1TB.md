@@ -1,8 +1,11 @@
 # Sizing plan: a 1 TB YANG-DB benchmark on Amazon OpenSearch Service
 
-Status: **plan only (2026-12-18). Nothing here has run.** No number in this page is a measurement of YANG-DB at
-1 TB. AWS limits are quoted from the AWS pages linked next to them (read on 2026-12-18); arithmetic derived from them
-is marked *derived*; anything not confirmed is marked **not verified**. Prices are left for you to look up.
+Status: **plan only (2026-12-18; updated 2026-12-22 for a variable data-node count, 9 as the worked example).
+Nothing here has run at 1 TB.** No number in this page is a measurement of YANG-DB at 1 TB. The two measured inputs
+(bytes per row, load rate) come from 10,000,000-row runs and are labelled as such; everything computed from them or
+from AWS limits is marked *derived* (arithmetic) or *extrapolation*; anything not confirmed is marked **not verified**.
+AWS limits are quoted from the AWS pages linked next to them (read 2026-12-18; the `r8g` rows 2026-12-22). Prices are
+left for you to look up.
 
 What exists today, and what this plan builds on:
 
@@ -17,13 +20,20 @@ What exists today, and what this plan builds on:
   ([LoadSettings.java](https://github.com/YANG-DB/yang-db/blob/main/fuse-dv/fuse-dv-core/src/main/java/com/yangdb/fuse/executor/ontology/schema/load/LoadSettings.java)):
   `load.bulk.maxRows` 10,000 and `load.bulk.maxMb` 5 per bulk request, 5 retries of a 429 with a doubling backoff from
   200 ms, and the load profile (`index.refresh_interval` -1 and replicas 0 during a load, restored after).
-- Results so far: [aws/small.json](aws/small.json), [aws/medium.json](aws/medium.json), shown on the [benchmark page](aws.html).
+- Results so far: [aws/small.json](aws/small.json), [aws/medium.json](aws/medium.json) and the 10,000,000-row
+  standing-domain run [aws/large-standing.json](aws/large-standing.json) (3 x `r8g.large.search`, 100 GiB gp3 each,
+  OpenSearch 3.9, no dedicated masters, not zone aware, one engine on the GitHub runner), shown on the
+  [benchmark page](aws.html).
+- Terraform for the domain, network and engine role of this plan (part 1 of 2, never applied):
+  [deploy/aws/terraform/1tb](../deploy/aws/terraform/1tb/README.md). Engines, loaders, the load balancer and the run
+  workflow are part 2.
 
 ## 1. Rows for 1 TB: a formula, not a number
 
-**Bytes per row is not measured yet.** The committed results record load speed and the size of a *projection* index
-(`probe.projection_index_bytes`), not the size of the Horse index the bulk load writes. A large run is in progress;
-take the number from it, do not guess. New runs record it as `storage.bytes_per_row_primary` in results.json (the smoke's Horse rows, after refresh, before any force-merge).
+**Bytes per row, measured at 10,000,000 rows: 69.6 bytes per row of primary data**
+([aws/large-standing.json](aws/large-standing.json), `storage.bytes_per_row_primary`; the first 10M run, replaced by
+that rerun, recorded 69.7). Measured on the smoke's Horse rows, one primary shard, no replica, after refresh, before
+any force merge, OpenSearch 3.9. One replica doubles it on disk (139.2 bytes per row in all, *derived*).
 
 Target used in this plan: **1 TiB on disk in total, primaries plus one replica**, so about **512 GiB of primary
 data**. (If "1 TB" is meant as 1 TB of primary data, double every storage figure below; see open question 1.)
@@ -45,14 +55,15 @@ rows_for_1TiB = (1 TiB / (1 + replicas)) / bytes_per_row
 
 | Input | Value |
 |---|---|
-| `docs.count` of `horse` after the large run | fill in from the large run |
-| `pri.store.size` (bytes) | fill in from the large run |
-| `bytes_per_row` | fill in |
-| `rows_for_1TiB` | fill in |
+| `docs.count` of `horse` after the 10M run | 10,000,500 (measured) |
+| `pri.store.size` (bytes) | 695,586,398 (measured) |
+| `bytes_per_row` | 69.6 (measured) |
+| `rows_for_1TiB` (1 TiB with one replica, 512 GiB of primaries) | 549,755,813,888 / 69.6 ≈ **7.9 billion rows** (*extrapolation*, about 790 times the measured index) |
+| Same for 1 TiB of primary data (open question 1) | ≈ 15.8 billion rows (*extrapolation*) |
 | Same with `load.profile.forceMerge` on | not measured |
 
-Caveats: a 1,000,000-row index has a different segment and compression profile than a billion-row one, so the ratio
-is a starting estimate; check the real `pri.store.size` at 10% of the load and correct the row target. Horse rows
+Caveats: a 10,000,000-row index has a different segment and compression profile than a billion-row one, and 18
+shards hold it differently than one, so the ratio is a starting estimate; check the real `pri.store.size` at 10% of the load and correct the row target. Horse rows
 have no relations; relations are stored twice (one document per end, [aws.md](../deploy/aws.md#index-settings)), so
 a graph with edges needs its own bytes-per-row measurement per index.
 
@@ -63,16 +74,18 @@ a graph with edges needs its own bytes-per-row measurement per index.
 | Fact | Value | Source |
 |---|---|---|
 | Max EBS gp3 per node | `m6g.large` 1 TiB, `m6g.xlarge` 2 TiB, `m6g.2xlarge` 3 TiB, `m6g.4xlarge` 6 TiB; `r6g.large` 2 TiB, `r6g.xlarge` 3 TiB, `r6g.2xlarge` 6 TiB, `r6g.4xlarge` 12 TiB (gp2 is half); min 10 GiB | [quotas](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#ebsresource) |
+| Max EBS gp3 per node, `r8g` | `r8g.medium` 768 GiB, `r8g.large` 1532 GiB, `r8g.xlarge` 3 TiB, `r8g.2xlarge` 6 TiB, `r8g.4xlarge` 12 TiB; min 10 GiB. The page adds that the effective limit may be lower by instance type | [quotas](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#ebsresource) |
 | `i3.*.search` | instance storage only, no EBS (EBS cells N/A); local disk size not verified here | same page |
 | `or1.*.search` | gp3 min 20 GiB, max `or1.large` 1532 GiB, `or1.xlarge` 3 TiB | same page |
-| HTTP request payload | `m6g.large` 10 MiB; `m6g.xlarge` and up, every `r6g` size: 100 MiB | [quotas, network](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#network-limits) |
-| Node count | Graviton (m6g, r6g) total node limit 400 on OpenSearch 2.17+, **default limit 80**; 334 hot nodes per AZ | [quotas](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#limits-total-node-instance-family) |
+| HTTP request payload | `m6g.large` 10 MiB; `m6g.xlarge` and up, every `r6g` and every `r8g` size: 100 MiB | [quotas, network](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#network-limits) |
+| Node count | Graviton total node limit 400 on OpenSearch 2.17+, **default limit 80**; 334 hot nodes per AZ | [quotas](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#limits-total-node-instance-family) |
 | Shards per node | 2.17+: 1,000 per 16 GB of heap, max 4,000, not changeable | [quotas, shard count](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#shard-count) |
 | Heap | 50% of RAM, at most 32 GiB | [quotas, Java](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#java-process-limit) |
-| RAM / vCPU | `m6g`: large 2/8, xlarge 4/16, 2xlarge 8/32, 4xlarge 16/64; `r6g`: large 2/16, xlarge 4/32, 2xlarge 8/64, 4xlarge 16/128 (vCPU / GiB, EC2 pages; the `.search` variants assumed equal, **not verified**) | [m6g](https://aws.amazon.com/ec2/instance-types/m6g/), [r6g](https://aws.amazon.com/ec2/instance-types/r6g/) |
+| RAM / vCPU | `m6g`: large 2/8, xlarge 4/16, 2xlarge 8/32, 4xlarge 16/64; `r6g`: large 2/16, xlarge 4/32, 2xlarge 8/64, 4xlarge 16/128 ; `r8g`: large 2/16, xlarge 4/32, 2xlarge 8/64 (vCPU / GiB, EC2 pages; the `.search` variants assumed equal, **not verified**) | [m6g](https://aws.amazon.com/ec2/instance-types/m6g/), [r6g](https://aws.amazon.com/ec2/instance-types/r6g/), [r8g](https://aws.amazon.com/ec2/instance-types/r8g/) |
 | Storage overhead | OS reserve 5%; service reserve 20% of each node, up to 20 GiB; worst-case rule `source x (1 + replicas) x 1.45` | [storage](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp-storage.html) |
 | Shard size | 10–30 GiB for search-latency workloads, 30–50 GiB write-heavy, 50 GiB max; shard count a multiple of the data node count; at most 25 shards per GiB of heap; start at 1.5 vCPU per shard | [best practices](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-shard-count), [sharding](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp-sharding.html) |
-| Dedicated masters | three recommended, never an even number, one is refused; 2.17+: 8 GB RAM handles 30 nodes / 15K shards | [dedicated masters](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-dedicatedmasternodes.html) |
+| Dedicated masters | three recommended, never an even number, one is refused; 2.17+: 4 GB RAM handles 10 nodes, 8 GB 30 nodes / 15K shards | [dedicated masters](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-dedicatedmasternodes.html) |
+| VPC domain | can't be switched to a public endpoint later; reserves `ceil(data_nodes / AZs) x 3` IP addresses per subnet; one subnet per AZ | [VPC domains](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/vpc.html#limitations) |
 | Zones | without standby: at least one replica; masters spread over 3 AZs even with 2 chosen; 3 AZs recommended; node count a multiple of 3 for 2+ replicas. With standby: 3 AZs, 3 masters, at least 2 replicas (or copies a multiple of 3), max shard 65 GB | [multi-AZ](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-multiaz.html) |
 
 ### Storage and shards (derived)
@@ -80,40 +93,65 @@ a graph with edges needs its own bytes-per-row measurement per index.
 - The measured `store.size` already includes indexing overhead, so the AWS rule reduces to
   `on-disk / 0.95 / 0.8`: **1024 GiB / 0.76 ≈ 1,347 GiB** of EBS in total, minimum.
 - To keep one replica after losing one data node, the remaining N-1 nodes must hold it: per node
-  ≥ 1,347 / (N-1) GiB. N = 3: ≥ 674 GiB, use **700 GiB**. N = 6: ≥ 270 GiB, use **300 GiB** (1,800 GiB in total).
+  ≥ 1,347 / (N-1) GiB. The data node count N and the instance type are inputs (Terraform `data_node_count`,
+  `data_node_instance_type`, `ebs_volume_gib`; its precondition checks this rule):
+
+  | N | Minimum per node | Use | Total EBS |
+  |---|---|---|---|
+  | 3 | 674 GiB | 700 GiB | 2,100 GiB |
+  | 6 | 270 GiB | 300 GiB | 1,800 GiB |
+  | **9 (worked example)** | **168 GiB** | **200 GiB** | **1,800 GiB** |
+
+  With 9 nodes over 3 AZs (3 per AZ), losing a whole AZ leaves 6 nodes, which would need ≥ 225 GiB each to put every
+  replica back; 200 GiB does not cover that. Raise `ebs_volume_gib` to 250 if an AZ-loss margin is wanted (open
+  question 11). All *derived*.
 - Primary shards for the Horse index: 512 GiB / 30 GiB ≈ 17.1, so **18 primaries** (≈ 28 GiB each, inside 10–30 GiB,
-  a multiple of 3 and 6), 36 shards with the replica. Set before the index is created
+  a multiple of 3, 6 and 9), 36 shards with the replica: 4 per node on 9 nodes. General rule (the Terraform output
+  `index_primary_shards`): `ceil(primary GiB / 30)` rounded up to a multiple of N. Set before the index is created
   (`opensearch.index.shards = 18`, `opensearch.index.replicas = 1`; the small tutorial indices get the same count,
   harmless at this size). If the measured bytes per row moves the primary total, recompute `ceil(primary / 30)` and
   round up to a multiple of the node count.
 
 ### Candidates
 
-All: gp3, OpenSearch 2.19 (the version the smoke test checked the codec on), 1 replica, zone-aware without standby.
+All: gp3, 1 replica, zone-aware without standby. Version: an input; the 10M reference run used OpenSearch 3.9, the
+`zstd_no_dict` codec was checked on 2.19 (not re-checked on 3.9).
 
 | | Data nodes | EBS per node (max) | Masters | Zones | Shards per node | vCPU per shard | Notes |
 |---|---|---|---|---|---|---|---|
 | A | 3 x `m6g.large` | 700 GiB (1 TiB) | none or 3 x `m6g.large` | 3 | 12 | 0.17 | Cheapest. 4 GiB heap each, 10 MiB request limit. Each node holds about 340 GiB on 8 GiB RAM; expect 429s under parallel bulk. Good as a "what breaks" run, poor as a best-practice showcase |
 | B | 3 x `r6g.xlarge` | 700 GiB (3 TiB) | 3 x `m6g.large` | 3 | 12 | 0.33 | Same vCPU as C with fewer, bigger nodes; a node loss is a third of the domain |
 | C | 6 x `r6g.large` | 300 GiB (2 TiB) | 3 x `m6g.large` | 3 | 6 | 0.33 | 12 vCPU, 96 GiB RAM in all; loss of one node is a sixth |
-| **D (recommended)** | **6 x `r6g.xlarge`** | **300 GiB (3 TiB)** | **3 x `m6g.large`** | **3** | **6** | **0.67** | 24 vCPU, 192 GiB RAM, 16 GiB heap each; 100 MiB request limit |
+| D | 6 x `r6g.xlarge` | 300 GiB (3 TiB) | 3 x `m6g.large` | 3 | 6 | 0.67 | 24 vCPU, 192 GiB RAM, 16 GiB heap each; 100 MiB request limit |
 | E | 6 x `r6g.2xlarge` | 300 GiB (6 TiB) | 3 x `m6g.large` | 3 | 6 | 1.33 | Closest to AWS's 1.5 vCPU per shard starting point; about twice D's node price (look up) |
+| **G (recommended, worked example)** | **9 x `r8g.xlarge.search`** | **200 GiB (3 TiB)** | **3 x `m6g.large.search`** | **3** | **4** | **1.0** | 36 vCPU, 288 GiB RAM, 16 GiB heap each; 100 MiB request limit; 12 nodes in all, inside the 8 GB master row. Same family as the 10M runs. Variant: 9 x `r8g.large.search` (the measured instance; 0.5 vCPU per shard, 8 GiB heap, 1532 GiB max) |
 | F | 3 x standby (Multi-AZ with Standby) | — | 3 (forced) | 3 | — | — | Needs 2 replicas: 1.5 TiB on disk, not "1 TB with one replica". Not chosen |
 
 Not considered: `i3` (instance storage, sizes not verified here, no EBS to size), `or1`/`or2` (a different,
 remote-backed storage model with its own refresh rules; not comparable with the earlier runs, not verified for
 YANG-DB).
 
-**Recommendation: D.** Six `r6g.xlarge.search` data nodes, 300 GiB gp3 each, three AZs (two nodes per AZ), three
-`m6g.large.search` dedicated masters (inside the 8 GB master row: up to 30 nodes and 15K shards on 2.17+), Horse
-index at 18 primary shards and 1 replica, 2.19. Why: it fits the storage with a node-loss margin, keeps shards inside
-the 10–30 GiB band and spread evenly (6 per node), uses the memory-heavy family for a search workload, and stays far
-below the default 80-node limit. It is knowingly under AWS's 1.5 vCPU per shard starting point (0.67): if CPU is the
-limit in the load or the query phase, E is the same layout one size up; record which one ran.
+**Recommendation: G** (was D until 2026-12-22). Nine `r8g.xlarge.search` data nodes, 200 GiB gp3 each, three AZs
+(three nodes per AZ), three `m6g.large.search` dedicated masters, Horse index at 18 primary shards and 1 replica.
+Why:
 
-The smoke test cannot create D today: `data_nodes` stops at 3, the instance type and volume are fixed per scale, and
-`zone_aware` with 3 nodes means 3 AZs. A `huge` scale (one block in `smoke.sh`, as its header describes) plus
-`data_nodes` up to 6 is the smallest change; the engine fleet below is a new harness either way.
+- it is the owner's target size (9 data nodes, 3 engines, one per AZ) and divides evenly: 3 nodes per AZ, 2 primaries
+  and 4 shards per node;
+- storage fits with a node-loss margin (200 GiB against 168 needed) and far under the 3 TiB per-node maximum, so the
+  same domain takes the "1 TB of primary data" reading too with a larger volume (2,048 / 0.76 / 8 ≈ 337 GiB per node, use 350; *derived*);
+- shards stay inside the 10–30 GiB band; 1.0 vCPU per shard is closer to AWS's 1.5 starting point than D (0.67);
+- `r8g` is the family the 10M runs measured bytes per row and load rate on, so the reference numbers come from the
+  same hardware generation (still a different size and layout: no promise follows from them);
+- 12 nodes in all, inside the 8 GB dedicated-master row (30 nodes) and far below the default 80-node limit.
+
+D (6 x `r6g.xlarge`) stays the smaller alternative. If CPU limits the load or the queries on G, step up to
+`r8g.2xlarge.search` (2.0 vCPU per shard); if the run should be as cheap as possible, the `r8g.large` variant. Record
+which one ran.
+
+The smoke test cannot create G (`data_nodes` stops at 3, the instance type and volume are fixed per scale). The
+Terraform module [deploy/aws/terraform/1tb](../deploy/aws/terraform/1tb/README.md) creates G's domain, network and
+engine role as a VPC domain (defaults: 9 x `r8g.xlarge.search`, 200 GiB, 3 masters, 3 AZs); the engine fleet below is
+part 2.
 
 ## 3. EC2 fleet
 
@@ -123,12 +161,12 @@ not scale-out, as the smoke README says), sits outside the VPC, and the job stop
 
 | Piece | Plan |
 |---|---|
-| Network | One VPC, the domain as a **VPC domain** in three private subnets (one per AZ), engines and loaders in the same subnets. No public endpoint, no traffic over the internet ([best practices: VPC](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-security-vpc)) |
+| Network | One VPC, the domain as a **VPC domain** in three private subnets (one per AZ), engines and loaders in the same subnets. No public endpoint, no traffic over the internet ([best practices: VPC](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-security-vpc)). One NAT gateway for egress (image pull from `ghcr.io`, packages, SSM), an S3 gateway endpoint; built by the Terraform module |
 | Engines | **3 EC2 instances, one per AZ**, each one engine container (the release image is published for `linux/amd64` and `linux/arm64`, per `release.yml`, so Graviton works; instance size to choose, look up). Scale-out is measured by running the same read load with 1, 2 and 3 targets registered |
 | Load balancer | Internal Application Load Balancer, target group with **least outstanding requests**, plus stickiness for cursor traffic (a next page on another engine is refused with 409, [aws.md Step 6](../deploy/aws.md#step-6-run-it)). With stickiness on, the algorithm picks only the first target ([ALB target group attributes](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html)), so measure both: sticky (cursors) and non-sticky (single-shot queries) |
 | Loaders | **2 instances to start**, more while rows/s keeps rising. Each generates its own id range (the generator's `first_id`) and streams rows to an engine in requests of bounded size (100,000 rows each, say), never the whole load in one request as the smoke test does. Loaders point at engines directly during the load so each engine's share is known |
 | Credentials | An **instance profile (IAM role)** on every instance: the engine role (`sigv4`, the same permissions as [aws.md Step 1](../deploy/aws.md#step-1-access-for-the-engine)), loaders need no OpenSearch permission if they only call the engine. No access keys on disk, no SSH: SSM Session Manager / Run Command, no port 22 open |
-| Orchestration | Driven from the existing GitHub-hosted workflow (or a laptop) through the AWS API: create, run via SSM, collect results to the workflow artifacts or an S3 bucket, destroy |
+| Orchestration | Terraform: part 1 (this module) builds network, domain, engine role and a budget alarm; part 2 adds instances, load balancer and a manually dispatched GitHub-hosted workflow: apply, run via SSM, collect results to the workflow artifacts or an S3 bucket, destroy |
 | Teardown, always | Every resource tagged with one run tag; one teardown script deletes by tag (domain, instances, ALB, target group, security groups) and runs in an `always()` step and on `trap EXIT`. Instances also get `InstanceInitiatedShutdownBehavior=terminate` and a dead-man `shutdown -h +N` so they end even if the controller dies. Check the console after every run, as today |
 
 **Why not a self-hosted runner on EC2:** this repository is public. GitHub: "We recommend that you only use
@@ -139,6 +177,19 @@ workflow, and the runner is not a clean VM per job
 instance role would hand that access to whoever opens such a pull request. The GitHub-hosted runner as a controller
 keeps the heavy traffic inside the VPC without that exposure.
 
+## 3a. Load rate: a reference, not a promise
+
+Measured on 10,000,000 Horse rows ([aws/large-standing.json](aws/large-standing.json)): 3 x `r8g.large.search`, no
+dedicated masters, not zone aware, one engine on the GitHub runner sending 40 requests of 250,000 rows. The first
+run loaded **21,997 rows/s**, the rerun that replaced it **13,820 rows/s** (the first run's file is in the git history of
+that path). **The cause of the difference is unknown.**
+
+Arithmetic only: 7.9 billion rows (section 1) at 13,820 rows/s is about 159 hours; at 21,997 rows/s about 100 hours.
+That is not a forecast for shape G: the instance size, node count, masters, zone awareness, the number of engines and
+loaders and the request size all differ from the measured run, and how the rate grows with them is not measured. Use
+the two figures to decide what to measure first (rows/s at 1% and 10% of the load, section 4) and how long a
+dead-man timer must at least be (open question 9), not as a run-time estimate.
+
 ## 4. Bulk load: settings and what to measure
 
 | Setting | Plan | Source |
@@ -147,7 +198,7 @@ keeps the heavy traffic inside the VPC without that exposure.
 | Refresh | `-1` during the load (the engine's load profile), restored after; AWS recommends 30 s or more in normal running | [refresh](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-perf-refresh) |
 | Replicas during load | 0 during, 1 after; then time the replica recovery to green as its own number. AWS's developer guide says always use at least one replica; dropping it is acceptable here only because the load can be rerun | [shard strategy](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-sharding-strategy) |
 | **Several engines loading** | The engine's load profile is shared **within one process** ("the first applies it, the last restores it", `LoadProfile.java`). With three engines the first to finish restores replicas while the others still load. So: set `load.profile.enabled = false` on the engines and have the controller set refresh -1 / replicas 0 once before and restore once after | code reading, not run |
-| Bulk size | Engine default 5 MB / 10,000 rows per bulk. AWS: start at 3–5 MiB, increase until throughput stops improving. Sweep `load.bulk.maxMb` 5, 10, 20 (under the 100 MiB limit of `r6g`) on a fixed slice | [bulk size](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-perf-bulk) |
+| Bulk size | Engine default 5 MB / 10,000 rows per bulk. AWS: start at 3–5 MiB, increase until throughput stops improving. Sweep `load.bulk.maxMb` 5, 10, 20 (under the 100 MiB limit of `r6g` and `r8g`) on a fixed slice | [bulk size](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-perf-bulk) |
 | Parallelism | Add loaders (and engines) until rows/s stops rising or 429s appear; the engine retries 429 five times | — |
 | gzip | AWS recommends gzip on bulk; whether the engine's client sends it is not verified | [bulk size](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-perf-bulk) |
 | After the load | Refresh, optional force merge (`load.profile.forceMerge`), time both; store size before and after | — |
@@ -171,11 +222,12 @@ Prices vary by region and change over time. Look each up for the region you run 
 [Elastic Load Balancing pricing](https://aws.amazon.com/elasticloadbalancing/pricing/),
 [AWS pricing calculator](https://calculator.aws/).
 
-| Line (shape D) | Count | Unit price | Hours | Cost |
+| Line (shape G) | Count | Unit price | Hours | Cost |
 |---|---|---|---|---|
-| `r6g.xlarge.search` data node, per hour | 6 | look up | measure | count x price x hours |
+| `r8g.xlarge.search` data node, per hour | 9 | look up | measure | count x price x hours |
 | `m6g.large.search` dedicated master, per hour | 3 | look up | measure | |
-| gp3 storage for the domain, per GB-month | 1,800 GiB | look up | measure | GB x price x hours / hours-per-month on the pricing page |
+| gp3 storage for the domain, per GB-month | 1,800 GiB (9 x 200) | look up | measure | GB x price x hours / hours-per-month on the pricing page |
+| NAT gateway, per hour + per GB processed | 1 | look up ([VPC pricing](https://aws.amazon.com/vpc/pricing/)) | measure | |
 | gp3 IOPS / throughput above the included baseline | if raised | look up | measure | |
 | Engine EC2 instance, per hour | 3 | look up | measure | |
 | Loader EC2 instance, per hour | 2 or more | look up | measure | |
@@ -183,16 +235,17 @@ Prices vary by region and change over time. Look each up for the region you run 
 | Application Load Balancer, per hour + LCU | 1 | look up | measure | |
 | Data transfer between EC2 and the domain across AZs | — | look up; not verified whether charged (AWS states no charge for the domain's own inter-AZ cluster traffic, [best practices](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-stability-az)) | — | |
 | CloudWatch metrics / logs, S3 for results | small | look up | — | |
-| Shape E instead of D | 6 x `r6g.2xlarge.search` | look up | | |
+| Shape D instead of G | 6 x `r6g.xlarge.search`, 1,800 GiB | look up | | |
 
 ## 6. Open questions
 
 1. Is the target 1 TB **in total with the replica** (this plan) or 1 TB of primary data (double every storage line;
-   D still fits: 600 GiB per node against a 3 TiB maximum)?
-2. Bytes per row from the large run (section 1), and whether it holds at scale.
+   G still fits: 350 GiB per node against a 3 TiB maximum; D 600 GiB)?
+2. Bytes per row: 69.6 measured at 10M rows (section 1). Does it hold at billions of rows and 18 shards? Check at 1%
+   and 10% of the load.
 3. Vertices only, or a graph with relations? Traversal at 1 TB needs edges; the generator makes Horse vertices only.
-4. Shape D or E: start on D and step up if CPU-bound, or go straight to E as the best-practice showcase?
-5. A `huge` scale in `smoke.sh` plus a new EC2 harness, or a separate harness for the whole run?
+4. Shape G on `r8g.xlarge`, or the `r8g.large` variant (cheaper, the measured instance), or `r8g.2xlarge`?
+5. Answered: a separate harness, Terraform in two parts (section 2, "Recommendation").
 6. Region (has three AZs?) and whether the account's default node limit and EC2 vCPU quotas cover the fleet (not
    verified).
 7. Engine memory and request size for a streamed load: what rows per request one engine handles (not measured; the
@@ -200,3 +253,6 @@ Prices vary by region and change over time. Look each up for the region you run 
 8. Does the engine send gzip to the domain? (not verified)
 9. How long may the run last, and which time limit (dead-man timer) is acceptable?
 10. Keep the 1 TiB index after the run (snapshot to S3, extra cost) or rebuild each time?
+11. Size for the loss of one node (200 GiB per node on G) or of a whole AZ (250 GiB)?
+12. Why did the two 10M runs load at 21,997 and 13,820 rows/s on the same shape (section 3a)? Worth one more 10M run
+    before the 1 TB run, so the reference is understood.
