@@ -218,8 +218,8 @@ architecture. How the modules work together, and the path of a query through the
   auth for operators, API keys (`Authorization: ApiKey ydb_...`) for programs, roles `read` and `admin`; see
   [API authentication](docs/info/auth.md). It serves plain HTTP, so terminate TLS in front of it; there is no
   multi-tenancy and no per-owner access yet (F14). It connects to OpenSearch over HTTP or HTTPS
-  (`https://host:port` in `opensearch.hosts`) but can't send credentials, so the cluster must accept unauthenticated
-  requests from it. The quickstart disables the OpenSearch security plugin: for local use only.
+  (`https://host:port` in `opensearch.hosts`) and can send credentials since 0.16
+  (`opensearch.auth.type = basic` or `sigv4`, default `none`; see the [AWS guide](docs/deploy/aws.md#credentials-towards-opensearch-f1b)). The quickstart disables the OpenSearch security plugin: for local use only.
 - **Scale.** Each query keeps its results in the engine's memory until it's deleted or unused for its TTL (5 minutes by default),
   and a single CSV load is one bulk request. Measured numbers are in the [benchmark](docs/benchmark.md); open issues
   in [KNOWN_ISSUES.md](docs/revival/KNOWN_ISSUES.md).

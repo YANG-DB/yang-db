@@ -31,7 +31,7 @@ Parameters:
   AllowedCidr:
     Type: String
     Default: 10.0.0.0/8
-    Description: Who may call the engine's API through the internal load balancer. The API has no authentication of its own.
+    Description: Who may call the engine's API through the internal load balancer. The engine's API authentication (fuse.auth.enabled) is off by default: turn it on, see docs/deploy/aws.md step 4.
   TaskCpu:
     Type: String
     Default: "1024"

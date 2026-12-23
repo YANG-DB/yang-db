@@ -5,7 +5,7 @@ First time with the MCP server? See the [MCP quickstart](mcp-quickstart.md).
 The [S7 OpenAlex sample](../tutorial/openalex-graphrag.md) holds papers, authors, institutions, topics and citations.
 This page shows five of its questions as an agent would ask them through the [MCP server](mcp.md), using only
 `get_ontology`, `run_cypher`, `explain_cypher` and the projection tools: filters and traversals, no `knn`. The
-vector part (finding papers by meaning) is planned for 0.19.0, see [Next release: embedding](mcp.md#next-release-embedding).
+vector part (finding papers by meaning) is planned for 0.20.0, see [Next release: embedding](mcp.md#next-release-embedding).
 
 What is and is not verified:
 
