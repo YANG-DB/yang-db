@@ -85,7 +85,7 @@ class _Builder:
         return f"{day}T{self.rnd.randrange(7, 22):02d}:{self.rnd.randrange(60):02d}:{self.rnd.randrange(60):02d}"
 
     def customer(self, cid):
-        city, country = self.rnd.choice(CITIES)
+        country = self.rnd.choice(CITIES)[1]
         self.rows["Customer"].append([cid, self.name(), self.rnd.randrange(1950, 2004), country])
         return country
 
@@ -148,7 +148,7 @@ def generate(seed=SEED, customers=200, companies=20, background_transfers=700, h
         b.sign_in(f"D{i:04d}", f"A{i:04d}")
     for i in range(1, companies + 1):
         coid = f"CO{i:03d}"
-        city, country = rnd.choice(CITIES)
+        country = rnd.choice(CITIES)[1]
         b.rows["Company"].append([coid, f"{rnd.choice(LAST)} {rnd.choice(['Ltd', 'SA', 'GmbH', 'Srl'])}",
                                   rnd.choice(SECTORS), country])
         b.account(f"A-CO{i:03d}", coid, "Company", kind="business", country=country)

@@ -19,9 +19,9 @@ import load_flights  # noqa: E402
 ONTOLOGY = os.path.join(HERE, "ontology", "Fraud.json")
 
 
-def load(fuse, os_url, data=None, reset=True, chunk_rows=5000):
-    """loads the generated data (generated with the default seed when None); returns the number of problems"""
-    return load_flights.load(fuse, os_url, data or fraud_data.generate(), reset, chunk_rows, ontology_file=ONTOLOGY)
+def load(fuse, os_url, data, reset=True, chunk_rows=5000):
+    """loads the generated data (fraud_data.generate()); returns the number of problems"""
+    return load_flights.load(fuse, os_url, data, reset, chunk_rows, ontology_file=ONTOLOGY)
 
 
 def write_csv(data, directory):

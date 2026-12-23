@@ -116,31 +116,29 @@ def shared_address(g):
     return _rows_distinct(rows, ("Customer", "Address", "Account"))
 
 
-def _walks(fixed=()):
+def _rows(walks, fixed=()):
     """the oracle's rows: Counter of (fixed relationship ids..., walk)"""
-    def make(walks):
-        return Counter(tuple(fixed) + (w,) for w in walks)
-    return make
+    return Counter(tuple(fixed) + (w,) for w in walks)
 
 
 def ring3(g):
-    return _walks()(g.walks(P["ring3"][0], 2, 5, end=P["ring3"][0]))
+    return _rows(g.walks(P["ring3"][0], 2, 5, end=P["ring3"][0]))
 
 
 def ring4_one_day(g):
-    return _walks()(g.walks(P["ring4"][0], 2, 5, keep=lambda t: t["day"] == fd.RING_DAY, end=P["ring4"][0]))
+    return _rows(g.walks(P["ring4"][0], 2, 5, keep=lambda t: t["day"] == fd.RING_DAY, end=P["ring4"][0]))
 
 
 def ring5(g):
-    return _walks()(g.walks(P["ring5"][0], 1, 5, end=P["ring5"][0]))
+    return _rows(g.walks(P["ring5"][0], 1, 5, end=P["ring5"][0]))
 
 
 def layering(g):
     deposits = [x for x in g.edges["DepositTo"] if x["entityA.id"] == P["loan"]]
     rows = Counter()
     for dep in deposits:
-        rows += _walks([dep["id"]])(g.walks(dep["entityB.id"], 1, 4, keep=lambda t: t["day"] == fd.LAYER_DAY,
-                                            end=P["cashout"]))
+        rows += _rows(g.walks(dep["entityB.id"], 1, 4, keep=lambda t: t["day"] == fd.LAYER_DAY,
+                                            end=P["cashout"]), [dep["id"]])
     return rows
 
 
@@ -148,12 +146,12 @@ def mule_chain(g):
     rows = Counter()
     for s in g.edges["SignIn"]:
         if s["entityA.id"] == P["farm"]:
-            rows += _walks([s["id"]])(g.walks(s["entityB.id"], 1, 3, end=P["cashout"]))
+            rows += _rows(g.walks(s["entityB.id"], 1, 3, end=P["cashout"]), [s["id"]])
     return rows
 
 
 def hub_reach(g):
-    return _walks()(g.walks(P["hub"], 1, 2))
+    return _rows(g.walks(P["hub"], 1, 2))
 
 
 # The queries: (id, group, title, cypher, kind, oracle). The page (docs/examples/fraud/data.js) and the e2e
@@ -257,8 +255,9 @@ def walk_of_row(row):
 
 def main():
     g = Graph(fd.generate())
-    for (qid, group, title, cypher, kind, _), answer in zip(QUERIES, expected(g).values()):
-        print(f"{qid:4} {title}: {shown(answer)}\n     {cypher}")
+    answers = expected(g)
+    for qid, _, title, cypher, _, _ in QUERIES:
+        print(f"{qid:4} {title}: {shown(answers[qid])}\n     {cypher}")
     print(f"hub, directed, walks per level 1..4: {g.level_sizes(P['hub'], 4)}")
     print(f"hub, either direction, walks per level 1..3: {undirected_level_sizes(g, P['hub'], 3)} "
           f"(the engine's maxPaths default is {MAX_PATHS})")

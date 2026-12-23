@@ -15,7 +15,7 @@ the generated rows.
 
 | File | What it is |
 |---|---|
-| `fraud_data.py` | the generator: seed `20261222`, about 1,100 transfers between 294 accounts, the planted shapes (`PLANTED`) |
+| `fraud_data.py` | the generator: seed `20261222`, 1,120 transfers between 294 accounts, the planted shapes (`PLANTED`) |
 | `fraud_queries.py` | the queries and their oracle: run it to print each query with its answer on the generated data |
 | `ontology/Fraud.json` | the ontology; the engine generates the index layout from it (one index per type) |
 | `load_fraud.py` | generates the data and loads it through the documented API (the CSV loader of `examples/flights`) |

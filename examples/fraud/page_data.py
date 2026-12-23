@@ -11,10 +11,10 @@ import argparse, json, os, sys
 
 import fraud_data as fd
 import fraud_queries as fq
+from load_fraud import ONTOLOGY
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "docs", "examples", "fraud", "data.js")
-ONTOLOGY = os.path.join(HERE, "ontology", "Fraud.json")
 
 LAYOUT = {  # type: (color, x, y, label property, about)
     "Account": ("c1", 520, 330, "id", "A bank account, keyed by its id. Ordinary accounts are <code>A0001</code>…; the "

@@ -9,7 +9,6 @@ import load_fraud
 import load_flights
 import page_data
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 P = fd.PLANTED
 
 
@@ -179,6 +178,15 @@ class PageTest(unittest.TestCase):
     def test_the_committed_page_data_is_what_the_generator_writes(self):
         self.assertEqual(open(page_data.OUT, encoding="utf-8").read(), page_data.render(),
                          "run python3 examples/fraud/page_data.py")
+
+    def test_the_page_text_quotes_the_generated_numbers(self):
+        data, g = fd.generate(), fq.Graph(fd.generate())
+        html = open(os.path.join(os.path.dirname(page_data.OUT), "index.html"), encoding="utf-8").read()
+        levels, deep = g.level_sizes(P["hub"], 2), fq.undirected_level_sizes(g, P["hub"], 3)
+        hub_transfers = sum(1 for t in fd.as_dicts(data, "Transfer") if P["hub"] in (t["entityA.id"], t["entityB.id"]))
+        for number in (len(data["Account"][2]), len(data["Transfer"][2]), len(P["mules"]), hub_transfers, sum(levels),
+                       levels[0], levels[1], deep[-1], fq.LOW_PATHS):
+            self.assertIn(f"{number:,}", html)
 
     def test_the_page_lists_every_query_with_its_answer(self):
         page = page_data.build()
