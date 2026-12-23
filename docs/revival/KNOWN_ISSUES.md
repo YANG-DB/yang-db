@@ -1393,7 +1393,7 @@ data, rewrite the count examples in query-the-data.md to use `Know` (`count(k) >
 
 ## Build and architecture (found by the module review, 2026-12-21)
 
-### AR1 — Test framework on the production classpath · **open**
+### AR1 — Test framework on the production classpath · **fixed**
 `examples/dragons/ext/pom.xml` declares `fuse-test-framework` at compile scope, so the Dragons extension and the
 distribution assembly carry the embedded-OpenSearch test code into the runnable server (the root pom's
 `dependencyManagement` sets no scope, so it defaults to compile). This breaks the module
@@ -1401,12 +1401,22 @@ map's rule that test infrastructure is test scope only
 ([layers](../tutorial/architecture/modules.md#the-layers-are-a-contract)). `ext`'s main sources don't use it, so
 the fix is likely `<scope>test</scope>` on that dependency. Check the distribution jar list before and after.
 
-### TS1 — Test configs and a smoke script that are not engine defects · **open**
+**Fixed** (0.20.0): `ext` declares it with `<scope>test</scope>`, the distribution pom no longer declares it, and the root
+`dependencyManagement` sets `<scope>test</scope>` so a new module cannot pull it into main by default. The runnable
+server's `lib/` (334 jars before): `fuse-test-framework` and `jna-3.0.9` are gone (the engine's `jna-5.16.0` stays);
+`httpclient-4.5.14` and `httpmime-4.5.1` are added, most likely because the test framework's `rest-assured` used to win their version
+mediation and they now arrive as ordinary runtime dependencies (the `httpclient-osgi` bundle was already in `lib/`).
+Net 334 to 334. The server was started from the new `lib/` (it loads its modules and binds port 8888; no OpenSearch was
+reachable locally). `.github/scripts/test_pom_scopes.py` fails CI if a pom declares the framework without test scope.
+
+### TS1 — Test configs and a smoke script that are not engine defects · **documented**
 - Six test configs under `fuse-service/src/test/conf/` set `opensearch.default_search_size = 5000` (the scan cap of Q69,
   engine default 10,000,000): `application.engine2.dev.conf`, `application.engine2.dev.M2.conf`,
   `application.engine2.dev.M2.discrete.conf`, `application.engine2.dev.M2.discrete.count.conf`,
   `application.engine3.dev.conf`, `application.test.engine3.m1.dfs.knowledge.public.conf`. A test on these configs that
   reads more than 5,000 rows without a limit meets the scan-cap refusal, not the engine's default behaviour.
+  **Documented** (0.20.0) in `fuse-service/src/test/conf/README.md`: no Java test, plugin or CI step loads these six
+  files by name (they are hand-run configs), so no test depends on the 5,000 value; the values are unchanged.
 - A report that running `docs/deploy/aws/smoke/smoke_checks.py` directly fails with a `NameError` on `ResultsJson` while CI
   (`unittest discover`) passes was **not confirmed**: `smoke_checks.py` does not mention `ResultsJson`; the name is a test
   class in `.github/scripts/test_aws_smoke.py` (used at two places in that file and defined in the same file). Nothing was run.

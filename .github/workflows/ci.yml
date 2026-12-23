@@ -244,6 +244,7 @@ jobs:
           python3 .github/scripts/openapi_drift.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_openapi_drift.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_pom_scopes.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_coverage.py'
           python3 -m unittest discover -s .github/scripts -p 'test_diff_coverage.py'
           python3 -m unittest discover -s .github/scripts -p 'test_complexity.py'
