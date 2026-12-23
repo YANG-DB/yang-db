@@ -28,6 +28,7 @@ import com.yangdb.fuse.model.Utils;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.query.EBase;
+import com.yangdb.fuse.model.query.aggregation.Agg;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
 import com.yangdb.fuse.model.query.properties.RelPropGroup;
@@ -44,6 +45,8 @@ public class AsgStepsValidatorStrategy implements AsgValidatorStrategy {
 
     public static final String ERROR_1 = "Ontology Contains two adjacent Entities without relation inside ";
     public static final String ERROR_2 = "Ontology Contains two adjacent Relations without Entity inside ";
+    //Q60: no planner step reads an Agg, so its condition would be dropped in silence
+    public static final String ERROR_3 = "An Agg element is not supported in a query, use a FunctionRelProp with a count constraint below the relation: ";
 
 
     public static final String REL = Relation.class.getSimpleName();
@@ -71,6 +74,8 @@ public class AsgStepsValidatorStrategy implements AsgValidatorStrategy {
             if (match2.isPresent())
                 errors.add(ERROR_2 + ":" + match2.get());
         });
+
+        AsgQueryUtil.elements(query, Agg.class).forEach(agg -> errors.add(ERROR_3 + agg.geteBase()));
 
         if (errors.isEmpty())
             return OK;

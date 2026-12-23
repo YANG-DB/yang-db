@@ -10,6 +10,7 @@ import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.RelProp;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
+import com.yangdb.fuse.model.query.properties.constraint.CountConstraintOp;
 import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.model.validation.ValidationResult;
 import javaslang.collection.Stream;
@@ -49,6 +50,21 @@ public class AsgStepsValidatorStrategyTest {
         AsgStepsValidatorStrategy strategy = new AsgStepsValidatorStrategy();
         ValidationResult validationResult = strategy.apply(query, new AsgStrategyContext(new Ontology.Accessor(ontology)));
         Assert.assertTrue(validationResult.valid());
+    }
+
+    @Test
+    public void testAnAggElementIsRefusedAsNoPlannerStepReadsItsCondition() {
+        AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
+                .next(typed(1, PERSON.type))
+                .next(rel(2, OWN.getrType(), R))
+                .next(typed(3, DRAGON.type))
+                .next(agg(4, of(CountConstraintOp.gt, 15), "count(own)"))
+                .build();
+
+        ValidationResult validationResult = new AsgStepsValidatorStrategy()
+                .apply(query, new AsgStrategyContext(new Ontology.Accessor(ontology)));
+        Assert.assertFalse(validationResult.valid());
+        Assert.assertEquals(AsgStepsValidatorStrategy.ERROR_3 + "Agg(4)", Stream.ofAll(validationResult.errors()).mkString(","));
     }
 
     @Test
