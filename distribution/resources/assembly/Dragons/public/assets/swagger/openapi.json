@@ -2928,6 +2928,10 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound",
+            "description": "Not Found"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }

@@ -544,12 +544,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   reproduced through the REST API; which queries produce an `Agg` node was not checked.
 - **Plan:** a `@JsonCreator` (or a default constructor) on `Agg`, and a read-back test of an ASG with one.
 
-### Q57 — `GET /query/{id}/cursor/{cursorId}/page` (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents no 404 · **open** (flagged, not fixed)
+### Q57 — `GET /query/{id}/cursor/{cursorId}/page` (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents no 404 · **fixed** (PR #518)
 - **Found by** the Q56 fix (2026-12-17), which added the 404 to the page-create route and its spec entry and saw that the
   list route already answered 404 for an unknown cursor without the spec saying so.
 - **Effect:** a client generated from the spec treats the 404 as an undocumented status. The answer itself is right.
-- **Fix to decide:** add 404 to that route's responses in the spec (and `OpenApiStatusesTest`), then regenerate the Python
-  client; a spec-only change, no engine answer changes.
+- **Fixed:** 404 added to that route's responses in the spec, `OpenApiStatusesTest.testPageListDocuments404ForAnUnknownCursor`
+  pins it, Python client regenerated; a spec-only change, no engine answer changes. The other page routes already documented 404.
 
 ### Q59 — Under a burst of concurrent new connections, one is sometimes closed with no answer · **open** (cause not found)
 - **Found by** the CI two-engine smoke rehearsal (2026-12-17), which failed on several PRs with "99 of 100 right"

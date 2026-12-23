@@ -613,6 +613,9 @@ from .list_ontologies_response_500_type_1_error import ListOntologiesResponse500
 from .list_pages_response_401_type_1 import ListPagesResponse401Type1
 from .list_pages_response_401_type_1_data_type_1 import ListPagesResponse401Type1DataType1
 from .list_pages_response_401_type_1_error import ListPagesResponse401Type1Error
+from .list_pages_response_404_type_1 import ListPagesResponse404Type1
+from .list_pages_response_404_type_1_data_type_1 import ListPagesResponse404Type1DataType1
+from .list_pages_response_404_type_1_error import ListPagesResponse404Type1Error
 from .list_pages_response_500_type_1 import ListPagesResponse500Type1
 from .list_pages_response_500_type_1_data_type_1 import ListPagesResponse500Type1DataType1
 from .list_pages_response_500_type_1_error import ListPagesResponse500Type1Error
@@ -1670,6 +1673,9 @@ __all__ = (
     "ListPagesResponse401Type1",
     "ListPagesResponse401Type1DataType1",
     "ListPagesResponse401Type1Error",
+    "ListPagesResponse404Type1",
+    "ListPagesResponse404Type1DataType1",
+    "ListPagesResponse404Type1Error",
     "ListPagesResponse500Type1",
     "ListPagesResponse500Type1DataType1",
     "ListPagesResponse500Type1Error",

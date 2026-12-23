@@ -10,6 +10,7 @@ from ... import errors
 
 from ...models.error import Error
 from ...models.list_pages_response_401_type_1 import ListPagesResponse401Type1
+from ...models.list_pages_response_404_type_1 import ListPagesResponse404Type1
 from ...models.list_pages_response_500_type_1 import ListPagesResponse500Type1
 from ...models.store_resource_info_response import StoreResourceInfoResponse
 from typing import cast
@@ -37,7 +38,7 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
     if response.status_code == 200:
         response_200 = StoreResourceInfoResponse.from_dict(response.json())
 
@@ -69,6 +70,30 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
 
         return response_401
 
+    if response.status_code == 404:
+        def _parse_response_404(data: object) -> Error | ListPagesResponse404Type1:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_404_type_0 = Error.from_dict(data)
+
+
+
+                return response_404_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_404_type_1 = ListPagesResponse404Type1.from_dict(data)
+
+
+
+            return response_404_type_1
+
+        response_404 = _parse_response_404(response.json())
+
+        return response_404
+
     if response.status_code == 500:
         def _parse_response_500(data: object) -> Error | ListPagesResponse500Type1:
             try:
@@ -99,7 +124,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -114,7 +139,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
+) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
     """ The cursor's pages
 
     Args:
@@ -126,7 +151,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]
+        Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]
      """
 
 
@@ -148,7 +173,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
+) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
     """ The cursor's pages
 
     Args:
@@ -160,7 +185,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse
+        Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse
      """
 
 
@@ -177,7 +202,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
+) -> Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]:
     """ The cursor's pages
 
     Args:
@@ -189,7 +214,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]
+        Response[Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse]
      """
 
 
@@ -211,7 +236,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
+) -> Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse | None:
     """ The cursor's pages
 
     Args:
@@ -223,7 +248,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | ListPagesResponse401Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse
+        Error | ListPagesResponse401Type1 | Error | ListPagesResponse404Type1 | Error | ListPagesResponse500Type1 | StoreResourceInfoResponse
      """
 
 
