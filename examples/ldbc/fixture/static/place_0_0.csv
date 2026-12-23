@@ -1,0 +1,13 @@
+id|name|url|type|isPartOf
+0|Atlantis|http://example.invalid/Atlantis|continent|
+1|Boreal|http://example.invalid/Boreal|continent|
+10|Avalon|http://example.invalid/Avalon|country|0
+11|Brigadoon|http://example.invalid/Brigadoon|country|0
+12|Camelot|http://example.invalid/Camelot|country|1
+13|Dorne|http://example.invalid/Dorne|country|1
+100|Avalon City|http://example.invalid/Avalon City|city|10
+101|Port Avalon|http://example.invalid/Port Avalon|city|10
+102|Brig Town|http://example.invalid/Brig Town|city|11
+103|Camel Hill|http://example.invalid/Camel Hill|city|12
+104|Camel Bay|http://example.invalid/Camel Bay|city|12
+105|Dorne Keep|http://example.invalid/Dorne Keep|city|13

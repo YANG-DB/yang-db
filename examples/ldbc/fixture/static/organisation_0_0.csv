@@ -1,0 +1,8 @@
+id|type|name|url|place
+300|company|Aero_Lines|http://example.invalid/Aero_Lines|10
+301|company|Brig_Works|http://example.invalid/Brig_Works|11
+302|company|Camel_Co|http://example.invalid/Camel_Co|12
+303|company|Dorne_Mills|http://example.invalid/Dorne_Mills|13
+400|university|Avalon_University|http://example.invalid/Avalon_University|100
+401|university|Camel_College|http://example.invalid/Camel_College|103
+402|university|Brig_Institute|http://example.invalid/Brig_Institute|102

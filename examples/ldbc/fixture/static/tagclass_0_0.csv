@@ -1,0 +1,8 @@
+id|name|url|isSubclassOf
+200|Thing|http://example.invalid/Thing|
+201|Person|http://example.invalid/Person|200
+202|Artist|http://example.invalid/Artist|201
+203|MusicalArtist|http://example.invalid/MusicalArtist|202
+204|Writer|http://example.invalid/Writer|202
+205|Place|http://example.invalid/Place|200
+206|Work|http://example.invalid/Work|200
