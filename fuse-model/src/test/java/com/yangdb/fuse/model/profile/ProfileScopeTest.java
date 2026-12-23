@@ -67,6 +67,29 @@ public class ProfileScopeTest {
     }
 
     @Test
+    public void testRequestTimesScopeSumsEveryRequestAndKeepsNoIds() {
+        ProfileScope scope = ProfileScope.openRequestTimes(ProfileScope.PAGE);
+        Assert.assertSame(scope, ProfileScope.current());
+        Assert.assertEquals(0, scope.requestNanos());
+
+        scope.received(scope.sent("search"), 1, 1, 1);
+        long unattributed = scope.requestNanos();
+        Iterator<String> hits = scope.attribute("p", Arrays.asList("p1", "p2").iterator(), id -> id);
+        while (hits.hasNext()) {
+            hits.next();
+        }
+        scope.inStep("p", () -> {
+            scope.failed(scope.sent("scroll"));
+            return null;
+        });
+
+        Assert.assertTrue(unattributed > 0);
+        Assert.assertEquals("a step's failed request is counted too",
+                unattributed + scope.getSteps().get("p").nanos, scope.requestNanos());
+        Assert.assertTrue(scope.getSteps().get("p").ids.isEmpty());
+    }
+
+    @Test
     public void testRequestsGoToThePlannerWhilePlanningElseTheStepElseUnattributed() {
         ProfileScope scope = ProfileScope.open(ProfileScope.RUN);
         ProfileScope.Phase outside = ProfileScope.enterPhase(ProfileScope.Phase.PLAN);

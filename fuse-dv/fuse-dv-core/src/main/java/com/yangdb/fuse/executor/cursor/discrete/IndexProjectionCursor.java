@@ -28,6 +28,7 @@ import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
 import com.yangdb.fuse.executor.ontology.schema.load.*;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
+import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
 import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import com.yangdb.fuse.model.ontology.Ontology;
@@ -41,7 +42,6 @@ import com.yangdb.fuse.model.results.LoadResponse.LoadResponseImpl;
 import javaslang.Tuple2;
 import org.opensearch.action.bulk.BulkRequestBuilder;
 import org.opensearch.action.index.IndexRequest;
-import org.opensearch.transport.client.Client;
 
 import java.util.Collections;
 import java.util.List;
@@ -201,8 +201,22 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     }
 
     protected AssignmentsQueryResult toQuery(int numResults) {
+        // the page's searches are timed by the call's profile when it has one, else by a scope of the page's own (a
+        // null check per element, no ids kept): the read time is what they took, the engine time the rest (F3's hooks)
+        ProfileScope profiled = ProfileScope.current();
+        ProfileScope scope = profiled != null ? profiled : ProfileScope.openRequestTimes(ProfileScope.PAGE);
+        long readBefore = scope.requestNanos();
+        long start = System.nanoTime();
         //since a projection index exists - we need to transform an assignment to a document with the projection mapping
-        AssignmentsQueryResult result = super.toQuery(numResults);
+        AssignmentsQueryResult result;
+        try {
+            result = super.toQuery(numResults);
+        } finally {
+            if (profiled == null) {
+                scope.close();
+            }
+        }
+        long read = scope.requestNanos() - readBefore;
         //transform assignments results to projection document
         AssignmentsProjectionResult projectionResult = new AssignmentsProjectionResult();
         projectionResult.setPattern(result.getPattern());
@@ -211,33 +225,25 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         projectionResult.setTimestamp(result.getTimestamp());
 
         if(result.getAssignments().isEmpty()) {
+            progress.time(result.getQueryId(), read, System.nanoTime() - start - read, 0);
             projectionResult.setAssignments(Collections.emptyList());
             return projectionResult;
         }
 
         DataTransformerContext<List<ProjectionAssignment>> context = transformer().transform(result, GraphDataLoader.Directive.INSERT);
-        LoadResponse<String, FuseError> load = load(this.context.getClient(), context);
+        //load bulk requests
+        Tuple2<Response, BulkRequestBuilder> bulk = LoadUtils.load(resolver, this.context.getClient(), (DataTransformerContext) context, IndexRequest.OpType.INDEX);
+        long writeStart = System.nanoTime();
+        //submit bulk request
+        LoadUtils.submit(bulk._2(), bulk._1());
+        progress.time(result.getQueryId(), read, writeStart - start - read, System.nanoTime() - writeStart);
+        LoadResponse<String, FuseError> load = new LoadResponseImpl().response(context.getTransformationResponse()).response(bulk._1());
         // count the bulk write's own response only: the transformation's response lists every document as well,
         // so summing all of load.getResponses() would count each saved row twice
-        progress.page(result.getQueryId(), lastBulk.getSuccesses().size(), lastBulk.getFailures().size());
+        progress.page(result.getQueryId(), bulk._1().getSuccesses().size(), bulk._1().getFailures().size());
         //report back the projection results
         projectionResult.setAssignments(Collections.singletonList(buildAssignment(load)));
         return projectionResult;
-    }
-
-    /**
-     * load data into E/S
-     *
-     * @param context
-     * @return
-     */
-    private LoadResponse<String, FuseError> load(Client client, DataTransformerContext context) {
-        //load bulk requests
-        Tuple2<Response, BulkRequestBuilder> tuple = LoadUtils.load(resolver, client, context, IndexRequest.OpType.INDEX);
-        //submit bulk request
-        LoadUtils.submit(tuple._2(), tuple._1());
-        lastBulk = tuple._1();
-        return new LoadResponseImpl().response(context.getTransformationResponse()).response(tuple._1());
     }
 
     // private region
@@ -245,8 +251,6 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     private PartitionResolver.StaticPartitionResolver resolver;
     private ProjectionTransformer transformer;
     private final ProjectionProgressRegistry progress;
-    // the response of the last bulk write: one success per saved document, one failure per refused one
-    private Response lastBulk;
     // drains queued or running: counted, so one ending never clears another's (two calls racing past the running check)
     private final java.util.concurrent.atomic.AtomicInteger drains = new java.util.concurrent.atomic.AtomicInteger();
 

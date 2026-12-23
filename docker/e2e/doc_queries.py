@@ -228,7 +228,8 @@ def projection_progress_check(fuse, qid, stored):
     try:
         p = http("GET", f"{fuse}/query/{qid}/projection/progress")["data"]
         ok = p.get("state") == "done" and p.get("rows") == stored and p.get("errors") == 0 \
-            and p.get("pages", 0) >= 1 and isinstance(p.get("finishedAt"), int)
+            and p.get("pages", 0) >= 1 and isinstance(p.get("finishedAt"), int) \
+            and all(p.get(k, 0) > 0 for k in ("readNanos", "engineNanos", "writeNanos"))
         try:
             http("GET", f"{fuse}/query/no-such-query/projection/progress")
             missing = False

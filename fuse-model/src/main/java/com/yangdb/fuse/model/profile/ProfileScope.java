@@ -66,6 +66,16 @@ public final class ProfileScope {
         return scope;
     }
 
+    /**
+     * as {@link #open}, for a call of any length (a projection drain): request times only, no ids of what the steps
+     * produce, so the scope does not grow with the rows read
+     */
+    public static ProfileScope openRequestTimes(String call) {
+        ProfileScope scope = open(call);
+        scope.countsIds = false;
+        return scope;
+    }
+
     /** enters a phase of the current call when it is profiled; returns what {@link #exitPhase} needs */
     public static Phase enterPhase(Phase phase) {
         ProfileScope scope = current();
@@ -162,7 +172,7 @@ public final class ProfileScope {
 
     /** counts an element a step produced, by id */
     public synchronized void produced(String step, Object id) {
-        if (step != null && id != null) {
+        if (this.countsIds && step != null && id != null) {
             bucket(step).ids.add(id);
         }
     }
@@ -179,7 +189,7 @@ public final class ProfileScope {
 
     /** adds a response: OpenSearch's {@code took}, the hits it returned and the total it matched */
     public synchronized void received(Sent sent, long tookMs, long hits, long totalHits) {
-        sent.bucket.nanos += System.nanoTime() - sent.start;
+        answered(sent);
         sent.bucket.tookMs += tookMs;
         sent.bucket.hits += hits;
         sent.bucket.totalHits += totalHits;
@@ -187,7 +197,18 @@ public final class ProfileScope {
 
     /** adds the time of a request that failed */
     public synchronized void failed(Sent sent) {
-        sent.bucket.nanos += System.nanoTime() - sent.start;
+        answered(sent);
+    }
+
+    private void answered(Sent sent) {
+        long nanos = System.nanoTime() - sent.start;
+        sent.bucket.nanos += nanos;
+        this.requestNanos += nanos;
+    }
+
+    /** the time of every request answered so far, in nanoseconds, whatever sent it */
+    public synchronized long requestNanos() {
+        return this.requestNanos;
     }
 
     private Bucket bucket(String step) {
@@ -288,6 +309,8 @@ public final class ProfileScope {
     private Phase phase;
     private long phaseMark;
     private String step;
+    private boolean countsIds = true;
+    private long requestNanos;
     private final Map<String, Bucket> steps = new LinkedHashMap<>();
     private final Bucket planner = new Bucket();
     private final Bucket unattributed = new Bucket();

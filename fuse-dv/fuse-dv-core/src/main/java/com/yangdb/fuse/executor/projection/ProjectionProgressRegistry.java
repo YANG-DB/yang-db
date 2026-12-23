@@ -83,6 +83,16 @@ public class ProjectionProgressRegistry {
         }
     }
 
+    /** adds where a page's time went, the last (empty) page's too; see {@link ProjectionProgress} for the phases */
+    public synchronized void time(String queryId, long readNanos, long engineNanos, long writeNanos) {
+        ProjectionProgress p = records.get(queryId);
+        if (p != null) {
+            p.setReadNanos(p.getReadNanos() + readNanos);
+            p.setEngineNanos(p.getEngineNanos() + engineNanos);
+            p.setWriteNanos(p.getWriteNanos() + writeNanos);
+        }
+    }
+
     public void done(String queryId) {
         finish(queryId, ProjectionProgress.State.done, null);
     }

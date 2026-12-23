@@ -56,6 +56,20 @@ public class ProjectionProgressRegistryTest {
     }
 
     @Test
+    public void testEveryPagesTimeIsAddedToItsPhase() {
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry();
+        r.start("q1");
+        r.time("q1", 10, 20, 30);
+        r.time("q1", 1, 2, 0);
+        r.time("unknown", 5, 5, 5);
+        ProjectionProgress p = r.get("q1").get();
+        Assert.assertEquals(11, p.getReadNanos());
+        Assert.assertEquals(22, p.getEngineNanos());
+        Assert.assertEquals(30, p.getWriteNanos());
+        Assert.assertFalse(r.get("unknown").isPresent());
+    }
+
+    @Test
     public void aFailureKeepsItsMessageAndAnotherQueryIsUntouched() {
         ProjectionProgressRegistry r = new ProjectionProgressRegistry();
         r.start("a");
