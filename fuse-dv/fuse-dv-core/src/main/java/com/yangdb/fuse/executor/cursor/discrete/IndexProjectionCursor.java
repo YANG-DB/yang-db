@@ -29,6 +29,7 @@ import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
 import com.yangdb.fuse.executor.ontology.schema.load.*;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
@@ -200,10 +201,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         }
         RuntimeException refused = takeRefusals();
         if (failure == null) {
-            if (budget != null) {
-                progress.truncated(queryId, budget.getBreach() != null ? budget.getBreach() : budget.getFlagged());
-            }
-            progress.done(queryId, refused);
+            BudgetBreach stopped = budget == null ? null : budget.getBreach();
+            progress.done(queryId, refused, stopped != null || budget == null ? stopped : budget.getFlagged());
             return;
         }
         if (refused != null) {

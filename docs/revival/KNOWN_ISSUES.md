@@ -392,7 +392,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `timeoutMs` still covers its whole call.) A breach with `truncate`, or a `LIMIT` lowered by the engine (Q73), ends the
   progress record `done` with the new field `truncated`; with `fail` it ends `failed` with the budget's text.
 - **Behaviour change:** an async projection that follows relationships now meets the engine's caps, as the blocking one
-  always did: one that reached more than `maxNodes` (5,000,000 in the image) used to finish.
+  always did (`maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `maxPaths`): one that passed a cap used to finish, and now ends
+  `failed` with the default `onBreach: fail`. The rows written until then stay in the index, as for any failed projection.
 - **Tests:** `IndexProjectionCursorBusyTest`; the Docker e2e `projection async budget`.
 
 ### Q71 — `SystemResourceKind.mapping()` declares the node heartbeat's `data` as a non-indexed keyword, but the engine writes an object · **open** (read in the code, not reproduced)

@@ -94,9 +94,9 @@ public class IndexProjectionCursorBusyTest {
             java.util.List<Boolean> busyAtTheEnd = new java.util.ArrayList<>();
             ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1) {
                 @Override
-                public void done(String queryId, Throwable refused) {
+                public void done(String queryId, Throwable refused, BudgetBreach truncated) {
                     busyAtTheEnd.add(self[0].isBusy());
-                    super.done(queryId, refused);
+                    super.done(queryId, refused, truncated);
                 }
 
                 @Override
@@ -153,8 +153,9 @@ public class IndexProjectionCursorBusyTest {
     @Test
     public void testBlockingDrainOfAPlainScanCountsItsNodesPerPage() throws Exception {
         for (boolean plainScan : new boolean[]{true, false}) {
+            ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
             AtomicInteger pages = new AtomicInteger();
-            IndexProjectionCursor cursor = cursor(false, new ProjectionProgressRegistry(1), () -> {
+            IndexProjectionCursor cursor = cursor(false, progress, () -> {
                 BudgetScope.current().nodes("h", Arrays.asList(1, 2).iterator()).forEachRemaining(node -> { });
                 return pages.incrementAndGet() < 5 ? rows() : empty();
             });
@@ -162,6 +163,7 @@ public class IndexProjectionCursorBusyTest {
             scope.run(() -> cursor.getNextResults(2));
             Assert.assertEquals(5, pages.get());
             Assert.assertEquals(plainScan, scope.getBreach() == null);
+            Assert.assertSame("its record says so too", scope.getBreach(), progress.get("q1").get().getTruncated());
         }
     }
 
@@ -225,6 +227,19 @@ public class IndexProjectionCursorBusyTest {
             Assert.assertEquals(plainScan ? null : TraversalBudget.MAX_NODES,
                     ended.getTruncated() == null ? null : ended.getTruncated().getBudget());
         }
+    }
+
+    @Test
+    public void testALimitTheEngineLoweredIsNamedInTheRecordOfAnAsyncDrain() throws Exception {
+        ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+        IndexProjectionCursor cursor = cursor(true, progress, () -> {
+            BudgetScope.current().flag(BudgetBreach.LIMIT_CAP, 2, "h");
+            return empty();
+        });
+        new BudgetScope(new TraversalBudget()).run(() -> cursor.getNextResults(10));
+        ProjectionProgress ended = ProjectionCursors.awaitFinished(progress);
+        Assert.assertEquals(ProjectionProgress.State.done, ended.getState());
+        Assert.assertEquals(BudgetBreach.LIMIT_CAP, ended.getTruncated().getBudget());
     }
 
     @Test

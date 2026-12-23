@@ -163,7 +163,7 @@ the bulk writes refused), where the time went (`readNanos` waiting for searches,
 `writeNanos` waiting for the bulk writes; see [what they cover](../benchmarks/PROJECTION_TIMING.md)), `startedAt`,
 `finishedAt` and `error`: why it failed and, when `errors` is above 0, why documents were refused (up to 10 different
 causes, also on a `done` projection: refused documents don't stop it; a bulk that failed as a whole counts as one error).
-`truncated` (since 0.20) names the budget or cap that cut a `done` projection short, as on a page; without it the rows are whole. It answers 404 for a query this
+`truncated` (since 0.20) names the budget or cap that cut a `done` projection short, as on a page; without it every row was read. It answers 404 for a query this
 engine has not projected: the record is kept in memory, so a restart forgets it. By default the request that creates
 the projection cursor waits until every row is saved. With `"async": true` in the cursor request it answers at once
 and the rows are saved on a background thread (2 threads, `fuse.projection.async.threads`); poll the progress call
