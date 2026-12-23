@@ -63,6 +63,13 @@ public class HttpYangDbApiTest {
     }
 
     @Test
+    public void testWhoamiSendsTheCallersCredentialNotItsOwn() throws Exception {
+        api("ApiKey ydb_server").whoami("ApiKey ydb_caller");
+        Assert.assertTrue(seen.get(), seen.get().startsWith("GET /fuse/auth/whoami"));
+        Assert.assertEquals("ApiKey ydb_caller", auth.get());
+    }
+
+    @Test
     public void testAnErrorStatusBecomesAnException() throws Exception {
         status = 400;
         try {

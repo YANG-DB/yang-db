@@ -437,6 +437,24 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 
   The model must also be enabled in the account's Bedrock console. The stored vectors must come from the same
   model and dimension (1024 by default); the OpenAlex sample's 384-dimension vectors do not match. Not run on AWS yet.
+  **MCP over HTTP (0.19.0, not run on AWS yet).** With `YANGDB_MCP_TRANSPORT=http`, `fuse-mcp` serves remote
+  agents at `/mcp` as its own task ([guide](../info/mcp.md#mcp-over-http-streamable-http-0190)). Off by default and
+  bound to `127.0.0.1` by default. To serve it behind the load balancer:
+  - **Connection.** Set `YANGDB_MCP_HTTP_HOST=0.0.0.0` in the container and `YANGDB_MCP_HTTP_ALLOWED_HOSTS` to the
+    public name (`mcp.example.com,mcp.example.com:443`; required off loopback, the server will not start without it);
+    any other `Host` is refused with `421`. TLS stays on the load
+    balancer, as for the engine. An agent's GET stream is a long-lived SSE response, so the load balancer's idle
+    timeout bounds it (the client reopens it; the right timeout is not measured).
+  - **Authentication.** A remote client sends the engine's own credential (`Authorization: ApiKey ydb_...`, a key
+    made with `POST /fuse/auth/keys`); `fuse-mcp` checks it with the engine's `GET /fuse/auth/whoami` on every request
+    and answers `401` otherwise. This needs the engine's authentication on (step 4): with it off every request is
+    refused, and `YANGDB_MCP_HTTP_AUTH=none` will not start on a non-loopback host. The tools call the engine with
+    `fuse-mcp`'s own `read` key (`YANGDB_API_KEY`, from Secrets Manager like the engine's secrets), so the caller's
+    key is checked, not forwarded. No IAM or SigV4 is involved between the agent and `fuse-mcp`.
+  - **Sessions are in memory** in one task. With more than one `fuse-mcp` task, a client whose next request reaches
+    another task gets `404` and has to initialize again: run one task, or turn on the target group's stickiness (not
+    tested). There is no unauthenticated route, and a health check that sends the task's IP as `Host` gets `421`;
+    whether to match on that code or add an open health route is an open question.
 - **Size of one load request (the engine's side).** The CSV load route (`POST /fuse/load/ontology/{id}/csv/load`)
   reads, translates and sends the rows one chunk (`load.bulk.maxRows`) at a time, so the documents and index
   requests no longer pile up for the whole file. What still grows with the request: the posted text itself (the HTTP
