@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 import load_tutorial
 from load_tutorial import http
 from os_scroll import scroll_hits
+from ldbc_check import ldbc_check
 
 # The queries come from the Dragons playground spec (served at /dragons/swagger), so every example offered there is
 # verified here. Each example carries its doc page (x-doc) and the issues it once depended on (x-known).
@@ -3265,6 +3266,7 @@ def main(argv=None):
     failed += pattern_consistency_check(a.fuse, strict=True)
     failed += shortest_path_check(a.fuse, a.opensearch)
     failed += variable_length_check(a.fuse, a.opensearch)
+    failed += ldbc_check(a.fuse, a.opensearch)
     failed += profile_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
