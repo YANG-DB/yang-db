@@ -69,6 +69,8 @@ import static com.yangdb.fuse.test.framework.index.ElasticEmbeddedNode.getClient
  */
 public class DiscreteScanCapTest {
     private static final int CAP = 1000;
+    /** {@code opensearch.max_search_size}: the most rows a LIMIT returns (Q73) */
+    private static final int MAX = 1200;
     /** a page boundary falls on the cap, so the exact case needs one more page to see that nothing is left */
     private static final int SCROLL = 250;
     private static final String OVER = "Horse";
@@ -84,7 +86,7 @@ public class DiscreteScanCapTest {
         OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
         configuration.setClusterName(DiscreteTraversalTest.CLUSTER_NAME);
         configuration.setElasticGraphScrollSize(SCROLL);
-        configuration.setElasticGraphMaxSearchSize(1_000_000L);
+        configuration.setElasticGraphMaxSearchSize(MAX);
         configuration.setElasticGraphDefaultSearchSize(CAP);
         configuration.setElasticGraphScrollTime(600000);
 
@@ -160,12 +162,39 @@ public class DiscreteScanCapTest {
         Assert.assertEquals(CAP, scope.getBreach().getLimit());
     }
 
+    @Test
+    public void testALimitAboveTheMaximumReturnsTheMaximumFlaggedWhateverOnBreachSays() {
+        // Q73, before the fix: MAX rows, no flag
+        for (TraversalBudget.OnBreach onBreach : TraversalBudget.OnBreach.values()) {
+            BudgetScope scope = new BudgetScope(new TraversalBudget(null, null, null, null, onBreach));
+            Assert.assertEquals(MAX, (long) scope.run(() -> count(OVER, MAX + 100)));
+            Assert.assertEquals(BudgetBreach.LIMIT_CAP, scope.getBreach().getBudget());
+            Assert.assertEquals(MAX, scope.getBreach().getLimit());
+            Assert.assertEquals(OVER, scope.getBreach().getHop());
+        }
+        Assert.assertEquals("outside a page call there is nothing to flag", MAX, count(OVER, MAX + 100));
+    }
+
+    @Test
+    public void testALimitThatLeavesNoRowOutByTheMaximumIsNotFlagged() {
+        BudgetScope scope = truncating();
+        Assert.assertEquals("a LIMIT of the maximum", MAX, (long) scope.run(() -> count(OVER, MAX)));
+        Assert.assertEquals("a LIMIT between the scan cap and the maximum", CAP + 100, (long) scope.run(() -> count(OVER, CAP + 100)));
+        Assert.assertEquals("fewer rows than the maximum", CAP, (long) scope.run(() -> count(EXACT, MAX + 100)));
+        Assert.assertNull(scope.getBreach());
+    }
+
     private static BudgetScope truncating() {
         return new BudgetScope(new TraversalBudget(null, null, null, null, TraversalBudget.OnBreach.truncate));
     }
 
     private static long count(String label) {
-        GraphTraversal<Vertex, Vertex> scan = graph.traversal().V().has(CONSTRAINT, Constraint.by(__.has(T.label, label))).as(label);
+        return count(label, -1);
+    }
+
+    private static long count(String label, long limit) {
+        GraphTraversal<Vertex, Vertex> scan = graph.traversal().V().has(CONSTRAINT, Constraint.by(__.has(T.label, label)));
+        scan = (limit < 0 ? scan : scan.limit(limit)).as(label);
         long read = 0;
         while (scan.hasNext()) {
             scan.next();

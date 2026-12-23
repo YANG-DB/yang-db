@@ -592,10 +592,11 @@ Before 0.19.0 a `maxFrontier` breach with `onBreach: fail` was not refused: the 
 missing and no `truncated` flag (Q67; by the same code path a `timeoutMs` breach at the start of a hop, not measured).
 On an older engine, treat `maxFrontier` as a silent cap, not a refusal.
 
-`maxNodes` is counted across all the pages of one cursor, not per page, so it also caps a paged read of a large type: a scan of
-more than 5,000,000 rows (the quickstart value, and the one the image ships) answers 422 at about the 5,000,001st node, however small the
-pages. Raise it for a domain that holds more rows than that and is read whole (KNOWN_ISSUES Q68 asks whether such a scan should count
-this way). The smoke test raises `maxNodes`, `timeoutMs` and `opensearch.default_search_size` for a bulk load, see [the smoke README](aws/smoke/README.md).
+`maxNodes` adds up over all the pages of one cursor for a traversal. For a plain scan (one type, no relationship) it counts
+per page since 0.20.0, so a paged read or a projection of a type of any size no longer answers 422 at the 5,000,001st node
+(KNOWN_ISSUES Q68), and `maxNodes` need not be raised for it. It still bounds a count that has to read every row in one call.
+Before 0.20.0, raise it for a domain that holds more rows than that and is read whole. The smoke test raises `maxNodes`,
+`timeoutMs` and `opensearch.default_search_size` for a bulk load, see [the smoke README](aws/smoke/README.md).
 
 A second limit caps a large read: `opensearch.default_search_size` (engine default and the shipped Dragons config:
 10,000,000) is the most rows one search of a step reads when the step has no limit of its own, such as a scan of a type
@@ -605,10 +606,14 @@ cursor's `onBreach`, like a budget: HTTP 422 `scan limit reached: more than open
 `fail` (the default, also for a cursor with no budget), or the first 10,000,000 rows flagged
 `truncated: {"budget": "scanLimit", ...}` with `truncate`. Exactly 10,000,000 rows is complete and not flagged. A count
 the planner pushes into one search (the hit total) is not capped. For a domain whose types hold more rows than that and
-are read whole, raise `opensearch.default_search_size` in the engine's `application.conf` together with `maxNodes` (and
-`timeoutMs`); how many rows one engine task reads within its heap and time is not measured. A projection with
+are read whole, raise `opensearch.default_search_size` in the engine's `application.conf` (and `timeoutMs`; before 0.20.0
+also `maxNodes`); how many rows one engine task reads within its heap and time is not measured. A projection with
 `"async": true` reads without the cursor's budget, so past the cap it fails (its progress says so) even when the cursor
 asked for `truncate`.
+
+`opensearch.max_search_size` (1,000,000,000 by default) is the most rows a `LIMIT` returns. A larger `LIMIT` is lowered to
+it, and since 0.20.0 the result says so when rows were left out: `truncated: {"budget": "limitCap", ...}`, never a refusal
+(KNOWN_ISSUES Q73). Only a deployment that lowers the key can meet it.
 
 A projection that runs longer than its query's `ttl` (default 5 minutes) failed before 0.19.0 (KNOWN_ISSUES Q70): the
 query expired under it, since only client calls count as use and polling `/projection/progress` is not one, and its

@@ -46,7 +46,13 @@ public class BudgetBreach {
      */
     public static final String SCAN_LIMIT = "scanLimit";
 
-    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code maxPaths}, {@code timeoutMs}, or a cap: {@code maxIds}, {@code scanLimit} */
+    /**
+     * Q73: the engine's cap on the {@code LIMIT} a query asks for ({@code opensearch.max_search_size}). It only flags a
+     * result; it never refuses a call
+     */
+    public static final String LIMIT_CAP = "limitCap";
+
+    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code maxPaths}, {@code timeoutMs}, or a cap: {@code maxIds}, {@code scanLimit}, {@code limitCap} */
     public String getBudget() {
         return budget;
     }
@@ -87,6 +93,11 @@ public class BudgetBreach {
                     + "'. Narrow the pattern, read fewer rows (a LIMIT under the cap), raise the engine's "
                     + "opensearch.default_search_size, or ask for the first rows, flagged truncated, with "
                     + "createCursorRequest.budget.onBreach=truncate";
+        }
+        if (LIMIT_CAP.equals(budget)) {
+            // Q73: the engine's cap on a LIMIT, not a traversal budget
+            return "LIMIT lowered: the first " + limit + " rows under '" + hop + "', the most the engine returns for a "
+                    + "LIMIT (opensearch.max_search_size)";
         }
         return "traversal budget exceeded: " + budget + "=" + limit + " at hop '" + hop + "'. Narrow the pattern, "
                 + "raise the budget up to the engine's cap (fuse.traversal.budget." + budget + "), or ask for a "

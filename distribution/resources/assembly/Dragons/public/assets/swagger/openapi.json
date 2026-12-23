@@ -5279,7 +5279,7 @@
           "maxNodes": {
             "type": "integer",
             "format": "int64",
-            "description": "Nodes reached over the cursor: starting nodes plus the far end of each relationship followed"
+            "description": "Nodes reached over the cursor: starting nodes plus the far end of each relationship followed; per page for a plain scan (one type, no relationship)"
           },
           "maxFrontier": {
             "type": "integer",

@@ -29,14 +29,21 @@ import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.model.asgQuery.AsgEBase;
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.budget.TraversalBudget;
+import com.yangdb.fuse.model.query.EBase;
+import com.yangdb.fuse.model.query.Rel;
+import com.yangdb.fuse.model.query.entity.EEntityBase;
+import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 
-import java.util.Map;
+import java.util.List;
 
 /**
  * Created by lior.perry on 08/03/2017.
@@ -56,7 +63,7 @@ public class StandardPageDriver extends PageDriverBase {
     protected PageResource<QueryResultBase> createResource(QueryResource queryResource, CursorResource cursorResource, String pageId, int pageSize) {
         PageResource<QueryResultBase> pageResource = new PageResource<>(pageId, pageSize);
         //drain results from storage, within the cursor's traversal budget (F26)
-        QueryResultBase results = nextResults(cursorResource, pageSize);
+        QueryResultBase results = nextResults(queryResource, cursorResource, pageSize);
         //populate the page resource
         return pageResource
                 .withResults(results)
@@ -65,19 +72,18 @@ public class StandardPageDriver extends PageDriverBase {
     }
 
     /**
-     * F26: a cursor whose budget (the engine's caps, lowered by its request) has a limit runs each page under it: one
-     * {@link BudgetScope} per cursor, so counts add up over its pages. A page cut short is flagged {@code truncated}.
+     * F26: a cursor runs each page under its budget (the engine's caps, lowered by its request): one {@link BudgetScope}
+     * per cursor, so counts add up over its pages, except the nodes of a plain scan (Q68). A page cut short is flagged
+     * {@code truncated}. A cursor without any limit has a scope too: the engine's caps on a search (Q69, Q73) flag it.
      */
-    QueryResultBase nextResults(CursorResource cursorResource, int pageSize) {
+    QueryResultBase nextResults(QueryResource queryResource, CursorResource cursorResource, int pageSize) {
         BudgetScope scope = cursorResource.getBudgetScope();
         if (scope == null) {
             CreateCursorRequest request = cursorResource.getCursorRequest();
             TraversalBudget budget = budgets.effective(request == null ? null : request.getBudget());
-            // Q69: a cursor that asks for truncate gets a scope even without a limit: the engine's scan cap reads it
-            if (!budget.isLimited() && budget.getOnBreach() != TraversalBudget.OnBreach.truncate) {
-                return cursorResource.getCursor().getNextResults(pageSize);
-            }
-            scope = new BudgetScope(budget);
+            // Q68: a graph cursor's page is the whole graph read so far, so its nodes add up over the pages
+            scope = new BudgetScope(budget,
+                    isPlainScan(queryResource.getAsgQuery()) && !(request instanceof CreateGraphCursorRequest));
             cursorResource.setBudgetScope(scope);
         }
         QueryResultBase results = scope.run(() -> cursorResource.getCursor().getNextResults(pageSize));
@@ -85,6 +91,13 @@ public class StandardPageDriver extends PageDriverBase {
             results.setTruncated(scope.getBreach());
         }
         return results;
+    }
+
+    /** Q68: the query reads one type and follows no relationship, so maxNodes has no fan-out to bound */
+    static boolean isPlainScan(AsgQuery query) {
+        List<AsgEBase<EBase>> steps = AsgQueryUtil.elements(query,
+                element -> element.geteBase() instanceof EEntityBase || element.geteBase() instanceof Rel);
+        return steps.size() == 1 && steps.get(0).geteBase() instanceof ETyped;
     }
 
     private final TraversalBudgetSettings budgets;

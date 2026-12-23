@@ -50,6 +50,7 @@ import org.apache.tinkerpop.gremlin.structure.Element;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.transport.client.Client;
 import org.opensearch.search.SearchHit;
+import org.opensearch.search.SearchHits;
 import org.opensearch.search.sort.SortBuilders;
 import org.opensearch.search.sort.SortOrder;
 import org.unipop.process.Profiler;
@@ -217,7 +218,14 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         context.getStepDescriptor().getDescription().ifPresent(v ->
                 profiler.get().setAnnotation(v, searchRequest.toString()));
         ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context, profiler);
-        SearchHit[] hits = searchRequest.execute().actionGet().getHits().getHits();
+        SearchHits found = searchRequest.execute().actionGet().getHits();
+        SearchHit[] hits = found.getHits();
+        // Q73: the engine's cap is lower than what the query asked for, and it left rows out
+        long asked = limit < 0 ? MAX_SCORED_RESULTS : limit;
+        int size = searchRequest.request().source().size();
+        if (size < asked && found.getTotalHits() != null && found.getTotalHits().value() > size) {
+            BudgetedSearch.flagLowered(BudgetScope.current(), size, context.getStepDescriptor());
+        }
         return Stream.ofAll(java.util.Arrays.asList(hits))
                 .flatMap(elementConverter::convert)
                 .filter(Objects::nonNull).iterator();

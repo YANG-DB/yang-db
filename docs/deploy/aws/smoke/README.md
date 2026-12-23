@@ -83,8 +83,9 @@ that keeps the start of the engine's answer (masked, 300 characters) and the mil
 (`write_error`, `write_failed_after_ms`). A background projection that ends `failed` keeps its progress record and up to 2,000
 characters of its `error` (masked): the error under a failed search's `all shards failed` is past the first 300 (KNOWN_ISSUES Q70).
 
-Budgets under a bulk load: `fuse.traversal.budget.maxNodes` is counted across all the pages of one cursor, so it caps a paged read of the
-bulk rows, and the image ships 5,000,000 (a 10,000,500-row run answered 422 on its paged count and its projection; KNOWN_ISSUES Q68). For
+Budgets under a bulk load: before 0.20.0 `fuse.traversal.budget.maxNodes` was counted across all the pages of one cursor also for a plain
+scan, so it capped a paged read of the bulk rows, and the image ships 5,000,000 (a 10,000,500-row run answered 422 on its paged count and its
+projection; KNOWN_ISSUES Q68, now per page). The smoke still raises it, for any check that follows relationships or runs an older image. For
 medium and large the smoke appends `maxNodes` (twice the bulk rows, never below 5,000,000) and `timeoutMs` (0.34 ms per row, never below
 600,000; three times the rate of the 100,000-row write, not measured at larger sizes, a starting value) and, as the engine key
 `opensearch.default_search_size` (twice the bulk rows, never below the image's 10,000,000: a scan that reaches it with rows left answers 422 `scan limit reached`,

@@ -1,6 +1,8 @@
 package com.yangdb.fuse.executor.cursor.discrete;
 
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.model.budget.TraversalBudget;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
@@ -9,6 +11,7 @@ import org.junit.Test;
 import org.mockito.Mockito;
 import org.opensearch.transport.client.Client;
 
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -139,5 +142,21 @@ public class IndexProjectionCursorBusyTest {
 
         Assert.assertFalse(cursor.isBusy());
         Assert.assertEquals(ProjectionProgress.State.failed, progress.get("q1").get().getState());
+    }
+
+    /** Q68: a projection reads every page of its query in one page call; the nodes of a plain scan count per page */
+    @Test
+    public void testBlockingDrainOfAPlainScanCountsItsNodesPerPage() throws Exception {
+        for (boolean plainScan : new boolean[]{true, false}) {
+            AtomicInteger pages = new AtomicInteger();
+            IndexProjectionCursor cursor = cursor(false, new ProjectionProgressRegistry(1), () -> {
+                BudgetScope.current().nodes("h", Arrays.asList(1, 2).iterator()).forEachRemaining(node -> { });
+                return pages.incrementAndGet() < 5 ? rows() : empty();
+            });
+            BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, null, TraversalBudget.OnBreach.truncate), plainScan);
+            scope.run(() -> cursor.getNextResults(2));
+            Assert.assertEquals(5, pages.get());
+            Assert.assertEquals(plainScan, scope.getBreach() == null);
+        }
     }
 }

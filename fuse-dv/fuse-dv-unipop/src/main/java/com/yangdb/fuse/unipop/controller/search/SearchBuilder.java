@@ -101,6 +101,15 @@ public class SearchBuilder {
         this.capped = capped;
     }
 
+    /** Q73: the limit is the engine's cap ({@code opensearch.max_search_size}), lower than the one the query asked for */
+    public boolean isLowered() {
+        return this.lowered;
+    }
+
+    public void setLowered(boolean lowered) {
+        this.lowered = lowered;
+    }
+
     public int getScrollSize() {
         return this.scrollSize;
     }
@@ -208,6 +217,7 @@ public class SearchBuilder {
     private long size;
     private long limit;
     private boolean capped;
+    private boolean lowered;
     private int scrollSize;
     private int scrollTime;
     //endregion

@@ -37,7 +37,8 @@ import static com.yangdb.fuse.model.budget.TraversalBudget.*;
  * they read as they read it, on the lazy results: no extra request is made.
  * <p>
  * Node, frontier, per-node and per-level path counts add up over the cursor's pages (a hop's frontier also adds up
- * over the levels of a variable-length relationship: they are one hop); the time limit applies to each page call. When a
+ * over the levels of a variable-length relationship: they are one hop); the time limit applies to each page call. The
+ * nodes of a plain scan count per page instead (Q68, {@code nodesPerPage}). When a
  * limit is passed the cursor either fails ({@link BudgetExceededException}) or, with {@code onBreach: truncate}, stops:
  * every hop returns nothing more, now and in later pages, and {@link #getBreach()} says which budget ran out.
  */
@@ -50,11 +51,21 @@ public final class BudgetScope {
     }
 
     public BudgetScope(TraversalBudget budget) {
-        this(budget, System::nanoTime);
+        this(budget, false);
+    }
+
+    /** @param nodesPerPage Q68: count {@code maxNodes} per page, not over the cursor (a plain scan, which follows no hop) */
+    public BudgetScope(TraversalBudget budget, boolean nodesPerPage) {
+        this(budget, nodesPerPage, System::nanoTime);
     }
 
     BudgetScope(TraversalBudget budget, LongSupplier nanoClock) {
+        this(budget, false, nanoClock);
+    }
+
+    private BudgetScope(TraversalBudget budget, boolean nodesPerPage, LongSupplier nanoClock) {
         this.budget = budget;
+        this.nodesPerPage = nodesPerPage;
         this.nanoClock = nanoClock;
         this.frontierByHop = new HashMap<>();
         this.edgesByNode = new HashMap<>();
@@ -69,6 +80,7 @@ public final class BudgetScope {
             this.deadline = budget.getTimeoutMs() == null ? Long.MAX_VALUE
                     : nanoClock.getAsLong() + budget.getTimeoutMs() * 1_000_000L;
         }
+        newPage();
         try {
             return call.get();
         } finally {
@@ -80,13 +92,34 @@ public final class BudgetScope {
         }
     }
 
+    /**
+     * Q68: the cursor starts another page: its nodes count from zero when they count per page. A cursor that reads
+     * several pages in one page call (a projection) calls this between them. A scope that passed {@code maxNodes} stays
+     * there: the node that passed it is read and lost, so reading on would skip a row in silence.
+     */
+    public synchronized void newPage() {
+        if (nodesPerPage && (budget.getMaxNodes() == null || nodes <= budget.getMaxNodes())) {
+            nodes = 0;
+        }
+    }
+
     public TraversalBudget getBudget() {
         return budget;
     }
 
-    /** the budget that cut the traversal short ({@code onBreach: truncate}), or {@code null} */
+    /**
+     * what cut the result short: the budget that stopped the traversal ({@code onBreach: truncate}), else the cap that
+     * lowered the query's own limit ({@link #flagged}), or {@code null}
+     */
     public synchronized BudgetBreach getBreach() {
-        return breach;
+        return breach != null ? breach : flagged;
+    }
+
+    /** Q73: a search left rows out, whatever {@code onBreach} says: the result is flagged and the traversal goes on */
+    public synchronized void flag(String which, long limit, String hop) {
+        if (flagged == null) {
+            flagged = new BudgetBreach(which, limit, hop);
+        }
     }
 
     /**
@@ -224,6 +257,7 @@ public final class BudgetScope {
     }
 
     private final TraversalBudget budget;
+    private final boolean nodesPerPage;
     private final LongSupplier nanoClock;
     private final Map<String, Long> frontierByHop;
     private final Map<String, Long> edgesByNode;
@@ -231,4 +265,5 @@ public final class BudgetScope {
     private long nodes;
     private long deadline = Long.MAX_VALUE;
     private BudgetBreach breach;
+    private BudgetBreach flagged;
 }

@@ -3,6 +3,9 @@ package com.yangdb.fuse.unipop.controller.discrete;
 import com.codahale.metrics.MetricRegistry;
 import com.google.common.collect.ImmutableSet;
 import com.yangdb.fuse.model.GlobalConstants;
+import com.yangdb.fuse.model.budget.BudgetBreach;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.model.budget.TraversalBudget;
 import com.yangdb.fuse.test.framework.index.ElasticEmbeddedNode;
 import com.yangdb.fuse.test.framework.index.GlobalElasticEmbeddedNode;
 import com.yangdb.fuse.unipop.controller.OpensearchGraphConfiguration;
@@ -50,6 +53,7 @@ public class ScoreOrderTraversalTest {
     private static final String INDEX = "score_order";
     private static UniGraph graph;
     private static Client client;
+    private static OpensearchGraphConfiguration configuration;
 
     private static final String[][] DOCS = {
             {"d1", "dragon", "red"}, {"d2", "dragon dragon fire", "red"}, {"d3", "a long story about a tall mountain and a dragon of the north", "blue"},
@@ -81,7 +85,7 @@ public class ScoreOrderTraversalTest {
                 Optional.of("docId"));
         GraphElementSchemaProvider schemaProvider = new GraphElementSchemaProvider.Impl(Collections.singletonList(doc), Collections.emptyList());
 
-        OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
+        configuration = new OpensearchGraphConfiguration();
         configuration.setClusterName(CLUSTER_NAME);
         configuration.setElasticGraphScrollSize(1000);
         configuration.setElasticGraphMaxSearchSize(1000);
@@ -153,5 +157,30 @@ public class ScoreOrderTraversalTest {
         List<String> expected = opensearch(2, "blue");
         Assert.assertEquals(2, expected.size());
         Assert.assertEquals(expected, top(2, "blue"));
+    }
+
+    @Test
+    public void testALimitAboveTheEnginesCapReturnsTheCapFlaggedOnlyWhenRowsAreLeftOut() {
+        // Q73: 6 matches; the cap is opensearch.max_search_size
+        try {
+            configuration.setProperty(OpensearchGraphConfiguration.ELASTIC_GRAPH_MAX_SEARCH_SIZE, 2);
+            Assert.assertEquals(opensearch(2, null), top(4, null));
+            BudgetScope scope = new BudgetScope(new TraversalBudget());
+            Assert.assertEquals(opensearch(2, null), scope.run(() -> top(4, null)));
+            Assert.assertEquals(BudgetBreach.LIMIT_CAP, scope.getBreach().getBudget());
+            Assert.assertEquals(2, scope.getBreach().getLimit());
+            scope = new BudgetScope(new TraversalBudget());
+            Assert.assertEquals("no LIMIT asks for the best 10,000", 2, scope.run(() -> top(-1, null)).size());
+            Assert.assertNotNull(scope.getBreach());
+            scope = new BudgetScope(new TraversalBudget());
+            Assert.assertEquals(2, scope.run(() -> top(2, null)).size());
+            Assert.assertNull("the size the query asked for", scope.getBreach());
+            configuration.setProperty(OpensearchGraphConfiguration.ELASTIC_GRAPH_MAX_SEARCH_SIZE, 6);
+            scope = new BudgetScope(new TraversalBudget());
+            Assert.assertEquals(6, scope.run(() -> top(10, null)).size());
+            Assert.assertNull("every match is returned", scope.getBreach());
+        } finally {
+            configuration.setProperty(OpensearchGraphConfiguration.ELASTIC_GRAPH_MAX_SEARCH_SIZE, 1000);
+        }
     }
 }
