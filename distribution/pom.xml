@@ -60,10 +60,6 @@
             <groupId>com.yangdb</groupId>
             <artifactId>fuse-dv-stat</artifactId>
         </dependency>
-       <dependency>
-            <groupId>com.yangdb</groupId>
-            <artifactId>fuse-test-framework</artifactId>
-        </dependency>
         <dependency>
             <groupId>com.yangdb</groupId>
             <artifactId>fuse-geojson</artifactId>

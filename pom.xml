@@ -871,6 +871,8 @@
                 <groupId>com.yangdb</groupId>
                 <artifactId>fuse-test-framework</artifactId>
                 <version>${fuse.version}</version>
+                <!-- AR1: test infrastructure is test scope only; a module that needs it in main code must say so -->
+                <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>com.yangdb</groupId>

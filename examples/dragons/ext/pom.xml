@@ -60,6 +60,7 @@
         <dependency>
             <groupId>com.yangdb</groupId>
             <artifactId>fuse-test-framework</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.yangdb</groupId>
