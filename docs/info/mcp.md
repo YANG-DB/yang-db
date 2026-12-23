@@ -166,6 +166,81 @@ The server talks to YANG-DB, never to OpenSearch, so nothing changes for an
 serves plain HTTP) and give it a `read` API key. The engine's own credentials towards the domain (SigV4 or basic) stay
 on the engine.
 
+## MCP over HTTP (streamable HTTP, 0.19.0)
+
+By default the server speaks stdio: the agent starts it as a subprocess. With `YANGDB_MCP_TRANSPORT=http` it runs as
+its own process and serves the **Streamable HTTP** transport of MCP revision
+[2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#streamable-http) at one
+endpoint, `/mcp`. The tools, resources and limits are the same as over stdio.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `YANGDB_MCP_TRANSPORT` | `stdio` or `http` | `stdio` |
+| `YANGDB_MCP_HTTP_HOST` | The interface to listen on | `127.0.0.1` (localhost only) |
+| `YANGDB_MCP_HTTP_PORT` | The port | `8899` |
+| `YANGDB_MCP_HTTP_AUTH` | `engine`: each request's `Authorization` header is checked by the engine; `none`: no check, allowed only on a loopback host | `engine` |
+| `YANGDB_MCP_HTTP_ALLOWED_HOSTS` | `Host` values accepted, comma-separated; `name:*` allows any port | `localhost:*,127.0.0.1:*,[::1]:*` |
+| `YANGDB_MCP_HTTP_ALLOWED_ORIGINS` | Browser `Origin` values accepted, comma-separated (`https://app.example.com`, `http://localhost:*`) | none: a request with an `Origin` header is refused |
+
+What the endpoint does, by the specification:
+
+- **POST** carries one JSON-RPC message. `initialize` answers JSON with an `Mcp-Session-Id` header; later requests
+  carry that header and are answered as a short SSE stream (`text/event-stream`) that ends with the response;
+  notifications are answered `202`. A request without the session header is `400`, an unknown or expired session
+  `404` (the client then initializes again). A session no request touched for 30 minutes is closed.
+- **GET** with the session header opens the server-to-client SSE stream; **DELETE** ends the session.
+- **`MCP-Protocol-Version`** on a request inside a session must be one the server speaks (`2024-11-05` to
+  `2025-11-25`), else `400`.
+- **Origin and Host** (DNS rebinding protection) are checked first: a bad `Origin` is `403`, a `Host` not in
+  `YANGDB_MCP_HTTP_ALLOWED_HOSTS` is `421`. Neither reaches the engine.
+- Malformed JSON is `400`, an unknown JSON-RPC method is error `-32601`, another HTTP method is `405`, a message over
+  1 MB is `413`.
+
+**Authentication.** The HTTP endpoint adds no user database of its own: a client sends the **same credential the
+REST routes take** ([API authentication](auth.md)), `Authorization: ApiKey ydb_...` or basic auth, and the server
+asks the engine whether it is valid (`GET /fuse/auth/whoami`) before it handles the request. A missing or refused
+credential is `401`; so is any request while the engine has authentication off, because then nothing can be checked
+(turn on `fuse.auth.enabled`, or use `YANGDB_MCP_HTTP_AUTH=none` on localhost only). If the engine cannot be reached
+the answer is `502`. The tools then call the engine with the server's own credential (`YANGDB_API_KEY`): give it a
+`read` key. The caller's credential is checked, not forwarded. The check costs one engine round trip per request
+(latency not measured).
+
+Start it:
+
+```
+YANGDB_MCP_TRANSPORT=http YANGDB_URL=http://localhost:8888 YANGDB_API_KEY=ydb_<server-read-key> \
+  java -jar fuse-mcp-<version>-jar-with-dependencies.jar
+```
+
+Claude Code:
+
+```
+claude mcp add --transport http yang-db http://127.0.0.1:8899/mcp --header "Authorization: ApiKey ydb_<your-key>"
+```
+
+or in `.mcp.json` (the key comes from your environment, not the file):
+
+```json
+{
+  "mcpServers": {
+    "yang-db": {
+      "type": "http",
+      "url": "http://127.0.0.1:8899/mcp",
+      "headers": { "Authorization": "ApiKey ${YANGDB_API_KEY}" }
+    }
+  }
+}
+```
+
+**A newer revision exists.** MCP
+[2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) removes
+sessions and the GET stream and adds request headers (`Mcp-Method`, `Mcp-Name`). The Java SDK this server is built on
+(1.1.5, and 2.2.1, the latest on 2026-12-22) speaks up to 2025-11-25, so this server does too. A 2026-07-28 client
+falls back to `initialize` when its first request is refused with a `400` that is not a 2026-07-28 error, which is
+what this server answers; that fallback is not yet tried with a real client.
+
+To serve it beyond localhost (behind a load balancer), see [the AWS guide](../deploy/aws.md).
+
 ## Search by text (Amazon Bedrock)
 
 `search_by_text` turns a question into a vector next to the server, so the agent never handles hundreds of numbers

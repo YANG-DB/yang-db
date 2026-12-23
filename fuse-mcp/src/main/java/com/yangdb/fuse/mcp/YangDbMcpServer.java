@@ -34,11 +34,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * F28: the YANG-DB MCP server, over stdio. A thin client of the service's REST API.
+ * F28: the YANG-DB MCP server, over stdio or streamable HTTP. A thin client of the service's REST API.
  * <p>
  * Settings (environment): {@code YANGDB_URL} (default {@code http://localhost:8888}), {@code YANGDB_API_KEY} or
  * {@code YANGDB_USER} + {@code YANGDB_PASSWORD} when the service has authentication on, {@code YANGDB_MCP_MAX_PAGE_SIZE}
- * (default 100); {@code YANGDB_EMBED_PROVIDER} and its settings for {@code search_by_text} ({@link EmbeddingClients}).
+ * (default 100); {@code YANGDB_EMBED_PROVIDER} and its settings for {@code search_by_text} ({@link EmbeddingClients});
+ * {@code YANGDB_MCP_TRANSPORT} ({@code stdio}, the default, or {@code http}) and, for http, the
+ * {@code YANGDB_MCP_HTTP_*} settings ({@link McpHttpServer.Settings}).
  */
 public final class YangDbMcpServer {
     public static final String VERSION = "0.19.0-SNAPSHOT";
@@ -46,24 +48,41 @@ public final class YangDbMcpServer {
     private YangDbMcpServer() {
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         String url = env("YANGDB_URL", "http://localhost:8888");
         String authorization = HttpYangDbApi.authorization(System.getenv("YANGDB_API_KEY"),
                 System.getenv("YANGDB_USER"), System.getenv("YANGDB_PASSWORD"));
         int maxPageSize = Integer.parseInt(env("YANGDB_MCP_MAX_PAGE_SIZE", String.valueOf(YangDbTools.DEFAULT_MAX_PAGE_SIZE)));
-        YangDbApi api = new HttpYangDbApi(url, authorization, Duration.ofSeconds(120));
+        HttpYangDbApi api = new HttpYangDbApi(url, authorization, Duration.ofSeconds(120));
         YangDbTools tools = new YangDbTools(api, maxPageSize, YangDbTools.DEFAULT_MAX_CHARS);
+        TextSearchTool textSearch = textSearch(api, tools);
         McpJsonMapper json = McpJsonDefaults.getMapper();
-        McpSyncServer server = McpServer.sync(new StdioServerTransportProvider(json))
-                .serverInfo("yang-db", VERSION)
-                .capabilities(McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
-                .tools(specifications(tools, textSearch(api, tools), json))
-                .resources(YangDbMcpResources.resources(tools))
-                .resourceTemplates(YangDbMcpResources.templates(tools))
-                .build();
+        String transport = env("YANGDB_MCP_TRANSPORT", "stdio");
+        if (transport.equals("http")) {
+            McpHttpServer.Settings settings = McpHttpServer.Settings.fromEnvironment(System.getenv());
+            // Jetty's threads keep the process alive, and Jetty stops itself at shutdown
+            McpHttpServer server = McpHttpServer.start(settings, api, json, spec -> configure(spec, tools, textSearch, json));
+            System.err.println("yang-db MCP server " + VERSION + " ready on http://" + settings.host() + ":" + server.port()
+                    + McpHttpServer.ENDPOINT + " (auth " + settings.auth().name().toLowerCase() + "), talking to " + url);
+            return;
+        }
+        if (!transport.equals("stdio")) {
+            throw new IllegalArgumentException("YANGDB_MCP_TRANSPORT is stdio or http, not " + transport);
+        }
+        McpSyncServer server = configure(McpServer.sync(new StdioServerTransportProvider(json)), tools, textSearch, json);
         // stdio: the transport keeps the process alive; stdout is the protocol, so log to stderr only
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         System.err.println("yang-db MCP server " + VERSION + " ready, talking to " + url);
+    }
+
+    /** the same server on every transport: the tools, the resources and their templates */
+    static McpSyncServer configure(McpServer.SyncSpecification<?> spec, YangDbTools tools, TextSearchTool textSearch, McpJsonMapper json) {
+        return spec.serverInfo("yang-db", VERSION)
+                .capabilities(McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
+                .tools(specifications(tools, textSearch, json))
+                .resources(YangDbMcpResources.resources(tools))
+                .resourceTemplates(YangDbMcpResources.templates(tools))
+                .build();
     }
 
     /** search_by_text when YANGDB_EMBED_PROVIDER is set (see {@link EmbeddingClients}), else null */
