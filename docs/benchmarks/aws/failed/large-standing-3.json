@@ -1,0 +1,169 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "requests": 40,
+    "requests_answered": 40,
+    "rows_per_second": 13820,
+    "rows_stored": 10000000,
+    "seconds": 723.6
+  },
+  "bulk_rows": 10000000,
+  "checks": {
+    "failed": 2,
+    "failed_names": [
+      "projection, about 10000000 rows",
+      "count of Horse (bulk rows), in pages of 10000"
+    ],
+    "info": 36,
+    "passed": 63
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 22,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 16,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": [
+      5,
+      2,
+      1
+    ],
+    "status": "green",
+    "zone_aware": false
+  },
+  "concurrency": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 14.6,
+    "right": 50,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 15.0,
+    "right": 50,
+    "workers": 10
+  },
+  "date": "2026-12-22",
+  "engine_budget": {
+    "maxNodes": 20000000,
+    "timeoutMs": 3400000
+  },
+  "engine_heap": "2g",
+  "engine_image": null,
+  "instance_type": "r8g.large.search",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 965,
+      "p50": 852,
+      "p95": 905,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 371,
+      "p50": 364,
+      "p95": 367,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 615,
+      "p50": 588,
+      "p95": 613,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {
+    "count of Dragon": {
+      "max": 860,
+      "p50": 604,
+      "p95": 660,
+      "runs": 20
+    },
+    "count of Horse (bulk rows, pages of 10000)": {
+      "max": 587732,
+      "p50": 585466,
+      "p95": 587732,
+      "runs": 2
+    },
+    "first page of 10 Horses": {
+      "max": 568,
+      "p50": 548,
+      "p95": 568,
+      "runs": 10
+    },
+    "first page of 10 Persons": {
+      "max": 372,
+      "p50": 356,
+      "p95": 365,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 728,
+      "p50": 574,
+      "p95": 607,
+      "runs": 20
+    }
+  },
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": 310794854,
+    "search_rejected": 0,
+    "write_rejected": 0
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 314,
+      "normal_run_ms": 11615,
+      "read_back_ms": 23737,
+      "read_back_pages": 101,
+      "read_first_page_p50_ms": 206,
+      "rerun_first_page_p50_ms": 684,
+      "saved_rows": 100010,
+      "target_rows": 100000,
+      "write_ms": 17511
+    },
+    {
+      "aggregate_p50_ms": null,
+      "normal_run_ms": 583891,
+      "read_back_ms": null,
+      "read_back_pages": null,
+      "read_first_page_p50_ms": null,
+      "rerun_first_page_p50_ms": null,
+      "saved_rows": null,
+      "target_rows": 10000000,
+      "write_ms": null
+    }
+  ],
+  "restart_healthy_seconds": 6,
+  "scale": "large",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": {
+    "bytes_per_row_primary": 69.6,
+    "docs": 10000500,
+    "index": "horse",
+    "primary_store_bytes": 695586398,
+    "replicas": 0,
+    "shards": 1,
+    "total_store_bytes": 695586398
+  },
+  "volume_gb": 100
+}

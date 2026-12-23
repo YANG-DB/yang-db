@@ -363,21 +363,19 @@ PAGE = """<!DOCTYPE html>
       answered 500 with Java heap space and concurrent queries fell to 5 of 50 right. After the fix, 62 checks passed and 0 failed; the 2,000,000-row
       projection saved 2,000,500 rows, and 50 of 50 concurrent queries were right. This was a single run. Counting the Horse rows in pages of 10,000
       takes about 125 seconds, which was not changed by the fix. The 750,000-row run described above is replaced by this one in the table.</p>
-    <p class="muted">The Large run shown now is the rerun of 2026-12-22 on three data nodes (r8g.large, a 2 GB engine heap, no standing index template):
-      10,000,000 rows stored in 723.6 seconds (13,820 rows per second), 69.6 bytes per row on the primary, the Horse index on 1 shard with 0 replicas, the
-      cluster green, and 50 of 50 concurrent queries right at 14.6 queries per second. The engine ran with a node budget of 20,000,000 and a timeout of
-      3,400 seconds for the bulk load. 63 checks passed and 2 failed. The two HTTP 422 answers of the first 10,000,000-row run and the request-signing fault
-      for the shards-per-node check are fixed, and this run confirms it. The first 10,000,000-row run loaded at 21,997 rows per second and this one at
-      13,820; the cause of the difference is not known. Latencies were also higher in the rerun than in the first run; the cause is not known either.</p>
-    <p class="muted">Two checks still fail. (1) Counting the Horse rows in pages of 10,000 gave 10,000,000 against 10,000,500 stored. This is an engine bug
-      confirmed from the code, not reproduced by a run: the scan stops silently at the default search size of 10,000,000 (opensearch.default_search_size)
-      and sets no truncated flag. A fix that flags the truncation or refuses the query is planned and will be recorded in the known issues. (2) The
-      projection of about 10,000,000 rows answered HTTP 500 after a normal run of 583.9 seconds. The cause is not confirmed: only the engine log or the
-      body of the 500 can tell. The smoke's client timeout is 600 seconds, and the synchronous write time of about 880 seconds is an extrapolation, not a
-      measurement. The smoke will record the engine's error text and the elapsed time, and will use the asynchronous projection for targets of 1,000,000
-      rows or more. The Medium standing run of the same day (100,000 rows, three data nodes, after the template fix) passed 65 checks and failed 1, the
-      same shards-per-node check. The 2,000,000-row run of 2026-12-19 on one r8g.medium node described above is replaced by the 10,000,000-row run in this
-      page (it remains in the repository history). AWS cost was not measured.</p>
+    <p class="muted">The Large run shown now is the run of 2026-12-23 on three data nodes (r8g.large, a 2 GB engine heap, no standing index template):
+      10,000,000 rows stored in 407.3 seconds (24,550 rows per second), 69.7 bytes per row on the primary, the Horse index on 1 shard with 0 replicas, the
+      cluster green, and 50 of 50 concurrent queries right, with and without the bulk rows. The engine ran with a node budget of 20,000,000, a default search
+      size of 20,000,000 and a timeout of 3,400 seconds. 64 checks passed and 1 failed. The earlier runs loaded at 21,997 and 13,820 rows per second; the
+      cause of the variance between the three runs is not known. Counting the Horse rows in pages of 10,000 now passes: the silent cap of 10,000,000 on
+      counts is fixed by PR #511, and the smoke raises the scan size (PR #512). That count took about 416 seconds (median of 2 runs).</p>
+    <p class="muted">One check still fails: the projection of about 10,000,000 rows. The smoke ran it as an asynchronous projection, and the failed run now
+      records the engine's error. The projection went to the failed state after 4,230,000 rows (423 pages), at about 310 seconds (the smoke recorded
+      315.3 seconds until it saw the failure), with an OpenSearch exception whose type is cut off in the recorded text. The cause is therefore not
+      confirmed; an investigation is next. The 100,000-row projection passed in this run. The Medium standing run of 2026-12-22 (100,000 rows, three data
+      nodes, after the template fix) passed 65 checks and failed 1, the shards-per-node check, whose request-signing fault was fixed afterwards. The
+      2,000,000-row run of 2026-12-19 on one r8g.medium node described above is replaced by the 10,000,000-row run in this page (it remains in the
+      repository history). AWS cost was not measured.</p>
   </div>
 </section>
 
@@ -388,9 +386,12 @@ PAGE = """<!DOCTYPE html>
       The cause was a stale index template on the standing domain that hid the engine's own mappings; it was found afterwards and the smoke scripts were
       fixed. Run 3, the first 10,000,000-row run with the template fixed, passed 62 checks and failed 3: two answered HTTP 422 because the engine's cap of
       5,000,000 nodes (counted across a whole cursor) was crossed by the scan of 10,000,500 rows, which the smoke now avoids by raising the cap for a bulk
-      load, and one was the shards-per-node request-signing fault (query-string commas are now percent-encoded). The rerun after those fixes is the Large
-      result shown above. The numbers of the failed runs are kept as files under
-      <a href="@@GH@@docs/benchmarks/aws/failed">docs/benchmarks/aws/failed</a>, not as results.</p>
+      load, and one was the shards-per-node request-signing fault (query-string commas are now percent-encoded).</p>
+    <p class="muted">Run 4, the rerun after those fixes (loaded at 13,820 rows per second), passed 63 checks and failed 2. The count of the Horse rows
+      gave 10,000,000 against 10,000,500 stored, because the scan stopped silently at the default search size of 10,000,000; this is fixed (PR #511 and
+      PR #512) and passed in the run shown above. The projection of about 10,000,000 rows answered HTTP 500 after 583.9 seconds; it still fails in the run
+      shown above, with a different symptom that is now visible (the asynchronous projection failed after 4,230,000 rows). The numbers of the failed runs
+      are kept as files under <a href="@@GH@@docs/benchmarks/aws/failed">docs/benchmarks/aws/failed</a>, not as results.</p>
   </div>
 </section>
 
