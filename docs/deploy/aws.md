@@ -653,8 +653,8 @@ outstanding requests" algorithm (an approximation), without stickiness. All of t
 CPU**, so it measures how load is spread and what a cursor does on another task (a saved page is served, a next page is
 refused with 409, F35.3a), not how throughput grows with tasks: the same load on one task and through the balancer is shown
 side by side, with no scaling claim. Each task's share is counted from a header the balancer adds; `GET /fuse/metrics` is scraped too, but
-its query timer misses `GET /query/cypher/run` (KNOWN_ISSUES Q58) and it has no in-flight, CPU or heap gauge yet
-(planned for 0.19.0). Separate Fargate
+its query timer misses `GET /query/cypher/run` (KNOWN_ISSUES Q58) and when this run was made it had no in-flight, CPU or heap gauge
+(0.19.0 added them, the engine load report, #517; not yet read by a smoke run). Separate Fargate
 tasks are a later run. Until then, keep sticky sessions (Step 6, "More tasks").
 
 What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains (the smoke test's `data_nodes`, `zone_aware` and `dedicated_masters` inputs are built, with their checks, but not yet run on AWS), UltraWarm

@@ -305,7 +305,7 @@ tests stay as they are. Only Bedrock is built.
 
 ## Next release: embedding
 
-Planned for 0.19.0, not built. In 0.18.0 the engine never embeds text and the S7 OpenAlex sample cannot be searched by
+Not built: planned for 0.19.0, it moved to 0.20.0 (S7 with vectors) and 0.19.0 did not include it. In 0.18.0 the engine never embeds text and the S7 OpenAlex sample cannot be searched by
 meaning through this server: `search_by_text` refuses it with a dimension mismatch (the sample is 384 numbers, no
 Titan model makes 384). What 0.18.0 offers on that sample is the [filter and traversal questions](mcp-openalex.md).
 The design, the options and the open questions are in the
