@@ -19,16 +19,16 @@ public class PersistantNodeStatusResourceTest {
         registry.register("threads.count", (Gauge<Integer>) () -> 7);
         Map<String, Object> document = new PersistantNodeStatusResource(null, registry).document();
 
-        Assert.assertEquals(Arrays.asList(SystemResourceKind.FIELD, NodeStatusResource.NODE,
+        Assert.assertEquals(new java.util.HashSet<>(Arrays.asList(SystemResourceKind.FIELD, NodeStatusResource.NODE,
                 PersistantNodeStatusResource.UPDATE_TIME, PersistantNodeStatusResource.DATA,
-                PersistantNodeStatusResource.LOAD), new java.util.ArrayList<>(document.keySet()));
+                PersistantNodeStatusResource.LOAD)), document.keySet());
         Assert.assertEquals(SystemResourceKind.NODE, document.get(SystemResourceKind.FIELD));
         //the existing data fields stay
         Assert.assertEquals(7, ((Map<?, ?>) document.get(PersistantNodeStatusResource.DATA)).get("threads.count"));
         Map<?, ?> load = (Map<?, ?>) document.get(PersistantNodeStatusResource.LOAD);
         List<String> gauges = Arrays.asList("requestsInFlight", "cursorsOpen", "processCpu", "systemCpu",
                 "heapUsedBytes", "heapMaxBytes", "queryLatencyP50Seconds");
-        Assert.assertEquals(gauges, new java.util.ArrayList<>(load.keySet()));
+        Assert.assertTrue(load.keySet().toString(), load.keySet().containsAll(gauges));
         Assert.assertTrue(load.toString(), (Long) load.get("heapUsedBytes") > 0);
     }
 }

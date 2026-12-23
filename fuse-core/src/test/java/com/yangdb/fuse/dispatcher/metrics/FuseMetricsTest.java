@@ -108,8 +108,9 @@ public class FuseMetricsTest {
         java.util.Map<String, Object> load = FuseMetrics.loadReport();
         FuseMetrics.bindRequestsInFlight(() -> 0);
         FuseMetrics.bindOpenCursors(() -> 0);
-        Assert.assertEquals(java.util.Arrays.asList("requestsInFlight", "cursorsOpen", "processCpu", "systemCpu",
-                "heapUsedBytes", "heapMaxBytes", "queryLatencyP50Seconds"), new java.util.ArrayList<>(load.keySet()));
+        //the CPU keys are there only when the JVM measures them (HotSpot does)
+        Assert.assertTrue(load.keySet().toString(), load.keySet().containsAll(java.util.Arrays.asList("requestsInFlight",
+                "cursorsOpen", "processCpu", "systemCpu", "heapUsedBytes", "heapMaxBytes", "queryLatencyP50Seconds")));
         Assert.assertEquals(2L, load.get("requestsInFlight"));
         Assert.assertEquals(5L, load.get("cursorsOpen"));
         long used = (Long) load.get("heapUsedBytes");

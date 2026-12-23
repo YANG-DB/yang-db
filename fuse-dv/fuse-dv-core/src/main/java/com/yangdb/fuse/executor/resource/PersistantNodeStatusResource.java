@@ -51,10 +51,7 @@ public class PersistantNodeStatusResource implements NodeStatusResource {
     public static final String ID = "id";
     public static final String DATA = "data";
     public static final String UPDATE_TIME = "updateTime";
-    /**
-     * the load gauges of {@code /fuse/metrics} ({@link FuseMetrics#loadReport()}); a top-level object, as the
-     * {@code data} field is a non-indexed keyword in {@link SystemResourceKind#mapping()}
-     */
+    /** the load gauges of {@code /fuse/metrics} ({@link FuseMetrics#loadReport()}), as one object */
     public static final String LOAD = "load";
     /**
      * the former mapping type of the node status documents; OpenSearch 2.x has no types, the documents carry

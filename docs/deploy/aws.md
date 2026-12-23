@@ -136,7 +136,9 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   document (id: the task's address) has a `load` object with the same gauges as `/fuse/metrics`, read when it is
   written: `requestsInFlight`, `cursorsOpen`, `processCpu`, `systemCpu`, `heapUsedBytes`, `heapMaxBytes`,
   `queryLatencyP50Seconds`, next to `updateTime`; one search on `fuse_node_info` shows every task's load, at most 30 s
-  old. Nothing reads it yet (no load-aware router); the permissions are unchanged;
+  old (the heap is the JVM's heap used and maximum; a CPU key is left out while the JVM has no value for it). The
+  heartbeat is written only with `fuse.node_status_reporter = com.yangdb.fuse.executor.resource.PersistantNodeStatusResource`
+  (the default keeps it in memory). Nothing reads it yet (no load-aware router); the permissions are unchanged;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
@@ -411,7 +413,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   `process_cpu_usage` / `system_cpu_usage` (0 to 1), `system_cpu_count` and `system_load_average_1m`. There is no
   queue-depth gauge: requests wait in the web server's (Netty's) executor queues, which Jooby does not expose, and a
   request counts as in flight only once it runs. The query timer covers the fixed `cypher`, `sparql` and `v1` routes
-  (`POST` and `run`, Q58) and the `/query/{lang}` ones; the generic `POST /fuse/query` is not timed. The same gauges go
+  (`POST` and `run`, Q58) and the `/query/{lang}` ones; the generic `POST /fuse/query` is not timed. Since 0.19 the
+  older Codahale request timer (`request`, `responses.NNN`) counts every method, not only `GET`. The same gauges go
   into the node heartbeat, see below. To scrape it from ECS,
   either run the CloudWatch agent as a sidecar with a `prometheus` scrape job on `localhost:8888/fuse/metrics`
   (metrics land in CloudWatch under the `CWAgent` namespace), or run an ADOT (OpenTelemetry) collector sidecar whose

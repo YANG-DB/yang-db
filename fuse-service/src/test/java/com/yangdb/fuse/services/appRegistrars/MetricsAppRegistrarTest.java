@@ -86,6 +86,7 @@ public class MetricsAppRegistrarTest {
         if (app != null) {
             app.stop();
         }
+        com.yangdb.fuse.dispatcher.metrics.FuseMetrics.bindRequestsInFlight(() -> 0);
     }
 
     private static HttpURLConnection call(String path) throws IOException {

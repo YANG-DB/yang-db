@@ -31,6 +31,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryUsage;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -116,17 +118,23 @@ public final class FuseMetrics {
         Map<String, Object> load = new LinkedHashMap<>();
         load.put("requestsInFlight", requestsInFlight.getAsLong());
         load.put("cursorsOpen", openCursors.getAsLong());
-        load.put("processCpu", REGISTRY.get("process.cpu.usage").gauge().value());
-        load.put("systemCpu", REGISTRY.get("system.cpu.usage").gauge().value());
-        load.put("heapUsedBytes", heapBytes("jvm.memory.used"));
-        load.put("heapMaxBytes", heapBytes("jvm.memory.max"));
+        putCpu(load, "processCpu", "process.cpu.usage");
+        putCpu(load, "systemCpu", "system.cpu.usage");
+        MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+        load.put("heapUsedBytes", heap.getUsed());
+        load.put("heapMaxBytes", heap.getMax());
         load.put("queryLatencyP50Seconds", queryLatencyP50Seconds());
         return load;
     }
 
-    /** the sum over the heap pools; a pool with no maximum reports -1 and is left out */
-    private static long heapBytes(String meter) {
-        return (long) REGISTRY.get(meter).tag("area", "heap").gauges().stream()
-                .mapToDouble(Gauge::value).filter(v -> v > 0).sum();
+    /**
+     * ProcessorMetrics registers a CPU gauge only when the JVM's OS bean has it, and the gauge is NaN while the value
+     * is not available: the key is left out then (a NaN would not index as a number)
+     */
+    private static void putCpu(Map<String, Object> load, String key, String meter) {
+        Gauge gauge = REGISTRY.find(meter).gauge();
+        if (gauge != null && Double.isFinite(gauge.value())) {
+            load.put(key, gauge.value());
+        }
     }
 }

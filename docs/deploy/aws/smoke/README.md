@@ -148,7 +148,8 @@ feature checks:
 What `/fuse/metrics` has (F15, and the 0.19.0 load report): `fuse_query_latency_seconds` (a timer per `language`; it
 times `GET /query/cypher/run` since Q58 was fixed), `fuse_cursors_open`, the planner cache, the JVM heap gauges,
 `fuse_requests_in_flight`, `fuse_query_latency_p50_seconds` and the CPU gauges (`process_cpu_usage`,
-`system_cpu_usage`); the node heartbeat in `fuse_node_info` carries the same gauges under `load` (see
+`system_cpu_usage`); the node heartbeat in `fuse_node_info` carries the load ones under `load` (the heap as one used
+and one max value; see
 [the AWS guide](../../aws.md), "Metrics"). No queue depth: the web server's queue is not exposed. A load-aware router
 comes only if these measurements show that least outstanding requests is not enough
 ([ROADMAP](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md)). The checks do not read the new gauges
