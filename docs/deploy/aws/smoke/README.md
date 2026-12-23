@@ -9,7 +9,7 @@ It answers two questions against a real Amazon OpenSearch Service domain:
    sidecar.
 2. Is [fgac-role.json](../fgac-role.json) enough for the calls the engine really makes?
 
-It does **not** deploy the ECS / ALB / NAT blueprint stack ([yangdb-ecs.yaml](../yangdb-ecs.yaml)); the template is written but has not
+It does **not** deploy the ECS / ALB blueprint stack ([yangdb-ecs.yaml](../yangdb-ecs.yaml)); the template is written but has not
 been deployed or verified in an ECS task, and no release is scheduled for that check. The engine runs in the GitHub runner, next to Docker, and talks to the domain's public endpoint.
 
 ## What it does
