@@ -654,7 +654,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 
 ### Remaining for 0.19.0 (2026-12-23)
 - [x] Release prep (this PR, `release/0.19.0-prep`): poms (26) and the MCP server version set to `0.19.0`, notes [v0.19.0.md](../releases/v0.19.0.md), the releases page (a 0.19.0 column and three rows), the timeline (planned 0.19.0 became the entry; the rest is a planned 0.20.0), the site's Done list, a stale line in the AWS guide. Not measured: coverage, AWS cost.
-- [ ] Date and coverage PR (`TODO-DATE`, `TODO-COVERAGE`; `docs/coverage-history.json`) after the merge, from the CI coverage artifact.
+- [x] Date and coverage PR (this PR): release date 2026-12-23 and 63.9% line coverage (JaCoCo, CI coverage artifact of main 1c54816; +1.7 points against 0.18.1's 62.2%); `docs/coverage-history.json` has the 0.19.0 row.
 - [ ] The release itself: tag, GitHub release, image `ghcr.io/yang-db/yang.db:0.19.0`, published-image e2e, post-release PR.
 - [ ] Optional: a 10-million-row AWS rerun that confirms #516 (needs its own go-ahead; not run; the AWS domain is deleted).
 - Open owner decision: **Q68** (an unanchored paged scan counts its nodes across the whole cursor, so a bulk read hits `maxNodes`). Open engine follow-up: Q65 (a composable template hides the engine's mappings). Q64 to Q67, Q69 and Q70 are fixed.
