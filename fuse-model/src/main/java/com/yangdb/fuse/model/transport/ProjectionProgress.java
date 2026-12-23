@@ -35,6 +35,9 @@ public class ProjectionProgress {
     private long rows;
     private long pages;
     private long errors;
+    private long readNanos;
+    private long engineNanos;
+    private long writeNanos;
     private long startedAt;
     private Long finishedAt;
     private String error;
@@ -60,6 +63,15 @@ public class ProjectionProgress {
     /** documents the bulk writes refused */
     public long getErrors() { return errors; }
 
+    /** time spent waiting for OpenSearch to answer the query's searches and scrolls */
+    public long getReadNanos() { return readNanos; }
+
+    /** the rest of each page: the traversal between searches, turning rows into documents, preparing the index once */
+    public long getEngineNanos() { return engineNanos; }
+
+    /** time spent waiting for the bulk writes */
+    public long getWriteNanos() { return writeNanos; }
+
     public long getStartedAt() { return startedAt; }
 
     public Long getFinishedAt() { return finishedAt; }
@@ -77,6 +89,12 @@ public class ProjectionProgress {
 
     public void setErrors(long errors) { this.errors = errors; }
 
+    public void setReadNanos(long readNanos) { this.readNanos = readNanos; }
+
+    public void setEngineNanos(long engineNanos) { this.engineNanos = engineNanos; }
+
+    public void setWriteNanos(long writeNanos) { this.writeNanos = writeNanos; }
+
     public void setStartedAt(long startedAt) { this.startedAt = startedAt; }
 
     public void setFinishedAt(Long finishedAt) { this.finishedAt = finishedAt; }
@@ -90,6 +108,9 @@ public class ProjectionProgress {
         c.rows = rows;
         c.pages = pages;
         c.errors = errors;
+        c.readNanos = readNanos;
+        c.engineNanos = engineNanos;
+        c.writeNanos = writeNanos;
         c.finishedAt = finishedAt;
         c.error = error;
         return c;

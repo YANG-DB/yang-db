@@ -36,7 +36,7 @@ import java.util.function.Supplier;
 /**
  * F3: the profile of one call ({@code ?profile=true} on a {@code /run} route or {@code nextPageData}), see
  * docs/revival/F3_PROFILE.md. The route opens it on its thread and closes it after the call; the code on the query's
- * path finds it with {@link #current()}, which is {@code null} when the call is not profiled. Every hook does that one
+ * path finds it with {@link #current()}, which is {@code null} when the call is not profiled (but see {@link #openRequestTimes}). Every hook does that one
  * read first and nothing else when it is {@code null}, so a call that is not profiled allocates nothing for it.
  * <p>
  * Requests are counted when they are sent, on the calling thread, into the bucket of what is running then: the
@@ -63,6 +63,16 @@ public final class ProfileScope {
     public static ProfileScope open(String call) {
         ProfileScope scope = new ProfileScope(call);
         CURRENT.set(scope);
+        return scope;
+    }
+
+    /**
+     * as {@link #open}, for the pages of a projection, which are timed also when the call is not profiled: request times only, no ids of what the steps
+     * produce, so the scope does not grow with the rows read
+     */
+    public static ProfileScope openRequestTimes() {
+        ProfileScope scope = open(PAGE);
+        scope.countsIds = false;
         return scope;
     }
 
@@ -162,7 +172,7 @@ public final class ProfileScope {
 
     /** counts an element a step produced, by id */
     public synchronized void produced(String step, Object id) {
-        if (step != null && id != null) {
+        if (this.countsIds && step != null && id != null) {
             bucket(step).ids.add(id);
         }
     }
@@ -179,7 +189,7 @@ public final class ProfileScope {
 
     /** adds a response: OpenSearch's {@code took}, the hits it returned and the total it matched */
     public synchronized void received(Sent sent, long tookMs, long hits, long totalHits) {
-        sent.bucket.nanos += System.nanoTime() - sent.start;
+        answered(sent);
         sent.bucket.tookMs += tookMs;
         sent.bucket.hits += hits;
         sent.bucket.totalHits += totalHits;
@@ -187,7 +197,18 @@ public final class ProfileScope {
 
     /** adds the time of a request that failed */
     public synchronized void failed(Sent sent) {
-        sent.bucket.nanos += System.nanoTime() - sent.start;
+        answered(sent);
+    }
+
+    private void answered(Sent sent) {
+        long nanos = System.nanoTime() - sent.start;
+        sent.bucket.nanos += nanos;
+        this.requestNanos += nanos;
+    }
+
+    /** the time of every request answered so far, in nanoseconds, whatever sent it */
+    public synchronized long requestNanos() {
+        return this.requestNanos;
     }
 
     private Bucket bucket(String step) {
@@ -288,6 +309,8 @@ public final class ProfileScope {
     private Phase phase;
     private long phaseMark;
     private String step;
+    private boolean countsIds = true;
+    private long requestNanos;
     private final Map<String, Bucket> steps = new LinkedHashMap<>();
     private final Bucket planner = new Bucket();
     private final Bucket unattributed = new Bucket();
