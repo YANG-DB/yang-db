@@ -20,11 +20,11 @@ package com.yangdb.fuse.executor.resource;
  * #L%
  */
 
-import com.codahale.metrics.Counter;
 import com.codahale.metrics.Gauge;
 import com.codahale.metrics.MetricRegistry;
 import com.google.inject.Inject;
 import com.google.inject.name.Named;
+import com.yangdb.fuse.dispatcher.metrics.FuseMetrics;
 import com.yangdb.fuse.dispatcher.resource.store.NodeStatusResource;
 import com.yangdb.fuse.dispatcher.resource.store.SystemResourceKind;
 import org.opensearch.action.admin.indices.create.CreateIndexRequest;
@@ -40,10 +40,10 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static com.yangdb.fuse.executor.ExecutorModule.globalClient;
-import static org.opensearch.common.xcontent.XContentFactory.jsonBuilder;
 
 public class PersistantNodeStatusResource implements NodeStatusResource {
 
@@ -51,6 +51,8 @@ public class PersistantNodeStatusResource implements NodeStatusResource {
     public static final String ID = "id";
     public static final String DATA = "data";
     public static final String UPDATE_TIME = "updateTime";
+    /** the load gauges of {@code /fuse/metrics} ({@link FuseMetrics#loadReport()}), as one object */
+    public static final String LOAD = "load";
     /**
      * the former mapping type of the node status documents; OpenSearch 2.x has no types, the documents carry
      * {@link SystemResourceKind#FIELD} = {@link SystemResourceKind#NODE} instead
@@ -97,15 +99,7 @@ public class PersistantNodeStatusResource implements NodeStatusResource {
     @Override
     public boolean report() {
         try {
-            IndexResponse response = client.prepareIndex(SYSTEM).setId(name)
-                    .setSource(jsonBuilder()
-                            .startObject()
-                            .field(SystemResourceKind.FIELD, SystemResourceKind.NODE)
-                            .field(NODE, name)
-                            .field(UPDATE_TIME, System.currentTimeMillis())
-                            .field(DATA, logStatus())
-                            .endObject()
-                    ).execute().actionGet();
+            IndexResponse response = client.prepareIndex(SYSTEM).setId(name).setSource(document()).execute().actionGet();
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
         } catch (IndexNotFoundException e) {
             this.client.admin().indices()
@@ -120,6 +114,17 @@ public class PersistantNodeStatusResource implements NodeStatusResource {
         return false;
     }
 
+    /** the heartbeat document */
+    Map<String, Object> document() {
+        Map<String, Object> document = new LinkedHashMap<>();
+        document.put(SystemResourceKind.FIELD, SystemResourceKind.NODE);
+        document.put(NODE, name);
+        document.put(UPDATE_TIME, System.currentTimeMillis());
+        document.put(DATA, logStatus());
+        document.put(LOAD, FuseMetrics.loadReport());
+        return document;
+    }
+
     private Map<String, Object> logStatus() {
         Map<String, Object> stats = new HashMap<>();
         registry.getMetrics().forEach((key, value) -> {
@@ -132,9 +137,6 @@ public class PersistantNodeStatusResource implements NodeStatusResource {
                     break;
                 case "threads.count" :
                     stats.put(key, ((Gauge) value).getValue());
-                    break;
-                case "cursor.count" :
-                    stats.put(key, ((Counter) value).getCount());
                     break;
             }
         });

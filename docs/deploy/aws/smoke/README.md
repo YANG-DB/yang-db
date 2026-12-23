@@ -144,12 +144,17 @@ feature checks:
 | next pages through the balancer | 6 next pages of one cursor made through the balancer, asked through it (`info`): how many answered, how many were refused with 409. What a client without sticky sessions sees |
 | throughput | the same load, 100 one-hop queries from 10 workers, on task 1 directly and then through the balancer: right answers, queries per second, p50 and p95 (`info`; a wrong or failed answer makes the row `FAIL`) |
 | spread through the balancer | how many of the balanced requests each engine answered, counted from the `X-Upstream-Addr` header `balancer.sh` adds (`info`; the addresses are only counted, never stored) |
-| each task's share | each task's `GET /fuse/metrics` before and after the balanced load: the change of `fuse_query_latency_seconds_count` (every language) is that task's queries, and its share of the total; `fuse_cursors_open` before and after (`info`). A scrape that fails is shown with its status. The first CI rehearsal found the timer absent: the engine does not time `GET /query/cypher/run` ([KNOWN_ISSUES](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md) Q58), so until that is fixed this row says so and the spread row above is the measure |
+| each task's share | each task's `GET /fuse/metrics` before and after the balanced load: the change of `fuse_query_latency_seconds_count` (every language) is that task's queries, and its share of the total; `fuse_cursors_open` before and after (`info`). A scrape that fails is shown with its status. The first CI rehearsal found the timer absent: the engine did not time `GET /query/cypher/run` ([KNOWN_ISSUES](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md) Q58, fixed for 0.18.0); against an engine without the fix this row says so and the spread row above is the measure |
 
-What `/fuse/metrics` has today (F15): `fuse_query_latency_seconds` (a timer per `language`), `fuse_cursors_open`, and the
-planner cache. Its query timer misses `GET /query/cypher/run` (Q58). It has no in-flight requests, queue depth, CPU or heap: that per-node load report is planned for 0.19.0
-([ROADMAP](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md)), and a load-aware router only if these measurements show that
-least outstanding requests is not enough.
+What `/fuse/metrics` has (F15, and the 0.19.0 load report): `fuse_query_latency_seconds` (a timer per `language`; it
+times `GET /query/cypher/run` since Q58 was fixed), `fuse_cursors_open`, the planner cache, the JVM heap gauges,
+`fuse_requests_in_flight`, `fuse_query_latency_p50_seconds` and the CPU gauges (`process_cpu_usage`,
+`system_cpu_usage`); the node heartbeat in `fuse_node_info` carries the load ones under `load` (the heap as one used
+and one max value; see
+[the AWS guide](../../aws.md), "Metrics"). No queue depth: the web server's queue is not exposed. A load-aware router
+comes only if these measurements show that least outstanding requests is not enough
+([ROADMAP](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/ROADMAP.md)). The checks do not read the new gauges
+yet.
 
 `results.json` gets the numbers under `multi_task` (`null` in a one-task run); the benchmark report shows them in a small
 "Several engine tasks on one runner" table under that scale's table. The CI Docker e2e job rehearses the two-engine flow on

@@ -62,6 +62,65 @@ public class FuseMetricsTest {
     }
 
     @Test
+    public void testRequestsInFlightGaugeFollowsTheSupplier() {
+        FuseMetrics.bindRequestsInFlight(() -> 4);
+        Assert.assertEquals(4.0, FuseMetrics.registry().get(FuseMetrics.REQUESTS_IN_FLIGHT).gauge().value(), 0);
+        Assert.assertTrue(scrape().contains("fuse_requests_in_flight 4.0"));
+        FuseMetrics.bindRequestsInFlight(() -> 0);
+    }
+
+    @Test
+    public void testCpuGaugesAreScraped() {
+        String text = scrape();
+        Assert.assertTrue(text, text.contains("process_cpu_usage "));
+        Assert.assertTrue(text, text.contains("system_cpu_usage "));
+        Assert.assertTrue(text, text.contains("system_cpu_count "));
+    }
+
+    @Test
+    public void testQueryLatencyP50IsTheMedianOfRecentQueries() {
+        for (int i = 0; i < 101; i++) {
+            FuseMetrics.recordQuery("p50test", 200_000_000L);
+        }
+        double p50 = FuseMetrics.registry().get(FuseMetrics.QUERY_LATENCY_P50).gauge().value();
+        //Micrometer's percentile is an estimate (percentile precision 1)
+        Assert.assertTrue("p50 " + p50, p50 > 0.15 && p50 < 0.25);
+        Assert.assertTrue(scrape().contains("# TYPE fuse_query_latency_p50_seconds gauge"));
+    }
+
+    @Test
+    public void testExistingNamesAndTextFormatAreUnchanged() {
+        FuseMetrics.recordQuery("formattest", 1_000_000);
+        String text = scrape();
+        Assert.assertTrue(text, text.contains("# TYPE fuse_query_latency_seconds histogram"));
+        Assert.assertTrue(text, text.contains("fuse_query_latency_seconds_bucket{language=\"formattest\",le=\""));
+        Assert.assertTrue(text, text.contains("fuse_query_latency_seconds_sum{language=\"formattest\"}"));
+        Assert.assertTrue(text, text.contains("# TYPE fuse_cursors_open gauge"));
+        //the p50 window is a separate registry: the per-language timer publishes no quantile series
+        Assert.assertFalse(text, text.contains("fuse_query_latency_seconds{"));
+        Assert.assertFalse(text, text.contains("quantile="));
+    }
+
+    @Test
+    public void testLoadReportHasEveryGauge() {
+        FuseMetrics.bindRequestsInFlight(() -> 2);
+        FuseMetrics.bindOpenCursors(() -> 5);
+        java.util.Map<String, Object> load = FuseMetrics.loadReport();
+        FuseMetrics.bindRequestsInFlight(() -> 0);
+        FuseMetrics.bindOpenCursors(() -> 0);
+        //the CPU keys are there only when the JVM measures them (HotSpot does)
+        Assert.assertTrue(load.keySet().toString(), load.keySet().containsAll(java.util.Arrays.asList("requestsInFlight",
+                "cursorsOpen", "processCpu", "systemCpu", "heapUsedBytes", "heapMaxBytes", "queryLatencyP50Seconds")));
+        Assert.assertEquals(2L, load.get("requestsInFlight"));
+        Assert.assertEquals(5L, load.get("cursorsOpen"));
+        long used = (Long) load.get("heapUsedBytes");
+        long max = (Long) load.get("heapMaxBytes");
+        Assert.assertTrue(used + " / " + max, used > 0 && max >= used);
+        Assert.assertTrue(load.get("processCpu") instanceof Double);
+        Assert.assertTrue(load.get("queryLatencyP50Seconds") instanceof Double);
+    }
+
+    @Test
     public void testPlannerCacheHitsAndMisses() {
         Cache<String, String> cache = Caffeine.newBuilder().recordStats().build();
         FuseMetrics.bindPlannerCache(cache);
