@@ -62,7 +62,7 @@ Production questions (every figure is measured in the run, no threshold is assum
 
 results.json (--results-json PATH, schema_version 1; the benchmark report docs/benchmarks/aws.html is built from it):
   scale, instance_type, volume_gb (from --scale, --instance-type, --volume-gb), bulk_rows, opensearch_version, date (UTC day),
-  engine_budget ({maxNodes, timeoutMs} smoke.sh raised for a bulk load, from --engine-budget; null = the image's own caps),
+  engine_budget ({maxNodes, timeoutMs, opensearch.default_search_size} smoke.sh raised for a bulk load, from --engine-budget; null = the image's own caps),
   bulk_load {seconds, rows_per_second (both null unless every request was answered), requests, request_rows,
   requests_answered, rows_stored (the domain's Horse count after minus before), failed_rows, error (the HTTP status and the
   start of the answer of the request that stopped the load, or the first failed row; masked)}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
@@ -158,7 +158,7 @@ def new_results(scale=None, instance_type=None, volume_gb=None, bulk_rows=None, 
         "date": today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
         "engine_image": engine_image or None,   # the published image the run used (ghcr.io/yang-db/yang.db:X.Y.Z), null when the workflow built it
         "engine_heap": engine_heap or None,   # the engine container's heap (workflow input engine_heap, e.g. 2g), null = the image's default
-        "engine_budget": engine_budget or None,   # the fuse.traversal.budget.* caps smoke.sh set for a bulk load {maxNodes, timeoutMs}; null = the image's own
+        "engine_budget": engine_budget or None,   # the fuse.traversal.budget.* caps smoke.sh set for a bulk load {maxNodes, timeoutMs, opensearch.default_search_size (an engine key, not a budget)}; null = the image's own
         "standing_domain": bool(standing), "cleanup": None,   # standing_domain: the run used a domain made by hand (no name is ever written)
         "standing_template": standing_template or None,   # the stale composable template at the start of a standing-domain run: present_deleted | absent
         "bulk_load": dict(BULK_LOAD_EMPTY), "projection": [],
