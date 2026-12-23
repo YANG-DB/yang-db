@@ -63,7 +63,6 @@ import org.jooby.RequestLogger;
 import org.jooby.Results;
 import org.jooby.caffeine.CaffeineCache;
 import org.jooby.handlers.AssetHandler;
-import org.jooby.metrics.Metrics;
 import org.jooby.quartz.Quartz;
 import org.jooby.scanner.Scanner;
 import org.reflections.Reflections;
@@ -96,8 +95,7 @@ public class FuseApp extends Jooby {
         bind(metricRegistry);
 
         // Timer example:
-        use(new Metrics(metricRegistry)
-                .request()
+        use(MetricsAppRegistrar.timeRequests(metricRegistry)
                 .threadDump()
                 .ping()
                 .metric("memory", new MemoryUsageGaugeSet())

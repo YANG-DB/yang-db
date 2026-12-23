@@ -548,11 +548,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   app has only the `:lang` route.
 - **Fix:** `MetricsAppRegistrar.language` also matches the fixed `/query/cypher` and `/query/sparql` routes (and their
   `/run`), so they are timed under `language="cypher"` / `"sparql"`. `MetricsAppRegistrarTest` now has the fixed routes
-  registered before the `:lang` ones, like the real app. Not covered: `/query/v1/run`. The Effect below was the
-  behaviour before the fix.
+  registered before the `:lang` ones, like the real app. Since the 0.19.0 engine load report the fixed `/query/v1` and
+  `/query/v1/run` are timed too (`language="v1"`); still not timed: the generic `POST /fuse/query` (its language is in
+  the body). The Effect below was the behaviour before the fix.
 - **Effect:** the per-language query timer misses Cypher runs (likely other fixed query routes too, not checked), so
   `/fuse/metrics` cannot show a node's query count or latency. The smoke test's per-task share row says so and uses
-  the balancer's `X-Upstream-Addr` header instead. Fold into the 0.19.0 engine load report (ROADMAP).
+  the balancer's `X-Upstream-Addr` header instead. Folded into the 0.19.0 engine load report (ROADMAP).
 
 ### Q56 — A new page of an unknown or expired query answered 500; its next page answers 404 · **fixed** (for 0.18.0)
 - **Found by** the AWS smoke run at scale `large` (2026-12-17): after the restart, the cursor of a query made more than 5

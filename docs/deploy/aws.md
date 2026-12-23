@@ -132,7 +132,11 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   scroll and the engine clears it when it has read the rows. Run 8 on a managed domain showed the role without the clear
   action; the engine now logs a warning and still answers (Q51), but the scroll then stays open until its keep-alive ends, so
   `fgac-role.json` grants both. The engine also writes its node heartbeat to `fuse_node_info` every 30 s, so the same file
-  grants `indices_all` on `fuse_node_info*` (run 8's log showed a `403` every 30 s without it);
+  grants `indices_all` on `fuse_node_info*` (run 8's log showed a `403` every 30 s without it). Since 0.19 the heartbeat
+  document (id: the task's address) has a `load` object with the same gauges as `/fuse/metrics`, read when it is
+  written: `requestsInFlight`, `cursorsOpen`, `processCpu`, `systemCpu`, `heapUsedBytes`, `heapMaxBytes`,
+  `queryLatencyP50Seconds`, next to `updateTime`; one search on `fuse_node_info` shows every task's load, at most 30 s
+  old. Nothing reads it yet (no load-aware router); the permissions are unchanged;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
@@ -390,8 +394,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   Today's scaling is by `DesiredCount` only: no autoscaling policy ships in the blueprint, and nothing here measures
   throughput per task. Each task is independent and shares state only through `fuse_system`; sticky sessions are
   needed until F35.3b and F35.4b (planned for 0.18.0). Routing by load is planned for 0.19.0, not built: first the
-  load balancer's least outstanding requests, then per-task load gauges in `/fuse/metrics` and the heartbeat, and a
-  load-aware router only if that is not enough (section 4 of the page below). The picture of the layout and the call
+  load balancer's least outstanding requests, then per-task load gauges in `/fuse/metrics` and the heartbeat (built
+  in 0.19.0, see "Metrics" below), and a load-aware router only if that is not enough (section 4 of the page below). The picture of the layout and the call
   sequence: [topology, call sequence and planned routing](aws-topology.html).
 - **Load on the domain.** The engine's work reaches the domain as searches, so watch the domain's search latency and
   thread pool queues, and its slow log, when you open the graph to more users.
@@ -401,7 +405,14 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 - **Metrics.** `GET /fuse/metrics` returns Prometheus text: `fuse_query_latency_seconds` (a timer per `language`),
   `fuse_cursors_open`, `fuse_planner_cache_hit_rate` / `fuse_planner_cache_gets_total`, and (0.19) Micrometer's JVM
   memory gauges `jvm_memory_used_bytes` / `jvm_memory_max_bytes` / `jvm_memory_committed_bytes`, tagged `area`
-  (`heap`, `nonheap`) and `id` (the memory pool). To scrape it from ECS,
+  (`heap`, `nonheap`) and `id` (the memory pool). The 0.19 load report adds, per engine task: `fuse_requests_in_flight`
+  (HTTP requests being served, every method, the scrape itself included), `fuse_query_latency_p50_seconds` (median
+  query latency over the last 2 minutes, every language, an estimate; 0 with no query) and Micrometer's
+  `process_cpu_usage` / `system_cpu_usage` (0 to 1), `system_cpu_count` and `system_load_average_1m`. There is no
+  queue-depth gauge: requests wait in the web server's (Netty's) executor queues, which Jooby does not expose, and a
+  request counts as in flight only once it runs. The query timer covers the fixed `cypher`, `sparql` and `v1` routes
+  (`POST` and `run`, Q58) and the `/query/{lang}` ones; the generic `POST /fuse/query` is not timed. The same gauges go
+  into the node heartbeat, see below. To scrape it from ECS,
   either run the CloudWatch agent as a sidecar with a `prometheus` scrape job on `localhost:8888/fuse/metrics`
   (metrics land in CloudWatch under the `CWAgent` namespace), or run an ADOT (OpenTelemetry) collector sidecar whose
   Prometheus receiver scrapes the same path and remote-writes to an Amazon Managed Service for Prometheus

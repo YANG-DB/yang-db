@@ -21,6 +21,7 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 
+import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
 import org.jooby.Jooby;
 import org.junit.AfterClass;
@@ -33,10 +34,16 @@ import java.net.HttpURLConnection;
 import java.net.ServerSocket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MetricsAppRegistrarTest {
     private static Jooby app;
     private static int port;
+    private static volatile CountDownLatch entered;
+    private static volatile CountDownLatch release;
 
     @BeforeClass
     public static void start() throws Exception {
@@ -45,12 +52,19 @@ public class MetricsAppRegistrarTest {
         }
         app = new Jooby();
         app.port(port);
+        // like FuseApp
+        app.use(MetricsAppRegistrar.timeRequests(new MetricRegistry()));
         new MetricsAppRegistrar().register(app, new DefaultAppUrlSupplier("/fuse"));
         // like QueryControllerRegistrar: fixed routes registered before the generic /:lang ones
         app.get("/fuse/query/cypher/run", () -> "cypher");
         app.post("/fuse/query/cypher/run", () -> "cypher");
         app.get("/fuse/query/:lang/run", () -> "done");
         app.get("/other", () -> "other");
+        app.post("/slow", () -> {
+            entered.countDown();
+            release.await(30, TimeUnit.SECONDS);
+            return "slow";
+        });
         app.start("server.join=false");
         long deadline = System.currentTimeMillis() + 30_000;
         while (true) {
@@ -122,6 +136,40 @@ public class MetricsAppRegistrarTest {
         Assert.assertFalse(body("/fuse/metrics").contains("language=\"other\""));
     }
 
+    private static double inFlight() throws IOException {
+        Matcher m = Pattern.compile("(?m)^fuse_requests_in_flight (\\S+)$").matcher(body("/fuse/metrics"));
+        Assert.assertTrue(m.find());
+        return Double.parseDouble(m.group(1));
+    }
+
+    @Test
+    public void testRequestsInFlightCountsAPostWhileItIsServed() throws Exception {
+        //the scrape counts itself
+        double idle = inFlight();
+        entered = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+        Thread post = new Thread(() -> {
+            try {
+                HttpURLConnection c = call("/slow");
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.getOutputStream().close();
+                c.getResponseCode();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        post.start();
+        Assert.assertTrue(entered.await(30, TimeUnit.SECONDS));
+        try {
+            Assert.assertEquals(idle + 1, inFlight(), 0);
+        } finally {
+            release.countDown();
+            post.join(30_000);
+        }
+        Assert.assertEquals(idle, inFlight(), 0);
+    }
+
     @Test
     public void testLanguageOfRoute() {
         Assert.assertEquals("sparql", MetricsAppRegistrar.language("/fuse/query/:lang/run", "sparql"));
@@ -129,6 +177,8 @@ public class MetricsAppRegistrarTest {
         Assert.assertEquals("cypher", MetricsAppRegistrar.language("/fuse/query/cypher/run", null));
         Assert.assertEquals("cypher", MetricsAppRegistrar.language("/fuse/query/cypher", null));
         Assert.assertEquals("sparql", MetricsAppRegistrar.language("/fuse/query/sparql/run", null));
+        Assert.assertEquals("v1", MetricsAppRegistrar.language("/fuse/query/v1/run", null));
+        Assert.assertEquals("v1", MetricsAppRegistrar.language("/fuse/query/v1", null));
         Assert.assertNull(MetricsAppRegistrar.language("/fuse/query/v1/plan", null));
         Assert.assertNull(MetricsAppRegistrar.language("/fuse/health", null));
         Assert.assertNull(MetricsAppRegistrar.language(null, null));
