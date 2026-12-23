@@ -219,9 +219,10 @@ public class BudgetScopeTest {
     public void testAFlagNeitherStopsNorFailsTheTraversal() {
         BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, null, truncate));
         scope.flag(BudgetBreach.LIMIT_CAP, 2, "A");
-        assertEquals(BudgetBreach.LIMIT_CAP, scope.getBreach().getBudget());
+        scope.flag(BudgetBreach.LIMIT_CAP, 5, "B");
+        assertNull(scope.getBreach());
+        assertEquals("the first one", "A", scope.getFlagged().getHop());
         assertTrue(scope.enter("B", 1));
-        assertEquals(3, page(scope, 5));
-        assertEquals("a budget that stopped it says more", TraversalBudget.MAX_NODES, scope.getBreach().getBudget());
+        assertEquals(3, page(scope, 3));
     }
 }

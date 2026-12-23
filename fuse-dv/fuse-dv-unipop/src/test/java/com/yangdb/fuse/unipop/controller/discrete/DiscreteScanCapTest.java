@@ -168,9 +168,9 @@ public class DiscreteScanCapTest {
         for (TraversalBudget.OnBreach onBreach : TraversalBudget.OnBreach.values()) {
             BudgetScope scope = new BudgetScope(new TraversalBudget(null, null, null, null, onBreach));
             Assert.assertEquals(MAX, (long) scope.run(() -> count(OVER, MAX + 100)));
-            Assert.assertEquals(BudgetBreach.LIMIT_CAP, scope.getBreach().getBudget());
-            Assert.assertEquals(MAX, scope.getBreach().getLimit());
-            Assert.assertEquals(OVER, scope.getBreach().getHop());
+            Assert.assertEquals(BudgetBreach.LIMIT_CAP, scope.getFlagged().getBudget());
+            Assert.assertEquals(MAX, scope.getFlagged().getLimit());
+            Assert.assertEquals(OVER, scope.getFlagged().getHop());
         }
         Assert.assertEquals("outside a page call there is nothing to flag", MAX, count(OVER, MAX + 100));
     }
@@ -181,7 +181,7 @@ public class DiscreteScanCapTest {
         Assert.assertEquals("a LIMIT of the maximum", MAX, (long) scope.run(() -> count(OVER, MAX)));
         Assert.assertEquals("a LIMIT between the scan cap and the maximum", CAP + 100, (long) scope.run(() -> count(OVER, CAP + 100)));
         Assert.assertEquals("fewer rows than the maximum", CAP, (long) scope.run(() -> count(EXACT, MAX + 100)));
-        Assert.assertNull(scope.getBreach());
+        Assert.assertNull(scope.getFlagged());
     }
 
     private static BudgetScope truncating() {

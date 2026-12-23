@@ -107,15 +107,20 @@ public final class BudgetScope {
         return budget;
     }
 
-    /**
-     * what cut the result short: the budget that stopped the traversal ({@code onBreach: truncate}), else the cap that
-     * lowered the query's own limit ({@link #flagged}), or {@code null}
-     */
+    /** the budget that cut the traversal short ({@code onBreach: truncate}), or {@code null} */
     public synchronized BudgetBreach getBreach() {
-        return breach != null ? breach : flagged;
+        return breach;
     }
 
-    /** Q73: a search left rows out, whatever {@code onBreach} says: the result is flagged and the traversal goes on */
+    /**
+     * Q73: the engine's cap that lowered the query's own limit, or {@code null}. The traversal goes on and later pages
+     * may hold rows, so it belongs on the cursor's last page: a client may stop at a page flagged {@code truncated}
+     */
+    public synchronized BudgetBreach getFlagged() {
+        return flagged;
+    }
+
+    /** Q73: a search left rows out, whatever {@code onBreach} says; the traversal goes on, see {@link #getFlagged()} */
     public synchronized void flag(String which, long limit, String hop) {
         if (flagged == null) {
             flagged = new BudgetBreach(which, limit, hop);

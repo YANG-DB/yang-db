@@ -89,6 +89,9 @@ public class StandardPageDriver extends PageDriverBase {
         QueryResultBase results = scope.run(() -> cursorResource.getCursor().getNextResults(pageSize));
         if (results != null && scope.getBreach() != null) {
             results.setTruncated(scope.getBreach());
+        } else if (results != null && results.getTruncated() == null && results.getSize() < pageSize) {
+            // Q73: on the last page only (shorter than asked for): a client may stop at a page flagged truncated
+            results.setTruncated(scope.getFlagged());
         }
         return results;
     }

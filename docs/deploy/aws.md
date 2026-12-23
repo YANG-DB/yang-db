@@ -594,7 +594,8 @@ On an older engine, treat `maxFrontier` as a silent cap, not a refusal.
 
 `maxNodes` adds up over all the pages of one cursor for a traversal. For a plain scan (one type, no relationship) it counts
 per page since 0.20.0, so a paged read or a projection of a type of any size no longer answers 422 at the 5,000,001st node
-(KNOWN_ISSUES Q68), and `maxNodes` need not be raised for it. It still bounds a count that has to read every row in one call.
+(KNOWN_ISSUES Q68), and `maxNodes` need not be raised for it. It still bounds a `graph` cursor, whose page is the whole graph so
+far, and a count that has to read every row in one call.
 Before 0.20.0, raise it for a domain that holds more rows than that and is read whole. The smoke test raises `maxNodes`,
 `timeoutMs` and `opensearch.default_search_size` for a bulk load, see [the smoke README](aws/smoke/README.md).
 
@@ -612,7 +613,7 @@ also `maxNodes`); how many rows one engine task reads within its heap and time i
 asked for `truncate`.
 
 `opensearch.max_search_size` (1,000,000,000 by default) is the most rows a `LIMIT` returns. A larger `LIMIT` is lowered to
-it, and since 0.20.0 the result says so when rows were left out: `truncated: {"budget": "limitCap", ...}`, never a refusal
+it, and since 0.20.0 the last page says so when rows were left out: `truncated: {"budget": "limitCap", ...}`, never a refusal
 (KNOWN_ISSUES Q73). Only a deployment that lowers the key can meet it.
 
 A projection that runs longer than its query's `ttl` (default 5 minutes) failed before 0.19.0 (KNOWN_ISSUES Q70): the

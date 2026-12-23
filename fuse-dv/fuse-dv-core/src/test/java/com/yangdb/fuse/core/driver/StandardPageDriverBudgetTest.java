@@ -251,8 +251,9 @@ public class StandardPageDriverBudgetTest {
     }
 
     @Test
-    public void testALoweredLimitFlagsThePageOfAFailingCursor() {
-        // Q73: a flag, not a refusal, though onBreach is fail and no budget is set
+    public void testALoweredLimitFlagsOnlyTheLastPageOfAFailingCursor() {
+        // Q73: a flag, not a refusal, though onBreach is fail and no budget is set. The Python client stops at the first
+        // page flagged truncated, so a full page, which more rows may follow, is not flagged
         StubCursor stub = new StubCursor(2) {
             @Override
             public QueryResultBase getNextResults(int numResults) {
@@ -260,7 +261,9 @@ public class StandardPageDriverBudgetTest {
                 return super.getNextResults(numResults);
             }
         };
-        QueryResultBase page = driver(null).nextResults(SCAN, cursor(stub, null), 10);
+        CursorResource resource = cursor(stub, null);
+        assertNull(driver(null).nextResults(SCAN, resource, 2).getTruncated());
+        QueryResultBase page = driver(null).nextResults(SCAN, resource, 10);
         assertEquals(2, page.getSize());
         assertEquals(BudgetBreach.LIMIT_CAP, page.getTruncated().getBudget());
     }

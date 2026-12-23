@@ -371,10 +371,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Reach:** only a deployment that lowers `opensearch.max_search_size`. From Cypher only `ORDER BY search.score(n) DESC
   [LIMIT k]` gets there (`k` at most 10,000); any other `LIMIT` is refused by the translator. A step's own limit is set by
   a Gremlin `limit()` only, which no query language produces today.
-- **Fix (owner decision):** the rows are returned, and the page that reaches the cap with rows left out carries
+- **Fix (owner decision):** the rows are returned, and when rows were left out the cursor's last page (shorter than asked for) carries
   `truncated: {"budget": "limitCap", "limit": N, "hop": ...}`, whatever `onBreach` says. A `LIMIT` that is within the cap, or
   that leaves no row out, is not flagged. A scoring query without a `LIMIT` (the best 10,000) is flagged when the cap is
-  lower than that. `BudgetScope.flag` records it without stopping the traversal.
+  lower than that. `BudgetScope.flag` records it without stopping the traversal. Earlier pages are not flagged, as the Python
+  client stops reading at a page flagged `truncated`. A projection with `"async": true` reads without a scope, so it is not
+  flagged there (Q72).
 - **Tests:** `DiscreteScanCapTest`, `ScoreOrderTraversalTest` (embedded OpenSearch), `BudgetScopeTest`,
   `StandardPageDriverBudgetTest`.
 

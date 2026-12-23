@@ -167,18 +167,18 @@ public class ScoreOrderTraversalTest {
             Assert.assertEquals(opensearch(2, null), top(4, null));
             BudgetScope scope = new BudgetScope(new TraversalBudget());
             Assert.assertEquals(opensearch(2, null), scope.run(() -> top(4, null)));
-            Assert.assertEquals(BudgetBreach.LIMIT_CAP, scope.getBreach().getBudget());
-            Assert.assertEquals(2, scope.getBreach().getLimit());
+            Assert.assertEquals(BudgetBreach.LIMIT_CAP, scope.getFlagged().getBudget());
+            Assert.assertEquals(2, scope.getFlagged().getLimit());
             scope = new BudgetScope(new TraversalBudget());
             Assert.assertEquals("no LIMIT asks for the best 10,000", 2, scope.run(() -> top(-1, null)).size());
-            Assert.assertNotNull(scope.getBreach());
+            Assert.assertNotNull(scope.getFlagged());
             scope = new BudgetScope(new TraversalBudget());
             Assert.assertEquals(2, scope.run(() -> top(2, null)).size());
-            Assert.assertNull("the size the query asked for", scope.getBreach());
+            Assert.assertNull("the size the query asked for", scope.getFlagged());
             configuration.setProperty(OpensearchGraphConfiguration.ELASTIC_GRAPH_MAX_SEARCH_SIZE, 6);
             scope = new BudgetScope(new TraversalBudget());
             Assert.assertEquals(6, scope.run(() -> top(10, null)).size());
-            Assert.assertNull("every match is returned", scope.getBreach());
+            Assert.assertNull("every match is returned", scope.getFlagged());
         } finally {
             configuration.setProperty(OpensearchGraphConfiguration.ELASTIC_GRAPH_MAX_SEARCH_SIZE, 1000);
         }

@@ -135,7 +135,8 @@ cut it short:
 {"resultType": "assignments", "truncated": {"budget": "maxNodes", "limit": 3, "hop": "A"}, "assignments": [ ... ]}
 ```
 
-A truncated cursor is finished: its later pages are empty, and they carry the same `truncated` field.
+A truncated cursor is finished: its later pages are empty, and they carry the same `truncated` field. (The flag of a lowered
+`LIMIT`, `limitCap` below, comes with the last page.)
 
 ## Budgets on a variable-length query
 
@@ -178,8 +179,8 @@ budget and `onBreach` combination: all 400.
   or cut short with `"truncated": {"budget": "scanLimit", ...}` (`truncate`); before 0.19.0 it stopped there with no
   flag (KNOWN_ISSUES Q69).
 - A `LIMIT` above `opensearch.max_search_size` (1,000,000,000 by default; with `ORDER BY search.score(n)` at most 10,000)
-  is lowered to it. When that leaves rows out, the rows come back flagged `"truncated": {"budget": "limitCap", ...}`,
-  whatever `onBreach` says: it is never refused. Before 0.20.0 there was no flag (KNOWN_ISSUES Q73).
+  is lowered to it. When that leaves rows out, the cursor's last page (the one shorter than asked for) is flagged
+  `"truncated": {"budget": "limitCap", ...}`, whatever `onBreach` says: it is never refused. Before 0.20.0 there was no flag (KNOWN_ISSUES Q73).
 - A `projection` cursor with `"async": true` saves its rows on a background thread, which the budget does not follow
   yet; a blocking projection is counted.
 - The budget is checked by the discrete controllers the service uses (`M1ElasticUniGraphProvider`); the older

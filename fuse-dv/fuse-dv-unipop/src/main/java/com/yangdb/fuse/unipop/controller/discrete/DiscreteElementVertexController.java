@@ -221,9 +221,8 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         SearchHits found = searchRequest.execute().actionGet().getHits();
         SearchHit[] hits = found.getHits();
         // Q73: the engine's cap is lower than what the query asked for, and it left rows out
-        long asked = limit < 0 ? MAX_SCORED_RESULTS : limit;
         int size = searchRequest.request().source().size();
-        if (size < asked && found.getTotalHits() != null && found.getTotalHits().value() > size) {
+        if (size < scoredResults(limit) && found.getTotalHits() != null && found.getTotalHits().value() > size) {
             BudgetedSearch.flagLowered(BudgetScope.current(), size, context.getStepDescriptor());
         }
         return Stream.ofAll(java.util.Arrays.asList(hits))
@@ -231,9 +230,14 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
                 .filter(Objects::nonNull).iterator();
     }
 
+    /** the hits a scoring query asks for: its LIMIT, without one (-1) the most one search returns */
+    private static long scoredResults(long limit) {
+        return limit < 0 ? MAX_SCORED_RESULTS : limit;
+    }
+
     /** the size and the sort of the scoring search: top {@code limit} (-1: the most one search returns) by relevance */
     public static void applyScoreOrder(SearchRequestBuilder searchRequest, long limit, long maxSearchSize) {
-        long size = Math.min(limit < 0 ? MAX_SCORED_RESULTS : limit, Math.min(MAX_SCORED_RESULTS, maxSearchSize));
+        long size = Math.min(scoredResults(limit), Math.min(MAX_SCORED_RESULTS, maxSearchSize));
         searchRequest.setSize((int) size)
                 .setTrackScores(true)
                 .addSort(SortBuilders.scoreSort().order(SortOrder.DESC))
