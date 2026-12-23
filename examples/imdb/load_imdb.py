@@ -34,7 +34,7 @@ Usage:  python3 load_imdb.py --fixture [--reset]
 Needs YANG-DB 0.19 for shortestPath() and [:T*n..m] over CoStar. Python 3 standard library only; it reuses the HTTP and
 CSV helpers of ../flights/load_flights.py, so run it from a clone of the repository.
 """
-import argparse, collections, gzip, heapq, csv, json, os, shutil, sys, tempfile, urllib.error, urllib.parse, urllib.request
+import argparse, collections, gzip, csv, json, os, shutil, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "flights"))
@@ -89,8 +89,8 @@ def read_subset(directory, min_votes=5000, max_titles=50000, full=False, episode
     if full:
         chosen = None
     else:
-        voted = [(int(v), t) for t, (_, v) in ratings.items() if int(v) > min_votes]
-        chosen = {t for _, t in (heapq.nlargest(max_titles, voted) if max_titles else voted)}
+        voted = sorted(((-int(v), t) for t, (_, v) in ratings.items() if v != NULL and int(v) > min_votes))   # most voted first, ties by id
+        chosen = {t for _, t in (voted[:max_titles] if max_titles else voted)}
     episode_rows = [r for r in tsv(directory, "title.episode")]
     if chosen is not None and episodes:
         chosen |= {r[0] for r in episode_rows if r[1] in chosen}
@@ -160,7 +160,7 @@ def reshape(subset):
         "Wrote": ("edge", EDGE, sorted(by_label["Wrote"].values())),
         "Produced": ("edge", EDGE, sorted(by_label["Produced"].values())),
         "HasGenre": ("edge", EDGE, [[f"{tt}_{g}", tt, "Title", g, "Genre"] for tt, t in sorted(titles.items())
-                                    for g in t["genres"].split(",") if g and g != NULL]),
+                                    for g in dict.fromkeys(t["genres"].split(",")) if g and g != NULL]),
         "EpisodeOf": ("edge", EDGE + ["season", "number"], [[f"{r[0]}_{r[1]}", r[0], "Title", r[1], "Title", blank(r[2]), blank(r[3])]
                                                             for r in sorted(subset["episodes"])]),
         "CoStar": ("edge", EDGE + ["titles"], pair(co_star)),

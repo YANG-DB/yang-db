@@ -91,7 +91,6 @@ def build():
     for c in queries:
         c = dict(c)
         kind, *rest = c.pop("check")
-        want = rest[-1]
         c["about"] += " " + answer(kind, rest)
         out.append(c)
     return {"id": "imdb", "ontology": "Imdb", "viewBox": "0 0 1000 600", "loopAngle": {"Person": -90, "Title": 90},
