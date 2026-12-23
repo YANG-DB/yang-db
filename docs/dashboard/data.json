@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-22T07:58:29Z",
+ "generated_at": "2026-12-23T06:26:48Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -31,28 +31,6 @@
     "actual": null
    },
    {
-    "id": "F2",
-    "title": "Shortest path, then variable-length paths",
-    "done": 1,
-    "total": 2,
-    "pending": [
-     "F2.2 Variable-length paths (0.19.0, large, new territory; moved from 0.18.0 on 2026-12-17): Cypher -[1..5]->, typed and undirected variants\u2026"
-    ],
-    "in_next_release": false,
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null,
-    "actual": {
-     "cost": 10.5,
-     "by_model": {
-      "claude-opus-5-5": 8.84,
-      "claude-sonnet-5-5": 1.64,
-      "claude-haiku-5-5": 0.02
-     },
-     "active_min": 42
-    }
-   },
-   {
     "id": "F22",
     "title": "Materialized query results",
     "done": 6,
@@ -66,12 +44,12 @@
     "model_why": "design / planner / executors",
     "estimate": null,
     "actual": {
-     "cost": 2.59,
+     "cost": 50.26,
      "by_model": {
-      "claude-opus-5-5": 2.37,
-      "claude-sonnet-5-5": 0.22
+      "claude-opus-5-5": 47.0,
+      "claude-sonnet-5-5": 3.26
      },
-     "active_min": 6
+     "active_min": 189
     }
    },
    {
@@ -285,16 +263,20 @@
      "title": "Valid Cypher that crashes the translator or planner instead of running or being refused"
     },
     {
+     "id": "Q68",
+     "title": "An unanchored paged scan of one type counts its nodes across the whole cursor, so it caps a bulk read at maxNodes"
+    },
+    {
+     "id": "Q65",
+     "title": "A composable index template matching an engine index silently hides the engine's mappings and settings"
+    },
+    {
      "id": "Q62",
      "title": "A CSV row that fails translation is dropped from the answer without a trace"
     },
     {
      "id": "Q60",
      "title": "A query whose ASG holds an Agg element can't be read back from fuse_system"
-    },
-    {
-     "id": "Q57",
-     "title": "GET /query/{id}/cursor/{cursorId}/page (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents n\u2026"
     },
     {
      "id": "Q59",
@@ -328,88 +310,23 @@
  "next_release": {
   "version": "0.19.0",
   "theme": "Variable-length paths, showcase datasets, engine load and bigger runs",
-  "items_text": "MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 shortestPath()), S4 LDBC SNB, S5 financial transfers / fraud. Engine load report (per-node load gauges in /fuse/metrics and the fuse_node_info heartbeat), engine CSV load streaming (done, #493), planner count cap (planner start counts exact above 10,000; done, #488), a load-aware router only if least outstanding requests proves not enough, and the smoke runs on 3 data nodes and on 10-million-row loads (own go-ahead; see \"0.19.0 (planned): engine load and routing\" below). F51.1 (logical entities as a filter over an index; done 2026-12-22). Narrowed 2026-12-22 (owner's decision): the rest moved to 0.20.0",
+  "items_text": "Done (merged 2026-12-22 and 2026-12-23): F2.2 variable-length paths (#496 to #499, #502, #505, #508), the MCP streamable HTTP transport (#515), the engine load report (#517), Q69 and Q70 (#511, #516), Q57 (#518), F51.1 (#483), the engine CSV load streaming (#493), the planner count cap (#488), the showcases S3 IMDb (#520), S4 LDBC SNB at SF0.1 (#519) and S5 fraud (#521) with written walkthroughs for IMDb (#522) and LDBC (#523), and the AWS smoke runs on 3 data nodes and 10-million-row loads (#501 to #514). Remaining: the fraud walkthrough (a PR is being opened), release prep, the release itself, and optionally a 10-million-row AWS rerun that confirms #516 (not run; the AWS domain is deleted for now). The load-aware router was not built (only if measurements show least outstanding requests is not enough). Narrowed 2026-12-22 (owner's decision): the rest moved to 0.20.0",
   "ids": [
-   "18.0",
    "F2.2",
+   "Q69",
+   "Q70",
+   "Q57",
+   "F51.1",
+   "S3",
    "S4",
    "S5",
-   "S3",
-   "F2.1",
-   "19.0",
-   "F51.1",
    "20.0"
   ],
   "items": [
    {
-    "id": "18.0",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
     "id": "F2.2",
     "found": true,
-    "title": "variable-length paths, S3 to S5 and MCP streamable HTTP stay in 0.19.0; S6, S7 with vectors, F35.3b PR B and C moved to 0.20.0 on 2026-12-2\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S4",
-    "found": true,
-    "title": "LDBC Social Network Benchmark",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S5",
-    "found": true,
-    "title": "Financial transactions / fraud",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "S3",
-    "found": true,
-    "title": "IMDb",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "docs / release / e2e / tests to spec",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F2.1",
-    "found": true,
-    "title": "shortestPath()",
+    "title": "variable-length paths, S3 to S5 and MCP streamable HTTP stayed in 0.19.0 and are done (see below); S6, S7 with vectors, F35.3b PR B and C m\u2026",
     "done": 1,
     "total": 1,
     "pending": [],
@@ -418,7 +335,7 @@
     "estimate": null
    },
    {
-    "id": "19.0",
+    "id": "Q69",
     "found": false,
     "title": "not found in ROADMAP",
     "done": 0,
@@ -426,6 +343,28 @@
     "pending": [],
     "model": "opus",
     "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "Q70",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "Q57",
+    "found": true,
+    "title": "flagged (2026-12-17, docs only): GET .../cursor/{cursorId}/page answers 404 for an unknown cursor but the spec documents no 404; spec-only \u2026",
+    "done": 1,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
     "estimate": null
    },
    {
@@ -445,6 +384,49 @@
     }
    },
    {
+    "id": "S3",
+    "found": true,
+    "title": "IMDb",
+    "done": 1,
+    "total": 1,
+    "pending": [],
+    "model": "sonnet",
+    "model_why": "docs / release / e2e / tests to spec",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "S4",
+    "found": true,
+    "title": "LDBC Social Network Benchmark",
+    "done": 1,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "S5",
+    "found": true,
+    "title": "Financial transactions / fraud",
+    "done": 1,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
     "id": "20.0",
     "found": false,
     "title": "not found in ROADMAP",
@@ -456,7 +438,7 @@
     "estimate": null
    }
   ],
-  "done": 2,
+  "done": 6,
   "total": 6
  },
  "releases": [
@@ -1835,13 +1817,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 30.88,
+      "cost": 31.17,
       "by_model": {
        "claude-opus-5-5": 17.91,
-       "claude-sonnet-5-5": 12.9,
+       "claude-sonnet-5-5": 13.19,
        "claude-haiku-5-5": 0.08
       },
-      "active_min": 258
+      "active_min": 267
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -5126,7 +5108,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 15322.6,
+    "age_min": 16670.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -5146,7 +5128,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 15327.1,
+    "age_min": 16675.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -5166,7 +5148,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 15327.5,
+    "age_min": 16675.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -5186,7 +5168,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 15353.2,
+    "age_min": 16701.5,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -5206,7 +5188,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 20728.4,
+    "age_min": 22076.7,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -5226,7 +5208,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 20927.8,
+    "age_min": 22276.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -5246,7 +5228,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 20929.2,
+    "age_min": 22277.5,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -5266,7 +5248,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 20988.2,
+    "age_min": 22336.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -5286,7 +5268,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 20993.5,
+    "age_min": 22341.8,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -5306,7 +5288,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 20994.0,
+    "age_min": 22342.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -5326,7 +5308,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 21067.4,
+    "age_min": 22415.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -5346,7 +5328,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 21090.0,
+    "age_min": 22438.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -5366,7 +5348,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 21913.9,
+    "age_min": 23262.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -5386,7 +5368,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 21925.3,
+    "age_min": 23273.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -5406,7 +5388,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 22220.6,
+    "age_min": 23568.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -5426,7 +5408,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 22235.9,
+    "age_min": 23584.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -5446,37 +5428,726 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 22242.2,
+    "age_min": 23590.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-afdf9894c455e5869",
+    "kind": "subagent",
+    "task": "Docs batch for 0.19.0",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.51,
+    "active_min": 27,
+    "first": "2026-12-23T05:11:04Z",
+    "last": "2026-12-23T06:26:48Z",
+    "last_write_min": 0.0,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": true
+   },
+   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 70.52,
-    "active_min": 2214,
+    "cost": 77.52,
+    "active_min": 2580,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-22T07:58:29Z",
-    "last_write_min": 0.0,
-    "branch": "docs/tick-493",
+    "last": "2026-12-23T06:25:39Z",
+    "last_write_min": 1.2,
+    "branch": "fix/smoke-existing-domain-template",
     "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2ef10322cdf28202",
+    "kind": "subagent",
+    "task": "Fraud walkthrough tutorial",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.26,
+    "active_min": 25,
+    "first": "2026-12-23T05:11:04Z",
+    "last": "2026-12-23T06:25:32Z",
+    "last_write_min": 1.3,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a5d922af348009289",
+    "kind": "subagent",
+    "task": "LDBC written tutorial",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.25,
+    "active_min": 12,
+    "first": "2026-12-23T04:10:42Z",
+    "last": "2026-12-23T06:07:17Z",
+    "last_write_min": 19.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a889523262ab84b0a",
+    "kind": "subagent",
+    "task": "IMDb written tutorial",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.23,
+    "active_min": 11,
+    "first": "2026-12-23T04:10:42Z",
+    "last": "2026-12-23T06:07:17Z",
+    "last_write_min": 19.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a7d84d251bf531a29",
+    "kind": "subagent",
+    "task": "S5 fraud showcase example",
+    "model": "claude-opus-5-5",
+    "cost": 9.4,
+    "active_min": 33,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T06:05:34Z",
+    "last_write_min": 21.2,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a666864912aa59d76",
+    "kind": "subagent",
+    "task": "Self-audit S5 fraud diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.27,
+    "active_min": 11,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:48:00Z",
+    "last_write_min": 38.8,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-adaefe55749a41f9c",
+    "kind": "subagent",
+    "task": "S3 IMDb showcase example",
+    "model": "claude-sonnet-5-5",
+    "cost": 3.54,
+    "active_min": 28,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:46:32Z",
+    "last_write_min": 40.3,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a24e6b6d5da20bd65",
+    "kind": "subagent",
+    "task": "Self-audit IMDb diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.36,
+    "active_min": 12,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:45:54Z",
+    "last_write_min": 40.9,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a73a23a53e37755eb",
+    "kind": "subagent",
+    "task": "S4 LDBC SNB showcase example",
+    "model": "claude-sonnet-5-5",
+    "cost": 2.33,
+    "active_min": 23,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:41:02Z",
+    "last_write_min": 45.8,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a73d25db6924c59d0",
+    "kind": "subagent",
+    "task": "Self-audit LDBC example diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.29,
+    "active_min": 1,
+    "first": "2026-12-23T05:39:05Z",
+    "last": "2026-12-23T05:40:09Z",
+    "last_write_min": 46.7,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a49154bf80a562cf1",
+    "kind": "subagent",
+    "task": "Q57 OpenAPI 404 doc fix",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.28,
+    "active_min": 14,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:31:44Z",
+    "last_write_min": 55.1,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-af373cc704255c30f",
+    "kind": "subagent",
+    "task": "Engine load report + Q58",
+    "model": "claude-opus-5-5",
+    "cost": 2.23,
+    "active_min": 27,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:31:26Z",
+    "last_write_min": 55.4,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2afc32f80e2f054d",
+    "kind": "subagent",
+    "task": "1TB plan redo + terraform PR1",
+    "model": "claude-opus-5-5",
+    "cost": 4.0,
+    "active_min": 49,
+    "first": "2026-12-23T02:02:16Z",
+    "last": "2026-12-23T05:29:56Z",
+    "last_write_min": 56.9,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3b3627ed59ee65b1",
+    "kind": "subagent",
+    "task": "MCP streamable HTTP transport",
+    "model": "claude-opus-5-5",
+    "cost": 3.34,
+    "active_min": 23,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:27:34Z",
+    "last_write_min": 59.2,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9f208a0edb5bd4d1",
+    "kind": "subagent",
+    "task": "Projection 4.2M failure investigation",
+    "model": "claude-opus-5-5",
+    "cost": 3.76,
+    "active_min": 23,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:27:37Z",
+    "last_write_min": 59.2,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6e6015ce19baa271",
+    "kind": "subagent",
+    "task": "Self-audit PR diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.67,
+    "active_min": 12,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:27:09Z",
+    "last_write_min": 59.6,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aef370b329084eb6d",
+    "kind": "subagent",
+    "task": "Self-audit MCP HTTP diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.48,
+    "active_min": 1,
+    "first": "2026-12-23T05:24:48Z",
+    "last": "2026-12-23T05:25:55Z",
+    "last_write_min": 60.9,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ab1a9575db2fedaa0",
+    "kind": "subagent",
+    "task": "Self-audit PR diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.42,
+    "active_min": 21,
+    "first": "2026-12-23T04:08:44Z",
+    "last": "2026-12-23T05:25:34Z",
+    "last_write_min": 61.2,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6c4d2492c3170c04",
+    "kind": "subagent",
+    "task": "Add 10M run 3 to AWS report",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.29,
+    "active_min": 11,
+    "first": "2026-12-23T04:05:41Z",
+    "last": "2026-12-23T05:12:40Z",
+    "last_write_min": 74.1,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae6f6a9b044e5a598",
+    "kind": "subagent",
+    "task": "Self-audit PR diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.36,
+    "active_min": 24,
+    "first": "2026-12-23T02:02:16Z",
+    "last": "2026-12-23T04:21:21Z",
+    "last_write_min": 125.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a832154928e6e148d",
+    "kind": "subagent",
+    "task": "Fetch AWS OpenSearch limits",
+    "model": "claude-haiku-5-5",
+    "cost": 0.01,
+    "active_min": 1,
+    "first": "2026-12-23T04:12:21Z",
+    "last": "2026-12-23T04:12:56Z",
+    "last_write_min": 133.9,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3dd2e459220d992c",
+    "kind": "subagent",
+    "task": "smoke.sh scan-cap follow-up",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.24,
+    "active_min": 2,
+    "first": "2026-12-22T23:54:18Z",
+    "last": "2026-12-23T03:59:23Z",
+    "last_write_min": 147.4,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2f2e1918f184d0dd",
+    "kind": "subagent",
+    "task": "Self-audit smoke diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.12,
+    "active_min": 2,
+    "first": "2026-12-22T23:54:18Z",
+    "last": "2026-12-23T03:59:13Z",
+    "last_write_min": 147.6,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad46c9c2d75a57e12",
+    "kind": "subagent",
+    "task": "Smoke fix: projection error body",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.72,
+    "active_min": 12,
+    "first": "2026-12-22T23:54:18Z",
+    "last": "2026-12-23T01:56:10Z",
+    "last_write_min": 270.6,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1ecf54641a716491",
+    "kind": "subagent",
+    "task": "Engine fix: silent scan cap",
+    "model": "claude-opus-5-5",
+    "cost": 4.35,
+    "active_min": 21,
+    "first": "2026-12-22T23:54:18Z",
+    "last": "2026-12-23T00:15:18Z",
+    "last_write_min": 371.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acd917c60a2c4a9c7",
+    "kind": "subagent",
+    "task": "Self-audit Q69 diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.78,
+    "active_min": 2,
+    "first": "2026-12-22T23:54:18Z",
+    "last": "2026-12-23T00:09:34Z",
+    "last_write_min": 377.2,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad3ae8ada5eb67c54",
+    "kind": "subagent",
+    "task": "Self-audit of smoke diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.15,
+    "active_min": 1,
+    "first": "2026-12-22T23:54:18Z",
+    "last": "2026-12-23T00:05:13Z",
+    "last_write_min": 381.6,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aaf8e43263f9d7c74",
+    "kind": "subagent",
+    "task": "Add 10M rerun to AWS report",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.26,
+    "active_min": 17,
+    "first": "2026-12-22T21:38:09Z",
+    "last": "2026-12-22T23:40:37Z",
+    "last_write_min": 406.2,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3c4bd984bb9e653b",
+    "kind": "subagent",
+    "task": "Investigate 10M count and projection failures",
+    "model": "claude-opus-5-5",
+    "cost": 1.87,
+    "active_min": 17,
+    "first": "2026-12-22T21:36:47Z",
+    "last": "2026-12-22T23:39:28Z",
+    "last_write_min": 407.3,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9ebeb07fde614dd0",
+    "kind": "subagent",
+    "task": "F2.2 PR 6b docs and budget table",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.56,
+    "active_min": 21,
+    "first": "2026-12-22T20:43:18Z",
+    "last": "2026-12-22T22:22:43Z",
+    "last_write_min": 484.1,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a46f95473a0b0e3f2",
+    "kind": "subagent",
+    "task": "Audit docs diff F2.2 6b",
+    "model": "claude-opus-5-5",
+    "cost": 0.37,
+    "active_min": 21,
+    "first": "2026-12-22T20:43:18Z",
+    "last": "2026-12-22T22:22:03Z",
+    "last_write_min": 484.8,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-afb092f407825eb63",
+    "kind": "subagent",
+    "task": "Smoke maxNodes and 422 reporting PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.61,
+    "active_min": 23,
+    "first": "2026-12-22T20:40:48Z",
+    "last": "2026-12-22T21:46:29Z",
+    "last_write_min": 520.3,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2c7209427d4608ef",
+    "kind": "subagent",
+    "task": "Audit PR diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.14,
+    "active_min": 22,
+    "first": "2026-12-22T20:40:48Z",
+    "last": "2026-12-22T21:46:02Z",
+    "last_write_min": 520.8,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a09256bd21b8cdd4f",
+    "kind": "subagent",
+    "task": "Why 10M count and projection got 422",
+    "model": "claude-opus-5-5",
+    "cost": 0.78,
+    "active_min": 29,
+    "first": "2026-12-22T20:16:28Z",
+    "last": "2026-12-22T21:38:47Z",
+    "last_write_min": 528.0,
+    "branch": "HEAD",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aec410aa302d3f87a",
+    "kind": "subagent",
+    "task": "Add smoke runs to AWS results",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.31,
+    "active_min": 33,
+    "first": "2026-12-22T20:13:52Z",
+    "last": "2026-12-22T20:57:23Z",
+    "last_write_min": 569.4,
+    "branch": "HEAD",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa54bee9be0e34d5e",
+    "kind": "subagent",
+    "task": "F2.2 PR 6a e2e oracle and cases",
+    "model": "claude-opus-5-5",
+    "cost": 7.08,
+    "active_min": 44,
+    "first": "2026-12-22T20:00:42Z",
+    "last": "2026-12-22T20:44:19Z",
+    "last_write_min": 582.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a45dc8c6a73ff30a9",
+    "kind": "subagent",
+    "task": "Self-audit PR 6a diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.81,
+    "active_min": 14,
+    "first": "2026-12-22T20:00:42Z",
+    "last": "2026-12-22T20:38:29Z",
+    "last_write_min": 588.3,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6872488156e0857a",
+    "kind": "subagent",
+    "task": "Shards-per-node 403 offline",
+    "model": "claude-opus-5-5",
+    "cost": 0.66,
+    "active_min": 18,
+    "first": "2026-12-22T20:02:51Z",
+    "last": "2026-12-22T20:31:20Z",
+    "last_write_min": 595.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa60c96ada1b6ed85",
+    "kind": "subagent",
+    "task": "Self-audit signer diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.13,
+    "active_min": 17,
+    "first": "2026-12-22T20:02:51Z",
+    "last": "2026-12-22T20:30:51Z",
+    "last_write_min": 596.0,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1924abddd6463b7a",
+    "kind": "subagent",
+    "task": "Second smoke script fix PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.66,
+    "active_min": 27,
+    "first": "2026-12-22T19:18:51Z",
+    "last": "2026-12-22T20:01:18Z",
+    "last_write_min": 625.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a7d38f4e000e288bf",
+    "kind": "subagent",
+    "task": "Self-audit PR diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.27,
+    "active_min": 26,
+    "first": "2026-12-22T19:18:51Z",
+    "last": "2026-12-22T20:00:20Z",
+    "last_write_min": 626.5,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a48930cadf04667c2",
+    "kind": "subagent",
+    "task": "F2.2 PR 5 maxPaths",
+    "model": "claude-opus-5-5",
+    "cost": 4.32,
+    "active_min": 69,
+    "first": "2026-12-22T07:40:46Z",
+    "last": "2026-12-22T19:29:04Z",
+    "last_write_min": 657.7,
+    "branch": "feat/f22-gta",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa24467027ec43c94",
+    "kind": "subagent",
+    "task": "Smoke script template fix PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.43,
+    "active_min": 19,
+    "first": "2026-12-22T18:12:51Z",
+    "last": "2026-12-22T19:12:02Z",
+    "last_write_min": 674.8,
+    "branch": "feat/f22-gta",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a845eb720bd7ad8cb",
+    "kind": "subagent",
+    "task": "Audit PR diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.15,
+    "active_min": 18,
+    "first": "2026-12-22T18:12:51Z",
+    "last": "2026-12-22T19:11:12Z",
+    "last_write_min": 675.6,
+    "branch": "feat/f22-gta",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a4651fedc49a90bd0",
+    "kind": "subagent",
+    "task": "Why engine reads were empty",
+    "model": "claude-opus-5-5",
+    "cost": 1.23,
+    "active_min": 10,
+    "first": "2026-12-22T18:12:51Z",
+    "last": "2026-12-22T19:02:17Z",
+    "last_write_min": 684.5,
+    "branch": "feat/f22-gta",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a5f4d279557d15e72",
+    "kind": "subagent",
+    "task": "F2.2 PR 4 GTA strategy",
+    "model": "claude-opus-5-5",
+    "cost": 25.23,
+    "active_min": 89,
+    "first": "2026-12-22T07:30:40Z",
+    "last": "2026-12-22T18:27:02Z",
+    "last_write_min": 719.8,
+    "branch": "feat/f22-gta",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a07c663845e6ebdba",
+    "kind": "subagent",
+    "task": "Self-audit maxPaths PR diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.53,
+    "active_min": 1,
+    "first": "2026-12-22T17:53:42Z",
+    "last": "2026-12-22T17:54:43Z",
+    "last_write_min": 752.1,
+    "branch": "feat/f22-gta",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aad1f0aea680231d8",
+    "kind": "subagent",
+    "task": "Self-audit of F2.2 PR 4 diff",
+    "model": "claude-opus-5-5",
+    "cost": 1.58,
+    "active_min": 24,
+    "first": "2026-12-22T07:30:40Z",
+    "last": "2026-12-22T17:22:23Z",
+    "last_write_min": 784.4,
+    "branch": "feat/f22-plan-op",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6033e7de4bf88910",
+    "kind": "subagent",
+    "task": "F2.2 PR 3 plan op",
+    "model": "claude-opus-5-5",
+    "cost": 5.76,
+    "active_min": 46,
+    "first": "2026-12-22T07:29:32Z",
+    "last": "2026-12-22T15:53:06Z",
+    "last_write_min": 873.7,
+    "branch": "feat/f22-translator",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a79db5cfeeb28ce6d",
+    "kind": "subagent",
+    "task": "Self-audit PR diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.87,
+    "active_min": 25,
+    "first": "2026-12-22T07:29:32Z",
+    "last": "2026-12-22T15:51:15Z",
+    "last_write_min": 875.6,
+    "branch": "feat/f22-translator",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a797cc0513f8d1557",
+    "kind": "subagent",
+    "task": "F2.2 PR 2 translator",
+    "model": "claude-opus-5-5",
+    "cost": 4.44,
+    "active_min": 37,
+    "first": "2026-12-22T07:27:33Z",
+    "last": "2026-12-22T08:24:15Z",
+    "last_write_min": 1322.6,
+    "branch": "spike/f22-repeat",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9dfd8f781dfe5ba4",
+    "kind": "subagent",
+    "task": "Self-audit PR diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.65,
+    "active_min": 1,
+    "first": "2026-12-22T08:21:47Z",
+    "last": "2026-12-22T08:22:50Z",
+    "last_write_min": 1324.0,
+    "branch": "spike/f22-repeat",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae2799e8114c23deb",
     "kind": "subagent",
     "task": "F2.2 repeat() spike",
     "model": "claude-opus-5-5",
-    "cost": 5.14,
-    "active_min": 35,
+    "cost": 7.03,
+    "active_min": 46,
     "first": "2026-12-22T07:10:21Z",
-    "last": "2026-12-22T07:56:57Z",
-    "last_write_min": 1.5,
-    "branch": "docs/batch5",
-    "writing": true
+    "last": "2026-12-22T08:07:46Z",
+    "last_write_min": 1339.0,
+    "branch": "docs/tick-493",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a10adc8db98f2a9e4",
+    "kind": "subagent",
+    "task": "Self-audit spike diff",
+    "model": "claude-opus-5-5",
+    "cost": 0.55,
+    "active_min": 27,
+    "first": "2026-12-22T07:24:18Z",
+    "last": "2026-12-22T08:06:38Z",
+    "last_write_min": 1340.2,
+    "branch": "docs/tick-493",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a723fcd7cf558a80d",
@@ -5487,9 +6158,9 @@
     "active_min": 27,
     "first": "2026-12-22T07:24:18Z",
     "last": "2026-12-22T07:51:43Z",
-    "last_write_min": 6.8,
+    "last_write_min": 1355.1,
     "branch": "docs/batch5",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1be167dfa903a65c",
@@ -5500,7 +6171,7 @@
     "active_min": 25,
     "first": "2026-12-22T07:08:16Z",
     "last": "2026-12-22T07:44:41Z",
-    "last_write_min": 13.8,
+    "last_write_min": 1362.1,
     "branch": "fix/planner-count-cap",
     "writing": false
    },
@@ -5513,7 +6184,7 @@
     "active_min": 6,
     "first": "2026-12-22T07:08:16Z",
     "last": "2026-12-22T07:42:34Z",
-    "last_write_min": 15.9,
+    "last_write_min": 1364.2,
     "branch": "docs/f22-impl-plan",
     "writing": false
    },
@@ -5526,7 +6197,7 @@
     "active_min": 15,
     "first": "2026-12-22T07:08:16Z",
     "last": "2026-12-22T07:34:51Z",
-    "last_write_min": 23.6,
+    "last_write_min": 1372.0,
     "branch": "HEAD",
     "writing": false
    },
@@ -5539,7 +6210,7 @@
     "active_min": 11,
     "first": "2026-12-22T07:08:16Z",
     "last": "2026-12-22T07:30:45Z",
-    "last_write_min": 27.7,
+    "last_write_min": 1376.1,
     "branch": "fix/planner-count-cap",
     "writing": false
    },
@@ -5552,7 +6223,7 @@
     "active_min": 9,
     "first": "2026-12-22T07:08:16Z",
     "last": "2026-12-22T07:17:10Z",
-    "last_write_min": 41.3,
+    "last_write_min": 1389.6,
     "branch": "HEAD",
     "writing": false
    },
@@ -5565,281 +6236,18 @@
     "active_min": 8,
     "first": "2026-12-22T07:08:16Z",
     "last": "2026-12-22T07:16:01Z",
-    "last_write_min": 42.5,
+    "last_write_min": 1390.8,
     "branch": "HEAD",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a64cd01005ba359f7",
-    "kind": "subagent",
-    "task": "Smoke records failure messages",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.8,
-    "active_min": 37,
-    "first": "2026-12-22T05:48:46Z",
-    "last": "2026-12-22T06:25:49Z",
-    "last_write_min": 92.7,
-    "branch": "docs/scrub-identifiers",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9c923dc811ae5199",
-    "kind": "subagent",
-    "task": "Domain spin-up and tear-down workflows",
-    "model": "claude-sonnet-5-5",
-    "cost": 2.24,
-    "active_min": 33,
-    "first": "2026-12-22T01:14:16Z",
-    "last": "2026-12-22T06:21:46Z",
-    "last_write_min": 96.7,
-    "branch": "docs/scrub-identifiers",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a8884d429855477a2",
-    "kind": "subagent",
-    "task": "Self-audit of diff",
-    "model": "claude-opus-5-5",
-    "cost": 0.72,
-    "active_min": 19,
-    "first": "2026-12-22T01:39:00Z",
-    "last": "2026-12-22T06:08:04Z",
-    "last_write_min": 110.4,
-    "branch": "feat/f51-1-filter-entities",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a346121fc6766b918",
-    "kind": "subagent",
-    "task": "Self-audit of smoke diff",
-    "model": "claude-opus-5-5",
-    "cost": 0.46,
-    "active_min": 16,
-    "first": "2026-12-22T05:48:46Z",
-    "last": "2026-12-22T06:04:47Z",
-    "last_write_min": 113.7,
-    "branch": "feat/f51-1-filter-entities",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a965bb8d1ab0de678",
-    "kind": "subagent",
-    "task": "Docs batch PR #437-#483",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.26,
-    "active_min": 12,
-    "first": "2026-12-22T05:48:46Z",
-    "last": "2026-12-22T06:00:25Z",
-    "last_write_min": 118.1,
-    "branch": "feat/f51-1-filter-entities",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3d6f5d1f1dd9400f",
-    "kind": "subagent",
-    "task": "Build F51.1 filter entities",
-    "model": "claude-opus-5-5",
-    "cost": 23.03,
-    "active_min": 110,
-    "first": "2026-12-19T00:40:46Z",
-    "last": "2026-12-22T02:46:52Z",
-    "last_write_min": 311.6,
-    "branch": "docs/f51-1-design-note",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aeda922eedeb8db6b",
-    "kind": "subagent",
-    "task": "Fresh-context self-audit of diff",
-    "model": "claude-opus-5-5",
-    "cost": 1.2,
-    "active_min": 15,
-    "first": "2026-12-19T00:59:35Z",
-    "last": "2026-12-22T02:24:40Z",
-    "last_write_min": 333.8,
-    "branch": "docs/f51-1-design-note",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6ccfeeaccd1ced40",
-    "kind": "subagent",
-    "task": "Fix engine cursor page memory",
-    "model": "claude-opus-5-5",
-    "cost": 9.25,
-    "active_min": 74,
-    "first": "2026-12-19T00:41:37Z",
-    "last": "2026-12-22T01:58:35Z",
-    "last_write_min": 359.9,
-    "branch": "docs/f51-1-design-note",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6ef4b71ba93f2ee3",
-    "kind": "subagent",
-    "task": "Fresh-context self-audit of diff",
-    "model": "claude-opus-5-5",
-    "cost": 0.75,
-    "active_min": 8,
-    "first": "2026-12-22T01:14:16Z",
-    "last": "2026-12-22T01:47:17Z",
-    "last_write_min": 371.2,
-    "branch": "docs/f51-1-design-note",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa86f466adb818790",
-    "kind": "subagent",
-    "task": "Self-audit paging diff",
-    "model": "claude-opus-5-5",
-    "cost": 0.63,
-    "active_min": 20,
-    "first": "2026-12-19T00:59:35Z",
-    "last": "2026-12-22T01:47:10Z",
-    "last_write_min": 371.3,
-    "branch": "docs/f51-1-design-note",
-    "writing": false
-   },
-   {
-    "session": "a8ed115b-6bbe-4e53-88a2-a8cde642bf1b",
-    "kind": "main",
-    "task": "Yang-db AI code verification rules",
-    "model": "claude-opus-5-5",
-    "cost": 1.41,
-    "active_min": 16,
-    "first": "2026-12-22T01:19:13Z",
-    "last": "2026-12-22T01:35:34Z",
-    "last_write_min": 382.9,
-    "branch": "docs/review-gates",
-    "writing": false
-   },
-   {
-    "session": "a8ed115b-6bbe-4e53-88a2-a8cde642bf1b/agent-ac451e22d18c9b927",
-    "kind": "subagent",
-    "task": "Self-audit docs diff",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.16,
-    "active_min": 4,
-    "first": "2026-12-22T01:19:13Z",
-    "last": "2026-12-22T01:23:00Z",
-    "last_write_min": 395.5,
-    "branch": "docs/review-gates",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ab049d3df55906ce9",
-    "kind": "subagent",
-    "task": "F51.1 filter entities design note",
-    "model": "claude-opus-5-5",
-    "cost": 3.38,
-    "active_min": 34,
-    "first": "2026-12-19T00:27:07Z",
-    "last": "2026-12-22T00:52:53Z",
-    "last_write_min": 425.6,
-    "branch": "feat/smoke-standing-multinode",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a90ad3dddbeb4ac9d",
-    "kind": "subagent",
-    "task": "Investigate 2M-row smoke failures",
-    "model": "claude-opus-5-5",
-    "cost": 1.62,
-    "active_min": 29,
-    "first": "2026-12-19T00:27:07Z",
-    "last": "2026-12-22T00:48:40Z",
-    "last_write_min": 429.8,
-    "branch": "feat/smoke-standing-multinode",
-    "writing": false
-   },
-   {
-    "session": "dbed9bb9-b0db-4e54-b7f2-cf59c64c38e4",
-    "kind": "main",
-    "task": "Yang-db benefits for AWS OpenSearch",
-    "model": "claude-opus-5-5",
-    "cost": 8.91,
-    "active_min": 140,
-    "first": "2026-12-20T03:08:08Z",
-    "last": "2026-12-22T00:41:56Z",
-    "last_write_min": 436.6,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "dbed9bb9-b0db-4e54-b7f2-cf59c64c38e4/agent-accb3c28df0bb8edd",
-    "kind": "subagent",
-    "task": "Analyze devclawer.com UX",
-    "model": "claude-haiku-5-5",
-    "cost": 0.0,
-    "active_min": 0,
-    "first": "2026-12-21T16:34:42Z",
-    "last": "2026-12-21T16:34:52Z",
-    "last_write_min": 923.6,
-    "branch": "fix/scroll-clear-failure",
     "writing": false
    }
   ]
  },
  "next": {
   "agents": [],
-  "unassigned": [
-   {
-    "id": "F2.2",
-    "found": true,
-    "title": "variable-length paths, S3 to S5 and MCP streamable HTTP stay in 0.19.0; S6, S7 with vectors, F35.3b PR B and C moved to 0.20.0 on 2026-12-2\u2026",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S4",
-    "found": true,
-    "title": "LDBC Social Network Benchmark",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "S5",
-    "found": true,
-    "title": "Financial transactions / fraud",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "S3",
-    "found": true,
-    "title": "IMDb",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "sonnet",
-    "model_why": "docs / release / e2e / tests to spec",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   }
-  ]
+  "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-22T07:58:29Z",
+ "snapshot_at": "2026-12-23T06:26:48Z",
  "merged_prs": [
   1,
   89,
@@ -6167,6 +6575,34 @@
   491,
   492,
   493,
-  494
+  494,
+  495,
+  496,
+  497,
+  498,
+  499,
+  501,
+  502,
+  503,
+  504,
+  505,
+  506,
+  507,
+  508,
+  509,
+  510,
+  511,
+  512,
+  513,
+  514,
+  515,
+  516,
+  517,
+  518,
+  519,
+  520,
+  521,
+  522,
+  523
  ]
 }

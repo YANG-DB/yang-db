@@ -503,7 +503,7 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 | Release | Theme | Items |
 |---|---|---|
 | **0.18.0** | Operations and agents | F12 (Python client, done: P1–P5 merged), F35.3b and F35.4b (a cursor continues after a restart; AWS blueprint without sticky sessions; M–L, sizing under way, needs its own go-ahead); MCP follow-ups (moved from 0.17.0 on 2026-12-14): a budget parameter on the tools (owner's decision 2026-12-17: a call may raise as well as lower the caps), a note that returned data is untrusted text, a tool next to the server that embeds text for a `knn` query (owner's decision 2026-12-17: Amazon Bedrock first, behind a provider interface so other providers can plug in later; **streamable HTTP moved to 0.19.0**, with AWS-based authentication to be confirmed), the S7 questions asked through MCP, and `fuse-mcp` itself in the AWS smoke test; small items: Q57, Q58, the AWS benchmark report. **Moved to 0.19.0 on 2026-12-17 (owner's decision):** F2.2 variable-length paths and the showcase datasets S3 IMDb, S4 LDBC SNB, S5 financial transfers / fraud, S6 ICIJ Offshore Leaks |
-| **0.19.0** | Variable-length paths, showcase datasets, engine load and bigger runs | MCP streamable HTTP transport (moved from 0.18.0, 2026-12-17). F2.2 (variable-length paths, first, as S4 and S5 need them; design note written), S3 IMDb (with degrees of separation on F2.1 `shortestPath()`), S4 LDBC SNB, S5 financial transfers / fraud. Engine load report (per-node load gauges in `/fuse/metrics` and the `fuse_node_info` heartbeat), engine CSV load streaming (done, #493), planner count cap (planner start counts exact above 10,000; done, #488), a load-aware router only if least outstanding requests proves not enough, and the smoke runs on 3 data nodes and on 10-million-row loads (own go-ahead; see "0.19.0 (planned): engine load and routing" below). F51.1 (logical entities as a filter over an index; done 2026-12-22). **Narrowed 2026-12-22 (owner's decision):** the rest moved to 0.20.0 |
+| **0.19.0** | Variable-length paths, showcase datasets, engine load and bigger runs | **Done (merged 2026-12-22 and 2026-12-23):** F2.2 variable-length paths (#496 to #499, #502, #505, #508), the MCP streamable HTTP transport (#515), the engine load report (#517), Q69 and Q70 (#511, #516), Q57 (#518), F51.1 (#483), the engine CSV load streaming (#493), the planner count cap (#488), the showcases S3 IMDb (#520), S4 LDBC SNB at SF0.1 (#519) and S5 fraud (#521) with written walkthroughs for IMDb (#522) and LDBC (#523), and the AWS smoke runs on 3 data nodes and 10-million-row loads (#501 to #514). **Remaining:** the fraud walkthrough (a PR is being opened), release prep, the release itself, and optionally a 10-million-row AWS rerun that confirms #516 (not run; the AWS domain is deleted for now). The load-aware router was not built (only if measurements show least outstanding requests is not enough). **Narrowed 2026-12-22 (owner's decision):** the rest moved to 0.20.0 |
 | **0.20.0** | Semantic layer, business entities, observability and the 1 TB run | F45 (SPARQL that standard tools can use), F47 (class hierarchies at query time), F48 (R2RML/RML import, RDF export), F49 (constraints in mappings that the planner uses), F51.3 (entities and relationships materialized with OpenSearch transforms, with F38), S6 ICIJ Offshore Leaks, S7 with vectors, OpenTelemetry support and S2 OpenTelemetry on spans (`Service` and `calls` derived from spans), F35.3b PR B and C, and the 1 TB multi-node, multi-engine run on EC2. F51.2 and F50 later |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
 
@@ -513,8 +513,9 @@ Load-aware routing between engine tasks, in steps; each step only if the one bef
 outstanding requests measured in the smoke test (several engine containers on one runner), is built (see "Several engine
 tasks on one runner" under the AWS smoke test).
 
-- [ ] **Engine load report** *(the JVM heap gauges are in `/fuse/metrics` since #482)*: per-node load gauges in `GET /fuse/metrics` and in the node heartbeat `fuse_node_info`: requests
-      in flight, open cursors, queue depth, CPU, heap, query latency p50. Today `/fuse/metrics` has the query timer per
+- [x] **Engine load report** *(done 2026-12-23, #517; the JVM heap gauges are in `/fuse/metrics` since #482)*: per-node load gauges in `GET /fuse/metrics` and in the node heartbeat `fuse_node_info` (a `load` object): requests
+      in flight, open cursors, CPU, heap, query latency p50 (an estimate over about two minutes). **Queue depth is omitted** (Jooby does not expose its queues). Nothing was measured on a deployment. #517 also times the fixed `/query/v1` routes (Q58).
+      The original ask was: Today `/fuse/metrics` has the query timer per
       language (which misses `GET /query/cypher/run`, KNOWN_ISSUES Q58), open cursors and the planner cache, and no
       in-flight, CPU or heap gauge.
 - [ ] **OpenTelemetry support** *(0.20.0, moved from 0.19.0 on 2026-12-22; added 2026-12-17; today none: the engine emits no OTel signals, only the Prometheus-format
@@ -525,12 +526,10 @@ tasks on one runner" under the AWS smoke test).
 - [ ] **Engine CSV load streaming** *(added 2026-12-18, from the 750,000-row standing-domain run)*: stream the engine's CSV load (the engine heap decided the
       750,000-row result, see above). With it: an out-of-memory exit flag (the engine exits instead of staying half alive) and a heap gauge in the
       load report. The out-of-memory exit flag and the heap gauge are done (#482), and so is bounding the pages a cursor keeps; the CSV load streaming is done (#493).
-- [ ] **AWS smoke at 3 data nodes and on larger data** *(owner's decision 2026-12-18)*: prepare the 3-node domain and a larger load; own go-ahead
-      and estimate card per run.
-- [ ] **1 TB multi-node, multi-engine run on EC2** *(0.20.0; planned)*: sized in [SIZING_1TB.md](../benchmarks/SIZING_1TB.md); the owner chose 3 data
-      nodes, so the sizing is to be redone for 3. Nothing has run; AWS cost not measured.
-- [ ] **F2.2 variable-length paths, S3 to S5 and MCP streamable HTTP** stay in 0.19.0; **S6, S7 with vectors, F35.3b PR B and C** moved to 0.20.0 on 2026-12-22 (see the table above).
-- [ ] **Load-aware router:** a router that weights engine nodes by that heartbeat, built only if measurements show that the
+- [x] **AWS smoke at 3 data nodes and on larger data** *(owner's decision 2026-12-18; done 2026-12-22 and 2026-12-23)*: three runs on 3 data nodes with 10,000,500-row loads, recorded in the benchmark report (#506, #509, #514); the latest passed 64 checks and failed 1, the 10,000,000-row projection, which #516 (Q70) now targets. **Not rerun:** a 10-million-row rerun to confirm #516 is optional and not run (the AWS domain is deleted for now). AWS cost not measured. Smoke fixes along the way: #501, #503, #504, #507, #510, #512.
+- [ ] **1 TB multi-node, multi-engine run on EC2** *(0.20.0; planned)*: sized in [SIZING_1TB.md](../benchmarks/SIZING_1TB.md), redone on 2026-12-23 for 9 data nodes and 3 engines, one per AZ (#513: bytes per row from the 10M run, an extrapolation; Terraform part 1: VPC, OpenSearch VPC domain, engine role, budget). **Part 2 (engine and loader instances, the internal load balancer, an SSM-dispatched workflow) is still to do in 0.20.0.** Nothing has run on the 1 TB shape; AWS cost not measured.
+- [x] **F2.2 variable-length paths, S3 to S5 and MCP streamable HTTP** stayed in 0.19.0 and are done (see below); **S6, S7 with vectors, F35.3b PR B and C** moved to 0.20.0 on 2026-12-22 (see the table above).
+- [ ] **Load-aware router** *(not built; the load report is in)*: a router that weights engine nodes by that heartbeat, built only if measurements show that the
       load balancer's least outstanding requests is not enough.
 - [ ] **AWS smoke runs on a cluster, after the 0.18.0 release** *(added 2026-12-17; not run so far)*: (1) several engine
       tasks: the `engine_tasks` input (2 or 3 engines behind a balancer) has run only as a one-runner rehearsal, never on
@@ -630,8 +629,35 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 2026-12-22 #491 the benchmark report, Cypher compatibility and AWS topology pages now carry the favicon.
 - [x] 2026-12-22 #492 **F2.2 implementation plan** ([F2_2_IMPLEMENTATION_PLAN.md](F2_2_IMPLEMENTATION_PLAN.md)) with the owner's answers (all nine recommendations accepted): option B (a bounded `repeat()` plan op) behind a spike, option A as the fallback; Cypher semantics (all paths, relationships unique); an upper bound is required (`query.variableLength.maxHops`, default 5, allowed 1..8); a `maxPaths` budget (default 100,000, not measured, a starting value); a label and a filter on at least one end; positional intermediate tags; Cypher only in 0.19.0; the owner reviews the spike before PR 2. PR sequence: 1 spike, 2 translator, 3 plan op, codec and extenders, 4 GTA strategy, 5 `maxPaths`, 6 e2e, TCK and docs.
 - [x] 2026-12-22 #493 **Engine CSV load streaming**: The CSV load reads, translates and sends one chunk at a time (`load.bulk.maxRows` rows). Heap measured in the PR for the stub-client harness only (not on the HTTP path, not on AWS); the HTTP body is still buffered by the web server; the answer still lists every stored id; a malformed CSV row mid-file now stores the earlier rows and adds a `CSV parse error` failure instead of a 400. Note (owner, 2026-12-22): the upload route is mostly a testing aid, since the common case is a user whose data is already in the indices.
-- [ ] **F2.2 spike (PR 1)**: in progress (no PR yet).
-- [ ] Planned, not run: **the 3-node 10M-row run** (the spin-up is dispatched and waits for approval).
+- [x] 2026-12-22 #496 **F2.2 spike**: bulk `repeat()` over the discrete controllers works; option B (one unipop fix) chosen.
+- [x] 2026-12-22 #497 F2.2 PR 2: the Cypher translator reads `[:T*n..m]`, marks the query, refuses what the plan lists, and adds the key `query.variableLength.maxHops` (default 5, allowed 1..8).
+- [x] 2026-12-22 #498 F2.2 PR 3: the `RelationRangeOp` plan op, its plan codec, the four extenders and a cost rule.
+- [x] 2026-12-22 #499 F2.2 PR 4: the GTA strategy, pruning and cursor tags; **variable-length paths run**.
+- [x] 2026-12-22 #502 F2.2 PR 5: the `maxPaths` budget, counted per level of a variable-length relationship (default 100,000, not measured, a starting value).
+- [x] 2026-12-22 #505 F2.2 PR 6a: an e2e oracle that lists every walk and compares the engine's rows one walk at a time (66 checks: forms, cursors, paging, budgets, refusals); fixes **Q66** (the graph cursor answered 500 on a level node) and **Q67** (a `maxFrontier` breach with `fail` answered 201 with rows missing; now 422, for every query).
+- [x] 2026-12-22 #508 F2.2 PR 6b: the docs for variable-length paths and the cursor-by-budget table ([cypher-return.md](../tutorial/sample/dragons/cypher-return.md#variable-length-paths), [traversal-budgets.md](../tutorial/sample/dragons/traversal-budgets.md#budgets-on-a-variable-length-query)).
+- [x] 2026-12-22 AWS smoke fixes for a standing domain: #501 (the composable template that hid the engine's mappings removed; the shard listing scoped), #503 (a stale template removed on an existing domain), #504 and #507 (query commas sent percent-encoded; `maxNodes` and `timeoutMs` raised for a bulk load; a 422 keeps budget, limit and hop).
+- [x] 2026-12-22 #506 and #509 AWS smoke results of 2026-12-22 on 3 data nodes with 10-million-row loads, on the AWS results page.
+- [x] 2026-12-23 #510 smoke: a failed projection keeps its cause; async projection with progress polling from 1,000,000 rows. #512 smoke: raises `opensearch.default_search_size` for a bulk load.
+- [x] 2026-12-23 #511 **Q69**: a search with no limit of its own no longer ends in silence at `opensearch.default_search_size`; it follows the cursor's `onBreach`: HTTP 422 (budget `scanLimit`) or the first N rows flagged `truncated`. Exactly N rows with nothing left is complete.
+- [x] 2026-12-23 #516 **Q70**: a long async projection no longer loses its query and scroll after the 300 s ttl (a busy cursor counts the query as used); the progress error keeps its causes. Not rerun at 10,000,000 rows on AWS.
+- [x] 2026-12-23 #514 the third 3-node 10M run on the AWS results page: 64 passed, 1 failed (the projection #516 targets). Load 407.3 s (24,550 rows/s; the earlier runs 21,997 and 13,820, cause of the variance not known).
+- [x] 2026-12-23 #513 1 TB plan redone for 9 data nodes and 3 engines, with Terraform part 1 (VPC, OpenSearch VPC domain, engine role, budget); part 2 is in 0.20.0.
+- [x] 2026-12-23 #515 **MCP streamable HTTP** (spec 2025-11-25): `YANGDB_MCP_TRANSPORT=http` serves the tools at `/mcp`; off by default, loopback by default; the caller's key is checked with the engine's `whoami`. Follow-ups open as listed in the PR: the 2026-07-28 revision (stateless) is not implemented and its fallback is not tried with a real client.
+- [x] 2026-12-23 #517 **engine load report**: in-flight requests, CPU, heap and latency p50 in `/fuse/metrics` and the heartbeat; queue depth omitted.
+- [x] 2026-12-23 #518 **Q57**: the OpenAPI spec documents the 404 of the list-pages route.
+- [x] 2026-12-23 #520 **S3 IMDb** showcase: loader (the repo ships no IMDb data), a generated stand-in, `CoStar` and `WorkedWith` computed by the loader, 13 queries, an e2e check and the page `docs/examples/imdb/`. #522 the written walkthrough.
+- [x] 2026-12-23 #519 **S4 LDBC SNB** at SF0.1 (not the SF100 scale test; nothing measured or compared): loader, ontology (11 entity and 15 relationship types), 11 queries, three of them with variable-length paths, an e2e check and the page `docs/examples/ldbc/`. #523 the written walkthrough.
+- [x] 2026-12-23 #521 **S5 fraud** showcase: a seeded generator with planted rings, a layering chain, smurfing and a device farm, 11 queries, an e2e check with budget cases, and the page `docs/examples/fraud/`.
+- [ ] The **fraud written walkthrough**: a PR is being opened (in progress).
+- [ ] Showcases S3 to S5: **e2e recorded results and preview images are still missing** for the three pages (no recorded answers committed for the pages; no e2e run against a real engine is recorded in these PRs' descriptions, which say Docker was down).
+
+### Remaining for 0.19.0 (2026-12-23)
+- [ ] Release prep (poms, MCP server version, notes `docs/releases/v0.19.0.md`, releases page, timeline, site), then date and coverage.
+- [ ] The release itself: tag, GitHub release, image `ghcr.io/yang-db/yang.db:0.19.0`, published-image e2e, post-release PR.
+- [ ] Optional: a 10-million-row AWS rerun that confirms #516 (needs its own go-ahead; not run; the AWS domain is deleted).
+- Open owner decision: **Q68** (an unanchored paged scan counts its nodes across the whole cursor, so a bulk read hits `maxNodes`). Open engine follow-up: Q65 (a composable template hides the engine's mappings). Q64 to Q67, Q69 and Q70 are fixed.
+
 - [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
 
 ## Release 0.18.1 ✅ (patch of 0.18.0, released 2026-12-19)
@@ -815,11 +841,11 @@ ideas below should give it up.
             oracle and the engine's own fixed-length chains (A3 of the [week plan](agents/WEEK_PLAN.md)).
             Docs (C4): a cost and error section on the Dragons Cypher page, a playground query on the Dragons example
             page, PROJECT.md limitations; refusals reach `/run` as HTTP 400 (Q39, fixed for 0.16.0); the V1 plan route validated before rewriting (Q40, fixed for 0.16.0).
-      - [ ] F2.2 **Variable-length paths** *(0.19.0, large, new territory; moved from 0.18.0 on 2026-12-17)*: Cypher `-[*1..5]->`, typed and
+      - [x] F2.2 **Variable-length paths** *(0.19.0, done 2026-12-22: #496 spike, #497, #498, #499, #502, #505, #508; moved from 0.18.0 on 2026-12-17)*: runs now. All paths, no relationship twice, bound 1..`maxHops` (default 5, 1 to 8) required, one relationship type, a label and a filter on at least one node, cursors `paths`, `forwardPaths`, `graph`, `csv`, `count`, Cypher only, budgets including `maxPaths`; the cost on a large graph is not measured. As planned: Cypher `-[*1..5]->`, typed and
             undirected variants, as a bounded breadth-first search with a visited set. Design note
             [F2_2_VARIABLE_PATHS.md](F2_2_VARIABLE_PATHS.md) and the implementation plan
             [F2_2_IMPLEMENTATION_PLAN.md](F2_2_IMPLEMENTATION_PLAN.md) (2026-12-22: the owner accepted all nine
-            recommendations; the spike (PR 1) is in progress, no PR yet; the owner reviews it before PR 2): recommended
+            recommendations; the spike, #496, chose option B): recommended
             a bounded `repeat()` plan op over the existing hop (gated by a spike), Cypher relationship uniqueness
             (all paths), upper bound required (`query.variableLength.maxHops` default 5), F26 budgets plus a new
             `maxPaths`, one anchored end; about 8-9 u, an estimate.
@@ -1770,7 +1796,7 @@ in any Dashboards, including Amazon OpenSearch Service.
 synthetic social graph. These add well-known public data from other domains, each chosen for a kind of graph question
 the existing examples don't ask. Each one follows the S1/S2 pattern: a loader under `examples/<name>/`, 5–10 queries in
 e2e, an interactive page under `docs/examples/<name>/`, and queries that use paths, patterns, `NOT` and `search.*`.
-- [ ] S3 **IMDb** (entertainment; the [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/),
+- [x] S3 **IMDb** *(done 2026-12-23, #520; walkthrough #522; e2e recorded results and preview image still missing)* (entertainment; the [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/),
       ~10M titles, ~15M people). The model is `(Person)-[ActedIn {character, order}]->(Title)`,
       `(Person)-[Directed|Wrote|Produced]->(Title)`, `(Episode)-[EpisodeOf {season, number}]->(Series)` and
       `(Title)-[HasGenre]->(Genre)`.
@@ -1781,7 +1807,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         ships no IMDb data, and e2e uses a small generated fixture with the same shape.
       - **Size:** load a subset by default (titles with more than N votes, roughly 50k titles and their people); the
         full set is an opt-in stress test. Popular actors with thousands of edges test fan-out *(medium)*
-- [ ] S4 **LDBC Social Network Benchmark** (benchmark; [LDBC SNB](https://ldbcouncil.org/benchmarks/snb/)). The graph
+- [x] S4 **LDBC Social Network Benchmark** *(SF0.1 example done 2026-12-23, #519; walkthrough #523; the SF100 scale test below is not started; recorded results and preview image still missing)* (benchmark; [LDBC SNB](https://ldbcouncil.org/benchmarks/snb/)). The graph
       counterpart of TPC-H: a data generator with scale factors (SF0.1, SF1, SF10…) and a published set of queries
       (Interactive and BI workloads). Persons, forums, posts, comments, tags, places and organisations.
       - **Plan:** [S4_LDBC_SCALE_TEST.md](S4_LDBC_SCALE_TEST.md) (2026-12-02): the case that YANG-DB is the
@@ -1797,7 +1823,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
       - **Scope:** start with the Interactive "short reads" (IS1–IS7) and a few complex reads that fit today's
         language; record which queries need F2.2 (variable-length paths) or aggregates, and track them as gaps.
       - **Overlap:** a social graph like Dragons; the reason to add it is the benchmark, not the domain *(medium–large)*
-- [ ] S5 **Financial transactions / fraud** (finance; [LDBC FinBench](https://ldbcouncil.org/benchmarks/finbench/), or
+- [x] S5 **Financial transactions / fraud** *(done 2026-12-23, #521; walkthrough in progress; recorded results and preview image still missing)* (finance; [LDBC FinBench](https://ldbcouncil.org/benchmarks/finbench/), or
       [PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1) as a smaller start). The model is
       `(Account)-[Transfer {amount, ts}]->(Account)`, `(Person|Company)-[Owns]->(Account)`, `(Loan)-[DepositTo]->(Account)`,
       `(Medium)-[SignIn]->(Account)`.
