@@ -207,7 +207,7 @@ opensearch.auth.service = es         # es (OpenSearch Service) or aoss (OpenSear
   sidecar until those are checked.
 - **Private CA:** the engine uses the JVM's trust store (fine for Amazon OpenSearch Service). For a self-managed
   cluster with its own CA, pass `-Djavax.net.ssl.trustStore=...` in `JAVA_OPTS`; an `opensearch.ssl.truststore.*` key
-  is planned, not built.
+  is not built and not planned, so `JAVA_OPTS` is the way.
 - **IAM role:** with `sigv4` the task role signs, so the role grants of step 1 apply unchanged.
 
 ## Step 2. Describe your data
@@ -360,7 +360,7 @@ The smoke test's `scale=large` input (not yet run) sizes its domain as one `m6g.
 A ready-made version of this test, against a real domain it creates and deletes for you, is in
 [aws/smoke/README.md](aws/smoke/README.md): a manual GitHub workflow that runs the engine with
 `opensearch.auth.type = sigv4`, loads the Dragons data, compares the engine's counts with the domain's `_count`, and
-lists every `403`. It does not deploy the ECS / ALB / NAT stack (planned for 0.17.x). It was built on 2026-12-09 and
+lists every `403`. It does not deploy the blueprint stack ([yangdb-ecs.yaml](aws/yangdb-ecs.yaml): the ECS service, the sidecar and the internal load balancer; the template creates no NAT gateway, your subnets bring NAT or VPC endpoints). That template is written but has not been deployed or verified in an ECS task, and no release is scheduled for that check. It was built on 2026-12-09 and
 passed its first clean run on 2026-12-10 (OpenSearch 2.19) and a second with the production rows the same day. It now also measures latency, concurrency, an engine
 restart, the index settings, which `index.codec` values the service accepts and credential renewal (measured in that second run, see the table at the top); the workflow takes `3.9` (the latest OpenSearch the service offers, per the owner) as the version. A run on 3.9 (2026-12-10) passed the
 checks, including a 100,000-row load in one request (0 failed, 14 s) and 50 of 50 concurrent queries right; its probe step failed on a flaw in the
