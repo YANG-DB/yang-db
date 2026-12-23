@@ -190,8 +190,13 @@ public class InMemoryResourceStore implements ResourceStore {
     //endregion
 
     //region Expiry
-    /** removes every query that hasn't been used for longer than its ttl; returns how many */
+    /**
+     * removes every query that hasn't been used for longer than its ttl; returns how many. A query with a busy cursor
+     * ({@link com.yangdb.fuse.dispatcher.cursor.Cursor#isBusy()}, a projection draining on its own) counts as used now:
+     * removing it would clear the scrolls that cursor is reading (Q70).
+     */
     int removeExpired() {
+        this.queryResources.values().stream().filter(InMemoryResourceStore::hasBusyCursor).forEach(this::used);
         long now = this.clock.getAsLong();
         List<String> expired = this.queryResources.entrySet().stream()
                 .filter(e -> {
@@ -232,6 +237,14 @@ public class InMemoryResourceStore implements ResourceStore {
         } catch (RuntimeException e) {
             // keep the schedule alive; the next check tries again
         }
+    }
+
+    private static boolean hasBusyCursor(QueryResource query) {
+        for (CursorResource cursor : query.getCursorResources()) {
+            // a cursor restored from the system index has no cursor object (it is not running here)
+            if (cursor.getCursor() != null && cursor.getCursor().isBusy()) return true;
+        }
+        return false;
     }
 
     /** marks a query, and the inner queries of a composite one, as used now */

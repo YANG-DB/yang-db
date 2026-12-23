@@ -93,6 +93,62 @@ public class InMemoryResourceStoreTest {
         return cursor;
     }
 
+    /** a cursor whose busy flag the test sets, like a projection draining on a pool thread */
+    private static class DrainingCursor implements com.yangdb.fuse.dispatcher.cursor.Cursor<Object> {
+        private boolean busy = true;
+
+        @Override
+        public com.yangdb.fuse.model.results.QueryResultBase getNextResults(int numResults) {
+            return null;
+        }
+
+        @Override
+        public Object getContext() {
+            return null;
+        }
+
+        @Override
+        public int getActiveScrolls() {
+            return 0;
+        }
+
+        @Override
+        public boolean clearScrolls() {
+            return false;
+        }
+
+        @Override
+        public boolean isBusy() {
+            return busy;
+        }
+    }
+
+    @Test
+    public void testQueryWithABusyCursorOutlivesItsTtlAndGetsAFullTtlOnceTheCursorIsDone() {
+        store.addQueryResource(query("q", 300_000));
+        DrainingCursor drain = new DrainingCursor();
+        store.addCursorResource("q", new CursorResource("1", drain, null, null));
+        for (int i = 0; i < 20; i++) {
+            now += 30_000; // the background check's interval: ten minutes with no client call at all
+            Assert.assertEquals(0, store.removeExpired());
+        }
+        drain.busy = false;
+        now += 300_000; // the ttl counts from the last check that saw the cursor busy
+        Assert.assertEquals(0, store.removeExpired());
+        now += 1;
+        Assert.assertEquals(1, store.removeExpired());
+    }
+
+    @Test
+    public void testQueryWhoseCursorIsNotBusyExpiresAfterItsTtl() {
+        store.addQueryResource(query("q", 300_000));
+        DrainingCursor idle = new DrainingCursor();
+        idle.busy = false;
+        store.addCursorResource("q", new CursorResource("1", idle, null, null));
+        now += 300_001;
+        Assert.assertEquals(1, store.removeExpired());
+    }
+
     @Test
     public void testQueryReadToTheEndExpiresAfterTheShorterDoneTtl() {
         store.addQueryResource(query("q", 300_000));

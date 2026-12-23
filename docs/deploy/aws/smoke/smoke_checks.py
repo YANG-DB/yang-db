@@ -67,7 +67,8 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   requests_answered, rows_stored (the domain's Horse count after minus before), failed_rows, error (the HTTP status and the
   start of the answer of the request that stopped the load, or the first failed row; masked)}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
   read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms; after a failed write also write_error
-  (the HTTP status and the start of the engine's answer, masked) and write_failed_after_ms}], latency_ms {probe: {p50, p95, max, runs}},
+  (the HTTP status and the start of the engine's answer, masked; for a failed background projection its progress and up to
+  2,000 characters of its `error`, masked) and write_failed_after_ms}], latency_ms {probe: {p50, p95, max, runs}},
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
   cursors_created, asked_again}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
   projection_index_bytes}, storage (the Horse index the bulk load wrote, read in the probe phase as the master user: {index,
@@ -463,6 +464,22 @@ def read_back_all(fuse, qid, page_size):
 ASYNC_PROJECTION_ROWS = 1000000   # targets of this many rows or more are saved on the engine's background thread and polled
 PROJECTION_POLL_SECONDS = 5
 PROJECTION_MAX_WAIT_SECONDS = 7200
+PROJECTION_ERROR_CHARS = 2000   # of a failed background projection's `error`: the engine's error with its causes (300 cuts the cause off)
+
+
+class ProjectionFailed(EngineError):
+    """A background projection that did not finish cleanly; the message is already masked and cut (projection_failure)."""
+
+
+def projection_failure(p):
+    """What a progress that is not `done` says: the record without its error (masked, 200 characters), then the error the
+    engine recorded (masked, up to PROJECTION_ERROR_CHARS characters: the top of a failed search, "all shards failed", says
+    nothing; its cause, below it, names the reason)."""
+    head = {k: v for k, v in p.items() if k != "error"}
+    text = f"the projection did not finish cleanly: {masked(json.dumps(head), mask_extra)[:200]}"
+    if p.get("error"):
+        text += f"; error: {masked(str(p['error']), mask_extra)[:PROJECTION_ERROR_CHARS]}"
+    return text
 
 
 def projection_write(fuse, query, target):
@@ -484,7 +501,7 @@ def projection_write(fuse, query, target):
         if p.get("state") == "done" and not p.get("errors"):
             return qid
         if p.get("state") != "running":   # failed, done with bulk errors, or an answer that is no progress
-            raise EngineError(f"the projection did not finish cleanly: {masked(json.dumps(p))[:200]}")
+            raise ProjectionFailed(projection_failure(p))
         if time.time() > deadline:
             raise EngineError(f"the projection was still {p.get('state')} after {PROJECTION_MAX_WAIT_SECONDS} s: {masked(json.dumps(p))[:200]}")
         time.sleep(PROJECTION_POLL_SECONDS)
@@ -511,7 +528,9 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
             try:
                 qid = projection_write(fuse, q, target)
             except Exception as e:  # noqa: BLE001 - keep what the engine said and how long it took, then fail the row below
-                entry["write_error"], entry["write_failed_after_ms"] = error_text(e), round((time.perf_counter() - t) * 1000)
+                # a failed background projection keeps its whole (already cut) error; any other error its first 300 characters
+                entry["write_error"] = error_text(e, limit=None) if isinstance(e, ProjectionFailed) else error_text(e)
+                entry["write_failed_after_ms"] = round((time.perf_counter() - t) * 1000)
                 raise
             t_write = (time.perf_counter() - t) * 1000
             entry["write_ms"] = round(t_write)

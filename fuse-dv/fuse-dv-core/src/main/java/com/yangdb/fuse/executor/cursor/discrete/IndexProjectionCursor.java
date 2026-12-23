@@ -72,8 +72,6 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         //endregion
 
         private final ProjectionProgressRegistry progress;
-    // the response of the last bulk write: one success per saved document, one failure per refused one
-    private Response lastBulk;
     }
 
     /**
@@ -155,10 +153,13 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             return builder.build();
         }
         progress.start(queryId);
+        // busy from now, also while the drain waits for a pool thread: no client call marks the query as used
+        busy = true;
         if (async()) {
             try {
                 progress.executor().submit(() -> drain(queryId, numResults));
             } catch (RuntimeException e) { // the pool refused it (shut down)
+                busy = false;
                 progress.failed(queryId, e);
             }
         } else {
@@ -166,6 +167,12 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         }
 
         return builder.build();
+    }
+
+    /** true while a drain is queued or running: its query must not expire under it (Q70) */
+    @Override
+    public boolean isBusy() {
+        return busy;
     }
 
     private boolean async() {
@@ -186,6 +193,10 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             if (!async()) {
                 throw e;
             }
+            // nobody gets this error back but the progress record: the whole of it, with its causes, goes to the log
+            LOGGER.warn("projection of query {} failed", queryId, e);
+        } finally {
+            busy = false;
         }
     }
 
@@ -230,11 +241,12 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     }
 
     // private region
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(IndexProjectionCursor.class);
     private PartitionResolver.StaticPartitionResolver resolver;
     private ProjectionTransformer transformer;
     private final ProjectionProgressRegistry progress;
     // the response of the last bulk write: one success per saved document, one failure per refused one
     private Response lastBulk;
-
+    private volatile boolean busy;
 
 }

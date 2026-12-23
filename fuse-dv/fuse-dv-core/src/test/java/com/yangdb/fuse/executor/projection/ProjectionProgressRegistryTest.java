@@ -69,6 +69,19 @@ public class ProjectionProgressRegistryTest {
     }
 
     @Test
+    public void testFailureTextKeepsEveryCauseAndSuppressedErrorOnce() {
+        RuntimeException shard = new IllegalStateException("No search context found for id [42]");
+        RuntimeException top = new RuntimeException("all shards failed", shard);
+        top.addSuppressed(new IllegalArgumentException("type=search_context_missing_exception"));
+        ProjectionProgressRegistry r = new ProjectionProgressRegistry(1);
+        r.start("a");
+        r.failed("a", new RuntimeException("all shards failed", top));
+        Assert.assertEquals("all shards failed; caused by: type=search_context_missing_exception; caused by: "
+                + "No search context found for id [42]", r.get("a").get().getError());
+        Assert.assertEquals("java.lang.IllegalStateException", ProjectionProgressRegistry.describe(new IllegalStateException()));
+    }
+
+    @Test
     public void aRestartedProjectionStartsFromZero() {
         ProjectionProgressRegistry r = new ProjectionProgressRegistry();
         r.start("q");

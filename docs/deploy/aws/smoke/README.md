@@ -79,8 +79,9 @@ Horse rows are measured by the two added `Horse` rows; the traversal budget chec
 
 Projection writes: a target below 1,000,000 rows is saved by one blocking call; from 1,000,000 rows the smoke creates the cursor with
 `async: true` (`POST /fuse/query/cypher`) and polls `GET /fuse/query/{id}/projection/progress` until `done`. A failed write is a FAIL row
-that keeps the start of the engine's answer (masked) and the milliseconds it took, and `results.json` holds both (`write_error`,
-`write_failed_after_ms`).
+that keeps the start of the engine's answer (masked, 300 characters) and the milliseconds it took, and `results.json` holds both
+(`write_error`, `write_failed_after_ms`). A background projection that ends `failed` keeps its progress record and up to 2,000
+characters of its `error` (masked): the error under a failed search's `all shards failed` is past the first 300 (KNOWN_ISSUES Q70).
 
 Budgets under a bulk load: `fuse.traversal.budget.maxNodes` is counted across all the pages of one cursor, so it caps a paged read of the
 bulk rows, and the image ships 5,000,000 (a 10,000,500-row run answered 422 on its paged count and its projection; KNOWN_ISSUES Q68). For

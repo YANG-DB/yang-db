@@ -570,6 +570,16 @@ are read whole, raise `opensearch.default_search_size` in the engine's `applicat
 `"async": true` reads without the cursor's budget, so past the cap it fails (its progress says so) even when the cursor
 asked for `truncate`.
 
+A projection that runs longer than its query's `ttl` (default 5 minutes) failed before 0.19.0 (KNOWN_ISSUES Q70): the
+query expired under it, since only client calls count as use and polling `/projection/progress` is not one, and its
+expiry cleared the scroll the projection was still reading. The 10,000,500-row smoke run's background projection stopped
+at 4,230,000 rows after about 310 s, `failed` with an `OpenSearch exception [type=se...` text cut short by the smoke. The
+cause is read from the code; the full error of that run was not recorded. Now a query whose projection is still running
+does not expire, and its `ttl` counts again from when the projection ends. A failed background projection's `error`
+now carries the causes under the top error (a failed search says only `all shards failed` at the top), and the engine
+log has the whole stack (`projection of query ... failed`). Nothing to change in the domain or the role: the scroll's own
+keep-alive (`opensearch.scroll_time`, 600000 in the image) is renewed with every page.
+
 The planner also reads `maxNodes` (F2.2, 0.19.0): it caps its cost estimate of a variable-length relationship
 `[:T*n..m]` at that value. The pattern-estimator configurations use it; the shipped count-based configuration doesn't.
 

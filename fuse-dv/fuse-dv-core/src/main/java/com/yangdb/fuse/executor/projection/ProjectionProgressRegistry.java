@@ -88,7 +88,26 @@ public class ProjectionProgressRegistry {
     }
 
     public void failed(String queryId, Throwable cause) {
-        finish(queryId, ProjectionProgress.State.failed, cause.getMessage() != null ? cause.getMessage() : cause.toString());
+        finish(queryId, ProjectionProgress.State.failed, describe(cause));
+    }
+
+    /**
+     * the error and every cause and suppressed error under it, each text once, joined by "; caused by: ". A failed
+     * search says only "all shards failed" at the top; the shard's reason (e.g. a scroll that is gone) is below it (Q70).
+     */
+    static String describe(Throwable error) {
+        java.util.Set<String> texts = new java.util.LinkedHashSet<>();
+        java.util.Set<Throwable> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.Deque<Throwable> todo = new java.util.ArrayDeque<>();
+        todo.add(error);
+        while (!todo.isEmpty()) {
+            Throwable t = todo.poll();
+            if (!seen.add(t)) continue;
+            texts.add(t.getMessage() != null ? t.getMessage() : t.toString());
+            todo.addAll(java.util.Arrays.asList(t.getSuppressed()));
+            if (t.getCause() != null) todo.add(t.getCause());
+        }
+        return String.join("; caused by: ", texts);
     }
 
     private synchronized void finish(String queryId, ProjectionProgress.State state, String error) {
