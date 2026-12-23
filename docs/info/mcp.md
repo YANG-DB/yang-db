@@ -240,6 +240,14 @@ sessions and the GET stream and adds request headers (`Mcp-Method`, `Mcp-Name`).
 falls back to `initialize` when its first request is refused with a `400` that is not a 2026-07-28 error, which is
 what this server answers; that fallback is not yet tried with a real client.
 
+**Open follow-ups** (not built):
+
+- Forward the caller's credential to the engine for the tool calls, instead of calling with the server's own key.
+- Bind a session to the caller that created it, so another credential can't use its session id.
+- Cache the engine `whoami` check, which today costs one engine round trip per request.
+- A load balancer's health check of the MCP endpoint is answered `421` today; make it pass.
+- Support MCP revision 2026-07-28, once the Java SDK speaks it.
+
 To serve it beyond localhost (behind a load balancer), see [the AWS guide](../deploy/aws.md).
 
 ## Search by text (Amazon Bedrock)
