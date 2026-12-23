@@ -1404,7 +1404,7 @@ the fix is likely `<scope>test</scope>` on that dependency. Check the distributi
 **Fixed** (0.20.0): `ext` declares it with `<scope>test</scope>`, the distribution pom no longer declares it, and the root
 `dependencyManagement` sets `<scope>test</scope>` so a new module cannot pull it into main by default. The runnable
 server's `lib/` (334 jars before): `fuse-test-framework` and `jna-3.0.9` are gone (the engine's `jna-5.16.0` stays);
-`httpclient-4.5.14` and `httpmime-4.5.1` are added, because the test framework's `rest-assured` used to win their version
+`httpclient-4.5.14` and `httpmime-4.5.1` are added, most likely because the test framework's `rest-assured` used to win their version
 mediation and they now arrive as ordinary runtime dependencies (the `httpclient-osgi` bundle was already in `lib/`).
 Net 334 to 334. The server was started from the new `lib/` (it loads its modules and binds port 8888; no OpenSearch was
 reachable locally). `.github/scripts/test_pom_scopes.py` fails CI if a pom declares the framework without test scope.
