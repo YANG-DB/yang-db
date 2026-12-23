@@ -231,6 +231,7 @@ public class DiscreteVertexController extends VertexControllerBase {
                 searchBuilder.getScrollSize(),
                 searchBuilder.getScrollTime()
         );
+        BudgetedSearch.capAtScanLimit(searchHits, searchBuilder, context.getStepDescriptor());
 
         //log step controller query
         context.getStepDescriptor().getDescription().ifPresent(v->

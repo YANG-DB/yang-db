@@ -20,8 +20,11 @@ package com.yangdb.fuse.unipop.controller.common;
  * #L%
  */
 
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
+import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Element;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
@@ -83,6 +86,27 @@ public final class BudgetedSearch {
             throw refusal;
         }
         return empty;
+    }
+
+    /**
+     * Q69: a search of a step with no limit of its own ({@code builder.isCapped()}) reads at most the engine's cap
+     * ({@code opensearch.default_search_size}). Reading past it with rows left does what the budget of the page call
+     * running now says ({@code onBreach}); without a budget it is refused, as {@code fail} is the default. Before this
+     * the search ended at the cap with no flag. A search with a limit the query asked for is left as it is.
+     */
+    public static void capAtScanLimit(SearchHitScrollIterable hits, SearchBuilder builder, StepDescriptor descriptor) {
+        if (!builder.isCapped()) {
+            return;
+        }
+        BudgetScope scope = BudgetScope.current();
+        long limit = builder.getLimit();
+        String hop = hop(descriptor);
+        hits.onLimitPassed(() -> {
+            if (scope == null) {
+                throw new BudgetExceededException(new BudgetBreach(BudgetBreach.SCAN_LIMIT, limit, hop));
+            }
+            scope.breached(BudgetBreach.SCAN_LIMIT, limit, hop);
+        });
     }
 
     /** the step's pattern tag (as the profile names it), else its description, else {@code ?} */

@@ -37,6 +37,7 @@ import com.yangdb.fuse.unipop.controller.promise.converter.SearchHitPromiseVerte
 import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
 import com.yangdb.fuse.unipop.controller.search.SearchOrderProviderFactory;
 import com.yangdb.fuse.unipop.controller.utils.CollectionUtil;
+import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import com.yangdb.fuse.unipop.predicates.SelectP;
 import com.yangdb.fuse.unipop.promise.Constraint;
@@ -199,6 +200,7 @@ public class PromiseElementVertexController implements SearchQuery.SearchControl
                 searchBuilder.getScrollSize(),
                 searchBuilder.getScrollTime()
         );
+        BudgetedSearch.capAtScanLimit(searchHits, searchBuilder, searchQuery.getStepDescriptor());
 
         return convert(searchHits, new SearchHitPromiseVertexConverter(graph));
     }

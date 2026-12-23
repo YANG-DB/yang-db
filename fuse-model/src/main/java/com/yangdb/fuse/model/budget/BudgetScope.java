@@ -165,8 +165,11 @@ public final class BudgetScope {
         return breach != null;
     }
 
-    /** a limit was passed: fail, or stop the traversal and remember why (the first breach only) */
-    private boolean breached(String which, long limit, String hop) {
+    /**
+     * a limit was passed: fail, or stop the traversal and remember why (the first breach only); always false. Public for
+     * a limit counted outside this scope (Q69: the engine's scan cap)
+     */
+    public synchronized boolean breached(String which, long limit, String hop) {
         BudgetBreach found = new BudgetBreach(which, limit, hop);
         if (budget.getOnBreach() != OnBreach.truncate) {
             throw new BudgetExceededException(found);

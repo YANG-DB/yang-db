@@ -28,6 +28,7 @@ import org.opensearch.search.SearchHits;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -258,6 +259,152 @@ public class SearchHitScrollIterableTest {
         verify(client, never()).prepareClearScroll();
     }
 
+    @Test
+    public void testBelowTheEngineCapReturnsEveryHitAndNoBreach() {
+        // Q69: a step with no limit reads up to the engine's cap; fewer hits than the cap is the whole answer
+        ListenableActionFuture<SearchResponse> page = page(null, hits(0, 2));
+        when(search.execute()).thenReturn(page);
+        AtomicInteger breaches = new AtomicInteger();
+
+        assertEquals(ids(0, 2), readCapped(10, breaches::incrementAndGet));
+
+        assertEquals(0, breaches.get());
+    }
+
+    @Test
+    public void testExactlyAtTheEngineCapWithNoMoreHitsIsNoBreach() {
+        // Q69: the cap (6) ends on a page boundary; one more page shows nothing is left, so the answer is complete
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> first = page("s1", hits(3, 6));
+        ListenableActionFuture<SearchResponse> empty = page("s1", new SearchHit[0]);
+        when(search.execute()).thenReturn(plain, first);
+        when(scroll.execute()).thenReturn(empty);
+        AtomicInteger breaches = new AtomicInteger();
+
+        assertEquals(ids(0, 6), readCapped(6, breaches::incrementAndGet));
+
+        assertEquals(0, breaches.get());
+        verify(client, times(1)).prepareSearchScroll("s1");
+        verify(clear).addScrollId("s1");
+    }
+
+    @Test
+    public void testExactlyAtTheEngineCapOnTheFirstPageIsNoBreach() {
+        // Q69: a first page as large as the cap (3) is followed by one more search, which finds nothing left
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> rest = page("s1", hits(0, 3));
+        ListenableActionFuture<SearchResponse> empty = page("s1", new SearchHit[0]);
+        when(search.execute()).thenReturn(plain, rest);
+        when(scroll.execute()).thenReturn(empty);
+        AtomicInteger breaches = new AtomicInteger();
+
+        assertEquals(ids(0, 3), readCapped(3, breaches::incrementAndGet));
+
+        assertEquals(0, breaches.get());
+    }
+
+    @Test
+    public void testPastTheEngineCapReturnsTheCappedHitsThenBreachesOnce() {
+        // Q69: before the fix the search ended at the cap (4) in silence, with 5 left unread and no flag
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> first = page("s1", hits(3, 6));
+        when(search.execute()).thenReturn(plain, first);
+        AtomicInteger breaches = new AtomicInteger();
+        List<String> out = new ArrayList<>();
+
+        SearchHitScrollIterable capped = new SearchHitScrollIterable(client, provisioning, search, order, 4, PAGE, 60000);
+        capped.onLimitPassed(breaches::incrementAndGet);
+        java.util.Iterator<SearchHit> it = capped.iterator();
+        while (it.hasNext()) {
+            out.add(it.next().getId());
+            assertEquals("the breach comes after the last capped hit, not before", 0, breaches.get());
+        }
+
+        assertEquals(ids(0, 4), out);
+        assertEquals(1, breaches.get());
+        assertTrue(!it.hasNext());
+        assertEquals(1, breaches.get());
+        verify(clear).addScrollId("s1");
+    }
+
+    @Test
+    public void testAtTheEngineCapHitsAlreadyReturnedAreNotABreachButANewOneIs() {
+        // Q69: after a first page as large as the cap (3), a scroll page of hits already returned is not past the cap;
+        // the next page's new hit is
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> dupes = page("s1", hits(0, 3));
+        ListenableActionFuture<SearchResponse> fresh = page("s1", new SearchHit[]{hit(3)});
+        when(search.execute()).thenReturn(plain, dupes);
+        when(scroll.execute()).thenReturn(fresh);
+        AtomicInteger breaches = new AtomicInteger();
+
+        assertEquals(ids(0, 3), readCapped(3, breaches::incrementAndGet));
+
+        assertEquals(1, breaches.get());
+        verify(clear).addScrollId("s1");
+    }
+
+    @Test
+    public void testPastTheEngineCapARefusalClearsTheScrollFirst() {
+        // Q69: onBreach fail: the breach throws once the capped hits are read, and the scroll is already cleared
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> first = page("s1", hits(3, 6));
+        when(search.execute()).thenReturn(plain, first);
+        List<String> out = new ArrayList<>();
+
+        SearchHitScrollIterable capped = new SearchHitScrollIterable(client, provisioning, search, order, 4, PAGE, 60000);
+        capped.onLimitPassed(() -> {
+            throw new IllegalStateException("refused");
+        });
+        try {
+            capped.forEach(h -> out.add(h.getId()));
+            org.junit.Assert.fail("a hit past the cap must be refused");
+        } catch (IllegalStateException e) {
+            assertEquals("refused", e.getMessage());
+        }
+
+        assertEquals(ids(0, 4), out);
+        verify(clear).addScrollId("s1");
+        verify(provisioning).clearScroll("s1");
+    }
+
+    @Test
+    public void testPastTheEngineCapOnAPointInTimeBreaches() {
+        // Q69: the consistent cursor's search_after reading ends at the cap the same way
+        SearchRequest request = new SearchRequest("dragon").source(new SearchSourceBuilder());
+        when(search.request()).thenReturn(request);
+        when(provisioning.pointInTime()).thenReturn(java.util.Optional.of(new PointInTimes.Handle("pit-1", 60000, () -> { })));
+        ListenableActionFuture<SearchResponse> first = page(null, sorted(hits(0, PAGE)));
+        ListenableActionFuture<SearchResponse> second = page(null, sorted(hits(3, 6)));
+        ListenableActionFuture<SearchResponse> empty = page(null, new SearchHit[0]);
+        when(search.execute()).thenReturn(first, second, empty);
+        AtomicInteger pastCap = new AtomicInteger();
+        AtomicInteger atCap = new AtomicInteger();
+
+        // a page that ends at the cap (3) is followed by one more: here it holds rows, so the cap is passed
+        assertEquals(ids(0, 3), readCapped(3, pastCap::incrementAndGet));
+        assertEquals(1, pastCap.get());
+
+        // the same cap with nothing after it: complete, no breach
+        when(search.execute()).thenReturn(first, empty);
+        request.source(new SearchSourceBuilder());
+        assertEquals(ids(0, 3), readCapped(3, atCap::incrementAndGet));
+        assertEquals(0, atCap.get());
+    }
+
+    @Test
+    public void testAnAskedLimitStillEndsTheSearchInSilence() {
+        // a limit the query asked for (no listener) is the answer's size, not a breach: one scroll page, no more
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> rest = page("s1", hits(0, 3));
+        when(search.execute()).thenReturn(plain, rest);
+
+        assertEquals(ids(0, 3), read(3));
+
+        verify(search, times(1)).execute();
+        verify(client, never()).prepareSearchScroll(anyString());
+    }
+
     /** hits with sort values, as a sorted (PIT) search returns them */
     private static SearchHit[] sorted(SearchHit[] hits) {
         for (SearchHit hit : hits) {
@@ -271,6 +418,14 @@ public class SearchHitScrollIterableTest {
         List<String> out = new ArrayList<>();
         new SearchHitScrollIterable(client, provisioning, search, order, limit, PAGE, 60000)
                 .forEach(h -> out.add(h.getId()));
+        return out;
+    }
+
+    private List<String> readCapped(long cap, Runnable limitPassed) {
+        List<String> out = new ArrayList<>();
+        SearchHitScrollIterable capped = new SearchHitScrollIterable(client, provisioning, search, order, cap, PAGE, 60000);
+        capped.onLimitPassed(limitPassed);
+        capped.forEach(h -> out.add(h.getId()));
         return out;
     }
 

@@ -40,7 +40,13 @@ public class BudgetBreach {
     /** F29: the neighbourhood cursor's cap on the distinct ids of its filter */
     public static final String MAX_IDS = "maxIds";
 
-    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code maxPaths}, {@code timeoutMs} */
+    /**
+     * Q69: the engine's cap on the rows one search of a step reads when the step has no limit of its own
+     * ({@code opensearch.default_search_size})
+     */
+    public static final String SCAN_LIMIT = "scanLimit";
+
+    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code maxPaths}, {@code timeoutMs}, or a cap: {@code maxIds}, {@code scanLimit} */
     public String getBudget() {
         return budget;
     }
@@ -73,6 +79,13 @@ public class BudgetBreach {
             return "neighbourhood too large: more than maxIds=" + limit + " distinct nodes reached under '" + hop
                     + "'. Narrow the pattern, raise createCursorRequest.maxIds up to the engine's cap "
                     + "(fuse.neighbourhood.maxIds), or search the first maxIds nodes with "
+                    + "createCursorRequest.budget.onBreach=truncate";
+        }
+        if (SCAN_LIMIT.equals(budget)) {
+            // Q69: the engine's scan cap, not a traversal budget
+            return "scan limit reached: more than opensearch.default_search_size=" + limit + " rows read under '" + hop
+                    + "'. Narrow the pattern, read fewer rows (a LIMIT under the cap), raise the engine's "
+                    + "opensearch.default_search_size, or ask for the first rows, flagged truncated, with "
                     + "createCursorRequest.budget.onBreach=truncate";
         }
         return "traversal budget exceeded: " + budget + "=" + limit + " at hop '" + hop + "'. Narrow the pattern, "

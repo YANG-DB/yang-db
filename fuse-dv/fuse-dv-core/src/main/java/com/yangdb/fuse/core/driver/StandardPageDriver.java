@@ -73,7 +73,8 @@ public class StandardPageDriver extends PageDriverBase {
         if (scope == null) {
             CreateCursorRequest request = cursorResource.getCursorRequest();
             TraversalBudget budget = budgets.effective(request == null ? null : request.getBudget());
-            if (!budget.isLimited()) {
+            // Q69: a cursor that asks for truncate gets a scope even without a limit: the engine's scan cap reads it
+            if (!budget.isLimited() && budget.getOnBreach() != TraversalBudget.OnBreach.truncate) {
                 return cursorResource.getCursor().getNextResults(pageSize);
             }
             scope = new BudgetScope(budget);

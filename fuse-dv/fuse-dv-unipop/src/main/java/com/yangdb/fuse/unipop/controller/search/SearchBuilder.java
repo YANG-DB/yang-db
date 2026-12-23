@@ -89,6 +89,18 @@ public class SearchBuilder {
         this.limit = value;
     }
 
+    /**
+     * Q69: the limit is the engine's cap ({@code opensearch.default_search_size}), set because the step asked for none:
+     * passing it must not end the search in silence
+     */
+    public boolean isCapped() {
+        return this.capped;
+    }
+
+    public void setCapped(boolean capped) {
+        this.capped = capped;
+    }
+
     public int getScrollSize() {
         return this.scrollSize;
     }
@@ -195,6 +207,7 @@ public class SearchBuilder {
     private boolean scoring;
     private long size;
     private long limit;
+    private boolean capped;
     private int scrollSize;
     private int scrollTime;
     //endregion
