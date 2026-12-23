@@ -1869,6 +1869,106 @@ def otel_check(fuse, os_url):
     return failed
 
 
+IMDB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "imdb")
+
+
+def imdb_check(fuse, os_url):
+    """ROADMAP S3: IMDb as a graph (examples/imdb). A generated stand-in with the shape of IMDb's non-commercial files
+    (imdb_fixture.py: made-up names, nothing from IMDb) is read by the real loader (read_subset, reshape, load) and queried:
+    co-stars through titles and through the computed CoStar relationship, shortestPath() and [:CoStar*n..m] between
+    actors, recurring director and actor pairs, NOT, and search.* on titles and on a relationship's character.
+    The queries and their expected answers are examples/imdb/imdb_expected.py's, computed from the raw files with no use of the
+    loader, and are the ones the example page shows (docs/examples/imdb/data.js). Returns the number of failed checks."""
+    import tempfile
+    sys.path.insert(0, IMDB_DIR)
+    import imdb_expected, load_imdb, imdb_fixture
+    print("\nIMDb as a graph: Imdb over generated stand-in data (S3)")
+    directory = imdb_fixture.write(tempfile.mkdtemp(prefix="imdb-e2e-"))
+    data = load_imdb.reshape(load_imdb.read_subset(directory, min_votes=0, max_titles=0, episodes=True))
+    problems = load_imdb.load(fuse, os_url, data, reset=True)
+    print(f"  {'PASS' if not problems else 'FAIL':5} register, init and load Imdb ({problems} problem(s))")
+    failed = int(problems > 0)
+    g = imdb_expected.Graph(directory)
+
+    def relationships_of(r):
+        """the relationship count of the first row (a path)"""
+        try:
+            row = r["raw"]["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]["assignments"][0]
+        except (KeyError, IndexError, TypeError):
+            return None
+        return len(row.get("relationships") or [])
+
+    def measure(r, check):
+        kind = check[0]
+        if kind == "ids":
+            return _ids_of(r, check[1])
+        if kind == "rels":
+            return r["rels"]
+        if kind == "rows":
+            return r["rows"]
+        return (r["rows"], relationships_of(r))      # a path: one row, n relationships; none: no row
+
+    def want_of(check):
+        return (1, check[1]) if check[0] == "path" and check[1] is not None else (0, None) if check[0] == "path" else check[-1]
+
+    queries = []
+    for c in imdb_expected.cases(g):
+        queries.append((f"{c['id']} {c['title']}", c["cypher"], c["check"]))
+    hub, by_hops, unreachable = imdb_expected.path_targets(g)
+    for hops, target in sorted(by_hops.items()):
+        queries.append((f"shortestPath: {hops} hop(s) between {g.name[hub]} and {g.name[target]}",
+                        f"MATCH p = shortestPath((a:Person)-[:CoStar*..{imdb_expected.HOP_LIMIT}]-(b:Person)) "
+                        f"WHERE a.name = '{imdb_expected.q(g.name[hub])}' AND b.name = '{imdb_expected.q(g.name[target])}' RETURN p", ("path", hops)))
+    queries.append((f"shortestPath: no path from {g.name[hub]} to {g.name[unreachable]} (the island)",
+                    f"MATCH p = shortestPath((a:Person)-[:CoStar*..{imdb_expected.HOP_LIMIT}]-(b:Person)) "
+                    f"WHERE a.name = '{imdb_expected.q(g.name[hub])}' AND b.name = '{imdb_expected.q(g.name[unreachable])}' RETURN p", ("path", None)))
+    for title, query, check in queries:
+        r = run(fuse, query, ontology="Imdb")
+        if r.get("error"):
+            got = r["error"]
+        else:
+            got = measure(r, check)
+        want = want_of(check)
+        ok = got == want
+        failed += not ok
+        shown = lambda v: f"{len(v)} ids" if isinstance(v, set) else v
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}\n        {query}\n        got: {shown(got)}  expected: {shown(want)}")
+        if not ok:
+            if isinstance(got, set) and isinstance(want, set):
+                print(f"        missing: {sorted(want - got)[:5]}  extra: {sorted(got - want)[:5]}")
+            _print_plan(fuse, r)
+
+    # the page shows exactly these queries
+    t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "imdb", "data.js")).read()
+    page = json.loads(t[t.index("window.EXAMPLE = ") + 17:t.rindex(";")])
+    checked = {c[1] for c in queries}
+    for q in page["queries"]:
+        ok = q["cypher"] in checked
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} IMDb page {q['id']} is checked above")
+
+    # the page's sample documents are what is stored (every field the page shows, as OpenSearch holds it)
+    def same(a, b):
+        try:
+            return float(a) == float(b)
+        except (TypeError, ValueError):
+            return a == b
+    for kind, items in (("e", page["entities"]), ("r", page["relations"])):
+        for x in items:
+            doc_id = x["sample"]["id"] + (".out" if kind == "r" else "")
+            try:
+                stored = http("GET", f"{os_url}/{x['index'][0]}/_doc/{urllib.parse.quote(doc_id)}")["_source"]
+            except urllib.error.HTTPError as e:
+                stored = {"error": f"HTTP {e.code}"}
+            missing = {k: v for k, v in x["sample"].items()
+                       if not (same(stored.get(k), v) if not isinstance(v, dict) else
+                               all(same((stored.get(k) or {}).get(kk), vv) for kk, vv in v.items()))}
+            ok = not missing
+            failed += not ok
+            print(f"  {'PASS' if ok else 'FAIL':5} page sample {x['type']} {doc_id} is the stored document" + ("" if ok else f"\n        differs: {missing} stored: {str(stored)[:200]}"))
+    return failed
+
+
 def redundant_fields_check(os_url):
     """The loader writes the fields the index provider declares redundant on a relationship (KNOWN_ISSUES Q32): every
     `own` document whose dragon exists carries the dragon's name, and whose person exists the person's name."""
@@ -3252,6 +3352,7 @@ def main(argv=None):
     failed += filter_entity_check(a.fuse, a.opensearch)
     failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
+    failed += imdb_check(a.fuse, a.opensearch)
     failed += knn_check(a.fuse, a.opensearch)
     failed += neighbourhood_check(a.fuse, a.opensearch)
     failed += openalex_check(a.fuse, a.opensearch)

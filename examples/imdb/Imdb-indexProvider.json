@@ -1,0 +1,117 @@
+{
+  "ontology": "Imdb",
+  "entities": [
+    {
+      "type": "Person",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_person"
+        ]
+      }
+    },
+    {
+      "type": "Title",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_title"
+        ]
+      }
+    },
+    {
+      "type": "Genre",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_genre"
+        ]
+      }
+    }
+  ],
+  "relations": [
+    {
+      "type": "ActedIn",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_actedin"
+        ]
+      }
+    },
+    {
+      "type": "Directed",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_directed"
+        ]
+      }
+    },
+    {
+      "type": "Wrote",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_wrote"
+        ]
+      }
+    },
+    {
+      "type": "Produced",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_produced"
+        ]
+      }
+    },
+    {
+      "type": "HasGenre",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_hasgenre"
+        ]
+      }
+    },
+    {
+      "type": "EpisodeOf",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_episodeof"
+        ]
+      }
+    },
+    {
+      "type": "CoStar",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_costar"
+        ]
+      }
+    },
+    {
+      "type": "WorkedWith",
+      "partition": "static",
+      "mapping": "Index",
+      "props": {
+        "values": [
+          "imdb_workedwith"
+        ]
+      }
+    }
+  ]
+}
