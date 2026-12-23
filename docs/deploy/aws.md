@@ -441,7 +441,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   agents at `/mcp` as its own task ([guide](../info/mcp.md#mcp-over-http-streamable-http-0190)). Off by default and
   bound to `127.0.0.1` by default. To serve it behind the load balancer:
   - **Connection.** Set `YANGDB_MCP_HTTP_HOST=0.0.0.0` in the container and `YANGDB_MCP_HTTP_ALLOWED_HOSTS` to the
-    public name (`mcp.example.com,mcp.example.com:443`); any other `Host` is refused with `421`. TLS stays on the load
+    public name (`mcp.example.com,mcp.example.com:443`; required off loopback, the server will not start without it);
+    any other `Host` is refused with `421`. TLS stays on the load
     balancer, as for the engine. An agent's GET stream is a long-lived SSE response, so the load balancer's idle
     timeout bounds it (the client reopens it; the right timeout is not measured).
   - **Authentication.** A remote client sends the engine's own credential (`Authorization: ApiKey ydb_...`, a key

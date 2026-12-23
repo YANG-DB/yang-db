@@ -34,7 +34,6 @@ import org.eclipse.jetty.server.ServerConnector;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -48,8 +47,6 @@ import java.util.stream.Collectors;
  */
 public final class McpHttpServer implements AutoCloseable {
     public static final String ENDPOINT = "/mcp";
-    /** a session no request touched for this long is closed; its client gets 404 and initializes again */
-    static final Duration SESSION_IDLE = Duration.ofMinutes(30);
     /** a JSON-RPC message larger than this is refused with 413 (tool arguments are a few KB) */
     static final int MAX_REQUEST_BYTES = 1024 * 1024;
 
@@ -76,6 +73,10 @@ public final class McpHttpServer implements AutoCloseable {
                 throw new IllegalArgumentException("YANGDB_MCP_HTTP_AUTH is engine or none, not " + auth);
             }
             List<String> hosts = list(env.get("YANGDB_MCP_HTTP_ALLOWED_HOSTS"));
+            if (hosts.isEmpty() && !loopback(host)) {
+                // the loopback default would refuse every remote request with 421: say so at startup instead
+                throw new IllegalArgumentException("YANGDB_MCP_HTTP_ALLOWED_HOSTS is required on a non-loopback host (" + host + ")");
+            }
             return new Settings(host, port, auth.equals("none") ? Auth.NONE : Auth.ENGINE,
                     list(env.get("YANGDB_MCP_HTTP_ALLOWED_ORIGINS")), hosts.isEmpty() ? LOOPBACK_HOSTS : hosts);
         }
@@ -110,7 +111,8 @@ public final class McpHttpServer implements AutoCloseable {
     /**
      * Starts the server.
      *
-     * @param engine    checks credentials ({@link HttpYangDbApi#whoami}); unused with {@link Auth#NONE}
+     * @param engine    checks credentials ({@link HttpYangDbApi#whoami}; give it a short timeout, a request waits on it);
+     *                  unused with {@link Auth#NONE}
      * @param configure adds the tools and resources to the SDK's builder and builds the server
      *                  ({@link YangDbMcpServer#configure})
      */
@@ -120,8 +122,7 @@ public final class McpHttpServer implements AutoCloseable {
                 .jsonMapper(json)
                 .mcpEndpoint(ENDPOINT)
                 .maxRequestSize(MAX_REQUEST_BYTES)
-                .sessionSweepInterval(SESSION_IDLE)
-                .build();
+                .build(); // the SDK's default sweep closes a session idle for 30 to 60 minutes
         McpSyncServer mcp = configure.apply(McpServer.sync(transport));
         McpHttpGate gate = new McpHttpGate(DefaultServerTransportSecurityValidator.builder()
                 .allowedOrigins(settings.allowedOrigins()).allowedHosts(settings.allowedHosts()).build(),

@@ -179,7 +179,7 @@ endpoint, `/mcp`. The tools, resources and limits are the same as over stdio.
 | `YANGDB_MCP_HTTP_HOST` | The interface to listen on | `127.0.0.1` (localhost only) |
 | `YANGDB_MCP_HTTP_PORT` | The port | `8899` |
 | `YANGDB_MCP_HTTP_AUTH` | `engine`: each request's `Authorization` header is checked by the engine; `none`: no check, allowed only on a loopback host | `engine` |
-| `YANGDB_MCP_HTTP_ALLOWED_HOSTS` | `Host` values accepted, comma-separated; `name:*` allows any port | `localhost:*,127.0.0.1:*,[::1]:*` |
+| `YANGDB_MCP_HTTP_ALLOWED_HOSTS` | `Host` values accepted, comma-separated; `name:*` allows any port. Required when the host is not loopback | `localhost:*,127.0.0.1:*,[::1]:*` |
 | `YANGDB_MCP_HTTP_ALLOWED_ORIGINS` | Browser `Origin` values accepted, comma-separated (`https://app.example.com`, `http://localhost:*`) | none: a request with an `Origin` header is refused |
 
 What the endpoint does, by the specification:
@@ -187,7 +187,8 @@ What the endpoint does, by the specification:
 - **POST** carries one JSON-RPC message. `initialize` answers JSON with an `Mcp-Session-Id` header; later requests
   carry that header and are answered as a short SSE stream (`text/event-stream`) that ends with the response;
   notifications are answered `202`. A request without the session header is `400`, an unknown or expired session
-  `404` (the client then initializes again). A session no request touched for 30 minutes is closed.
+  `404` (the client then initializes again). A session without an open GET stream is closed 30 to 60 minutes
+  after its last request.
 - **GET** with the session header opens the server-to-client SSE stream; **DELETE** ends the session.
 - **`MCP-Protocol-Version`** on a request inside a session must be one the server speaks (`2024-11-05` to
   `2025-11-25`), else `400`.

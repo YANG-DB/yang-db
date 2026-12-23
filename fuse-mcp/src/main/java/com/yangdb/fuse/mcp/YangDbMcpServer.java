@@ -61,7 +61,8 @@ public final class YangDbMcpServer {
         if (transport.equals("http")) {
             McpHttpServer.Settings settings = McpHttpServer.Settings.fromEnvironment(System.getenv());
             // Jetty's threads keep the process alive, and Jetty stops itself at shutdown
-            McpHttpServer server = McpHttpServer.start(settings, api, json, spec -> configure(spec, tools, textSearch, json));
+            HttpYangDbApi credentialCheck = new HttpYangDbApi(url, null, Duration.ofSeconds(10));
+            McpHttpServer server = McpHttpServer.start(settings, credentialCheck, json, spec -> configure(spec, tools, textSearch, json));
             System.err.println("yang-db MCP server " + VERSION + " ready on http://" + settings.host() + ":" + server.port()
                     + McpHttpServer.ENDPOINT + " (auth " + settings.auth().name().toLowerCase() + "), talking to " + url);
             return;

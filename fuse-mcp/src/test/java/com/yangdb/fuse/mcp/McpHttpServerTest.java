@@ -264,12 +264,18 @@ public class McpHttpServerTest {
     }
 
     @Test
-    public void testAuthNoneOnANonLoopbackHostIsRefused() {
+    public void testUnsafeOrUnknownSettingsAreRefusedAtStartup() {
         try {
             McpHttpServer.Settings.fromEnvironment(Map.of("YANGDB_MCP_HTTP_HOST", "0.0.0.0", "YANGDB_MCP_HTTP_AUTH", "none"));
             Assert.fail("auth none on all interfaces must not start");
         } catch (IllegalArgumentException e) {
             Assert.assertTrue(e.getMessage(), e.getMessage().contains("loopback"));
+        }
+        try {
+            McpHttpServer.Settings.fromEnvironment(Map.of("YANGDB_MCP_HTTP_HOST", "0.0.0.0"));
+            Assert.fail("all interfaces without allowed hosts would refuse every remote request");
+        } catch (IllegalArgumentException e) {
+            Assert.assertTrue(e.getMessage(), e.getMessage().contains("YANGDB_MCP_HTTP_ALLOWED_HOSTS"));
         }
         try {
             McpHttpServer.Settings.fromEnvironment(Map.of("YANGDB_MCP_HTTP_AUTH", "off"));

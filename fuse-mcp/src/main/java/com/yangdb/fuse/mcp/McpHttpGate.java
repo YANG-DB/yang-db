@@ -99,7 +99,8 @@ class McpHttpGate extends HttpFilter {
         }
         try {
             JsonNode who = mapper.readTree(engine.whoami(authorization));
-            if (!who.path("authenticated").asBoolean(true)) {
+            // with authentication on, whoami names a role; with it off it answers {"name":"anonymous","authenticated":false}
+            if (who.path("role").asText("").isEmpty()) {
                 return "The engine has authentication off, so it cannot check a credential: turn it on (fuse.auth.enabled) "
                         + "or run this server with YANGDB_MCP_HTTP_AUTH=none on localhost only";
             }
