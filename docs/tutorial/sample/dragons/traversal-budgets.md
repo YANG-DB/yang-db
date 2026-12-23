@@ -167,6 +167,10 @@ budget and `onBreach` combination: all 400.
 ## Good to know
 
 - The planner's count requests (to choose a plan) are not counted; only the traversal is.
+- One more engine limit answers the same way: a step with no limit of its own reads at most
+  `opensearch.default_search_size` rows (10,000,000 by default) per search. Past it the call is refused with 422 (`fail`)
+  or cut short with `"truncated": {"budget": "scanLimit", ...}` (`truncate`); before 0.19.0 it stopped there with no
+  flag (KNOWN_ISSUES Q69).
 - A `projection` cursor with `"async": true` saves its rows on a background thread, which the budget does not follow
   yet; a blocking projection is counted.
 - The budget is checked by the discrete controllers the service uses (`M1ElasticUniGraphProvider`); the older

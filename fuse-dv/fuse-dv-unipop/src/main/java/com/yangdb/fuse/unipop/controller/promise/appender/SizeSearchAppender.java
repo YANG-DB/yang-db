@@ -41,6 +41,7 @@ public class SizeSearchAppender implements SearchAppender<LimitContext> {
         searchBuilder.setLimit(context.getLimit() < 0 ?
                 configuration.getElasticGraphDefaultSearchSize() :
                 Math.min(context.getLimit(), configuration.getElasticGraphMaxSearchSize()));
+        searchBuilder.setCapped(context.getLimit() < 0);
 
         searchBuilder.setScrollSize(configuration.getElasticGraphScrollSize());
         searchBuilder.setScrollTime(configuration.getElasticGraphScrollTime());

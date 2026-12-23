@@ -29,7 +29,7 @@ import static org.junit.Assert.*;
  * per node read.
  */
 public class StandardPageDriverBudgetTest {
-    private static final class StubCursor implements Cursor<Object> {
+    private static class StubCursor implements Cursor<Object> {
         StubCursor(int nodesPerPage) {
             this.nodesPerPage = nodesPerPage;
         }
@@ -82,6 +82,23 @@ public class StandardPageDriverBudgetTest {
         assertNull(stub.seen.get());
         assertEquals(5, page.getSize());
         assertNull(page.getTruncated());
+    }
+
+    @Test
+    public void testTruncateWithoutALimitStillRunsUnderAScopeThatFlagsTheScanCap() {
+        // Q69: the engine's scan cap reads the cursor's onBreach from its scope, so truncate alone gets one
+        StubCursor stub = new StubCursor(2) {
+            @Override
+            public QueryResultBase getNextResults(int numResults) {
+                QueryResultBase page = super.getNextResults(numResults);
+                BudgetScope.current().breached(com.yangdb.fuse.model.budget.BudgetBreach.SCAN_LIMIT, 2, "A");
+                return page;
+            }
+        };
+        QueryResultBase page = driver(null).nextResults(cursor(stub, new TraversalBudget(null, null, null, null, truncate)), 10);
+        assertNotNull(stub.seen.get());
+        assertEquals(2, page.getSize());
+        assertEquals(com.yangdb.fuse.model.budget.BudgetBreach.SCAN_LIMIT, page.getTruncated().getBudget());
     }
 
     @Test

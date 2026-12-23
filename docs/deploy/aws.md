@@ -557,6 +557,19 @@ more than 5,000,000 rows (the quickstart value, and the one the image ships) ans
 pages. Raise it for a domain that holds more rows than that and is read whole (KNOWN_ISSUES Q68 asks whether such a scan should count
 this way). The smoke test raises `maxNodes` and `timeoutMs` for a bulk load, see [the smoke README](aws/smoke/README.md).
 
+A second limit caps a large read: `opensearch.default_search_size` (engine default and the shipped Dragons config:
+10,000,000) is the most rows one search of a step reads when the step has no limit of its own, such as a scan of a type
+or a hop without a `LIMIT`. Until 0.19.0 the search ended at that count without an error or a flag, so a read or count
+of more rows answered exactly 10,000,000 (KNOWN_ISSUES Q69, found by the 10,000,500-row smoke run). Now it follows the
+cursor's `onBreach`, like a budget: HTTP 422 `scan limit reached: more than opensearch.default_search_size=...` with
+`fail` (the default, also for a cursor with no budget), or the first 10,000,000 rows flagged
+`truncated: {"budget": "scanLimit", ...}` with `truncate`. Exactly 10,000,000 rows is complete and not flagged. A count
+the planner pushes into one search (the hit total) is not capped. For a domain whose types hold more rows than that and
+are read whole, raise `opensearch.default_search_size` in the engine's `application.conf` together with `maxNodes` (and
+`timeoutMs`); how many rows one engine task reads within its heap and time is not measured. A projection with
+`"async": true` reads without the cursor's budget, so past the cap it fails (its progress says so) even when the cursor
+asked for `truncate`.
+
 The planner also reads `maxNodes` (F2.2, 0.19.0): it caps its cost estimate of a variable-length relationship
 `[:T*n..m]` at that value. The pattern-estimator configurations use it; the shipped count-based configuration doesn't.
 

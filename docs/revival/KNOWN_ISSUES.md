@@ -364,6 +364,31 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q69 — A search with no limit ended in silence at the engine's scan cap (`opensearch.default_search_size`) · **fixed**
+- **Found by** the 10,000,500-row AWS smoke run (2026-12-22): a count over more than 10,000,000 rows answered exactly
+  10,000,000. The cause below is confirmed from the code, not from the run.
+- **Cause:** a step with no limit of its own (a scan or a hop without a `LIMIT` pushed into it) searches with
+  `opensearch.default_search_size` as its limit (`SizeSearchAppender`; engine default and the quickstart config 10,000,000).
+  `SearchHitScrollIterable` stopped reading at that count and ended the search like a complete one: no error and no
+  `truncated` flag. A count made by reading rows (the count cursor, a paged count, a projection) counted the cap. The count
+  the planner pushes into one search (`DiscreteElementReduceController`, the hit total with `track_total_hits`) was not
+  affected.
+- **Fix:** a search whose limit is the cap (`SearchBuilder.isCapped`) keeps reading until it sees a hit past the cap or
+  ends; at exactly the cap with nothing left the answer is complete and not flagged (one more page is read to know). A hit
+  past the cap follows the cursor's `onBreach`, like a traversal budget: `fail` (the default, also when the cursor has no
+  budget) refuses the call with HTTP 422 `scan limit reached: more than opensearch.default_search_size=N rows read under
+  '<hop>'` (`budget: scanLimit`), and `truncate` returns the first N rows with `truncated: {"budget": "scanLimit", ...}`.
+  A cursor that asks for `truncate` with no other limit now runs under a budget scope, so it gets the flag. A limit the
+  query asked for still ends the search in silence: that is the answer's size.
+- **Not changed:** a `LIMIT` larger than `opensearch.max_search_size` is still lowered to it in silence
+  (`SizeSearchAppender`); a projection with `"async": true` reads on a thread without the cursor's budget, so a scan past
+  the cap there is always refused (recorded as a failed projection).
+- **Tests:** `SearchHitScrollIterableTest` (below the cap, exactly at the cap on a page boundary and on the first page,
+  past it on a scroll and on a point in time, a refusal clears the scroll first, an asked limit unchanged),
+  `DiscreteScanCapTest` (embedded OpenSearch, cap 1,000: 500 rows, exactly 1,000 rows, 1,500 rows with no budget, `fail`
+  and `truncate`; the three over-cap cases fail without the fix), `StandardPageDriverBudgetTest` (truncate alone gets a
+  scope).
+
 ### Q68 — An unanchored paged scan of one type counts its nodes across the whole cursor, so it caps a bulk read at `maxNodes` · **open**, owner decision
 - **Found by** the 10,000,500-row AWS smoke run (2026-12-22): two checks, the paged count of the bulk Horse rows and the projection of about
   10,000,000 rows, failed with HTTP 422. The image ships `fuse.traversal.budget.maxNodes = 5000000`; `StandardPageDriver` makes one

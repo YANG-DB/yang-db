@@ -20,6 +20,7 @@ package com.yangdb.fuse.unipop.controller.common;
  * #L%
  */
 
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import org.apache.tinkerpop.gremlin.structure.Edge;
@@ -83,6 +84,23 @@ public final class BudgetedSearch {
             throw refusal;
         }
         return empty;
+    }
+
+    /**
+     * Q69: what a search of a step with no limit of its own does when it reads past the engine's cap
+     * ({@code opensearch.default_search_size}, its {@code limit}) and rows are left: what the budget of the page call
+     * running now says ({@code onBreach}); without a budget, refused, as {@code fail} is the default. Before this the
+     * search ended at the cap with no flag.
+     */
+    public static Runnable scanCap(long limit, StepDescriptor descriptor) {
+        BudgetScope scope = BudgetScope.current();
+        String hop = hop(descriptor);
+        return () -> {
+            if (scope == null) {
+                throw new BudgetExceededException(new BudgetBreach(BudgetBreach.SCAN_LIMIT, limit, hop));
+            }
+            scope.breached(BudgetBreach.SCAN_LIMIT, limit, hop);
+        };
     }
 
     /** the step's pattern tag (as the profile names it), else its description, else {@code ?} */

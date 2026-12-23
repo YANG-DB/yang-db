@@ -181,6 +181,9 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
                 searchBuilder.getScrollSize(),
                 searchBuilder.getScrollTime()
         );
+        if (searchBuilder.isCapped()) {
+            searchHits.onLimitPassed(BudgetedSearch.scanCap(searchBuilder.getLimit(), context.getStepDescriptor()));
+        }
         //log step controller query
         context.getStepDescriptor().getDescription().ifPresent(v->
                 profiler.get().setAnnotation(v,searchRequest.toString()));

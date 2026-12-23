@@ -104,6 +104,16 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
     public int getScrollSize() {
         return this.scrollSize;
     }
+
+    /**
+     * Q69: the limit is the engine's cap, not one the query asked for: a hit past it is not dropped in silence. The
+     * search reads on until it sees one or ends (one more page when a page ends exactly at the cap), and once every
+     * hit up to the cap is returned, {@code limitPassed} runs (it throws to refuse, or returns to end the search).
+     */
+    public SearchHitScrollIterable onLimitPassed(Runnable limitPassed) {
+        this.limitPassed = limitPassed;
+        return this;
+    }
     //endregion
 
     private ScrollProvisioning scrollProvision;
@@ -115,6 +125,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
 
     private int scrollTime;
     private int scrollSize;
+    private Runnable limitPassed;
     //endregion
 
 
@@ -149,6 +160,10 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
             while (this.searchHits.isEmpty() && !this.done) {
                 fetch();
             }
+            if (this.searchHits.isEmpty() && this.passed && this.iterable.limitPassed != null) {
+                this.passed = false;
+                this.iterable.limitPassed.run();
+            }
             return !this.searchHits.isEmpty();
         }
 
@@ -163,7 +178,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
 
         //region Private Methods
         private void fetch() {
-            if (this.counter >= this.iterable.getLimit()) {
+            if (stopsAtLimit()) {
                 finish();
                 return;
             }
@@ -185,7 +200,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
                 TotalHits total = response.getHits().getTotalHits();
                 boolean complete = hits.length < this.pageSize
                         || (total != null && total.relation() == TotalHits.Relation.EQUAL_TO && total.value() <= hits.length);
-                if (complete || this.counter >= this.iterable.getLimit()) {
+                if (complete || stopsAtLimit()) {
                     this.done = true;
                 }
                 return;
@@ -229,7 +244,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
                 }
                 take(hit, false);
             }
-            if (hits.length == 0 || this.counter >= this.iterable.getLimit()) {
+            if (hits.length == 0 || stopsAtLimit()) {
                 finish();
             }
         }
@@ -290,7 +305,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
             for (SearchHit hit : hits) {
                 take(hit, false);
             }
-            if (hits.length < this.pageSize || this.counter >= this.iterable.getLimit()) {
+            if (hits.length < this.pageSize || stopsAtLimit()) {
                 this.done = true;
                 return;
             }
@@ -317,7 +332,14 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
                 if (firstPage) {
                     this.returned.add(key(hit));
                 }
+            } else {
+                this.passed = true;
             }
+        }
+
+        /** the limit ends the search: once reached, or for the engine's cap (Q69) once a hit past it is seen */
+        private boolean stopsAtLimit() {
+            return this.counter >= this.iterable.getLimit() && (this.iterable.limitPassed == null || this.passed);
         }
 
         private String key(SearchHit hit) {
@@ -359,6 +381,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
         private int pageSize;
         private boolean started;
         private boolean done;
+        private boolean passed;
         private Object[] searchAfter;
         //endregion
     }

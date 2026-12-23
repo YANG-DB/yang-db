@@ -38,6 +38,7 @@ import com.yangdb.fuse.unipop.controller.promise.context.PromiseVertexFilterCont
 import com.yangdb.fuse.unipop.controller.promise.converter.SearchHitPromiseFilterEdgeConverter;
 import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
 import com.yangdb.fuse.unipop.controller.search.SearchOrderProviderFactory;
+import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import com.yangdb.fuse.unipop.predicates.SelectP;
 import com.yangdb.fuse.unipop.promise.TraversalConstraint;
@@ -150,6 +151,9 @@ public class PromiseVertexFilterController extends VertexControllerBase {
                 searchBuilder.getScrollSize(),
                 searchBuilder.getScrollTime()
         );
+        if (searchBuilder.isCapped()) {
+            searchHits.onLimitPassed(BudgetedSearch.scanCap(searchBuilder.getLimit(), searchVertexQuery.getStepDescriptor()));
+        }
 
         ElementConverter<SearchHit, Edge> converter = new SearchHitPromiseFilterEdgeConverter(graph);
         // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
