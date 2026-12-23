@@ -384,7 +384,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   (`SizeSearchAppender`); a projection with `"async": true` reads on a thread without the cursor's budget, so a scan past
   the cap there is always refused (recorded as a failed projection).
 - **Tests:** `SearchHitScrollIterableTest` (below the cap, exactly at the cap on a page boundary and on the first page,
-  past it on a scroll and on a point in time, a refusal clears the scroll first, an asked limit unchanged),
+  past it on a scroll and on a point in time, hits already returned are not past it, a refusal clears the scroll first, an asked limit unchanged),
   `DiscreteScanCapTest` (embedded OpenSearch, cap 1,000: 500 rows, exactly 1,000 rows, 1,500 rows with no budget, `fail`
   and `truncate`; the three over-cap cases fail without the fix), `StandardPageDriverBudgetTest` (truncate alone gets a
   scope).

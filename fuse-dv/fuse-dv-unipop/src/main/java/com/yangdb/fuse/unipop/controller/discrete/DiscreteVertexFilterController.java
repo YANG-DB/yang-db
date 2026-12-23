@@ -204,9 +204,7 @@ public class DiscreteVertexFilterController extends VertexControllerBase {
                 searchBuilder.getScrollSize(),
                 searchBuilder.getScrollTime()
         );
-        if (searchBuilder.isCapped()) {
-            searchHits.onLimitPassed(BudgetedSearch.scanCap(searchBuilder.getLimit(), context.getStepDescriptor()));
-        }
+        BudgetedSearch.capAtScanLimit(searchHits, searchBuilder, context.getStepDescriptor());
 
         //log step controller query
         context.getStepDescriptor().getDescription().ifPresent(v->

@@ -312,8 +312,9 @@ public class SearchHitScrollIterableTest {
         AtomicInteger breaches = new AtomicInteger();
         List<String> out = new ArrayList<>();
 
-        java.util.Iterator<SearchHit> it = new SearchHitScrollIterable(client, provisioning, search, order, 4, PAGE, 60000)
-                .onLimitPassed(breaches::incrementAndGet).iterator();
+        SearchHitScrollIterable capped = new SearchHitScrollIterable(client, provisioning, search, order, 4, PAGE, 60000);
+        capped.onLimitPassed(breaches::incrementAndGet);
+        java.util.Iterator<SearchHit> it = capped.iterator();
         while (it.hasNext()) {
             out.add(it.next().getId());
             assertEquals("the breach comes after the last capped hit, not before", 0, breaches.get());
@@ -327,6 +328,23 @@ public class SearchHitScrollIterableTest {
     }
 
     @Test
+    public void testAtTheEngineCapHitsAlreadyReturnedAreNotABreachButANewOneIs() {
+        // Q69: after a first page as large as the cap (3), a scroll page of hits already returned is not past the cap;
+        // the next page's new hit is
+        ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
+        ListenableActionFuture<SearchResponse> dupes = page("s1", hits(0, 3));
+        ListenableActionFuture<SearchResponse> fresh = page("s1", new SearchHit[]{hit(3)});
+        when(search.execute()).thenReturn(plain, dupes);
+        when(scroll.execute()).thenReturn(fresh);
+        AtomicInteger breaches = new AtomicInteger();
+
+        assertEquals(ids(0, 3), readCapped(3, breaches::incrementAndGet));
+
+        assertEquals(1, breaches.get());
+        verify(clear).addScrollId("s1");
+    }
+
+    @Test
     public void testPastTheEngineCapARefusalClearsTheScrollFirst() {
         // Q69: onBreach fail: the breach throws once the capped hits are read, and the scroll is already cleared
         ListenableActionFuture<SearchResponse> plain = page(null, hits(0, 3));
@@ -334,12 +352,12 @@ public class SearchHitScrollIterableTest {
         when(search.execute()).thenReturn(plain, first);
         List<String> out = new ArrayList<>();
 
+        SearchHitScrollIterable capped = new SearchHitScrollIterable(client, provisioning, search, order, 4, PAGE, 60000);
+        capped.onLimitPassed(() -> {
+            throw new IllegalStateException("refused");
+        });
         try {
-            new SearchHitScrollIterable(client, provisioning, search, order, 4, PAGE, 60000)
-                    .onLimitPassed(() -> {
-                        throw new IllegalStateException("refused");
-                    })
-                    .forEach(h -> out.add(h.getId()));
+            capped.forEach(h -> out.add(h.getId()));
             org.junit.Assert.fail("a hit past the cap must be refused");
         } catch (IllegalStateException e) {
             assertEquals("refused", e.getMessage());
@@ -405,9 +423,9 @@ public class SearchHitScrollIterableTest {
 
     private List<String> readCapped(long cap, Runnable limitPassed) {
         List<String> out = new ArrayList<>();
-        new SearchHitScrollIterable(client, provisioning, search, order, cap, PAGE, 60000)
-                .onLimitPassed(limitPassed)
-                .forEach(h -> out.add(h.getId()));
+        SearchHitScrollIterable capped = new SearchHitScrollIterable(client, provisioning, search, order, cap, PAGE, 60000);
+        capped.onLimitPassed(limitPassed);
+        capped.forEach(h -> out.add(h.getId()));
         return out;
     }
 

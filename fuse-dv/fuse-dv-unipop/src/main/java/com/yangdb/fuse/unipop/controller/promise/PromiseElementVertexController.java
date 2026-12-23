@@ -200,9 +200,7 @@ public class PromiseElementVertexController implements SearchQuery.SearchControl
                 searchBuilder.getScrollSize(),
                 searchBuilder.getScrollTime()
         );
-        if (searchBuilder.isCapped()) {
-            searchHits.onLimitPassed(BudgetedSearch.scanCap(searchBuilder.getLimit(), searchQuery.getStepDescriptor()));
-        }
+        BudgetedSearch.capAtScanLimit(searchHits, searchBuilder, searchQuery.getStepDescriptor());
 
         return convert(searchHits, new SearchHitPromiseVertexConverter(graph));
     }

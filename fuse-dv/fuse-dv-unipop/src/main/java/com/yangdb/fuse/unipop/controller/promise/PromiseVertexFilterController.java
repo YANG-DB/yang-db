@@ -151,9 +151,7 @@ public class PromiseVertexFilterController extends VertexControllerBase {
                 searchBuilder.getScrollSize(),
                 searchBuilder.getScrollTime()
         );
-        if (searchBuilder.isCapped()) {
-            searchHits.onLimitPassed(BudgetedSearch.scanCap(searchBuilder.getLimit(), searchVertexQuery.getStepDescriptor()));
-        }
+        BudgetedSearch.capAtScanLimit(searchHits, searchBuilder, searchVertexQuery.getStepDescriptor());
 
         ElementConverter<SearchHit, Edge> converter = new SearchHitPromiseFilterEdgeConverter(graph);
         // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read

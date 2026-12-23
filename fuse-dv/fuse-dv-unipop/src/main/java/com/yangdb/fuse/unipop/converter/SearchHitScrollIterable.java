@@ -110,9 +110,8 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
      * search reads on until it sees one or ends (one more page when a page ends exactly at the cap), and once every
      * hit up to the cap is returned, {@code limitPassed} runs (it throws to refuse, or returns to end the search).
      */
-    public SearchHitScrollIterable onLimitPassed(Runnable limitPassed) {
+    public void onLimitPassed(Runnable limitPassed) {
         this.limitPassed = limitPassed;
-        return this;
     }
     //endregion
 
