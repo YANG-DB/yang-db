@@ -29,16 +29,11 @@ import com.yangdb.fuse.model.results.LoadResponse;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.IndexPartitions;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.TimeSeriesIndexPartitions;
 import javaslang.Tuple2;
-import org.opensearch.action.DocWriteRequest;
-import org.opensearch.action.bulk.BulkItemResponse;
 import org.opensearch.action.bulk.BulkRequestBuilder;
-import org.opensearch.action.bulk.BulkResponse;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.action.index.IndexRequestBuilder;
 import org.opensearch.transport.client.Client;
 import org.opensearch.common.xcontent.XContentType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -54,7 +49,6 @@ import java.util.function.Consumer;
  * documents bulk loading utilities
  */
 public class LoadUtils {
-    private static final Logger logger = LoggerFactory.getLogger(LoadUtils.class);
 
     private static final SimpleDateFormat sdf = new SimpleDateFormat(GlobalConstants.DEFAULT_DATE_FORMAT);
     private static ObjectMapper mapper = new ObjectMapper();
@@ -224,36 +218,6 @@ public class LoadUtils {
     private static Date parsePartitionDate(String value) throws ParseException {
         synchronized (sdf) {
             return sdf.parse(value);
-        }
-    }
-
-    /**
-     * submit bulk request
-     *
-     * @param bulk
-     * @param upload
-     * @return
-     */
-    public static void submit(BulkRequestBuilder bulk, Response upload) {
-        //bulk index data
-        try {
-            BulkResponse responses = bulk.get();
-            final BulkItemResponse[] items = responses.getItems();
-            for (BulkItemResponse item : items) {
-                if (!item.isFailed()) {
-                    upload.success(item.getId());
-                } else {
-                    //log error
-                    BulkItemResponse.Failure failure = item.getFailure();
-                    DocWriteRequest<?> request = bulk.request().requests().get(item.getItemId());
-                    //todo - get additional information from request
-                    FuseError commitFailed = new FuseError("commit failed", failure.toString());
-                    upload.failure(commitFailed);
-                    logger.error(commitFailed.toString());
-                }
-            }
-        } catch (Exception err) {
-            upload.failure(new FuseError("commit failed", err.toString()));
         }
     }
 

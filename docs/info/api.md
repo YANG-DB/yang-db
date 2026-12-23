@@ -161,12 +161,18 @@ A large projection can be watched while it runs (since 0.14). `[GET] /fuse/query
 answers `state` (`running`, `done` or `failed`), `rows` and `pages` (bulk batches) saved so far, `errors` (documents
 the bulk writes refused), where the time went (`readNanos` waiting for searches, `engineNanos` in the engine,
 `writeNanos` waiting for the bulk writes; see [what they cover](../benchmarks/PROJECTION_TIMING.md)), `startedAt`,
-`finishedAt` and, when it failed, `error`. It answers 404 for a query this
+`finishedAt` and `error`: why it failed and, when `errors` is above 0, why documents were refused (up to 10 different
+causes, also on a `done` projection: refused documents don't stop it; a bulk that failed as a whole counts as one error). It answers 404 for a query this
 engine has not projected: the record is kept in memory, so a restart forgets it. By default the request that creates
 the projection cursor waits until every row is saved. With `"async": true` in the cursor request it answers at once
 and the rows are saved on a background thread (2 threads, `fuse.projection.async.threads`); poll the progress call
 until `state` is `done`. Async needs the cursor created with a body (`POST /fuse/query` with `createCursorRequest`, or
 `POST /fuse/query/{queryId}/cursor`); `/query/<language>/run` stays blocking.
+
+A projection reads its next page while up to 4 bulk writes are in flight (`fuse.projection.bulk.inFlight`; 1 waits for
+each write before reading on). A bulk that OpenSearch refuses because it is busy (HTTP 429) is sent again, up to
+`load.bulk.retries` (5) times with a doubling wait from `load.bulk.backoffMs` (200 ms). `rows` counts only rows
+OpenSearch has confirmed. See [the measurements](../benchmarks/PROJECTION_TIMING.md).
 
 Saved rows stay until you delete them (since 0.13):
 - `[GET] /fuse/projection?size=&ontology=` lists the queries with saved results, newest first: `queryId`, `ontology`,

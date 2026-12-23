@@ -48,7 +48,7 @@ public class ProjectionProgressRegistryTest {
         Assert.assertEquals(ProjectionProgress.State.running, mid.getState());
         Assert.assertNull(mid.getFinishedAt());
 
-        r.done("q1");
+        r.done("q1", null);
         ProjectionProgress end = r.get("q1").get();
         Assert.assertEquals(ProjectionProgress.State.done, end.getState());
         Assert.assertNotNull(end.getFinishedAt());
@@ -100,7 +100,7 @@ public class ProjectionProgressRegistryTest {
         ProjectionProgressRegistry r = new ProjectionProgressRegistry();
         r.start("q");
         r.page("q", 5, 0);
-        r.done("q");
+        r.done("q", null);
         r.start("q");
         Assert.assertEquals(0, r.get("q").get().getRows());
         Assert.assertEquals(ProjectionProgress.State.running, r.get("q").get().getState());
@@ -122,7 +122,7 @@ public class ProjectionProgressRegistryTest {
         ProjectionProgressRegistry r = new ProjectionProgressRegistry();
         r.start("running");
         r.start("finished");
-        r.done("finished");
+        r.done("finished", null);
         Assert.assertFalse("a running drain keeps its record", r.remove("running"));
         Assert.assertTrue(r.remove("finished"));
         Assert.assertFalse(r.get("finished").isPresent());
@@ -134,7 +134,7 @@ public class ProjectionProgressRegistryTest {
     public void expiryRemovesOnlyRecordsThatFinishedBeforeTheCutoff() {
         ProjectionProgressRegistry r = new ProjectionProgressRegistry();
         r.start("old");
-        r.done("old");
+        r.done("old", null);
         r.start("running");
         long cutoff = System.currentTimeMillis() + 1;
         Assert.assertEquals(1, r.removeFinishedBefore(cutoff));
@@ -148,7 +148,7 @@ public class ProjectionProgressRegistryTest {
         r.start("running");
         for (int i = 0; i < ProjectionProgressRegistry.MAX_FINISHED + 5; i++) {
             r.start("q" + i);
-            r.done("q" + i);
+            r.done("q" + i, null);
         }
         Assert.assertEquals(ProjectionProgressRegistry.MAX_FINISHED + 1, r.size());
         Assert.assertTrue(r.get("running").isPresent());

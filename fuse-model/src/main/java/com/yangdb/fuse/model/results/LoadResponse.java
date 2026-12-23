@@ -25,7 +25,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicLong;
 
 public interface LoadResponse<S, F> {
     LoadResponse EMPTY = new LoadResponse() {
@@ -84,21 +83,4 @@ public interface LoadResponse<S, F> {
             return responses;
         }
     }
-
-    /**
-     * create an assignment entity to repost the loading results
-     * @param load
-     * @return
-     */
-    static AssignmentCount buildAssignment(LoadResponse<String, FuseError> load) {
-        Long success = load.getResponses().stream().map(r -> r.getSuccesses().size()).count();
-        Long failed = load.getResponses().stream().map(r -> r.getFailures().size()).count();
-        Map<String, AtomicLong> results = new HashMap<>();
-        results.put("Success",new AtomicLong(success));
-        results.put("Failed",new AtomicLong(failed));
-        AssignmentCount assignmentCount = new AssignmentCount(results);
-        return assignmentCount;
-    }
-
-
 }

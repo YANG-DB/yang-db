@@ -30,7 +30,7 @@ The full module map is in [the architecture tutorial](../../docs/tutorial/archit
   | `csv` | `CsvTraversalCursor` |
   | `findPaths` | `FindPathsTraversalCursor` |
   | `graphHierarchy`, `hierarchyFlatten` | the hierarchy cursors |
-  | `projection` | `IndexProjectionCursor`: saves results into the `projection` index |
+  | `projection` | `IndexProjectionCursor`: saves results into the `projection` index, up to 4 bulk writes in flight (`fuse.projection.bulk.inFlight`, `ParallelBulks`) |
   | `inner` | `InnerQueryCursor` |
 - **Saved results** (`executor/projection`): `ProjectionReader` pages saved (projected) results back with
   `search_after`, and `ProjectionAggregator` aggregates them. They serve `GET /fuse/query/:id/projection[/aggregate]`.

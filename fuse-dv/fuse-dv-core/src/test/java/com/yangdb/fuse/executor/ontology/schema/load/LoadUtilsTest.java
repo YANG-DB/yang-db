@@ -6,7 +6,6 @@ import org.junit.Assert;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.opensearch.action.bulk.BulkAction;
-import org.opensearch.action.bulk.BulkItemResponse;
 import org.opensearch.action.bulk.BulkRequestBuilder;
 import org.opensearch.action.bulk.BulkResponse;
 import org.opensearch.action.index.IndexAction;
@@ -49,30 +48,6 @@ public class LoadUtilsTest {
         Assert.assertEquals(IndexRequest.OpType.CREATE, first.opType());
         Assert.assertEquals("entities first, then relations", "r0",
                 loaded._2().request().requests().get(20_000).id());
-    }
-
-    @Test
-    public void testCharacterizationOneRejectedBulkFailsTheWholeFile() {
-        BulkRequestBuilder bulk = Mockito.spy(new BulkRequestBuilder(Mockito.mock(Client.class), BulkAction.INSTANCE));
-        bulk.add(new IndexRequest("i").id("1").source("{}", org.opensearch.common.xcontent.XContentType.JSON));
-        Mockito.doThrow(rejection()).when(bulk).get();
-        Response upload = new Response("upload");
-        LoadUtils.submit(bulk, upload);
-        Assert.assertTrue("no row is reported loaded", upload.getSuccesses().isEmpty());
-        Assert.assertEquals("one failure for the whole bulk, no retry", 1, upload.getFailures().size());
-    }
-
-    @Test
-    public void testCharacterizationSubmitReportsItemsOneByOne() {
-        BulkRequestBuilder bulk = Mockito.spy(new BulkRequestBuilder(Mockito.mock(Client.class), BulkAction.INSTANCE));
-        bulk.add(new IndexRequest("i").id("1").source("{}", org.opensearch.common.xcontent.XContentType.JSON));
-        bulk.add(new IndexRequest("i").id("2").source("{}", org.opensearch.common.xcontent.XContentType.JSON));
-        Mockito.doReturn(new BulkResponse(new BulkItemResponse[]{ok(0, "1"), failed(1, "2", new IllegalStateException("conflict"))}, 1))
-                .when(bulk).get();
-        Response upload = new Response("upload");
-        LoadUtils.submit(bulk, upload);
-        Assert.assertEquals(Arrays.asList("1"), upload.getSuccesses());
-        Assert.assertEquals(1, upload.getFailures().size());
     }
 
     // ---- F10a ----

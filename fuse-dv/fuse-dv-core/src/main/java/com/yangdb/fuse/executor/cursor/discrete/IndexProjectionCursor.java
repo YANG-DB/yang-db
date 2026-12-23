@@ -20,6 +20,7 @@ package com.yangdb.fuse.executor.cursor.discrete;
  * #L%
  */
 
+import com.google.common.base.Throwables;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
@@ -35,20 +36,17 @@ import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.projection.ProjectionAssignment;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
-import com.yangdb.fuse.model.results.AssignmentsProjectionResult;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
-import com.yangdb.fuse.model.results.LoadResponse;
-import com.yangdb.fuse.model.results.LoadResponse.LoadResponseImpl;
 import javaslang.Tuple2;
 import org.opensearch.action.bulk.BulkRequestBuilder;
 import org.opensearch.action.index.IndexRequest;
 
-import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.yangdb.fuse.executor.projection.ProjectionIndex;
 import static com.yangdb.fuse.model.results.AssignmentsQueryResult.Builder.instance;
-import static com.yangdb.fuse.model.results.LoadResponse.buildAssignment;
 
 /**
  * this cursor will create a new Index which is the query result projection and populate this index with the query results as the arrive
@@ -56,23 +54,32 @@ import static com.yangdb.fuse.model.results.LoadResponse.buildAssignment;
 public class IndexProjectionCursor extends PathsTraversalCursor {
 
     public static class Factory implements CursorFactory {
-        public Factory() {
-            this(new ProjectionProgressRegistry());
-        }
-
-        public Factory(ProjectionProgressRegistry progress) {
+        /**
+         * @param bulksInFlight see {@link #BULKS_IN_FLIGHT}
+         * @param retry         the retries and the first wait of a refused bulk
+         */
+        public Factory(ProjectionProgressRegistry progress, int bulksInFlight, LoadSettings retry) {
             this.progress = progress;
+            this.bulksInFlight = bulksInFlight;
+            this.retry = retry;
         }
 
         //region CursorFactory Implementation
         @Override
         public Cursor createCursor(Context context) {
-            return new IndexProjectionCursor((TraversalCursorContext) context, progress);
+            return new IndexProjectionCursor((TraversalCursorContext) context, progress, bulksInFlight, retry);
         }
         //endregion
 
         private final ProjectionProgressRegistry progress;
+        private final int bulksInFlight;
+        private final LoadSettings retry;
     }
+
+    /** config key: the bulk writes a projection has in flight at most; with 1 it waits for each before reading on */
+    public static final String BULKS_IN_FLIGHT = "fuse.projection.bulk.inFlight";
+    /** measured, see docs/benchmarks/PROJECTION_TIMING.md */
+    public static final int DEFAULT_BULKS_IN_FLIGHT = 4;
 
     /**
      * This projection mapping is a single unified index containing the entire ontology wrapped into a single index so that
@@ -114,13 +121,10 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
      *   }
      *
      */
-    public IndexProjectionCursor(TraversalCursorContext context) {
-        this(context, new ProjectionProgressRegistry());
-    }
-
-    public IndexProjectionCursor(TraversalCursorContext context, ProjectionProgressRegistry progress) {
+    public IndexProjectionCursor(TraversalCursorContext context, ProjectionProgressRegistry progress, int bulksInFlight, LoadSettings retry) {
         super(context);
         this.progress = progress;
+        this.bulks = new ParallelBulks(bulksInFlight, retry, context.getClient(), this::saved);
         withRelationshipEndStubs();
     }
 
@@ -180,26 +184,80 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
                 && ((ProjectionCursorRequest) context.getCursorRequest()).isAsync();
     }
 
-    /** pages through the query, saving each page, until it is empty; progress is updated after every bulk write */
+    /** pages through the query, saving each page, until it is empty; progress is updated as each bulk write is answered */
     private void drain(String queryId, int numResults) {
+        Throwable failure = null;
+        try {
+            savePages(queryId, numResults);
+        } catch (RuntimeException | Error e) { // never let a failure kill the pool thread
+            failure = e;
+        } finally {
+            // idle before the record says it ended: whoever sees `done` or `failed` finds the cursor idle
+            drains.decrementAndGet();
+        }
+        RuntimeException refused = takeRefusals();
+        if (failure == null) {
+            progress.done(queryId, refused);
+            return;
+        }
+        if (refused != null) {
+            failure.addSuppressed(refused);
+        }
+        progress.failed(queryId, failure);
+        if (!async()) {
+            Throwables.throwIfUnchecked(failure);
+        }
+        // nobody gets this error back but the progress record: the whole of it, with its causes, goes to the log
+        LOGGER.warn("projection of query {} failed", queryId, failure);
+    }
+
+    /** returns or throws only when no bulk is in flight */
+    private void savePages(String queryId, int numResults) {
         try {
             boolean empty;
             do {
                 empty = super.getNextResults(numResults).getAssignments().isEmpty();
             } while (!empty);
-            progress.done(queryId);
-        } catch (RuntimeException | Error e) { // never let a failure kill the pool thread
-            progress.failed(queryId, e);
-            if (!async()) {
-                throw e;
-            }
-            // nobody gets this error back but the progress record: the whole of it, with its causes, goes to the log
-            LOGGER.warn("projection of query {} failed", queryId, e);
-        } finally {
-            drains.decrementAndGet();
+            awaitBulks(queryId, bulks::finish);
+        } catch (RuntimeException | Error e) {
+            awaitBulks(queryId, bulks::abandon);
+            throw e;
         }
     }
 
+    private void awaitBulks(String queryId, Runnable wait) {
+        long start = System.nanoTime();
+        wait.run();
+        progress.time(queryId, 0, 0, System.nanoTime() - start);
+    }
+
+    /** a bulk is answered: only now its rows count as saved; one that failed as a whole counts as one error */
+    void saved(Response bulk) {
+        progress.page(context.getQueryResource().getQueryMetadata().getId(), bulk.getSuccesses().size(), bulk.getFailures().size());
+        synchronized (refusals) {
+            for (FuseError refusal : bulk.getFailures()) {
+                if (refusals.size() < MAX_REFUSALS) {
+                    // the texts name the document: two that differ only in numbers (ids are numbers) are one cause
+                    refusals.putIfAbsent(String.valueOf(refusal.getErrorDescription()).replaceAll("-?\\d+", ""), refusal);
+                }
+            }
+        }
+    }
+
+    /** the causes of the refused documents as one error, or null when none was refused */
+    private RuntimeException takeRefusals() {
+        synchronized (refusals) {
+            if (refusals.isEmpty()) {
+                return null;
+            }
+            RuntimeException refused = new IllegalStateException("some rows were not saved");
+            refusals.values().forEach(refusal -> refused.addSuppressed(new FuseError.FuseErrorException(refusal.getErrorDescription(), refusal)));
+            refusals.clear();
+            return refused;
+        }
+    }
+
+    /** reads the next page and sends its rows; returns the rows read, saved or not yet */
     protected AssignmentsQueryResult toQuery(int numResults) {
         // the page's searches are timed by the call's profile when it has one, else by a scope of the page's own (a
         // null check per element, no ids kept): the read time is what they took, the engine time the rest (F3's hooks)
@@ -217,33 +275,20 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             }
         }
         long read = scope.requestNanos() - readBefore;
-        //transform assignments results to projection document
-        AssignmentsProjectionResult projectionResult = new AssignmentsProjectionResult();
-        projectionResult.setPattern(result.getPattern());
-        projectionResult.setQueryId(result.getQueryId());
-        projectionResult.setCursorId(result.getCursorId());
-        projectionResult.setTimestamp(result.getTimestamp());
-
-        if(result.getAssignments().isEmpty()) {
+        if (result.getAssignments().isEmpty()) {
             progress.time(result.getQueryId(), read, System.nanoTime() - start - read, 0);
-            projectionResult.setAssignments(Collections.emptyList());
-            return projectionResult;
+            return result;
         }
 
+        //transform assignments results to projection document
         DataTransformerContext<List<ProjectionAssignment>> context = transformer().transform(result, GraphDataLoader.Directive.INSERT);
         //load bulk requests
         Tuple2<Response, BulkRequestBuilder> bulk = LoadUtils.load(resolver, this.context.getClient(), (DataTransformerContext) context, IndexRequest.OpType.INDEX);
         long writeStart = System.nanoTime();
         //submit bulk request
-        LoadUtils.submit(bulk._2(), bulk._1());
+        bulks.send(bulk._2(), bulk._1());
         progress.time(result.getQueryId(), read, writeStart - start - read, System.nanoTime() - writeStart);
-        LoadResponse<String, FuseError> load = new LoadResponseImpl().response(context.getTransformationResponse()).response(bulk._1());
-        // count the bulk write's own response only: the transformation's response lists every document as well,
-        // so summing all of load.getResponses() would count each saved row twice
-        progress.page(result.getQueryId(), bulk._1().getSuccesses().size(), bulk._1().getFailures().size());
-        //report back the projection results
-        projectionResult.setAssignments(Collections.singletonList(buildAssignment(load)));
-        return projectionResult;
+        return result;
     }
 
     // private region
@@ -251,6 +296,10 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     private PartitionResolver.StaticPartitionResolver resolver;
     private ProjectionTransformer transformer;
     private final ProjectionProgressRegistry progress;
+    private final ParallelBulks bulks;
+    // the causes of refused documents a record names at most; the log has the refusal of every document
+    private static final int MAX_REFUSALS = 10;
+    private final Map<String, FuseError> refusals = new LinkedHashMap<>();
     // drains queued or running: counted, so one ending never clears another's (two calls racing past the running check)
     private final java.util.concurrent.atomic.AtomicInteger drains = new java.util.concurrent.atomic.AtomicInteger();
 

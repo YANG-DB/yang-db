@@ -60,7 +60,7 @@ public class ProjectionProgress {
     /** bulk batches saved so far */
     public long getPages() { return pages; }
 
-    /** documents the bulk writes refused */
+    /** documents the bulk writes refused; a bulk that failed as a whole counts as one */
     public long getErrors() { return errors; }
 
     /** time spent waiting for OpenSearch to answer the query's searches and scrolls */
@@ -69,14 +69,14 @@ public class ProjectionProgress {
     /** the rest of each page: the traversal between searches, turning rows into documents, preparing the index once */
     public long getEngineNanos() { return engineNanos; }
 
-    /** time spent waiting for the bulk writes */
+    /** time the reading waited for the bulk writes: sending each, waiting for a free slot, retries, the last answers */
     public long getWriteNanos() { return writeNanos; }
 
     public long getStartedAt() { return startedAt; }
 
     public Long getFinishedAt() { return finishedAt; }
 
-    /** why it failed; only when the state is {@code failed} */
+    /** why it failed and why documents were refused; also set when the state is {@code done} with {@code errors} */
     public String getError() { return error; }
 
     public void setQueryId(String queryId) { this.queryId = queryId; }
