@@ -50,6 +50,7 @@ is not used; it needs a question to the owner first.
 | `maxPaths` always-on cost, measured locally | Whether the default of 100,000 is right: today "not measured". Local data only (Dragons, LDBC SF0.1); a large-graph figure needs AWS and is added in the AWS session | 2 | O | 2 x $5.5 = $11 ($8-17) | 0.6 | a running engine | the local data is small, so the result may say little | no (large graph: yes) | **in** |
 | MCP HTTP: try the fallback with a real client | The 0.19.0 notes say the fallback "has not been tried with a real client". A real-client check, written up. The 2026-07-28 stateless revision is **not** in this item | 1 | S | $3 ($2-5) | 0.3 | none | the client may expose gaps that need work: then size again | no | **in** |
 | MCP stateless revision (2026-07-28) | Newer MCP clients without a handshake | 2 | S | 2 x $3 = $6 ($4-9) | 0.6 | none | the spec moves | no | **out** (wait for a client that needs it) |
+| Research: split one projection into disjoint slices run on several engines | An answer, with numbers, to: can one large index projection be split into N disjoint slices, run in parallel on several YANG-DB engines, and produce the same target index faster, in proportion to N, until a measured limit? Why: on the local single node ([PROJECTION_TIMING](../benchmarks/PROJECTION_TIMING.md) and parallel bulks #535) the scan write phase was 61% of the time, and 4 bulks in flight made a scan about 1.9x and a traversal about 1.4x faster; a cursor lives on the engine that created it, so one projection cannot use a second engine; whether the engine or OpenSearch limits a projection on the real 3-node cluster is not measured. Sub-questions: (1) where is the limit at N=1 on the 3-node domain with parallel bulks (engine read and traversal, or OpenSearch write)? If OpenSearch, slicing does not help. (2) How to slice with no overlap and nothing missed: a plain scan by shard, id range or hash of id; a traversal by slicing the starting nodes (check variable-length paths, `maxPaths` and patterns that revisit nodes); invariant, testable: the union of the slices equals the single projection, row for row. (3) The per-slice overhead (re-plan, re-read of the start nodes). (4) Where slices write: one shared target index from N engines, or N staging indices merged later; projection row ids unique across slices. (5) Coordination: a coordinator creates the slices, tracks progress and failure and gives one combined result; when one slice fails, what happens to the others and to the partial index (ties to F35.3b). (6) Routing: sticky sessions pin a cursor to an engine, so slices need pinning to different engines: is the unbuilt load-aware router needed, or is one slice per engine address enough? (7) Is it worth it against simply running many unrelated projections at once, which needs no new code? Method: first a local prototype that cuts one plain scan into N id-range slices run as N concurrent projections against one local node (tests sub-question 2 and the equality invariant with no new engine code); then the AWS window already in the plan: 3-node domain, N = 1, 2, 3 engines, 10M rows, scan and traversal, medians of 3, recording read, engine and write time per slice with the #533 timers. Hypotheses, written before measuring: **H1** a scan scales to about 2 engines, then OpenSearch limits it; **H2** a traversal scales further than a scan, since less of its time is writing; **H3** slicing a traversal by starting node gives the same rows for simple patterns but not for patterns that revisit nodes. Done when: the equality invariant is tested, the speed-up per N is measured with its limit named, and the recommendation is one of: build slicing, build only a "run these N projections at once" helper, or do nothing | 2 (local prototype; optional, not in the 45) | O | 2 x $5.5 = $11 ($8-17) (estimate) | 0.6 | the AWS window (item "10M rerun and a 100M-row run") for the N = 1, 2, 3 runs; parallel bulks merged (#535) and the #533 timers | the local prototype may say little about the cluster; patterns that revisit nodes may break the equality invariant | **yes** for the N = 1, 2, 3 runs: the owner's explicit word and an approval click for each | **decide after the AWS window** |
 
 ### 2b. Operations and scale
 
@@ -94,6 +95,7 @@ lane ports in the week plan.
 | **2** (days 3-6) | F35.3b PR B, then PR C | OpenTelemetry step 1; then F45 (Q36 projection first) | S6, then S7 with vectors |
 | **3** (days 5-8) | F35.4b docs; then F47 | F45 finish; the optional **AWS session** (after the engine fixes and the parallel bulk merge are on main, with the owner's word) | S7 finish; release prep notes |
 | **4** (days 8-10) | self-audit and fixes | release gate: full build, Docker e2e, coverage delta | release prep (poms, notes, site, timeline), the release itself, post-release PR |
+| **After the AWS window** | Research: split one projection into slices: local prototype first (optional), then read the N = 1, 2, 3 results | N = 1, 2, 3 engine runs inside the same AWS session, only with the owner's word | write-up of the recommendation |
 
 Parallel with care: lane A's F35.3b and lane B's OpenTelemetry both touch `fuse-service`; the week plan's rule
 (instrument through a separate listener, and the later one waits if it needs the same file) applies. F45 and F47
@@ -106,6 +108,9 @@ all AWS checks in one go, domain down, to share the unmeasured cost.
 |---|---|---|---|---|
 | **Recommended "in"** (sections 2a to 2c, plus the 10M and 100M session as agent work, plus 2 release units) | 45 | **$262** | **$197-394** | **~14** (10-19) |
 | The whole roadmap row for 0.20.0 as the owner set it (the "in" set plus F48, F49, F51.3, OTel-2, Terraform part 2, the 1 TB run agent side) | 65 | $405 | $304-608 | ~21 |
+
+Optional, not in the 45 units: the slicing research prototype (local, 2 units, 2 x $5.5 = $11, range $8-17, estimate); it
+is not in the $262 above, which stays the recommended total.
 
 Arithmetic for the recommended scope: Q-fix 50 + TS1/AR1 6 + stale sweep 3 + recordings 6 + `maxPaths` 11 + MCP 3 +
 parallel bulks 16.5 + F35.3b 50 + F35.4b 3 + OpenTelemetry 30 + AWS agent side 6 + F45 30 + F47 16.5 + S6 9 + S7 16.5 +
@@ -149,6 +154,9 @@ F45's protocol endpoint (keep the coverage table and `CONSTRUCT`/`ASK`).
 9. **Other open Cypher gaps** (Q41 to Q43): any in 0.20.0? **Recommend** no; they are refusals, not wrong answers.
 10. **Budget and date.** **Recommend** a $300 cap (about 1.15x the base) with a report at $315, and the release date
     from section 4.
+11. **Research: split one projection into disjoint slices run on several engines.** **Decide after the AWS window.** The
+    local prototype (about 2 units, estimate $11) can run before it; the N = 1, 2, 3 runs use the AWS session already
+    in the plan, with the owner's word and an approval click each.
 
 ## 6. Risks
 
