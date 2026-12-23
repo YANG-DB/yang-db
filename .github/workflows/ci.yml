@@ -240,6 +240,7 @@ jobs:
           python3 -m unittest discover -s docker/e2e -p 'test_os_diagnostics.py'
           python3 -m unittest discover -s examples/openalex -p 'test_openalex.py'
           python3 -m unittest discover -s examples/openalex/evidence -p 'test_evidence.py'
+          python3 -m unittest discover -s examples/fraud -p 'test_fraud.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test

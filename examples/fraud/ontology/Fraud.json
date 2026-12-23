@@ -1,0 +1,301 @@
+{
+  "ont": "Fraud",
+  "entityTypes": [
+    {
+      "eType": "Customer",
+      "name": "Customer",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "birthYear",
+        "country"
+      ]
+    },
+    {
+      "eType": "Company",
+      "name": "Company",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "sector",
+        "country"
+      ]
+    },
+    {
+      "eType": "Account",
+      "name": "Account",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "accountType",
+        "currency",
+        "country",
+        "opened",
+        "status"
+      ]
+    },
+    {
+      "eType": "Device",
+      "name": "Device",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "kind",
+        "os"
+      ]
+    },
+    {
+      "eType": "Address",
+      "name": "Address",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "street",
+        "city",
+        "country"
+      ]
+    },
+    {
+      "eType": "Loan",
+      "name": "Loan",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "amount",
+        "purpose",
+        "issued"
+      ]
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "Holds",
+      "name": "Holds",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Customer",
+          "eTypeB": "Account"
+        },
+        {
+          "eTypeA": "Company",
+          "eTypeB": "Account"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "since"
+      ]
+    },
+    {
+      "rType": "Transfer",
+      "name": "Transfer",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Account",
+          "eTypeB": "Account"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "amount",
+        "ts",
+        "day",
+        "currency",
+        "channel"
+      ]
+    },
+    {
+      "rType": "SignIn",
+      "name": "SignIn",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Device",
+          "eTypeB": "Account"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "lastSeen",
+        "logins"
+      ]
+    },
+    {
+      "rType": "LivesAt",
+      "name": "LivesAt",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Customer",
+          "eTypeB": "Address"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "DepositTo",
+      "name": "DepositTo",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Loan",
+          "eTypeB": "Account"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "amount",
+        "day"
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+    },
+    {
+      "pType": "birthYear",
+      "name": "birthYear",
+      "type": "int"
+    },
+    {
+      "pType": "country",
+      "name": "country",
+      "type": "string"
+    },
+    {
+      "pType": "sector",
+      "name": "sector",
+      "type": "string"
+    },
+    {
+      "pType": "accountType",
+      "name": "accountType",
+      "type": "string"
+    },
+    {
+      "pType": "currency",
+      "name": "currency",
+      "type": "string"
+    },
+    {
+      "pType": "opened",
+      "name": "opened",
+      "type": "date"
+    },
+    {
+      "pType": "status",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "pType": "kind",
+      "name": "kind",
+      "type": "string"
+    },
+    {
+      "pType": "os",
+      "name": "os",
+      "type": "string"
+    },
+    {
+      "pType": "street",
+      "name": "street",
+      "type": "string"
+    },
+    {
+      "pType": "city",
+      "name": "city",
+      "type": "string"
+    },
+    {
+      "pType": "amount",
+      "name": "amount",
+      "type": "float"
+    },
+    {
+      "pType": "purpose",
+      "name": "purpose",
+      "type": "string"
+    },
+    {
+      "pType": "issued",
+      "name": "issued",
+      "type": "date"
+    },
+    {
+      "pType": "since",
+      "name": "since",
+      "type": "date"
+    },
+    {
+      "pType": "ts",
+      "name": "ts",
+      "type": "date"
+    },
+    {
+      "pType": "day",
+      "name": "day",
+      "type": "string"
+    },
+    {
+      "pType": "channel",
+      "name": "channel",
+      "type": "string"
+    },
+    {
+      "pType": "lastSeen",
+      "name": "lastSeen",
+      "type": "date"
+    },
+    {
+      "pType": "logins",
+      "name": "logins",
+      "type": "int"
+    }
+  ]
+}

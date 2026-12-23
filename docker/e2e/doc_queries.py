@@ -2700,6 +2700,39 @@ def shortest_path_check(fuse, os_url):
 
 # --- F2.2 variable-length relationships [:T*n..m] (docs/revival/F2_2_IMPLEMENTATION_PLAN.md, PR 6) ----------------
 
+def post_cypher(fuse, q, cursor="paths", budget=None, page_size=100000, ontology="Dragons"):
+    """(status, body) of POST /query/cypher with a cursor and an optional traversal budget; the body is JSON when it
+    parses"""
+    req = {"cursorType": cursor, "createPageRequest": {"pageSize": page_size}}
+    if budget:
+        req["budget"] = budget
+    body = {"id": f"varlength-{time.time_ns()}", "name": "varlength", "type": "cypher", "ontology": ontology,
+            "query": q, "createCursorRequest": req}
+    try:
+        return 201, http("POST", f"{fuse}/query/cypher", body)
+    except urllib.error.HTTPError as e:
+        text = e.read().decode(errors="replace")
+        try:
+            return e.code, json.loads(text)
+        except ValueError:
+            return e.code, text
+    except Exception as e:  # noqa: BLE001 - a dropped connection fails this case, not the whole run
+        return 0, f"{type(e).__name__}: {e}"
+
+
+def page_of(d):
+    """the first page's data of a created query (post_cypher), or {}"""
+    try:
+        return d["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+    except (KeyError, IndexError, TypeError):
+        return {}
+
+
+def error_of(status, d):
+    text = d if isinstance(d, str) else json.dumps(d)
+    return f"HTTP {status}: " + text[max(text.find("errorDescription"), 0):][:200]
+
+
 def _walk(row, start, end):
     """a variable-length row's walk, (nodes, relationship ids) in level order, from the entity tagged start to the one
     tagged end: the levels are the relationships tagged <relTag>_r<i>, the nodes between them <relTag>_n<i>"""
@@ -2747,28 +2780,7 @@ def variable_length_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {label}\n        {shown}")
 
     def post(q, cursor="paths", budget=None, page_size=100000):
-        """(status, body) of POST /query/cypher with a cursor; the body is JSON when it parses"""
-        req = {"cursorType": cursor, "createPageRequest": {"pageSize": page_size}}
-        if budget:
-            req["budget"] = budget
-        body = {"id": f"varlength-{time.time_ns()}", "name": "varlength", "type": "cypher", "ontology": "Dragons",
-                "query": q, "createCursorRequest": req}
-        try:
-            return 201, http("POST", f"{fuse}/query/cypher", body)
-        except urllib.error.HTTPError as e:
-            text = e.read().decode(errors="replace")
-            try:
-                return e.code, json.loads(text)
-            except ValueError:
-                return e.code, text
-        except Exception as e:  # noqa: BLE001 - a dropped connection fails this case, not the whole run
-            return 0, f"{type(e).__name__}: {e}"
-
-    def page_of(d):
-        try:
-            return d["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
-        except (KeyError, IndexError, TypeError):
-            return {}
+        return post_cypher(fuse, q, cursor, budget, page_size)
 
     def cursor_of(d):
         """(query id, cursor id) of a created query, or (None, None)"""
@@ -2796,10 +2808,6 @@ def variable_length_check(fuse, os_url):
             return ""
         missing, extra = list((want - got).elements())[:2], list((got - want).elements())[:2]
         return f"expected {sum(want.values())} got {sum(got.values())}; missing {missing} extra {extra}"
-
-    def error_of(status, d):
-        text = d if isinstance(d, str) else json.dumps(d)
-        return f"HTTP {status}: " + text[max(text.find("errorDescription"), 0):][:200]
 
     # the first person with a unique name and a directed walk of two Know relationships, so every form has rows
     source = next((i for i in unique if _paths(out, i, 2, 2)), None)
@@ -3002,6 +3010,108 @@ def variable_length_check(fuse, os_url):
         msg = r.get("error") or " ".join(r.get("errors") or [])
         check(f"variable length refused: {label}", want in msg and msg.startswith("HTTP 400"),
               f"{q}{f' (cursorType={cursor})' if cursor else ''}\n        got: {msg[:200] or 'no error'}")
+    return failed
+
+
+# --- S5 fraud: transfers with planted fraud (examples/fraud) -----------------------------------------------------
+
+FRAUD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "fraud")
+
+
+def fraud_check(fuse, os_url):
+    """ROADMAP S5: synthetic transfers with planted fraud (examples/fraud), the first heavy user of variable-length
+    paths. Generates the data (fixed seed), loads it as the Fraud ontology, and runs every query of the fraud page
+    (fraud_queries.QUERIES) against its oracle, computed from the same generated rows: fixed patterns as distinct ids
+    per type and distinct relationships, variable-length ones row for row (each path's transfers in walk order). Then
+    the traversal budgets on the payment hub: a request's maxPaths refuses (422) or truncates (flagged), the engine's
+    default maxPaths refuses a walk in either direction that passes it, and a length over query.variableLength.maxHops
+    is refused (400). Returns the number of failed checks."""
+    sys.path.insert(0, FRAUD_DIR)
+    import fraud_data, fraud_queries as fq, load_fraud
+    print("\nFraud: transfers with planted rings, chains, mules and a hub (S5; oracle: the generated rows)")
+    failed = 0
+
+    def check(label, ok, shown):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {label}\n        {shown}")
+
+    data = fraud_data.generate()
+    g = fq.Graph(data)
+    try:
+        problems = load_fraud.load(fuse, os_url, data, reset=True)
+    except Exception as e:  # noqa: BLE001
+        problems = f"{type(e).__name__}: {str(e)[:300]}"
+    check("load the generated data (Fraud ontology, CSV loader)", not problems, f"problems: {problems}")
+    if problems:
+        return failed
+
+    t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "fraud", "data.js")).read()
+    page = [(q["id"], q["cypher"]) for q in json.loads(t[t.index("window.EXAMPLE = ") + 17:t.rindex(";")])["queries"]]
+    check("the fraud page's queries are the ones checked here", page == [(q[0], q[3]) for q in fq.QUERIES],
+          f"page: {[qid for qid, _ in page]}")
+
+    def rows_of(q, budget=None, cursor="paths"):
+        status, d = post_cypher(fuse, q, cursor, budget, ontology="Fraud")
+        return status, d, page_of(d) if status == 201 else {}
+
+    def walks(rows, qid):
+        got = Counter()
+        for row in rows:
+            *fixed, walk = fq.walk_of_row(row)
+            got[tuple(fixed) + (g.canonical(walk, *fq.WALK_ENDS[qid]),)] += 1
+        return got
+
+    def diff(want, got):
+        if want == got:
+            return ""
+        return (f"expected {sum(want.values())} got {sum(got.values())}; missing {list((want - got).elements())[:2]} "
+                f"extra {list((got - want).elements())[:2]}")
+
+    answers = fq.expected(g)
+    for qid, _, title, cypher, kind, _ in fq.QUERIES:
+        want = answers[qid]
+        if kind == "distinct":
+            r = run(fuse, cypher, ontology="Fraud")
+            got = r.get("error") or {"ents": r["ents"], "rels": r["rels"]}
+            check(f"{qid} {title}: {fq.shown(want)}", got == want, f"{cypher}\n        got: {got}")
+        else:
+            status, d, pg = rows_of(cypher)
+            shown = error_of(status, d) if status != 201 else diff(want, walks(pg.get("assignments") or [], qid))
+            check(f"{qid} {title}: {fq.shown(want)}, one row per path", status == 201 and not shown,
+                  f"{cypher}\n        {shown or 'rows equal the oracle'}")
+
+    # budgets on the hub. F11's walks per level: the request's maxPaths is over the first level and under the second
+    hub_q = next(q[3] for q in fq.QUERIES if q[0] == "F11")
+    hub_walks, levels = answers["F11"], g.level_sizes(fraud_data.PLANTED["hub"], 2)
+    total = sum(hub_walks.values())
+    status, d, pg = rows_of(hub_q, cursor="count")
+    counts = {k: v for row in pg.get("assignments") or [] for k, v in row.items() if k != "id"}
+    check(f"F11 count cursor: every path counted, {{'Transfer': {total}, 'Account': {2 * total}}}",
+          counts == {"Transfer": total, "Account": 2 * total}, counts if status == 201 else error_of(status, d))
+    low = fq.LOW_PATHS
+    check(f"the hub's walks per level {levels} put maxPaths={low} between the first and the second",
+          levels[0] <= low < levels[1], levels)
+    status, d, _ = rows_of(hub_q, {"maxPaths": low})
+    check(f"F11 with maxPaths={low}, onBreach fail: 422 naming the budget",
+          status == 422 and f"maxPaths={low}" in json.dumps(d), error_of(status, d) if status != 201 else "HTTP 201")
+    status, d, pg = rows_of(hub_q, {"maxPaths": low, "onBreach": "truncate"})
+    part = walks(pg.get("assignments") or [], "F11")
+    flag = (pg.get("truncated") or {}).get("budget")
+    check(f"F11 with maxPaths={low}, onBreach truncate: part of the paths, flagged maxPaths",
+          status == 201 and flag == "maxPaths" and 0 < sum(part.values()) < total and not (part - hub_walks),
+          f"HTTP {status}, truncated={flag}, {sum(part.values())} of {total} paths" if status == 201 else error_of(status, d))
+    deep = fq.undirected_level_sizes(g, fraud_data.PLANTED["hub"], 3)
+    status, d, _ = rows_of(fq.HUB_DEEP)
+    check(f"either direction, 1..3 transfers from the hub (walks per level {deep}): the engine's default "
+          f"maxPaths={fq.MAX_PATHS} refuses it, 422",
+          deep[-1] > fq.MAX_PATHS and status == 422 and f"maxPaths={fq.MAX_PATHS}" in json.dumps(d),
+          f"{fq.HUB_DEEP}\n        " + (error_of(status, d) if status != 201 else "HTTP 201"))
+    r = run(fuse, fq.TOO_DEEP, ontology="Fraud")
+    msg = r.get("error") or " ".join(r.get("errors") or [])
+    check(f"a length over the engine maximum {fq.MAX_HOPS}: 400", msg.startswith("HTTP 400")
+          and f"is over the engine maximum {fq.MAX_HOPS} (query.variableLength.maxHops)" in msg,
+          f"{fq.TOO_DEEP}\n        got: {msg[:200] or 'no error'}")
     return failed
 
 
@@ -3265,6 +3375,7 @@ def main(argv=None):
     failed += pattern_consistency_check(a.fuse, strict=True)
     failed += shortest_path_check(a.fuse, a.opensearch)
     failed += variable_length_check(a.fuse, a.opensearch)
+    failed += fraud_check(a.fuse, a.opensearch)
     failed += profile_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)

@@ -9,8 +9,11 @@ the default `core` profile skips it.
 | [dragons/ext](dragons/ext) | the Dragons domain's Guice module, playground and one-click tutorial load |
 | [dragons/datagen](dragons/datagen) | an offline generator of synthetic Dragons data |
 
-Each domain has an interactive page: [Dragons](https://yang-db.github.io/yang-db/examples/dragons/) and
-[Flights](https://yang-db.github.io/yang-db/examples/flights/) (sources in [docs/examples](../docs/examples)).
+Each domain has an interactive page: [Dragons](https://yang-db.github.io/yang-db/examples/dragons/),
+[Flights](https://yang-db.github.io/yang-db/examples/flights/) and
+[Fraud](https://yang-db.github.io/yang-db/examples/fraud/) (sources in [docs/examples](../docs/examples)). The Python
+samples ([flights](flights), [otel](otel), [openalex](openalex), [fraud](fraud)) are loaded by scripts, not built by
+Maven.
 
 See [dragons](dragons) for the domain as a whole, and
 [the architecture tutorial](../docs/tutorial/architecture/modules.md) for how the modules fit together.
