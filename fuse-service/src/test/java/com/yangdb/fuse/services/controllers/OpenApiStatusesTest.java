@@ -238,6 +238,16 @@ public class OpenApiStatusesTest {
     }
 
     @Test
+    public void testPageListDocuments404ForAnUnknownCursor() {
+        // Q57: the list route answers 404 for an unknown cursor (the driver has no page store)
+        PageDriver driver = mock(PageDriver.class);
+        when(driver.getInfo(anyString(), anyString())).thenReturn(Optional.empty());
+        Status answered = new StandardPageController(driver).getInfo("q", "1").status();
+        Assert.assertEquals(404, answered.getStatus());
+        assertDocuments(answered, "get", PAGE);
+    }
+
+    @Test
     public void testProjectionReadAndAggregateDocumentTheUnknownQuery() {
         int notFound = com.yangdb.fuse.services.appRegistrars.QueryControllerRegistrar.API.projectionNotFound("q")
                 .status().get().value();
