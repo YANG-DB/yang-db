@@ -3762,25 +3762,31 @@ class BulkLoadEngineBudget(unittest.TestCase):
             conf = self.extra_conf(command, **big)
             self.assertIn("fuse.traversal.budget.maxNodes = 20001000\n", conf, command)
             self.assertIn("fuse.traversal.budget.timeoutMs = 3400170\n", conf, command)
+            self.assertIn("\nopensearch.default_search_size = 20001000\n", conf, command)
+            self.assertNotIn("fuse.traversal.budget.opensearch", conf, command)
+            self.assertNotIn("max_search_size", conf, command)
 
     def test_the_caps_never_go_below_the_images_and_scale_off_sets_none(self):
         conf = self.extra_conf("engine", SMOKE_SCALE="medium")
         self.assertIn("fuse.traversal.budget.maxNodes = 5000000\n", conf)
         self.assertIn("fuse.traversal.budget.timeoutMs = 600000\n", conf)
+        self.assertIn("\nopensearch.default_search_size = 10000000\n", conf)
+        self.assertNotIn("default_search_size", self.extra_conf("engine"))
         self.assertNotIn("fuse.traversal.budget", self.extra_conf("engine"))
         self.assertNotIn("fuse.traversal.budget", self.extra_conf("refresh"))
         self.assertEqual("", self.sh("image-args").stdout.strip())
 
     def test_image_args_name_the_caps_and_results_json_records_them(self):
         args = self.sh("image-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="10000500").stdout.strip()
-        self.assertEqual("--engine-budget maxNodes=20001000,timeoutMs=3400170", args)
+        self.assertEqual("--engine-budget maxNodes=20001000,timeoutMs=3400170,opensearch.default_search_size=20001000", args)
         sc = HopExpectations().load()
         importlib.reload(sc)
-        sc.new_results("large", "m6g.large.search", 100, None, "2.19", "2026-12-18", engine_budget={"maxNodes": 20001000, "timeoutMs": 3400170})
+        budget = {"maxNodes": 20001000, "timeoutMs": 3400170, "opensearch.default_search_size": 20001000}
+        sc.new_results("large", "m6g.large.search", 100, None, "2.19", "2026-12-18", engine_budget=budget)
         path = os.path.join(tempfile.mkdtemp(), "results.json")
         self.addCleanup(shutil.rmtree, os.path.dirname(path))
         sc.write_results(path)
         with open(path) as f:
-            self.assertEqual({"maxNodes": 20001000, "timeoutMs": 3400170}, json.load(f)["engine_budget"])
+            self.assertEqual(budget, json.load(f)["engine_budget"])
         sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18")
         self.assertIsNone(sc.results["engine_budget"])

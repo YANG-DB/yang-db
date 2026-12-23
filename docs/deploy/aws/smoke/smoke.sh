@@ -563,12 +563,17 @@ cmd_assume() {
 # cursor), so a paged scan of the bulk rows breaches the image's 5,000,000 at about 5,000,001 nodes and the engine answers
 # 422: twice the bulk rows, and never below the image's 5,000,000. timeoutMs: 100,000 rows wrote in 11.3 s on a real run, so
 # 0.34 ms per row is three times that rate; NOT measured at this size, a starting value (never below the image's 600,000).
+# opensearch.default_search_size (not a budget key, written as is) is the most rows one unlimited search reads, and since
+# KNOWN_ISSUES Q69 a scan that reaches it with rows left answers 422 (scan limit reached); the image's is 10,000,000: twice
+# the bulk rows, never below that. opensearch.max_search_size (1,000,000,000 by default) only clamps a step's own limit, so
+# it stays.
 budget_overrides() {
     [ "$SCALE" != off ] || return 0
-    local nodes=$((BULK_ROWS * 2)) ms=$((BULK_ROWS * 34 / 100))
+    local nodes=$((BULK_ROWS * 2)) ms=$((BULK_ROWS * 34 / 100)) scan=$((BULK_ROWS * 2))
     [ "$nodes" -ge 5000000 ] || nodes=5000000
     [ "$ms" -ge 600000 ] || ms=600000
-    echo "maxNodes=$nodes timeoutMs=$ms"
+    [ "$scan" -ge 10000000 ] || scan=10000000
+    echo "maxNodes=$nodes timeoutMs=$ms opensearch.default_search_size=$scan"
 }
 
 # The extra engine config (stdout): the domain, the sigv4 sign-in, and for a bulk load (scale medium or large) the budget
@@ -585,7 +590,12 @@ opensearch.index.codec = ""
 opensearch.index.projection_codec = ""
 fuse.resources.sweepMinutes = 1
 EOF
-    for kv in $(budget_overrides); do echo "fuse.traversal.budget.${kv%%=*} = ${kv#*=}"; done
+    for kv in $(budget_overrides); do
+        case "$kv" in
+            opensearch.*) echo "${kv%%=*} = ${kv#*=}" ;;
+            *) echo "fuse.traversal.budget.${kv%%=*} = ${kv#*=}" ;;
+        esac
+    done
 }
 
 cmd_engine() {

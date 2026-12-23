@@ -85,8 +85,10 @@ that keeps the start of the engine's answer (masked) and the milliseconds it too
 Budgets under a bulk load: `fuse.traversal.budget.maxNodes` is counted across all the pages of one cursor, so it caps a paged read of the
 bulk rows, and the image ships 5,000,000 (a 10,000,500-row run answered 422 on its paged count and its projection; KNOWN_ISSUES Q68). For
 medium and large the smoke appends `maxNodes` (twice the bulk rows, never below 5,000,000) and `timeoutMs` (0.34 ms per row, never below
-600,000; three times the rate of the 100,000-row write, not measured at larger sizes, a starting value). At the default 250,000 rows of medium both floors win, so the values equal the image's; they
-rise past them from about 2,500,000 bulk rows (maxNodes) and 1,765,000 rows (timeoutMs) to the engine's config in both
+600,000; three times the rate of the 100,000-row write, not measured at larger sizes, a starting value) and, as the engine key
+`opensearch.default_search_size` (twice the bulk rows, never below the image's 10,000,000: a scan that reaches it with rows left answers 422 `scan limit reached`,
+KNOWN_ISSUES Q69; `opensearch.max_search_size` only clamps a step's own limit and stays). At the default 250,000 rows of medium the floors win, so the values equal the image's; they
+rise past them from about 2,500,000 bulk rows (maxNodes), 1,765,000 rows (timeoutMs) and 5,000,000 rows (default_search_size) to the engine's config in both
 engine starts, and records them in `results.json` as `engine_budget` (null for scale off: the image's own caps). A check that gets
 422 keeps only the budget, limit and hop of the engine's error in its failure message.
 

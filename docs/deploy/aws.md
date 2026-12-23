@@ -555,7 +555,7 @@ On an older engine, treat `maxFrontier` as a silent cap, not a refusal.
 `maxNodes` is counted across all the pages of one cursor, not per page, so it also caps a paged read of a large type: a scan of
 more than 5,000,000 rows (the quickstart value, and the one the image ships) answers 422 at about the 5,000,001st node, however small the
 pages. Raise it for a domain that holds more rows than that and is read whole (KNOWN_ISSUES Q68 asks whether such a scan should count
-this way). The smoke test raises `maxNodes` and `timeoutMs` for a bulk load, see [the smoke README](aws/smoke/README.md).
+this way). The smoke test raises `maxNodes`, `timeoutMs` and `opensearch.default_search_size` for a bulk load, see [the smoke README](aws/smoke/README.md).
 
 A second limit caps a large read: `opensearch.default_search_size` (engine default and the shipped Dragons config:
 10,000,000) is the most rows one search of a step reads when the step has no limit of its own, such as a scan of a type
