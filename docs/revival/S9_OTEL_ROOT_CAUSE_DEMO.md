@@ -23,7 +23,7 @@ is about **what can be asked, and how much code it takes**, with the speed cost 
 |---|---|
 | S2: ontology `Span`/`Service`/`Trace`, `ChildOf`/`Of`/`In`/`Calls`, loader and five e2e queries on a 2,035-span sample ([examples/otel](https://github.com/YANG-DB/yang-db/tree/main/examples/otel)) | done |
 | `shortestPath()` (F2.1), `?profile=true` (F3.1), `subgraph` cursor (F27), traversal budgets (F26), MCP server (F28), search inside Cypher (F34) | done |
-| Variable-length paths (F2.2) | planned, 0.18.0 |
+| Variable-length paths (F2.2) | done, 0.19.0 |
 | Aggregations in graph queries (F18) | not started: a stated gap |
 | Data at scale, planted incidents, a mapping for the OTel-native span fields, comparison harness | **new (this plan)** |
 

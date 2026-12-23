@@ -165,8 +165,14 @@ architecture. How the modules work together, and the path of a query through the
   unreturned ends in as id-only entities, so no edge dangles; `csv` columns follow `RETURN` (`p.id`, `p.<each
   property>`, `d.name`; an explicit `csvElements` wins); `count` counts the returned elements only. Every cursor returns one row per distinct match (7.13): a path that uses one relationship twice is not a match, and a match that comes again (every variable bound to the same element) is dropped, across pages. It refuses, with `Unsupported Cypher RETURN`, aliases (`AS`), `RETURN DISTINCT`,
   functions and expressions, path variables, unknown variables or properties, and `ORDER BY` / `SKIP` / `LIMIT`
-  (they used to be silently ignored, Q34). Any clause other than the first `MATCH` and the `RETURN` (a second `MATCH`,
-  `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`) is refused with `Unsupported Cypher clause` (Q35).
+  (they used to be silently ignored, Q34), except `ORDER BY search.score(n) DESC [LIMIT k]` on a pattern of one node
+  with a search predicate. Accepted: one non-optional `MATCH` with its `WHERE` (several comma-separated patterns, fixed
+  hops, `shortestPath` and `[:T*n..m]` below) and one `RETURN`. Refused with `Unsupported Cypher clause` (Q35), the
+  tests prove it for these: a second `MATCH`, `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`; the translator refuses any
+  other clause the same way (it accepts only the first `MATCH` and the `RETURN`). Open gaps in valid Cypher: untyped
+  relationships `-[r]->` may fail validation (Q41), `exists { … }` and `CALL … YIELD *` fail to parse (Q42), and a few
+  patterns crash instead of running or being refused (Q43), see
+  [KNOWN_ISSUES](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md).
 - Text filters (ROADMAP F34): `CONTAINS`, `STARTS WITH`, `ENDS WITH` and `=~` compare the whole value,
   case-sensitive (on 0.12.0 and earlier only `=~` works, and a text filter on a hop's target can return nothing:
   KNOWN_ISSUES Q27–Q29, Q32).
