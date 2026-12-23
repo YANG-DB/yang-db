@@ -95,7 +95,7 @@ h2{font-size:clamp(28px,4vw,42px);line-height:1.15;letter-spacing:-.02em;margin:
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;z-index:-1;pointer-events:none;background:linear-gradient(transparent,var(--bg))}
 @media (max-width:900px){.hero::before{background:color-mix(in srgb,var(--bg) 72%,transparent)}}
 .hero>.wrap{width:100%}
-.hero-inner{padding:72px 0 96px;max-width:640px;pointer-events:none}
+.hero-inner{padding:72px 0 0;max-width:640px;pointer-events:none}
 .hero-inner a,.hero-inner button{pointer-events:auto}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 80%,transparent);color:var(--text-2);font-size:13px}
 .chip b{background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:999px;font-weight:600}
@@ -109,7 +109,7 @@ h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--
 @keyframes blink{50%{opacity:.35}}
 @media (max-width:640px){.hero-caption{left:16px;right:16px;transform:none;white-space:normal;justify-content:center;bottom:16px;font-size:11px}}
 /* hero: the example pages */
-.ex-links{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:26px;max-width:660px}
+.ex-links{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:30px 0 96px;pointer-events:none}
 .ex-card{pointer-events:auto;display:grid;grid-template-columns:118px 1fr;align-items:stretch;border-radius:12px;overflow:hidden;border:1px solid var(--border-2);background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);box-shadow:var(--shadow);transition:transform .2s,border-color .2s,box-shadow .2s}
 .ex-card:hover{text-decoration:none;transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 34px var(--glow)}
 .ex-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -119,11 +119,9 @@ h1 .grad{background:linear-gradient(100deg,var(--person),var(--guild) 50%,var(--
 .ex-card .k{font:600 10px/1 "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
 .ex-card b{font-size:15px;margin-top:3px}
 .ex-card small{font-size:12px;color:var(--text-2);line-height:1.35}
-.ex-card.noimg{grid-template-columns:1fr}
-.ex-card .types{display:block;padding:8px 12px;font:500 11px/1.4 "JetBrains Mono",monospace;color:var(--text-2);background:#0b0f17;border-bottom:1px solid var(--border)}
-@media (min-width:901px){.ex-card.noimg{grid-template-rows:auto auto}.ex-card{grid-template-columns:1fr;grid-template-rows:92px auto}.ex-card img{width:100%;height:92px;min-height:0;border-right:0;border-bottom:1px solid var(--border)}}
-@media (max-width:900px){.ex-links{grid-template-columns:1fr 1fr;max-width:620px}}
-@media (max-width:560px){.ex-links{grid-template-columns:1fr}}
+@media (min-width:1101px){.ex-card{grid-template-columns:1fr;grid-template-rows:auto 1fr}.ex-card img{width:100%;height:auto;aspect-ratio:16/9;min-height:0;border-right:0;border-bottom:1px solid var(--border)}.ex-card .t{justify-content:flex-start;padding:9px 10px}.ex-card b{font-size:14px}.ex-card small{font-size:11.5px}}
+@media (max-width:1100px){.ex-links{grid-template-columns:repeat(3,minmax(0,1fr))}.ex-card{grid-template-columns:1fr;grid-template-rows:auto 1fr}.ex-card img{width:100%;height:auto;aspect-ratio:16/9;min-height:0;border-right:0;border-bottom:1px solid var(--border)}}
+@media (max-width:560px){.ex-links{grid-template-columns:repeat(2,minmax(0,1fr))}.ex-card small{font-size:11px}}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;font-size:13px;color:var(--text-3)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -314,37 +312,37 @@ footer a{color:var(--text-2)}
         </a>
         <a class="btn btn-ghost" href="#map">Map your indices</a>
       </div>
-      <div class="ex-links" aria-label="Interactive examples">
-        <a class="ex-card" href="examples/otel/index.html">
-          <img src="examples/assets/otel-preview.jpg" width="720" height="406" alt="A query result graph: the spans checkout calls and the services they belong to" loading="eager">
-          <span class="t"><span class="k">Interactive example</span><b>Traces →</b><small>OpenTelemetry spans, queried in place</small></span>
-        </a>
-        <a class="ex-card" href="examples/flights/index.html">
-          <img src="examples/assets/flights-preview.jpg" width="720" height="406" alt="A query result graph: flights from Sydney Kingsford Smith to the airports they land at" loading="eager">
-          <span class="t"><span class="k">Interactive example</span><b>Flights →</b><small>OpenSearch's sample flights as a graph</small></span>
-        </a>
-        <a class="ex-card" href="examples/dragons/index.html">
-          <img src="examples/assets/dragons-preview.jpg" width="720" height="405" alt="The Dragons ontology drawn as a graph: Person, Dragon, Horse, Guild, Kingdom and Profession, joined by Own, Know, Fire and other relationships" loading="eager">
-          <span class="t"><span class="k">Interactive example</span><b>Dragons →</b><small>Schema, indices, live Cypher, projection</small></span>
-        </a>
-        <a class="ex-card noimg" href="examples/imdb/index.html">
-          <span class="types">Person · Title · Character</span>
-          <span class="t"><span class="k">Interactive example</span><b>IMDb →</b><small>Co-stars and degrees of separation (generated stand-in data)</small></span>
-        </a>
-        <a class="ex-card noimg" href="examples/ldbc/index.html">
-          <span class="types">Person · Forum · Post · Tag · Place</span>
-          <span class="t"><span class="k">Interactive example</span><b>LDBC social network →</b><small>The LDBC SNB at scale factor 0.1</small></span>
-        </a>
-        <a class="ex-card noimg" href="examples/fraud/index.html">
-          <span class="types">Account · Device · Transfer</span>
-          <span class="t"><span class="k">Interactive example</span><b>Fraud →</b><small>Rings and layering chains with variable-length paths</small></span>
-        </a>
-      </div>
       <div class="legend" aria-label="Legend for the animated graph">
         <span><i style="background:var(--person)"></i>Span</span>
         <span><i style="background:var(--dragon)"></i>Service</span>
         <span><i style="background:var(--kingdom)"></i>Trace</span>
       </div>
+    </div>
+    <div class="ex-links" aria-label="Interactive examples">
+      <a class="ex-card" href="examples/otel/index.html">
+        <img src="examples/assets/otel-preview.jpg" width="720" height="406" alt="A query result graph: the spans checkout calls and the services they belong to" loading="eager">
+        <span class="t"><span class="k">Interactive example</span><b>Traces →</b><small>OpenTelemetry spans, queried in place</small></span>
+      </a>
+      <a class="ex-card" href="examples/flights/index.html">
+        <img src="examples/assets/flights-preview.jpg" width="720" height="406" alt="A query result graph: flights from Sydney Kingsford Smith to the airports they land at" loading="eager">
+        <span class="t"><span class="k">Interactive example</span><b>Flights →</b><small>OpenSearch's sample flights as a graph</small></span>
+      </a>
+      <a class="ex-card" href="examples/dragons/index.html">
+        <img src="examples/assets/dragons-preview.jpg" width="720" height="405" alt="The Dragons ontology drawn as a graph: Person, Dragon, Horse, Guild, Kingdom and Profession, joined by Own, Know, Fire and other relationships" loading="eager">
+        <span class="t"><span class="k">Interactive example</span><b>Dragons →</b><small>Schema, indices, live Cypher, projection</small></span>
+      </a>
+      <a class="ex-card" href="examples/imdb/index.html">
+        <img src="examples/assets/imdb-icon.svg" width="720" height="405" alt="Illustration, not a query result: a film clapperboard and a star linked to people nodes" loading="eager">
+        <span class="t"><span class="k">Interactive example</span><b>IMDb →</b><small>Co-stars and degrees of separation (generated stand-in data)</small></span>
+      </a>
+      <a class="ex-card" href="examples/ldbc/index.html">
+        <img src="examples/assets/ldbc-icon.svg" width="720" height="405" alt="Illustration, not a query result: a small social network of people, forum, posts and a tag" loading="eager">
+        <span class="t"><span class="k">Interactive example</span><b>LDBC social network →</b><small>The LDBC SNB at scale factor 0.1</small></span>
+      </a>
+      <a class="ex-card" href="examples/fraud/index.html">
+        <img src="examples/assets/fraud-icon.svg" width="720" height="405" alt="Illustration, not a query result: accounts joined by transfers with one ring of transfers highlighted" loading="eager">
+        <span class="t"><span class="k">Interactive example</span><b>Fraud →</b><small>Rings and layering chains with variable-length paths</small></span>
+      </a>
     </div>
   </div>
   <div class="hero-caption" aria-live="off"><span class="dot"></span><span id="heroPath">MATCH (:Span)-[:ChildOf]->(:Span)</span></div>
