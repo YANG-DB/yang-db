@@ -66,7 +66,8 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   bulk_load {seconds, rows_per_second (both null unless every request was answered), requests, request_rows,
   requests_answered, rows_stored (the domain's Horse count after minus before), failed_rows, error (the HTTP status and the
   start of the answer of the request that stopped the load, or the first failed row; masked)}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
-  read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms}], latency_ms {probe: {p50, p95, max, runs}},
+  read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms; after a failed write also write_error
+  (the HTTP status and the start of the engine's answer, masked) and write_failed_after_ms}], latency_ms {probe: {p50, p95, max, runs}},
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
   cursors_created, asked_again}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
   projection_index_bytes}, storage (the Horse index the bulk load wrote, read in the probe phase as the master user: {index,
@@ -459,6 +460,36 @@ def read_back_all(fuse, qid, page_size):
             return rows, pages
 
 
+ASYNC_PROJECTION_ROWS = 1000000   # targets of this many rows or more are saved on the engine's background thread and polled
+PROJECTION_POLL_SECONDS = 5
+PROJECTION_MAX_WAIT_SECONDS = 7200
+
+
+def projection_write(fuse, query, target):
+    """Saves the query's rows to the projection index and returns the query id. Below ASYNC_PROJECTION_ROWS one blocking
+    call (cursorType projection); from there POST /query/cypher with `async: true` answers at once and
+    GET /query/{id}/projection/progress is polled until `done` (`failed` is an EngineError carrying the progress)."""
+    if target < ASYNC_PROJECTION_ROWS:
+        return (engine_run(fuse, query, cursor="projection", page_size=RUN_PAGE_SIZE)[2].get("data") or {}).get("resourceId")
+    body = {"id": f"smoke-{time.time_ns()}", "name": "smoke projection", "type": "cypher", "query": query, "ontology": "Dragons",
+            "createCursorRequest": {"cursorType": "projection", "async": True, "createPageRequest": {"pageSize": RUN_PAGE_SIZE}}}
+    created = engine_http("POST", f"{fuse}/query/cypher", body)
+    err = answer_error(created)
+    if err:
+        raise EngineError(str(err)[:200])
+    qid = ((created or {}).get("data") or {}).get("resourceId")
+    deadline = time.time() + PROJECTION_MAX_WAIT_SECONDS
+    while True:
+        p = (engine_http("GET", f"{fuse}/query/{qid}/projection/progress") or {}).get("data") or {}
+        if p.get("state") == "done" and not p.get("errors"):
+            return qid
+        if p.get("state") != "running":   # failed, done with bulk errors, or an answer that is no progress
+            raise EngineError(f"the projection did not finish cleanly: {masked(json.dumps(p))[:200]}")
+        if time.time() > deadline:
+            raise EngineError(f"the projection was still {p.get('state')} after {PROJECTION_MAX_WAIT_SECONDS} s: {masked(json.dumps(p))[:200]}")
+        time.sleep(PROJECTION_POLL_SECONDS)
+
+
 def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
     """What saving a result costs and what it gives back, on the generated Horse rows: for each target size, the same
     query run normally, run with the projection cursor (the write), read back page by page and aggregated. Every time is
@@ -477,10 +508,13 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
             rows = ents.get("Horse", 0)
             t = time.perf_counter()
             # the projection cursor drains the whole query itself, page_size rows per bulk write: never one batch of everything
-            _, _, proj = engine_run(fuse, q, cursor="projection", page_size=RUN_PAGE_SIZE)
+            try:
+                qid = projection_write(fuse, q, target)
+            except Exception as e:  # noqa: BLE001 - keep what the engine said and how long it took, then fail the row below
+                entry["write_error"], entry["write_failed_after_ms"] = error_text(e), round((time.perf_counter() - t) * 1000)
+                raise
             t_write = (time.perf_counter() - t) * 1000
             entry["write_ms"] = round(t_write)
-            qid = (proj.get("data") or {}).get("resourceId")
             domain.call("POST", "/projection_dragons/_refresh")
             stored = domain.count("projection_dragons", {"query": {"term": {"queryId": qid}}})
             entry["saved_rows"] = stored if isinstance(stored, int) else None
@@ -506,7 +540,9 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
                 f"{t_run:.0f} ms, {t_write:.0f} ms, {t_read:.0f} ms; "
                 + ("reading is not faster than re-running" if be is None else f"the write pays off after {be:.1f} reuse(s)"), None)
         except Exception as e:  # noqa: BLE001
-            add(f"projection, {label}", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+            # an HTTPError body can be read once: the write's handler above already did
+            add(f"projection, {label}", "-", entry.get("write_error", error_text(e))
+                + (f" after {entry['write_failed_after_ms']} ms" if "write_failed_after_ms" in entry else ""), False)
 
 
 def restore_tutorial(fuse, domain):
