@@ -36,7 +36,7 @@ import java.util.function.Supplier;
 /**
  * F3: the profile of one call ({@code ?profile=true} on a {@code /run} route or {@code nextPageData}), see
  * docs/revival/F3_PROFILE.md. The route opens it on its thread and closes it after the call; the code on the query's
- * path finds it with {@link #current()}, which is {@code null} when the call is not profiled. Every hook does that one
+ * path finds it with {@link #current()}, which is {@code null} when the call is not profiled (but see {@link #openRequestTimes}). Every hook does that one
  * read first and nothing else when it is {@code null}, so a call that is not profiled allocates nothing for it.
  * <p>
  * Requests are counted when they are sent, on the calling thread, into the bucket of what is running then: the
@@ -67,11 +67,11 @@ public final class ProfileScope {
     }
 
     /**
-     * as {@link #open}, for a call of any length (a projection drain): request times only, no ids of what the steps
+     * as {@link #open}, for the pages of a projection, which are timed also when the call is not profiled: request times only, no ids of what the steps
      * produce, so the scope does not grow with the rows read
      */
-    public static ProfileScope openRequestTimes(String call) {
-        ProfileScope scope = open(call);
+    public static ProfileScope openRequestTimes() {
+        ProfileScope scope = open(PAGE);
         scope.countsIds = false;
         return scope;
     }

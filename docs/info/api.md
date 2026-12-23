@@ -160,7 +160,8 @@ works after the query itself has expired.
 A large projection can be watched while it runs (since 0.14). `[GET] /fuse/query/{queryId}/projection/progress`
 answers `state` (`running`, `done` or `failed`), `rows` and `pages` (bulk batches) saved so far, `errors` (documents
 the bulk writes refused), where the time went (`readNanos` waiting for searches, `engineNanos` in the engine,
-`writeNanos` waiting for the bulk writes), `startedAt`, `finishedAt` and, when it failed, `error`. It answers 404 for a query this
+`writeNanos` waiting for the bulk writes; see [what they cover](../benchmarks/PROJECTION_TIMING.md)), `startedAt`,
+`finishedAt` and, when it failed, `error`. It answers 404 for a query this
 engine has not projected: the record is kept in memory, so a restart forgets it. By default the request that creates
 the projection cursor waits until every row is saved. With `"async": true` in the cursor request it answers at once
 and the rows are saved on a background thread (2 threads, `fuse.projection.async.threads`); poll the progress call

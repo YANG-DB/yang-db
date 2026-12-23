@@ -66,7 +66,7 @@ public class ProjectionProgress {
     /** time spent waiting for OpenSearch to answer the query's searches and scrolls */
     public long getReadNanos() { return readNanos; }
 
-    /** time spent in the engine: the traversal between searches, and turning rows into documents */
+    /** the rest of each page: the traversal between searches, turning rows into documents, preparing the index once */
     public long getEngineNanos() { return engineNanos; }
 
     /** time spent waiting for the bulk writes */

@@ -204,7 +204,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         // the page's searches are timed by the call's profile when it has one, else by a scope of the page's own (a
         // null check per element, no ids kept): the read time is what they took, the engine time the rest (F3's hooks)
         ProfileScope profiled = ProfileScope.current();
-        ProfileScope scope = profiled != null ? profiled : ProfileScope.openRequestTimes(ProfileScope.PAGE);
+        ProfileScope scope = profiled != null ? profiled : ProfileScope.openRequestTimes();
         long readBefore = scope.requestNanos();
         long start = System.nanoTime();
         //since a projection index exists - we need to transform an assignment to a document with the projection mapping

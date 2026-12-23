@@ -68,7 +68,7 @@ public class ProfileScopeTest {
 
     @Test
     public void testRequestTimesScopeSumsEveryRequestAndKeepsNoIds() {
-        ProfileScope scope = ProfileScope.openRequestTimes(ProfileScope.PAGE);
+        ProfileScope scope = ProfileScope.openRequestTimes();
         Assert.assertSame(scope, ProfileScope.current());
         Assert.assertEquals(0, scope.requestNanos());
 

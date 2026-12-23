@@ -15,10 +15,11 @@ flight. Measured 2026-12-23. Every number is marked **measured** or **inferred**
 | Field | What it covers |
 |---|---|
 | `readNanos` | waiting for the query's searches and scrolls, from sending each request to its parsed answer |
-| `engineNanos` | everything else before the write: the traversal between searches, dropping repeated matches, turning rows into documents, building the bulk; also the one-off creation of the index |
+| `engineNanos` | everything else before the write: the traversal between searches, dropping repeated matches, turning rows into documents, building the bulk; also the requests that prepare the index once, on the first page |
 | `writeNanos` | the bulk call: serialising and sending the request, OpenSearch's indexing, reading the answer |
 
-The phases run one after another on one thread, and in the runs below they add up to the wall time to within 0.02 s.
+The phases run one after another on one thread, and in the runs below they add up to the wall time to within 0.02 s. A page
+whose read or transformation fails is not added, so the totals of a failed projection fall short by that page.
 
 ## Setup
 
@@ -55,7 +56,8 @@ engine: its samples spread over the traversal, building the row objects, hashing
 ## Reference points, without the engine (measured)
 
 The same OpenSearch, driven by a small script. The bulk rows use 300,000 documents taken from a saved scan projection, with
-the same mapping and codec. Medians of 3 runs, 2 for `_reindex`.
+the same mapping and codec. Medians of 3 runs, 2 for `_reindex`; the script's single bulk was
+faster than the engine's write phase (about 47,600 rows/s), and why was not investigated.
 
 | Operation | Documents/s |
 |---|---|
@@ -64,7 +66,7 @@ the same mapping and codec. Medians of 3 runs, 2 for `_reindex`.
 | Bulk, 10,000 per request, 4 in flight | 187,518 |
 | Bulk, 10,000 per request, 4 in flight, index with 4 shards | 225,761 |
 | Bulk, 2,500 per request, 1 in flight | 73,019 |
-| Bulk, 10,000 per request, 1 in flight, refresh off | about 61,000 to 81,000 (2 runs) |
+| Bulk, 10,000 per request, 1 in flight, refresh off | 80,837 |
 | Read the Horse index, one scroll | 875,683 |
 | Read the Horse index, 2 slices in parallel | 77,620 |
 | Read the Horse index, 4 slices in parallel | 130,194 |
@@ -73,8 +75,8 @@ the same mapping and codec. Medians of 3 runs, 2 for `_reindex`.
 
 ## What would help, cheapest first
 
-1. **Several bulk writes in flight.** Four at a time wrote 2.5 times as fast as one (measured, without the engine). If the
-   writes also overlap the reading, a scan is bounded by read plus engine, 13.4 s of the 34.7 s, so at most about 2.6 times
+1. **Several bulk writes in flight.** Four at a time wrote 2.5 times as fast as one (measured, without the engine; the engine may gain
+   less). If the writes also overlap the reading, a scan is bounded by read plus engine, 13.4 s of the 34.7 s, so at most about 2.6 times
    faster, and the traversal at most about 1.6 times (inferred, an upper bound). It needs a limit on the bulks in flight,
    a retry of a refused bulk (`ChunkedBulkLoader` has one, the projection has not), and progress and errors that stay
    right when bulks finish out of order.
@@ -96,13 +98,19 @@ the same mapping and codec. Medians of 3 runs, 2 for `_reindex`.
 
 ## Is a plugin worth it?
 
-**Not now.** A plugin would remove the transfer of rows to the engine and back. Reading is 13% of a scan, and the write
-still has to index every document, which a plugin does not avoid. Removing the read and the engine work completely,
-while still writing one bulk at a time, would make a scan about 1.7 times faster at best (inferred), less than the bound for
-parallel bulks. Against that stand its costs: a build per OpenSearch version, and domains where custom plugins are
-restricted or unavailable. For traversals the read share is larger (39%), but it is many dependent searches, so a plugin
-would have to run the traversal inside OpenSearch, which is a different project.
+**Not now.** This is a judgement from the numbers above; a plugin was not built or measured.
 
-**What would change this answer:** an AWS run where, after parallel bulks, the read share dominates. The AWS
-10,000,000-row run saved 4,230,000 rows in about 310 s, about 13,600 rows/s, half the local speed. Which phase makes the
-difference is not measured; the next AWS projection reports it in its progress record.
+- **Reading is 13% of a scan,** and the write still has to index every document, which a plugin does not avoid.
+- **Without the read and the engine work,** but with the same write phase, a scan would be about 1.7 times faster
+  (inferred). A plugin could also skip part of the write phase (sending the documents) and could write in parallel itself,
+  so this is not an upper bound for a plugin.
+- **`_reindex` is the nearest thing measured** to a copy inside OpenSearch: slower than the engine with one slice, about
+  twice as fast with four.
+- **The costs:** a build per OpenSearch version, and domains where custom plugins are restricted or unavailable.
+- **Traversals** read more (39%), but in many dependent searches, so a plugin would have to run the traversal inside
+  OpenSearch, which is a different project.
+
+**What would change this answer:** an AWS run where, after parallel bulks, the read still dominates. The AWS
+10,000,000-row projection failed after 4,230,000 rows in about 310 s (that cause is fixed), about 13,600 rows/s, half the
+local speed. Which phase makes the difference is not measured. The progress record now holds it, but the AWS smoke does
+not yet copy those fields into its results when a projection succeeds; that is a small follow-up.

@@ -472,11 +472,11 @@ class ProjectionFailed(EngineError):
 
 
 def projection_failure(p):
-    """What a progress that is not `done` says: the record without its error (masked, 200 characters), then the error the
+    """What a progress that is not `done` says: the record without its error (masked, 400 characters), then the error the
     engine recorded (masked, up to PROJECTION_ERROR_CHARS characters: the top of a failed search, "all shards failed", says
     nothing; its cause, below it, names the reason)."""
     head = {k: v for k, v in p.items() if k != "error"}
-    text = f"the projection did not finish cleanly: {masked(json.dumps(head), mask_extra)[:200]}"
+    text = f"the projection did not finish cleanly: {masked(json.dumps(head), mask_extra)[:400]}"
     if p.get("error"):
         text += f"; error: {masked(str(p['error']), mask_extra)[:PROJECTION_ERROR_CHARS]}"
     return text
