@@ -494,7 +494,7 @@ Follow-ups (open):
 ## Release plan (set 2026-12-02)
 Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
-the same plan. Main is `0.19.0-SNAPSHOT` (since 2026-12-18) until the release-prep PR sets `0.19.0`.
+the same plan. Main is `0.20.0-SNAPSHOT` (since 2026-12-23) until the release-prep PR sets `0.20.0`.
 
 **Reordered 2026-12-10:** GraphRAG moved ahead of the showcase datasets and the two swapped numbers (GraphRAG
 is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core ~14 units, ~$90, against ~30 units,
@@ -656,7 +656,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] Release prep (this PR, `release/0.19.0-prep`): poms (26) and the MCP server version set to `0.19.0`, notes [v0.19.0.md](../releases/v0.19.0.md), the releases page (a 0.19.0 column and three rows), the timeline (planned 0.19.0 became the entry; the rest is a planned 0.20.0), the site's Done list, a stale line in the AWS guide. Not measured: coverage, AWS cost.
 - [x] Date and coverage PR (this PR): release date 2026-12-23 and 63.9% line coverage (JaCoCo, CI coverage artifact of main 1c54816; +1.7 points against 0.18.1's 62.2%); `docs/coverage-history.json` has the 0.19.0 row.
 - [x] The release itself: v0.19.0 tagged and published 2026-12-23 (branch `release/0.19.x`, image `ghcr.io/yang-db/yang.db:0.19.0`).
-- [ ] The post-release PR to main (merge `release/0.19.x`, main to `0.20.0-SNAPSHOT`).
+- [x] The post-release PR to main (this PR: `release/0.19.x` is already contained in main; main to `0.20.0-SNAPSHOT`, site, PROJECT.md and the AWS guide to 0.19.0). The published-image end-to-end run passed. `clients/python` recordings keep their recorded version.
 - [x] 2026-12-23 Home page (`docs/index.html`): cards and links for the IMDb, LDBC and fraud showcase pages next to Traces, Flights and Dragons (text-only cards: no preview images exist and none were faked; no recorded answers on the pages yet); the 0.19.0 line says released instead of "prepared, not tagged".
 - [ ] Optional: a 10-million-row AWS rerun that confirms #516 (needs its own go-ahead; not run; the AWS domain is deleted).
 - Open owner decision: **Q68** (an unanchored paged scan counts its nodes across the whole cursor, so a bulk read hits `maxNodes`). Open engine follow-up: Q65 (a composable template hides the engine's mappings). Q64 to Q67, Q69 and Q70 are fixed.
