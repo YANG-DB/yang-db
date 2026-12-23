@@ -7,7 +7,9 @@ data "aws_partition" "current" {}
 data "aws_caller_identity" "current" {}
 
 locals {
-  domain_arn = "arn:${data.aws_partition.current.partition}:es:${var.region}:${data.aws_caller_identity.current.account_id}:domain/${var.name_prefix}"
+  # The CloudFormation task role's list (yangdb-ecs.yaml); the domain's access policy uses the same one.
+  opensearch_http_actions = ["es:ESHttpGet", "es:ESHttpHead", "es:ESHttpPost", "es:ESHttpPut", "es:ESHttpDelete"]
+  domain_arn              = "arn:${data.aws_partition.current.partition}:es:${var.region}:${data.aws_caller_identity.current.account_id}:domain/${var.name_prefix}"
 }
 
 data "aws_iam_policy_document" "ec2_assume" {
@@ -28,16 +30,8 @@ resource "aws_iam_role" "engine" {
 
 data "aws_iam_policy_document" "engine_opensearch" {
   statement {
-    sid = "OpenSearchHttp"
-
-    actions = [
-      "es:ESHttpGet",
-      "es:ESHttpHead",
-      "es:ESHttpPost",
-      "es:ESHttpPut",
-      "es:ESHttpDelete",
-    ]
-
+    sid       = "OpenSearchHttp"
+    actions   = local.opensearch_http_actions
     resources = [local.domain_arn, "${local.domain_arn}/*"]
   }
 }

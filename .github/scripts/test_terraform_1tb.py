@@ -82,6 +82,13 @@ class VariablesAndOutputs(unittest.TestCase):
 
 class DomainAndAccessSafeguards(unittest.TestCase):
 
+    def testIngressComesOnlyFromSecurityGroups(self):
+        text = read(os.path.join(MODULE, "security.tf"))
+        self.assertNotIn("ingress {", text, "inline rules would fight the later change's standalone rules")
+        for block in re.findall(r'resource\s+"aws_vpc_security_group_ingress_rule"[^{]*\{(.*?)\n\}', text, re.S):
+            self.assertIn("referenced_security_group_id", block)
+            self.assertNotIn("cidr_ipv4", block)
+
     def testDomainIsVpcOnlyEncryptedHttpsAndZoneAware(self):
         text = read(os.path.join(MODULE, "domain.tf"))
         self.assertIn("vpc_options {", text)
@@ -94,13 +101,19 @@ class DomainAndAccessSafeguards(unittest.TestCase):
     def testNoSshNoAccessKeysNoOpenPrincipal(self):
         text = tf_text()
         self.assertNotRegex(text, r"from_port\s*=\s*22\b")
+        self.assertNotRegex(text, r'"AWS"\s*:\s*"\*"')
         self.assertNotIn("aws_iam_access_key", text)
         self.assertNotIn("key_name", text)
         self.assertNotRegex(text, r'identifiers\s*=\s*\[\s*"\*"')
 
 
-@unittest.skipUnless(shutil.which("terraform"), "terraform not installed")
 class TerraformTool(unittest.TestCase):
+
+    def setUp(self):
+        if not shutil.which("terraform"):
+            if os.environ.get("CI"):
+                self.fail("terraform is not on PATH in CI (the Terraform job installs it)")
+            self.skipTest("terraform not installed")
 
     def run_tf(self, *args, cwd):
         return subprocess.run(["terraform", *args], cwd=cwd, capture_output=True, text=True)

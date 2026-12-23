@@ -81,7 +81,7 @@ a graph with edges needs its own bytes-per-row measurement per index.
 | Node count | Graviton total node limit 400 on OpenSearch 2.17+, **default limit 80**; 334 hot nodes per AZ | [quotas](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#limits-total-node-instance-family) |
 | Shards per node | 2.17+: 1,000 per 16 GB of heap, max 4,000, not changeable | [quotas, shard count](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#shard-count) |
 | Heap | 50% of RAM, at most 32 GiB | [quotas, Java](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/limits.html#java-process-limit) |
-| RAM / vCPU | `m6g`: large 2/8, xlarge 4/16, 2xlarge 8/32, 4xlarge 16/64; `r6g`: large 2/16, xlarge 4/32, 2xlarge 8/64, 4xlarge 16/128 ; `r8g`: large 2/16, xlarge 4/32, 2xlarge 8/64 (vCPU / GiB, EC2 pages; the `.search` variants assumed equal, **not verified**) | [m6g](https://aws.amazon.com/ec2/instance-types/m6g/), [r6g](https://aws.amazon.com/ec2/instance-types/r6g/), [r8g](https://aws.amazon.com/ec2/instance-types/r8g/) |
+| RAM / vCPU | `m6g`: large 2/8, xlarge 4/16, 2xlarge 8/32, 4xlarge 16/64; `r6g`: large 2/16, xlarge 4/32, 2xlarge 8/64, 4xlarge 16/128; `r8g`: large 2/16, xlarge 4/32, 2xlarge 8/64 (vCPU / GiB, EC2 pages; the `.search` variants assumed equal, **not verified**) | [m6g](https://aws.amazon.com/ec2/instance-types/m6g/), [r6g](https://aws.amazon.com/ec2/instance-types/r6g/), [r8g](https://aws.amazon.com/ec2/instance-types/r8g/) |
 | Storage overhead | OS reserve 5%; service reserve 20% of each node, up to 20 GiB; worst-case rule `source x (1 + replicas) x 1.45` | [storage](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp-storage.html) |
 | Shard size | 10–30 GiB for search-latency workloads, 30–50 GiB write-heavy, 50 GiB max; shard count a multiple of the data node count; at most 25 shards per GiB of heap; start at 1.5 vCPU per shard | [best practices](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-shard-count), [sharding](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp-sharding.html) |
 | Dedicated masters | three recommended, never an even number, one is refused; 2.17+: 4 GB RAM handles 10 nodes, 8 GB 30 nodes / 15K shards | [dedicated masters](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-dedicatedmasternodes.html) |
@@ -100,7 +100,7 @@ a graph with edges needs its own bytes-per-row measurement per index.
   |---|---|---|---|
   | 3 | 674 GiB | 700 GiB | 2,100 GiB |
   | 6 | 270 GiB | 300 GiB | 1,800 GiB |
-  | **9 (worked example)** | **168 GiB** | **200 GiB** | **1,800 GiB** |
+  | **9 (worked example)** | **169 GiB** | **200 GiB** | **1,800 GiB** |
 
   With 9 nodes over 3 AZs (3 per AZ), losing a whole AZ leaves 6 nodes, which would need ≥ 225 GiB each to put every
   replica back; 200 GiB does not cover that. Raise `ebs_volume_gib` to 250 if an AZ-loss margin is wanted (open
@@ -137,7 +137,7 @@ Why:
 
 - it is the owner's target size (9 data nodes, 3 engines, one per AZ) and divides evenly: 3 nodes per AZ, 2 primaries
   and 4 shards per node;
-- storage fits with a node-loss margin (200 GiB against 168 needed) and far under the 3 TiB per-node maximum, so the
+- storage fits with a node-loss margin (200 GiB against 169 needed) and far under the 3 TiB per-node maximum, so the
   same domain takes the "1 TB of primary data" reading too with a larger volume (2,048 / 0.76 / 8 ≈ 337 GiB per node, use 350; *derived*);
 - shards stay inside the 10–30 GiB band; 1.0 vCPU per shard is closer to AWS's 1.5 starting point than D (0.67);
 - `r8g` is the family the 10M runs measured bytes per row and load rate on, so the reference numbers come from the

@@ -31,6 +31,12 @@ dispatched workflow that applies, runs, collects and destroys.
   reachable only from inside the VPC. The cost: IAM can't tell a read from a write ([aws.md Step 1](../../../aws.md#step-1-access-for-the-engine)),
   so the engine role has full HTTP access to this domain. Acceptable for generated benchmark rows; use FGAC for real
   data.
+- **`allowed_principal_arns`** adds IAM principals to the access policy, but the domain's security group admits
+  only the engine group, so such a principal must call from an instance in that group.
+- **A first apply may fail with an invalid-principal error** on the domain's access policy if IAM has not yet
+  propagated the new engine role (eventual consistency; not seen here, never applied). Run `apply` again.
+- **Security group rules are separate resources** (`aws_vpc_security_group_*_rule`), not inline blocks, so part 2 can
+  add rules on the same groups.
 - **VPC only.** AWS: a domain created in a VPC can't later be switched to a public endpoint
   ([VPC domains, limitations](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/vpc.html#limitations)).
 - **Subnet size.** A VPC domain reserves `ceil(data_nodes / AZs) x 3` addresses per subnet

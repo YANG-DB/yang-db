@@ -21,7 +21,7 @@ locals {
 data "aws_iam_policy_document" "domain_access" {
   statement {
     sid     = "EngineAndAllowedPrincipals"
-    actions = ["es:ESHttp*"]
+    actions = local.opensearch_http_actions
     principals {
       type        = "AWS"
       identifiers = local.domain_principals
@@ -41,17 +41,15 @@ resource "aws_opensearch_domain" "main" {
     zone_awareness_config {
       availability_zone_count = var.az_count
     }
-    dedicated_master_enabled = var.dedicated_master_enabled
-    dedicated_master_type    = var.dedicated_master_enabled ? var.dedicated_master_type : null
-    dedicated_master_count   = var.dedicated_master_enabled ? var.dedicated_master_count : null
+    dedicated_master_enabled = true
+    dedicated_master_type    = var.dedicated_master_type
+    dedicated_master_count   = var.dedicated_master_count
   }
 
   ebs_options {
     ebs_enabled = true
     volume_type = "gp3"
     volume_size = var.ebs_volume_gib
-    iops        = var.ebs_iops
-    throughput  = var.ebs_throughput
   }
 
   vpc_options {
@@ -70,10 +68,6 @@ resource "aws_opensearch_domain" "main" {
   domain_endpoint_options {
     enforce_https       = true
     tls_security_policy = "Policy-Min-TLS-1-2-2019-07"
-  }
-
-  advanced_options = {
-    "rest.action.multi.allow_explicit_index" = "true"
   }
 
   access_policies = data.aws_iam_policy_document.domain_access.json

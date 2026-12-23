@@ -118,7 +118,6 @@ jobs:
         run: |
           pip install botocore==1.44.22 openapi-spec-validator==0.9.0
           python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
-          python3 -m unittest discover -s .github/scripts -p 'test_terraform_1tb.py'
           python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
           python3 benchmarks/report/benchmark_report.py --check
           python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
@@ -237,7 +236,6 @@ jobs:
         run: |
           pip install botocore==1.44.22 openapi-spec-validator==0.9.0
           python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
-          python3 -m unittest discover -s .github/scripts -p 'test_terraform_1tb.py'
           python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check

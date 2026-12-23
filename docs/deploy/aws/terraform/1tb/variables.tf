@@ -82,24 +82,6 @@ variable "ebs_volume_gib" {
   default     = 200
 }
 
-variable "ebs_iops" {
-  description = "gp3 IOPS per volume; null keeps the service's baseline."
-  type        = number
-  default     = null
-}
-
-variable "ebs_throughput" {
-  description = "gp3 throughput per volume (MiB/s); null keeps the service's baseline."
-  type        = number
-  default     = null
-}
-
-variable "dedicated_master_enabled" {
-  description = "Three dedicated master nodes (recommended by AWS for production-like domains)."
-  type        = bool
-  default     = true
-}
-
 variable "dedicated_master_type" {
   description = "Dedicated master instance type. 8 GiB of RAM covers up to 30 nodes on OpenSearch 2.17+ per the AWS dedicated-master page."
   type        = string
@@ -107,7 +89,7 @@ variable "dedicated_master_type" {
 }
 
 variable "dedicated_master_count" {
-  description = "Dedicated master count: 3 (AWS refuses one and recommends never an even number)."
+  description = "Dedicated master count (masters are always on): 3 (AWS refuses one and recommends never an even number)."
   type        = number
   default     = 3
 
@@ -132,7 +114,7 @@ variable "index_replicas" {
 # ---------------------------------------------------------------- access
 
 variable "allowed_principal_arns" {
-  description = "Extra IAM principals (role ARNs) allowed to call the domain's HTTP API besides the engine role, e.g. an admin role reaching it from inside the VPC. Empty by default."
+  description = "Extra IAM principals (role ARNs) allowed to call the domain's HTTP API besides the engine role. The domain's security group admits only the engine group, so such a principal must call from an instance in that group. Empty by default."
   type        = list(string)
   default     = []
 }
