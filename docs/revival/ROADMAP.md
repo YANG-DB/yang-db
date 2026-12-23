@@ -494,7 +494,7 @@ Follow-ups (open):
 ## Release plan (set 2026-12-02)
 Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
-the same plan. Main is `0.19.0-SNAPSHOT` (since 2026-12-18).
+the same plan. Main is `0.19.0-SNAPSHOT` (since 2026-12-18) until the release-prep PR sets `0.19.0`.
 
 **Reordered 2026-12-10:** GraphRAG moved ahead of the showcase datasets and the two swapped numbers (GraphRAG
 is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core ~14 units, ~$90, against ~30 units,
@@ -653,7 +653,8 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [ ] Showcases S3 to S5: **e2e recorded results and preview images are still missing** for the three pages (no recorded answers committed for the pages; no e2e run against a real engine is recorded in these PRs' descriptions, which say Docker was down).
 
 ### Remaining for 0.19.0 (2026-12-23)
-- [ ] Release prep (poms, MCP server version, notes `docs/releases/v0.19.0.md`, releases page, timeline, site), then date and coverage.
+- [x] Release prep (this PR, `release/0.19.0-prep`): poms (26) and the MCP server version set to `0.19.0`, notes [v0.19.0.md](../releases/v0.19.0.md), the releases page (a 0.19.0 column and three rows), the timeline (planned 0.19.0 became the entry; the rest is a planned 0.20.0), the site's Done list, a stale line in the AWS guide. Not measured: coverage, AWS cost.
+- [ ] Date and coverage PR (`TODO-DATE`, `TODO-COVERAGE`; `docs/coverage-history.json`) after the merge, from the CI coverage artifact.
 - [ ] The release itself: tag, GitHub release, image `ghcr.io/yang-db/yang.db:0.19.0`, published-image e2e, post-release PR.
 - [ ] Optional: a 10-million-row AWS rerun that confirms #516 (needs its own go-ahead; not run; the AWS domain is deleted).
 - Open owner decision: **Q68** (an unanchored paged scan counts its nodes across the whole cursor, so a bulk read hits `maxNodes`). Open engine follow-up: Q65 (a composable template hides the engine's mappings). Q64 to Q67, Q69 and Q70 are fixed.
