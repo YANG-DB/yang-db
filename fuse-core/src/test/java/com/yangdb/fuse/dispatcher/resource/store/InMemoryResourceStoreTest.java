@@ -140,6 +140,22 @@ public class InMemoryResourceStoreTest {
     }
 
     @Test
+    public void testBusyCursorKeepsItsQueryThroughTheLoggingWrapperTheEngineStores() {
+        // the engine's cursor factory wraps every cursor in a LoggingCursor: the store sees the wrapper only
+        store.addQueryResource(query("q", 300_000));
+        DrainingCursor drain = new DrainingCursor();
+        com.yangdb.fuse.dispatcher.cursor.Cursor wrapped = new com.yangdb.fuse.dispatcher.cursor.LoggingCursor(drain,
+                org.slf4j.LoggerFactory.getLogger(InMemoryResourceStoreTest.class), new com.codahale.metrics.MetricRegistry());
+        store.addCursorResource("q", new CursorResource("1", wrapped, null, null));
+        now += 600_000;
+        Assert.assertEquals(0, store.removeExpired());
+        drain.busy = false;
+        Assert.assertFalse(wrapped.isBusy());
+        now += 300_001;
+        Assert.assertEquals(1, store.removeExpired());
+    }
+
+    @Test
     public void testQueryWhoseCursorIsNotBusyExpiresAfterItsTtl() {
         store.addQueryResource(query("q", 300_000));
         DrainingCursor idle = new DrainingCursor();

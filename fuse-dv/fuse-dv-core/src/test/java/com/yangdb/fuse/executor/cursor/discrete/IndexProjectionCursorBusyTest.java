@@ -37,6 +37,9 @@ public class IndexProjectionCursorBusyTest {
         field = IndexProjectionCursor.class.getDeclaredField("progress");
         field.setAccessible(true);
         field.set(cursor, progress);
+        field = IndexProjectionCursor.class.getDeclaredField("drains"); // a mock runs no field initializer
+        field.setAccessible(true);
+        field.set(cursor, new AtomicInteger());
         doAnswer(i -> page.next()).when(cursor).toQuery(anyInt());
         return cursor;
     }

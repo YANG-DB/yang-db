@@ -154,12 +154,12 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         }
         progress.start(queryId);
         // busy from now, also while the drain waits for a pool thread: no client call marks the query as used
-        busy = true;
+        drains.incrementAndGet();
         if (async()) {
             try {
                 progress.executor().submit(() -> drain(queryId, numResults));
             } catch (RuntimeException e) { // the pool refused it (shut down)
-                busy = false;
+                drains.decrementAndGet();
                 progress.failed(queryId, e);
             }
         } else {
@@ -172,7 +172,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     /** true while a drain is queued or running: its query must not expire under it (Q70) */
     @Override
     public boolean isBusy() {
-        return busy;
+        return drains.get() > 0;
     }
 
     private boolean async() {
@@ -196,7 +196,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             // nobody gets this error back but the progress record: the whole of it, with its causes, goes to the log
             LOGGER.warn("projection of query {} failed", queryId, e);
         } finally {
-            busy = false;
+            drains.decrementAndGet();
         }
     }
 
@@ -247,6 +247,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     private final ProjectionProgressRegistry progress;
     // the response of the last bulk write: one success per saved document, one failure per refused one
     private Response lastBulk;
-    private volatile boolean busy;
+    // drains queued or running: counted, so one ending never clears another's (two calls racing past the running check)
+    private final java.util.concurrent.atomic.AtomicInteger drains = new java.util.concurrent.atomic.AtomicInteger();
 
 }

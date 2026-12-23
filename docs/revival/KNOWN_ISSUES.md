@@ -384,14 +384,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   with every scroll page, and 0.73 s per page is far below it; one drain holds one scroll, far below
   `search.max_open_scroll_context`; the engine's `timeoutMs` (3,400 s in that run) is longer than 310 s.
 - **Fix:** `Cursor.isBusy()` (a default method, `false`) is `true` on the projection cursor from the moment its drain
-  is queued until it ends; the in-memory store counts a query with a busy cursor as used at each expiry check, so its
+  is queued until it ends (the `LoggingCursor` the engine stores, and `InnerQueryCursor`, pass it through); the in-memory store counts a query with a busy cursor as used at each expiry check, so its
   `ttl` counts from when the drain ends. The progress `error` now holds the error and each cause and suppressed error
   under it (`ProjectionProgressRegistry.describe`), and a failed background drain logs its whole stack. The smoke keeps
   up to 2,000 characters of a failed background projection's `error` (masked) in `write_error`; other errors keep 300.
 - **What the next large run must show:** the 10,000,500-row projection `done` with every row saved. If it still fails,
   `write_error` now carries the cause under the top error: that names it.
-- **Tests:** `InMemoryResourceStoreTest` (a busy cursor keeps its query through ten minutes of checks, then a full ttl;
-  an idle one expires), `IndexProjectionCursorBusyTest` (busy through a slow page and idle after, async and blocking;
+- **Tests:** `InMemoryResourceStoreTest` (a busy cursor keeps its query through ten minutes of checks, then a full ttl,
+  also behind the `LoggingCursor` wrapper; an idle one expires), `InnerQueryCursorTest` (passes it through), `IndexProjectionCursorBusyTest` (busy through a slow page and idle after, async and blocking;
   a failed drain keeps its causes; a refused drain is not left busy), `ProjectionProgressRegistryTest` (the causes kept
   once each), `test_aws_smoke.py` (a 3,000-character projection error kept to 2,000 characters, request UUIDs and
   host names masked).

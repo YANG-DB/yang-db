@@ -90,6 +90,11 @@ public class InnerQueryCursor implements Cursor {
     }
 
     @Override
+    public boolean isBusy() {
+        return innerCursor.isBusy();
+    }
+
+    @Override
     public boolean clearScrolls() {
         return innerCursor.clearScrolls();
     }

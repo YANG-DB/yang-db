@@ -19,6 +19,16 @@ import static org.mockito.Mockito.when;
 public class InnerQueryCursorTest {
 
     @Test
+    public void testIsBusyWhileItsInnerCursorIs() {
+        PathsTraversalCursor inner = Mockito.mock(PathsTraversalCursor.class);
+        InnerQueryCursor cursor = new InnerQueryCursor(new CompositeTraversalCursorContext(
+                Mockito.mock(TraversalCursorContext.class), Collections.emptyList()), inner, null);
+        when(inner.isBusy()).thenReturn(true, false);
+        Assert.assertTrue(cursor.isBusy());
+        Assert.assertFalse(cursor.isBusy());
+    }
+
+    @Test
     public void testSingleElement() {
         TraversalCursorContext context = Mockito.mock(TraversalCursorContext.class);
         PathsTraversalCursor cursorMock = Mockito.mock(PathsTraversalCursor.class);
