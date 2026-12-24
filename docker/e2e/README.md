@@ -54,6 +54,8 @@ python3 examples/icij/load_icij.py --reset
 python3 docker/e2e/record_example_pages.py
 ```
 It writes into each ontology's `projection_<ontology>` index and deletes what it wrote.
+The class hierarchies page (`hierarchies`, F47) first registers its ontology with `register_animals.py`, and each of its
+class queries is also run for each subtype and must return the same rows together.
 
 ## In CI
 The same suite runs on every pull request as the **Docker e2e** job of [CI](../../.github/workflows/ci.yml). On a

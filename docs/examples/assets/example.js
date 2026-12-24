@@ -299,7 +299,7 @@ function schemaGraph(svg, opts){
     svgEl("circle", {class: "halo", r: R}, g);
     svgEl("circle", {class: "bg", r: R}, g);
     const t = svgEl("text", {y: opts.sub === false ? 5 : -1}, g); t.textContent = ent.type;
-    if (opts.sub !== false){ const s = svgEl("text", {class: "sub", y: 15}, g); s.textContent = ent.docs != null ? fmt(ent.docs) : ent.derivedFrom ? "derived" : "nested"; ent._sub = s; }
+    if (opts.sub !== false){ const s = svgEl("text", {class: "sub", y: 15}, g); s.textContent = ent.docs != null ? fmt(ent.docs) : ent.subtypes ? "class" : ent.derivedFrom ? "derived" : "nested"; ent._sub = s; }
     nodeEls[ent.type] = g;
     if (opts.interactive){
       let drag = null;
@@ -375,12 +375,13 @@ const inspector = $("#inspector");
 const schema = $("#schemaSvg") ? schemaGraph($("#schemaSvg"), {id: "sg", interactive: true, viewBox: X.viewBox, loopAngle: X.loopAngle, onNode: t => inspect("e", t), onEdge: r => inspect("r", r)}) : null;
 if (schema) $("#schemaReset").addEventListener("click", () => schema.reset());
 function propChips(props){ return props.length ? `<div class="props">${props.map(([p, t]) => `<span class="prop">${esc(p)} <em>${esc(t || "")}</em></span>`).join("")}</div>` : `<p class="small" style="margin:0">No properties.</p>`; }
-function partitionPill(x){ return x.derivedFrom ? `<span class="pill c4">derived</span>` : x.layout === "field" ? `<span class="pill c4">a field</span>` : x.layout === "event" ? `<span class="pill good">as is</span>` : x.partition === "time" ? `<span class="pill warn">time partition</span>` : x.partition === "nested" ? `<span class="pill c4">nested</span>` : `<span class="pill">one index</span>`; }
+function partitionPill(x){ return x.subtypes ? `<span class="pill c4">a class</span>` : x.derivedFrom ? `<span class="pill c4">derived</span>` : x.layout === "field" ? `<span class="pill c4">a field</span>` : x.layout === "event" ? `<span class="pill good">as is</span>` : x.partition === "time" ? `<span class="pill warn">time partition</span>` : x.partition === "nested" ? `<span class="pill c4">nested</span>` : `<span class="pill">one index</span>`; }
 function physicalOf(kind, x){
   const idx = x.index.map(i => `<code>${esc(i)}</code>`).join(" ");
   const parts = [];
   const host = X.entities.find(e => e.docs != null) || {index: []}, hostIdx = host.index.map(i => `<code>${esc(i)}</code>`).join(" ");
-  if (kind === "e" && x.derivedFrom) parts.push(`No documents and no index: each distinct value of <code>${esc(x.derivedFrom)}</code> in ${hostIdx} is one ${esc(x.type)}, and that value is its id.`);
+  if (kind === "e" && x.subtypes) parts.push(`No index and no documents: <code>${esc(x.type)}</code> stands for its subtypes (${x.subtypes.map(s => `<b>${esc(s)}</b>`).join(", ")}, set by <code>parentType</code> in the ontology). A query for it searches their indices, and each row keeps its stored type.`);
+  else if (kind === "e" && x.derivedFrom) parts.push(`No documents and no index: each distinct value of <code>${esc(x.derivedFrom)}</code> in ${hostIdx} is one ${esc(x.type)}, and that value is its id.`);
   else if (kind === "e" && x.nestedIn) parts.push(`Stored inside each <b>${esc(x.nestedIn)}</b> document, as a nested field.`);
   else if (kind === "e" && x.layout === "event") parts.push(`One document per ${esc(x.type)} in ${idx}, as the source wrote it. Its id is the <code>${esc(x.idField)}</code> field, not the document <code>_id</code>.`);
   else if (kind === "e") parts.push(`One document per ${esc(x.type)} in ${idx}.`);
@@ -409,7 +410,7 @@ function inspect(kind, name){
     ${x.about ? `<p style="margin:0;color:var(--text-2);font-size:14.5px">${x.about}</p>` : ""}
     <dl class="kv">
       ${kind === "r" ? `<dt>Connects</dt><dd>${x.pairs.map(([a, b]) => `${esc(a)} → ${esc(b)}`).join("<br>")}</dd>` : ""}
-      <dt>${kind === "e" ? "Entities" : "Relationships"}</dt><dd>${x.count != null ? fmt(x.count) : x.docs != null ? fmt(kind === "r" ? x.docs / 2 : x.docs) : "none in the tutorial data"}${live != null ? ` <span class="pill good">live ${fmt(live)}</span>` : ""}</dd>
+      <dt>${kind === "e" ? "Entities" : "Relationships"}</dt><dd>${x.count != null ? fmt(x.count) : x.docs != null ? fmt(kind === "r" ? x.docs / 2 : x.docs) : x.subtypes ? "those of its subtypes" : "none in the tutorial data"}${live != null ? ` <span class="pill good">live ${fmt(live)}</span>` : ""}</dd>
       ${x.docs != null && x.partition !== "nested" ? `<dt>Documents</dt><dd>${fmt(x.docs)}</dd>` : ""}
     </dl>
     <div class="sec-t">Properties</div>${propChips(x.props)}
