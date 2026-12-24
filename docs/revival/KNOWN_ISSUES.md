@@ -364,6 +364,29 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q74 — The MCP HTTP server answers its protocol errors (400, 404) with a serialized Java exception, stack trace included · **open**
+- **Found:** 2026-12-23, by the real-client check of [MCP over HTTP](../info/mcp.md#mcp-over-http-streamable-http-0190)
+  (fuse-mcp 0.20.0-SNAPSHOT, MCP Java SDK 1.1.5, `HttpServletStreamableServerTransportProvider`).
+- **Observed:** these requests get a body that is not a JSON-RPC error but the SDK's `McpError` serialized by Jackson
+  (`Content-Type: application/json;charset=utf-8`, about 7 KB):
+  - `POST /mcp` with no `Mcp-Session-Id` (not `initialize`): `400`, `jsonRpcError.code` `-32601`, message "Session ID
+    required in mcp-session-id header". This is the answer a 2026-07-28 client's first request gets (`server/discover`);
+    the Python SDK and Claude Code ignored the body and fell back to `initialize`.
+  - `POST /mcp` with an unknown `Mcp-Session-Id`: `404`, same shape.
+  - `POST /mcp` with malformed JSON: `400`, same shape.
+  - `GET /mcp` with no session id: `400`, same shape.
+  The body has `"cause":null`, `"stackTrace":[...]` (31 frames: `McpHttpGate.doFilter`, the Jetty classes with line numbers),
+  `"jsonRpcError":{...}`, `"message"`, `"suppressed"`, `"localizedMessage"`. It shows the class and file names, the SDK and
+  Jetty internals and the JVM version (`21.0.13.0.2`). The answers from the server's own gate (401, 403, 421, 400 on a
+  bad `MCP-Protocol-Version`) are clean JSON-RPC errors, so the defect is limited to the errors the SDK transport writes.
+  Reached only with a valid credential (or `YANGDB_MCP_HTTP_AUTH=none`): the gate answers 401 first.
+- **Effect:** information disclosure (low: the version and the stack are not secret, but they help an attacker), and a
+  response that a strict client cannot parse as a JSON-RPC error: the Python SDK 2.3.0 reports "Server returned an error
+  response" for the pinned 2026-07-28 mode's `400`.
+- **Not fixed here:** the real-client check PR is docs only. A fix wraps the response in `McpHttpGate` (rewrite a non-2xx
+  answer that is not a JSON-RPC error into `{"jsonrpc":"2.0","error":{"code":-32600,"message":...}}`) or sets the SDK's error
+  handling, with a test per path above.
+
 ### Q73 — A `LIMIT` above `opensearch.max_search_size` was lowered to it in silence · **fixed**
 - **Where:** `SizeSearchAppender` sets a step's limit to `Math.min(limit, opensearch.max_search_size)`
   (`ElasticGraphMaxSearchSize`, set in `ExecutorModule`, engine default 1,000,000,000), and `DiscreteElementVertexController`
