@@ -29,6 +29,7 @@ import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
 import com.yangdb.fuse.executor.ontology.schema.load.*;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
@@ -160,15 +161,17 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         progress.start(queryId);
         // busy from now, also while the drain waits for a pool thread: no client call marks the query as used
         drains.incrementAndGet();
+        // Q72: the cursor's budget is bound to this thread only: a drain on a pool thread takes it along
+        final BudgetScope budget = BudgetScope.current();
         if (async()) {
             try {
-                progress.executor().submit(() -> drain(queryId, numResults));
+                progress.executor().submit(() -> drain(queryId, numResults, budget));
             } catch (RuntimeException e) { // the pool refused it (shut down)
                 drains.decrementAndGet();
                 progress.failed(queryId, e);
             }
         } else {
-            drain(queryId, numResults);
+            drain(queryId, numResults, budget);
         }
 
         return builder.build();
@@ -186,10 +189,10 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     }
 
     /** pages through the query, saving each page, until it is empty; progress is updated as each bulk write is answered */
-    private void drain(String queryId, int numResults) {
+    private void drain(String queryId, int numResults, BudgetScope budget) {
         Throwable failure = null;
         try {
-            savePages(queryId, numResults);
+            savePages(queryId, numResults, budget);
         } catch (RuntimeException | Error e) { // never let a failure kill the pool thread
             failure = e;
         } finally {
@@ -198,7 +201,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         }
         RuntimeException refused = takeRefusals();
         if (failure == null) {
-            progress.done(queryId, refused);
+            BudgetBreach stopped = budget == null ? null : budget.getBreach();
+            progress.done(queryId, refused, stopped != null || budget == null ? stopped : budget.getFlagged());
             return;
         }
         if (refused != null) {
@@ -213,19 +217,32 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     }
 
     /** returns or throws only when no bulk is in flight */
-    private void savePages(String queryId, int numResults) {
-        BudgetScope budget = BudgetScope.current();
+    private void savePages(String queryId, int numResults, BudgetScope budget) {
         try {
             boolean empty;
             do {
-                if (budget != null) budget.newPage(); // Q68: this one page call reads every page of the query
-                empty = super.getNextResults(numResults).getAssignments().isEmpty();
+                empty = readPage(numResults, budget).getAssignments().isEmpty();
             } while (!empty);
             awaitBulks(queryId, bulks::finish);
         } catch (RuntimeException | Error e) {
             awaitBulks(queryId, bulks::abandon);
             throw e;
         }
+    }
+
+    /**
+     * one page under the cursor's budget (null outside a page call). A blocking drain runs inside its page call, whose
+     * {@code timeoutMs} covers all its pages (Q68: only its nodes may start again); no call waits for an async one, so
+     * each of its pages runs as a page call of its own (Q72)
+     */
+    private AssignmentsQueryResult readPage(int numResults, BudgetScope budget) {
+        if (budget != null && async()) {
+            return budget.run(() -> super.getNextResults(numResults));
+        }
+        if (budget != null) {
+            budget.newPage();
+        }
+        return super.getNextResults(numResults);
     }
 
     private void awaitBulks(String queryId, Runnable wait) {

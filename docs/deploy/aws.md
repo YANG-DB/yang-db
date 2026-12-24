@@ -609,8 +609,11 @@ cursor's `onBreach`, like a budget: HTTP 422 `scan limit reached: more than open
 the planner pushes into one search (the hit total) is not capped. For a domain whose types hold more rows than that and
 are read whole, raise `opensearch.default_search_size` in the engine's `application.conf` (and `timeoutMs`; before 0.20.0
 also `maxNodes`); how many rows one engine task reads within its heap and time is not measured. A projection with
-`"async": true` reads without the cursor's budget, so past the cap it fails (its progress says so) even when the cursor
-asked for `truncate`.
+`"async": true` follows the cursor's budget too since 0.20.0 (KNOWN_ISSUES Q72): past the cap its progress ends `failed`, or
+`done` with `truncated` when the cursor asked for `truncate`. Before, it always failed there, and no traversal budget applied to
+it: an async projection that follows relationships past `maxNodes`, `maxFrontier`, `maxEdgesPerNode` or `maxPaths` used to finish,
+and now ends `failed` with the default `onBreach: fail` (the rows written until then stay in the index). Raise the cap that its
+`error` names. Its `timeoutMs` counts per page read, not over the whole save.
 
 `opensearch.max_search_size` (1,000,000,000 by default) is the most rows a `LIMIT` returns. A larger `LIMIT` is lowered to
 it, and since 0.20.0 the last page says so when rows were left out: `truncated: {"budget": "limitCap", ...}`, never a refusal

@@ -181,7 +181,10 @@ budget and `onBreach` combination: all 400.
 - A `LIMIT` above `opensearch.max_search_size` (1,000,000,000 by default; with `ORDER BY search.score(n)` at most 10,000)
   is lowered to it. When that leaves rows out, the cursor's last page (the one shorter than asked for) is flagged
   `"truncated": {"budget": "limitCap", ...}`, whatever `onBreach` says: it is never refused. Before 0.20.0 there was no flag (KNOWN_ISSUES Q73).
-- A `projection` cursor with `"async": true` saves its rows on a background thread, which the budget does not follow
-  yet; a blocking projection is counted.
+- A `projection` cursor with `"async": true` saves its rows on a background thread under the same budget (since 0.20.0; before,
+  no budget applied and a scan past `opensearch.default_search_size` always failed, KNOWN_ISSUES Q72). No call waits for it, so
+  `timeoutMs` applies to each page it reads, not to the whole save. A breach ends the
+  [progress record](../../../info/api.md) `failed`, with the text above as its `error`, or with `truncate` `done` with the
+  `truncated` field.
 - The budget is checked by the discrete controllers the service uses (`M1ElasticUniGraphProvider`); the older
   promise controllers are not counted.

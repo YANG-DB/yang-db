@@ -21,6 +21,7 @@ package com.yangdb.fuse.executor.projection;
  */
 
 import com.google.inject.Singleton;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
 
 import java.util.Comparator;
@@ -93,13 +94,16 @@ public class ProjectionProgressRegistry {
         }
     }
 
-    /** every row was read; {@code refused} says why some were not saved, null when all were */
-    public void done(String queryId, Throwable refused) {
-        finish(queryId, ProjectionProgress.State.done, refused == null ? null : describe(refused));
+    /**
+     * the reading ended; {@code refused} says why some rows were not saved, null when all were; {@code truncated} what
+     * cut the reading short (Q72: {@code onBreach: truncate}, or the engine's cap on a LIMIT), null when nothing did
+     */
+    public void done(String queryId, Throwable refused, BudgetBreach truncated) {
+        finish(queryId, ProjectionProgress.State.done, refused == null ? null : describe(refused), truncated);
     }
 
     public void failed(String queryId, Throwable cause) {
-        finish(queryId, ProjectionProgress.State.failed, describe(cause));
+        finish(queryId, ProjectionProgress.State.failed, describe(cause), null);
     }
 
     /**
@@ -121,11 +125,12 @@ public class ProjectionProgressRegistry {
         return String.join("; caused by: ", texts);
     }
 
-    private synchronized void finish(String queryId, ProjectionProgress.State state, String error) {
+    private synchronized void finish(String queryId, ProjectionProgress.State state, String error, BudgetBreach truncated) {
         ProjectionProgress p = records.get(queryId);
         if (p != null) {
             p.setState(state);
             p.setError(error);
+            p.setTruncated(truncated);
             p.setFinishedAt(System.currentTimeMillis());
         }
         trim();

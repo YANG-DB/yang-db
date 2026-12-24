@@ -21,6 +21,7 @@ package com.yangdb.fuse.model.transport;
  */
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 
 /**
  * How far saving a query's results has got ({@code GET /fuse/query/{id}/projection/progress}, ROADMAP F22.3):
@@ -41,6 +42,7 @@ public class ProjectionProgress {
     private long startedAt;
     private Long finishedAt;
     private String error;
+    private BudgetBreach truncated;
 
     public ProjectionProgress() {
     }
@@ -79,6 +81,9 @@ public class ProjectionProgress {
     /** why it failed and why documents were refused; also set when the state is {@code done} with {@code errors} */
     public String getError() { return error; }
 
+    /** Q72: what cut the rows of a {@code done} projection short, as a page's {@code truncated}; null when it is whole */
+    public BudgetBreach getTruncated() { return truncated; }
+
     public void setQueryId(String queryId) { this.queryId = queryId; }
 
     public void setState(State state) { this.state = state; }
@@ -101,6 +106,8 @@ public class ProjectionProgress {
 
     public void setError(String error) { this.error = error; }
 
+    public void setTruncated(BudgetBreach truncated) { this.truncated = truncated; }
+
     /** a copy, so a reader never sees a record change under it */
     public ProjectionProgress copy() {
         ProjectionProgress c = new ProjectionProgress(queryId, startedAt);
@@ -113,6 +120,7 @@ public class ProjectionProgress {
         c.writeNanos = writeNanos;
         c.finishedAt = finishedAt;
         c.error = error;
+        c.truncated = truncated;
         return c;
     }
 }

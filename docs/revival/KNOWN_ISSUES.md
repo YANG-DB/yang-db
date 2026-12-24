@@ -375,23 +375,26 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `truncated: {"budget": "limitCap", "limit": N, "hop": ...}`, whatever `onBreach` says. A `LIMIT` that is within the cap, or
   that leaves no row out, is not flagged. A scoring query without a `LIMIT` (the best 10,000) is flagged when the cap is
   lower than that. `BudgetScope.flag` records it without stopping the traversal. Earlier pages are not flagged, as the Python
-  client stops reading at a page flagged `truncated`. A projection with `"async": true` reads without a scope, so it is not
-  flagged there (Q72).
+  client stops reading at a page flagged `truncated`. A projection with `"async": true` is flagged in its
+  progress record (Q72).
 - **Tests:** `DiscreteScanCapTest`, `ScoreOrderTraversalTest` (embedded OpenSearch), `BudgetScopeTest`,
   `StandardPageDriverBudgetTest`.
 
-### Q72 — An async projection runs with no budget scope, so past `opensearch.default_search_size` it is always refused · **open** (read in the code, not reproduced)
+### Q72 — An async projection ran with no budget scope, so past `opensearch.default_search_size` it was always refused · **fixed**
 - **Where:** `IndexProjectionCursor.getNextResults` with `"async": true` submits `drain` to the projection pool
-  (`progress.executor()`); `drain` calls `super.getNextResults` directly. The per-cursor `BudgetScope` is made in
-  `StandardPageDriver.nextResults` and is held in a thread-local (`BudgetScope.current()`), so the pool thread has none.
+  (`progress.executor()`). The per-cursor `BudgetScope` made in `StandardPageDriver.nextResults` is held in a thread-local
+  (`BudgetScope.current()`), so the pool thread had none.
 - **Effect:** `BudgetedSearch.capAtScanLimit` (Q69) with no scope throws `BudgetExceededException` (`scanLimit`) at the
-  first hit past the cap, whatever the cursor's `onBreach` (the cap is `opensearch.default_search_size`). So an async
-  projection of a scan with no limit of its own and more rows than the cap ends `failed`, and `onBreach: truncate` can't
-  turn that into a flagged partial result. A blocking projection runs under the page driver's scope and follows
-  `onBreach`. Q69 listed this as "not changed"; this entry tracks it. The scope's traversal caps (`maxNodes` and the
-  rest, Q68) likewise do not apply to an async drain; that is not tested here.
-- **Fix direction:** run the drain under the cursor's scope (`scope.run(...)` around each page, as the page driver does) and
-  record a `truncated` breach in the progress record.
+  first hit past the cap, whatever the cursor's `onBreach`: the projection ended `failed`. The traversal caps (`maxNodes` and
+  the rest) did not apply to an async drain at all. Reproduced in the unit test, not on a domain.
+- **Fix:** the drain takes the cursor's scope to the pool thread and runs each page it reads under it, as the page driver runs a
+  page call: `timeoutMs` applies to each page, not to the whole save, which no call waits for. (A blocking projection's
+  `timeoutMs` still covers its whole call.) A breach with `truncate`, or a `LIMIT` lowered by the engine (Q73), ends the
+  progress record `done` with the new field `truncated`; with `fail` it ends `failed` with the budget's text.
+- **Behaviour change:** an async projection that follows relationships now meets the engine's caps, as the blocking one
+  always did (`maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `maxPaths`): one that passed a cap used to finish, and now ends
+  `failed` with the default `onBreach: fail`. The rows written until then stay in the index, as for any failed projection.
+- **Tests:** `IndexProjectionCursorBusyTest`; the Docker e2e `projection async budget`.
 
 ### Q71 — `SystemResourceKind.mapping()` declares the node heartbeat's `data` as a non-indexed keyword, but the engine writes an object · **open** (read in the code, not reproduced)
 - **Where:** `SystemResourceKind.mapping()` puts `data` among the fields built by `keyword(false)` (`type: keyword`,
@@ -452,8 +455,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   A cursor that asks for `truncate` with no other limit now runs under a budget scope, so it gets the flag. A limit the
   query asked for still ends the search in silence: that is the answer's size.
 - **Not changed:** a `LIMIT` larger than `opensearch.max_search_size` was still lowered to it in silence (fixed as Q73); a
-  projection with `"async": true` reads on a thread without the cursor's budget, so a scan past the cap there is always
-  refused and recorded as a failed projection (Q72).
+  projection with `"async": true` read on a thread without the cursor's budget, so a scan past the cap there was always
+  refused and recorded as a failed projection (fixed as Q72).
 - **Tests:** `SearchHitScrollIterableTest` (below the cap, exactly at the cap on a page boundary and on the first page,
   past it on a scroll and on a point in time, hits already returned are not past it, a refusal clears the scroll first, an asked limit unchanged),
   `DiscreteScanCapTest` (embedded OpenSearch, cap 1,000: 500 rows, exactly 1,000 rows, 1,500 rows with no budget, `fail`

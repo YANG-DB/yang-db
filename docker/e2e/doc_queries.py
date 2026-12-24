@@ -202,7 +202,7 @@ def projection_check(fuse, os_url):
           f"shape={'ok' if shape else json.dumps(doc)[:300]}")
     return ((0 if ok else 1) + projection_read_check(fuse, qid, stored) + projection_aggregate_check(fuse, qid, stored, rows["raw"])
             + projection_progress_check(fuse, qid, stored) + projection_async_check(fuse, os_url)
-            + projection_unknown_query_check(fuse))
+            + projection_async_budget_check(fuse) + projection_unknown_query_check(fuse))
 
 
 def projection_unknown_query_check(fuse, qid="e2e-no-such-query"):
@@ -239,6 +239,38 @@ def projection_progress_check(fuse, qid, stored):
         return 0 if ok and missing else 1
     except Exception as e:  # noqa: BLE001
         print(f"  FAIL  projection progress  {type(e).__name__}: {str(e)[:300]}")
+        return 1
+
+
+def projection_async_budget_check(fuse, timeout=120):
+    """Q72: a background projection follows its cursor's budget. `maxNodes` counts over a query with a relationship, so with
+    onBreach truncate it ends `done`, flagged, and with fail it ends `failed` naming the budget. Returns 0 or 1."""
+    try:
+        got = {}
+        for on_breach in ("truncate", "fail"):
+            qid = f"async-projection-{on_breach}"
+            http("POST", f"{fuse}/query", {"id": qid, "name": qid, "ontology": "Dragons",
+                 "query": {"ont": "Dragons", "name": qid, "elements": [
+                     {"type": "Start", "eNum": 0, "next": 1},
+                     {"type": "ETyped", "eNum": 1, "eTag": "A", "eType": "Person", "next": 2},
+                     {"type": "Rel", "eNum": 2, "rType": "Own", "dir": "R", "next": 3},
+                     {"type": "ETyped", "eNum": 3, "eTag": "B", "eType": "Dragon"}]},
+                 "createCursorRequest": {"cursorType": "projection", "async": True,
+                                         "budget": {"maxNodes": 3, "onBreach": on_breach},
+                                         "createPageRequest": {"pageSize": 10}}})
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                got[on_breach] = http("GET", f"{fuse}/query/{qid}/projection/progress")["data"]
+                if got[on_breach].get("state") != "running":
+                    break
+                time.sleep(0.5)
+        cut, failed = got["truncate"], got["fail"]
+        ok = cut.get("state") == "done" and (cut.get("truncated") or {}).get("budget") == "maxNodes" \
+            and failed.get("state") == "failed" and "maxNodes=3 at hop" in failed.get("error", "") and "truncated" not in failed
+        print(f"  {'PASS' if ok else 'FAIL':5} projection async budget  truncate={cut} fail={failed}")
+        return 0 if ok else 1
+    except Exception as e:  # noqa: BLE001
+        print(f"  FAIL  projection async budget  {type(e).__name__}: {str(e)[:300]}")
         return 1
 
 
