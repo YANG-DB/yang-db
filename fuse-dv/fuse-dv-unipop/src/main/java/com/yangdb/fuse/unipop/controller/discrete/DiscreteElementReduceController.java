@@ -90,7 +90,7 @@ public class DiscreteElementReduceController implements ReduceQuery.SearchContro
             if (derivedConstraint.isPresent()) {
                 java.util.Set<String> labels = new com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider()
                         .getValueByKey(derivedConstraint.get().getTraversal(), org.apache.tinkerpop.gremlin.structure.T.label.getAccessor());
-                if (!labels.isEmpty() && Stream.ofAll(labels).forAll(label -> DerivedVertexSearch.isDerived(this.schemaProvider, label))) {
+                if (DerivedVertexSearch.onlyDerived(this.schemaProvider, labels)) {
                     return Stream.ofAll(() -> new DerivedVertexSearch(this.client, this.graph, this.schemaProvider)
                             .search(labels, Optional.of(derivedConstraint.get().getTraversal()), 0)).size();
                 }

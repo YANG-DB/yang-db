@@ -89,9 +89,9 @@ public class RedundantSelectionFilterPlanExtensionStrategy implements PlanExtens
             return Collections.singleton(plan.get());
         }
 
-        // F47: the end below is the relationship's second side for a node of several types; on a backward hop such a node is
-        // on the first side, whose redundant fields differ, so its properties stay on the entity
-        if (lastRelationOp.get().getAsgEbase().geteBase().getDir() == Rel.Direction.L
+        // F47: the end below is the relationship's second side for a node of several types; on a backward or undirected hop
+        // such a node can be on the first side, whose redundant fields differ, so its properties stay on the entity
+        if (lastRelationOp.get().getAsgEbase().geteBase().getDir() != Rel.Direction.R
                 && lastEntityOp.get().getAsgEbase().geteBase() instanceof EUntyped) {
             return Collections.singleton(plan.get());
         }

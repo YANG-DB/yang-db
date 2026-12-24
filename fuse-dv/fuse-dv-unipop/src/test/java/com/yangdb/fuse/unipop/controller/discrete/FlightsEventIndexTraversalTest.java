@@ -14,6 +14,7 @@ import com.yangdb.fuse.unipop.promise.Constraint;
 import com.yangdb.fuse.unipop.schemaProviders.*;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
 import com.yangdb.fuse.unipop.structure.FuseUniGraph;
+import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.apache.tinkerpop.gremlin.structure.Edge;
@@ -278,6 +279,10 @@ public class FlightsEventIndexTraversalTest {
         Set<Object> expected = new HashSet<>();
         flights.forEach(x -> { expected.add(x.get("OriginAirportID")); expected.add(x.get("DestAirportID")); });
         Assert.assertEquals(expected.size(), (long) g.V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Airport"))).count().next());
+        // F47: a class above it, with no documents and no relationships
+        Constraint placeOrAirport = Constraint.by(__.has(T.label, P.within("Place", "Airport")));
+        Assert.assertEquals(expected, new HashSet<Object>(ids(g.V().has(CONSTRAINT, placeOrAirport).toList())));
+        Assert.assertEquals(expected.size(), (long) g.V().has(CONSTRAINT, placeOrAirport).count().next());
     }
 
     @Test

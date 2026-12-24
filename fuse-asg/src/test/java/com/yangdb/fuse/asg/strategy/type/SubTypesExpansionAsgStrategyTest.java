@@ -18,6 +18,7 @@ import com.yangdb.fuse.model.query.properties.EPropGroup;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import com.yangdb.fuse.model.query.quant.QuantType;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -87,6 +88,24 @@ public class SubTypesExpansionAsgStrategyTest {
                 .next(unTyped(1, "a", Collections.emptyList(), Collections.singletonList("Animal"))).build());
         assertTypes(element(query, 1));
         Assert.assertEquals(new HashSet<>(Arrays.asList("Animal", "Dragon", "Horse")), ((EUntyped) element(query, 1)).getNvTypes());
+    }
+
+    @Test
+    public void testExcludingAClassAboveEveryTypeIsRefused() {
+        try {
+            expand(AsgQuery.Builder.start("q", "o").next(unTyped(1, "a", Collections.emptyList(), Arrays.asList("Animal", "Guild"))).build());
+            Assert.fail("no type is left, and the search would read all of them");
+        } catch (FuseError.FuseErrorException e) {
+            Assert.assertEquals("No entity type left", e.getError().getErrorCode());
+        }
+    }
+
+    @Test
+    public void testARepeatedTypeInAConditionIsExpanded() {
+        AsgQuery query = expand(AsgQuery.Builder.start("q", "o").next(unTyped(1, "a"))
+                .next(ePropGroup(2, EProp.of(3, "type", Constraint.of(ConstraintOp.inSet, Arrays.asList("Animal", "Animal", "Animal")))))
+                .build());
+        Assert.assertEquals(Arrays.asList("Animal", "Dragon", "Horse"), ((EPropGroup) element(query, 2)).getProps().get(0).getCon().getExpr());
     }
 
     @Test

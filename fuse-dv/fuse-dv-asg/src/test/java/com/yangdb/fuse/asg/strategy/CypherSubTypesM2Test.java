@@ -8,6 +8,7 @@ import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.ontology.EPair;
 import com.yangdb.fuse.model.ontology.EntityType;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.ontology.RelationshipType;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
@@ -51,6 +52,9 @@ public class CypherSubTypesM2Test {
         // the file's pairs of 'own' are the numbers of the types, which no type has
         ontology.getRelationshipTypes().stream().filter(r -> r.getrType().equals("own")).findFirst().get()
                 .setePairs(new ArrayList<>(Arrays.asList(new EPair("Person", "Dragon"), new EPair("Person", "Horse"))));
+        RelationshipType chase = new RelationshipType("chase", "chase", true);
+        chase.setePairs(new ArrayList<>(Collections.singletonList(new EPair("Dragon", "Horse"))));
+        ontology.getRelationshipTypes().add(chase);
     }
 
     @BeforeClass
@@ -161,6 +165,23 @@ public class CypherSubTypesM2Test {
             Assert.assertEquals("name.keyword", ((SchematicEProp) conditions.get(0)).getSchematicName());
             assertValid(query);
         }
+    }
+
+    @Test
+    public void testAnInferredTypeSearchesTheExactFieldToo() {
+        AsgQuery query = pipeline.rewrite("MATCH (p:Person)-[o:own]->(b) WHERE b.name = 'Zorba' RETURN *");
+        assertTypes(query, "b", "Dragon", "Horse");
+        EProp condition = props(query, "b").stream().filter(p -> p.getCon() != null).findFirst().get();
+        Assert.assertEquals("name.keyword", ((SchematicEProp) condition).getSchematicName());
+    }
+
+    @Test
+    public void testAnUndirectedRelationshipBetweenDifferentSubTypesIsRefused() {
+        // each side is Dragon or Horse; the validator asks every type of a node to fit the relationship as written
+        AsgQuery query = pipeline.rewrite("MATCH (a:Animal)-[c:chase]-(b:Animal) RETURN *");
+        assertTypes(query, "a", "Dragon", "Horse");
+        Assert.assertFalse(new AsgOntologyRelValidatorStrategy().apply(query,
+                new AsgStrategyContext(new Ontology.Accessor(pipeline.ontology))).valid());
     }
 
     @Test

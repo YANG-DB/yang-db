@@ -54,7 +54,8 @@ public class RedundantSelectionFilterPlanExtensionStrategyTest {
     }
 
     @Test
-    public void testABackwardHopKeepsThePropertiesOfATargetOfSeveralTypesOnTheTarget() {
+    public void testABackwardOrUndirectedHopKeepsThePropertiesOfATargetOfSeveralTypesOnTheTarget() {
         Assert.assertEquals(1, leftOnTheTarget(Rel.Direction.L));
+        Assert.assertEquals(1, leftOnTheTarget(Rel.Direction.RL));
     }
 }

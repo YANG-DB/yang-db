@@ -119,7 +119,7 @@ public class DefaultSelectionAsgStrategy implements AsgStrategy {
         if (node instanceof ETyped) {
             return Collections.singleton(ont.$entity$(((ETyped) node).geteType()));
         }
-        Set<String> types = ((EUntyped) node).getvTypes();
+        Set<String> types = node instanceof EUntyped ? ((EUntyped) node).getvTypes() : Collections.emptySet();
         return types.isEmpty() ? ont.entities() : Stream.ofAll(types).map(ont::$entity$);
     }
 

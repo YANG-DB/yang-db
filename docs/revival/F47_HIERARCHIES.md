@@ -31,15 +31,16 @@ which they already supported (an untyped node with a list of types).
 | a node typed with a class that has subtypes | a node of the class and every type below it, at any depth |
 | the listed or excluded types of an untyped V1 node (`vTypes`, `nvTypes`) | the same lists with the types below them |
 | a condition on `type` (`WHERE a:Animal`, V1 `type eq`, `ne`, `inSet`, `notInSet`) | the condition over the class and the types below it |
-| a type without subtypes | itself: its plan and searches don't change |
+| a node typed with a type without subtypes | itself: its plan and searches don't change |
 
 - **Rows carry the stored type.** A dragon found through `(a:Animal)` is returned as a `Dragon`.
 - **Relationships narrow the types.** A type that a relationship of the node can't connect (by the ontology's `ePairs`)
   is left out, so the start search doesn't read it: in `(a:Animal)-[:Fire]->(b)` `a` is a `Dragon`, because only dragons
-  fire. Relationships under AND all have to fit; under OR one branch is enough. If no type fits, the node keeps the
-  class as written and the validator refuses the query, as it refuses any type a relationship can't connect.
+  fire. The narrowing covers relationships under AND. The validator then wants every type left to fit every relationship,
+  as it does for one type, and refuses the query if one doesn't: see *Not done* 10.
 - **Deterministic.** The subtypes are the type itself, then depth first in the order the ontology lists them. A type
-  reached through two parents is listed once.
+  reached through two parents is listed once. The node holds them as a set: their order has no meaning in the search.
+- **Excluding every type is refused.** V1 `nvTypes` with a class above all the others would leave no type to search.
 - **Cycles are refused.** A query for a type whose subtypes form a cycle answers HTTP 400 and names the cycle
   (`A > B > A`). Queries for types outside it still run. The check is at query time, not at registration, so an ontology
   that already has a cycle keeps loading.
@@ -47,7 +48,7 @@ which they already supported (an untyped node with a list of types).
 ## With the other features
 
 - **Conditions.** An equality or string condition searches the exact field (`name.keyword`), and `like` its wildcard rules,
-  as for one type. Before, these steps skipped a node of several types. A condition on a property that only some subtypes
+  as for one type. A condition on a property that only some subtypes
   have matches those subtypes only.
 - **Returned properties.** `RETURN a` and `RETURN *` give each node the properties of its own type. `RETURN a.color` is
   accepted when the class or any subtype has the property; other rows have no value. The csv cursor's header has a column
@@ -57,9 +58,27 @@ which they already supported (an untyped node with a list of types).
 - **Budgets (F26).** A scan of a class, like a scan of one type, counts `maxNodes` per page (Q68). With a relationship,
   the nodes of all the subtypes count, after the narrowing above.
 - **Variable-length paths (F2.2).** Both ends expand. The nodes in between are not typed by the query, so nothing changes.
+- **Derived entities (F21.4).** A class whose subtypes are all derived from fields is read like one derived entity. A query
+  can't start at a node that mixes derived subtypes and subtypes with documents, because one search reads only one kind.
+  The planner starts at the other end of a relationship, and a query that has no other start fails with `No valid plan was found`.
 - **Filter entities (F51.1).** They are not subtypes of their base unless `parentType` says so. If it does, the base's
   rows don't change, because the filter entity's documents are the base's. Two filter entities of one base under a class
   that leaves the base out are refused, as when both are written in the query.
+
+## Answers that change without a `parentType`
+
+A node of several types existed before F47: V1 `vTypes`, and an untyped node whose types follow from its relationship, as
+`b` in `(p:Person)-[:Own]->(b)`. These queries get the same corrections:
+
+- a condition on it searches the exact or wildcard field, not the analyzed text field, so `b.name = 'x'` no longer
+  matches a document that only contains the word;
+- its returned properties are those of its own types, not those of the typed node before it;
+- the csv header has a column for every property of its types, and a scan of it counts `maxNodes` per page;
+- on a backward or undirected hop its properties are read from the node, not from the wrong end of the relationship;
+- a query no longer starts at a mix of derived and indexed types, which left out the derived ones.
+
+An ontology that already declares `parentType`, as every imported OWL ontology with subclasses does, starts returning
+the subtypes' rows.
 
 ## Not done
 
@@ -79,6 +98,9 @@ which they already supported (an untyped node with a list of types).
 7. **A V1 relationship without a type** is still replaced by the relationships of the class as written, not of its subtypes.
 8. **Properties are not inherited in the ontology.** A subtype lists its own properties.
 9. **OWL 2 QL reasoning** beyond subclasses (equivalent classes, inverse properties, existentials).
+10. **Relationships that only some of the subtypes left can have**: OR branches, optional branches (V1), and an undirected
+    relationship between two different subtypes. The validator refuses the query and drops no rows. Accepting
+    them means the validator asks for one fitting type, not all, for every node of several types.
 
 ## Cost
 

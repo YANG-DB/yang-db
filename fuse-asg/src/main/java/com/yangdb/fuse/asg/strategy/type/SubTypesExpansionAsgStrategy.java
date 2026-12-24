@@ -25,9 +25,9 @@ import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
-import com.yangdb.fuse.model.ontology.EPair;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.OntologyFinalizer;
+import com.yangdb.fuse.model.ontology.RelationshipType;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
@@ -39,6 +39,8 @@ import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import com.yangdb.fuse.model.query.quant.Quant1;
 import com.yangdb.fuse.model.query.quant.QuantType;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
+import javaslang.collection.Stream;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -70,9 +72,17 @@ public class SubTypesExpansionAsgStrategy implements AsgStrategy {
         EEntityBase entity = node.geteBase();
         if (entity instanceof EUntyped) {
             EUntyped untyped = (EUntyped) entity;
-            untyped.setNvTypes(subTypes(ont, untyped.getNvTypes()));
-            Set<String> types = subTypes(ont, untyped.getvTypes());
-            if (types.size() > untyped.getvTypes().size()) {
+            if (untyped.getNvTypes() != null) {
+                Set<String> excluded = subTypes(ont, untyped.getNvTypes());
+                if (excluded.size() > untyped.getNvTypes().size() && excluded.containsAll(Stream.ofAll(ont.eTypes()).toJavaSet())) {
+                    // with no type left the search would read all of them
+                    throw new FuseError.FuseErrorException(new FuseError.Refusal("No entity type left",
+                            "nvTypes " + untyped.getNvTypes() + " and their subtypes are every entity type of the ontology"));
+                }
+                untyped.setNvTypes(excluded);
+            }
+            Set<String> types = untyped.getvTypes() == null ? Collections.emptySet() : subTypes(ont, untyped.getvTypes());
+            if (!types.isEmpty() && types.size() > untyped.getvTypes().size()) {
                 Set<String> connected = connected(ont, node, types);
                 // nothing connects: the validator refuses the query, naming the types as written
                 untyped.setvTypes(connected.isEmpty() ? untyped.getvTypes() : connected);
@@ -130,12 +140,12 @@ public class SubTypesExpansionAsgStrategy implements AsgStrategy {
 
     /** the types on the relationship's first side when it points in the given direction, else on its second; undirected: on either */
     private static Set<String> ofSide(Ontology.Accessor ont, Rel rel, Rel.Direction firstSide, Set<String> types) {
-        List<EPair> pairs = ont.$relation(rel.getrType()).map(relation -> relation.getePairs()).orElse(Collections.emptyList());
+        Optional<RelationshipType> relation = ont.$relation(rel.getrType());
         boolean undirected = rel.getDir() == Rel.Direction.RL;
         return types.stream()
-                .filter(type -> pairs.stream().anyMatch(pair ->
-                        (undirected || rel.getDir() == firstSide) && pair.geteTypeA().equals(type)
-                                || (undirected || rel.getDir() != firstSide) && pair.geteTypeB().equals(type)))
+                .filter(type -> relation.isPresent()
+                        && ((undirected || rel.getDir() == firstSide) && relation.get().hasSideA(type)
+                        || (undirected || rel.getDir() != firstSide) && relation.get().hasSideB(type)))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
@@ -153,7 +163,7 @@ public class SubTypesExpansionAsgStrategy implements AsgStrategy {
         List<Object> expanded = values.stream()
                 .flatMap(value -> value instanceof String ? ont.subTypes((String) value).stream() : java.util.stream.Stream.of(value))
                 .distinct().collect(Collectors.toList());
-        if (expanded.size() > values.size()) {
+        if (!values.containsAll(expanded)) {
             Constraint anyOf = con.clone();
             anyOf.setOp(SET_OPS.get(con.getOp()));
             anyOf.setExpr(expanded);
