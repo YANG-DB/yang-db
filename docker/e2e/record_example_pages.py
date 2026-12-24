@@ -14,11 +14,12 @@ The class hierarchies page (hierarchies, F47) registers its own ontology first (
 (["Dragon", "Horse"]) is also run for each subtype (":Animal" replaced by ":Dragon", ":Horse"): the class query must return as
 many rows as the twins together, with the same number of each type, and the counts are recorded with it. A "refusals" entry
 is a query the engine must refuse; its error message is recorded ("cycle": the ontology is first replaced by one with a cycle).
+A query with an "unrecorded" reason (data.js) is skipped, not recorded, and the page shows no recording for it.
 A page without a projection walkthrough (data.js has no "projection", e.g. the search page) records its queries only.
 
 A page with several layouts (data.js "layouts", e.g. Flights reshaped and in place) is recorded once per layout,
 into each layout's own file. The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons), examples/flights/load_flights.py (and --in-place),
-examples/otel/load_otel.py, examples/fraud/load_fraud.py, examples/icij/load_icij.py, and for imdb the generated stand-in data: examples/imdb/load_imdb.py --fixture --reset.
+examples/otel/load_otel.py, examples/fraud/load_fraud.py, examples/icij/load_icij.py, examples/ldbc/load_ldbc.py (SF0.1, downloaded), and for imdb the generated stand-in data: examples/imdb/load_imdb.py --fixture --reset.
 
     python3 docker/e2e/record_example_pages.py                              # every page, default URLs
     python3 docker/e2e/record_example_pages.py --pages flights --fuse http://localhost:8889/fuse --opensearch http://localhost:9201
@@ -160,6 +161,9 @@ def record(page, fuse, os_url, page_size, label, layout=None):
     if ont == register_animals.NAME:
         register_animals.register(fuse)
     for q in X["queries"]:
+        if q.get("unrecorded"):   # a query the engine cannot answer on this data: left out of the recordings, the page says why
+            print(f"  skip  {q['id']:4} not recorded: {q['unrecorded']}")
+            continue
         t0 = time.time()
         try:
             _, data = run_v1(fuse, q["v1"], pageSize=page_size) if q.get("v1") else run(fuse, ont, q["cypher"], pageSize=page_size)
@@ -366,7 +370,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
-    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "imdb", "fraud", "icij", "search", "search-tutorial", "hierarchies", "map"])
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "imdb", "ldbc", "fraud", "icij", "search", "search-tutorial", "hierarchies", "map"])
     p.add_argument("--map-samples", nargs="*", help="map page: only these samples (default: all)")
     p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
     a = p.parse_args(argv)

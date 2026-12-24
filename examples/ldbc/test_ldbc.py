@@ -140,6 +140,24 @@ class LoaderTest(unittest.TestCase):
         self.assertEqual(sum("csv/load" in u for _, u in calls), len(ldbc_data.ENTITIES) + len(ldbc_data.EDGES))
 
 
+class DownloadTest(unittest.TestCase):
+    def test_download_sends_a_user_agent_the_dataset_server_accepts(self):
+        # the server answers 403 to urllib's default User-Agent
+        import unittest.mock as mock
+        seen = []
+
+        def fake_urlopen(req, *a, **k):
+            seen.append(req)
+            return io.BytesIO(b"archive")
+        with tempfile.TemporaryDirectory() as cache, mock.patch.object(load_ldbc.urllib.request, "urlopen", fake_urlopen), \
+                mock.patch.object(load_ldbc.subprocess, "Popen", side_effect=RuntimeError("stop after the download")):
+            with self.assertRaises(RuntimeError):
+                load_ldbc.download("0.1", cache)
+            self.assertEqual(open(os.path.join(cache, load_ldbc.ARCHIVE.format(sf="0.1")), "rb").read(), b"archive")
+        self.assertEqual(len(seen), 1)
+        self.assertNotIn("python-urllib", seen[0].get_header("User-agent").lower())
+
+
 class QueriesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

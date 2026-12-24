@@ -1,7 +1,7 @@
 /* The LDBC SNB example page's data: the LdbcSnb ontology (examples/ldbc/LdbcSnb.json), counts of LDBC's SF0.1 data
    set, sample documents from the generated fixture, and the queries of examples/ldbc/ldbc_queries.py with the
    parameters it picks from SF0.1. Written by examples/ldbc/gen_page_data.py. The expected answers in the texts are
-   counted from the data files; no engine result is recorded for this page yet. Read by ../assets/example.js. */
+   counted from the data files; the answers recorded from an engine are in recorded.js. Read by ../assets/example.js. */
 window.EXAMPLE = {
  "id": "ldbc",
  "ontology": "LdbcSnb",
@@ -957,77 +957,78 @@ window.EXAMPLE = {
    "group": "Short reads",
    "title": "Profile of a person: where do they live (modelled on LDBC IS 1)",
    "cypher": "MATCH (n:Person {id: '19791209300463'})-[:IS_LOCATED_IN]->(c:City) RETURN *",
-   "about": "One start person and the city they live in. Modelled on LDBC IS 1, not the published query. Counted from the SF0.1 files, not an engine run: 1 n, 1 c distinct."
+   "about": "One start person and the city they live in. Modelled on LDBC IS 1, not the published query. Counted from the SF0.1 files: 1 n, 1 c distinct."
   },
   {
    "id": "L2",
    "group": "Short reads",
    "title": "The posts a person wrote (modelled on LDBC IS 2)",
    "cypher": "MATCH (n:Person {id: '2199023256816'})<-[:HAS_CREATOR]-(m:Post) RETURN *",
-   "about": "Every post of the person with the most posts. LDBC's read orders them by date and keeps ten. Modelled on LDBC IS 2, not the published query. Counted from the SF0.1 files, not an engine run: 1 n, 473 m distinct."
+   "about": "Every post of the person with the most posts. LDBC's read orders them by date and keeps ten. Modelled on LDBC IS 2, not the published query. Counted from the SF0.1 files: 1 n, 473 m distinct."
   },
   {
    "id": "L3",
    "group": "Short reads",
    "title": "Friends of a person (modelled on LDBC IS 3)",
    "cypher": "MATCH (n:Person {id: '19791209300463'})-[:KNOWS]-(f:Person) RETURN *",
-   "about": "KNOWS is stored once per friendship; the undirected pattern finds each friend whichever way it was written. Modelled on LDBC IS 3, not the published query. Counted from the SF0.1 files, not an engine run: 1 n, 1 f distinct."
+   "about": "KNOWS is stored once per friendship; the undirected pattern finds each friend whichever way it was written. Modelled on LDBC IS 3, not the published query. Counted from the SF0.1 files: 1 n, 1 f distinct."
   },
   {
    "id": "L4",
    "group": "Short reads",
    "title": "Who wrote a comment (modelled on LDBC IS 5)",
    "cypher": "MATCH (m:Comment {id: '32485'})-[:HAS_CREATOR]->(p:Person) RETURN *",
-   "about": "A comment and its creator. Modelled on LDBC IS 5, not the published query. Counted from the SF0.1 files, not an engine run: 1 m, 1 p distinct."
+   "about": "A comment and its creator. Modelled on LDBC IS 5, not the published query. Counted from the SF0.1 files: 1 m, 1 p distinct."
   },
   {
    "id": "L5",
    "group": "Short reads",
    "title": "Forum of a post and its moderator (modelled on LDBC IS 6)",
    "cypher": "MATCH (m:Post {id: '3'})<-[:CONTAINER_OF]-(f:Forum)-[:HAS_MODERATOR]->(mod:Person) RETURN *",
-   "about": "Two hops from a post: its forum, then the forum's moderator. Modelled on LDBC IS 6, not the published query. Counted from the SF0.1 files, not an engine run: 1 m, 1 f, 1 mod distinct."
+   "about": "Two hops from a post: its forum, then the forum's moderator. Modelled on LDBC IS 6, not the published query. Counted from the SF0.1 files: 1 m, 1 f, 1 mod distinct."
   },
   {
    "id": "L6",
    "group": "Short reads",
    "title": "Replies to a post and who wrote them (modelled on LDBC IS 7)",
    "cypher": "MATCH (m:Post {id: '893353237791'})<-[:REPLY_OF]-(c:Comment)-[:HAS_CREATOR]->(a:Person) RETURN *",
-   "about": "The post with the most direct replies, the replying comments and their authors. Modelled on LDBC IS 7, not the published query. Counted from the SF0.1 files, not an engine run: 1 m, 19 c, 11 a distinct."
+   "about": "The post with the most direct replies, the replying comments and their authors. Modelled on LDBC IS 7, not the published query. Counted from the SF0.1 files: 1 m, 19 c, 11 a distinct."
   },
   {
    "id": "L7",
    "group": "Complex reads",
    "title": "Posts of friends up to a date (modelled on LDBC IC 2)",
    "cypher": "MATCH (p:Person {id: '19791209300463'})-[:KNOWS]-(f:Person)<-[:HAS_CREATOR]-(m:Post) WHERE m.creationDate <= 1309194325234 RETURN *",
-   "about": "A filter on a property of the last node (epoch milliseconds, as LDBC stores dates). The cutoff is the median post date. LDBC's read orders by date and keeps twenty. Modelled on LDBC IC 2, not the published query. Counted from the SF0.1 files, not an engine run: 1 p, 1 f, 24 m distinct."
+   "about": "A filter on a property of the last node (epoch milliseconds, as LDBC stores dates). The cutoff is the median post date. LDBC's read orders by date and keeps twenty. Modelled on LDBC IC 2, not the published query. Counted from the SF0.1 files: 1 p, 1 f, 24 m distinct."
   },
   {
    "id": "L8",
    "group": "Complex reads",
    "title": "Friends within three hops named Jie (modelled on LDBC IC 1)",
    "cypher": "MATCH (p:Person {id: '19791209300463'})-[:KNOWS*1..3]-(f:Person {firstName: 'Jie'}) RETURN *",
-   "about": "A variable-length path, one row per walk (F2.2). LDBC's read keeps each friend once at the shortest distance (shortestPath); this one lists every walk. Modelled on LDBC IC 1, not the published query. Counted from the SF0.1 files, not an engine run: 1 p, 10 f distinct and 56 rows (one per walk)."
+   "about": "A variable-length path, one row per walk (F2.2). LDBC's read keeps each friend once at the shortest distance (shortestPath); this one lists every walk. Modelled on LDBC IC 1, not the published query. Counted from the SF0.1 files: 1 p, 10 f distinct and 56 rows (one per walk)."
   },
   {
    "id": "L9",
    "group": "Complex reads",
    "title": "Comments that replied to a person's posts (modelled on LDBC IC 8)",
    "cypher": "MATCH (p:Person {id: '2199023256816'})<-[:HAS_CREATOR]-(m:Post)<-[:REPLY_OF]-(c:Comment)-[:HAS_CREATOR]->(a:Person) RETURN *",
-   "about": "Four hops, going against and then with the arrows: the person's posts, their replies, the repliers. Modelled on LDBC IC 8, not the published query. Counted from the SF0.1 files, not an engine run: 1 p, 210 m, 1070 c, 241 a distinct."
+   "about": "Four hops, going against and then with the arrows: the person's posts, their replies, the repliers. Modelled on LDBC IC 8, not the published query. Counted from the SF0.1 files: 1 p, 210 m, 1070 c, 241 a distinct."
   },
   {
    "id": "L10",
    "group": "Complex reads",
    "title": "Friends within two hops who work in China since before 2006 (modelled on LDBC IC 11)",
    "cypher": "MATCH (p:Person {id: '19791209300463'})-[:KNOWS*1..2]-(f:Person)-[w:WORK_AT]->(c:Company)-[:IS_LOCATED_IN]->(k:Country {name: 'China'}) WHERE w.workFrom < 2006 RETURN *",
-   "about": "A variable-length hop followed by fixed hops, a filter on the relationship's own property (workFrom) and a filter on the end node. Modelled on LDBC IC 11, not the published query. Counted from the SF0.1 files, not an engine run: 1 p, 8 f, 16 c, 1 k distinct and 21 rows (one per walk)."
+   "about": "A variable-length hop followed by fixed hops, a filter on the relationship's own property (workFrom) and a filter on the end node. Modelled on LDBC IC 11, not the published query. Counted from the SF0.1 files: 1 p, 8 f, 16 c, 1 k distinct and 21 rows (one per walk). Not recorded: on SF0.1 the engine stops this query on its default traversal budget (maxPaths 100000 at the hop from f back to p), so there is no answer to show; the same pattern stopped at the Company hop does answer.",
+   "unrecorded": "on SF0.1 the engine stops this query on its default traversal budget (maxPaths 100000 at the hop from f back to p), so there is no answer to show; the same pattern stopped at the Company hop does answer"
   },
   {
    "id": "L11",
    "group": "Complex reads",
    "title": "Tag classes up to three levels below Thing (modelled on LDBC IC 12)",
    "cypher": "MATCH (tc:TagClass {name: 'Thing'})<-[:IS_SUBCLASS_OF*1..3]-(sub:TagClass) RETURN *",
-   "about": "A variable-length walk up a class hierarchy, the shape of IC12's tag-class chain. Modelled on LDBC IC 12, not the published query. Counted from the SF0.1 files, not an engine run: 1 tc, 34 sub distinct and 34 rows (one per walk)."
+   "about": "A variable-length walk up a class hierarchy, the shape of IC12's tag-class chain. Modelled on LDBC IC 12, not the published query. Counted from the SF0.1 files: 1 tc, 34 sub distinct and 34 rows (one per walk)."
   }
  ]
 };
