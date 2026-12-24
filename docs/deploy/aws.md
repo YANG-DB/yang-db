@@ -527,12 +527,14 @@ indices keep what they have until you reindex.
 | `opensearch.index.shards` | 3 | 1 | primary shards of an entity or relation index |
 | `opensearch.index.replicas` | 1 | 0 | replicas of every index created |
 
-**Do not put a composable index template over the engine's indices.** The engine creates an index bare and relies on a legacy
-`_template` it puts first for the mappings and settings (types, shards, codec, replicas). OpenSearch ignores every legacy template
-once a composable `_index_template` matches the index, silently: the index is created without them (a keyword field becomes
-`text`, shards and replicas fall back to the domain's defaults) and the engine's reads can come back empty, with no error. Keep
-any template of yours off the entity, relation and `projection*` index names, or remove it (the standing smoke domain had one
-for replicas; it is now deleted at spin-up and again at the start of every smoke run on a standing domain, so a domain made before the fix is repaired by its next smoke run, see the smoke README).
+**A composable index template over the engine's indices.** The engine keeps its mappings and settings (types, shards, codec,
+replicas) in legacy `_template`s, which OpenSearch ignores, silently, once a composable `_index_template` matches the index. Up to
+0.19 such an index was created without them (a keyword field became `text`, shards and replicas fell back to the domain's defaults)
+and the engine's reads could come back empty. Since 0.20 the engine states them in the create request (it reads the templates
+back, `indices:admin/template/get`, already in `fgac-role.json`), so they win over a composable template; a setting or field only
+yours has is added, and a field yours maps as a leaf where the engine has an object fails the creation with an error. Two cases remain, so still keep such templates off the entity, relation and `projection*` index names: an index
+OpenSearch creates by itself on a first write, and an index created before the upgrade (reindex it). The standing smoke domain had
+such a template for replicas; it is deleted at spin-up and at the start of every smoke run on a standing domain, see the smoke README.
 
 **The codec on Amazon OpenSearch Service 2.19: checked (2026-12-10).** `zstd` and `zstd_no_dict` exist in OpenSearch since 2.9
 (upstream docs). On a real 2.19 domain the smoke test created an index with each of `zstd`, `zstd_no_dict`, `best_compression`

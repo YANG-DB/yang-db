@@ -13,6 +13,8 @@ import com.yangdb.fuse.model.schema.Entity;
 import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.model.schema.MappingIndexType;
 import com.yangdb.fuse.model.schema.Relation;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
+import com.yangdb.fuse.test.framework.index.ElasticEmbeddedNode;
 import com.yangdb.test.BaseITMarker;
 import javaslang.Tuple2;
 import org.junit.After;
@@ -25,11 +27,17 @@ import org.opensearch.action.admin.indices.mapping.get.GetMappingsRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsRequest;
 import org.opensearch.action.admin.indices.settings.get.GetSettingsResponse;
 import org.opensearch.action.admin.indices.template.delete.DeleteIndexTemplateRequest;
+import org.opensearch.action.admin.indices.template.delete.DeleteComposableIndexTemplateAction;
 import org.opensearch.action.admin.indices.template.get.GetIndexTemplatesRequest;
+import org.opensearch.action.admin.indices.template.put.PutComposableIndexTemplateAction;
 import org.opensearch.action.admin.indices.template.put.PutIndexTemplateRequest;
+import org.opensearch.cluster.metadata.ComposableIndexTemplate;
 import org.opensearch.cluster.metadata.IndexTemplateMetadata;
+import org.opensearch.cluster.metadata.Template;
+import org.opensearch.common.compress.CompressedXContent;
 import org.opensearch.common.regex.Regex;
 import org.opensearch.common.settings.Settings;
+import org.opensearch.transport.client.Client;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -169,6 +177,73 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
     }
 
     /**
+     * KNOWN_ISSUES Q65: OpenSearch ignores every legacy template once a composable one matches the index, so an index
+     * created bare lost the engine's mapping and settings.
+     */
+    @Test
+    public void testComposableTemplateDoesNotHideTheEngineMappingsAndSettings() throws Exception {
+        withComposableTemplate(nestedSchema, "{\"properties\":{\"type\":{\"type\":\"text\"}}}", () -> assertCreatedIndices(nestedSchema, nestedProvider));
+    }
+
+    /** the same through the REST client the service uses */
+    @Test
+    public void testComposableTemplateDoesNotHideTheEngineMappingsOverRest() throws Exception {
+        try (Client bridge = new ClientProvider(false, ClientProviderBridgeIT.configuration(ElasticEmbeddedNode.HTTP_PORT)).get()) {
+            withComposableTemplate(nestedSchema, "{\"properties\":{\"type\":{\"type\":\"text\"}}}", () -> assertCreatedIndices(bridge, nestedSchema, nestedProvider));
+        }
+    }
+
+    /** a composable template that maps a nested field of the engine as a leaf can't merge: the creation fails, not the reads */
+    @Test
+    public void testComposableTemplateThatCannotMergeFailsTheIndexCreation() throws Exception {
+        withComposableTemplate(nestedSchema, "{\"properties\":{\"Profession\":{\"type\":\"keyword\"}}}", () -> {
+            ElasticIndexProviderMappingFactory factory = new ElasticIndexProviderMappingFactory(client, nestedSchema, ontology, nestedProvider);
+            factory.generateMappings();
+            FuseError.FuseErrorException failed = Assert.assertThrows(FuseError.FuseErrorException.class, factory::createIndices);
+            Assert.assertTrue(failed.getMessage(), failed.getMessage().startsWith("Error Generating Indices"));
+        });
+    }
+
+    /** a user's own legacy template of a higher order still overrides the engine's, as it did for a bare index */
+    @Test
+    public void testLegacyTemplateOfAHigherOrderStillOverridesTheEngineSettings() throws Exception {
+        String override = "it-legacy-override";
+        client.admin().indices().putTemplate(new PutIndexTemplateRequest(override)
+                .patterns(Collections.singletonList("horse")).order(10)
+                .settings(Settings.builder().put("index.number_of_shards", 2))).actionGet();
+        try {
+            ElasticIndexProviderMappingFactory factory = new ElasticIndexProviderMappingFactory(client, nestedSchema, ontology, nestedProvider);
+            factory.generateMappings();
+            factory.createIndices();
+            GetSettingsResponse settings = client.admin().indices().getSettings(new GetSettingsRequest().indices("horse", "dragon")).actionGet();
+            Assert.assertEquals("2", settings.getSetting("horse", "index.number_of_shards"));
+            Assert.assertEquals("3", settings.getSetting("dragon", "index.number_of_shards"));
+            Assert.assertEquals("keyword", indexProperties("horse").at("/type/type").asText());
+        } finally {
+            client.admin().indices().deleteTemplate(new DeleteIndexTemplateRequest(override)).actionGet();
+        }
+    }
+
+    private interface Check {
+        void run() throws Exception;
+    }
+
+    /** runs the check while a composable template with other settings and another type for a field matches every index */
+    private static void withComposableTemplate(RawSchema schema, String mapping, Check check) throws Exception {
+        String name = "it-composable";
+        client.execute(PutComposableIndexTemplateAction.INSTANCE, new PutComposableIndexTemplateAction.Request(name)
+                .indexTemplate(new ComposableIndexTemplate(new ArrayList<>(toSet(schema.indices())),
+                        new Template(Settings.builder().put("index.number_of_shards", 5).put("index.number_of_replicas", 0).build(),
+                                new CompressedXContent(mapping), null),
+                        null, 500L, null, null))).actionGet();
+        try {
+            check.run();
+        } finally {
+            client.execute(DeleteComposableIndexTemplateAction.INSTANCE, new DeleteComposableIndexTemplateAction.Request(name)).actionGet();
+        }
+    }
+
+    /**
      * KNOWN_ISSUES M1: in a unified (single-index) provider the entities create the shared mapping first, so the
      * relations are merged into it; their relation-only fields ({@code direction}, {@code entityA}, {@code entityB}
      * with the redundant side properties of every relation) must be mapped too, not left to dynamic mapping.
@@ -245,7 +320,11 @@ public class OpensearchIndexProviderMappingFactoryIT extends BaseModuleInjection
      * generate the templates, create the (partition) indices and check the mapping/settings each index ends up with
      */
     private void assertCreatedIndices(RawSchema schema, IndexProvider provider) throws Exception {
-        ElasticIndexProviderMappingFactory factory = new ElasticIndexProviderMappingFactory(client, schema, ontology, provider);
+        assertCreatedIndices(client, schema, provider);
+    }
+
+    private void assertCreatedIndices(Client engineClient, RawSchema schema, IndexProvider provider) throws Exception {
+        ElasticIndexProviderMappingFactory factory = new ElasticIndexProviderMappingFactory(engineClient, schema, ontology, provider);
         Map<String, Expected> templates = expectedTemplates(provider);
         List<Tuple2<String, Boolean>> generated = factory.generateMappings();
         Assert.assertEquals(templates.keySet(), generated.stream().map(t -> t._1).collect(Collectors.toSet()));

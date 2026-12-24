@@ -507,16 +507,23 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Tests:** `GraphTraversalCursorTest#testGraphKeepsAVariableLengthLevelNodeWhoseTagIsNotInTheQuery` (failed before
   the fix); the e2e `variable_length_check` graph cases (undirected `*1..3` and the mid-chain query, against the oracle).
 
-### Q65 — A composable index template matching an engine index silently hides the engine's mappings and settings · **open** (engine follow-up)
+### Q65 — A composable index template matching an engine index silently hides the engine's mappings and settings · **fixed** (0.20)
 - **Found by** the standing-domain smoke (2026-12-22): engine reads came back empty. The smoke's `domain-template` step had put a
   composable `_index_template` (`yangdb-standing-no-replicas`) whose patterns included the tutorial indices.
 - **Cause:** the engine creates an index bare and relies on a legacy `_template` for its mappings and settings
   (`DataLoaderUtils`, `ElasticIndexProviderMappingFactory`). OpenSearch ignores legacy templates when a composable template matches,
   without an error: `type` became `text`, `horse` got 5 shards instead of 1.
 - **Fixed on the smoke side:** the step now deletes that template instead of putting it (`smoke.sh domain-template`).
-- **Open (engine):** create each index with explicit settings and mappings in the create request (not through a legacy template), or
-  fail loudly when the created index lacks the expected mapping, so a matching composable template can't hide them. Documented
-  meanwhile in `docs/deploy/aws.md` ("Index settings").
+- **Fixed in the engine:** `ElasticIndexProviderMappingFactory.createIndices` reads the cluster's legacy templates and puts
+  the settings and mapping of those that match into the create request itself; what a request states wins over a composable
+  template; where the two can't merge (an object or nested field against a leaf) the creation fails with an error. Chosen over
+  the engine's own composable template (its priority would have to beat one we don't know, and it would replace the user's
+  template entirely) and over a warning (the reads would still come back empty). A user's legacy template of a higher order
+  still overrides the engine's settings.
+- **Not covered:** an index OpenSearch creates by itself on a first write (one the ontology's index provider does not list),
+  an index created before the fix, aliases set by a user's own legacy template, and `DataLoaderUtils.init` (only tests call it).
+- Tests: `OpensearchIndexProviderMappingFactoryIT` (`testComposableTemplateDoesNotHideTheEngineMappingsAndSettings`, the same over
+  REST, `testComposableTemplateThatCannotMergeFailsTheIndexCreation`, and `testLegacyTemplateOfAHigherOrderStillOverridesTheEngineSettings`).
 
 ### Q64 — The engine planned a variable-length relationship as one hop · **fixed** (F2.2 PR 4)
 - **Found by** the PR 4 Docker e2e (2026-12-22): `MATCH (a:Person)-[:Know*1..2]->(b:Person) WHERE a.name = 'Braden
