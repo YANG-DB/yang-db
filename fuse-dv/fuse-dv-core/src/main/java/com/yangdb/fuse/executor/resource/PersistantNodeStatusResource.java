@@ -28,7 +28,6 @@ import com.yangdb.fuse.dispatcher.metrics.FuseMetrics;
 import com.yangdb.fuse.dispatcher.resource.store.NodeStatusResource;
 import com.yangdb.fuse.dispatcher.resource.store.SystemResourceKind;
 import org.opensearch.action.admin.indices.create.CreateIndexRequest;
-import org.opensearch.action.admin.indices.create.CreateIndexResponse;
 import org.opensearch.action.get.GetResponse;
 import org.opensearch.action.index.IndexResponse;
 import org.opensearch.action.support.ActiveShardCount;
@@ -87,11 +86,7 @@ public class PersistantNodeStatusResource implements NodeStatusResource {
             if (response.isExists() && SystemResourceKind.matches(response.getSource(), SystemResourceKind.NODE))
                 return Collections.emptyMap();
         } catch (IndexNotFoundException e) {
-            final CreateIndexResponse response = this.client.admin().indices()
-                    .create(new CreateIndexRequest()
-                            .waitForActiveShards(ActiveShardCount.ALL)
-                            .index(SYSTEM)
-                            .mapping(SystemResourceKind.mapping())).actionGet();
+            createIndex();
         }
         return Collections.emptyMap();
     }
@@ -102,16 +97,32 @@ public class PersistantNodeStatusResource implements NodeStatusResource {
             IndexResponse response = client.prepareIndex(SYSTEM).setId(name).setSource(document()).execute().actionGet();
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
         } catch (IndexNotFoundException e) {
-            this.client.admin().indices()
-                    .create(new CreateIndexRequest()
-                            .waitForActiveShards(ActiveShardCount.ALL)
-                            .index(SYSTEM)
-                            .mapping(SystemResourceKind.mapping())).actionGet();
-
+            createIndex();
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
         return false;
+    }
+
+    private void createIndex() {
+        client.admin().indices()
+                .create(new CreateIndexRequest()
+                        .waitForActiveShards(ActiveShardCount.ALL)
+                        .index(SYSTEM)
+                        .mapping(mapping())).actionGet();
+    }
+
+    /**
+     * the system mapping, except {@link #DATA}: here it is an object (kept in the source only), not the JSON string
+     * the stored queries write
+     */
+    private static Map<String, Object> mapping() {
+        Map<String, Object> mapping = SystemResourceKind.mapping();
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("type", "object");
+        data.put("enabled", false);
+        ((Map<String, Object>) mapping.get("properties")).put(DATA, data);
+        return mapping;
     }
 
     /** the heartbeat document */
