@@ -643,7 +643,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 2026-12-23 #516 **Q70**: a long async projection no longer loses its query and scroll after the 300 s ttl (a busy cursor counts the query as used); the progress error keeps its causes. Not rerun at 10,000,000 rows on AWS.
 - [x] 2026-12-23 #514 the third 3-node 10M run on the AWS results page: 64 passed, 1 failed (the projection #516 targets). Load 407.3 s (24,550 rows/s; the earlier runs 21,997 and 13,820, cause of the variance not known).
 - [x] 2026-12-23 #513 1 TB plan redone for 9 data nodes and 3 engines, with Terraform part 1 (VPC, OpenSearch VPC domain, engine role, budget); part 2 is in 0.20.0.
-- [x] 2026-12-23 #515 **MCP streamable HTTP** (spec 2025-11-25): `YANGDB_MCP_TRANSPORT=http` serves the tools at `/mcp`; off by default, loopback by default; the caller's key is checked with the engine's `whoami`. Follow-ups open as listed in the PR: the 2026-07-28 revision (stateless) is not implemented and its fallback is not tried with a real client.
+- [x] 2026-12-23 #515 **MCP streamable HTTP** (spec 2025-11-25): `YANGDB_MCP_TRANSPORT=http` serves the tools at `/mcp`; off by default, loopback by default; the caller's key is checked with the engine's `whoami`. Follow-ups open as listed in the PR: the 2026-07-28 revision (stateless) is not implemented; its fallback was tried with real clients on 2026-12-24 (#547: three clients fall back to 2025-11-25) and found Q74.
 - [x] 2026-12-23 #517 **engine load report**: in-flight requests, CPU, heap and latency p50 in `/fuse/metrics` and the heartbeat; queue depth omitted.
 - [x] 2026-12-23 #518 **Q57**: the OpenAPI spec documents the 404 of the list-pages route.
 - [x] 2026-12-23 #520 **S3 IMDb** showcase: loader (the repo ships no IMDb data), a generated stand-in, `CoStar` and `WorkedWith` computed by the loader, 13 queries, an e2e check and the page `docs/examples/imdb/`. #522 the written walkthrough.
@@ -662,7 +662,21 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 2026-12-23 Stale "not ready" claims fixed: API auth (site and overview "Look elsewhere when" now name the true limit, no JWT/OIDC; overview AWS paragraph; PROJECT.md Security; ECS template), full-text in Cypher (overview), the MCP embedding and engine gauge notes (MCP docs, AWS guide).
 - [ ] Optional: a 10-million-row AWS rerun that confirms #516 (needs its own go-ahead; not run; the AWS domain is deleted).
 - [ ] 2026-12-23 **0.20.0 plan, a proposal for the owner** ([RELEASE_0.20_PLAN.md](RELEASE_0.20_PLAN.md)): candidates with units, models, cost and AWS need, waves, a date derived from the estimates, and the decisions to make. Nothing decided; all costs are estimates.
-- Open owner decision: **Q68** (an unanchored paged scan counts its nodes across the whole cursor, so a bulk read hits `maxNodes`). Open engine follow-ups: Q65 (a composable template hides the engine's mappings), Q71 (heartbeat `data` mapping), Q72 (async projection has no budget scope), Q73 (a `LIMIT` above `opensearch.max_search_size` is lowered in silence); all three read in the code, not reproduced. Q64 to Q67, Q69 and Q70 are fixed.
+- Q60 to Q62, Q65, Q68 to Q73 are fixed on main in 0.20.0-SNAPSHOT (see "Merged since 0.19.0" below); Q64 to Q67, Q69 and Q70 were fixed earlier. Open: **Q74** (the MCP HTTP server answers SDK-transport errors with a serialized Java exception; fix not started). Open owner decisions: whether an unreadable partition date fails only its row (Q62), and whether `Agg` stays listed in the V1 schema (Q60).
+
+### Merged since 0.19.0 (main is 0.20.0-SNAPSHOT; checked against `git log origin/main` and the PRs on 2026-12-24)
+- [x] 2026-12-23 #531 claims review (stale auth and "not ready" claims), #536 the remaining stale claims (ECS blueprint wording, trust store, Cypher clause list, past-due plans), #532 KNOWN_ISSUES (Q71 to Q73, TS1).
+- [x] 2026-12-23 #534 and #538 the 0.20.0 plan proposal ([RELEASE_0.20_PLAN.md](RELEASE_0.20_PLAN.md); nothing decided by the plan itself; #538 adds a research item, slicing one projection across engines).
+- [x] 2026-12-23 #533 **projection phase timers**: `GET /fuse/query/{id}/projection/progress` also reports `readNanos`, `engineNanos` and `writeNanos` (new, additive); [PROJECTION_TIMING.md](../benchmarks/PROJECTION_TIMING.md). Measured on one local OpenSearch node, not AWS: a scan spent 61% of its time writing. Recommendation: no plugin now.
+- [x] 2026-12-23 #535 **parallel bulk writes**: a projection keeps up to `fuse.projection.bulk.inFlight` bulks in flight (default 4; 1 waits for each bulk as before); a bulk refused with 429 is sent again. Local single node, 10,000 rows per bulk, medians of 3: scan of 1,000,500 rows 29.5 s to 15.9 s, traversal of 287,575 rows 21.9 s to 15.9 s. **AWS: not measured.**
+- [x] 2026-12-23 #539 **AR1** (`fuse-test-framework` is test scope; the runnable server's `lib/` no longer carries it) and **TS1** (the six 5,000-row test configs documented; no test depends on them).
+- [x] 2026-12-24 #537 **Q60**: a saved query whose ASG holds an `Agg` reads back; a posted `Agg` is refused with a message naming `FunctionRelProp`, not ignored. Open decision: whether the V1 schema keeps listing `Agg`.
+- [x] 2026-12-24 #540 **Q68** (a plain scan counts `maxNodes` per page) and **Q73** (a `LIMIT` above `opensearch.max_search_size` is flagged `truncated`, on the last page only); #541 **Q72** (an async projection runs under its cursor's budget; its progress says when rows were cut); #542 **Q62** (a CSV row that fails translation is reported in the load response); #544 **Q71** (the `fuse_node_info` heartbeat maps `data` as the object the engine writes); #546 **Q65** (the engine states its mappings and settings in the create request, so a composable template does not hide them; an index OpenSearch creates by itself on a first write and an index made before the upgrade still can be affected).
+- [x] 2026-12-24 #548 **F47, class hierarchies only**: a query for a class matches its subtypes (`rdfs:subClassOf` as `parentType` on the entity type; `MATCH (a:Animal)` returns dragons and horses, each with its own type); a cycle in the hierarchy is refused with a 400. Relationship type and data property hierarchies are deferred (they need a new ontology field, and first the union of relationship types Cypher refuses today, Q9). Design note [F47_HIERARCHIES.md](F47_HIERARCHIES.md). Answers change for ontologies that already declare `parentType` (listed in the note). Open, unverified: Q79.
+- [x] 2026-12-24 #543 **F35.4b docs**: the AWS blueprint without sticky sessions is written up in the AWS guide as **planned for 0.20.0, not built** (needs F35.3b PR B and C; its verification checklist is not run).
+- [x] 2026-12-24 #545 **S6 ICIJ Offshore Leaks**: loader for ICIJ's CSV files, a **generated stand-in** in the repo (not ICIJ data, and not measured on the full database), 12 queries checked against an independent oracle (fuzzy start, variable-length paths, budgets), the page `docs/examples/icij/` with answers recorded from a real engine run, a [written walkthrough](../tutorial/sample/icij/README.md) and an e2e check.
+- [x] 2026-12-24 #547 **MCP over HTTP checked with real clients**: the Python MCP SDK 2.3.0, the MCP Inspector CLI (2.13.0 and 2.20.0) and Claude Code 2.1.337 connected (auth none and engine auth); all three fall back from the 2026-07-28 revision to 2025-11-25. New **Q74** (open): a protocol error written by the SDK transport (400, 404) is a serialized Java exception with a stack trace instead of a JSON-RPC error.
+- [x] This PR: ROADMAP, the home page (an Offshore Leaks card, seven cards now), the timeline's S6 entry and the dashboard snapshot brought up to date; new open items flagged in KNOWN_ISSUES (Q75 to Q79). Not changed: `docs/deploy/aws/smoke/smoke.sh` still logs "a composable template hides the engine's mappings" for the standing-domain template deletion (a log and summary string, not a comment; true only for the two cases Q65 leaves).
 
 - [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
 
@@ -831,8 +845,9 @@ ideas below should give it up.
             with `user:pass@` are refused; the client's settings and the start-up log line never hold the password;
             the shipped `logback.xml` pins the REST `tracer` and HttpClient 5's header/wire logs at INFO. The SDK adds
             21 jars, 3.95 MB. **Not tested against a real Amazon OpenSearch domain** (the blueprint smoke test needs an
-            account), so the AWS blueprint keeps the SigV4 sidecar as its default. Not done: the optional trust store
-            (`opensearch.ssl.truststore.*`), a CI node with the security plugin.
+            account), so the AWS blueprint keeps the SigV4 sidecar as its default. Not done: a CI node with the security plugin.
+            The optional trust store (`opensearch.ssl.truststore.*`) is **not built and not planned**; `JAVA_OPTS` with
+            `-Djavax.net.ssl.trustStore` is the way (AWS guide).
 - [ ] F2 **Shortest path, then variable-length paths**, split on 2026-12-07 (decision AQ1 of the week plan):
       - [x] F2.1 **`shortestPath()`** *(0.15.0, medium)*: Cypher `MATCH [p =] shortestPath((a:L)-[:T*..n]-(b:L))
             WHERE <a filter> AND <b filter> RETURN p | * | ...` returns one shortest path (one row in total, or none).
@@ -923,8 +938,8 @@ ideas below should give it up.
 - [ ] F10 **Streaming and incremental loads**: chunked loads with backpressure instead of one bulk request per CSV,
       and an ingest endpoint for Kafka or Data Prepper. *(medium)*
       - [x] F10a chunked loads with backpressure (fixes L5): `load.bulk.maxRows` / `maxMb` (10,000 rows / 5 MB by
-        default), retry of 429, per-chunk failures that keep the rows already loaded; CSV and graph loaders. The
-        projection cursor still sends one bulk. CI loads 10 copies of the tutorial data with the profile on and off.
+        default), retry of 429, per-chunk failures that keep the rows already loaded; CSV and graph loaders. A
+        projection keeps up to `fuse.projection.bulk.inFlight` bulks in flight (default 4, #535, 0.20.0; before, it sent one and waited). CI loads 10 copies of the tutorial data with the profile on and off.
       - [ ] F10b the Kafka / Data Prepper ingest endpoint.
 
 **Tier 3: analytics and ecosystem**
@@ -1474,7 +1489,9 @@ settled than the items above: a direction to consider, with no plan yet. Where o
             the embedded node does not start locally), `PersistentResourceStoreSweepTest`, `CursorDriverBaseTest`,
             `StandardCursorControllerStatusTest`.
       - [ ] F35.4b The AWS blueprint without sticky sessions; AWS guide and docs *(small; needs F35.3b first: until a
-            cursor continues on another task, a load balancer must keep a client on its task)*
+            cursor continues on another task, a load balancer must keep a client on its task)*. **Docs done (#543,
+            2026-12-24):** the AWS guide says what can be removed once F35.3b PR B and C land, what must still hold and an
+            8-row verification checklist; **planned for 0.20.0, not built, nothing run.** The template is unchanged.
       - [ ] F35.5 Checkpoints per hop, with F31's stage indices *(with F31)*
 
 - [ ] F36 **Cypher coverage and compatibility table**: no such table exists today (checked 2026-12-04); support is
@@ -1740,7 +1757,7 @@ Listed in the order recommended.
       Done 2026-12-11: `aiContext` `{description, synonyms[], instructions, exampleQuestions[]}` on `EntityType`,
       `RelationshipType` and `Property`, optional and omitted when empty; in the Dragons ontology; tests in
       `AiContextTest` and `CatalogOntologyAiContextTest`.
-- [ ] F47 **Class and property hierarchies at query time** *(0.20.0, moved from 0.19.0 on 2026-12-22)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
+- [ ] F47 **Class and property hierarchies at query time** *(class hierarchies done 2026-12-24, #548; relationship and data-property hierarchies (`rdfs:subPropertyOf`) deferred; 0.20.0, moved from 0.19.0 on 2026-12-22)*: keep `rdfs:subClassOf` and `rdfs:subPropertyOf` from
       OWL import (first check what `OWLToOntologyTransformer` keeps today) and expand a type in a pattern into the
       union of its subtypes, as Ontop does for RDFS / OWL 2 QL. Builds on the label union of Q5.
       *(medium; Opus, changes query answers)*
@@ -1838,7 +1855,7 @@ e2e, an interactive page under `docs/examples/<name>/`, and queries that use pat
         most clearly.
       - **Why it fits OpenSearch:** transaction logs already live in OpenSearch for many users, so a mapping onto an
         event index (like S1 and S2) is the realistic case *(medium)*
-- [ ] S6 **ICIJ Offshore Leaks** (investigation; [Offshore Leaks Database](https://offshoreleaks.icij.org/pages/database),
+- [x] S6 **ICIJ Offshore Leaks** (merged 2026-12-24, #545, in 0.20.0-SNAPSHOT: a generated stand-in, 12 queries, page, walkthrough, e2e; not measured on the full database) (investigation; [Offshore Leaks Database](https://offshoreleaks.icij.org/pages/database),
       ODbL licence, ~800k entities). The model is `(Officer)-[OfficerOf]->(Entity)`, `(Intermediary)-[IntermediaryOf]->(Entity)`,
       `(Entity|Officer)-[RegisteredAddress]->(Address)`, and `SameAs` links between records.
       - **Queries it shows off:** "how are these two companies connected?", officers shared across jurisdictions, entities
@@ -1916,7 +1933,7 @@ existing Amazon OpenSearch Service domain today, as an ECS task with a SigV4 sig
             domain, creates the FGAC role from `fgac-role.json`, runs the engine with `opensearch.auth.type = sigv4`
             as the engine role, loads the Dragons data, compares counts with the domain's `_count`, exercises
             `fuse_system` and `DELETE /fuse/projection?olderThan=`, and always deletes the domain. It checks the
-            engine's SigV4 and the role only; the ECS / ALB / NAT blueprint stack is **not** part of it (0.17.x).
+            engine's SigV4 and the role only; the blueprint stack ([yangdb-ecs.yaml](../deploy/aws/yangdb-ecs.yaml): the ECS service, the sidecar and the internal load balancer; the template creates no NAT gateway, your subnets bring NAT or VPC endpoints) is **not** part of it. That template is written but has not been deployed or verified in an ECS task, and no release is scheduled for that check.
             It cannot run until the GitHub environment `aws-smoke` and the secret `AWS_SMOKE_ROLE_ARN` exist.
             First attempt (2026-12-09, 2.19) failed at the build step (`MVN` unset in the workflow) before any AWS call: no
             domain, no cost. Fixed; the role ARN is now a masked secret, because a variable shows the account ID in

@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-23T21:40:39Z",
+ "generated_at": "2026-12-24T01:31:02Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -263,32 +263,28 @@
      "title": "Valid Cypher that crashes the translator or planner instead of running or being refused"
     },
     {
-     "id": "Q73",
-     "title": "A LIMIT above opensearch.max_search_size is lowered to it in silence"
+     "id": "Q79",
+     "title": "A typed target on a backward hop, such as (d:Dragon)<-[:Own]-(p:Person), may read redundant properties from the wrong e\u2026"
     },
     {
-     "id": "Q72",
-     "title": "An async projection runs with no budget scope, so past opensearch.default_search_size it is always refused"
+     "id": "Q75",
+     "title": "The OpenAPI Error.budget enum lacks maxPaths and scanLimit"
     },
     {
-     "id": "Q71",
-     "title": "SystemResourceKind.mapping() declares the node heartbeat's data as a non-indexed keyword, but the engine writes an obje\u2026"
+     "id": "Q76",
+     "title": "A graph JSON load ends on a partition date it cannot read"
     },
     {
-     "id": "Q68",
-     "title": "An unanchored paged scan of one type counts its nodes across the whole cursor, so it caps a bulk read at maxNodes"
+     "id": "Q77",
+     "title": "Two tasks starting together can race creating fuse_node_info"
     },
     {
-     "id": "Q65",
-     "title": "A composable index template matching an engine index silently hides the engine's mappings and settings"
+     "id": "Q78",
+     "title": "AggFilterTransformationAsgStrategy is registered and does nothing"
     },
     {
-     "id": "Q62",
-     "title": "A CSV row that fails translation is dropped from the answer without a trace"
-    },
-    {
-     "id": "Q60",
-     "title": "A query whose ASG holds an Agg element can't be read back from fuse_system"
+     "id": "Q74",
+     "title": "The MCP HTTP server answers its protocol errors (400, 404) with a serialized Java exception, stack trace included"
     },
     {
      "id": "Q59",
@@ -309,14 +305,6 @@
     {
      "id": "Q26",
      "title": "A Gremlin-level count of a hop ignores the vertices it starts from"
-    },
-    {
-     "id": "AR1",
-     "title": "Test framework on the production classpath"
-    },
-    {
-     "id": "TS1",
-     "title": "Test configs and a smoke script that are not engine defects"
     }
    ],
    "failing_prs": [],
@@ -456,7 +444,7 @@
     "id": "S6",
     "found": true,
     "title": "ICIJ Offshore Leaks",
-    "done": 0,
+    "done": 1,
     "total": 1,
     "pending": [],
     "model": "opus",
@@ -536,7 +524,7 @@
     }
    }
   ],
-  "done": 3,
+  "done": 4,
   "total": 18
  },
  "releases": [
@@ -759,13 +747,13 @@
      "title": "Smoke: remove the stale template on an existing domain; sign comma paths encoded",
      "branch": "fix/smoke-existing-domain-template",
      "actual": {
-      "cost": 62.62,
+      "cost": 64.72,
       "by_model": {
        "claude-opus-5-5": 40.22,
-       "claude-sonnet-5-5": 22.38,
+       "claude-sonnet-5-5": 24.47,
        "claude-haiku-5-5": 0.02
       },
-      "active_min": 236
+      "active_min": 264
      },
      "source": "calls on branch fix/smoke-existing-domain-template",
      "trace": null
@@ -2520,13 +2508,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 31.17,
+      "cost": 37.18,
       "by_model": {
+       "claude-sonnet-5-5": 19.19,
        "claude-opus-5-5": 17.91,
-       "claude-sonnet-5-5": 13.19,
        "claude-haiku-5-5": 0.08
       },
-      "active_min": 267
+      "active_min": 337
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -5833,7 +5821,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 17584.7,
+    "age_min": 17815.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -5853,7 +5841,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 17589.3,
+    "age_min": 17819.6,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -5873,7 +5861,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 17589.6,
+    "age_min": 17820.0,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -5893,7 +5881,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 17615.4,
+    "age_min": 17845.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -5913,7 +5901,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 22990.6,
+    "age_min": 23221.0,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -5933,7 +5921,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 23190.0,
+    "age_min": 23420.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -5953,7 +5941,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 23191.4,
+    "age_min": 23421.8,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -5973,7 +5961,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 23250.4,
+    "age_min": 23480.7,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -5993,7 +5981,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 23255.7,
+    "age_min": 23486.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -6013,7 +6001,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 23256.2,
+    "age_min": 23486.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -6033,7 +6021,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 23329.5,
+    "age_min": 23559.9,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -6053,7 +6041,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 23352.2,
+    "age_min": 23582.6,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -6073,7 +6061,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 24176.1,
+    "age_min": 24406.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -6093,7 +6081,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 24187.4,
+    "age_min": 24417.8,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -6113,7 +6101,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 24482.7,
+    "age_min": 24713.1,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -6133,7 +6121,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 24498.1,
+    "age_min": 24728.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -6153,24 +6141,323 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 24504.4,
+    "age_min": 24734.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae3cde9e2e2df2294",
+    "kind": "subagent",
+    "task": "Docs batch PR 0.20 wave 1",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.73,
+    "active_min": 15,
+    "first": "2026-12-24T00:59:28Z",
+    "last": "2026-12-24T01:31:02Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "model": "claude-sonnet-5-5",
+    "cost": 81.3,
+    "active_min": 2841,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-24T01:30:47Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a80fe1688af1a991e",
+    "kind": "subagent",
+    "task": "F47 class/property hierarchies",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 110,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2026-12-24T01:28:53Z",
+    "last_write_min": 2.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-afbeaf65bf6078951",
+    "kind": "subagent",
+    "task": "Lane A: Q-fix bundle",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 72,
+    "first": "2026-12-23T20:37:12Z",
+    "last": "2026-12-24T00:44:50Z",
+    "last_write_min": 46.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-af88b771672f567ca",
+    "kind": "subagent",
+    "task": "MCP HTTP real-client check",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.83,
+    "active_min": 37,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2026-12-24T00:35:05Z",
+    "last_write_min": 55.9,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aaed9d51d95bf2599",
+    "kind": "subagent",
+    "task": "Audit docs diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.18,
+    "active_min": 29,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2026-12-24T00:34:21Z",
+    "last_write_min": 56.7,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2152ad69b1e09508",
+    "kind": "subagent",
+    "task": "Audit the F47 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 3,
+    "first": "2026-12-24T00:25:51Z",
+    "last": "2026-12-24T00:28:45Z",
+    "last_write_min": 62.3,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abe081fd27f4ef7d7",
+    "kind": "subagent",
+    "task": "S6 ICIJ showcase",
+    "model": "claude-sonnet-5-5",
+    "cost": 2.01,
+    "active_min": 48,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2026-12-24T00:26:12Z",
+    "last_write_min": 64.8,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acde1d89159a45394",
+    "kind": "subagent",
+    "task": "Audit S6 ICIJ diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.34,
+    "active_min": 30,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2026-12-24T00:25:40Z",
+    "last_write_min": 65.4,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a863a0cfbf0bd824f",
+    "kind": "subagent",
+    "task": "F35.4b AWS blueprint docs",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.25,
+    "active_min": 31,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2026-12-24T00:09:40Z",
+    "last_write_min": 81.4,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac1c5eab96e8a0fdc",
+    "kind": "subagent",
+    "task": "Audit F35.4b docs diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.12,
+    "active_min": 31,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2026-12-24T00:09:17Z",
+    "last_write_min": 81.7,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae47c59edb652a423",
+    "kind": "subagent",
+    "task": "Audit Q65 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 26,
+    "first": "2026-12-23T20:56:56Z",
+    "last": "2026-12-24T00:04:01Z",
+    "last_write_min": 87.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2b2f38899575da99",
+    "kind": "subagent",
+    "task": "Audit Q62 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 26,
+    "first": "2026-12-23T20:56:56Z",
+    "last": "2026-12-24T00:03:24Z",
+    "last_write_min": 87.6,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a5d71172d489c0e7f",
+    "kind": "subagent",
+    "task": "Audit Q71 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 26,
+    "first": "2026-12-23T20:56:56Z",
+    "last": "2026-12-24T00:03:14Z",
+    "last_write_min": 87.8,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a08012a7857a00b3e",
+    "kind": "subagent",
+    "task": "Self-audit of the Q72 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 4,
+    "first": "2026-12-23T20:37:12Z",
+    "last": "2026-12-23T22:40:26Z",
+    "last_write_min": 170.6,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acca56b65f62d495f",
+    "kind": "subagent",
+    "task": "Self-audit of the Q68/Q73 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 5,
+    "first": "2026-12-23T20:37:12Z",
+    "last": "2026-12-23T22:35:41Z",
+    "last_write_min": 175.4,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-adfe1159af279a3b0",
+    "kind": "subagent",
+    "task": "Lane B: TS1 and AR1",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.59,
+    "active_min": 14,
+    "first": "2026-12-23T20:37:12Z",
+    "last": "2026-12-23T22:32:17Z",
+    "last_write_min": 178.8,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a812ff01daeea2f98",
+    "kind": "subagent",
+    "task": "Audit PR diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.19,
+    "active_min": 1,
+    "first": "2026-12-23T22:31:17Z",
+    "last": "2026-12-23T22:31:57Z",
+    "last_write_min": 179.1,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a39e71be996bfa14a",
+    "kind": "subagent",
+    "task": "Add research item to 0.20 plan",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.12,
+    "active_min": 11,
+    "first": "2026-12-23T20:55:41Z",
+    "last": "2026-12-23T22:29:47Z",
+    "last_write_min": 181.3,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2c255d73fa14b8e5",
+    "kind": "subagent",
+    "task": "Self-audit of the Q60 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 10,
+    "first": "2026-12-23T20:37:12Z",
+    "last": "2026-12-23T22:27:38Z",
+    "last_write_min": 183.4,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aadd5d98974bb0ee7",
+    "kind": "subagent",
+    "task": "Lane C: stale-claims sweep",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.34,
+    "active_min": 6,
+    "first": "2026-12-23T20:37:12Z",
+    "last": "2026-12-23T22:23:36Z",
+    "last_write_min": 187.4,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a72b7f669050f1969",
+    "kind": "subagent",
+    "task": "Audit docs diff",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.16,
+    "active_min": 5,
+    "first": "2026-12-23T20:37:12Z",
+    "last": "2026-12-23T22:23:18Z",
+    "last_write_min": 187.7,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a93d324c386837655",
+    "kind": "subagent",
+    "task": "Parallel bulk writes in projection",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 54,
+    "first": "2026-12-23T20:31:01Z",
+    "last": "2026-12-23T22:08:10Z",
+    "last_write_min": 202.9,
+    "branch": "fix/smoke-existing-domain-template",
+    "writing": false
+   },
+   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a26ea0be41cf2ad99",
     "kind": "subagent",
     "task": "Draft 0.20.0 release plan",
     "model": "claude-sonnet-5-5",
-    "cost": 0.5,
+    "cost": 0.55,
     "active_min": 11,
     "first": "2026-12-23T20:31:52Z",
-    "last": "2026-12-23T21:40:39Z",
-    "last_write_min": 0.0,
+    "last": "2026-12-23T21:41:09Z",
+    "last_write_min": 229.9,
     "branch": "fix/smoke-existing-domain-template",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a869e77e80422d509",
@@ -6181,35 +6468,9 @@
     "active_min": 10,
     "first": "2026-12-23T20:31:01Z",
     "last": "2026-12-23T21:40:33Z",
-    "last_write_min": 0.1,
+    "last_write_min": 230.5,
     "branch": "fix/smoke-existing-domain-template",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a93d324c386837655",
-    "kind": "subagent",
-    "task": "Parallel bulk writes in projection",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 27,
-    "first": "2026-12-23T20:31:01Z",
-    "last": "2026-12-23T21:40:33Z",
-    "last_write_min": 0.1,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 79.11,
-    "active_min": 2684,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-23T21:37:39Z",
-    "last_write_min": 3.0,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3550faaf71d4a68a",
@@ -6220,7 +6481,7 @@
     "active_min": 11,
     "first": "2026-12-23T20:06:32Z",
     "last": "2026-12-23T21:15:01Z",
-    "last_write_min": 25.6,
+    "last_write_min": 256.0,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6233,7 +6494,7 @@
     "active_min": 59,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T21:14:40Z",
-    "last_write_min": 26.0,
+    "last_write_min": 256.4,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6246,7 +6507,7 @@
     "active_min": 16,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T20:59:41Z",
-    "last_write_min": 41.0,
+    "last_write_min": 271.4,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6259,7 +6520,7 @@
     "active_min": 11,
     "first": "2026-12-23T20:30:10Z",
     "last": "2026-12-23T20:58:43Z",
-    "last_write_min": 41.9,
+    "last_write_min": 272.3,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6272,7 +6533,7 @@
     "active_min": 13,
     "first": "2026-12-23T19:41:23Z",
     "last": "2026-12-23T20:36:34Z",
-    "last_write_min": 64.1,
+    "last_write_min": 294.5,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6285,7 +6546,7 @@
     "active_min": 13,
     "first": "2026-12-23T19:41:23Z",
     "last": "2026-12-23T20:36:18Z",
-    "last_write_min": 64.4,
+    "last_write_min": 294.7,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6298,7 +6559,7 @@
     "active_min": 24,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T20:17:38Z",
-    "last_write_min": 83.0,
+    "last_write_min": 313.4,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6311,7 +6572,7 @@
     "active_min": 24,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T20:17:24Z",
-    "last_write_min": 83.2,
+    "last_write_min": 313.6,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6324,7 +6585,7 @@
     "active_min": 16,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T20:09:34Z",
-    "last_write_min": 91.1,
+    "last_write_min": 321.5,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6337,7 +6598,7 @@
     "active_min": 16,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T20:09:19Z",
-    "last_write_min": 91.3,
+    "last_write_min": 321.7,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6350,7 +6611,7 @@
     "active_min": 9,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T19:43:13Z",
-    "last_write_min": 117.4,
+    "last_write_min": 347.8,
     "branch": "HEAD",
     "writing": false
    },
@@ -6363,7 +6624,7 @@
     "active_min": 9,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T19:42:51Z",
-    "last_write_min": 117.8,
+    "last_write_min": 348.2,
     "branch": "HEAD",
     "writing": false
    },
@@ -6376,7 +6637,7 @@
     "active_min": 5,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T17:23:15Z",
-    "last_write_min": 257.4,
+    "last_write_min": 487.8,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6389,7 +6650,7 @@
     "active_min": 4,
     "first": "2026-12-23T17:18:25Z",
     "last": "2026-12-23T17:22:44Z",
-    "last_write_min": 257.9,
+    "last_write_min": 488.3,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6402,7 +6663,7 @@
     "active_min": 28,
     "first": "2026-12-23T05:11:04Z",
     "last": "2026-12-23T06:42:50Z",
-    "last_write_min": 897.8,
+    "last_write_min": 1128.2,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6415,7 +6676,7 @@
     "active_min": 25,
     "first": "2026-12-23T05:11:04Z",
     "last": "2026-12-23T06:25:32Z",
-    "last_write_min": 915.1,
+    "last_write_min": 1145.5,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6428,7 +6689,7 @@
     "active_min": 12,
     "first": "2026-12-23T04:10:42Z",
     "last": "2026-12-23T06:07:17Z",
-    "last_write_min": 933.4,
+    "last_write_min": 1163.7,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6441,7 +6702,7 @@
     "active_min": 11,
     "first": "2026-12-23T04:10:42Z",
     "last": "2026-12-23T06:07:17Z",
-    "last_write_min": 933.4,
+    "last_write_min": 1163.8,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6454,7 +6715,7 @@
     "active_min": 33,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T06:05:34Z",
-    "last_write_min": 935.1,
+    "last_write_min": 1165.5,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6467,7 +6728,7 @@
     "active_min": 11,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:48:00Z",
-    "last_write_min": 952.7,
+    "last_write_min": 1183.0,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6480,7 +6741,7 @@
     "active_min": 28,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:46:32Z",
-    "last_write_min": 954.1,
+    "last_write_min": 1184.5,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6493,7 +6754,7 @@
     "active_min": 12,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:45:54Z",
-    "last_write_min": 954.7,
+    "last_write_min": 1185.1,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6506,7 +6767,7 @@
     "active_min": 23,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:41:02Z",
-    "last_write_min": 959.6,
+    "last_write_min": 1190.0,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6519,7 +6780,7 @@
     "active_min": 1,
     "first": "2026-12-23T05:39:05Z",
     "last": "2026-12-23T05:40:09Z",
-    "last_write_min": 960.5,
+    "last_write_min": 1190.9,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6532,7 +6793,7 @@
     "active_min": 14,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:31:44Z",
-    "last_write_min": 968.9,
+    "last_write_min": 1199.3,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6545,7 +6806,7 @@
     "active_min": 27,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:31:26Z",
-    "last_write_min": 969.2,
+    "last_write_min": 1199.6,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6558,7 +6819,7 @@
     "active_min": 49,
     "first": "2026-12-23T02:02:16Z",
     "last": "2026-12-23T05:29:56Z",
-    "last_write_min": 970.7,
+    "last_write_min": 1201.1,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6571,7 +6832,7 @@
     "active_min": 23,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:27:37Z",
-    "last_write_min": 973.0,
+    "last_write_min": 1203.4,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6584,7 +6845,7 @@
     "active_min": 23,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:27:34Z",
-    "last_write_min": 973.1,
+    "last_write_min": 1203.5,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6597,7 +6858,7 @@
     "active_min": 12,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:27:09Z",
-    "last_write_min": 973.5,
+    "last_write_min": 1203.9,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6610,7 +6871,7 @@
     "active_min": 1,
     "first": "2026-12-23T05:24:48Z",
     "last": "2026-12-23T05:25:55Z",
-    "last_write_min": 974.7,
+    "last_write_min": 1205.1,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6623,7 +6884,7 @@
     "active_min": 21,
     "first": "2026-12-23T04:08:44Z",
     "last": "2026-12-23T05:25:34Z",
-    "last_write_min": 975.1,
+    "last_write_min": 1205.5,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6636,7 +6897,7 @@
     "active_min": 11,
     "first": "2026-12-23T04:05:41Z",
     "last": "2026-12-23T05:12:40Z",
-    "last_write_min": 988.0,
+    "last_write_min": 1218.4,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6649,7 +6910,7 @@
     "active_min": 24,
     "first": "2026-12-23T02:02:16Z",
     "last": "2026-12-23T04:21:21Z",
-    "last_write_min": 1039.3,
+    "last_write_min": 1269.7,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6662,7 +6923,7 @@
     "active_min": 1,
     "first": "2026-12-23T04:12:21Z",
     "last": "2026-12-23T04:12:56Z",
-    "last_write_min": 1047.7,
+    "last_write_min": 1278.1,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6675,7 +6936,7 @@
     "active_min": 2,
     "first": "2026-12-22T23:54:18Z",
     "last": "2026-12-23T03:59:23Z",
-    "last_write_min": 1061.3,
+    "last_write_min": 1291.7,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6688,7 +6949,7 @@
     "active_min": 2,
     "first": "2026-12-22T23:54:18Z",
     "last": "2026-12-23T03:59:13Z",
-    "last_write_min": 1061.4,
+    "last_write_min": 1291.8,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    },
@@ -6701,124 +6962,7 @@
     "active_min": 12,
     "first": "2026-12-22T23:54:18Z",
     "last": "2026-12-23T01:56:10Z",
-    "last_write_min": 1184.5,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1ecf54641a716491",
-    "kind": "subagent",
-    "task": "Engine fix: silent scan cap",
-    "model": "claude-opus-5-5",
-    "cost": 4.35,
-    "active_min": 21,
-    "first": "2026-12-22T23:54:18Z",
-    "last": "2026-12-23T00:15:18Z",
-    "last_write_min": 1285.3,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acd917c60a2c4a9c7",
-    "kind": "subagent",
-    "task": "Self-audit Q69 diff",
-    "model": "claude-opus-5-5",
-    "cost": 0.78,
-    "active_min": 2,
-    "first": "2026-12-22T23:54:18Z",
-    "last": "2026-12-23T00:09:34Z",
-    "last_write_min": 1291.1,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad3ae8ada5eb67c54",
-    "kind": "subagent",
-    "task": "Self-audit of smoke diff",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.15,
-    "active_min": 1,
-    "first": "2026-12-22T23:54:18Z",
-    "last": "2026-12-23T00:05:13Z",
-    "last_write_min": 1295.4,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aaf8e43263f9d7c74",
-    "kind": "subagent",
-    "task": "Add 10M rerun to AWS report",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.26,
-    "active_min": 17,
-    "first": "2026-12-22T21:38:09Z",
-    "last": "2026-12-22T23:40:37Z",
-    "last_write_min": 1320.0,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3c4bd984bb9e653b",
-    "kind": "subagent",
-    "task": "Investigate 10M count and projection failures",
-    "model": "claude-opus-5-5",
-    "cost": 1.87,
-    "active_min": 17,
-    "first": "2026-12-22T21:36:47Z",
-    "last": "2026-12-22T23:39:28Z",
-    "last_write_min": 1321.2,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9ebeb07fde614dd0",
-    "kind": "subagent",
-    "task": "F2.2 PR 6b docs and budget table",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.56,
-    "active_min": 21,
-    "first": "2026-12-22T20:43:18Z",
-    "last": "2026-12-22T22:22:43Z",
-    "last_write_min": 1397.9,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a46f95473a0b0e3f2",
-    "kind": "subagent",
-    "task": "Audit docs diff F2.2 6b",
-    "model": "claude-opus-5-5",
-    "cost": 0.37,
-    "active_min": 21,
-    "first": "2026-12-22T20:43:18Z",
-    "last": "2026-12-22T22:22:03Z",
-    "last_write_min": 1398.6,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-afb092f407825eb63",
-    "kind": "subagent",
-    "task": "Smoke maxNodes and 422 reporting PR",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.61,
-    "active_min": 23,
-    "first": "2026-12-22T20:40:48Z",
-    "last": "2026-12-22T21:46:29Z",
-    "last_write_min": 1434.2,
-    "branch": "fix/smoke-existing-domain-template",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2c7209427d4608ef",
-    "kind": "subagent",
-    "task": "Audit PR diff",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.14,
-    "active_min": 22,
-    "first": "2026-12-22T20:40:48Z",
-    "last": "2026-12-22T21:46:02Z",
-    "last_write_min": 1434.6,
+    "last_write_min": 1414.9,
     "branch": "fix/smoke-existing-domain-template",
     "writing": false
    }
@@ -6926,22 +7070,6 @@
     "estimate": null
    },
    {
-    "id": "S6",
-    "found": true,
-    "title": "ICIJ Offshore Leaks",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
     "id": "F51.2",
     "found": true,
     "title": "Aggregated entities, virtual",
@@ -6976,7 +7104,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-23T21:40:39Z",
+ "snapshot_at": "2026-12-24T01:31:02Z",
  "merged_prs": [
   1,
   89,
@@ -7342,6 +7470,21 @@
   530,
   531,
   532,
-  533
+  533,
+  534,
+  535,
+  536,
+  537,
+  538,
+  539,
+  540,
+  541,
+  542,
+  543,
+  544,
+  545,
+  546,
+  547,
+  548
  ]
 }
