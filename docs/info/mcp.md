@@ -194,7 +194,7 @@ What the endpoint does, by the specification:
   `2025-11-25`), else `400`.
 - **Origin and Host** (DNS rebinding protection) are checked first: a bad `Origin` is `403`, a `Host` not in
   `YANGDB_MCP_HTTP_ALLOWED_HOSTS` is `421`. Neither reaches the engine.
-- Malformed JSON is `400` (these two and the missing-session `400` and unknown-session `404` come from the SDK transport and carry a serialized Java exception as the body, Q74), an unknown JSON-RPC method is error `-32601`, another HTTP method is `405`, a message over
+- Malformed JSON is `400` (this, the missing-session `400` and the unknown-session `404` come from the SDK transport and carry a serialized Java exception as the body, Q74), an unknown JSON-RPC method is error `-32601`, another HTTP method is `405`, a message over
   1 MB is `413`.
 
 **Authentication.** The HTTP endpoint adds no user database of its own: a client sends the **same credential the
