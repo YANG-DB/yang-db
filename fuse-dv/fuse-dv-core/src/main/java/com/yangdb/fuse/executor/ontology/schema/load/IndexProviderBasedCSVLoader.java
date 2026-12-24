@@ -135,7 +135,7 @@ public class IndexProviderBasedCSVLoader implements CSVDataLoader {
 
     /**
      * load data into E/S: the rows are read, translated and sent one chunk ({@link LoadSettings#maxRows()} rows) at a
-     * time, so the heap a load needs does not grow with the file (only the report's list of loaded ids does)
+     * time, so the heap a load needs does not grow with the file (only the report's lists of loaded ids and failed rows do)
      */
     private LoadResponse<String, FuseError> load(CSVTransformer.CsvElement csv, GraphDataLoader.Directive directive) {
         Response transformation = new Response("Transformation");

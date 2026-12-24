@@ -575,10 +575,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Not checked:** whether an `OPTIONAL MATCH` or `UNION` query lost rows this way before the fix (no measured case).
 - **Tests:** `ThinPathTraverserTest`; `VariableLengthTraversalTest` (rows against an enumerator; failed before the fix).
 
-### Q62 — A CSV row that fails translation is dropped from the answer without a trace · **open**
+### Q62 — A CSV row that fails translation is dropped from the answer without a trace · **fixed** (0.20)
 - **Found by** streaming the CSV load (#493, 2026-12-22): the `Transformation` part of the load response is always
   empty, so a row that fails translation is left out of the stored ids and nothing says which row or why.
-- **Not fixed.** Flagged while working on #493.
+- **Fix:** the row goes to the `failures` of the `Transformation` part as `row N was not loaded: <reason>` (N counts the
+  data rows, as the `CSV parse error` entry does), once per row, also for a relationship row (two documents).
+- **Not covered, as before:** a value the translation throws on (a partition date that can't be read) still ends the load: 400
+  when nothing was sent yet, else a `load stopped` failure under `upload`, both without the row number. A property value of the
+  wrong type (`weight` = `abc`) is left out of the stored document without a report; the row itself loads.
+- Tests: `CsvLoadStreamingTest` (`testRelationRowThatFailsTranslationIsReportedOnceWithItsNumber`,
+  `testEntityRowsThatFailTranslationAreReportedWithTheirNumbers`).
 
 ### Q61 — A large result filled the engine heap however small its pages · **fixed**
 - **Found by** the AWS smoke test at scale large (2026-12-19; 2,000,000 Horse rows, engine `--heapSize 2g`): the
