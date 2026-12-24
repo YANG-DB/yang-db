@@ -138,7 +138,8 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `queryLatencyP50Seconds`, next to `updateTime`; one search on `fuse_node_info` shows every task's load, at most 30 s
   old (the heap is the JVM's heap used and maximum; a CPU key is left out while the JVM has no value for it). The
   heartbeat is written only with `fuse.node_status_reporter = com.yangdb.fuse.executor.resource.PersistantNodeStatusResource`
-  (the default keeps it in memory). Nothing reads it yet (no load-aware router); the permissions are unchanged;
+  (the default keeps it in memory). If `fuse_node_info` was created by an engine before 0.20 and the log shows its heartbeat rejected
+  (`data` mapped as a keyword, Q71), delete the index: the next heartbeats create it again. Nothing reads it yet (no load-aware router); the permissions are unchanged;
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);

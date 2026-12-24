@@ -396,15 +396,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `failed` with the default `onBreach: fail`. The rows written until then stay in the index, as for any failed projection.
 - **Tests:** `IndexProjectionCursorBusyTest`; the Docker e2e `projection async budget`.
 
-### Q71 — `SystemResourceKind.mapping()` declares the node heartbeat's `data` as a non-indexed keyword, but the engine writes an object · **open** (read in the code, not reproduced)
+### Q71 — `SystemResourceKind.mapping()` declares the node heartbeat's `data` as a non-indexed keyword, but the engine writes an object · **fixed** (0.20)
 - **Where:** `SystemResourceKind.mapping()` puts `data` among the fields built by `keyword(false)` (`type: keyword`,
   `index: false`, `doc_values: false`). `PersistantNodeStatusResource.document()` writes `data` as a map of metrics
   (`logStatus()`) on every node heartbeat (kind `node`). `PersistentResourceStore` writes `data` as a JSON string for a
   query or cursor document, which fits the keyword.
-- **Effect:** if the system index is created from this mapping, a heartbeat document whose `data` is an object does not
-  fit a keyword field, and OpenSearch would be expected to reject it. Whether the heartbeat is rejected or whether the
-  index exists by other means (dynamic mapping, an older index) was not checked against a live engine.
-- **Fix direction:** write `data` as a JSON string in the heartbeat, or map it as `object` with `enabled: false`.
+- **Reproduced** on the embedded OpenSearch: in an index created from this mapping the heartbeat is rejected. The engine creates
+  `fuse_node_info` that way where the cluster doesn't auto-create indices; an auto-created index has a dynamic mapping and takes
+  the heartbeat, which is why it went unnoticed.
+- **Fix:** `PersistantNodeStatusResource` creates its index with `data` as an `object` with `enabled: false`; the document and
+  the mapping of `fuse_system` are unchanged. An index that already has the keyword mapping keeps it: delete `fuse_node_info`
+  (it only holds the last heartbeat of each task) and the next heartbeats create it again.
+- Test: `PersistantNodeStatusResourceIT`.
 
 ### Q70 — A projection that ran longer than its query's `ttl` failed: the expired query cleared its scroll · **fixed**
 - **Found by** the 10,000,500-row AWS smoke run (2026-12-22, OpenSearch 3.9, engine heap 2g): the background projection

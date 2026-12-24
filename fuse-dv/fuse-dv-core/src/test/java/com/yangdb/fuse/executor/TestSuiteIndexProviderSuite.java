@@ -50,6 +50,7 @@ import static org.mockito.Mockito.when;
         com.yangdb.fuse.executor.ontology.discrete.ProfileAttributionIT.class,
         OpensearchIndexProviderMappingFactoryIT.class,
         com.yangdb.fuse.executor.resource.PersistentResourceStoreIT.class,
+        com.yangdb.fuse.executor.resource.PersistantNodeStatusResourceIT.class,
         com.yangdb.fuse.core.driver.BasicIdGeneratorIT.class,
         com.yangdb.fuse.executor.opensearch.PointInTimeConsistencyIT.class
 })
