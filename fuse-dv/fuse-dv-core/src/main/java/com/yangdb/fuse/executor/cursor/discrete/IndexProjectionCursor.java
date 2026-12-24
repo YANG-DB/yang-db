@@ -29,6 +29,7 @@ import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
 import com.yangdb.fuse.executor.ontology.schema.load.*;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.executor.projection.ProjectionReader;
+import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.model.transport.ProjectionProgress;
 import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
@@ -213,9 +214,11 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
 
     /** returns or throws only when no bulk is in flight */
     private void savePages(String queryId, int numResults) {
+        BudgetScope budget = BudgetScope.current();
         try {
             boolean empty;
             do {
+                if (budget != null) budget.newPage(); // Q68: this one page call reads every page of the query
                 empty = super.getNextResults(numResults).getAssignments().isEmpty();
             } while (!empty);
             awaitBulks(queryId, bulks::finish);

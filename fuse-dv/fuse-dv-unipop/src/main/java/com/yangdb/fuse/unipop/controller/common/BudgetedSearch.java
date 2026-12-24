@@ -92,21 +92,40 @@ public final class BudgetedSearch {
      * Q69: a search of a step with no limit of its own ({@code builder.isCapped()}) reads at most the engine's cap
      * ({@code opensearch.default_search_size}). Reading past it with rows left does what the budget of the page call
      * running now says ({@code onBreach}); without a budget it is refused, as {@code fail} is the default. Before this
-     * the search ended at the cap with no flag. A search with a limit the query asked for is left as it is.
+     * the search ended at the cap with no flag.
+     * <p>
+     * Q73: a limit the query asked for that the engine lowered ({@code builder.isLowered()}, {@code
+     * opensearch.max_search_size}) returns its rows, flagged when rows were left out, whatever {@code onBreach} says.
+     * A limit the engine kept ends the search in silence: that is the answer's size.
      */
     public static void capAtScanLimit(SearchHitScrollIterable hits, SearchBuilder builder, StepDescriptor descriptor) {
-        if (!builder.isCapped()) {
+        if (!builder.isCapped() && !builder.isLowered()) {
             return;
         }
         BudgetScope scope = BudgetScope.current();
         long limit = builder.getLimit();
         String hop = hop(descriptor);
+        if (builder.isLowered()) {
+            hits.onLimitPassed(() -> flagLowered(scope, limit, hop));
+            return;
+        }
         hits.onLimitPassed(() -> {
             if (scope == null) {
                 throw new BudgetExceededException(new BudgetBreach(BudgetBreach.SCAN_LIMIT, limit, hop));
             }
             scope.breached(BudgetBreach.SCAN_LIMIT, limit, hop);
         });
+    }
+
+    /** Q73: the engine's cap lowered the query's limit to {@code limit} and rows were left out */
+    public static void flagLowered(BudgetScope scope, long limit, StepDescriptor descriptor) {
+        flagLowered(scope, limit, hop(descriptor));
+    }
+
+    private static void flagLowered(BudgetScope scope, long limit, String hop) {
+        if (scope != null) {
+            scope.flag(BudgetBreach.LIMIT_CAP, limit, hop);
+        }
     }
 
     /** the step's pattern tag (as the profile names it), else its description, else {@code ?} */

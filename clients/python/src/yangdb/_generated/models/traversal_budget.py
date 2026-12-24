@@ -27,7 +27,7 @@ class TraversalBudget:
 
         Attributes:
             max_nodes (int | Unset): Nodes reached over the cursor: starting nodes plus the far end of each relationship
-                followed
+                followed; per page for a plain scan (one type, no relationship)
             max_frontier (int | Unset): Nodes one hop expands, over the cursor
             max_edges_per_node (int | Unset): Relationships one hop follows from a single node
             max_paths (int | Unset): Partial paths a variable-length relationship [:T*n..m] holds at one level, over the

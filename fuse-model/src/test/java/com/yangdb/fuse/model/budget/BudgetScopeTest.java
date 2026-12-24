@@ -181,4 +181,48 @@ public class BudgetScopeTest {
         assertEquals(Arrays.asList("a->x"), found);
         assertEquals(TraversalBudget.TIMEOUT_MS, scope.getBreach().getBudget());
     }
+
+    private static int page(BudgetScope scope, int nodes) {
+        return scope.run(() -> drain(scope.nodes("A", java.util.Collections.nCopies(nodes, "a").iterator())).size());
+    }
+
+    @Test
+    public void testNodesPerPageStartFromZeroOnEveryPage() {
+        BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, null, null), true);
+        for (int i = 0; i < 5; i++) {
+            assertEquals(3, page(scope, 3));
+        }
+        assertEquals("pages read in one call", 6, (int) scope.run(() -> {
+            int read = drain(scope.nodes("A", Arrays.asList("a", "b", "c").iterator())).size();
+            scope.newPage();
+            return read + drain(scope.nodes("A", Arrays.asList("d", "e", "f").iterator())).size();
+        }));
+        assertEquals(TraversalBudget.MAX_NODES, failure(() -> page(scope, 4)).getBreach().getBudget());
+    }
+
+    @Test
+    public void testARefusedPageStaysRefusedWhenNodesCountPerPage() {
+        // the node that passed the limit was read: a next page would go on after it, a row missing in silence
+        BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, null, null), true);
+        failure(() -> page(scope, 4));
+        assertEquals(TraversalBudget.MAX_NODES, failure(() -> page(scope, 1)).getBreach().getBudget());
+    }
+
+    @Test
+    public void testNodesOfATraversalAddUpOverItsPages() {
+        BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, null, null));
+        assertEquals(2, page(scope, 2));
+        assertEquals(TraversalBudget.MAX_NODES, failure(() -> page(scope, 2)).getBreach().getBudget());
+    }
+
+    @Test
+    public void testAFlagNeitherStopsNorFailsTheTraversal() {
+        BudgetScope scope = new BudgetScope(new TraversalBudget(3L, null, null, null, truncate));
+        scope.flag(BudgetBreach.LIMIT_CAP, 2, "A");
+        scope.flag(BudgetBreach.LIMIT_CAP, 5, "B");
+        assertNull(scope.getBreach());
+        assertEquals("the first one", "A", scope.getFlagged().getHop());
+        assertTrue(scope.enter("B", 1));
+        assertEquals(3, page(scope, 3));
+    }
 }

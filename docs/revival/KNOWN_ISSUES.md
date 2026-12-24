@@ -364,14 +364,21 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
-### Q73 — A `LIMIT` above `opensearch.max_search_size` is lowered to it in silence · **open** (read in the code, not reproduced)
-- **Where:** `SizeSearchAppender.append` sets a step's limit to `Math.min(limit, opensearch.max_search_size)`
-  (`ElasticGraphMaxSearchSize`, set in `ExecutorModule`, engine default 1,000,000,000). `DiscreteElementVertexController`
-  applies the same cap to the score order. Nothing marks the answer: no error and no `truncated` flag, unlike the scan cap
-  of Q69, which was made loud. Q69 listed this as "not changed"; this entry tracks it.
-- **Reach:** only a `LIMIT` above the cap; at the default of 1,000,000,000 no real query meets it. A deployment that lowers
-  `opensearch.max_search_size` would get fewer rows than it asked for, with no sign.
-- **Decision open:** refuse such a `LIMIT`, or return the rows with `truncated` set, as Q69 does for the scan cap.
+### Q73 — A `LIMIT` above `opensearch.max_search_size` was lowered to it in silence · **fixed**
+- **Where:** `SizeSearchAppender` sets a step's limit to `Math.min(limit, opensearch.max_search_size)`
+  (`ElasticGraphMaxSearchSize`, set in `ExecutorModule`, engine default 1,000,000,000), and `DiscreteElementVertexController`
+  applies the same cap to the score order. Nothing marked the answer, unlike the scan cap of Q69. Reproduced in the tests.
+- **Reach:** only a deployment that lowers `opensearch.max_search_size`. From Cypher only `ORDER BY search.score(n) DESC
+  [LIMIT k]` gets there (`k` at most 10,000); any other `LIMIT` is refused by the translator. A step's own limit is set by
+  a Gremlin `limit()` only, which no query language produces today.
+- **Fix (owner decision):** the rows are returned, and when rows were left out the cursor's last page (shorter than asked for) carries
+  `truncated: {"budget": "limitCap", "limit": N, "hop": ...}`, whatever `onBreach` says. A `LIMIT` that is within the cap, or
+  that leaves no row out, is not flagged. A scoring query without a `LIMIT` (the best 10,000) is flagged when the cap is
+  lower than that. `BudgetScope.flag` records it without stopping the traversal. Earlier pages are not flagged, as the Python
+  client stops reading at a page flagged `truncated`. A projection with `"async": true` reads without a scope, so it is not
+  flagged there (Q72).
+- **Tests:** `DiscreteScanCapTest`, `ScoreOrderTraversalTest` (embedded OpenSearch), `BudgetScopeTest`,
+  `StandardPageDriverBudgetTest`.
 
 ### Q72 — An async projection runs with no budget scope, so past `opensearch.default_search_size` it is always refused · **open** (read in the code, not reproduced)
 - **Where:** `IndexProjectionCursor.getNextResults` with `"async": true` submits `drain` to the projection pool
@@ -444,7 +451,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   '<hop>'` (`budget: scanLimit`), and `truncate` returns the first N rows with `truncated: {"budget": "scanLimit", ...}`.
   A cursor that asks for `truncate` with no other limit now runs under a budget scope, so it gets the flag. A limit the
   query asked for still ends the search in silence: that is the answer's size.
-- **Not changed:** a `LIMIT` larger than `opensearch.max_search_size` is still lowered to it in silence (Q73); a
+- **Not changed:** a `LIMIT` larger than `opensearch.max_search_size` was still lowered to it in silence (fixed as Q73); a
   projection with `"async": true` reads on a thread without the cursor's budget, so a scan past the cap there is always
   refused and recorded as a failed projection (Q72).
 - **Tests:** `SearchHitScrollIterableTest` (below the cap, exactly at the cap on a page boundary and on the first page,
@@ -453,17 +460,20 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   and `truncate`; the three over-cap cases fail without the fix), `StandardPageDriverBudgetTest` (truncate alone gets a
   scope).
 
-### Q68 — An unanchored paged scan of one type counts its nodes across the whole cursor, so it caps a bulk read at `maxNodes` · **open**, owner decision
+### Q68 — An unanchored paged scan of one type counted its nodes across the whole cursor, so it capped a bulk read at `maxNodes` · **fixed**
 - **Found by** the 10,000,500-row AWS smoke run (2026-12-22): two checks, the paged count of the bulk Horse rows and the projection of about
-  10,000,000 rows, failed with HTTP 422. The image ships `fuse.traversal.budget.maxNodes = 5000000`; `StandardPageDriver` makes one
-  `BudgetScope` per cursor, so the nodes of every page add up, and a paged scan of 10,000,500 rows breaches at about 5,000,001.
-  Confirmed from the code and the shipped config, not from the run's message. A request's budget can only lower a cap, so a client can't avoid it.
-- **Design question for the owner:** should a scan with no anchor, one type and no hop count its nodes across the whole cursor? Today it
-  caps every legitimate bulk read at the engine cap; the cap exists for a hop through a node with millions of relationships, which a plain
-  scan does not do. Options: count per page for such a scan, leave a separate cap for it, or leave it as is and document that a bulk read needs
-  a raised `maxNodes`.
-- **Not changed.** The smoke raises `maxNodes` (twice the bulk rows, at least the image's) and `timeoutMs` for a bulk load and records the caps in
-  `results.json` (`engine_budget`); the 422 message of a failed check keeps the budget, limit and hop.
+  10,000,000 rows, failed with HTTP 422. The image ships `fuse.traversal.budget.maxNodes = 5000000`; `StandardPageDriver` made one
+  `BudgetScope` per cursor, so the nodes of every page added up, and a paged scan of 10,000,500 rows breached at about 5,000,001.
+- **Fix (owner decision):** a plain scan (one typed node, no relationship) counts `maxNodes` per page: `BudgetScope` starts its node
+  count again with each page call, and a blocking projection, which reads every page in one call, with each page it reads. A page of
+  more nodes than `maxNodes` is still refused, and once refused the cursor stays refused (the node that passed the limit was
+  read, so reading on would skip a row).
+- **Unchanged:** any pattern with a relationship, a node without a type and a `UNION` add up over the cursor; so does a graph-type
+  cursor, whose page is the whole graph so far. A count cursor that has to read rows does so in one page call, so `maxNodes`
+  still caps it. `timeoutMs` is per page call as before, so a long blocking projection still needs it raised.
+- **Not re-run on AWS.** The smoke still raises `maxNodes` (twice the bulk rows, at least the image's) and `timeoutMs` for a bulk
+  load and records the caps in `results.json` (`engine_budget`).
+- **Tests:** `BudgetScopeTest`, `StandardPageDriverBudgetTest`, `IndexProjectionCursorBusyTest`.
 
 ### Q67 — A `maxFrontier` breach with `onBreach: fail` answered 201 with rows missing · **fixed** (F2.2 PR 6a)
 - **Found by** the F2.2 PR 6 e2e (2026-12-22, local engine, embedded OpenSearch, tutorial data): `MATCH (a:Person)-[:Know*1..3]-(b:Person)

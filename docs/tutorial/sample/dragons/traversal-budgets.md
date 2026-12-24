@@ -8,11 +8,18 @@ the cap and the hop, or stops and returns what it found, flagged `truncated`. (R
 
 | Budget | What is counted | Counted over |
 |---|---|---|
-| `maxNodes` | the nodes the traversal reaches: the starting nodes, plus the far end of every relationship it follows (a node reached twice counts twice) | the cursor (all its pages) |
+| `maxNodes` | the nodes the traversal reaches: the starting nodes, plus the far end of every relationship it follows (a node reached twice counts twice) | the cursor (all its pages); for a plain scan, each page (since 0.20.0, see below) |
 | `maxFrontier` | the nodes one hop expands (the hop's frontier); the levels of a variable-length relationship `[:T*n..m]` are one hop, so their frontiers add up | the cursor, per hop |
 | `maxEdgesPerNode` | the relationships one hop follows from a single node | the cursor, per hop and node |
 | `maxPaths` | the partial paths a variable-length relationship `[:T*n..m]` (F2.2, 0.19.0) holds at one level, after paths that use a relationship twice are dropped | the cursor, per hop and level |
 | `timeoutMs` | the time one page call spends in the traversal | each page call |
+
+**A plain scan** (one typed node and no relationship, filtered or not, such as `MATCH (h:Horse) RETURN h`) follows no hop,
+so there is no fan-out for `maxNodes` to bound. Since 0.20.0 its nodes count per page, so a paged read of a type of any
+size is not refused, and a page of more nodes than `maxNodes` still is. A projection counts each page it reads too.
+Everything else adds up over the cursor as before: a pattern with a relationship, a node without a type, a `UNION`, and any
+query read with a `graph`-type cursor, whose page is the whole graph so far. A cursor that reads everything in one page
+call (`count` when it has to read rows, `neighbourhood`) counts all of it. (KNOWN_ISSUES Q68.)
 
 They are counted where a hop reads from OpenSearch, on the results as they are read: a hop that passes a cap stops
 reading (no further scroll pages are fetched), and counting adds no request. `maxPaths` is counted as each level keeps
@@ -128,7 +135,8 @@ cut it short:
 {"resultType": "assignments", "truncated": {"budget": "maxNodes", "limit": 3, "hop": "A"}, "assignments": [ ... ]}
 ```
 
-A truncated cursor is finished: its later pages are empty, and they carry the same `truncated` field.
+A truncated cursor is finished: its later pages are empty, and they carry the same `truncated` field. (The flag of a lowered
+`LIMIT`, `limitCap` below, comes with the last page.)
 
 ## Budgets on a variable-length query
 
@@ -136,8 +144,7 @@ A variable-length relationship `[:T*n..m]` ([syntax](cypher-return.md#variable-l
 repeats once per level, so all five budgets apply to it. Three points differ from a fixed pattern:
 
 - `maxNodes` is cumulative over the cursor: the nodes of every level and every page add up. The engine ships
-  `maxNodes = 5000000`; whether a plain scan should count this way is an open owner decision
-  (KNOWN_ISSUES Q68), so a read of more nodes than that needs a raised cap.
+  `maxNodes = 5000000`, so a traversal of more nodes than that needs a raised cap (only a plain scan counts per page).
 - `maxFrontier` adds up the frontiers of all the levels of the relationship (one hop), over the cursor.
 - `maxPaths` counts the partial paths held at one level, after the paths that reuse a relationship are dropped, per hop
   and level; a long pattern stops at the level that grows too wide.
@@ -171,6 +178,9 @@ budget and `onBreach` combination: all 400.
   `opensearch.default_search_size` rows (10,000,000 by default) per search. Past it the call is refused with 422 (`fail`)
   or cut short with `"truncated": {"budget": "scanLimit", ...}` (`truncate`); before 0.19.0 it stopped there with no
   flag (KNOWN_ISSUES Q69).
+- A `LIMIT` above `opensearch.max_search_size` (1,000,000,000 by default; with `ORDER BY search.score(n)` at most 10,000)
+  is lowered to it. When that leaves rows out, the cursor's last page (the one shorter than asked for) is flagged
+  `"truncated": {"budget": "limitCap", ...}`, whatever `onBreach` says: it is never refused. Before 0.20.0 there was no flag (KNOWN_ISSUES Q73).
 - A `projection` cursor with `"async": true` saves its rows on a background thread, which the budget does not follow
   yet; a blocking projection is counted.
 - The budget is checked by the discrete controllers the service uses (`M1ElasticUniGraphProvider`); the older

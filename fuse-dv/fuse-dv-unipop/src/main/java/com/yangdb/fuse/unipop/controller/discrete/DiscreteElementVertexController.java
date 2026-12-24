@@ -50,6 +50,7 @@ import org.apache.tinkerpop.gremlin.structure.Element;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.transport.client.Client;
 import org.opensearch.search.SearchHit;
+import org.opensearch.search.SearchHits;
 import org.opensearch.search.sort.SortBuilders;
 import org.opensearch.search.sort.SortOrder;
 import org.unipop.process.Profiler;
@@ -217,15 +218,26 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         context.getStepDescriptor().getDescription().ifPresent(v ->
                 profiler.get().setAnnotation(v, searchRequest.toString()));
         ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context, profiler);
-        SearchHit[] hits = searchRequest.execute().actionGet().getHits().getHits();
+        SearchHits found = searchRequest.execute().actionGet().getHits();
+        SearchHit[] hits = found.getHits();
+        // Q73: the engine's cap is lower than what the query asked for, and it left rows out
+        int size = searchRequest.request().source().size();
+        if (size < scoredResults(limit) && found.getTotalHits() != null && found.getTotalHits().value() > size) {
+            BudgetedSearch.flagLowered(BudgetScope.current(), size, context.getStepDescriptor());
+        }
         return Stream.ofAll(java.util.Arrays.asList(hits))
                 .flatMap(elementConverter::convert)
                 .filter(Objects::nonNull).iterator();
     }
 
+    /** the hits a scoring query asks for: its LIMIT, without one (-1) the most one search returns */
+    private static long scoredResults(long limit) {
+        return limit < 0 ? MAX_SCORED_RESULTS : limit;
+    }
+
     /** the size and the sort of the scoring search: top {@code limit} (-1: the most one search returns) by relevance */
     public static void applyScoreOrder(SearchRequestBuilder searchRequest, long limit, long maxSearchSize) {
-        long size = Math.min(limit < 0 ? MAX_SCORED_RESULTS : limit, Math.min(MAX_SCORED_RESULTS, maxSearchSize));
+        long size = Math.min(scoredResults(limit), Math.min(MAX_SCORED_RESULTS, maxSearchSize));
         searchRequest.setSize((int) size)
                 .setTrackScores(true)
                 .addSort(SortBuilders.scoreSort().order(SortOrder.DESC))
