@@ -50,12 +50,30 @@ import com.yangdb.fuse.model.query.properties.constraint.Constraint;
  * Created by lior.perry on 19/02/2017.
  */
 public class Agg extends AggLBase implements Tagged {
+    public Agg() {}
+
     public Agg(int eNum, String eTag,Constraint constraint,  int next) {
         super(eNum);
         seteTag(eTag);
         setCon(constraint);
         setNext(next);
     }
+
+    //region Override Methods
+    @Override
+    public Agg clone() {
+        return clone(geteNum());
+    }
+
+    @Override
+    public Agg clone(int eNum) {
+        Agg clone = new Agg(eNum, eTag, getCon() == null ? null : getCon().clone(), getNext());
+        clone.setATag(getATag());
+        clone.setPer(getPer() == null ? null : getPer().clone());
+        clone.setB(getB());
+        return clone;
+    }
+    //endregion
 
     //region Properties
     public String geteTag() {

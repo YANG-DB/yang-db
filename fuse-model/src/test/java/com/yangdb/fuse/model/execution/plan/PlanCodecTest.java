@@ -29,6 +29,7 @@ import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
 import com.yangdb.fuse.model.query.properties.RelProp;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
+import com.yangdb.fuse.model.query.properties.constraint.CountConstraintOp;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -37,6 +38,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.agg;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.concrete;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.count;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.ePropGroup;
@@ -64,7 +66,7 @@ public class PlanCodecTest {
     private final PlanCodec codec = new PlanCodec(mapper);
     private AsgQuery asg;
 
-    /** Start[0]:EConcrete[1]:EPropGroup[101]:Rel[2]:RelPropGroup[201]:ETyped[3]:Quant1[4]:{301|5|7|10}, Rel[5]:ETyped[6], Optional[7]:Rel[8]:ETyped[9]:ETyped[11], Count[10]:Rel[12]:ETyped[13] */
+    /** Start[0]:EConcrete[1]:EPropGroup[101]:Rel[2]:RelPropGroup[201]:ETyped[3]:Quant1[4]:{301|5|7|10}, Rel[5]:ETyped[6], Optional[7]:Rel[8]:ETyped[9]:Agg[11], Count[10]:Rel[12]:ETyped[13] */
     static AsgQuery asg() {
         return AsgQuery.Builder.start("Q1", "Dragons")
                 .next(concrete(1, "p1", "Person", "entity1", "A"))
@@ -75,8 +77,7 @@ public class PlanCodecTest {
                 .in(ePropGroup(301),
                         rel(5, "fire", Rel.Direction.R).next(typed(6, "Dragon", "C")),
                         optional(7).next(rel(8, "own", Rel.Direction.L).next(typed(9, "Person", "D")
-                                //an Agg can't be read back from JSON (no default constructor): the group-by ops wrap this node instead
-                                .next(typed(11, "Horse", "G")))),
+                                .next(agg(11, of(CountConstraintOp.ge, 5), "G")))),
                         count(10).next(rel(12, "fire", Rel.Direction.R).next(typed(13, "Dragon", "E"))))
                 .build();
     }

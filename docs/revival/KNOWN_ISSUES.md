@@ -579,12 +579,21 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   rows loaded was 50 of 50 right at 12.7 q/s (before: 5 of 50 at 0.1 q/s). Not part of this fix: counting Horse in pages
   of 10,000 takes about 125 s.
 
-### Q60 — A query whose ASG holds an `Agg` element can't be read back from `fuse_system` · **open**
+### Q60 — A query whose ASG holds an `Agg` element can't be read back from `fuse_system` · **fixed**
 - **Found by** F35.3b PR A (2026-12-17), writing `PlanCodecTest`: `Agg` has no default constructor, so Jackson can't
   read an ASG that holds one (`InvalidDefinitionException: Cannot construct instance of ... Agg`). After a restart, or
   on another engine task, such a query is skipped in the query list and `GET /fuse/query/{id}` on it fails. Not
   reproduced through the REST API; which queries produce an `Agg` node was not checked.
-- **Plan:** a `@JsonCreator` (or a default constructor) on `Agg`, and a read-back test of an ASG with one.
+- **Reach (checked in the code):** no translator (Cypher, SPARQL, GraphQL) makes an `Agg`: `count(...)` becomes a function
+  property on the relation or the entity. A v1 JSON query with an `Agg` could not be parsed for the same reason, so only a
+  query built in Java could be saved with one. Every other element type registered on `EBase` read back already.
+- **Fix:** default constructors on `Agg` and its base classes, and an `Agg` copied by a rewrite stays an `Agg`. That also
+  makes a posted v1 query with an `Agg` parse, and no planner step reads an `Agg`: tried on the planner, its condition was
+  dropped in silence or the planning failed with a null pointer. So `AsgStepsValidatorStrategy` refuses such a query and
+  points to the `FunctionRelProp` count constraint. (The V1 schema lists `Agg` as "accepted, not specified", as it did
+  while it could not be parsed; that text is unchanged.)
+- **Tests:** `EBaseReadBackTest` (every registered element type, and an ASG with an `Agg` field by field; both failed before),
+  `PlanCodecTest` (its group-by operators now wrap an `Agg`), `AsgStepsValidatorStrategyTest`.
 
 ### Q57 — `GET /query/{id}/cursor/{cursorId}/page` (list pages) answers 404 for an unknown cursor, but the OpenAPI spec documents no 404 · **fixed** (PR #518)
 - **Found by** the Q56 fix (2026-12-17), which added the 404 to the page-create route and its spec entry and saw that the

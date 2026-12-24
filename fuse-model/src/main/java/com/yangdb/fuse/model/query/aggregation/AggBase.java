@@ -49,6 +49,8 @@ import com.yangdb.fuse.model.query.EBase;
  * Created by lior.perry on 22/02/2017.
  */
 public class AggBase extends EBase {
+    public AggBase() {}
+
     public AggBase(int eNum) {
         super(eNum);
     }
