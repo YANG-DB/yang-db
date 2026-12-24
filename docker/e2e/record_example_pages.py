@@ -14,7 +14,7 @@ A page without a projection walkthrough (data.js has no "projection", e.g. the s
 
 A page with several layouts (data.js "layouts", e.g. Flights reshaped and in place) is recorded once per layout,
 into each layout's own file. The engine needs the page's data loaded: docker/e2e/load_tutorial.py (Dragons), examples/flights/load_flights.py (and --in-place),
-examples/otel/load_otel.py, examples/fraud/load_fraud.py, and for imdb the generated stand-in data: examples/imdb/load_imdb.py --fixture --reset.
+examples/otel/load_otel.py, examples/fraud/load_fraud.py, examples/icij/load_icij.py, and for imdb the generated stand-in data: examples/imdb/load_imdb.py --fixture --reset.
 
     python3 docker/e2e/record_example_pages.py                              # every page, default URLs
     python3 docker/e2e/record_example_pages.py --pages flights --fuse http://localhost:8889/fuse --opensearch http://localhost:9201
@@ -310,7 +310,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
-    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "imdb", "fraud", "search", "search-tutorial", "map"])
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "imdb", "fraud", "icij", "search", "search-tutorial", "map"])
     p.add_argument("--map-samples", nargs="*", help="map page: only these samples (default: all)")
     p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
     a = p.parse_args(argv)
