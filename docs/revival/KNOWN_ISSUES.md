@@ -364,6 +364,27 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q75 — The OpenAPI `Error.budget` enum lacks `maxPaths` and `scanLimit` · **open** (flagged 2026-12-24, not fixed)
+- **Found:** noted in the Q73 PR (#540). The engine already answers 422 errors that name these two budgets (Q69, F2.2), but the
+  enum of `budget` in the `Error` schema of `openapi.json` lists `maxNodes`, `maxFrontier`, `maxEdgesPerNode` and `timeoutMs`.
+  A client generated from the spec (the Python client is) may reject or mis-type the value. Not reproduced with a generated client.
+
+### Q76 — A graph JSON load ends on a partition date it cannot read · **open** (flagged 2026-12-24, not reproduced here, not fixed)
+- **Reported** in the batch notes after the Q62 work (#542), which found the same behaviour in the CSV load: a value the
+  translation throws on (an unreadable partition date) ends the load (400 when nothing was sent yet, else a `load stopped`
+  failure) instead of failing only its row. The graph JSON load is reported to do the same; it was not run for this entry.
+  Q62's "Open decision" (fail only the row?) covers both. Related and already listed in Q62: a property value of the wrong type
+  (`weight` = `abc`) is left out of the stored document without a report (CSV load).
+
+### Q77 — Two tasks starting together can race creating `fuse_node_info` · **open** (flagged 2026-12-24, not fixed)
+- **Found:** noted in the Q71 PR (#544), "was there before": two engine tasks that start at the same moment can both try to
+  create the heartbeat index; the loser's first heartbeat fails once (the next ones are written). Not reproduced here.
+
+### Q78 — `AggFilterTransformationAsgStrategy` is registered and does nothing · **open** (flagged 2026-12-24, not fixed)
+- **Found:** noted in the Q60 PR (#537). The strategy is registered in `M1AsgStrategyRegistrar` and `M2AsgStrategyRegistrar`; its
+  `apply` finds the `Agg` elements and drops them (a `todo` says it should turn them into a property constraint). With Q60, a
+  posted `Agg` is refused earlier, by `AsgStepsValidatorStrategy`, so the strategy is dead code on that path.
+
 ### Q74 — The MCP HTTP server answers its protocol errors (400, 404) with a serialized Java exception, stack trace included · **open**
 - **Found:** 2026-12-23, by the real-client check of [MCP over HTTP](../info/mcp.md#mcp-over-http-streamable-http-0190)
   (fuse-mcp 0.20.0-SNAPSHOT, MCP Java SDK 1.1.5, `HttpServletStreamableServerTransportProvider`).
