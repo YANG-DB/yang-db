@@ -17,12 +17,15 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.Date;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static com.yangdb.fuse.model.OntologyTestUtils.*;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.*;
@@ -198,5 +201,25 @@ public class DefaultSelectionAsgStrategyTest {
         for (Property prop : HORSE.propertyList) {
             Assert.assertTrue(projected(query, 12).contains(prop.type));
         }
+    }
+
+    /** F47: the target of a typed node got the typed node's properties, because the group took the nearest typed node */
+    @Test
+    public void testAnUntypedTargetOfATypedNodeSelectsThePropertiesOfItsOwnTypes() {
+        AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
+                .next(typed(1, OntologyTestUtils.PERSON.type, "p"))
+                .next(rel(2, OntologyTestUtils.OWN.getrType(), R))
+                .next(unTyped(3, "a", Arrays.asList(OntologyTestUtils.DRAGON.type, OntologyTestUtils.HORSE.type)))
+                .next(ePropGroup(12, EProp.of(13, NAME.type, of(eq, "bubu"))))
+                .build();
+        Ontology.Accessor ont = new Ontology.Accessor(ontology);
+        new DefaultSelectionAsgStrategy(provider()).apply(query, new AsgStrategyContext(ont));
+
+        List<String> selected = AsgQueryUtil.<EPropGroup>element$(query, 12).geteBase().getProps().stream()
+                .filter(p -> p.getProj() != null).map(EProp::getpType).sorted().collect(Collectors.toList());
+        List<String> expected = java.util.stream.Stream.of(OntologyTestUtils.DRAGON.type, OntologyTestUtils.HORSE.type)
+                .flatMap(type -> ont.$entity$(type).getProperties().stream())
+                .filter(p -> !p.equals("id") && !p.equals("type")).distinct().sorted().collect(Collectors.toList());
+        Assert.assertEquals(expected, selected);
     }
 }

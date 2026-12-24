@@ -232,7 +232,8 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
                 for (String t : types) {
                     final Optional<? extends BaseElement> et = ontology.$entity(t);
                     if (!et.isPresent()) return;
-                    add(allowed, et.get());
+                    // F47: a node of the type may be of any of its subtypes
+                    ontology.subTypes(t).forEach(subType -> ontology.$entity(subType).ifPresent(e -> add(allowed, e)));
                 }
             }
         }

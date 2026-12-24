@@ -38,6 +38,7 @@ import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
+import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
@@ -96,11 +97,15 @@ public class StandardPageDriver extends PageDriverBase {
         return results;
     }
 
-    /** Q68: the query reads one type and follows no relationship, so maxNodes has no fan-out to bound */
+    /** Q68: the query reads one type (with its subtypes, F47) and follows no relationship, so maxNodes has no fan-out to bound */
     static boolean isPlainScan(AsgQuery query) {
         List<AsgEBase<EBase>> steps = AsgQueryUtil.elements(query,
                 element -> element.geteBase() instanceof EEntityBase || element.geteBase() instanceof Rel);
-        return steps.size() == 1 && steps.get(0).geteBase() instanceof ETyped;
+        if (steps.size() != 1) {
+            return false;
+        }
+        EBase node = steps.get(0).geteBase();
+        return node instanceof ETyped || node instanceof EUntyped && !((EUntyped) node).getvTypes().isEmpty();
     }
 
     private final TraversalBudgetSettings budgets;

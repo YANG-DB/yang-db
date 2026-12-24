@@ -21,6 +21,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.TYPE_CYPHERQL;
@@ -36,9 +37,15 @@ public class M2CypherPipelineTestSupport {
     private final M2AsgStrategyRegistrar registrar;
 
     public M2CypherPipelineTestSupport() throws Exception {
+        this(ontology -> { });
+    }
+
+    /** @param change applied to the Dragons ontology before the pipeline is built on it */
+    public M2CypherPipelineTestSupport(Consumer<Ontology> change) throws Exception {
         try (InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream("Dragons_Ontology.json")) {
             ontology = new ObjectMapper().readValue(stream, Ontology.class);
         }
+        change.accept(ontology);
         OntologyProvider ontologyProvider = new OntologyProvider() {
             @Override
             public Optional<Ontology> get(String id) {
