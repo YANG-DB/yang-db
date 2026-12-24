@@ -194,7 +194,7 @@ What the endpoint does, by the specification:
   `2025-11-25`), else `400`.
 - **Origin and Host** (DNS rebinding protection) are checked first: a bad `Origin` is `403`, a `Host` not in
   `YANGDB_MCP_HTTP_ALLOWED_HOSTS` is `421`. Neither reaches the engine.
-- Malformed JSON is `400`, an unknown JSON-RPC method is error `-32601`, another HTTP method is `405`, a message over
+- Malformed JSON is `400` (these two and the missing-session `400` and unknown-session `404` come from the SDK transport and carry a serialized Java exception as the body, Q74), an unknown JSON-RPC method is error `-32601`, another HTTP method is `405`, a message over
   1 MB is `413`.
 
 **Authentication.** The HTTP endpoint adds no user database of its own: a client sends the **same credential the
@@ -238,18 +238,19 @@ or in `.mcp.json` (the key comes from your environment, not the file):
 sessions and the GET stream and adds request headers (`Mcp-Method`, `Mcp-Name`). The Java SDK this server is built on
 (1.1.5, and 2.2.1, the latest on 2026-12-22) speaks up to 2025-11-25, so this server does too. A 2026-07-28 client
 falls back to `initialize` when its first request is refused with a `400` that is not a 2026-07-28 error, which is
-what this server answers.
+what this server answers. (Observed for clients that probe with `server/discover`, below; one that pins 2026-07-28 and sends a request with no session fails.)
 
 **Tried with real clients (2026-12-23).** The server (fuse-mcp 0.20.0-SNAPSHOT, built from `main`) ran on loopback
 against an engine and OpenSearch 2.19.7 in throwaway Docker containers with the Dragons tutorial data, first with
-`YANGDB_MCP_HTTP_AUTH=none`, then with `engine` against an engine with API authentication on and two `read` keys. Each
-client initialized, listed the 7 tools, and called `list_ontologies` and a read-only `run_cypher` (`MATCH (d:Dragon)
-RETURN d`) on Dragons. A logging proxy between client and server recorded the wire.
+`YANGDB_MCP_HTTP_AUTH=none`, then with `engine` against an engine with API authentication on and two `read` keys. The
+Python SDK listed the 7 tools and called `list_ontologies` and a read-only `run_cypher` (`MATCH (d:Dragon) RETURN d`) on
+Dragons, with and without a key. The Inspector CLI listed the tools and called `list_ontologies` (and `run_cypher` once),
+with and without a key. Claude Code listed the tools and called `list_ontologies`, with and without a key. A logging proxy between client and server recorded the wire.
 
 | Client | Version | Result |
 |---|---|---|
-| Python SDK, `mcp.client.client.Client`, `mode="auto"` | `mcp` 2.3.0 (Python 3.10) | Works, auth none and auth engine with a key. It first POSTs `server/discover` with `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method: server/discover`, gets `400`, then falls back to `initialize` (offering 2025-11-25) and runs on **2025-11-25** with a session. `mode="legacy"` goes straight to `initialize` and works. **Pinned to `2026-07-28`** (no discovery) it fails: its first request, `tools/list`, gets the `400` and the SDK raises "Server returned an error response" (the body of that `400` is the Q74 one) |
-| MCP Inspector CLI (`npx @modelcontextprotocol/inspector --cli ... --transport http`) | 2.13.0 and 2.20.0 | Works with both. It sends `initialize` offering 2025-11-25 straight away (no `server/discover` probe), negotiates **2025-11-25**, then `notifications/initialized`, `logging/setLevel`, `tools/list`, `tools/call`; 2.20.0 also opens the GET stream and sends DELETE at the end. 2.20.0 asks for Node 22.23 or later and warns on Node 24.1.0, but ran |
+| Python SDK, `mcp.client.client.Client`, `mode="auto"` | `mcp` 2.3.0 (Python 3.10) | Works, auth none and auth engine with a key. It first POSTs `server/discover` with `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method: server/discover`, gets `400`, then falls back to `initialize` (offering 2025-11-25) and runs on **2025-11-25** with a session. `mode="legacy"` goes straight to `initialize` and works. It opens the GET stream and sends DELETE at the end. **Pinned to `2026-07-28`** (no discovery) it fails: its first request, `tools/list`, gets the `400` and the SDK raises "Server returned an error response" (the body of that `400` is the Q74 one) |
+| MCP Inspector CLI (`npx @modelcontextprotocol/inspector --cli ... --transport http`) | 2.13.0 and 2.20.0 | Works with both versions, auth none and auth engine with a key. It sends `initialize` offering 2025-11-25 straight away (no `server/discover` probe), negotiates **2025-11-25**, then `notifications/initialized`, `logging/setLevel`, `tools/list`, `tools/call`; 2.20.0 also opens the GET stream and sends DELETE at the end. 2.20.0 asks for Node 22.23 or later and warns on Node 24.1.0, but ran |
 | Claude Code, `claude -p` with `--mcp-config` (`"type": "http"`) | 2.1.337 | Works with the key in `headers`, auth none and auth engine. It probes `server/discover` (2026-07-28), gets `400`, falls back to `initialize` and runs on **2025-11-25**; it lists tools and resources and called `list_ontologies` (model: Haiku) |
 
 **A client that offers a newer revision, by raw HTTP** (`curl`, auth none):
@@ -262,7 +263,7 @@ RETURN d`) on Dragons. A logging proxy between client and server recorded the wi
 | A first request with no session, `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method: tools/list` | `400`, `Content-Type: application/json`, a serialized Java exception (Q74), not a JSON-RPC error |
 | `tools/list` inside a session with `MCP-Protocol-Version: 2026-07-28` | `400`, `{"error":{"code":-32600,"message":"Unsupported MCP-Protocol-Version 2026-07-28; supported: [2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25]"}}` |
 
-**Credentials, Host and Origin** (curl, `YANGDB_MCP_HTTP_AUTH=engine`):
+**Credentials, Host and Origin** (curl; `YANGDB_MCP_HTTP_AUTH=engine` except the Origin row, run with `none`):
 
 | Request | Answer |
 |---|---|
@@ -280,12 +281,12 @@ OAuth problem: check the header first.
 
 **Found:** Q74 in [KNOWN_ISSUES](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md): the SDK
 transport's own errors (no session id, unknown session `404`, malformed JSON, GET with no session) have a body that is a
-serialized Java exception with a 31-frame stack trace, not a JSON-RPC error. The clients above ignored it.
+serialized Java exception with a 31-frame stack trace, not a JSON-RPC error. The two clients that probe with `server/discover` fell back to `initialize` anyway; the Inspector never sends that probe.
 
 **Not tried:** Claude Desktop, Cursor, VS Code Copilot, the OpenAI and Gemini MCP clients, the TypeScript and Java SDK
 clients (no accounts or installs for them here); a client over HTTPS or behind a load balancer (loopback only: this
 is the separate 0.20.0 "MCP HTTP behind a real balancer" check); a client that sends `Origin` (a browser); the GET stream
-beyond the Inspector's and the Python SDK's open and close; latency; sessions left idle. A real 2026-07-28 *server*
+beyond its open and close by the Python SDK and Inspector 2.20.0; latency; sessions left idle. A real 2026-07-28 *server*
 exchange (the Java SDK does not speak it) is not part of this check.
 
 **Open follow-ups** (not built):
@@ -294,6 +295,7 @@ exchange (the Java SDK does not speak it) is not part of this check.
 - Bind a session to the caller that created it, so another credential can't use its session id.
 - Cache the engine `whoami` check, which today costs one engine round trip per request.
 - A load balancer's health check of the MCP endpoint is answered `421` today; make it pass.
+- Answer the SDK transport's own errors (Q74: no session id, unknown session, malformed JSON) as JSON-RPC errors, without the stack trace.
 - Support MCP revision 2026-07-28, once the Java SDK speaks it.
 
 To serve it beyond localhost (behind a load balancer), see [the AWS guide](../deploy/aws.md).
