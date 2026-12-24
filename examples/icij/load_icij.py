@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Load the Offshore Leaks showcase (S6) into YANG-DB as the Offshore ontology, through the documented API: idgen/init,
 POST catalog/ontology, load/ontology/Offshore/init, then the CSV loader for every type (the same sequence as
-examples/fraud, whose loader this script reuses).
+examples/fraud, through examples/flights/load_flights.py, which this script reuses).
 
 Two sources, the same ontology:
 
@@ -93,7 +93,7 @@ def unzip(path, directory):
 
 
 def _rows(path):
-    with open(path, newline="", encoding="utf-8") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         yield from csv.DictReader(f)
 
 
@@ -179,6 +179,8 @@ def main(argv=None):
     p.add_argument("--no-load", action="store_true", help="only generate (with --csv-dir: only write the files)")
     a = p.parse_args(argv)
 
+    if a.limit and not a.jurisdiction:
+        p.error("--limit needs --jurisdiction")
     real = a.from_icij or (download(a.download) if a.download else None)
     if real:
         if not a.jurisdiction:
