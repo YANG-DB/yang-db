@@ -543,13 +543,13 @@ future edit of the `TargetGroupAttributes` block.
 
 - The cursor uses **Point in Time** (opt-in). Without it there is no stable snapshot, and a recovered cursor answers
   `409 cursor not resumable` with the reason; its saved pages are still read.
-- The Point in Time has not expired. Its keep-alive is extended on every page; an expired one answers the same `409`.
+- The Point in Time has not expired. By design its keep-alive is extended on every page; an expired one answers the same `409`.
 - The first recovered page costs a re-execution of the query up to that point, so the page is slower than a normal one.
   After it, the rebuilt iterator lives in the task that recovered it.
 - A cursor is taken over only after its heartbeat is older than the lease (`fuse.resources.cursorLeaseMillis`, default
-  30000 today). Right after a task dies, a client's next page can still be refused as `running_elsewhere` until the
-  lease passes: a client needs to retry, not to re-post the query.
-- The engine tasks share the one `fuse_system` index on the domain; the permissions stay the same (`index` and `read`).
+  30000 today). Right after a task dies, the design implies a client may have to retry until the
+  lease passes; the exact answer in that window is not specified yet.
+- The engine tasks share the one `fuse_system` index on the domain; the permissions are expected to stay the same (`index` and `read`).
 - Known gaps in the design: an `Agg` plan cannot be read back (Q60) and the cursor-id race on a read-back query is
   unverified.
 - Other session state is separate: `fuse-mcp` keeps its sessions in memory in one task (see the MCP bullet above), so
@@ -559,8 +559,8 @@ future edit of the `TargetGroupAttributes` block.
 
 - **Algorithm: least outstanding requests** (target group attribute `load_balancing.algorithm.type` =
   `least_outstanding_requests`). It sends each new request to the task with the fewest requests in flight, so a task
-  busy with a long scan or a deep traversal gets fewer new ones, where round robin ignores that. Query times here vary
-  by orders of magnitude, so a count of requests in flight tracks load better than turns. It is not in the template
+  busy with a long scan or a deep traversal gets fewer new ones, where round robin ignores that. Query cost differs a lot between a
+  point lookup and a deep traversal (no measurement here), so a count of requests in flight should track load better than turns. It is not in the template
   today. Measured only with an nginx `least_conn` approximation on one CI runner, not with the AWS load balancer, and
   its combination with stickiness is not checked: with stickiness on, a stuck client stays where it is, whatever the
   algorithm.
@@ -577,7 +577,7 @@ real load balancer, stickiness off, with the F35.3b build.
 | # | Check | Measure | Pass when | Result |
 |---|---|---|---|---|
 | 1 | Page on another task | read page 1 of a Point-in-Time cursor, send page 2 to a different task (use the task id each task draws at start, in the cursor document's `engine`) | page 2 equals the rows of a run on one task, none missing, none repeated | not run |
-| 2 | Kill a task mid-cursor | stop the task that holds a cursor between pages; the client keeps asking for the next page | the client continues the same cursor, after at most a retry while the lease runs out; rows identical to an uninterrupted run | not run |
+| 2 | Kill a task mid-cursor | stop the task that holds a cursor between pages; the client keeps asking for the next page | the client continues the same cursor, after a retry while the lease runs out, if one is needed; rows identical to an uninterrupted run | not run |
 | 3 | Rolling deploy | replace the tasks with a new task definition while clients read cursors | no client re-posts a query; none gets a `409` except for an expired Point in Time | not run |
 | 4 | Two tasks race for one cursor | send the same page request to two tasks at once after the lease has passed | exactly one takes it; the answers do not return different rows for one page | not run |
 | 5 | Expired Point in Time | wait past the keep-alive, then ask a next page | `409 cursor not resumable` with the reason; saved pages still read | not run |
