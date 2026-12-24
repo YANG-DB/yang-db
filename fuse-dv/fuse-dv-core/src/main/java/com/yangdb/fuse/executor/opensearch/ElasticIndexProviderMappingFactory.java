@@ -31,10 +31,17 @@ import com.yangdb.fuse.model.schema.*;
 import javaslang.Tuple2;
 import org.opensearch.ResourceAlreadyExistsException;
 import org.opensearch.action.admin.indices.create.CreateIndexRequest;
+import org.opensearch.action.admin.indices.template.get.GetIndexTemplatesRequest;
 import org.opensearch.action.admin.indices.template.put.PutIndexTemplateAction;
 import org.opensearch.action.support.clustermanager.AcknowledgedResponse;
+import org.opensearch.cluster.metadata.IndexTemplateMetadata;
+import org.opensearch.cluster.metadata.MetadataIndexTemplateService;
+import org.opensearch.common.regex.Regex;
 import org.opensearch.transport.client.Client;
 import org.opensearch.common.settings.Settings;
+import org.opensearch.common.xcontent.XContentHelper;
+import org.opensearch.common.xcontent.XContentType;
+import org.opensearch.index.mapper.MapperService;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -89,9 +96,10 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
      */
     public List<Tuple2<Boolean, String>> createIndices() {
         List<Tuple2<Boolean, String>> responses = new ArrayList<>();
+        List<IndexTemplateMetadata> templates = legacyTemplates();
         StreamSupport.stream(schema.indices().spliterator(), false).forEach(name -> {
             try {
-                CreateIndexRequest request = new CreateIndexRequest(name);
+                CreateIndexRequest request = createIndexRequest(name, templates);
                 responses.add(new Tuple2<>(true, client.admin().indices().create(request).actionGet().index()));
             } catch (ResourceAlreadyExistsException e) {
                 responses.add(new Tuple2<>(false, name)); // the index we tried to create (the exception's may be unset)
@@ -100,6 +108,39 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
             }
         });
         return responses;
+    }
+
+    /** the cluster's legacy templates, the highest order first */
+    private List<IndexTemplateMetadata> legacyTemplates() {
+        try {
+            return client.admin().indices().getTemplates(new GetIndexTemplatesRequest("*")).actionGet().getIndexTemplates().stream()
+                    .sorted(Comparator.comparingInt(IndexTemplateMetadata::order).reversed())
+                    .collect(Collectors.toList());
+        } catch (Throwable t) {
+            throw new FuseError.FuseErrorException("Error reading the index templates of E/S ", t);
+        }
+    }
+
+    /**
+     * The create request of an index with the settings and mapping of the legacy templates that match it, merged as
+     * OpenSearch merges them (a higher order wins). OpenSearch ignores the legacy templates as soon as one composable
+     * template ({@code _index_template}) matches the index, without an error; what the request itself states wins over
+     * both kinds, or fails the creation where the two can't merge (an object against a leaf field) (KNOWN_ISSUES Q65).
+     */
+    private static CreateIndexRequest createIndexRequest(String index, List<IndexTemplateMetadata> templates) {
+        List<IndexTemplateMetadata> matching = templates.stream()
+                .filter(template -> Regex.simpleMatch(template.patterns(), index))
+                .collect(Collectors.toList());
+        Map<String, Object> mapping = new HashMap<>();
+        for (IndexTemplateMetadata template : matching) {
+            if (template.mappings() != null) {
+                Map<String, Object> source = XContentHelper.convertToMap(template.mappings().uncompressed(), true, XContentType.JSON).v2();
+                // the transport and the REST client both name the single mapping
+                XContentHelper.mergeDefaults(mapping, (Map<String, Object>) source.getOrDefault(MapperService.SINGLE_MAPPING_NAME, source));
+            }
+        }
+        CreateIndexRequest request = new CreateIndexRequest(index).settings(MetadataIndexTemplateService.resolveSettings(matching));
+        return mapping.isEmpty() ? request : request.mapping(mapping);
     }
 
     /**

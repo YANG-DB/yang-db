@@ -23,7 +23,7 @@ import static org.junit.Assert.assertTrue;
 public class ClientProviderBridgeIT {
     private static final String INDEX = "client_provider_bridge_it";
 
-    private static OpensearchGraphConfiguration configuration(Integer httpPort) {
+    static OpensearchGraphConfiguration configuration(Integer httpPort) {
         OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
         configuration.setClusterHosts(new String[]{"localhost"});
         configuration.setClusterPort(ElasticEmbeddedNode.TRANSPORT_PORT);
