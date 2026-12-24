@@ -28,7 +28,8 @@ a path, so a long pattern stops at the level that grows too wide.
 ## Defaults: the engine's caps
 
 The engine's configuration (`application.conf`) sets the caps. A cap that is unset, or 0, is not checked, except
-`maxPaths`: unset, it is 100,000 (a starting value, not measured on a domain); 0 turns it off.
+`maxPaths`: unset, it is 100,000 (a starting value, not measured on a domain); 0 turns it off. What it costs and what it
+prevents on one local node: [the measurements](../../../benchmarks/MAXPATHS_COST.md).
 
 ```hocon
 fuse.traversal.budget.maxNodes = 5000000
