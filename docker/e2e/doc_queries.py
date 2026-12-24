@@ -1568,7 +1568,9 @@ def subtypes_check(fuse, os_url):
     ontology = http("GET", f"{fuse}/catalog/ontology/Dragons")["data"]
     dragons = [d for d in scan(os_url, "dragon") if d.get("name") and "'" not in d["name"]]
     dragon = dragons[0]["name"]
-    ids = {d["entityB"]["id"] for d in scan(os_url, "own") if d.get("direction") == "out" and d["entityB"].get("type") == "Dragon"}
+    people = {p["id"] for p in scan(os_url, "person")}  # most owners in the sample aren't stored
+    ids = {d["entityB"]["id"] for d in scan(os_url, "own")
+           if d.get("direction") == "out" and d["entityB"].get("type") == "Dragon" and d["entityA"]["id"] in people}
     owned = next(d["name"] for d in dragons if d["id"] in ids)
     with_animal = json.loads(json.dumps(ontology))
     for e in with_animal["entityTypes"]:

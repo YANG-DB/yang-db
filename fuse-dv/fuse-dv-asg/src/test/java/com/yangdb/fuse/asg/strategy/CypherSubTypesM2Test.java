@@ -10,6 +10,8 @@ import com.yangdb.fuse.model.ontology.EntityType;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.RelationshipType;
 import com.yangdb.fuse.model.query.EBase;
+import com.yangdb.fuse.model.query.properties.constraint.Constraint;
+import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
@@ -169,7 +171,10 @@ public class CypherSubTypesM2Test {
 
     @Test
     public void testAnInferredTypeSearchesTheExactFieldToo() {
-        AsgQuery query = pipeline.rewrite("MATCH (p)-[o:own]->(b) WHERE b.name = 'Zorba' RETURN *");
+        // V1: in Cypher the condition puts a quantifier next to the relationship, and then no type is inferred
+        AsgQuery query = pipeline.rewrite(AsgQuery.Builder.start("q", pipeline.ontology.getOnt()).next(AsgQuery.Builder.unTyped(1, "p"))
+                .next(AsgQuery.Builder.rel(2, "own", Rel.Direction.R)).next(AsgQuery.Builder.unTyped(3, "b"))
+                .next(AsgQuery.Builder.ePropGroup(4, EProp.of(5, "name", Constraint.of(ConstraintOp.eq, "Zorba")))).build());
         assertTypes(query, "b", "Dragon", "Horse");
         EProp condition = props(query, "b").stream().filter(p -> p.getCon() != null).findFirst().get();
         Assert.assertEquals("name.keyword", ((SchematicEProp) condition).getSchematicName());

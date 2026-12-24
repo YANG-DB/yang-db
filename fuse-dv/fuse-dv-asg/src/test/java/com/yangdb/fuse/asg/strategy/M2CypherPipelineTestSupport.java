@@ -85,7 +85,11 @@ public class M2CypherPipelineTestSupport {
 
     /** Translate, then apply every M2 strategy in registration order, like {@code AsgQueryTransformer}. */
     public AsgQuery rewrite(String cypher) {
-        AsgQuery query = translate(cypher);
+        return rewrite(translate(cypher));
+    }
+
+    /** the same steps on a V1 query */
+    public AsgQuery rewrite(AsgQuery query) {
         AsgStrategyContext context = new AsgStrategyContext(new Ontology.Accessor(ontology));
         Stream.ofAll(registrar.register()).forEach(strategy -> strategy.apply(query, context));
         return query;

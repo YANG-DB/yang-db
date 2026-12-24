@@ -67,10 +67,11 @@ which they already supported (an untyped node with a list of types).
 
 ## Answers that change without a `parentType`
 
-A node of several types existed before F47: V1 `vTypes`, and untyped nodes whose types follow from the relationship
-between them, as both in `(a)-[:Own]->(b)`. These queries get the same corrections:
+A node of several types existed before F47: V1 `vTypes`, and V1 untyped nodes whose types follow from the
+relationship between them (in Cypher, a node's conditions put a quantifier between the two, and
+no type is inferred). These queries get the same corrections:
 
-- a condition on it searches the exact or wildcard field, not the analyzed text field, so `b.name = 'x'` no longer
+- a condition on it searches the exact or wildcard field, not the analyzed text field, so `name eq 'x'` no longer
   matches a document that only contains the word;
 - its returned properties are those of its own types, not those of the typed node before it;
 - the csv header has a column for every property of its types, and a scan of it counts `maxNodes` per page;
