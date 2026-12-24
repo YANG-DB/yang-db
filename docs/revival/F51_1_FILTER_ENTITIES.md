@@ -147,8 +147,8 @@ the *stored* type (the base's) next to the label. Then the far-end check above d
   into a `Derived` entity. `DerivedVertexSearch.sources` (`:73-92`) then also lists the filter entity's schemas;
   their airports are a subset of the base's, so the answer is unchanged, but they should be skipped (one search
   less).
-- **Class hierarchies (F47).** A filter entity is a subclass of its base with a membership condition. When F47
-  lands, `MATCH (f:Flight)` stays the base only; including subclasses is F47's choice, and filter entities add
+- **Class hierarchies ([F47](F47_HIERARCHIES.md)).** A filter entity is a subclass of its base with a membership condition. With
+  F47, `MATCH (f:Flight)` stays the base only, unless the filter entity lists it in `parentType`; filter entities add
   nothing (their documents are already the base's).
 - **Promise controllers** (`PromiseConstraintSearchAppender:84`): the same OR of schema constraints, so the same
   rule. Not the shipped path; a unit test only.

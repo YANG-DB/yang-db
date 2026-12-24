@@ -19,6 +19,7 @@ The full module map is in [the architecture tutorial](../../docs/tutorial/archit
   them: the generic ones from `fuse-asg`, then these schema ones, then the redundant-field ones. Among them:
   - default tags and named parameters;
   - type inference for untyped elements;
+  - expansion of a class to its subtypes (`parentType`);
   - property grouping and constraint normalization;
   - `like` → `eq`, and the schema rewrites above;
   - redundant-field constraints;

@@ -16,6 +16,7 @@ The full module map is in [the architecture tutorial](../docs/tutorial/architect
 - **SPARQL → ASG** (`asg/translator/sparql`): `AsgSparqlModule` and `SparqlTranslator`, parsed with Eclipse rdf4j.
 - **Rewriting** (`AsgQueryTransformer` with `asg/strategy/**`): an ordered list of `AsgStrategy`s, among them
   - type inference for untyped elements;
+  - expansion of a class to its subtypes (`parentType`);
   - property grouping;
   - constraint normalization, for example merging ranges, which happens only under AND;
   - named parameters and default selections.

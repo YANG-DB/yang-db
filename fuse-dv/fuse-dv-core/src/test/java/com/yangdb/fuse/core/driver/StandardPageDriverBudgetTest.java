@@ -20,6 +20,7 @@ import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCurs
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -246,6 +247,8 @@ public class StandardPageDriverBudgetTest {
         assertFalse(StandardPageDriver.isPlainScan(HOP.getAsgQuery()));
         assertFalse("every type", StandardPageDriver.isPlainScan(
                 AsgQuery.Builder.start("q", "Dragons").next(unTyped(1, "A")).build()));
+        assertTrue("a type and its subtypes (F47)", StandardPageDriver.isPlainScan(
+                AsgQuery.Builder.start("q", "Dragons").next(unTyped(1, "A", Arrays.asList("Dragon", "Horse"))).build()));
         assertFalse("two branches", StandardPageDriver.isPlainScan(AsgQuery.Builder.start("q", "Dragons")
                 .next(quant1(1, QuantType.some)).in(typed(2, "Person", "A"), typed(3, "Dragon", "B")).build()));
     }

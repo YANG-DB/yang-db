@@ -178,7 +178,7 @@ public class NeighbourhoodCursor extends BaseCursor {
                 throw refusal("tag '" + tag + "' is not a variable of the query's pattern");
             }
             if (!(element.get().geteBase() instanceof ETyped)) {
-                throw refusal("tag '" + tag + "' must be a node with one type, as (" + tag + ":Type)");
+                throw refusal("tag '" + tag + "' must be a node with one type, as (" + tag + ":Type), and a type without subtypes");
             }
             if (!ReturnProjection.of(query, ont).returned(tag)) {
                 throw refusal("tag '" + tag + "' must be returned by the query (RETURN " + tag + " or RETURN *)");

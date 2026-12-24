@@ -23,6 +23,7 @@ package com.yangdb.fuse.asg.strategy.schema;
 import com.yangdb.fuse.asg.strategy.AsgElementStrategy;
 import com.yangdb.fuse.asg.strategy.AsgStrategy;
 import com.yangdb.fuse.asg.strategy.schema.utils.LikeUtil;
+import com.yangdb.fuse.asg.strategy.schema.utils.PropertySchemas;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
@@ -30,9 +31,7 @@ import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.ontology.Ontology;
-import com.yangdb.fuse.model.ontology.Property;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
-import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.properties.BasePropGroup;
 import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
@@ -43,7 +42,6 @@ import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.unipop.controller.utils.CollectionUtil;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
-import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import javaslang.collection.Stream;
 
 import java.util.*;
@@ -82,32 +80,19 @@ public class LikeAnyConstraintTransformationAsgStrategy implements AsgStrategy ,
         Ontology.Accessor ont = new Ontology.Accessor(ontology.get());
         GraphElementSchemaProvider schemaProvider = this.schemaProviderFactory.get(ont.get());
 
-        //currently supporting only ETyped or EConcrete: an untyped node (e.g. `match (p) where p:A OR p:B`) has no
-        // single vertex schema, so its constraints stay on the generic path instead of failing a cast
-        Optional<AsgEBase<ETyped>> eTypedAsgEBase = AsgQueryUtil.ancestor(ePropGroupAsgEBase, EEntityBase.class);
-        if (!eTypedAsgEBase.isPresent() || !(eTypedAsgEBase.get().geteBase() instanceof ETyped)) {
+        Optional<AsgEBase<EEntityBase>> entity = AsgQueryUtil.ancestor(ePropGroupAsgEBase, EEntityBase.class);
+        if (!entity.isPresent()) {
             return;
         }
+        EEntityBase node = entity.get().geteBase();
 
         for (EProp eProp : new ArrayList<>(ePropGroupAsgEBase.geteBase().getProps())) {
             if (!eProp.isConstraint() || !eProp.getCon().getOp().equals(ConstraintOp.likeAny)) {
                 continue;
             }
 
-            Iterable<GraphVertexSchema> vertexSchemas = schemaProvider.getVertexSchemas(eTypedAsgEBase.get().geteBase().geteType());
-            if (Stream.ofAll(vertexSchemas).isEmpty()) {
-                continue;
-            }
-
-            // currently supports a single vertex schema
-            GraphVertexSchema vertexSchema = Stream.ofAll(vertexSchemas).get(0);
-
-            Optional<Property> property = ont.$property(eProp.getpType());
-            if (!property.isPresent()) {
-                continue;
-            }
-
-            Optional<GraphElementPropertySchema> propertySchema = vertexSchema.getProperty(property.get().getName());
+            Optional<GraphElementPropertySchema> propertySchema =
+                    PropertySchemas.of(node, eProp.getpType(), ont, schemaProvider);
             if (!propertySchema.isPresent()) {
                 continue;
             }

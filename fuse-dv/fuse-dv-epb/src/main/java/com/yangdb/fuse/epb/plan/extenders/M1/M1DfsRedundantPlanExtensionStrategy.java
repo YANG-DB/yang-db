@@ -31,6 +31,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
+import com.yangdb.fuse.model.query.entity.EUntyped;
 import javaslang.collection.Stream;
 
 /**
@@ -67,7 +68,8 @@ public class M1DfsRedundantPlanExtensionStrategy extends CompositePlanExtensionS
     /**
      * A pattern can only start at an entity that can be searched: one with documents (a vertex schema), or one
      * derived from a field (ROADMAP F21, mapping "Derived"), whose vertices are the distinct values of the
-     * relationships that point at it (DerivedVertexSearch). An entity that is neither has no starting point.
+     * relationships that point at it (DerivedVertexSearch). An entity that is neither has no starting point. Nor has a
+     * node whose listed types are some with documents and some derived: one search reads only the first (F47).
      */
     static boolean startsAtSearchableEntity(Plan plan, AsgQuery query, OntologyProvider ontologyProvider,
                                             GraphElementSchemaProviderFactory schemaProviderFactory) {
@@ -75,7 +77,8 @@ public class M1DfsRedundantPlanExtensionStrategy extends CompositePlanExtensionS
             return true;
         }
         EEntityBase entity = ((EntityOp) plan.getOps().get(0)).getAsgEbase().geteBase();
-        if (!(entity instanceof ETyped)) {
+        boolean listsTypes = entity instanceof EUntyped && !((EUntyped) entity).getvTypes().isEmpty();
+        if (!(entity instanceof ETyped) && !listsTypes) {
             return true;
         }
         java.util.Optional<Ontology> ontology = query.getOnt() == null ? java.util.Optional.empty() : ontologyProvider.get(query.getOnt());
@@ -83,6 +86,11 @@ public class M1DfsRedundantPlanExtensionStrategy extends CompositePlanExtensionS
             return true;
         }
         com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider schema = schemaProviderFactory.get(ontology.get());
+        if (listsTypes) {
+            java.util.Set<String> types = ((EUntyped) entity).getvTypes();
+            return com.yangdb.fuse.unipop.controller.discrete.DerivedVertexSearch.onlyDerived(schema, types)
+                    || types.stream().noneMatch(type -> com.yangdb.fuse.unipop.controller.discrete.DerivedVertexSearch.isDerived(schema, type));
+        }
         String type = ((ETyped) entity).geteType();
         // documents of its own, or derived from a field: found through the relationships that point at it (F21.4)
         return schema.getVertexSchemas(type).iterator().hasNext()

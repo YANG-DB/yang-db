@@ -31,6 +31,7 @@ import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.ontology.EntityType;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.OntologyFinalizer;
+import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.model.query.properties.CalculatedEProp;
@@ -71,34 +72,25 @@ public class DefaultSelectionAsgStrategy implements AsgStrategy {
                             .filter(eProp -> eProp.getProj() != null)
                             .isEmpty()) {
 
-                        Optional<AsgEBase<ETyped>> eTypedAsgEBase = AsgQueryUtil.ancestor(ePropGroupAsgEBase, ETyped.class);
+                        // the group's own node: the nearest one, not a typed node further up the pattern
+                        Optional<AsgEBase<EEntityBase>> owner = AsgQueryUtil.ancestor(ePropGroupAsgEBase, EEntityBase.class);
                         List<EProp> projectionProps = Collections.emptyList();
                         // a selective RETURN (7.11b): the owner of this group decides what is fetched
-                        final String ownerTag = ownerTag(ePropGroupAsgEBase);
+                        final String ownerTag = owner.map(node -> node.geteBase().geteTag()).orElse(null);
                         final boolean selective = !query.getReturnSpec().isEmpty();
                         final List<String> returned = selective ? query.getReturnSpec().get(ownerTag) : null;
                         if (selective && returned == null) {
                             return; // not returned: no projected property, only the id is fetched
                         }
 
-                         if (eTypedAsgEBase.isPresent()) {
-                            projectionProps =
-                                    Stream.ofAll(ont.$entity$(eTypedAsgEBase.get().geteBase().geteType()).getProperties())
+                        if (owner.isPresent()) {
+                            projectionProps = Stream.ofAll(entityTypes(ont, owner.get().geteBase()))
+                                    .flatMap(EntityType::getProperties)
+                                    .distinct()
                                     .filter(pType -> !this.nonSelectablePTypes.contains(pType))
                                     .filter(pType -> listed(ont, returned, pType))
                                     .map(pType -> new EProp(0, pType, new IdentityProjection()))
                                     .toJavaList();
-                        } else {
-                            Optional<AsgEBase<EUntyped>> eUntypedAsgEBase = AsgQueryUtil.ancestor(ePropGroupAsgEBase, EUntyped.class);
-                            if (eUntypedAsgEBase.isPresent()) {
-                                projectionProps =
-                                        Stream.ofAll(ont.entities())
-                                        .flatMap(EntityType::getProperties)
-                                        .filter(pType -> !this.nonSelectablePTypes.contains(pType))
-                                        .filter(pType -> listed(ont, returned, pType))
-                                        .map(pType -> new EProp(0, pType, new IdentityProjection()))
-                                        .toJavaList();
-                            }
                         }
 
                         if (ePropGroupAsgEBase.geteBase().getQuantType().equals(QuantType.all)) {
@@ -122,12 +114,13 @@ public class DefaultSelectionAsgStrategy implements AsgStrategy {
     }
     //endregion
 
-    /** the tag of the entity that owns a property group */
-    private static String ownerTag(AsgEBase<EPropGroup> group) {
-        Optional<AsgEBase<ETyped>> typed = AsgQueryUtil.ancestor(group, ETyped.class);
-        if (typed.isPresent()) return typed.get().geteBase().geteTag();
-        Optional<AsgEBase<EUntyped>> untyped = AsgQueryUtil.ancestor(group, EUntyped.class);
-        return untyped.map(e -> e.geteBase().geteTag()).orElse(null);
+    /** the types a node can have: its own, or any type for a node without one */
+    private static Iterable<EntityType> entityTypes(Ontology.Accessor ont, EEntityBase node) {
+        if (node instanceof ETyped) {
+            return Collections.singleton(ont.$entity$(((ETyped) node).geteType()));
+        }
+        Set<String> types = node instanceof EUntyped ? ((EUntyped) node).getvTypes() : Collections.emptySet();
+        return types.isEmpty() ? ont.entities() : Stream.ofAll(types).map(ont::$entity$);
     }
 
     /** is the property fetched: no list (no spec) or an empty one (whole element) means all of them */
