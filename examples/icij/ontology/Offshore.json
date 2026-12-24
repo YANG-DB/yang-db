@@ -1,0 +1,309 @@
+{
+  "ont": "Offshore",
+  "entityTypes": [
+    {
+      "eType": "Officer",
+      "name": "Officer",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "countries",
+        "countryCodes",
+        "sourceId"
+      ]
+    },
+    {
+      "eType": "Entity",
+      "name": "Entity",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "jurisdiction",
+        "jurisdictionDescription",
+        "companyType",
+        "status",
+        "incorporationDate",
+        "countryCodes",
+        "sourceId"
+      ]
+    },
+    {
+      "eType": "Intermediary",
+      "name": "Intermediary",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "status",
+        "countryCodes",
+        "sourceId"
+      ]
+    },
+    {
+      "eType": "Address",
+      "name": "Address",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "address",
+        "countryCodes",
+        "sourceId"
+      ]
+    },
+    {
+      "eType": "Other",
+      "name": "Other",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "name",
+        "otherType",
+        "jurisdiction",
+        "countryCodes",
+        "sourceId"
+      ]
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "OfficerOf",
+      "name": "OfficerOf",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Officer",
+          "eTypeB": "Entity"
+        },
+        {
+          "eTypeA": "Officer",
+          "eTypeB": "Other"
+        },
+        {
+          "eTypeA": "Intermediary",
+          "eTypeB": "Entity"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "link",
+        "status",
+        "startDate",
+        "endDate",
+        "sourceId"
+      ]
+    },
+    {
+      "rType": "IntermediaryOf",
+      "name": "IntermediaryOf",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Intermediary",
+          "eTypeB": "Entity"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "link",
+        "status",
+        "sourceId"
+      ]
+    },
+    {
+      "rType": "RegisteredAddress",
+      "name": "RegisteredAddress",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Entity",
+          "eTypeB": "Address"
+        },
+        {
+          "eTypeA": "Officer",
+          "eTypeB": "Address"
+        },
+        {
+          "eTypeA": "Intermediary",
+          "eTypeB": "Address"
+        },
+        {
+          "eTypeA": "Other",
+          "eTypeB": "Address"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "link",
+        "sourceId"
+      ]
+    },
+    {
+      "rType": "ConnectedTo",
+      "name": "ConnectedTo",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Other",
+          "eTypeB": "Entity"
+        },
+        {
+          "eTypeA": "Officer",
+          "eTypeB": "Entity"
+        },
+        {
+          "eTypeA": "Intermediary",
+          "eTypeB": "Entity"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "link",
+        "sourceId"
+      ]
+    },
+    {
+      "rType": "SameNameAs",
+      "name": "SameNameAs",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Officer",
+          "eTypeB": "Officer"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "link",
+        "sourceId"
+      ]
+    },
+    {
+      "rType": "SameCompanyAs",
+      "name": "SameCompanyAs",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Entity",
+          "eTypeB": "Entity"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "link",
+        "sourceId"
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "pType": "name",
+      "name": "name",
+      "type": "text"
+    },
+    {
+      "pType": "countries",
+      "name": "countries",
+      "type": "string"
+    },
+    {
+      "pType": "countryCodes",
+      "name": "countryCodes",
+      "type": "string"
+    },
+    {
+      "pType": "sourceId",
+      "name": "sourceId",
+      "type": "string"
+    },
+    {
+      "pType": "jurisdiction",
+      "name": "jurisdiction",
+      "type": "string"
+    },
+    {
+      "pType": "jurisdictionDescription",
+      "name": "jurisdictionDescription",
+      "type": "string"
+    },
+    {
+      "pType": "companyType",
+      "name": "companyType",
+      "type": "string"
+    },
+    {
+      "pType": "status",
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "pType": "incorporationDate",
+      "name": "incorporationDate",
+      "type": "date"
+    },
+    {
+      "pType": "address",
+      "name": "address",
+      "type": "text"
+    },
+    {
+      "pType": "otherType",
+      "name": "otherType",
+      "type": "string"
+    },
+    {
+      "pType": "link",
+      "name": "link",
+      "type": "string"
+    },
+    {
+      "pType": "startDate",
+      "name": "startDate",
+      "type": "date"
+    },
+    {
+      "pType": "endDate",
+      "name": "endDate",
+      "type": "date"
+    }
+  ]
+}

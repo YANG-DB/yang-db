@@ -258,6 +258,7 @@ jobs:
           python3 -m unittest discover -s examples/openalex/evidence -p 'test_evidence.py'
           python3 -m unittest discover -s examples/ldbc -p 'test_ldbc.py'
           python3 -m unittest discover -s examples/fraud -p 'test_fraud.py'
+          python3 -m unittest discover -s examples/icij -p 'test_icij.py'
 
       - name: mvn clean test (unit + integration)
         run: bash .github/scripts/mvn_retry.sh clean test

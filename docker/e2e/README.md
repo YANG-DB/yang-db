@@ -22,7 +22,9 @@ python3 docker/e2e/doc_queries.py --load --reset               # load the tutori
   `neighbourhood` check searches, aggregates and runs knn among the dragons around one person, each answer computed
   from the stored documents or by OpenSearch over the same ids, F29). The fraud check (`fraud_check`, S5) generates
   [examples/fraud](../../examples/fraud)'s transfers, loads them and runs the fraud page's queries against an oracle
-  computed from the generated rows, variable-length ones row for row, then the traversal budgets on its payment hub.
+  computed from the generated rows, variable-length ones row for row, then the traversal budgets on its payment hub. The
+  Offshore Leaks check (`icij_check`, S6) does the same for [examples/icij](../../examples/icij)'s generated stand-in
+  (fuzzy name start, fixed patterns, same-company paths, budgets on a nominee company).
   Without `--load` it runs against whatever data is loaded. `--only Q2 QE` runs a subset.
 
 Output per query: `PASS`, `FAIL` or `ERROR`. A failure caused by an open issue in
@@ -48,6 +50,7 @@ the page shows to visitors without an engine. Run it after changing a page's que
 ```bash
 python3 docker/e2e/load_tutorial.py --reset && python3 examples/flights/load_flights.py --reset
 python3 examples/otel/load_otel.py --reset && python3 examples/fraud/load_fraud.py --reset
+python3 examples/icij/load_icij.py --reset
 python3 docker/e2e/record_example_pages.py
 ```
 It writes into each ontology's `projection_<ontology>` index and deletes what it wrote.

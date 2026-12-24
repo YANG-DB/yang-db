@@ -3255,6 +3255,108 @@ def fraud_check(fuse, os_url):
     return failed
 
 
+# --- S6 ICIJ Offshore Leaks: a generated stand-in (examples/icij) ---------------------------------------------------
+
+ICIJ_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "icij")
+
+
+def icij_check(fuse, os_url):
+    """ROADMAP S6: the Offshore Leaks showcase on a generated stand-in (examples/icij; the real ICIJ data is not in the
+    repository). Generates the data (fixed seed), loads it as the Offshore ontology, and runs every query of the page
+    (icij_queries.QUERIES) against its oracle, computed from the same generated rows: fixed patterns and the fuzzy start
+    as distinct ids per type and distinct relationships, variable-length ones row for row (each path's links in walk
+    order). Then the traversal budgets on the nominee company: a request's maxPaths refuses (422) or truncates
+    (flagged), the engine's default maxPaths refuses a walk that passes it, and a length over
+    query.variableLength.maxHops is refused (400). Returns the number of failed checks."""
+    sys.path.insert(0, ICIJ_DIR)
+    import icij_data, icij_queries as iq, load_icij
+    print("\nOffshore Leaks: a generated stand-in with planted structures (S6; oracle: the generated rows)")
+    failed = 0
+
+    def check(label, ok, shown):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {label}\n        {shown}")
+
+    data = icij_data.generate()
+    g = iq.Graph(data)
+    try:
+        problems = load_icij.load(fuse, os_url, data, reset=True)
+    except Exception as e:  # noqa: BLE001
+        problems = f"{type(e).__name__}: {str(e)[:300]}"
+    check("load the generated data (Offshore ontology, CSV loader)", not problems, f"problems: {problems}")
+    if problems:
+        return failed
+
+    t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "examples", "icij", "data.js")).read()
+    page = [(q["id"], q["cypher"]) for q in json.loads(t[t.index("window.EXAMPLE = ") + 17:t.rindex(";")])["queries"]]
+    check("the Offshore Leaks page's queries are the ones checked here", page == [(q[0], q[3]) for q in iq.QUERIES],
+          f"page: {[qid for qid, _ in page]}")
+
+    def rows_of(q, budget=None, cursor="paths"):
+        status, d = post_cypher(fuse, q, cursor, budget, ontology="Offshore")
+        return status, d, page_of(d) if status == 201 else {}
+
+    def walks(rows):
+        got = Counter()
+        for row in rows:
+            *fixed, walk = iq.walk_of_row(row)
+            got[tuple(fixed) + (walk,)] += 1
+        return got
+
+    def diff(want, got):
+        if want == got:
+            return ""
+        return (f"expected {sum(want.values())} got {sum(got.values())}; missing {list((want - got).elements())[:2]} "
+                f"extra {list((got - want).elements())[:2]}")
+
+    answers = iq.expected(g)
+    for qid, _, title, cypher, kind, _ in iq.QUERIES:
+        want = answers[qid]
+        if kind == "distinct":
+            r = run(fuse, cypher, ontology="Offshore")
+            got = r.get("error") or {"ents": r["ents"], "rels": r["rels"]}
+            check(f"{qid} {title}: {iq.shown(want)}", got == want, f"{cypher}\n        got: {got}")
+        else:
+            status, d, pg = rows_of(cypher)
+            shown = error_of(status, d) if status != 201 else diff(want, walks(pg.get("assignments") or []))
+            check(f"{qid} {title}: {iq.shown(want)}, one row per path", status == 201 and not shown,
+                  f"{cypher}\n        {shown or 'rows equal the oracle'}")
+
+    # budgets on the nominee company. S12's walks per level: the request's maxPaths is over the first level and under the second
+    hub_q = next(q[3] for q in iq.QUERIES if q[0] == "S12")
+    hub_walks, levels = answers["S12"], g.level_sizes(icij_data.PLANTED["hub"], "SameCompanyAs", 2)
+    total = sum(hub_walks.values())
+    status, d, pg = rows_of(hub_q, cursor="count")
+    counts = {k: v for row in pg.get("assignments") or [] for k, v in row.items() if k != "id"}
+    check(f"S12 count cursor: every path counted, {{'SameCompanyAs': {total}, 'Entity': {2 * total}}}",
+          counts == {"SameCompanyAs": total, "Entity": 2 * total}, counts if status == 201 else error_of(status, d))
+    low = iq.LOW_PATHS
+    check(f"the hub's walks per level {levels} put maxPaths={low} between the first and the second",
+          levels[0] <= low < levels[1], levels)
+    status, d, _ = rows_of(hub_q, {"maxPaths": low})
+    check(f"S12 with maxPaths={low}, onBreach fail: 422 naming the budget",
+          status == 422 and f"maxPaths={low}" in json.dumps(d), error_of(status, d) if status != 201 else "HTTP 201")
+    status, d, pg = rows_of(hub_q, {"maxPaths": low, "onBreach": "truncate"})
+    part = walks(pg.get("assignments") or [])
+    flag = (pg.get("truncated") or {}).get("budget")
+    check(f"S12 with maxPaths={low}, onBreach truncate: part of the paths, flagged maxPaths",
+          status == 201 and flag == "maxPaths" and 0 < sum(part.values()) < total and not (part - hub_walks),
+          f"HTTP {status}, truncated={flag}, {sum(part.values())} of {total} paths" if status == 201 else error_of(status, d))
+    deep = g.level_sizes(icij_data.PLANTED["hub"], "SameCompanyAs", iq.HUB_DEEP_HOPS)
+    status, d, _ = rows_of(iq.HUB_DEEP)
+    check(f"1..{iq.HUB_DEEP_HOPS} links either way from the hub (walks per level {deep}): the engine's default "
+          f"maxPaths={iq.MAX_PATHS} refuses it, 422",
+          deep[-1] > iq.MAX_PATHS and status == 422 and f"maxPaths={iq.MAX_PATHS}" in json.dumps(d),
+          f"{iq.HUB_DEEP}\n        " + (error_of(status, d) if status != 201 else "HTTP 201"))
+    r = run(fuse, iq.TOO_DEEP, ontology="Offshore")
+    msg = r.get("error") or " ".join(r.get("errors") or [])
+    check(f"a length over the engine maximum {iq.MAX_HOPS}: 400", msg.startswith("HTTP 400")
+          and f"is over the engine maximum {iq.MAX_HOPS} (query.variableLength.maxHops)" in msg,
+          f"{iq.TOO_DEEP}\n        got: {msg[:200] or 'no error'}")
+    return failed
+
+
 # --- F3 ?profile=true (docs/revival/F3_PROFILE.md; lane A's check) --------------------------------------------------
 
 def profile_check(fuse, os_url):
@@ -3518,6 +3620,7 @@ def main(argv=None):
     failed += variable_length_check(a.fuse, a.opensearch)
     failed += ldbc_check(a.fuse, a.opensearch)
     failed += fraud_check(a.fuse, a.opensearch)
+    failed += icij_check(a.fuse, a.opensearch)
     failed += profile_check(a.fuse, a.opensearch)
 
     failed += api_reference(a.fuse)
