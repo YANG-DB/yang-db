@@ -139,7 +139,7 @@ public class CypherSubTypesM2Test {
 
     @Test
     public void testAVariableLengthRelationshipExpandsBothEnds() {
-        AsgQuery query = pipeline.rewrite("MATCH (a:Animal)-[:fire*1..3]->(b:Animal) RETURN *");
+        AsgQuery query = pipeline.rewrite("MATCH (a:Animal)-[:fire*1..3]->(b:Animal) WHERE a.name = 'Zorba' RETURN *");
         Assert.assertEquals("Dragon", ((ETyped) node(query, "a")).geteType());
         Assert.assertEquals("Dragon", ((ETyped) node(query, "b")).geteType());
         Assert.assertEquals(3, query.getVariableLength().getMaxHops());
@@ -169,7 +169,7 @@ public class CypherSubTypesM2Test {
 
     @Test
     public void testAnInferredTypeSearchesTheExactFieldToo() {
-        AsgQuery query = pipeline.rewrite("MATCH (p:Person)-[o:own]->(b) WHERE b.name = 'Zorba' RETURN *");
+        AsgQuery query = pipeline.rewrite("MATCH (p)-[o:own]->(b) WHERE b.name = 'Zorba' RETURN *");
         assertTypes(query, "b", "Dragon", "Horse");
         EProp condition = props(query, "b").stream().filter(p -> p.getCon() != null).findFirst().get();
         Assert.assertEquals("name.keyword", ((SchematicEProp) condition).getSchematicName());

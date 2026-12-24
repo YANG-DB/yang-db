@@ -1566,7 +1566,10 @@ def subtypes_check(fuse, os_url):
         return r.get("error"), _freeze(_elements(a) for a in data.get("assignments") or [])
 
     ontology = http("GET", f"{fuse}/catalog/ontology/Dragons")["data"]
-    dragon = next(d["name"] for d in scan(os_url, "dragon") if d.get("name") and "'" not in d["name"])
+    dragons = [d for d in scan(os_url, "dragon") if d.get("name") and "'" not in d["name"]]
+    dragon = dragons[0]["name"]
+    ids = {d["entityB"]["id"] for d in scan(os_url, "own") if d.get("direction") == "out" and d["entityB"].get("type") == "Dragon"}
+    owned = next(d["name"] for d in dragons if d["id"] in ids)
     with_animal = json.loads(json.dumps(ontology))
     for e in with_animal["entityTypes"]:
         if e["eType"] in ("Dragon", "Horse"):
@@ -1580,7 +1583,7 @@ def subtypes_check(fuse, os_url):
             ("MATCH (a) WHERE a:Animal RETURN *", ("Dragon", "Horse")),
             ("MATCH (p:Person)-[o:Own]->(a:Animal) RETURN *", ("Dragon", "Horse")),
             ("MATCH (a:Animal)<-[o:Own]-(p:Person) RETURN *", ("Dragon", "Horse")),
-            (f"MATCH (p:Person)-[o:Own]->(a:Animal) WHERE a.name = '{dragon}' RETURN *", ("Dragon", "Horse")),
+            (f"MATCH (p:Person)-[o:Own]->(a:Animal) WHERE a.name = '{owned}' RETURN *", ("Dragon", "Horse")),
             ("MATCH (a:Animal)-[o:OriginatedIn]->(k:Kingdom) RETURN *", ("Dragon", "Horse")),
             ("MATCH (k:Kingdom)<-[o:OriginatedIn]-(a:Animal) RETURN *", ("Dragon", "Horse")),
             ("MATCH (p:Person)-[o:Own]->(a:Animal)-[i:OriginatedIn]->(k:Kingdom) RETURN *", ("Dragon", "Horse")),
