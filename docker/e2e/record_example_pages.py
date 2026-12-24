@@ -10,6 +10,10 @@ For each page it reads data.js and:
     ontology's saved results on an engine before 0.13, ROADMAP F22.3), it computes the same numbers from the saved rows, as the page does,
     and marks them as computed;
   - deletes the saved rows it created.
+The class hierarchies page (hierarchies, F47) registers its own ontology first (register_animals.py). A query with "twins"
+(["Dragon", "Horse"]) is also run for each subtype (":Animal" replaced by ":Dragon", ":Horse"): the class query must return as
+many rows as the twins together, with the same number of each type, and the counts are recorded with it. A "refusals" entry
+is a query the engine must refuse; its error message is recorded ("cycle": the ontology is first replaced by one with a cycle).
 A page without a projection walkthrough (data.js has no "projection", e.g. the search page) records its queries only.
 
 A page with several layouts (data.js "layouts", e.g. Flights reshaped and in place) is recorded once per layout,
@@ -26,6 +30,9 @@ need examples/mapping/load_samples.py too.
 Python 3 standard library only.
 """
 import argparse, collections, datetime, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import register_animals  # noqa: E402  (the class hierarchies page's ontology, F47)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 EXAMPLES = os.path.join(ROOT, "docs", "examples")
@@ -111,6 +118,33 @@ def layouts(X):
     return X.get("layouts") or [{"id": None, "ontology": X["ontology"], "recorded": "recorded.js"}]
 
 
+def run_refused(fuse, ontology, cypher):
+    """the error message of a query the engine refuses (HTTP error, or an error in the answer); None when it ran"""
+    try:
+        run(fuse, ontology, cypher, pageSize=1)
+        return None
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode(errors="replace")
+        try:
+            raw = json.loads(raw)["data"]["errorDescription"]
+        except (ValueError, KeyError, TypeError):
+            pass
+        return f"HTTP {e.code}: {raw}"
+    except RuntimeError as e:
+        return str(e)
+
+
+def subtypes_of(fuse, ont, q, page_size=100000):
+    """F47: the rows of a class query by type of the class's node, and of the same query for each of its subtypes ("twins")"""
+    tag = re.search(r"\((\w+):Animal\)", q["cypher"]).group(1)
+    rows = run(fuse, ont, q["cypher"], pageSize=page_size)[1].get("assignments") or []
+    by_type = collections.Counter(e["eType"] for a in rows for e in a.get("entities", []) if (e.get("eTag") or [e.get("tag")])[0] == tag)
+    twins = {t: len(run(fuse, ont, q["cypher"].replace(":Animal", f":{t}"), pageSize=page_size)[1].get("assignments") or [])
+             for t in q["twins"]}
+    return {"tag": tag, "rows": len(rows), "byType": dict(by_type), "twins": twins,
+            "same": len(rows) == sum(twins.values()) and dict(by_type) == {t: n for t, n in twins.items() if n}}
+
+
 def record(page, fuse, os_url, page_size, label, layout=None):
     X = page_data(page)
     layout = layout or layouts(X)[0]
@@ -123,6 +157,8 @@ def record(page, fuse, os_url, page_size, label, layout=None):
     failed = 0
     print(f"\n{page}{' (' + layout['id'] + ')' if layout.get('id') else ''}: {len(X['queries'])} queries on {fuse} (ontology {ont})")
     runs = {}
+    if ont == register_animals.NAME:
+        register_animals.register(fuse)
     for q in X["queries"]:
         t0 = time.time()
         try:
@@ -132,12 +168,32 @@ def record(page, fuse, os_url, page_size, label, layout=None):
             ok = bool(rows)
             runs[q["id"]] = {"ms": ms, "assignments": slim(rows)}
             print(f"  {'ok  ' if ok else 'FAIL'}  {q['id']:4} {len(rows):4} rows {ms:5} ms  {q['title']}")
+            if ok and q.get("twins"):
+                st = runs[q["id"]]["subtypes"] = subtypes_of(fuse, ont, q)
+                ok = st["same"]
+                print(f"  {'ok  ' if ok else 'FAIL'}  {q['id']:4} {st['rows']} rows = {' + '.join(f'{n} {t}' for t, n in st['twins'].items())}; by type {st['byType']}")
         except Exception as e:  # noqa: BLE001
             ok = False
             print(f"  FAIL  {q['id']:4} {type(e).__name__}: {str(e)[:200]}")
         failed += not ok
 
     out = {"recordedWith": label, "recordedAt": datetime.date.today().isoformat(), "runs": runs}
+    refusals = {}
+    for r in X.get("refusals", []):
+        try:
+            if r.get("cycle"):   # the same ontology with a cycle, put back afterwards
+                http("POST", f"{fuse}/catalog/ontology", register_animals.cyclic(register_animals.animal_ontology(
+                    http("GET", f"{fuse}/catalog/ontology/Dragons")["data"], ont)))
+            error = run_refused(fuse, ont, r["cypher"])
+        finally:
+            if r.get("cycle"):
+                register_animals.register(fuse)
+        ok = bool(error) and r["expect"].lower() in error.lower()
+        refusals[r["id"]] = {"error": error}
+        failed += not ok
+        print(f"  {'ok  ' if ok else 'FAIL'}  {r['id']:4} refused: {str(error)[:150]}")
+    if refusals:
+        out["refusals"] = refusals
     if not X.get("projection"):
         return failed + write_recorded(page, layout, out)
     pq = next(q for q in X["queries"] if q["id"] == X["projection"]["query"])
@@ -310,7 +366,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--opensearch", default="http://localhost:9200", help="to delete the saved rows afterwards; '' to keep them")
-    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "imdb", "fraud", "icij", "search", "search-tutorial", "map"])
+    p.add_argument("--pages", nargs="*", default=["dragons", "flights", "otel", "imdb", "fraud", "icij", "search", "search-tutorial", "hierarchies", "map"])
     p.add_argument("--map-samples", nargs="*", help="map page: only these samples (default: all)")
     p.add_argument("--page-size", type=int, default=30, help="rows recorded per query")
     a = p.parse_args(argv)
