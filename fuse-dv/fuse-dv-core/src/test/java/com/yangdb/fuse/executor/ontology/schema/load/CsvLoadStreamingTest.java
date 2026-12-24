@@ -260,4 +260,38 @@ public class CsvLoadStreamingTest {
         Assert.assertEquals(1, response.getResponses().get(0).getFailures().size());
         Assert.assertTrue(response.getResponses().get(0).getFailures().get(0).getErrorDescription().startsWith("the rows after row 0 were not loaded"));
     }
+
+    /** KNOWN_ISSUES Q62: one failure per row (a relation row makes two documents), with the row number and the reason */
+    @Test
+    public void testRelationRowThatFailsTranslationIsReportedOnceWithItsNumber() throws Exception {
+        IndexProviderBasedCSVLoader loader = new IndexProviderBasedCSVLoader(okClient(null), horseTransformer(null), horseSchema());
+        loader.setLoadSettings(new LoadSettings(2, Long.MAX_VALUE, 0, 1, false, false));
+        LoadResponse<String, FuseError> response = loader.load("Relation", "Know", "id,entityA.id,entityA.type,entityB.id,entityB.type,startDate\n"
+                + "1,10,Person,11,Person,2000-01-01\n2,10,Person,11,Person,2000-01-01\n3,12,Person,13,NoSuchType,2000-01-01\n"
+                + "4,12,Person,13,Person,2000-01-01\n", GraphDataLoader.Directive.INSERT);
+        Assert.assertEquals(Arrays.asList("1.in", "2.in", "1.out", "2.out", "4.in", "4.out"), response.getResponses().get(1).getSuccesses());
+        List<FuseError> failures = response.getResponses().get(0).getFailures();
+        Assert.assertEquals(1, failures.size());
+        Assert.assertEquals("CSV Transformation Error", failures.get(0).getErrorCode());
+        // the third row of the file, the first of its batch
+        Assert.assertEquals("row 3 was not loaded: Relation Know has no ontology pair Person -> NoSuchType",
+                failures.get(0).getErrorDescription());
+    }
+
+    @Test
+    public void testEntityRowsThatFailTranslationAreReportedWithTheirNumbers() throws Exception {
+        Ontology ontology;
+        try (InputStream stream = CsvLoadStreamingTest.class.getClassLoader().getResourceAsStream("schema/Dragons.json")) {
+            ontology = new ObjectMapper().readValue(stream, Ontology.class);
+        }
+        // an index provider that doesn't store the type
+        CSVTransformer transformer = new CSVTransformer(new Ontology.Accessor(ontology), new IndexProvider(), horseSchema(), null, null);
+        LoadResponse<String, FuseError> response = new IndexProviderBasedCSVLoader(okClient(null), transformer, horseSchema())
+                .load("Entity", "Horse", "id,name\nH1,a\nH2,b\n", GraphDataLoader.Directive.INSERT);
+        List<FuseError> failures = response.getResponses().get(0).getFailures();
+        Assert.assertEquals(2, failures.size());
+        Assert.assertTrue(failures.get(0).getErrorDescription(), failures.get(0).getErrorDescription().startsWith("row 1 was not loaded: "));
+        Assert.assertTrue(failures.get(1).getErrorDescription(), failures.get(1).getErrorDescription().startsWith("row 2 was not loaded: "));
+        Assert.assertTrue(response.getResponses().get(1).getSuccesses().isEmpty());
+    }
 }

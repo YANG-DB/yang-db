@@ -148,16 +148,24 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         DataTransformerContext<Object> context = new DataTransformerContext<>(mapper);
         if (accessor.entity(label).isPresent()) {
             EntityType entityType = accessor.entity$(label);
-            dataRecords.forEach(r -> context.withEntity(translate(context, entityType, r.toMap())));
+            dataRecords.forEach(r -> report(context, r, context.withEntity(translate(context, entityType, r.toMap()))));
         } else if (accessor.relation(label).isPresent()) {
             RelationshipType relType = accessor.relation$(label);
             // the declared redundant fields the rows don't carry, read from the entities already loaded (Q32)
             Map<String, Map<String, Object>> sides = sideSources(relType, dataRecords);
             //store both sides
-            dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "in", sides)));
+            //both sides take the same values from the row, so they fail together: the row is reported for the first
+            dataRecords.forEach(r -> report(context, r, context.withRelation(translate(context, relType, r.toMap(), "in", sides))));
             dataRecords.forEach(r -> context.withRelation(translate(context, relType, r.toMap(), "out", sides)));
         }
         return context;
+    }
+
+    /** a row that failed translation goes to the load response's Transformation part: its number and the reason (Q62) */
+    private static void report(DataTransformerContext<Object> context, CSVRecord row, DocumentBuilder document) {
+        if (document.isFailure())
+            context.getTransformationResponse().failure(new FuseError(document.getError().getErrorCode(),
+                    String.format("row %d was not loaded: %s", row.getRecordNumber(), document.getError().getErrorDescription())));
     }
 
     /**

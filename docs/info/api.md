@@ -221,6 +221,9 @@ This API is used for initialization of the indices according to the physical ont
 The `directive` parameter of the load / upload calls is `INSERT` (rejects elements whose id already exists) or
 `UPSERT` (overwrites them).
 
+A CSV row that doesn't fit the ontology (a relationship between types it doesn't connect) is not loaded; it is listed with its number and the reason (`row 2 was not loaded: ...`) in the
+`failures` of the `Transformation` part of the answer, and the other rows load.
+
 ### Upload
 
 - upload will load a file/zipfile containing logical graph model into the DB according to the logical ontology -
