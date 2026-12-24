@@ -35,6 +35,7 @@ import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EConcrete;
 import com.yangdb.fuse.model.query.entity.ETyped;
+import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.model.results.*;
 import com.yangdb.fuse.model.transport.cursor.CreateCsvCursorRequest;
 import javaslang.collection.Stream;
@@ -167,6 +168,14 @@ public class CsvTraversalCursor extends BaseCursor {
     private static List<String> knownProperties(Ontology.Accessor ont, Optional<AsgEBase<EBase>> element) {
         if (!element.isPresent()) return null;
         final EBase base = element.get().geteBase();
+        if (base instanceof EUntyped && !((EUntyped) base).getvTypes().isEmpty()) {
+            // F47: a node of several types has a column for every property of any of them
+            return ((EUntyped) base).getvTypes().stream()
+                    .flatMap(eType -> ont.$entity$(eType).getProperties().stream())
+                    .filter(p -> !ID.equals(p) && !"type".equals(p))
+                    .distinct()
+                    .collect(Collectors.toList());
+        }
         Optional<? extends BaseElement> type = Optional.empty();
         if (base instanceof Rel) type = ont.$relation(((Rel) base).getrType());
         else if (base instanceof ETyped) type = ont.$entity(((ETyped) base).geteType());

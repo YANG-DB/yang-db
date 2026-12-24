@@ -1547,6 +1547,74 @@ def filter_entity_check(fuse, os_url):
     return failed
 
 
+def subtypes_check(fuse, os_url):
+    """ROADMAP F47: a type in a pattern matches its subtypes (entityTypes[].parentType). Dragons with a class Animal
+    above Dragon and Horse, which has no index and no relationships of its own: each query for Animal must return the
+    rows, properties included, of the same query for Dragon plus the one for Horse. A cyclic hierarchy is refused
+    (HTTP 400). The registered Dragons ontology is put back. Returns the number of failed checks."""
+    print("\nSubtypes: Animal is Dragon and Horse (F47)")
+    failed = 0
+
+    def check(title, ok, detail=""):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}" + (f"\n        {detail}" if detail else ""))
+
+    def rows(query):
+        r = run(fuse, query)
+        data = _page_data(r) or {}
+        return r.get("error"), _freeze(_elements(a) for a in data.get("assignments") or [])
+
+    ontology = http("GET", f"{fuse}/catalog/ontology/Dragons")["data"]
+    dragons = [d for d in scan(os_url, "dragon") if d.get("name") and "'" not in d["name"]]
+    dragon = dragons[0]["name"]
+    people = {p["id"] for p in scan(os_url, "person")}  # most owners in the sample aren't stored
+    ids = {d["entityB"]["id"] for d in scan(os_url, "own")
+           if d.get("direction") == "out" and d["entityB"].get("type") == "Dragon" and d["entityA"]["id"] in people}
+    owned = next(d["name"] for d in dragons if d["id"] in ids)
+    with_animal = json.loads(json.dumps(ontology))
+    for e in with_animal["entityTypes"]:
+        if e["eType"] in ("Dragon", "Horse"):
+            e["parentType"] = ["Animal"]
+    with_animal["entityTypes"].append({"eType": "Animal", "name": "Animal", "metadata": ["id", "type"], "properties": ["name"]})
+    try:
+        http("POST", f"{fuse}/catalog/ontology", with_animal)
+        for query, types in [
+            ("MATCH (a:Animal) RETURN *", ("Dragon", "Horse")),
+            ("MATCH (a:Animal) WHERE a.name STARTS WITH 'A' RETURN *", ("Dragon", "Horse")),
+            ("MATCH (a) WHERE a:Animal RETURN *", ("Dragon", "Horse")),
+            ("MATCH (p:Person)-[o:Own]->(a:Animal) RETURN *", ("Dragon", "Horse")),
+            ("MATCH (a:Animal)<-[o:Own]-(p:Person) RETURN *", ("Dragon", "Horse")),
+            (f"MATCH (p:Person)-[o:Own]->(a:Animal) WHERE a.name = '{owned}' RETURN *", ("Dragon", "Horse")),
+            ("MATCH (a:Animal)-[o:OriginatedIn]->(k:Kingdom) RETURN *", ("Dragon", "Horse")),
+            ("MATCH (k:Kingdom)<-[o:OriginatedIn]-(a:Animal) RETURN *", ("Dragon", "Horse")),
+            ("MATCH (p:Person)-[o:Own]->(a:Animal)-[i:OriginatedIn]->(k:Kingdom) RETURN *", ("Dragon", "Horse")),
+            (f"MATCH (a:Animal)-[f:Fire]->(b:Animal) WHERE a.name = '{dragon}' RETURN *", ("Dragon",)),
+            (f"MATCH (a:Animal)-[:Fire*1..2]->(b:Animal) WHERE a.name = '{dragon}' RETURN *", ("Dragon",)),
+        ]:
+            error, got = rows(query)
+            want = Counter()
+            for t in types:
+                twin_error, twin = rows(query.replace(":Animal", f":{t}"))
+                error = error or twin_error
+                want += twin
+            check(f"{query} is {' + '.join(types)}", not error and got == want and sum(want.values()) > 0,
+                  error or f"got {sum(got.values())} rows, expected {sum(want.values())}"
+                  + (f"; only got {list((got - want).items())[:1]}; missing {list((want - got).items())[:1]}" if got != want else ""))
+        failed += return_projection_check(fuse, queries=[
+            ("F47", "MATCH (p:Person)-[o:Own]->(a:Animal) WHERE a.name STARTS WITH 'A' RETURN *")])
+        cyclic = json.loads(json.dumps(with_animal))
+        next(e for e in cyclic["entityTypes"] if e["eType"] == "Animal")["parentType"] = ["Dragon"]
+        http("POST", f"{fuse}/catalog/ontology", cyclic)
+        r = run(fuse, "MATCH (d:Dragon) RETURN *")
+        check("a cyclic hierarchy is refused", "HTTP 400" in str(r.get("error")) and "cycle" in str(r.get("error")), str(r.get("error")))
+    except Exception as e:  # noqa: BLE001
+        check("Animal on Dragons", False, f"{type(e).__name__}: {str(e)[:300]}")
+    finally:
+        http("POST", f"{fuse}/catalog/ontology", ontology)
+    return failed
+
+
 def mapping_check(fuse, os_url):
     """ROADMAP F32.1-F32.2: the mapping assistant (extensions/mapping) suggests a mapping for the OTel span index from
     the index alone; its checks pass the hand-written pair and refuse a broken one; the suggestion is registered through
@@ -3602,6 +3670,7 @@ def main(argv=None):
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
     failed += filter_entity_check(a.fuse, a.opensearch)
+    failed += subtypes_check(a.fuse, a.opensearch)
     failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)
     failed += imdb_check(a.fuse, a.opensearch)

@@ -40,6 +40,10 @@ The ontology schema is constructed from the next elements:
    - mandatory: representing the mandatory fields names of entity
    - properties: representing the properties names of entity
    - metadata: (optional) representing the metadata fields names of entity (such as `id`, `type`)
+   - parentType: (optional) the entity types this one is a kind of. Since 0.20.0 a query for a parent also returns its
+     subtypes: with `"parentType": ["Animal"]` on `Dragon` and `Horse`, `MATCH (a:Animal) RETURN a` returns dragons and
+     horses, each with its own type. The parent needs no index. Relationship pairs still name each concrete type
+     ([what is and isn't covered](../../revival/F47_HIERARCHIES.md))
    
 -------------
     

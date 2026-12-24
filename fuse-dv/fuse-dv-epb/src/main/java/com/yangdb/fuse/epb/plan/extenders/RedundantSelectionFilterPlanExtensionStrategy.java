@@ -35,6 +35,7 @@ import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.model.query.properties.*;
@@ -85,6 +86,13 @@ public class RedundantSelectionFilterPlanExtensionStrategy implements PlanExtens
         Optional<RelationOp> lastRelationOp = PlanUtil.prev(flatPlan, lastEntityOp.get(), RelationOp.class);
         // F2.2: a range op's relationship filter holds on every hop; the far end's properties hold at the last node only
         if (!lastRelationOp.isPresent() || lastRelationOp.get() instanceof RelationRangeOp) {
+            return Collections.singleton(plan.get());
+        }
+
+        // F47: the end below is the relationship's second side for a node of several types; on a backward or undirected hop
+        // such a node can be on the first side, whose redundant fields differ, so its properties stay on the entity
+        if (lastRelationOp.get().getAsgEbase().geteBase().getDir() != Rel.Direction.R
+                && lastEntityOp.get().getAsgEbase().geteBase() instanceof EUntyped) {
             return Collections.singleton(plan.get());
         }
 

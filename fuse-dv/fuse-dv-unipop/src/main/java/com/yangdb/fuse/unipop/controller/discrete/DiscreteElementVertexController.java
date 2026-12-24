@@ -130,7 +130,7 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         // values of the relationships that point at it
         if (constraint.isPresent()) {
             Set<String> labels = new TraversalValuesByKeyProvider().getValueByKey(constraint.get().getTraversal(), T.label.getAccessor());
-            if (!labels.isEmpty() && Stream.ofAll(labels).forAll(label -> DerivedVertexSearch.isDerived(this.schemaProvider, label))) {
+            if (DerivedVertexSearch.onlyDerived(this.schemaProvider, labels)) {
                 return (Iterator<E>) new DerivedVertexSearch(this.client, this.graph, this.schemaProvider)
                         .search(labels, Optional.of(constraint.get().getTraversal()), searchQuery.getLimit());
             }

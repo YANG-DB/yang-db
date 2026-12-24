@@ -21,6 +21,12 @@ package com.yangdb.fuse.executor.cursor.discrete;
  */
 
 import com.yangdb.fuse.model.results.Assignment;
+import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.ontology.EntityType;
+import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.Property;
 import com.yangdb.fuse.model.results.Relationship;
@@ -31,6 +37,8 @@ import org.mockito.Mockito;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
+
+import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.unTyped;
 
 public class CsvTraversalCursorTest {
 
@@ -57,5 +65,26 @@ public class CsvTraversalCursorTest {
         Method convert = CsvTraversalCursor.class.getDeclaredMethod("convertToCsvBySpec", Assignment.class);
         convert.setAccessible(true);
         Assert.assertEquals("\"Ann\",\"Ann\"", convert.invoke(cursor, row));
+    }
+
+    /** F47: the header of a whole node of several types doesn't depend on the type of the first row */
+    @Test
+    public void testANodeOfSeveralTypesHasAColumnForEveryPropertyOfThem() {
+        Ontology ontology = Ontology.OntologyBuilder.anOntology().withOnt("o").withEntityTypes(Arrays.asList(
+                new EntityType("Dragon", "Dragon", Arrays.asList("id", "type", "name", "color")),
+                new EntityType("Horse", "Horse", Arrays.asList("id", "type", "name", "maxSpeed")))).build();
+        AsgQuery query = AsgQuery.Builder.start("q", "o").next(unTyped(1, "a", Arrays.asList("Dragon", "Horse"))).build();
+        query.setReturnSpec(Collections.singletonMap("a", Collections.emptyList()));
+        QueryResource resource = Mockito.mock(QueryResource.class);
+        Mockito.when(resource.getAsgQuery()).thenReturn(query);
+        TraversalCursorContext context = Mockito.mock(TraversalCursorContext.class);
+        Mockito.when(context.getQueryResource()).thenReturn(resource);
+        Mockito.when(context.getOntology()).thenReturn(ontology);
+        CsvTraversalCursor cursor = Mockito.mock(CsvTraversalCursor.class, Mockito.CALLS_REAL_METHODS);
+        Mockito.doReturn(context).when(cursor).getContext();
+
+        List<String> headers = new ArrayList<>();
+        cursor.specColumns(new AssignmentsQueryResult<>()).forEach(column -> headers.add(column.header));
+        Assert.assertEquals(Arrays.asList("a.id", "a.color", "a.maxSpeed", "a.name"), headers);
     }
 }

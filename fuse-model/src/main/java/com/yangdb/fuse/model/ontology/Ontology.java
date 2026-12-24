@@ -371,6 +371,9 @@ public class Ontology {
                     .toJavaMap(property -> new Tuple2<>(property.getpType(), property));
             this.propertiesByName = Stream.ofAll(ontology.getProperties())
                     .toJavaMap(property -> new Tuple2<>(property.getName(), property));
+
+            ontology.getEntityTypes().forEach(entityType -> entityType.getParentType().forEach(parent ->
+                    this.eTypesByParent.computeIfAbsent(parent, k -> new ArrayList<>()).add(entityType.geteType())));
         }
         //endregion
 
@@ -525,6 +528,29 @@ public class Ontology {
             return Stream.ofAll(ontology.getEntityTypes()).map(EntityType::geteType).toJavaList();
         }
 
+        /**
+         * F47: the type and every type below it ({@link EntityType#getParentType()}), each once: the type itself first,
+         * then depth first in the order the ontology lists them. Only the type itself when it has no subtypes.
+         *
+         * @throws FuseError.FuseErrorException a {@link FuseError.Refusal} when the types below it form a cycle
+         */
+        public Set<String> subTypes(String eType) {
+            Set<String> types = new LinkedHashSet<>();
+            addSubTypes(eType, new LinkedHashSet<>(), types);
+            return types;
+        }
+
+        private void addSubTypes(String eType, Set<String> path, Set<String> types) {
+            if (!path.add(eType)) {
+                throw new FuseError.FuseErrorException(new FuseError.Refusal("Cyclic type hierarchy",
+                        "The parentType of the ontology's entity types form a cycle: " + String.join(" > ", path) + " > " + eType));
+            }
+            if (types.add(eType)) {
+                this.eTypesByParent.getOrDefault(eType, Collections.emptyList()).forEach(child -> addSubTypes(child, path, types));
+            }
+            path.remove(eType);
+        }
+
         public List<RelationshipType> relations() {
             return Stream.ofAll(ontology.getRelationshipTypes()).toJavaList();
         }
@@ -576,6 +602,7 @@ public class Ontology {
 
         private Map<String, EntityType> entitiesByEtype;
         private Map<String, EntityType> entitiesByName;
+        private Map<String, List<String>> eTypesByParent = new HashMap<>();
 
         private Map<String, RelationshipType> relationsByRtype;
         private Map<String, RelationshipType> relationsByName;

@@ -94,6 +94,15 @@ public final class DerivedVertexSearch {
         return Stream.ofAll(schemaProvider.getVertexSchemas(label)).isEmpty() && !sources(schemaProvider, label).isEmpty();
     }
 
+    /**
+     * Is a search for these labels answered from the relationships alone: a derived entity among them, and none with
+     * documents. A label with neither (F47: a class above derived entities) has no vertices of its own.
+     */
+    public static boolean onlyDerived(GraphElementSchemaProvider schemaProvider, Iterable<String> labels) {
+        return Stream.ofAll(labels).exists(label -> isDerived(schemaProvider, label))
+                && Stream.ofAll(labels).forAll(label -> Stream.ofAll(schemaProvider.getVertexSchemas(label)).isEmpty());
+    }
+
     public Iterator<Vertex> search(Set<String> labels, Optional<Traversal> constraint, int limit) {
         Map<String, DiscreteVertex> vertices = new LinkedHashMap<>();
         for (String label : labels) {

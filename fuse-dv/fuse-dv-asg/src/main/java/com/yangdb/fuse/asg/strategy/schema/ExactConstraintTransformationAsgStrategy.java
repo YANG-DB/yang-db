@@ -21,6 +21,7 @@ package com.yangdb.fuse.asg.strategy.schema;
  */
 
 import com.yangdb.fuse.asg.strategy.AsgStrategy;
+import com.yangdb.fuse.asg.strategy.schema.utils.PropertySchemas;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
@@ -28,15 +29,12 @@ import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.ontology.Ontology;
-import com.yangdb.fuse.model.ontology.Property;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
-import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.properties.*;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import com.yangdb.fuse.model.query.properties.projection.IdentityProjection;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
-import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import javaslang.collection.Stream;
 
 import java.util.ArrayList;
@@ -76,37 +74,19 @@ public class ExactConstraintTransformationAsgStrategy implements AsgStrategy {
         GraphElementSchemaProvider schemaProvider = this.schemaProviderFactory.get(ont.get());
 
         AsgQueryUtil.elements(query, EPropGroup.class).forEach(ePropGroupAsgEBase -> {
-            //currently supporting only ETyped or EConcrete: an untyped node (e.g. `match (p) where p:A OR p:B`) has no
-            // single vertex schema, so its constraints stay on the generic path instead of failing a cast
-            Optional<AsgEBase<ETyped>> eTypedAsgEBase = AsgQueryUtil.ancestor(ePropGroupAsgEBase, EEntityBase.class);
-            if (!eTypedAsgEBase.isPresent() || !(eTypedAsgEBase.get().geteBase() instanceof ETyped)) {
-                return;
-            }
-
-            transformEPropGroup(ont, schemaProvider, ePropGroupAsgEBase.geteBase(), eTypedAsgEBase.get());
+            Optional<AsgEBase<EEntityBase>> node = AsgQueryUtil.ancestor(ePropGroupAsgEBase, EEntityBase.class);
+            node.ifPresent(n -> transformEPropGroup(ont, schemaProvider, ePropGroupAsgEBase.geteBase(), n.geteBase()));
         });
     }
 
-    private void transformEPropGroup(Ontology.Accessor ont, GraphElementSchemaProvider schemaProvider, EPropGroup ePropGroup, AsgEBase<ETyped> eTypedAsgEBase) {
+    private void transformEPropGroup(Ontology.Accessor ont, GraphElementSchemaProvider schemaProvider, EPropGroup ePropGroup, EEntityBase node) {
         for (EProp eProp : new ArrayList<>(ePropGroup.getProps())) {
             if (eProp.getCon()!=null && !this.includedOps.contains(eProp.getCon().getOp())) {
                 continue;
             }
 
-            Iterable<GraphVertexSchema> vertexSchemas = schemaProvider.getVertexSchemas(eTypedAsgEBase.geteBase().geteType());
-            if (Stream.ofAll(vertexSchemas).isEmpty()) {
-                continue;
-            }
-
-            // currently supporting a single vertex schema
-            GraphVertexSchema vertexSchema = Stream.ofAll(vertexSchemas).get(0);
-
-            Optional<Property> property = ont.$property(eProp.getpType());
-            if (!property.isPresent()) {
-                continue;
-            }
-
-            Optional<GraphElementPropertySchema> propertySchema = vertexSchema.getProperty(property.get().getName());
+            Optional<GraphElementPropertySchema> propertySchema =
+                    PropertySchemas.of(node, eProp.getpType(), ont, schemaProvider);
             if (!propertySchema.isPresent()) {
                 continue;
             }
@@ -143,7 +123,7 @@ public class ExactConstraintTransformationAsgStrategy implements AsgStrategy {
             }
         }
 
-        ePropGroup.getGroups().forEach(group -> transformEPropGroup(ont, schemaProvider, group, eTypedAsgEBase));
+        ePropGroup.getGroups().forEach(group -> transformEPropGroup(ont, schemaProvider, group, node));
     }
 
     //endregion

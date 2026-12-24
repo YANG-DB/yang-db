@@ -118,6 +118,9 @@ in planning (`No valid plan was found`). Before the Q18 fix, `/validate` checked
 `ont` names a loaded ontology. Every `eType`, `rType`, `vTypes`/`nvTypes` entry and `pType` is a type of that
 ontology. Names are case-sensitive.
 
+Since 0.20.0 an `eType` of an `ETyped`, a `vTypes`/`nvTypes` entry and a value of a `type` condition also stand for the
+entity types below it (`parentType` in the ontology). An `EConcrete`'s `eType` stands for itself only.
+
 <!-- engine: rejects "No Ontology Relation for value[Rides]" -->
 ```json
 {"ont": "Dragons", "elements": [
