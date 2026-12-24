@@ -364,6 +364,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q79 — A typed target on a backward hop, such as `(d:Dragon)<-[:Own]-(p:Person)`, may read redundant properties from the wrong end · **open, unverified** (flagged 2026-12-24)
+- **Reported** by the F47 work (#548, class hierarchies); not reproduced and not investigated. The F47 note says properties on a
+  backward or undirected hop are read from the node, so this may already be covered; no test is known for the typed-target case.
+
 ### Q75 — The OpenAPI `Error.budget` enum lacks `maxPaths` and `scanLimit` · **open** (flagged 2026-12-24, not fixed)
 - **Found:** noted in the Q73 PR (#540). The engine already answers 422 errors that name these two budgets (Q69, F2.2), but the
   enum of `budget` in the `Error` schema of `openapi.json` lists `maxNodes`, `maxFrontier`, `maxEdgesPerNode` and `timeoutMs`.
