@@ -396,7 +396,7 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   holds its query's cursor.
   Today's scaling is by `DesiredCount` only: no autoscaling policy ships in the blueprint, and nothing here measures
   throughput per task. Each task is independent and shares state only through `fuse_system`; sticky sessions are
-  needed until F35.3b PR B and C and F35.4b (moved to 0.20.0; see "Without sticky sessions" below). A load-aware router is not built: first the
+  needed until F35.3b PR B and C and F35.4b (moved to 0.21.0, planned; see "Without sticky sessions" below). A load-aware router is not built: first the
   load balancer's least outstanding requests, then per-task load gauges in `/fuse/metrics` and the heartbeat (built
   in 0.19.0, see "Metrics" below), and a load-aware router only if that is not enough (section 4 of the page below). The picture of the layout and the call
   sequence: [topology, call sequence and planned routing](aws-topology.html).
@@ -517,7 +517,7 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 
 ### Without sticky sessions (F35.3b, F35.4b)
 
-**Status: planned for 0.20.0, not built.** Today's requirement is unchanged: with more than one engine task, **keep
+**Status: planned for 0.21.0, not built.** Today's requirement is unchanged: with more than one engine task, **keep
 the target group's stickiness on** (the template does, `stickiness.type` `lb_cookie`), because a cursor's iterator
 lives only in the task that made it. This subsection says what changes once the cursor work lands, so you can plan;
 none of it has been run on AWS.

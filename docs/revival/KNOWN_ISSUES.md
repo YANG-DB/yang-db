@@ -425,11 +425,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   response that is not a JSON-RPC error, so a client gets no code or message to act on: the Python SDK 2.3.0, pinned to
   2026-07-28, reports only "Server returned an error response" for that `400`. The code is `-32601` (method not found)
   for a missing session id, which the SDK reuses; the doc says that code is for an unknown method.
-- **Fix (PR pending):** `McpHttpGate` holds back an error response's body (status 400 and up) and, when it is the SDK's
+- **Fix (merged, #554):** `McpHttpGate` holds back an error response's body (status 400 and up) and, when it is the SDK's
   serialized `McpError`, answers `{"jsonrpc":"2.0","id":null,"error":{"code":...,"message":...}}` instead (the code and message
   only; `-32601` becomes `-32600`, as no HTTP error is an unknown method; the detail goes to the server log). Same statuses.
   The gate's own answers now carry `"id":null` too. A test per path above checks status, shape and that no class name, file
   name or JVM detail is in the body.
+- **Accepted risks (not fixed):** only `getWriter()` is intercepted (a transport that wrote through `getOutputStream()`
+  would bypass the gate); a thrown exception drops the held body; a non-`McpError` error body passing through unchanged is
+  untested.
 
 ### Q73 — A `LIMIT` above `opensearch.max_search_size` was lowered to it in silence · **fixed**
 - **Where:** `SizeSearchAppender` sets a step's limit to `Math.min(limit, opensearch.max_search_size)`
