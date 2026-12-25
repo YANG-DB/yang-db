@@ -589,8 +589,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             rung = rewrite(rung);
             final ValidationResult validationResult = validateAsgQuery(rung);
             if (!validationResult.valid()) {
-                throw new IllegalArgumentException(validationResult.getValidator() + ":"
-                        + Arrays.toString(Stream.ofAll(validationResult.errors()).toJavaArray(String.class)));
+                throw new IllegalArgumentException(refusal(validationResult).getErrorDescription());
             }
             final QueryMetadata probe = new QueryMetadata(metadata.getType(), metadata.getStorageType(), probeId,
                     metadata.getName(), metadata.isSearchPlan(), System.currentTimeMillis(), metadata.getTtl());
@@ -617,7 +616,7 @@ public abstract class QueryDriverBase implements QueryDriver {
         }
     }
 
-    /** Q80: a query the validator refuses is the caller's error, so the routes answer 400 */
+    /** Q80: a query the validator refuses is the caller's error: the query and run routes answer 400 */
     private static FuseError refusal(ValidationResult invalid) {
         return new FuseError.Refusal(Query.class.getSimpleName(),
                 invalid.getValidator() + ":" + Arrays.toString(Stream.ofAll(invalid.errors()).toJavaArray(String.class)));

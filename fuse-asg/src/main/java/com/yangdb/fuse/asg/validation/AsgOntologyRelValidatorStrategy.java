@@ -100,7 +100,7 @@ public class AsgOntologyRelValidatorStrategy implements AsgValidatorStrategy {
             error += String.format("; the node can be %s, and each of them has to fit", names(types));
         }
         if (rel.geteBase().getDir() == Rel.Direction.RL && start.isPresent()) {
-            error += String.format("; an undirected relationship is checked as one that starts at node %s: write its direction",
+            error += String.format("; an undirected relationship is checked as one that starts at node %s, not in both directions",
                     name(start.get()));
         }
         errors.add(error);

@@ -264,7 +264,7 @@ docker compose -f docker-compose-os.yml up -d</pre></li>
       </ul></div>
       <div class="card reveal"><span class="pill warn">refused</span><h3>Queries the validator refuses</h3><ul>
         <li>A class under an OR branch, or an optional (V1) branch, that only some of its subtypes can have. The validator refuses the query and drops no rows.</li>
-        <li>An undirected relationship between two different subtypes.</li>
+        <li>An undirected relationship between two different subtypes, or one written from its second side (for a single type too).</li>
         <li><code>shortestPath()</code> with a class above the relationship's own type.</li>
         <li>A node given by type and id (V1 <code>EConcrete</code>, the vertex and neighbours routes) is one document of one type; the neighbourhood cursor needs a tag with one index, so it refuses a class with subtypes.</li>
       </ul></div>

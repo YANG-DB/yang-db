@@ -196,14 +196,14 @@ public class CypherSubTypesM2Test {
         AsgQuery query = pipeline.rewrite("MATCH (a:Animal)-[c:chase]-(b:Animal) RETURN *");
         assertTypes(query, "a", "Dragon", "Horse");
         String why = "; the node can be Dragon, Horse, and each of them has to fit"
-                + "; an undirected relationship is checked as one that starts at node 'a': write its direction";
+                + "; an undirected relationship is checked as one that starts at node 'a', not in both directions";
         assertRefused(query, "'chase' can't start at Horse (node 'a'), only at Dragon" + why,
                 "'chase' can't end at Dragon (node 'b'), only at Horse" + why);
     }
 
     @Test
     public void testAnUndirectedRelationshipWrittenFromItsSecondSideIsRefusedForAClassAsForOneType() {
-        String why = "; an undirected relationship is checked as one that starts at node 'k': write its direction";
+        String why = "; an undirected relationship is checked as one that starts at node 'k', not in both directions";
         assertRefused(pipeline.rewrite("MATCH (k:Kingdom)-[o:originatedIn]-(a:Animal) RETURN *"),
                 "'originatedIn' can't start at Kingdom (node 'k'), only at Dragon, Horse" + why,
                 "'originatedIn' can't end at Dragon, Horse (node 'a'), only at Kingdom" + why);

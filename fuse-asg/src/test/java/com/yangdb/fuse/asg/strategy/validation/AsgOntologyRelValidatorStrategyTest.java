@@ -245,6 +245,20 @@ public class AsgOntologyRelValidatorStrategyTest {
     }
 
     @Test
+    public void testAMissingSideAndAWrongSideAreBothReported() {
+        AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
+                .next(rel(2, OntologyTestUtils.FIRE.getrType(), R))
+                .next(typed(3, PERSON.type))
+                .build();
+
+        ValidationResult validationResult = new AsgOntologyRelValidatorStrategy().apply(query, new AsgStrategyContext(new Ontology.Accessor(ontology)));
+        String[] errors = Stream.ofAll(validationResult.errors()).toJavaArray(String.class);
+        Assert.assertEquals(2, errors.length);
+        Assert.assertTrue(errors[0], errors[0].startsWith(AsgOntologyRelValidatorStrategy.ERROR_1));
+        Assert.assertTrue(errors[1], errors[1].startsWith(AsgOntologyRelValidatorStrategy.ERROR_2) && errors[1].contains("can't end at"));
+    }
+
+    @Test
     public void testNotValidRelWithTwoSidesNotAllowedByRelTypesQuery() {
         AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
                 .next(typed(1, PERSON.type))
