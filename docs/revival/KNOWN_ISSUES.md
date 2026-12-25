@@ -364,6 +364,22 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
+### Q80 — An undirected hop from a class to another type, such as `MATCH (k:Kingdom)-[o:OriginatedIn]-(a:Animal)`, is refused with a 500 where a 400 is right · **open** (flagged 2026-12-24, not fixed)
+- **Found** while recording the F47 showcase page (#550). The engine answers HTTP 500 with "Ontology doesn't Allow such Relation with Entities construct". The query is refused for a real reason; the status code is wrong (it is the caller's query, so 400).
+
+### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
+- **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
+- **Ideas, not decided:** a cap across all running cursors; a separate, higher cap for `count`.
+
+### Q82 — A possible `NullPointerException` in `CypherUtils.applyStrategies` on four simultaneous first requests · **open, unconfirmed** (flagged 2026-12-24)
+- **Seen** once in 3 trials of four simultaneous first requests; not reproduced in 4 restarts; the cause is not confirmed and not investigated.
+
+### Q83 — LDBC query L10 on SF0.1 answers 422 on the default maxPaths · **open** (flagged 2026-12-24, cause not investigated)
+- **Found** while recording the LDBC page (#552): L10 is the one query of the page without a recorded answer (the others are recorded). Not known whether the budget is right to refuse it or the query plan multiplies partial paths.
+
+### Q84 — The loaders may print ok while OpenSearch was killed for lack of memory · **open** (observed once, not investigated)
+- **Observed** with `load_ldbc.py`: it reported success while OpenSearch had been killed (out of memory). Other loaders were not checked.
+
 ### Q79 — A typed target on a backward hop, such as `(d:Dragon)<-[:Own]-(p:Person)`, may read redundant properties from the wrong end · **open, unverified** (flagged 2026-12-24)
 - **Reported** by the F47 work (#548, class hierarchies); not reproduced and not investigated. The F47 note says properties on a
   backward or undirected hop are read from the node, so this may already be covered; no test is known for the typed-target case.
