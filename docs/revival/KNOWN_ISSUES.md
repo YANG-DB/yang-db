@@ -364,7 +364,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
-### Q80 — An undirected hop from a class to another type, such as `MATCH (k:Kingdom)-[o:OriginatedIn]-(a:Animal)`, was refused with a 500 where a 400 is right · **fixed** (PR #PRNUM, 2026-12-24)
+### Q80 — An undirected hop from a class to another type, such as `MATCH (k:Kingdom)-[o:OriginatedIn]-(a:Animal)`, was refused with a 500 where a 400 is right · **fixed** (#555, 2026-12-24)
 - **Found** while recording the F47 showcase page (#550). The engine answered HTTP 500 with "Ontology doesn't Allow such Relation with Entities construct".
 - **Cause:** the query driver turned every query the validator refuses into a plain `FuseError`, which the routes answer with 500. It wasn't specific to classes: `(k:Kingdom)-[:OriginatedIn]-(d:Dragon)`, an OR or optional branch only some subtypes have, and any other validator refusal (V1 or Cypher) answered 500 too.
 - **Fix:** a query the validator refuses is a `FuseError.Refusal`: HTTP 400 on the routes that create or run a query. The query stays refused, and the message now names the relationship, the types that don't fit, the node, and for an undirected relationship that it is checked from its first node.
