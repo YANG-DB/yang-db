@@ -112,8 +112,9 @@ patterns, or shortest-path weights, which these queries leave out.
 - `docker/e2e/ldbc_check.py` (also run by `doc_queries.py` in CI) loads the fixture into a real engine, checks the number of
   loaded entities of every type, then runs the eleven queries and compares each result with the answer computed from the
   fixture's files.
-- The example page `docs/examples/ldbc/` is written by `gen_page_data.py` from an unpacked SF0.1 archive. It has no recorded
-  results yet: record them with `docker/e2e/record_example_pages.py` on an engine with SF0.1 loaded.
+- The example page `docs/examples/ldbc/` is written by `gen_page_data.py` from an unpacked SF0.1 archive. Its answers are
+  recorded (`recorded.js`, by `docker/e2e/record_example_pages.py --pages ldbc` on an engine with SF0.1 loaded) for ten of the
+  eleven queries; L10 is not recorded, because the engine stops it on its default traversal budget on SF0.1.
 
 ## Not done
 

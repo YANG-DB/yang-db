@@ -23,8 +23,8 @@ the generated rows.
 | `test_fraud.py` | offline tests: the generator, the planted shapes, the oracle, the loader's requests, the page data |
 
 **Try it in the browser:** the [fraud example page](https://yang-db.github.io/yang-db/examples/fraud/) shows the
-schema, the indices and the queries, and runs them on your own engine once connected. No results are recorded for it
-yet (the page was written without a running engine; `docker/e2e/record_example_pages.py --pages fraud` records them).
+schema, the indices and the queries, and runs them on your own engine once connected. Its answers are recorded
+(`docker/e2e/record_example_pages.py --pages fraud`) from a real run on the generated data.
 
 ## Load it
 
