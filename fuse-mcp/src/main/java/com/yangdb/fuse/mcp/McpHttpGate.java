@@ -144,7 +144,7 @@ class McpHttpGate extends HttpFilter {
                 super.getWriter().write(body);
                 return;
             }
-            LOG.warn("MCP transport refused a request with {}: {}", getStatus(), error);
+            LOG.info("MCP transport refused a request with {}: {}", getStatus(), error);
             int code = error.path("code").asInt(-32600);
             // -32601 (method not found) is what the SDK reuses for a missing session id; no HTTP error is an unknown method
             refuse((HttpServletResponse) getResponse(), getStatus(), code == -32601 ? -32600 : code,
@@ -181,7 +181,7 @@ class McpHttpGate extends HttpFilter {
         return headers;
     }
 
-    /** an HTTP error whose body is a JSON-RPC error response without an id,; the id is null, as JSON-RPC 2.0 requires when it is unknown */
+    /** an HTTP error whose body is a JSON-RPC error response without an id; the id is null, as JSON-RPC 2.0 requires when it is unknown */
     private void refuse(HttpServletResponse response, int status, String message) throws IOException {
         refuse(response, status, -32600, message);
     }
@@ -194,7 +194,7 @@ class McpHttpGate extends HttpFilter {
         body.put("jsonrpc", "2.0");
         body.put("id", null);
         body.put("error", error);
-        response.setStatus(status);
+        response.resetBuffer();        response.setStatus(status);
         response.setContentType("application/json");
         response.getOutputStream().write(mapper.writeValueAsString(body).getBytes(StandardCharsets.UTF_8));
     }
