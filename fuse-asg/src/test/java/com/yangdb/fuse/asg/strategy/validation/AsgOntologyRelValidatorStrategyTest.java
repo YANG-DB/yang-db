@@ -232,6 +232,19 @@ public class AsgOntologyRelValidatorStrategyTest {
     }
 
     @Test
+    public void testARefusalOfANodeWithoutATagNamesItsNumber() {
+        AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
+                .next(typed(1, PERSON.type))
+                .next(rel(2, OntologyTestUtils.FIRE.getrType(), R))
+                .next(typed(3, DRAGON.type))
+                .build();
+        ((com.yangdb.fuse.model.query.entity.EEntityBase) query.getStart().getNext().get(0).geteBase()).seteTag(null);
+
+        ValidationResult validationResult = new AsgOntologyRelValidatorStrategy().apply(query, new AsgStrategyContext(new Ontology.Accessor(ontology)));
+        Assert.assertTrue(validationResult.toString(), validationResult.toString().contains("(node 1), only at"));
+    }
+
+    @Test
     public void testNotValidRelWithTwoSidesNotAllowedByRelTypesQuery() {
         AsgQuery query = AsgQuery.Builder.start("Q1", "Dragons")
                 .next(typed(1, PERSON.type))

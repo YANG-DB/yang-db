@@ -3,12 +3,14 @@ package com.yangdb.fuse.dispatcher.driver;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
+import com.yangdb.fuse.model.asgQuery.AsgCompositeQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.QueryMetadata;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 import com.yangdb.fuse.model.validation.ValidationResult;
@@ -35,6 +37,7 @@ public class QueryDriverBaseValidateTest {
     private RuntimeException transformFailure;
     private RuntimeException validatorFailure;
     private boolean refuseRewritten;
+    private AsgQuery inner;
 
     @Before
     public void setUp() {
@@ -44,7 +47,8 @@ public class QueryDriverBaseValidateTest {
         refuseRewritten = false;
         driver = new QueryDriverBase(null, null, query -> {
             if (transformFailure != null) throw transformFailure;
-            return start("q", "Dragons").next(typed(1, "Person", "a")).build();
+            AsgQuery asg = start("q", "Dragons").next(typed(1, "Person", "a")).build();
+            return inner == null ? asg : new AsgCompositeQuery(asg).with(inner);
         }, null, asg -> {
             if (validatorFailure != null) throw validatorFailure;
             if (!REWRITTEN.equals(asg.getName())) return new ValidationResult(false, "stub", "not rewritten yet");
@@ -92,8 +96,19 @@ public class QueryDriverBaseValidateTest {
         assertFalse(result.valid());
         assertEquals("stub", result.getValidator());
         assertTrue(result.toString(), result.toString().contains("refused after rewrite"));
-        // /run agrees
-        assertTrue(run().get().getError().getErrorDescription().contains("refused after rewrite"));
+        // /run agrees, and Q80: as the caller's error (400)
+        FuseError error = run().get().getError();
+        assertEquals("stub:[refused after rewrite]", error.getErrorDescription());
+        assertTrue("400: " + error, error instanceof FuseError.Refusal);
+    }
+
+    /** Q80: an inner query the validator refuses is the caller's error too */
+    @Test
+    public void testRunRefusesAnInvalidInnerQuery() {
+        inner = start("inner", "Dragons").next(typed(1, "Person", "a")).build();
+        FuseError error = run().get().getError();
+        assertEquals("stub:[not rewritten yet]", error.getErrorDescription());
+        assertTrue("400: " + error, error instanceof FuseError.Refusal);
     }
 
     @Test

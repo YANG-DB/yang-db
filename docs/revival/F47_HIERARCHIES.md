@@ -100,8 +100,13 @@ the subtypes' rows.
 8. **Properties are not inherited in the ontology.** A subtype lists its own properties.
 9. **OWL 2 QL reasoning** beyond subclasses (equivalent classes, inverse properties, existentials).
 10. **Relationships that only some of the subtypes left can have**: OR branches, optional branches (V1), and an undirected
-    relationship between two different subtypes. The validator refuses the query and drops no rows. Accepting
+    relationship between two different subtypes. The validator refuses the query and drops no rows: HTTP 400, and the
+    message names the relationship, the types that don't fit and the node (Q80; before, 500). Accepting
     them means the validator asks for one fitting type, not all, for every node of several types.
+11. **An undirected relationship written from its second side**, such as `(k:Kingdom)-[:OriginatedIn]-(a:Animal)`. The
+    validator checks an undirected relationship as one that starts at the first node, for one type (`(d:Dragon)`) as for
+    a class, so this isn't specific to hierarchies. Also HTTP 400 (Q80); write the direction:
+    `(k:Kingdom)<-[:OriginatedIn]-(a:Animal)`.
 
 ## Cost
 

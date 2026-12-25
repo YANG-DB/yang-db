@@ -76,25 +76,43 @@ public class AsgOntologyRelValidatorStrategy implements AsgValidatorStrategy {
             Set<String> allowedSideA = HashSet.<String>of().addAll(elements.stream().map(EPair::geteTypeA).collect(Collectors.toList()));
             Set<String> allowedSideB = HashSet.<String>of().addAll(elements.stream().map(EPair::geteTypeB).collect(Collectors.toList()));
 
-            Set<String> sideATypes = getSideTypes(sideA);
-            Set<String> sideBTypes = getSideTypes(sideB);
-
-
-            if (!sideATypes.isEmpty()) {
-                if(allowedSideA.intersect(sideATypes).size() < sideATypes.size())
-                    errors.add(ERROR_2 + ":" + ValidationResult.print(sideA.get(), rel, sideB.get()));
-            }
-
-            if (!sideBTypes.isEmpty()) {
-                if(allowedSideB.intersect(sideBTypes).size() < sideBTypes.size())
-                    errors.add(ERROR_2 + ":" + ValidationResult.print(sideA.get(), rel, sideB.get()));
-            }
+            checkSide(errors, rel, sideA, "start", allowedSideA, sideA);
+            checkSide(errors, rel, sideB, "end", allowedSideB, sideA);
         });
 
         if (errors.isEmpty())
             return OK;
 
         return new ValidationResult(false, this.getClass().getSimpleName(), errors.toArray(new String[errors.size()]));
+    }
+
+    /** every type the node can have must fit its side of the relationship; the error names those that don't and why */
+    private void checkSide(List<String> errors, AsgEBase<Rel> rel, Optional<AsgEBase<EEntityBase>> side, String verb,
+                           Set<String> allowed, Optional<AsgEBase<EEntityBase>> start) {
+        Set<String> types = getSideTypes(side);
+        Set<String> refused = types.removeAll(allowed);
+        if (refused.isEmpty()) {
+            return;
+        }
+        String error = String.format("%s:'%s' can't %s at %s (node %s), only at %s", ERROR_2, rel.geteBase().getrType(), verb,
+                names(refused), name(side.get()), names(allowed));
+        if (refused.size() < types.size()) {
+            error += String.format("; the node can be %s, and each of them has to fit", names(types));
+        }
+        if (rel.geteBase().getDir() == Rel.Direction.RL && start.isPresent()) {
+            error += String.format("; an undirected relationship is checked as one that starts at node %s: write its direction",
+                    name(start.get()));
+        }
+        errors.add(error);
+    }
+
+    private static String names(Set<String> types) {
+        return types.toJavaStream().sorted().collect(Collectors.joining(", "));
+    }
+
+    private static String name(AsgEBase<EEntityBase> node) {
+        String tag = node.geteBase().geteTag();
+        return tag == null ? String.valueOf(node.geteNum()) : "'" + tag + "'";
     }
 
     private <T extends EBase> Optional<AsgEBase<T>> calculateNextDescendant(AsgEBase<Rel> rel, Class<T> clazz) {
