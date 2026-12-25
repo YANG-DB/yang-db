@@ -194,7 +194,8 @@ class McpHttpGate extends HttpFilter {
         body.put("jsonrpc", "2.0");
         body.put("id", null);
         body.put("error", error);
-        response.resetBuffer();        response.setStatus(status);
+        response.resetBuffer();
+        response.setStatus(status);
         response.setContentType("application/json");
         response.getOutputStream().write(mapper.writeValueAsString(body).getBytes(StandardCharsets.UTF_8));
     }
