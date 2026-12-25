@@ -30,8 +30,13 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -47,8 +52,11 @@ import java.util.Map;
  *     <li>the credential, unless authentication is off: the request's {@code Authorization} header is sent to the
  *     engine's {@code GET /fuse/auth/whoami}; missing, refused, or an engine with authentication off is 401.</li>
  * </ol>
+ * The SDK transport answers its own refusals (no session id, unknown session, malformed JSON) with its {@code McpError}
+ * serialized as it is, stack trace included (Q74): {@link #doFilter} rewrites such an error body to a plain JSON-RPC error.
  */
 class McpHttpGate extends HttpFilter {
+    private static final Logger LOG = LoggerFactory.getLogger(McpHttpGate.class);
     private final ServerTransportSecurityValidator originAndHost;
     private final List<String> protocolVersions;
     /** null: authentication off ({@code YANGDB_MCP_HTTP_AUTH=none}) */
@@ -89,7 +97,59 @@ class McpHttpGate extends HttpFilter {
                 return;
             }
         }
-        chain.doFilter(request, response);
+        ErrorBodyFilter filtered = new ErrorBodyFilter(response);
+        chain.doFilter(request, filtered);
+        filtered.finish();
+    }
+
+    /**
+     * Holds back the body of an error response (status 400 and up; the SDK sets the status before it writes) and, when
+     * it is a serialized {@code McpError} (it has {@code jsonRpcError}), answers a JSON-RPC error with its code and
+     * message only; the rest goes to the log. Any other body, and every non-error response (the SSE streams), passes
+     * through untouched.
+     */
+    private final class ErrorBodyFilter extends HttpServletResponseWrapper {
+        private StringWriter held;
+        private PrintWriter writer;
+
+        ErrorBodyFilter(HttpServletResponse response) {
+            super(response);
+        }
+
+        @Override
+        public PrintWriter getWriter() throws IOException {
+            if (getStatus() < HttpServletResponse.SC_BAD_REQUEST) {
+                return super.getWriter();
+            }
+            if (writer == null) {
+                held = new StringWriter();
+                writer = new PrintWriter(held);
+            }
+            return writer;
+        }
+
+        void finish() throws IOException {
+            if (held == null) {
+                return;
+            }
+            writer.flush();
+            String body = held.toString();
+            JsonNode error;
+            try {
+                error = mapper.readTree(body).path("jsonRpcError");
+            } catch (IOException e) {
+                error = null;
+            }
+            if (error == null || !error.isObject()) {
+                super.getWriter().write(body);
+                return;
+            }
+            LOG.warn("MCP transport refused a request with {}: {}", getStatus(), error);
+            int code = error.path("code").asInt(-32600);
+            // -32601 (method not found) is what the SDK reuses for a missing session id; no HTTP error is an unknown method
+            refuse((HttpServletResponse) getResponse(), getStatus(), code == -32601 ? -32600 : code,
+                    error.path("message").asText("Invalid request"));
+        }
     }
 
     /** why the engine does not accept this Authorization value, or null when it does; IOException: no answer */
@@ -121,13 +181,18 @@ class McpHttpGate extends HttpFilter {
         return headers;
     }
 
-    /** an HTTP error whose body is a JSON-RPC error response without an id, as the specification allows */
+    /** an HTTP error whose body is a JSON-RPC error response without an id,; the id is null, as JSON-RPC 2.0 requires when it is unknown */
     private void refuse(HttpServletResponse response, int status, String message) throws IOException {
+        refuse(response, status, -32600, message);
+    }
+
+    private void refuse(HttpServletResponse response, int status, int code, String message) throws IOException {
         Map<String, Object> error = new LinkedHashMap<>();
-        error.put("code", -32600);
+        error.put("code", code);
         error.put("message", message);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jsonrpc", "2.0");
+        body.put("id", null);
         body.put("error", error);
         response.setStatus(status);
         response.setContentType("application/json");

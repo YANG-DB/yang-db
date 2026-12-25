@@ -1,5 +1,7 @@
 package com.yangdb.fuse.mcp;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
@@ -129,12 +131,42 @@ public class McpHttpServerTest {
         Assert.assertTrue(api.calls.toString(), api.calls.contains("GET /fuse/catalog/ontology"));
     }
 
+    /** the body is one JSON-RPC 2.0 error with a null id and nothing of the JVM (Q74) */
+    private void assertCleanJsonRpcError(int status, HttpResponse<String> response) throws Exception {
+        Assert.assertEquals(response.body(), status, response.statusCode());
+        Assert.assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
+        JsonNode body = new ObjectMapper().readTree(response.body());
+        Assert.assertEquals("2.0", body.path("jsonrpc").asText());
+        Assert.assertTrue(response.body(), body.has("id") && body.get("id").isNull());
+        Assert.assertTrue(response.body(), body.path("error").path("code").isInt() && !body.path("error").path("message").asText().isEmpty());
+        Assert.assertTrue(response.body(), response.body().length() < 500);
+        for (String leak : List.of("Exception", ".java", "at io.", "at org.", "jdk", "stackTrace")) {
+            Assert.assertFalse(leak + " in " + response.body(), response.body().contains(leak));
+        }
+    }
+
     @Test
-    public void testARequestWithoutASessionIsRefusedAndAnUnknownOneIsNotFound() throws Exception {
-        HttpResponse<String> noSession = send(post("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}", null).build());
-        Assert.assertEquals(400, noSession.statusCode());
-        HttpResponse<String> unknown = send(post("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}", "no-such-session").build());
-        Assert.assertEquals(404, unknown.statusCode());
+    public void testARequestWithoutASessionIsACleanJsonRpcError400() throws Exception {
+        HttpResponse<String> response = send(post("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}", null).build());
+        assertCleanJsonRpcError(400, response);
+        Assert.assertEquals(-32600, new ObjectMapper().readTree(response.body()).path("error").path("code").asInt());
+    }
+
+    @Test
+    public void testAnUnknownSessionIsACleanJsonRpcError404() throws Exception {
+        assertCleanJsonRpcError(404, send(post("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}", "no-such-session").build()));
+    }
+
+    @Test
+    public void testMalformedJsonIsACleanJsonRpcError400() throws Exception {
+        assertCleanJsonRpcError(400, send(post("{not json", null).build()));
+    }
+
+    @Test
+    public void testAGetWithoutASessionIsACleanJsonRpcError400() throws Exception {
+        HttpRequest get = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + McpHttpServer.ENDPOINT))
+                .header("Accept", "text/event-stream").header("Authorization", GOOD_KEY).GET().build();
+        assertCleanJsonRpcError(400, send(get));
     }
 
     @Test
@@ -151,7 +183,7 @@ public class McpHttpServerTest {
     public void testABadOriginIsRefusedBeforeTheEngineIsAsked() throws Exception {
         HttpResponse<String> bad = send(post(INITIALIZE, null).header("Origin", "http://evil.example").build());
         Assert.assertEquals(403, bad.statusCode());
-        Assert.assertTrue(bad.body(), bad.body().contains("\"jsonrpc\":\"2.0\"") && !bad.body().contains("\"id\""));
+        Assert.assertTrue(bad.body(), bad.body().contains("\"jsonrpc\":\"2.0\"") && bad.body().contains("\"id\":null"));
         Assert.assertTrue(whoamiCalls.isEmpty());
         HttpResponse<String> allowed = send(post(INITIALIZE, null).header("Origin", "http://localhost:3000").build());
         Assert.assertEquals(200, allowed.statusCode());
