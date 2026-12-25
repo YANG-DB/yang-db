@@ -194,7 +194,7 @@ What the endpoint does, by the specification:
   `2025-11-25`), else `400`.
 - **Origin and Host** (DNS rebinding protection) are checked first: a bad `Origin` is `403`, a `Host` not in
   `YANGDB_MCP_HTTP_ALLOWED_HOSTS` is `421`. Neither reaches the engine.
-- Malformed JSON is `400` (this, the missing-session `400` and the unknown-session `404` come from the SDK transport and carry a serialized Java exception as the body, Q74), an unknown JSON-RPC method is error `-32601`, another HTTP method is `405`, a message over
+- Malformed JSON is `400` (this, the missing-session `400` and the unknown-session `404` come from the SDK transport; the body is a short JSON-RPC error with a null id, no stack trace), an unknown JSON-RPC method is error `-32601`, another HTTP method is `405`, a message over
   1 MB is `413`.
 
 **Authentication.** The HTTP endpoint adds no user database of its own: a client sends the **same credential the
@@ -249,7 +249,7 @@ with and without a key. Claude Code listed the tools and called `list_ontologies
 
 | Client | Version | Result |
 |---|---|---|
-| Python SDK, `mcp.client.client.Client`, `mode="auto"` | `mcp` 2.3.0 (Python 3.10) | Works, auth none and auth engine with a key. It first POSTs `server/discover` with `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method: server/discover`, gets `400`, then falls back to `initialize` (offering 2025-11-25) and runs on **2025-11-25** with a session. `mode="legacy"` goes straight to `initialize` and works. It opens the GET stream and sends DELETE at the end. **Pinned to `2026-07-28`** (no discovery) it fails: its first request, `tools/list`, gets the `400` and the SDK raises "Server returned an error response" (the body of that `400` is the Q74 one) |
+| Python SDK, `mcp.client.client.Client`, `mode="auto"` | `mcp` 2.3.0 (Python 3.10) | Works, auth none and auth engine with a key. It first POSTs `server/discover` with `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method: server/discover`, gets `400`, then falls back to `initialize` (offering 2025-11-25) and runs on **2025-11-25** with a session. `mode="legacy"` goes straight to `initialize` and works. It opens the GET stream and sends DELETE at the end. **Pinned to `2026-07-28`** (no discovery) it fails: its first request, `tools/list`, gets the `400` and the SDK raises "Server returned an error response" (the `400` now has a JSON-RPC error body, Q74) |
 | MCP Inspector CLI (`npx @modelcontextprotocol/inspector --cli ... --transport http`) | 2.13.0 and 2.20.0 | Works with both versions, auth none and auth engine with a key. It sends `initialize` offering 2025-11-25 straight away (no `server/discover` probe), negotiates **2025-11-25**, then `notifications/initialized`, `logging/setLevel`, `tools/list`, `tools/call`; 2.20.0 also opens the GET stream and sends DELETE at the end. 2.20.0 asks for Node 22.23 or later and warns on Node 24.1.0, but ran |
 | Claude Code, `claude -p` with `--mcp-config` (`"type": "http"`) | 2.1.337 | Works with the key in `headers`, auth none and auth engine. It probes `server/discover` (2026-07-28), gets `400`, falls back to `initialize` and runs on **2025-11-25**; it lists tools and resources and called `list_ontologies` (model: Haiku) |
 
@@ -260,7 +260,7 @@ with and without a key. Claude Code listed the tools and called `list_ontologies
 | `initialize` offering `2026-07-28` | `200`, `protocolVersion` **`2025-11-25`** (the newest the server has), a session id |
 | `initialize` offering `2025-06-18` | `200`, `2025-06-18` |
 | `initialize` offering `1999-01-01` or an empty string | `200`, `2025-11-25` |
-| A first request with no session, `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method: tools/list` | `400`, `Content-Type: application/json`, a serialized Java exception (Q74), not a JSON-RPC error |
+| A first request with no session, `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method: tools/list` | `400`, `Content-Type: application/json`, a JSON-RPC error with a null id (Q74 fixed; it was a serialized Java exception) |
 | `tools/list` inside a session with `MCP-Protocol-Version: 2026-07-28` | `400`, `{"error":{"code":-32600,"message":"Unsupported MCP-Protocol-Version 2026-07-28; supported: [2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25]"}}` |
 
 **Credentials, Host and Origin** (curl; `YANGDB_MCP_HTTP_AUTH=engine` except the Origin row, run with `none`):
@@ -280,8 +280,8 @@ metadata. The Python SDK raised "Server returned an error response". So a missin
 OAuth problem: check the header first.
 
 **Found:** Q74 in [KNOWN_ISSUES](https://github.com/YANG-DB/yang-db/blob/main/docs/revival/KNOWN_ISSUES.md): the SDK
-transport's own errors (no session id, unknown session `404`, malformed JSON, GET with no session) have a body that is a
-serialized Java exception with a 31-frame stack trace, not a JSON-RPC error. The two clients that probe with `server/discover` fell back to `initialize` anyway; the Inspector never sends that probe.
+transport's own errors (no session id, unknown session `404`, malformed JSON, GET with no session) had a body that was a
+serialized Java exception with a 31-frame stack trace, not a JSON-RPC error (fixed, see Q74). The two clients that probe with `server/discover` fell back to `initialize` anyway; the Inspector never sends that probe.
 
 **Not tried:** Claude Desktop, Cursor, VS Code Copilot, the OpenAI and Gemini MCP clients, the TypeScript and Java SDK
 clients (no accounts or installs for them here); a client over HTTPS or behind a load balancer (loopback only: this
@@ -295,7 +295,6 @@ exchange (the Java SDK does not speak it) is not part of this check.
 - Bind a session to the caller that created it, so another credential can't use its session id.
 - Cache the engine `whoami` check, which today costs one engine round trip per request.
 - A load balancer's health check of the MCP endpoint is answered `421` today; make it pass.
-- Answer the SDK transport's own errors (Q74: no session id, unknown session, malformed JSON) as JSON-RPC errors, without the stack trace.
 - Support MCP revision 2026-07-28, once the Java SDK speaks it.
 
 To serve it beyond localhost (behind a load balancer), see [the AWS guide](../deploy/aws.md).

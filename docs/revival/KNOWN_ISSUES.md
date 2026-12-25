@@ -405,7 +405,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   `apply` finds the `Agg` elements and drops them (a `todo` says it should turn them into a property constraint). With Q60, a
   posted `Agg` is refused earlier, by `AsgStepsValidatorStrategy`, so the strategy is dead code on that path.
 
-### Q74 — The MCP HTTP server answers its protocol errors (400, 404) with a serialized Java exception, stack trace included · **open**
+### Q74 — The MCP HTTP server answers its protocol errors (400, 404) with a serialized Java exception, stack trace included · **fixed**
 - **Found:** 2026-12-23, by the real-client check of [MCP over HTTP](../info/mcp.md#mcp-over-http-streamable-http-0190)
   (fuse-mcp 0.20.0-SNAPSHOT, MCP Java SDK 1.1.5, `HttpServletStreamableServerTransportProvider`).
 - **Observed:** these requests get a body that is not a JSON-RPC error but the SDK's `McpError` serialized by Jackson
@@ -425,9 +425,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   response that is not a JSON-RPC error, so a client gets no code or message to act on: the Python SDK 2.3.0, pinned to
   2026-07-28, reports only "Server returned an error response" for that `400`. The code is `-32601` (method not found)
   for a missing session id, which the SDK reuses; the doc says that code is for an unknown method.
-- **Not fixed here:** the real-client check PR is docs only. A fix wraps the response in `McpHttpGate` (rewrite a non-2xx
-  answer that is not a JSON-RPC error into `{"jsonrpc":"2.0","error":{"code":-32600,"message":...}}`) or sets the SDK's error
-  handling, with a test per path above.
+- **Fix (PR pending):** `McpHttpGate` holds back an error response's body (status 400 and up) and, when it is the SDK's
+  serialized `McpError`, answers `{"jsonrpc":"2.0","id":null,"error":{"code":...,"message":...}}` instead (the code and message
+  only; `-32601` becomes `-32600`, as no HTTP error is an unknown method; the detail goes to the server log). Same statuses.
+  The gate's own answers now carry `"id":null` too. A test per path above checks status, shape and that no class name, file
+  name or JVM detail is in the body.
 
 ### Q73 — A `LIMIT` above `opensearch.max_search_size` was lowered to it in silence · **fixed**
 - **Where:** `SizeSearchAppender` sets a step's limit to `Math.min(limit, opensearch.max_search_size)`
