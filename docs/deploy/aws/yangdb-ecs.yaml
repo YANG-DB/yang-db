@@ -42,7 +42,7 @@ Parameters:
   DesiredCount:
     Type: Number
     Default: 1
-    Description: Engine tasks. More than one relies on the load balancer's sticky sessions, since a query's cursor lives in the task that created it.
+    Description: Engine tasks. More than one relies on the load balancer's sticky sessions, since a query's cursor lives in the task that created it. Keep it on: F35.3b PR B and C (0.21.0, planned) would make it optional.
 
 Conditions:
   OpenDomainSecurityGroup: !Not [!Equals [!Ref DomainSecurityGroupId, ""]]

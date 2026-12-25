@@ -449,10 +449,15 @@ var PLANNED = [
    {c:"data", id:"F6–F9", t:"Writing to the graph", d:"Cypher CREATE / MERGE / SET / DELETE, schema rules checked on write, index lifecycle and TTL.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.20.0", title:"Semantic layer, business entities, observability and the 1 TB run", line:3, closed:true,
+ {v:"0.21.0", title:"Multi-engine", line:3, closed:true,
   f:[
    {c:"platform", id:"F35.3b", t:"A cursor continues after a restart (PR B, C)", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
+   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Research, planned, not built: can one projection be cut into disjoint slices run on several engines at once? A cursor lives on one engine today, so one projection cannot use a second engine; many separate projections already spread.",
+    l:[["Plan", G+"docs/revival/RELEASE_0.21_PLAN.md"]]}
+  ]},
+ {v:"0.20.0", title:"Semantic layer, business entities, observability and the 1 TB run", line:3, closed:true,
+  f:[
    {c:"platform", id:"1 TB", t:"The 1 TB run on EC2", d:"Part 2 of the Terraform (engines, loaders, the internal load balancer, an SSM-dispatched workflow) and a multi-node, multi-engine run. The sizing plan and Terraform part 1 are in 0.19.0; nothing has run on this shape.",
     l:[["Sizing plan", G+"docs/benchmarks/SIZING_1TB.md"]]},
    {c:"tooling", id:"S6", t:"ICIJ Offshore Leaks", d:"An investigation graph: how two companies connect, officers across jurisdictions, fuzzy name search as a starting point. Merged on main (0.20.0-SNAPSHOT, not released) on a generated stand-in, not measured on the full database; the example page has answers recorded from a real engine run.",

@@ -1,0 +1,42 @@
+# Release 0.21.0 plan: stub (multi-engine)
+
+Status: **stub, 2026-12-25. Planned, not built, not started.** Nothing here is decided beyond the scope below. Cost
+figures are **estimates**; where the [0.20.0 plan](RELEASE_0.20_PLAN.md) states none, the text says "re-estimate".
+
+## Theme
+
+**Multi-engine: cursors that survive a change of engine task, and one projection split across engines.** The owner
+combined the two items into one dedicated release on 2026-12-25 and moved both out of 0.20.0.
+
+Naming clash to settle: the 0.20.0 plan proposed the name 0.21.0 for "business entities and scale" (F48, F49, F51.3,
+OTel-2, Terraform part 2, the 1 TB run). Those items need another release name or a decision to join this one: open.
+
+## Item 1. F35.3b PR B and C: continue a cursor on another task
+
+- **What:** a cursor open on one engine task continues on another task, or after a restart, on the same Point in Time,
+  skipping rows already returned; an owner-and-heartbeat lease keeps two tasks from both taking it. Today a next page
+  asked of another task answers 409 and the AWS blueprint needs sticky sessions (keep stickiness on until this is
+  released). Design: [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md).
+- **Known:** PR A (the saved plan read back) is merged. The F35.4b guide is written; its **8-check AWS verification
+  list is all "not run"**. Q60 (an `Agg` plan cannot be read back) and the unverified cursor-id race when two tasks make
+  cursors on a read-back query are related.
+- **Open decision:** what an answer is while the first task's lease is still running (wait, refuse with a retry hint,
+  or take over after the heartbeat expires).
+- **Estimate:** earlier estimate, about 5 units / $50 at the Opus rate (range $37-75, 1.6 hours), the largest single
+  risk of the old 0.20.0 plan. Re-estimate before starting.
+
+## Item 2. One projection split into slices across engines (research)
+
+- **What:** a research item, not a build decision. Can one large projection be cut into disjoint slices, run on several
+  engines at once and give the same target index faster, in proportion to the number of engines, until a measured limit?
+- **Known:** a cursor lives on the engine that created it, so one projection cannot use a second engine today; many
+  unrelated projections at once already spread across engines. The full question list, hypotheses and method are in
+  item 11 and the candidates table of the 0.20.0 plan. Whether the engine or OpenSearch limits a projection on the
+  3-node domain is not measured.
+- **Needs:** the AWS window (the owner's word and an approval click for each run); possible local prototype first.
+- **Estimate:** the local prototype was 2 units, $11 (estimate, optional). The AWS runs and any build: re-estimate.
+
+## Not decided
+
+OpenTelemetry step 1 stays in 0.20.0 for now (the owner has not decided). It was sequenced after F35.3b because both
+touch `fuse-service`; that constraint is gone.
