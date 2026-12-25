@@ -18,7 +18,7 @@ Scale factors above 0.1 are not run by this repository's CI. Load times are not 
 
 Python 3 standard library only.
 """
-import argparse, csv, io, json, os, subprocess, sys, urllib.error, urllib.parse, urllib.request
+import argparse, csv, io, json, os, shutil, subprocess, sys, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -50,7 +50,10 @@ def download(sf, cache):
     if not os.path.exists(archive):
         url = BASE_URL + ARCHIVE.format(sf=sf)
         print(f"  downloading {url}")
-        urllib.request.urlretrieve(url, archive)
+        # the dataset server answers 403 to urllib's default User-Agent
+        req = urllib.request.Request(url, headers={"User-Agent": "yang-db-ldbc-loader"})
+        with urllib.request.urlopen(req) as r, open(archive, "wb") as f:
+            shutil.copyfileobj(r, f)
     print(f"  unpacking {os.path.basename(archive)}")
     zstd = subprocess.Popen(["zstd", "-dc", archive], stdout=subprocess.PIPE)
     subprocess.run(["tar", "-x", "-C", target], stdin=zstd.stdout, check=True)

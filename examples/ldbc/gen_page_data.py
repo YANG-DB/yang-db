@@ -43,6 +43,11 @@ REL_ABOUT = {
 }
 
 
+# queries the engine refuses on SF0.1 with its default traversal budget: not recorded, the page says so (recorder skips them)
+UNRECORDED = {"L10": "on SF0.1 the engine stops this query on its default traversal budget (maxPaths 100000 at the hop from f back to p), "
+                     "so there is no answer to show; the same pattern stopped at the Company hop does answer"}
+
+
 def build(root, fixture):
     ont = data.ontology()
     entities, edges = data.load_all(root)
@@ -75,7 +80,10 @@ def build(root, fixture):
         queries.append({"id": q["id"], "group": "Short reads" if q["modelled_on"].startswith("IS") else "Complex reads",
                         "title": f"{q['title']} (modelled on LDBC {q['modelled_on']})", "cypher": q["cypher"],
                         "about": f"{q['about']} Modelled on LDBC {q['modelled_on']}, not the published query. "
-                                 f"Counted from the SF0.1 files, not an engine run: {want} distinct{rows_note}."})
+                                 f"Counted from the SF0.1 files: {want} distinct{rows_note}."
+                                 + (f" Not recorded: {UNRECORDED[q['id']]}." if q["id"] in UNRECORDED else "")})
+        if q["id"] in UNRECORDED:
+            queries[-1]["unrecorded"] = UNRECORDED[q["id"]]
     return {"id": "ldbc", "ontology": data.ONTOLOGY_NAME, "viewBox": "0 0 1000 600",
             "loopAngle": {"Person": -90, "Comment": 0, "TagClass": 0}, "start": "Person", "entities": ents,
             "relations": rels, "queries": queries}
@@ -90,7 +98,7 @@ def main(argv=None):
     head = ("/* The LDBC SNB example page's data: the LdbcSnb ontology (examples/ldbc/LdbcSnb.json), counts of LDBC's SF0.1 data\n"
             "   set, sample documents from the generated fixture, and the queries of examples/ldbc/ldbc_queries.py with the\n"
             "   parameters it picks from SF0.1. Written by examples/ldbc/gen_page_data.py. The expected answers in the texts are\n"
-            "   counted from the data files; no engine result is recorded for this page yet. Read by ../assets/example.js. */\n")
+            "   counted from the data files; the answers recorded from an engine are in recorded.js. Read by ../assets/example.js. */\n")
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, "w") as f:
         f.write(head + "window.EXAMPLE = " + json.dumps(d, indent=1) + ";\n")
