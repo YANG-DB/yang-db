@@ -256,6 +256,7 @@ jobs:
           python3 -m unittest discover -s docker/e2e -p 'test_record_example_pages.py'
           python3 -m unittest discover -s docker/e2e -p 'test_os_diagnostics.py'
           python3 -m unittest discover -s docker/e2e -p 'test_max_paths_cost.py'
+          python3 -m unittest discover -s docker/e2e -p 'test_multi_engine_disjoint.py'
           python3 -m unittest discover -s examples/openalex -p 'test_openalex.py'
           python3 -m unittest discover -s examples/imdb -p 'test_imdb.py'
           python3 -m unittest discover -s examples/openalex/evidence -p 'test_evidence.py'

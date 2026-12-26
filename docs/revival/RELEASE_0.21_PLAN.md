@@ -33,8 +33,12 @@ OTel-2, Terraform part 2, the 1 TB run). Those items need another release name o
   unrelated projections at once already spread across engines. The full question list, hypotheses and method are in
   item 11 and the candidates table of the 0.20.0 plan. Whether the engine or OpenSearch limits a projection on the
   3-node domain is not measured.
-- **Needs:** the AWS window (the owner's word and an approval click for each run); possible local prototype first.
-- **Estimate:** the local prototype was 2 units, $11 (estimate, optional). The AWS runs and any build: re-estimate.
+- **Local prototype: done** (2026-12-26), one OpenSearch node on a laptop:
+  [MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md). Two slices on two engines were 1.7 times as fast and
+  exact, a third engine added nothing, and slices scattered over the index gained nothing. Recommendation there: do not
+  build slicing before the AWS runs.
+- **Needs:** the AWS window (the owner's word and an approval click for each run).
+- **Estimate:** the AWS runs and any build: re-estimate.
 
 ## Not decided
 
