@@ -382,6 +382,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q82 — A possible `NullPointerException` in `CypherUtils.applyStrategies` on four simultaneous first requests · **open, unconfirmed** (flagged 2026-12-24)
 - **Seen** once in 3 trials of four simultaneous first requests; not reproduced in 4 restarts; the cause is not confirmed and not investigated.
+- **Seen again** (2026-12-25, [MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): two simultaneous Cypher queries with a `WHERE` on an engine that had already answered queries, so it is not limited to the first requests.
+- **Likely cause, from the code, not run:** `M1CypherAsgStrategyRegistrar` is a singleton and refills a list that all requests share each time a translator is built.
 
 ### Q83 — LDBC query L10 on SF0.1 answers 422 on the default maxPaths · **open** (flagged 2026-12-24, cause not investigated)
 - **Found** while recording the LDBC page (#552): L10 is the one query of the page without a recorded answer (the others are recorded). Not known whether the budget is right to refuse it or the query plan multiplies partial paths.
@@ -390,6 +392,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Observed** with `load_ldbc.py`: it reported success while OpenSearch had been killed (out of memory). Other loaders were not checked.
 - **Cause:** `load_ldbc.py` and `load_openalex.py` ignored the `csv/load` answer, so a 200 that carried `failures` (or an `error`) counted as ok. `load_flights.py`, `load_imdb.py` and `docker/e2e/load_tutorial.py` already count them; `load_otel.py` and `load_samples.py` check the `_bulk` answer.
 - **Fix:** both loaders now raise on any failed row, so the step prints FAIL and the exit code is 1. Tests: `test_ldbc.py` (`test_a_200_answer_that_reports_failed_rows_fails_the_load`), `test_openalex.py` (`LoadCheckTest`).
+
+### Q89 — A Filter entity doubles the terms aggregations of every query that starts at a Derived entity · **open** (found 2026-12-26)
+- **Found** while writing [logical-entity-to-query](../tutorial/logical-entity-to-query.md): the slow log showed the same terms aggregation more than once per relationship. One run is while planning (the count cost is cached 10 minutes, `CountCostEstimator.java:86`) and one while executing (`DiscreteElementReduceController.java:93-95`, `DiscreteElementVertexController.java:133-135`).
+- **Cause of the doubling:** `DerivedVertexSearch.sources()` dedupes on index, id field and source entity (`DerivedVertexSearch.java:84-87`), so a registered `Filter` entity such as `CancelledFlight` adds a source on the same index that is searched again. The rows are correct, the work is wasted. Both relationships are read because the search is not told the next hop.
+- **Cost:** on the 13,059-flight sample about 1.1 to 2.2 ms per aggregation and no measurable end-to-end difference; large or multi-shard indices not measured.
+- **Proposed fix, not started:** skip `Filter`-entity sources in `DerivedVertexSearch.sources()`; about 1 unit, Opus. A wider fix that passes the next hop to the search is about 3 units and not proposed now.
+
+### Q90 — Range and prefix filters on `id` answer no rows without an error · **open** (found 2026-12-25, not investigated)
+- **Found** by the multi-engine experiment ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): `h.id >= '10000000'` and `h.id STARTS WITH '1000000'` answer no rows and no error, although 600,496 stored ids are in that range; `h.id = ...` works. Cause not investigated.
+
+### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
+- Noted in Q85 above; not changed. Open item, no owner decision yet.
 
 ### Q79 — A typed target on a backward hop, such as `(d:Dragon)<-[:Own]-(p:Person)`, may read redundant properties from the wrong end · **open, unverified** (flagged 2026-12-24)
 - **Reported** by the F47 work (#548, class hierarchies); not reproduced and not investigated. The F47 note says properties on a

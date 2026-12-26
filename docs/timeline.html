@@ -467,8 +467,8 @@ var PLANNED = [
   f:[
    {c:"platform", id:"F35.3b", t:"A cursor continues after a restart (PR B, C)", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
-   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Research, planned, not built: can one projection be cut into disjoint slices run on several engines at once? A cursor lives on one engine today, so one projection cannot use a second engine; many separate projections already spread.",
-    l:[["Plan", G+"docs/revival/RELEASE_0.21_PLAN.md"]]}
+   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Research, planned, not built. A local experiment (one OpenSearch node) cut a projection into slices on 2 engines: 1.68x as fast and row-exact; a third engine added nothing. Not measured on AWS.",
+    l:[["Plan", G+"docs/revival/RELEASE_0.21_PLAN.md"],["Experiment", G+"docs/benchmarks/MULTI_ENGINE_DISJOINT.md"]]}
   ]},
  {v:"0.20.0", date:"2026-12-26", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
   title:"Faster projections, class hierarchies and engine fixes",
@@ -478,7 +478,7 @@ var PLANNED = [
     l:[["Release notes", NOTES("0.20.0")+"#new-parallel-projection-writes"],["Measurements", G+"docs/benchmarks/PROJECTION_TIMING.md"]]},
    {c:"query", id:"F47", t:"Class hierarchies at query time", d:"Asking for a class also returns its subtypes (parentType, from rdfs:subClassOf). Class hierarchies only: relationship and property hierarchies are not built. Answers change for ontologies that declare parentType.",
     l:[["Release notes", NOTES("0.20.0")+"#new-class-hierarchies-at-query-time-f47"],["Showcase page", G+"docs/examples/hierarchies/"],["Design note", G+"docs/revival/F47_HIERARCHIES.md"]]},
-   {c:"query", id:"Q80", t:"A refused query answers 400", d:"A query the validator refuses answers HTTP 400 with a readable message instead of 500. A shortestPath() probe still answers 500 (open decision). Client-visible.",
+   {c:"query", id:"Q80", t:"A refused query answers 400", d:"A query the validator refuses answers HTTP 400 with a readable message instead of 500. A shortestPath() probe still answered 500 in this release (fixed afterwards, Q85). Client-visible.",
     l:[["Release notes", NOTES("0.20.0")+"#client-visible-changes-and-changed-answers"]]},
    {c:"platform", id:"Fixes", t:"Engine fixes: Q60, Q62, Q65, Q68, Q71 to Q74", d:"A posted Agg is refused; failed CSV rows are listed; a composable index template no longer hides the engine's mappings; a plain scan counts maxNodes per page; an async projection runs under the cursor's budget; MCP over HTTP errors carry no stack trace.",
     l:[["Release notes", NOTES("0.20.0")+"#fixes"]]},

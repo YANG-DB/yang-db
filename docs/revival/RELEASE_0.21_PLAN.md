@@ -33,10 +33,16 @@ OTel-2, Terraform part 2, the 1 TB run). Those items need another release name o
   unrelated projections at once already spread across engines. The full question list, hypotheses and method are in
   item 11 and the candidates table of the 0.20.0 plan. Whether the engine or OpenSearch limits a projection on the
   3-node domain is not measured.
-- **Local prototype: done** (2026-12-26), one OpenSearch node on a laptop:
-  [MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md). Two slices on two engines were 1.7 times as fast and
-  exact, a third engine added nothing, and slices scattered over the index gained nothing. Recommendation there: do not
-  build slicing before the AWS runs.
+- **Local prototype: done** (2026-12-25, #568), one OpenSearch node on a laptop, medians of 3:
+  [MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md). A projection of 600,500 rows took 21.5 s on one
+  engine, 12.8 s as 2 slices (1.68x) and 13.5 s as 3 (1.59x; OpenSearch near its CPU limit). An `OR` of 2 branches
+  went from 6.6 s to 4.0 s on 2 engines, of 3 branches from 9.8 s to 6.9 s on 3. Every run was row-exact; overlapping
+  `OR` branches returned 6,076 rows twice (exact only after the client removes repeats); slices scattered over the index
+  gained nothing (0.93x, 0.83x) while slices contiguous in load order gained 1.68x and 1.59x. Garbage collection was
+  about a third of the single projection's time, so part of the gain may be the second heap. Recommendation: do not
+  build slicing before the N = 1, 2, 3 runs on AWS; a "run N projections at once" helper needs no engine change.
+- **Still open:** AWS runs, several nodes or shards, other CPU and heap settings (all not measured). Found on the way:
+  KNOWN_ISSUES Q82 (seen again), Q90, and a delete that answers 500 after 30 minutes (tracked as Q88 in the restart-fix PR).
 - **Needs:** the AWS window (the owner's word and an approval click for each run).
 - **Estimate:** the AWS runs and any build: re-estimate.
 
