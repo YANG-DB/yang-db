@@ -117,8 +117,8 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   Its saved pages are listed and served. Asking it for a *next* page answers **409** with the reason: the iterator
   lives only in the task that made it until F35.3b, so **keep sticky sessions** (and F35.4 removes them). A task
   replaced by ECS loses its open cursors; their clients get the 409 and re-post the query. Within the lease time after
-  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone. Since 0.18.0 (F35.3b, the
-  plan read back) a query document also carries its chosen plan in a compact form (field `plan`, `"version":2`, and
+  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone. Since 0.21.0 (F35.3b, the
+  plan read back; in 0.18.0 to 0.20.0 the plan was not saved, Q60) a query document also carries its chosen plan in a compact form (field `plan`, `"version":2`, and
   `maxRows`), so a **new** cursor on a query read back after a restart, or on another task, is created there instead
   of answering 409; that task then holds the new cursor. Queries saved by an earlier version, plans with a join and
   queries with inner queries still answer 409. Nothing changes in the permissions: the same `index` and `read` on
@@ -250,7 +250,9 @@ below (`read` and `indices:admin/mappings/get` on the indices you point it at). 
 The engine reads its configuration only from the config file in the image, not from environment variables, and keeps
 ontologies and index providers sent to its API on the task's own disk: they survive a restart of the same container
 (index providers since 0.21), not the replacement of the task, and a second task does not have
-them. New or multiple tasks still need baked files or a later shared store. So build one image that carries both:
+them. New or multiple tasks still need baked files or a later shared store. Since 0.21 a broken file in `ontology/`
+(not valid JSON, or an unknown top-level field) stops the task at startup with the file's name in the log, as one in
+`indexProvider/` does; before, it was loaded as an empty ontology. So build one image that carries both:
 
 ```bash
 mkdir -p yangdb-image/ontology yangdb-image/indexProvider
@@ -554,8 +556,8 @@ future edit of the `TargetGroupAttributes` block.
   30000 today). Right after a task dies, the design implies a client may have to retry until the
   lease passes; the exact answer in that window is not specified yet.
 - The engine tasks share the one `fuse_system` index on the domain; the permissions are expected to stay the same (`index` and `read`).
-- Known gaps in the design: an `Agg` plan cannot be read back (Q60) and the cursor-id race on a read-back query is
-  unverified.
+- Known gap in the design: the cursor-id race when two tasks each make a cursor on the same read-back query is
+  unverified, and reachable since Q60 (the saved plan could not be read back) is fixed in 0.21.0: keep sticky sessions.
 - Other session state is separate: `fuse-mcp` keeps its sessions in memory in one task (see the MCP bullet above), so
   its stickiness is not covered by this change.
 

@@ -21,53 +21,47 @@ package com.yangdb.fuse.dispatcher.ontology;
  */
 
 
+import com.fasterxml.jackson.core.JsonParseException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.OntologyFinalizer;
-import com.yangdb.fuse.model.resourceInfo.FuseError;
-import javaslang.Tuple2;
-import javaslang.collection.Stream;
 import org.apache.commons.io.FilenameUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
 import java.net.URISyntaxException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 
 /**
+ * The ontologies of a directory's *.json files, read at startup. {@link #add} writes to the directory, so a restart on
+ * the same disk reads the ontology back.
+ *
  * Created by roman.margolis on 02/10/2017.
  */
 public class DirectoryOntologyProvider implements OntologyProvider {
-    private final ObjectMapper mapper = new ObjectMapper();
-    private String dirName;
+    private static final Logger logger = LoggerFactory.getLogger(DirectoryOntologyProvider.class);
 
     //region Constructors
-    public DirectoryOntologyProvider(String dirName) {
-        this.dirName = dirName;
-        this.ontologies = new HashMap<>();
-        String currentDir = System.getProperty("user.dir");
-
-        File dir = new File(Paths.get(currentDir, dirName).toString());
-        if (!dir.exists()) {
-            dir = new File(Thread.currentThread().getContextClassLoader().getResource(dirName).getFile());
-        }
-        if (dir.exists()) {
-            this.ontologies =
-                    Stream.of(dir.listFiles() == null ? new File[0] : dir.listFiles())
-                            .filter(file -> FilenameUtils.getExtension(file.getName()).equals("json"))
-                            .filter(file -> !FilenameUtils.getBaseName(file.getName()).toLowerCase().contains("transformation"))
-                            .toJavaMap(file -> {
-                                try {
-                                    Ontology ontology = OntologyFinalizer.finalize(mapper.readValue(file, Ontology.class));
-                                    return new Tuple2<>(ontology.getOnt(), ontology);
-                                } catch (IOException e) {
-                                    return new Tuple2<>(FilenameUtils.getBaseName(file.getName()), new Ontology());
-                                }
-                            });
-        }
+    public DirectoryOntologyProvider(String dirName) throws URISyntaxException {
+        this.directory = new ProviderDirectory(dirName, "ontology", ".json");
+        this.directory.readAll(file -> {
+            if (FilenameUtils.getBaseName(file.getName()).toLowerCase().contains("transformation")) {
+                return null;
+            }
+            JsonNode json = mapper.readTree(file);
+            if (!json.isObject()) {
+                throw new JsonParseException(null, "not a JSON object");
+            }
+            // the directory also holds the mapping provider's files, which name no "ont"
+            if (!json.hasNonNull("ont")) {
+                logger.warn("{} has no \"ont\", so it is not read as an ontology", file.getName());
+                return null;
+            }
+            Ontology ontology = OntologyFinalizer.finalize(mapper.treeToValue(json, Ontology.class));
+            this.ontologies.put(ontology.getOnt(), ontology);
+            return ontology.getOnt();
+        });
     }
     //endregion
 
@@ -82,30 +76,19 @@ public class DirectoryOntologyProvider implements OntologyProvider {
         return ontologies.values();
     }
 
+    /** written to the directory first: an ontology that is refused or can't be written leaves the registered one in place */
     @Override
     public synchronized Ontology add(Ontology ontology) {
-        ontologies.put(ontology.getOnt(), OntologyFinalizer.finalize(ontology));
-        //store locally
-        String currentDir = System.getProperty("user.dir");
-        File dir = new File(Paths.get(currentDir, dirName).toString());
-        if (!dir.exists()) {
-            dir = new File(Thread.currentThread().getContextClassLoader().getResource(dirName).getFile());
-        }
-
-        if (dir.exists()) {
-            Path path = Paths.get(dir.getAbsolutePath()+"/"+ontology.getOnt()+".json");
-            try {
-                Files.write(path, mapper.writeValueAsBytes(ontology));
-            } catch (IOException e) {
-                throw new FuseError.FuseErrorException("Failed writing file for new Ontology ["+ontology.getOnt()+"] ",e.getCause());
-            }
-        }
-
+        OntologyFinalizer.finalize(ontology);
+        directory.store(ontology.getOnt(), mapper, ontology);
+        ontologies.put(ontology.getOnt(), ontology);
         return ontology;
     }
     //endregion
 
     //region Fields
-    private Map<String, Ontology> ontologies;
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final ProviderDirectory directory;
+    private final Map<String, Ontology> ontologies = new HashMap<>();
     //endregion
 }

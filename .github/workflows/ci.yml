@@ -461,6 +461,10 @@ jobs:
       - name: A posted index provider survives a restart
         run: python3 docker/e2e/provider_restart.py --restart-cmd "docker restart dragons-graph"
 
+      # Q60: a query saved with its plan answers a new cursor after a restart with the same rows (count filters, distinct)
+      - name: The plans of saved queries survive a restart
+        run: python3 docker/e2e/plan_restart.py --restart-cmd "docker restart dragons-graph"
+
       # Rehearsal of the smoke test's engine_tasks=2 flow (docs/deploy/aws/smoke/balancer.sh): a second engine on the
       # compose network, nginx least_conn in front of both, the checks with --balancer and --tasks (saved page and next
       # page across tasks, next pages through the balancer, the same load on one engine and through the balancer, each

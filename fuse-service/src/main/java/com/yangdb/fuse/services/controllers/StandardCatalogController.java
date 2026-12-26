@@ -27,8 +27,10 @@ import com.google.inject.Inject;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.ContentResponse.Builder;
+import com.yangdb.fuse.model.transport.Status;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
@@ -72,9 +74,18 @@ public class StandardCatalogController implements CatalogController {
 
     @Override
     public ContentResponse<Ontology> addOntology(Ontology ontology) {
-        return Builder.<Ontology>builder(OK, NOT_FOUND)
-                .data(Optional.of(this.ontologyProvider.add(ontology)))
-                .compose();
+        try {
+            return Builder.<Ontology>builder(OK, NOT_FOUND)
+                    .data(Optional.of(this.ontologyProvider.add(ontology)))
+                    .compose();
+        } catch (FuseError.FuseErrorException e) {
+            //Q92: a name that can't be a file name is the caller's error, 400
+            Status status = StandardQueryController.refusalStatus(e.getError(), INTERNAL_SERVER_ERROR);
+            return Builder.<Ontology>builder(status, status)
+                    .data(Optional.empty())
+                    .error(e)
+                    .compose();
+        }
     }
 
     @Override

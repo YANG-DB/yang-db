@@ -8,6 +8,7 @@ import com.google.common.collect.Lists;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.schema.IndexProvider;
+import com.yangdb.fuse.unipop.controller.discrete.DerivedVertexSearch;
 import com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
@@ -17,9 +18,11 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * ROADMAP F51.1: the schema a Filter entity generates. {@code CancelledFlight} of {@code Flight} on the event index
@@ -146,6 +149,47 @@ public class FilterEntitySchemaTest {
         // the airport's side keeps the base pair only: a hop into CancelledFlight is checked at the far end
         GraphEdgeSchema in = Iterables.getOnlyElement(schema.getEdgeSchemas("Airport", Direction.IN, "DepartsFrom"));
         Assert.assertEquals("Flight", in.getEndB().get().getLabel().get());
+    }
+
+    /** the relationships a query starting at the entity aggregates, as "relationship from source" */
+    private static List<String> sources(GraphElementSchemaProvider schema, String derived) {
+        return DerivedVertexSearch.sources(schema, derived).stream()
+                .map(s -> s.getLabel() + " from " + s.getEndA().get().getLabel().get())
+                .collect(Collectors.toList());
+    }
+
+    /** KNOWN_ISSUES Q89: the Filter entity's own pair is the base's documents again */
+    @Test
+    public void testAFilterEntityAddsNoSourceToADerivedEntity() throws Exception {
+        String dir = "../../examples/flights/event/";
+        GraphElementSchemaProvider plain = schema(read(dir + "FlightEvents.json"), read(dir + "FlightEvents-indexProvider.json"));
+        List<String> expected = Arrays.asList("DepartsFrom from Flight", "ArrivesAt from Flight");
+        Assert.assertEquals(expected, sources(plain, "Airport"));
+
+        ObjectNode ontology = flightsOntology();
+        addPair(ontology, "ArrivesAt", "CancelledFlight", "Airport");
+        GraphElementSchemaProvider withFilter = schema(ontology, flightsProvider());
+        Assert.assertEquals(expected, sources(withFilter, "Airport"));
+        Assert.assertTrue(DerivedVertexSearch.isDerived(withFilter, "Airport"));
+    }
+
+    /** two real source types on the same index and field (Log and Span to Service) are both read */
+    @Test
+    public void testEachStoredSourceEntityOfADerivedEntityIsASource() throws Exception {
+        ObjectNode ontology = flightsOntology();
+        addEntityType(ontology, "Booking", "price");
+        addPair(ontology, "DepartsFrom", "Booking", "Airport");
+        ObjectNode provider = flightsProvider();
+        ObjectNode booking = null;
+        for (com.fasterxml.jackson.databind.JsonNode entity : provider.get("entities")) {
+            if (entity.get("type").asText().equals("Flight")) {
+                booking = entity.deepCopy();
+            }
+        }
+        booking.put("type", "Booking");
+        ((ArrayNode) provider.get("entities")).add(booking);
+        Assert.assertEquals(Arrays.asList("DepartsFrom from Flight", "DepartsFrom from Booking", "ArrivesAt from Flight"),
+                sources(schema(ontology, provider), "Airport"));
     }
 
     @Test

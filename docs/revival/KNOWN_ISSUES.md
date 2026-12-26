@@ -322,6 +322,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   queries saved before 0.18.0, plans with a join, and queries with inner queries. Tests: `PlanCodecTest`,
   `PlanCodecPlannerTest`, `PlanCodecTranslationTest`, `PersistentResourceStorePlanTest`, `CursorDriverBaseTest`,
   `PersistentResourceStoreIT`.
+- **Works on a running engine from 0.21.0 only:** until then the engine saved no plan, so the 409 stayed (see the second
+  part of Q60).
 
 ### Q47 — Creating a cursor on an unknown query answers 500, not the intended error · **fixed** (PR for F35.4)
 - **Found by** the F35.3a characterization tests (2026-12-09). `CursorDriverBase.create` on an unknown query returns
@@ -381,8 +383,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Cause:** `DirectoryOntologyProvider.add` writes the ontology to the `ontology` directory; `DirectoryIndexProvider.add` only changed a map in memory.
 - **Fix:** `add` also writes the provider to the `indexProvider` directory, over the file its ontology was read from. It writes a temporary file and renames it, so an engine that is killed while writing leaves the old file or the new one (not synced to disk: a power failure of the host is not covered). An ontology name that is not a file name is refused (400), and a provider that can't be written is not registered (500).
 - **Open:** the directory is on the engine's own disk. New or multiple tasks still need baked files or a later shared store.
-- **Flagged, not fixed:** `DirectoryOntologyProvider.add` uses the ontology's name in the file path unchecked (`../x` writes outside the directory) and does not write atomically; at startup it reads a broken file as an empty ontology, without an error.
+- **Flagged here, fixed in Q92:** `DirectoryOntologyProvider` had the same path, write and broken-file problems.
 - **Tests:** `DirectoryIndexProviderTest`, and `docker/e2e/provider_restart.py` in CI's Docker e2e job.
+
+### Q92 — An ontology's name is written into a file path unchecked; a broken ontology file is read as empty · **fixed** (0.21, 2026-12-26)
+- **Found** by the review of #570 (Q86).
+- **Symptom:** `POST /fuse/catalog/ontology` with `"ont": "../x"` wrote `x.json` outside the `ontology` directory. The file was not written atomically, so an engine killed while writing left half a file, and the next startup read that as an ontology without types, without an error.
+- **Fix:** `DirectoryOntologyProvider` and `DirectoryIndexProvider` share one `ProviderDirectory` (fuse-core). A new name that is empty, starts with `.` or contains `/` or `\` is refused with 400. The file is written to a temporary file and renamed, before the ontology is registered: one that can't be written is not registered (500). A `*.json` file that can't be read as an ontology stops startup, with the file's name in the error; hidden files are skipped.
+- **Also changed:** a JSON object without `ont` is not an ontology: it is skipped with a warning in the log. The shipped `mapping.json` (the mapping provider's) and `OntologyStructure.json` are such files; `GET /fuse/catalog/ontology` listed each as an ontology without a name. An ontology that was read from a file with another name is written back to that file, not to a second one.
+- **Flagged, not fixed:** (1) an ontology whose name contains "transformation" is written but skipped at the next startup, because such files belong to the transformer provider. (2) `DirectoryOntologyMappingProvider` and `DirectoryOntologyTransformerProvider` still read a broken file as an empty one. (3) `POST /fuse/mapping/register` doesn't look at the answer of `addOntology`, so it says "registered" when the ontology was refused or couldn't be written. (4) `OntologyStructure.json` is not read by any code. (5) `DirectiveType` has no constructor Jackson can use, so an ontology file with `directives` (the OWL importer makes them) can't be read: it was loaded as empty, now it stops startup.
+- **Tests:** `DirectoryOntologyProviderTest`, and the POST tests of `CatalogOntologyAiContextTest`.
 
 ### Q87 — A search that fails on the first page is answered as an empty 201 · **open** (owner decision; planned as the second part of the Q86 work)
 - **Cause:** `BudgetedSearch.emptyUnlessRefused`, used by `LoggingSearchController` and `LoggingSearchVertexController`, passes on budget refusals (Q67) and turns every other failure into no results. A missing index, for one, looks like a query without matches; that is what hid Q86.
@@ -409,11 +419,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Cause:** `load_ldbc.py` and `load_openalex.py` ignored the `csv/load` answer, so a 200 that carried `failures` (or an `error`) counted as ok. `load_flights.py`, `load_imdb.py` and `docker/e2e/load_tutorial.py` already count them; `load_otel.py` and `load_samples.py` check the `_bulk` answer.
 - **Fix:** both loaders now raise on any failed row, so the step prints FAIL and the exit code is 1. Tests: `test_ldbc.py` (`test_a_200_answer_that_reports_failed_rows_fails_the_load`), `test_openalex.py` (`LoadCheckTest`).
 
-### Q89 — A Filter entity doubles the terms aggregations of every query that starts at a Derived entity · **open** (found 2026-12-26)
+### Q89 — A Filter entity doubles the terms aggregations of every query that starts at a Derived entity · **fixed** (0.21; found 2026-12-26)
 - **Found** while writing [logical-entity-to-query](../tutorial/logical-entity-to-query.md): the slow log showed the same terms aggregation more than once per relationship. One run is while planning (the count cost is cached 10 minutes, `CountCostEstimator.java:86`) and one while executing (`DiscreteElementReduceController.java:93-95`, `DiscreteElementVertexController.java:133-135`).
-- **Cause of the doubling:** `DerivedVertexSearch.sources()` dedupes on index, id field and source entity (`DerivedVertexSearch.java:84-87`), so a registered `Filter` entity such as `CancelledFlight` adds a source on the same index that is searched again. The rows are correct, the work is wasted. Both relationships are read because the search is not told the next hop.
+- **Cause of the doubling:** `DerivedVertexSearch.sources()` deduped on index, id field and source entity only, so a registered `Filter` entity such as `CancelledFlight` added a source on the same index that was searched again. The rows were correct, the work was wasted. Both relationships are read because the search is not told the next hop.
 - **Cost:** on the 13,059-flight sample about 1.1 to 2.2 ms per aggregation and no measurable end-to-end difference; large or multi-shard indices not measured.
-- **Proposed fix, not started:** skip `Filter`-entity sources in `DerivedVertexSearch.sources()`; about 1 unit, Opus. A wider fix that passes the next hop to the search is about 3 units and not proposed now.
+- **Proposed fix:** skip `Filter`-entity sources in `DerivedVertexSearch.sources()`; about 1 unit, Opus. A wider fix that passes the next hop to the search is about 3 units and not proposed now.
+- **Fix:** `sources()` skips a relationship whose source is a `Filter` entity: its documents are its base's, and the schema refuses a `Filter` pair without its base's pair. Several stored source types (Log and Span to Service) are still read one by one. Both relationships of the entity are still read, once while planning and once while executing. Tests: `FilterEntityEventIndexTraversalTest` (`testADerivedEntityIsReadOncePerRelationshipWithAFilterEntityRegistered`), `FilterEntitySchemaTest`.
 
 ### Q90 — Range and prefix filters on `id` answer no rows without an error · **open** (found 2026-12-25, not investigated)
 - **Found** by the multi-engine experiment ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): `h.id >= '10000000'` and `h.id STARTS WITH '1000000'` answer no rows and no error, although 600,496 stored ids are in that range; `h.id = ...` works. Cause not investigated.
@@ -723,7 +734,25 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   makes a posted v1 query with an `Agg` parse, and no planner step reads an `Agg`: tried on the planner, its condition was
   dropped in silence or the planning failed with a null pointer. So `AsgStepsValidatorStrategy` refuses such a query and
   points to the `FunctionRelProp` count constraint. (The V1 schema lists `Agg` as "accepted, not specified", as it did
-  while it could not be parsed; that text is unchanged.)
+  while it could not be parsed; that text is unchanged.) Owner decision 2026-12-26: `Agg` stays listed.
+- **Second part: no plan was read back, with an aggregation or without** (found 2026-12-26 on a live engine, Dragons data):
+  after a restart a new cursor answered 409 for 11 of 11 saved Cypher queries (each count filter operator, `AND`, `OR`,
+  `distinct`, and one without an aggregation) and a V1 query's plan was not saved either. The log said "plan not saved
+  ... node 1 is outside the ASG and has children". The engine plans through `UnionPlanSearcher`, which plans a *copy* of
+  the ASG, and `PlanCodec` (0.18.0, #433) looked for the very node of the ASG. Its tests ran the inner planner, which plans the
+  ASG itself, so they passed. The Q46 fix of 0.18.0 therefore did not work on a running engine in 0.18.0 to 0.20.0.
+- **Fix of the second part:** `PlanCodec` writes a node by its number when it shares its *element* with the ASG (a copy
+  does), and any other node as its element, without children (no step after planning reads them). The saved format is
+  still version 2. A query saved before this fix has no plan and keeps answering 409.
+- **Now reachable:** two engine tasks that each make a cursor on the same read-back query. Each task counts cursor ids by
+  itself, so both can give the same id and overwrite each other's cursor document. The 409 hid this; it was read in the
+  code, not reproduced, and belongs to F35.3b PR B. Sticky sessions stay needed.
+- **Aggregations a plan can hold:** count filters (`count(k) > n`) and `distinct(f)`. `sum`, `avg`, `min`, `max` and a
+  returned `count(...)` are not planned (Cypher refuses them; the projection's aggregate route computes them), so there
+  is no plan of theirs to read back.
+- **Tests of the second part:** `PlanCodecPlannerTest` (the engine's searcher; failed before), `PlanCodecTest`,
+  `PlanCodecTranslationTest` (each count operator, `distinct`), and in CI `docker/e2e/plan_restart.py` (the 11 queries,
+  same rows after a restart; 0 of 11 before, 11 of 11 after).
 - **Tests:** `EBaseReadBackTest` (every registered element type, and an ASG with an `Agg` field by field; both failed before),
   `PlanCodecTest` (its group-by operators now wrap an `Agg`), `AsgStepsValidatorStrategyTest`.
 

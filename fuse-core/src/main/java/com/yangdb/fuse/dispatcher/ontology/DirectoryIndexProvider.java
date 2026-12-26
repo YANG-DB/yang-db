@@ -25,22 +25,12 @@ package com.yangdb.fuse.dispatcher.ontology;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.model.BuildVersion;
-import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.schema.Entity;
 import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.model.schema.IndexProviderRules;
 import com.yangdb.fuse.model.schema.Relation;
-import javaslang.collection.Stream;
-import org.apache.commons.io.FilenameUtils;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -57,27 +47,13 @@ import java.util.Optional;
 public class DirectoryIndexProvider implements IndexProviderFactory {
     //region Constructors
     public DirectoryIndexProvider(String dirName) throws URISyntaxException {
-        String currentDir = System.getProperty("user.dir");
-
-        File dir = new File(Paths.get(currentDir, dirName).toString());
-        if(!dir.exists()) {
-            dir = new File(Thread.currentThread().getContextClassLoader().getResource(dirName).toURI());
-        }
-        this.dir = dir;
-        Stream.of(dir.listFiles() == null ? new File[0] : dir.listFiles())
-                // hidden: macOS writes a binary ._x.conf next to each x.conf on some drives, also next to those add() writes
-                .filter(file -> FilenameUtils.getExtension(file.getName()).equals("conf") && !file.isHidden())
-                .sorted()
-                .forEach(file -> {
-                    try {
-                        // F51.1: a mapping this engine doesn't understand is refused, not read as something else
-                        IndexProvider provider = IndexProviderRules.validate(mapper.readValue(file, IndexProvider.class), BuildVersion.get());
-                        this.map.put(provider.getOntology(), provider);
-                        this.files.put(provider.getOntology(), file);
-                    } catch (IOException e) {
-                        throw new FuseError.FuseErrorException( "Error reading index provider ",e,new FuseError("Error reading index provider ",file.getName()));
-                    }
-                });
+        this.directory = new ProviderDirectory(dirName, "index provider", "IndexProvider.conf");
+        this.directory.readAll(file -> {
+            // F51.1: a mapping this engine doesn't understand is refused, not read as something else
+            IndexProvider provider = IndexProviderRules.validate(mapper.readValue(file, IndexProvider.class), BuildVersion.get());
+            this.map.put(provider.getOntology(), provider);
+            return provider.getOntology();
+        });
     }
     //endregion
 
@@ -100,7 +76,7 @@ public class DirectoryIndexProvider implements IndexProviderFactory {
     public IndexProvider add(IndexProvider indexProvider) {
         IndexProviderRules.validate(indexProvider, BuildVersion.get());
         synchronized (this.versions) {
-            store(indexProvider);
+            directory.store(indexProvider.getOntology(), mapper, indexProvider);
             map.put(indexProvider.getOntology(),indexProvider);
             this.versions.merge(indexProvider.getOntology(), 1L, Long::sum);
         }
@@ -117,37 +93,6 @@ public class DirectoryIndexProvider implements IndexProviderFactory {
     //endregion
 
     //region Private Methods
-    /** written to a temporary file, then renamed over the ontology's file: startup never reads half a provider */
-    private void store(IndexProvider provider) {
-        String ontology = provider.getOntology();
-        File file = this.files.containsKey(ontology) ? this.files.get(ontology) : newFile(ontology);
-        Path temp = Paths.get(file.getPath() + ".tmp");
-        try {
-            try {
-                mapper.writeValue(temp.toFile(), provider);
-                Files.move(temp, file.toPath(), StandardCopyOption.ATOMIC_MOVE);
-            } finally {
-                Files.deleteIfExists(temp);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException("Failed writing the index provider of ontology [" + ontology + "]", e);
-        }
-        this.files.put(ontology, file);
-    }
-
-    /** the file of an ontology that has none yet; a file of that name that holds another ontology is left alone */
-    private File newFile(String ontology) {
-        if (ontology == null || ontology.trim().isEmpty() || ontology.startsWith(".") || ontology.matches("(?s).*[/\\\\\\x00].*")) {
-            String message = "index provider: \"ontology\" must be a name with no \"/\" or \"\\\" that doesn't start with \".\", not \"" + ontology + "\"";
-            throw new FuseError.FuseErrorException(message, new FuseError.Refusal("Index provider error", message));
-        }
-        File file = new File(this.dir, ontology + "IndexProvider.conf");
-        for (int i = 2; this.files.containsValue(file); i++) {
-            file = new File(this.dir, ontology + "IndexProvider-" + i + ".conf");
-        }
-        return file;
-    }
-
     /** a provider as it was posted: its getters also list each nested type at the top level, which a reload would add up */
     private abstract static class AsPosted {
         @JsonIgnore
@@ -160,10 +105,8 @@ public class DirectoryIndexProvider implements IndexProviderFactory {
 
     //region Fields
     private final ObjectMapper mapper = new ObjectMapper().addMixIn(IndexProvider.class, AsPosted.class);
-    private final File dir;
+    private final ProviderDirectory directory;
     private final Map<String, IndexProvider> map = new HashMap<>();
-    /** the file each ontology's provider was read from or written to */
-    private final Map<String, File> files = new HashMap<>();
     private final Map<String, Long> versions = new HashMap<>();
     //endregion
 }
