@@ -4682,7 +4682,9 @@
               "maxNodes",
               "maxFrontier",
               "maxEdgesPerNode",
-              "timeoutMs"
+              "timeoutMs",
+              "maxPaths",
+              "scanLimit"
             ],
             "description": "on a refused traversal budget only: the budget that ran out"
           },

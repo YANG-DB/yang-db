@@ -109,14 +109,24 @@ class LoaderTest(unittest.TestCase):
         labels = {r["rType"] for r in ldbc_data.ontology()["relationshipTypes"]}
         self.assertEqual({s[0] for s in ldbc_data.EDGES}, labels)
 
-    def _run_with_fake_engine(self, fail_label=None):
+    def test_a_200_answer_that_reports_failed_rows_fails_the_load(self):
+        problems, _ = self._run_with_fake_engine(answer={"responses": [{"successes": [], "failures": [{"error": "oom"}]}]})
+        self.assertEqual(problems, len(ldbc_data.ENTITIES) + len(ldbc_data.EDGES))
+        problems, _ = self._run_with_fake_engine(answer={"error": {"message": "stopped"}})
+        self.assertGreater(problems, 0)
+
+    def test_an_answer_with_only_successes_passes(self):
+        problems, _ = self._run_with_fake_engine(answer={"responses": [{"successes": ["a"], "failures": []}]})
+        self.assertEqual(problems, 0)
+
+    def _run_with_fake_engine(self, fail_label=None, answer=None):
         calls = []
 
         def fake(method, url, body=None, timeout=0):
             calls.append((method, url))
             if fail_label and f"label={fail_label}&" in url + "&":
                 raise urllib.error.HTTPError(url, 500, "boom", None, io.BytesIO(b"bad rows"))
-            return {}
+            return {} if answer is None or "csv/load" not in url else answer
         real, load_ldbc.http = load_ldbc.http, fake
         try:
             problems = load_ldbc.load("http://engine/fuse", "http://os", FIXTURE, reset=True)

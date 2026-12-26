@@ -36,6 +36,7 @@ import com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.asgQuery.AsgShortestPath;
 import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.budget.TraversalBudget;
@@ -44,6 +45,7 @@ import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.QueryMetadata;
+import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
@@ -72,6 +74,7 @@ import java.lang.reflect.Proxy;
 import java.net.HttpURLConnection;
 import java.net.ServerSocket;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Optional;
@@ -99,10 +102,14 @@ public class BudgetRefusalRoutesTest {
                 new Class[]{CursorDriver.class}, (proxy, method, args) -> "create".equals(method.getName())
                         ? Optional.of(new CursorResourceInfo("/fuse/query/" + args[0] + "/cursor/1", "1",
                         (CreateCursorRequest) args[1], "/fuse/query/" + args[0] + "/cursor/1/page")) : null);
-        return new QueryDriverBase(cursors, pages, null, null, query -> INVALID.equals(query.getName())
+        return new QueryDriverBase(cursors, pages, null, type -> query -> shortestPath(),
+                query -> INVALID.equals(query.getName()) || INVALID.equals(query.getOnt())
                 ? new ValidationResult(false, "stub", "not allowed") : ValidationResult.OK, new InMemoryResourceStore(), URLS) {
             @Override
             protected Optional<QueryResourceInfo> create(CreateJsonQueryRequest request, QueryMetadata metadata) {
+                if (request.getQuery().contains("shortestPath")) {
+                    return super.create(request, metadata);
+                }
                 return Optional.of(new QueryResourceInfo(null, "/fuse/query/" + metadata.getId(), metadata.getId(),
                         "/fuse/query/" + metadata.getId() + "/cursor"));
             }
@@ -127,6 +134,17 @@ public class BudgetRefusalRoutesTest {
                 return asgQuery;
             }
         };
+    }
+
+    /** {@code (a:Person)-[:Know]->(b:Person)} marked as shortestPath of up to 2 hops, so length 1 is a probe */
+    private static AsgQuery shortestPath() {
+        AsgQuery query = AsgQuery.Builder.start("q", "Dragons")
+                .next(AsgQuery.Builder.typed(1, "Person", "a"))
+                .next(AsgQuery.Builder.rel(2, "Know", Rel.Direction.R, "k"))
+                .next(AsgQuery.Builder.typed(3, "Person", "b"))
+                .build();
+        query.setShortestPath(new AsgShortestPath(2, 2));
+        return query;
     }
 
     @BeforeClass
@@ -235,6 +253,18 @@ public class BudgetRefusalRoutesTest {
                 "{\"id\":\"i1\",\"name\":\"" + INVALID + "\",\"ontology\":\"Dragons\",\"query\":" + query + "}")}) {
             Assert.assertEquals(reply.body, 400, reply.status);
             Assert.assertTrue(reply.body, reply.body.contains("stub:[not allowed]"));
+        }
+    }
+
+    /** Q85: a shortestPath() probe the validator refuses answered 500; now 400, naming the probe's length */
+    @Test
+    public void testAShortestPathProbeTheValidatorRefusesIsABadRequest() throws Exception {
+        String path = "MATCH shortestPath((a:Person)-[:Know*..2]->(b:Person)) RETURN *";
+        String run = "/fuse/query/cypher/run?ontology=" + INVALID + "&query=" + URLEncoder.encode(path, "UTF-8");
+        for (Reply reply : new Reply[]{call("GET", run, null), call("POST", run, null), call("POST", "/fuse/query/cypher",
+                "{\"id\":\"s1\",\"name\":\"s1\",\"query\":\"" + path + "\",\"ontology\":\"" + INVALID + "\"}")}) {
+            Assert.assertEquals(reply.body, 400, reply.status);
+            Assert.assertTrue(reply.body, reply.body.contains("shortestPath() length 1: stub:[not allowed]"));
         }
     }
 

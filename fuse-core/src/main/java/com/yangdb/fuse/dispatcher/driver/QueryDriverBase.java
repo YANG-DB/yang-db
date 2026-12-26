@@ -589,7 +589,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             rung = rewrite(rung);
             final ValidationResult validationResult = validateAsgQuery(rung);
             if (!validationResult.valid()) {
-                throw new IllegalArgumentException(refusal(validationResult).getErrorDescription());
+                throw new FuseError.FuseErrorException(refusal(validationResult));
             }
             final QueryMetadata probe = new QueryMetadata(metadata.getType(), metadata.getStorageType(), probeId,
                     metadata.getName(), metadata.isSearchPlan(), System.currentTimeMillis(), metadata.getTtl());

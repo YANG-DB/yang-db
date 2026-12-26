@@ -368,12 +368,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Found** while recording the F47 showcase page (#550). The engine answered HTTP 500 with "Ontology doesn't Allow such Relation with Entities construct".
 - **Cause:** the query driver turned every query the validator refuses into a plain `FuseError`, which the routes answer with 500. It wasn't specific to classes: `(k:Kingdom)-[:OriginatedIn]-(d:Dragon)`, an OR or optional branch only some subtypes have, and any other validator refusal (V1 or Cypher) answered 500 too.
 - **Fix:** a query the validator refuses is a `FuseError.Refusal`: HTTP 400 on the routes that create or run a query. The query stays refused, and the message now names the relationship, the types that don't fit, the node, and for an undirected relationship that it is checked from its first node.
-- **Left as is:** a `shortestPath()` probe (a length below the maximum) that the validator refuses still answers 500 (`testRungFailureIsPrefixedWithItsLength` pins that on purpose). `/plan` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) keep the status they had.
+- **Left as is:** a `shortestPath()` probe the validator refuses still answered 500; fixed later in Q85. `/plan` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) keep the status they had.
 
-### Q85 — A `shortestPath()` probe the validator refuses answers 500 where a 400 may be right · **open, owner decision** (flagged 2026-12-25)
-- **Found** while fixing Q80 (#555): a query the validator refuses answers HTTP 400 on the routes that create or run a query, but a `shortestPath()` probe (a length below the maximum) that the validator refuses still answers 500.
-- **Why left:** `testRungFailureIsPrefixedWithItsLength` pins the 500 on purpose (the failure message is prefixed with the probe's length).
-- **Decision for the owner:** keep 500 for probes (they are the engine's own attempts), or answer 400 like any refused query and change that test.
+### Q85 — A `shortestPath()` probe the validator refuses answered 500 where a 400 is right · **fixed** (#563, 2026-12-25)
+- **Found** while fixing Q80 (#555): a query the validator refuses answers HTTP 400 on the routes that create or run a query, but a `shortestPath()` probe (a length below the maximum) that the validator refuses still answered 500.
+- **Cause:** the probe threw the refusal as a plain `IllegalArgumentException`, which the ladder reports as an engine error.
+- **Fix:** the probe keeps the `FuseError.Refusal`, so the same routes answer 400. The message still starts with the length, such as `shortestPath() length 1: ...`; the error code is now `Query`, as for other refused queries, instead of `shortestPath`. A probe that fails for another reason while it runs still answers 500, including one that runs out of its traversal budget (the final page answers 422 for that; not changed here). `/plan`, `findPath`, `getVertex` and `getNeighbors` keep the status they had.
+- **Tests:** `QueryDriverBaseShortestPathTest` (the refusal, and a probe that fails while it runs) and `BudgetRefusalRoutesTest` (over HTTP: 500 before the fix, 400 after).
 
 ### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
@@ -385,24 +386,28 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q83 — LDBC query L10 on SF0.1 answers 422 on the default maxPaths · **open** (flagged 2026-12-24, cause not investigated)
 - **Found** while recording the LDBC page (#552): L10 is the one query of the page without a recorded answer (the others are recorded). Not known whether the budget is right to refuse it or the query plan multiplies partial paths.
 
-### Q84 — The loaders may print ok while OpenSearch was killed for lack of memory · **open** (observed once, not investigated)
+### Q84 — The loaders may print ok while OpenSearch was killed for lack of memory · **fixed** (0.21)
 - **Observed** with `load_ldbc.py`: it reported success while OpenSearch had been killed (out of memory). Other loaders were not checked.
+- **Cause:** `load_ldbc.py` and `load_openalex.py` ignored the `csv/load` answer, so a 200 that carried `failures` (or an `error`) counted as ok. `load_flights.py`, `load_imdb.py` and `docker/e2e/load_tutorial.py` already count them; `load_otel.py` and `load_samples.py` check the `_bulk` answer.
+- **Fix:** both loaders now raise on any failed row, so the step prints FAIL and the exit code is 1. Tests: `test_ldbc.py` (`test_a_200_answer_that_reports_failed_rows_fails_the_load`), `test_openalex.py` (`LoadCheckTest`).
 
 ### Q79 — A typed target on a backward hop, such as `(d:Dragon)<-[:Own]-(p:Person)`, may read redundant properties from the wrong end · **open, unverified** (flagged 2026-12-24)
 - **Reported** by the F47 work (#548, class hierarchies); not reproduced and not investigated. The F47 note says properties on a
   backward or undirected hop are read from the node, so this may already be covered; no test is known for the typed-target case.
 
-### Q75 — The OpenAPI `Error.budget` enum lacks `maxPaths` and `scanLimit` · **open** (flagged 2026-12-24, not fixed)
+### Q75 — The OpenAPI `Error.budget` enum lacks `maxPaths` and `scanLimit` · **fixed** (0.21)
 - **Found:** noted in the Q73 PR (#540). The engine already answers 422 errors that name these two budgets (Q69, F2.2), but the
   enum of `budget` in the `Error` schema of `openapi.json` lists `maxNodes`, `maxFrontier`, `maxEdgesPerNode` and `timeoutMs`.
   A client generated from the spec (the Python client is) may reject or mis-type the value. Not reproduced with a generated client.
+- **Fix:** the enum lists `maxPaths` and `scanLimit`; the Python client's `ErrorBudget` enum got the same two values. Test: `test_errorBudgetEnumListsEveryBudgetTheEngineRefusesOn`. Also: `openapi_drift.py` skips AppleDouble `._*` files (it crashed on them on an external drive).
 
-### Q76 — A graph JSON load ends on a partition date it cannot read · **open** (flagged 2026-12-24, not reproduced here, not fixed)
+### Q76 — A graph JSON load ends on a partition date it cannot read · **open** (flagged 2026-12-24, not reproduced here, not fixed; assessed 2026-12-25: not a small change)
 - **Reported** in the batch notes after the Q62 work (#542), which found the same behaviour in the CSV load: a value the
   translation throws on (an unreadable partition date) ends the load (400 when nothing was sent yet, else a `load stopped`
   failure) instead of failing only its row. The graph JSON load is reported to do the same; it was not run for this entry.
   Q62's "Open decision" (fail only the row?) covers both. Related and already listed in Q62: a property value of the wrong type
   (`weight` = `abc`) is left out of the stored document without a report (CSV load).
+- **Assessed (2026-12-25):** the fix is a per-row catch in `CSVTransformer` and the JSON transform path plus the "fail only the row?" decision of Q62; it spans engine code in more than one loader, so it was left for its own PR.
 
 ### Q77 — Two tasks starting together can race creating `fuse_node_info` · **open** (flagged 2026-12-24, not fixed)
 - **Found:** noted in the Q71 PR (#544), "was there before": two engine tasks that start at the same moment can both try to

@@ -31,7 +31,8 @@ The modules, each with its own README: [fuse-asg](https://github.com/YANG-DB/yan
    It shows the real intermediate form after every translation (ASG, plan, traversal, the OpenSearch requests,
    result), the module responsible for each step, and how to inspect each one yourself.
 
-Read them in order, or jump to the second page and use the first as a reference.
+Read them in order, or jump to the second page and use the first as a reference. For the idea behind the types in a query,
+start with [From a logical entity to OpenSearch queries](../logical-entity-to-query.md).
 
 ## Words you'll meet
 

@@ -47,6 +47,7 @@ public class QueryDriverBaseShortestPathTest {
     private int maxHops;
     private boolean marked;
     private int failingRung;
+    private int brokenRung;
     /** the hops of each rung the stubbed page driver ran, in order */
     private List<Integer> probed;
 
@@ -57,6 +58,7 @@ public class QueryDriverBaseShortestPathTest {
         marked = true;
         maxHops = 4;
         failingRung = -1;
+        brokenRung = -1;
         CursorDriver cursors = (CursorDriver) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{CursorDriver.class},
                 (proxy, method, args) -> method.getName().equals("create")
                         ? Optional.of(new CursorResourceInfo("/c", "1", (CreateCursorRequest) args[1], "/p"))
@@ -68,6 +70,7 @@ public class QueryDriverBaseShortestPathTest {
                     QueryResource resource = store.getQueryResource((String) args[0]).get();
                     int hops = hops(resource.getAsgQuery());
                     probed.add(hops);
+                    if (hops == brokenRung) throw new IllegalStateException("page failed");
                     assertEquals(1, args[2]);
                     return Optional.of(new PageResourceInfo("/p", "1", 1, hops >= pathLength ? 1 : 0, 0, true));
                 });
@@ -154,15 +157,26 @@ public class QueryDriverBaseShortestPathTest {
     }
 
     @Test
-    public void testRungFailureIsPrefixedWithItsLength() {
+    public void testARungTheValidatorRefusesIsARefusalPrefixedWithItsLength() {
         pathLength = 3;
         failingRung = 2;
         QueryResourceInfo info = run(null).get();
         assertNotNull(info.getError());
-        assertTrue(info.getError().getErrorDescription(),
-                info.getError().getErrorDescription().startsWith("shortestPath() length 2: stub"));
-        // a rung that fails validation is not the user's refusal to read as 400: it stays a plain error (500)
-        assertFalse(info.getError() instanceof FuseError.Refusal);
+        assertEquals("shortestPath() length 2: stub:[rung refused]", info.getError().getErrorDescription());
+        // Q85: the caller's error, as for any query the validator refuses (Q80): the routes answer 400
+        assertTrue(info.getError() instanceof FuseError.Refusal);
+        assertEquals(java.util.Arrays.asList(1), probed);
+        assertEquals(0, store.getQueryResources().size());
+    }
+
+    /** Q85: only a refusal is the caller's error; a rung that fails while it runs stays a plain error (500) */
+    @Test
+    public void testARungThatFailsWhileItRunsIsNotARefusal() {
+        pathLength = 3;
+        brokenRung = 2;
+        FuseError error = run(null).get().getError();
+        assertEquals("shortestPath() length 2: page failed", error.getErrorDescription());
+        assertFalse(error instanceof FuseError.Refusal);
         assertEquals(0, store.getQueryResources().size());
     }
 
