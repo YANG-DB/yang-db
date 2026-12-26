@@ -250,6 +250,32 @@ One run against a standing domain, committed as [large-1m-standing.json](https:/
 What this does **not** show: it is one run, from a GitHub runner that is not a production client; the AWS cost was not measured; the
 10,000,000 and 100,000,000-row runs follow.
 
+### A partial, failed run at 10,000,000 rows (2026-12-26)
+
+One run against the same standing domain, the same day as the 1,000,000-row run above, committed as
+[large-10m-2-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/large-10m-2-standing.json) (its `scale` is `large-10m-2`; the
+earlier 10,000,000-row run of 2026-12-23 stays in `large-standing.json`) and shown on the
+[benchmark page](https://yang-db.github.io/yang-db/benchmarks/aws.html). It is **a failed run**: 47 checks passed, 17 failed, 26 informational. Every
+number below is in that file; a sum or ratio is marked *derived*.
+
+- **Setup:** as the 1,000,000-row run: OpenSearch 3.9; 3 data nodes (`r8g.large.search`), 100 GB of gp3 each; engine heap 2g.
+- **Bulk load:** 10,000,000 rows in 440.9 s, 22,683 rows/s, 0 failed rows, 40 requests of 250,000 rows. Against 28,563 rows/s at 1,000,000 rows
+  the same day on the same domain (*derived* comparison; the cause of the difference was not investigated).
+- **Projection of 100,000 rows:** normal run 9,710 ms, write 6,467 ms, read-back 13,382 ms over 101 pages.
+- **Projection of 10,000,000 rows:** 10,000,500 rows saved; normal run 433,128 ms, write 295,362 ms, full read-back 1,942,078 ms over 10,001 pages;
+  aggregate p50 185 ms; the first page read back took p50 109 ms against p50 289 ms for a rerun of the query.
+- **Latency and concurrency before the bulk load:** p50 368 ms (count of Dragon), 212 ms (first page of 10 Persons), 341 ms (one hop `MemberOf`);
+  50 of 50 queries right, 22.9 queries/s.
+- **What failed, and why:** all 17 failed checks ran after the session credentials had expired, about an hour into the run: the domain answered
+  HTTP 403 (the security token included in the request is expired) to the script's own signed calls, and the engine answered HTTP 500 once its own
+  credentials had expired. The failed checks are the reads with the bulk rows loaded, concurrency with the bulk rows (0 of 50 right, every query
+  HTTP 500), the node budget, the restart, the cluster health, the shards per node and the probe.
+- **Not measured at 10,000,000 rows:** latency, concurrency, the node budget and the restart with the bulk rows loaded; thread-pool rejections; the shard
+  spread; the storage bytes per row (the `storage` block is `null`; the 73.2 bytes per row of the 1,000,000-row run is not a 10,000,000-row result);
+  the AWS cost.
+- **Cause and fix:** the harness credentials lasted one hour (role chaining). The fix is in [PR #581](https://github.com/YANG-DB/yang-db/pull/581)
+  (in review when this was written). A rerun after it is needed for the missing measures.
+
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 
 By default the workflow builds the engine from the checked-out ref (Maven build and `docker build`, several minutes). Set

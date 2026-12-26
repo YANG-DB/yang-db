@@ -59,6 +59,35 @@ class BenchmarkReport(unittest.TestCase):
         for path in glob.glob(str(br.DATA + "/*.json")):
             self.assertEqual(br.base_scale(os.path.basename(path)[:-5]), json.load(open(path))["scale"])
 
+    def test_a_partial_failed_run_with_null_fields_renders_its_failures_and_hides_nothing(self):
+        partial = dict(FAKE, scale="large-10m-2", standing_domain=True, storage=None, restart_healthy_seconds=6,
+                       cluster={"data_nodes": 3, "dedicated_masters": False, "shards_per_node": None, "status": None, "zone_aware": False},
+                       latency_ms_with_bulk_rows={}, concurrency_with_bulk_rows={"queries": 50, "right": 0, "workers": 10, "queries_per_second": 60.5, "cursors_created": None},
+                       probe={"write_rejected": None, "search_rejected": None, "projection_index_bytes": None},
+                       checks={"passed": 47, "failed": 17, "info": 26, "failed_names": ["shards per node", "check_restart"],
+                               "failure_messages": {"shards per node": "domain=-; engine=HTTP 403", "check_restart": "engine=HTTP 500"}})
+        d = self.data_dir(**{"large-10m-2-standing": partial})
+        results = br.load(d)
+        page = br.render(results)
+        self.assertIn("47 / 17 / 26", page)
+        self.assertIn("shards per node; check_restart", page)
+        self.assertIn('Domain write thread pool: requests rejected</th><td><span class="notm">not measured</span>', page)
+        self.assertIn("0 of 50 (10 workers)", page)
+        label = dict(br.run_order(results))["large-10m-2-standing"]
+        self.assertTrue(label.startswith("Large, 10,000,000 rows, second run, 2026-12-26, partial (failed)"), label)
+
+    def test_the_committed_second_10m_run_is_a_failed_run_shown_beside_the_first_with_no_storage_figure(self):
+        results = br.load(br.DATA)
+        d = results["large-10m-2-standing"]
+        self.assertEqual((47, 17), (d["checks"]["passed"], d["checks"]["failed"]))
+        self.assertIsNone(d["storage"])
+        self.assertEqual(22683, d["bulk_load"]["rows_per_second"])
+        self.assertEqual(10000000, d["bulk_rows"])
+        self.assertIn("large-standing", results)
+        page = br.render(results)
+        self.assertIn("47 / 17 / 26", page)
+        self.assertIn("partial run and it failed", page)
+
     def test_a_result_renders_its_numbers_and_says_not_measured_for_the_nulls(self):
         d = self.data_dir(medium=FAKE)
         page = br.render(br.load(d))
@@ -235,10 +264,10 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][4]["label"])
-        self.assertTrue(blob["runs"][5]["label"].startswith("Medium, standing domain, r8g.large"))
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][6]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "large-10m-2-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][5]["label"])
+        self.assertTrue(blob["runs"][6]["label"].startswith("Medium, standing domain, r8g.large"))
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][7]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]
