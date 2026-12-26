@@ -27,8 +27,10 @@ import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
+import com.yangdb.fuse.model.query.properties.FunctionRelProp;
 import com.yangdb.fuse.model.query.properties.RelProp;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
+import com.yangdb.fuse.model.query.properties.constraint.CountConstraintOp;
 import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.unipop.structure.FuseUniGraph;
 import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
@@ -53,7 +55,9 @@ import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.optional;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.quant1;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.rel;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.relProp;
+import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.relPropGroup;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.typed;
+import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.distinct;
 import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.eq;
 import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.gt;
 
@@ -146,5 +150,29 @@ public class PlanCodecTranslationTest {
                 new GoToEntityOp(at(asg, 3)),
                 new OptionalOp((AsgEBase) at(asg, 7), new EntityNoOp(at(asg, 3)), new RelationOp(at(asg, 8)),
                         new EntityOp(at(asg, 9))));
+    }
+
+    /** Q60: a count filter ({@code WHERE count(o) > 15}) is the aggregation the engine runs; each operator is kept */
+    @Test
+    public void testCountFilterTranslatesTheSameAfterReadBackForEveryCountOperator() throws Exception {
+        for (CountConstraintOp op : new CountConstraintOp[]{CountConstraintOp.eq, CountConstraintOp.ne, CountConstraintOp.gt,
+                CountConstraintOp.ge, CountConstraintOp.lt, CountConstraintOp.le}) {
+            assertAggregationTranslatesTheSameAfterReadBack(FunctionRelProp.of(201, "count", Constraint.of(op, "15")));
+        }
+    }
+
+    @Test
+    public void testDistinctTranslatesTheSameAfterReadBack() throws Exception {
+        assertAggregationTranslatesTheSameAfterReadBack(FunctionRelProp.of(201, "distinct:o", Constraint.of(distinct, "o")));
+    }
+
+    private void assertAggregationTranslatesTheSameAfterReadBack(RelProp aggregation) throws Exception {
+        AsgQuery asg = AsgQuery.Builder.start("aggregation", "Dragons")
+                .next(typed(1, PERSON.type, "A"))
+                .next(rel(2, OWN.getrType(), Rel.Direction.R).below(relPropGroup(200, aggregation)))
+                .next(typed(3, DRAGON.type, "B"))
+                .build();
+        assertSameTraversalAfterReadBack(asg, new EntityOp(at(asg, 1)), new RelationOp(at(asg, 2)),
+                new RelationFilterOp(at(asg, 200)), new EntityOp(at(asg, 3)));
     }
 }

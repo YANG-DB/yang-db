@@ -61,10 +61,12 @@ import java.util.Optional;
  * F35.3b: the chosen plan of a query in a compact form that is saved beside the query's ASG and read back after a
  * restart, or on another engine task, so a new cursor can be built on it.
  * <p>
- * Each op is written as its class and the ASG node it wraps. A node that is part of the ASG is written as its
- * {@code eNum} only, and read back as <b>the same node</b> of the ASG read back (ops and ASG share their nodes, as when
- * the planner made them). A node the planner made outside the ASG (a reversed relation, a filter with redundant
- * properties) is written whole, and read back as a node of its own, as it was. Composite ops nest their ops.
+ * Each op is written as its class and the ASG node it wraps. A node whose element is an element of the ASG is written
+ * as its {@code eNum} only, and read back as <b>the node of the ASG read back</b>. That covers the nodes of the copies
+ * the engine plans (Q60: {@code UnionPlanSearcher} plans a copy of the ASG per union branch; a copied node shares its
+ * element). A node with an element of its own (a reversed relation, a filter with redundant properties, properties
+ * grouped in a copy) is written as its element, and read back as a node of its own without children: the translators
+ * read only an op's element, and the cursors walk the query's ASG. Composite ops nest their ops.
  * <p>
  * A plan with an op this codec does not know ({@link com.yangdb.fuse.model.execution.plan.entity.EntityJoinOp}, whose
  * translation needs the per-step costs, which are not saved; {@link com.yangdb.fuse.model.execution.plan.composite.CompositeFilterOp};
@@ -211,17 +213,16 @@ public class PlanCodec {
         return node;
     }
 
-    /** a node of the ASG as its eNum; a node of its own (no children) whole; null as null; a node without an element as {} */
+    /** an element of the ASG as its eNum; any other element whole; null as null; a node without an element as {} */
     private JsonNode ref(AsgEBase<? extends EBase> asgEBase, Map<Integer, AsgEBase<? extends EBase>> byENum) throws IOException {
         if (asgEBase == null) return NullNode.getInstance();
         final ObjectNode ref = JsonNodeFactory.instance.objectNode();
         if (asgEBase.geteBase() == null) return ref;
-        if (byENum.get(asgEBase.geteNum()) == asgEBase) {
+        final AsgEBase<? extends EBase> inAsg = byENum.get(asgEBase.geteNum());
+        if (inAsg != null && inAsg.geteBase() == asgEBase.geteBase()) {
             ref.put(E_NUM, asgEBase.geteNum());
             return ref;
         }
-        if ((asgEBase.getNext() != null && !asgEBase.getNext().isEmpty()) || (asgEBase.getB() != null && !asgEBase.getB().isEmpty()))
-            throw new UnsupportedPlanException("node " + asgEBase.geteNum() + " is outside the ASG and has children");
         ref.set(E_BASE, mapper.readTree(mapper.writerFor(EBase.class).writeValueAsString(asgEBase.geteBase())));
         return ref;
     }

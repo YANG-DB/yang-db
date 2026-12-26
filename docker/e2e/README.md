@@ -65,6 +65,14 @@ provider and the same rows:
 python3 docker/e2e/provider_restart.py --restart-cmd "docker restart dragons-graph"
 ```
 
+## A restart keeps the plans of saved queries (Q60)
+`plan_restart.py` saves queries with count filters, `distinct` and no aggregation on the tutorial data, restarts the
+engine and requires a new cursor on each to return the same rows:
+
+```bash
+python3 docker/e2e/plan_restart.py --restart-cmd "docker restart dragons-graph"
+```
+
 ## In CI
 The same suite runs on every pull request as the **Docker e2e** job of [CI](../../.github/workflows/ci.yml). On a
 failure, the job uploads the suite output and the YANG-DB and OpenSearch container logs as the `e2e-logs` artifact.
