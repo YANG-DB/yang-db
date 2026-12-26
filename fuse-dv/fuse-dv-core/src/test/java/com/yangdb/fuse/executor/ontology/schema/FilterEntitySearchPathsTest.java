@@ -28,6 +28,8 @@ public class FilterEntitySearchPathsTest {
     private static final List<String> REVIEWED = Arrays.asList(
             // the Filter query is ANDed into the ids search (FilterVertexSchema.getQuery)
             "fuse-dv-core/src/main/java/com/yangdb/fuse/executor/cursor/discrete/NeighbourhoodCursor.java",
+            // asks for no rows: only whether a cursor's Point in Time is still open (F35.3b)
+            "fuse-dv-core/src/main/java/com/yangdb/fuse/core/driver/StandardCursorDriver.java",
             // client wrappers and stores of the engine's own indices
             "fuse-dv-core/src/main/java/com/yangdb/fuse/executor/mock/opensearch/MockClient.java",
             "fuse-dv-core/src/main/java/com/yangdb/fuse/executor/opensearch/TimeoutClientAdvisor.java",

@@ -468,6 +468,20 @@ jobs:
       - name: The plans of saved queries survive a restart
         run: python3 docker/e2e/plan_restart.py --restart-cmd "docker restart dragons-graph"
 
+      # F35.3b: a cursor on a Point in Time goes on on another engine, and after a restart, with every row once. Its own
+      # second engine, removed afterwards, so the rehearsal below starts from one engine.
+      - name: A cursor continues on another engine
+        run: |
+          docker run -d --name dragons-graph-handover --network opensearch-graphdb-dragons-demo -p 8891:8888 yangdb/yang.db:Dragons
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8891/fuse/health && break; sleep 5; done
+          python3 docker/e2e/cursor_handover.py --other http://localhost:8891/fuse --restart-cmd "docker restart dragons-graph"
+
+      - name: Remove the handover check's second engine
+        if: always()
+        run: |
+          docker logs dragons-graph-handover > engine-handover.log 2>&1 || true
+          docker rm -f dragons-graph-handover >/dev/null 2>&1 || true
+
       # Rehearsal of the smoke test's engine_tasks=2 flow (docs/deploy/aws/smoke/balancer.sh): a second engine on the
       # compose network, nginx least_conn in front of both, the checks with --balancer and --tasks (saved page and next
       # page across tasks, next pages through the balancer, the same load on one engine and through the balancer, each

@@ -27,12 +27,16 @@ class CreateCursorResponse409Type1Error:
             budget (str | Unset):
             limit (int | Unset):
             hop (str | Unset):
+            state (str | Unset): a page of a cursor: its state, `running_elsewhere`, `interrupted` or `done`
+            retry_after_seconds (int | Unset):
      """
 
     message: str | Unset = UNSET
     budget: str | Unset = UNSET
     limit: int | Unset = UNSET
     hop: str | Unset = UNSET
+    state: str | Unset = UNSET
+    retry_after_seconds: int | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
 
@@ -48,6 +52,10 @@ class CreateCursorResponse409Type1Error:
 
         hop = self.hop
 
+        state = self.state
+
+        retry_after_seconds = self.retry_after_seconds
+
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -61,6 +69,10 @@ class CreateCursorResponse409Type1Error:
             field_dict["limit"] = limit
         if hop is not UNSET:
             field_dict["hop"] = hop
+        if state is not UNSET:
+            field_dict["state"] = state
+        if retry_after_seconds is not UNSET:
+            field_dict["retryAfterSeconds"] = retry_after_seconds
 
         return field_dict
 
@@ -77,11 +89,17 @@ class CreateCursorResponse409Type1Error:
 
         hop = d.pop("hop", UNSET)
 
+        state = d.pop("state", UNSET)
+
+        retry_after_seconds = d.pop("retryAfterSeconds", UNSET)
+
         create_cursor_response_409_type_1_error = cls(
             message=message,
             budget=budget,
             limit=limit,
             hop=hop,
+            state=state,
+            retry_after_seconds=retry_after_seconds,
         )
 
 

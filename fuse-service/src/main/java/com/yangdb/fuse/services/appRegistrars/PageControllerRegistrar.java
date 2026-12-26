@@ -91,7 +91,7 @@ public class PageControllerRegistrar extends AppControllerRegistrarBase<PageCont
                     ContentResponse<PageResourceInfo> entity = createPageRequest.isFetch() ?
                             this.getController(app).createAndFetch(req.param("queryId").value(), req.param("cursorId").value(), createPageRequest) :
                             this.getController(app).create(req.param("queryId").value(), req.param("cursorId").value(), createPageRequest);
-                    return Results.with(entity, entity.status().getStatus());
+                    return RegistrarsUtils.withRetryAfter(entity);
                 });
 
         /** get page info by id */

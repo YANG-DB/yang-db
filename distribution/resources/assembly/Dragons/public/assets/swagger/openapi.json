@@ -2697,7 +2697,7 @@
           "cursor"
         ],
         "summary": "Create cursor ",
-        "description": "Create cursor for query Id",
+        "description": "Create cursor for query Id. Read the cursor's id from the answer: it is not always a plain number.",
         "parameters": [
           {
             "name": "id",
@@ -4702,6 +4702,11 @@
           "hop": {
             "type": "string",
             "description": "on a refused budget or a neighbourhood too large only: the pattern tag of the step"
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "on a cursor another engine task holds only (409): ask again after this many seconds"
           }
         }
       },
@@ -10766,7 +10771,7 @@
           },
           "consistent": {
             "type": "boolean",
-            "description": "read one consistent snapshot of the index for the whole cursor (an OpenSearch point in time); left out, the engine's `opensearch.paging.mode` decides"
+            "description": "read one consistent snapshot of the index for the whole cursor (an OpenSearch point in time); left out, the engine's `opensearch.paging.mode` decides. A paths, forwardPaths, csv or subgraph cursor that does continues on another engine task, or after a restart (F35.3b)"
           },
           "budget": {
             "$ref": "#/components/schemas/TraversalBudget"
@@ -11387,7 +11392,15 @@
         }
       },
       "Conflict": {
-        "description": "Conflict: the cursor or query is in a state that refuses the call, such as a cursor read back after a restart (Q46, Q55). Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
+        "description": "Conflict: the cursor or query is in a state that refuses the call, such as a cursor whose iterator was lost in a restart (Q46, Q55), or that another engine task holds (F35.3b). In the second case the `Retry-After` header and `retryAfterSeconds` say when to ask again: a cursor on a point in time then continues on the task that is asked. Without them, asking again does not help. Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
+        "headers": {
+          "Retry-After": {
+            "description": "seconds until the other engine task's hold on the cursor runs out; only on a page of a cursor another engine task holds",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -11427,6 +11440,13 @@
                         },
                         "hop": {
                           "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "description": "a page of a cursor: its state, `running_elsewhere`, `interrupted` or `done`"
+                        },
+                        "retryAfterSeconds": {
+                          "type": "integer"
                         }
                       }
                     }

@@ -42,7 +42,7 @@ Parameters:
   DesiredCount:
     Type: Number
     Default: 1
-    Description: Engine tasks. More than one relies on the load balancer's sticky sessions, since a query's cursor lives in the task that created it. Keep it on: F35.3b PR B and C (0.21.0, planned) would make it optional.
+    Description: Engine tasks. With more than one, keep the load balancer's sticky sessions on. A cursor on the default scroll paging lives in the task that created it. From 0.21.0 a cursor on a point in time continues on another task, after a wait (docs/deploy/aws.md, Without sticky sessions; not run on AWS).
 
 Conditions:
   OpenDomainSecurityGroup: !Not [!Equals [!Ref DomainSecurityGroupId, ""]]

@@ -168,6 +168,26 @@ public class LoggingResourceStore implements ResourceStore {
     }
 
     @Override
+    public boolean renewCursor(String queryId, CursorResource cursor) {
+        return this.innerResourceStore.renewCursor(queryId, cursor);
+    }
+
+    @Override
+    public boolean saveCursor(String queryId, CursorResource cursor) {
+        return this.innerResourceStore.saveCursor(queryId, cursor);
+    }
+
+    @Override
+    public Runnable keepCursorAlive(String queryId, CursorResource cursor) {
+        return this.innerResourceStore.keepCursorAlive(queryId, cursor);
+    }
+
+    @Override
+    public boolean holdsCursor(String queryId, String cursorId) {
+        return this.innerResourceStore.holdsCursor(queryId, cursorId);
+    }
+
+    @Override
     public java.util.List<PageResource> getPageResources(String queryId, String cursorId) {
         return this.innerResourceStore.getPageResources(queryId, cursorId);
     }

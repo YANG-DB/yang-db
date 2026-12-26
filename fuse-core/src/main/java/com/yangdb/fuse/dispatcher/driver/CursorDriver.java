@@ -22,6 +22,8 @@ package com.yangdb.fuse.dispatcher.driver;
 
 
 
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
+import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
@@ -41,6 +43,15 @@ public interface CursorDriver {
      * @return
      */
     Optional<CursorResourceInfo> create(String queryId, CreateCursorRequest cursorRequest);
+
+    /**
+     * F35.3b: a saved cursor with an iterator of this engine task, at its first row again, on the Point in Time it
+     * has; one that returned its last page gets an iterator with no rows
+     * @param query the cursor's query, with its plan
+     * @param saved the cursor as read back from the system index, with its position
+     * @return
+     */
+    CursorResource resume(QueryResource query, CursorResource saved);
 
     /**
      * get cursors resource info according ot query Id

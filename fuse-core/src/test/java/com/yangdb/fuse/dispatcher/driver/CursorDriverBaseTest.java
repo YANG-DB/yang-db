@@ -47,6 +47,11 @@ public class CursorDriverBaseTest {
             }
 
             @Override
+            public CursorResource resume(QueryResource query, CursorResource saved) {
+                return new CursorResource(saved.getCursorId(), new StubCursor(), PROFILE, saved.getCursorRequest());
+            }
+
+            @Override
             public Optional<org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal> traversal(
                     com.yangdb.fuse.model.execution.plan.PlanWithCost plan, String ontology) {
                 return Optional.empty();
@@ -148,7 +153,7 @@ public class CursorDriverBaseTest {
     }
 
     /** a plan of one op, as a query read back with its saved plan has (F35.3b) */
-    private static com.yangdb.fuse.model.execution.plan.PlanWithCost<com.yangdb.fuse.model.execution.plan.composite.Plan,
+    static com.yangdb.fuse.model.execution.plan.PlanWithCost<com.yangdb.fuse.model.execution.plan.composite.Plan,
             com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost> plan() {
         com.yangdb.fuse.model.query.entity.ETyped person = new com.yangdb.fuse.model.query.entity.ETyped(1, "A", "Person", 0, 0);
         return new com.yangdb.fuse.model.execution.plan.PlanWithCost<>(new com.yangdb.fuse.model.execution.plan.composite.Plan(
@@ -174,8 +179,8 @@ public class CursorDriverBaseTest {
                 CreateQueryRequestMetadata.StorageType._volatile, "r", "r", false, System.currentTimeMillis(), 60000), plan()).markRestored());
         CursorResourceInfo created = driver(keeping).create("r", request()).get();
         assertEquals(null, created.getError());
-        assertEquals("1", created.getResourceId());
-        assertTrue(keeping.getCursorResource("r", "1").isPresent());
+        assertTrue(created.getResourceId(), created.getResourceId().matches("1-[0-9a-f]{8}"));
+        assertTrue(keeping.getCursorResource("r", created.getResourceId()).isPresent());
         assertEquals(java.util.Collections.singletonList("r"), keeping.kept);
     }
 
@@ -240,7 +245,7 @@ public class CursorDriverBaseTest {
             query(this, queryId);
             getQueryResource(queryId).get().addCursorResource("1",
                     CursorResource.restored("1", request(), 1000L, state));
-            getQueryResource(queryId).get().continueCursorIdsAfter(1);
+            getQueryResource(queryId).get().continueCursorIdsAfter("1");
             saved.put("1", new com.yangdb.fuse.dispatcher.resource.PageResource<>("1",
                     new com.yangdb.fuse.model.results.CsvQueryResult(new String[]{"a,b"}), 5, 3).withActualSize(5).available());
             saved.put("2", new com.yangdb.fuse.dispatcher.resource.PageResource<>("2",
@@ -331,6 +336,11 @@ public class CursorDriverBaseTest {
             @Override
             protected CursorResource createResource(QueryResource queryResource, String cursorId, CreateCursorRequest cursorRequest) {
                 throw failure;
+            }
+
+            @Override
+            public CursorResource resume(QueryResource query, CursorResource saved) {
+                return new CursorResource(saved.getCursorId(), new StubCursor(), PROFILE, saved.getCursorRequest());
             }
 
             @Override

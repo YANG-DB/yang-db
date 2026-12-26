@@ -408,9 +408,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Flagged, not fixed:** (1) an ontology whose name contains "transformation" is written but skipped at the next startup, because such files belong to the transformer provider. (2) `DirectoryOntologyMappingProvider` and `DirectoryOntologyTransformerProvider` still read a broken file as an empty one. (3) `POST /fuse/mapping/register` doesn't look at the answer of `addOntology`, so it says "registered" when the ontology was refused or couldn't be written. (4) `OntologyStructure.json` is not read by any code. (5) `DirectiveType` has no constructor Jackson can use, so an ontology file with `directives` (the OWL importer makes them) can't be read: it was loaded as empty, now it stops startup.
 - **Tests:** `DirectoryOntologyProviderTest`, and the POST tests of `CatalogOntologyAiContextTest`.
 
-### Q88 — `DELETE /fuse/query/{id}` answers 500 once the engine has been up about as long as `fuse.cursor.timeout` · **open** (found by the multi-engine experiment, not fixed)
+### Q88 — `DELETE /fuse/query/{id}` answers 500 once the engine has been up as long as a cursor timeout · **fixed for the saved queries and cursors** (F35.3b PR B, 0.21.0; found by the multi-engine experiment)
 - **Measured:** 3 of 3 in a direct test, with the image's timeout of 30 minutes. A second delete of the same query answers 404.
 - **Cause:** the `PersistentResourceStore` singleton keeps the request-scoped client it was built with, and `TimeoutClientAdvisor.checkTime` compares that client's age to the timeout. `PersistentResourceStore.deleteDocuments` runs into it after the query's own document is deleted, so its cursors and pages may stay.
+- **It also broke reading a saved query back** (measured in PR B, two engines up 14 minutes): the search for the query's saved cursors is refused the same way, so a new cursor or a next page on another task answered 500. The timeout is that of the engine's *first* request that needed the store: 10 minutes when that request made a cursor.
+- **Fix:** the store uses the engine-wide client, as the node status and id generator do. Test: `PersistentResourceStoreClientTest`.
 
 ### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
@@ -764,8 +766,9 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   does), and any other node as its element, without children (no step after planning reads them). The saved format is
   still version 2. A query saved before this fix has no plan and keeps answering 409.
 - **Now reachable:** two engine tasks that each make a cursor on the same read-back query. Each task counts cursor ids by
-  itself, so both can give the same id and overwrite each other's cursor document. The 409 hid this; it was read in the
-  code, not reproduced, and belongs to F35.3b PR B. Sticky sessions stay needed.
+  itself, so both can give the same id and overwrite each other's cursor document. The 409 hid this. **Fixed** in
+  F35.3b PR B (0.21.0), where it was reproduced first: two engines that made 16 cursors on one saved query gave 8 ids.
+  Such an id now has a random part. Tests: `PageDriverBaseHandoverTest`, `docker/e2e/cursor_handover.py`.
 - **Aggregations a plan can hold:** count filters (`count(k) > n`) and `distinct(f)`. `sum`, `avg`, `min`, `max` and a
   returned `count(...)` are not planned (Cypher refuses them; the projection's aggregate route computes them), so there
   is no plan of theirs to read back.

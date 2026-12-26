@@ -104,7 +104,7 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse.resources.pageMaxBytes` (default 524288, 512 KB of JSON) are saved: a larger page is still returned, only not
   saved, so each write stays small next to the domain's heap (a 100,000-row page is many MB; 0 saves no page). Saved
   pages grow the index with the rows clients fetch: size `fuse_system` for that, or set
-  `fuse.resources.durable = false`. An existing `fuse_system` index keeps its older mapping (version 2, 3 or 4): the
+  `fuse.resources.durable = false`. An existing `fuse_system` index keeps its older mapping (version 2 to 5): the
   new fields are mapped dynamically, which works, and the mapping isn't updated;
 - since 0.16 (F35.3a) a cursor's document records the engine task that holds its iterator (`engine`, an id each task
   draws when it starts) and when that task last served it a page (`heartbeat`). That is one more small update to
@@ -114,10 +114,14 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   - `running_elsewhere`: another task served it a page within `fuse.resources.cursorLeaseMillis` (default 30000);
   - `interrupted`: anything else.
 
-  Its saved pages are listed and served. Asking it for a *next* page answers **409** with the reason: the iterator
-  lives only in the task that made it until F35.3b, so **keep sticky sessions** (and F35.4 removes them). A task
-  replaced by ECS loses its open cursors; their clients get the 409 and re-post the query. Within the lease time after
-  the old task's last page, a cursor shows `running_elsewhere`, even if that task is gone. Since 0.21.0 (F35.3b, the
+  Its saved pages are listed and served. Since 0.21.0 (F35.3b) a cursor on a **Point in Time** also continues there:
+  while the other task's lease runs, a next page is refused with **409** and a `Retry-After` header; after it, the task
+  that is asked takes the cursor over and returns the next rows. Any other cursor, such as one on the default scroll
+  paging, still answers **409** with the reason, and its client re-posts the query. Which cursors move, and what that
+  costs: "Without sticky sessions" below. Within the lease time after the old task's last page, a cursor shows
+  `running_elsewhere`, even if that task is gone. The cursor's document also records its position (`pointInTime`,
+  `queryCreated`, `pagesReturned`, `rowsDigest`; no rows), in mapping version 6. The permissions are the same: the
+  document is read, updated and indexed as before. Since 0.21.0 (F35.3b, the
   plan read back; in 0.18.0 to 0.20.0 the plan was not saved, Q60) a query document also carries its chosen plan in a compact form (field `plan`, `"version":2`, and
   `maxRows`), so a **new** cursor on a query read back after a restart, or on another task, is created there instead
   of answering 409; that task then holds the new cursor. Queries saved by an earlier version, plans with a join and
@@ -400,10 +404,10 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   until restarted. Watch the heap in `/fuse/metrics`: `jvm_memory_used_bytes{area="heap"}` against
   `jvm_memory_max_bytes{area="heap"}` (one series per heap pool: sum them).
 - **More tasks.** `DesiredCount` adds tasks for more concurrent users. Sticky sessions keep a client on the task that
-  holds its query's cursor.
+  holds its query's cursor: required for cursors on the default scroll paging, and worth keeping for the others
+  (see "Without sticky sessions" below).
   Today's scaling is by `DesiredCount` only: no autoscaling policy ships in the blueprint, and nothing here measures
-  throughput per task. Each task is independent and shares state only through `fuse_system`; sticky sessions are
-  needed until F35.3b PR B and C and F35.4b (moved to 0.21.0, planned; see "Without sticky sessions" below). A load-aware router is not built: first the
+  throughput per task. Each task is independent and shares state only through `fuse_system`. A load-aware router is not built: first the
   load balancer's least outstanding requests, then per-task load gauges in `/fuse/metrics` and the heartbeat (built
   in 0.19.0, see "Metrics" below), and a load-aware router only if that is not enough (section 4 of the page below). The picture of the layout and the call
   sequence: [topology, call sequence and planned routing](aws-topology.html).
@@ -524,42 +528,56 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 
 ### Without sticky sessions (F35.3b, F35.4b)
 
-**Status: planned for 0.21.0, not built.** Today's requirement is unchanged: with more than one engine task, **keep
-the target group's stickiness on** (the template does, `stickiness.type` `lb_cookie`), because a cursor's iterator
-lives only in the task that made it. This subsection says what changes once the cursor work lands, so you can plan;
-none of it has been run on AWS.
+**Status: built for 0.21.0, checked in Docker, not run on AWS.** From 0.21.0 a cursor on a Point in Time continues on
+another engine task, or after a restart. Verified: two engine containers on one OpenSearch 2.19 container, without a load
+balancer (`docker/e2e/cursor_handover.py`, in CI): no row missing or repeated against a run on one engine, a live
+lease refused, an expired one taken over, and the same after a restart of the first engine. **Not verified:** everything
+that needs AWS, see the checklist below (all items: not run). Until it is run, **keep the target group's
+stickiness on** (the template does, `stickiness.type` `lb_cookie`) for production traffic.
 
-**What lands.** F35.3b PR A (the plan read back) is merged. PR B and C are not built: a cursor on a Point in Time
-continues on another task, or after a restart, by replaying its saved plan on the same snapshot and skipping the rows
-already returned, with an owner-and-heartbeat lease so two tasks cannot both take it
-([design](../revival/F35_DURABLE_CURSORS.md)). Its state is stored in `fuse_system` on the domain, not held in one
-engine. Until PR B and C are merged **and** released, a next page asked of another task still answers `409`.
+**How it works.** The cursor's document in `fuse_system` holds its Point in Time, the pages it returned so far and the
+task that holds it. A task that is asked for the next page of a cursor it doesn't hold:
+
+- answers **409** while the holder's lease runs, with `Retry-After` (seconds) and `retryAfterSeconds` in the error. The
+  Python client gives it as `Conflict.retry_after`;
+- else takes the cursor over, runs the saved plan again on the same snapshot, reads past the pages already returned,
+  checks that they hold the same rows, and returns the next page
+  ([design](../revival/F35_DURABLE_CURSORS.md)). The former holder, if it is still there, is then refused in its turn.
 
 **What can then be removed.** The design keeps stickiness as an optimisation (a client usually stays on the task that
 holds its iterator, which avoids a replay), so removing it is a choice, not a requirement:
 
-| Setting | Today | After F35.3b PR B and C |
+| Setting | In the template | Without it, from 0.21.0 |
 |---|---|---|
-| Target group `stickiness.enabled` (and `stickiness.type`, `stickiness.lb_cookie.duration_seconds`) in `TargetGroupAttributes` | on, required for more than one task | may be turned off; leaving it on stays valid |
-| The `DesiredCount` parameter's note that more than one task relies on sticky sessions | true | no longer true |
-| Session affinity in your own proxy or client | needed | not needed for cursors |
+| Target group `stickiness.enabled` (and `stickiness.type`, `stickiness.lb_cookie.duration_seconds`) in `TargetGroupAttributes` | on | may be turned off when every cursor reads a Point in Time; leaving it on stays valid, and is faster |
+| Session affinity in your own proxy or client | needed for cursors on scroll paging | not needed for cursors on a Point in Time |
 
 The template is **not** changed here, and no template parameter for this is specified in the design: the change is a
 future edit of the `TargetGroupAttributes` block.
 
 **What must still hold.**
 
-- The cursor uses **Point in Time** (opt-in). Without it there is no stable snapshot, and a recovered cursor answers
-  `409 cursor not resumable` with the reason; its saved pages are still read.
-- The Point in Time has not expired. By design its keep-alive is extended on every page; an expired one answers the same `409`.
-- The first recovered page costs a re-execution of the query up to that point, so the page is slower than a normal one.
-  After it, the rebuilt iterator lives in the task that recovered it.
-- A cursor is taken over only after its heartbeat is older than the lease (`fuse.resources.cursorLeaseMillis`, default
-  30000 today). Right after a task dies, the design implies a client may have to retry until the
-  lease passes; the exact answer in that window is not specified yet.
-- The engine tasks share the one `fuse_system` index on the domain; the permissions are expected to stay the same (`index` and `read`).
-- Known gap in the design: the cursor-id race when two tasks each make a cursor on the same read-back query is
-  unverified, and reachable since Q60 (the saved plan could not be read back) is fixed in 0.21.0: keep sticky sessions.
+- The cursor uses **Point in Time**: `"consistent": true` on the cursor request, or `opensearch.paging.mode = pit` for
+  the engine. The shipped configuration uses `scroll`, whose cursors stay on their task and answer `409` elsewhere.
+- It is a `paths`, `forwardPaths`, `csv` or `subgraph` cursor, on a query without inner queries and whose plan has no
+  join. Other cursors (graph, count, find paths, neighbourhood, projection) answer `409` with the reason; their saved
+  pages are still read.
+- The Point in Time has not expired: every page extends it by the query's `ttl`. The query has not expired either: a
+  `_volatile` query leaves `fuse_system` its `ttl` after it was **posted**, whatever is read, and another task then
+  answers `404`. Set a `ttl` longer than a client reads.
+- **A client waits for the lease.** Without stickiness, each page that lands on another task than the one before waits
+  up to `fuse.resources.cursorLeaseMillis` (default 30000) and then costs a second reading of all earlier pages. So a
+  long cursor spread over tasks is slow. Stickiness avoids both; a lower lease shortens the wait, at one more small
+  write for each third of a lease that a cursor is being read. Keep it well above the clock difference between tasks,
+  since each compares the other's heartbeat with its own clock, and above a long garbage collection.
+- After a task dies or is replaced, its cursors wait for the rest of the lease in the same way.
+- Post each query under its own id. A query posted again under the same id is another query: a cursor of the first one
+  answers `409` elsewhere.
+- A page larger than `fuse.resources.pageMaxBytes` is not saved: `GET .../page/{id}/data` on another task than the one
+  that made it answers `404`. `nextPageData` returns the rows in one call and avoids it.
+- The engine tasks share the one `fuse_system` index on the domain; the permissions are the same (`index` and `read`).
+- Cursor ids are unique across tasks and restarts from 0.21.0: a cursor that can move, or that is made on a query read
+  back, has an id such as `2-9f3c01ab`; others keep plain numbers. Read the id from the answer that creates the cursor.
 - Other session state is separate: `fuse-mcp` keeps its sessions in memory in one task (see the MCP bullet above), so
   its stickiness is not covered by this change.
 
@@ -576,19 +594,19 @@ future edit of the `TargetGroupAttributes` block.
   from the time an engine needs to start and answer (the template's `HealthCheckGracePeriodSeconds: 180` is the
   service's start-up allowance); the guide has no measured values for them, so measure first (checklist below).
 - **Deregistration delay:** with stickiness off, a draining task should be given at least the time of its longest
-  in-flight request, and a cursor open on it is taken over by another task after the lease anyway. No value is
+  in-flight request; a cursor on a Point in Time that is open on it is taken over by another task after the lease. No value is
   recommended: it is to be set from the checklist's measurement.
 
 **Verification checklist for the AWS session (all items: not run).** Use at least two engine tasks on Fargate behind the
-real load balancer, stickiness off, with the F35.3b build.
+real load balancer, stickiness off, cursors on a Point in Time, with a 0.21.0 build.
 
 | # | Check | Measure | Pass when | Result |
 |---|---|---|---|---|
 | 1 | Page on another task | read page 1 of a Point-in-Time cursor, send page 2 to a different task (use the task id each task draws at start, in the cursor document's `engine`) | page 2 equals the rows of a run on one task, none missing, none repeated | not run |
 | 2 | Kill a task mid-cursor | stop the task that holds a cursor between pages; the client keeps asking for the next page | the client continues the same cursor, after a retry while the lease runs out, if one is needed; rows identical to an uninterrupted run | not run |
-| 3 | Rolling deploy | replace the tasks with a new task definition while clients read cursors | no client re-posts a query; none gets a `409` except for an expired Point in Time | not run |
+| 3 | Rolling deploy | replace the tasks with a new task definition while clients read cursors | no client re-posts a query; none gets a `409` except one with a `Retry-After`, or for an expired Point in Time | not run |
 | 4 | Two tasks race for one cursor | send the same page request to two tasks at once after the lease has passed | exactly one takes it; the answers do not return different rows for one page | not run |
-| 5 | Expired Point in Time | wait past the keep-alive, then ask a next page | `409 cursor not resumable` with the reason; saved pages still read | not run |
+| 5 | Expired Point in Time | wait past the keep-alive, then ask a next page | `409` with the reason and no `Retry-After`; saved pages still read | not run |
 | 6 | Cost of a recovered page | time the first page after takeover against a normal page, and the domain's search count for it | both recorded, no target set in advance | not run |
 | 7 | Spread | count requests per task under load, with the algorithm on `least_outstanding_requests`, then on round robin | the per-task shares and each task's `fuse_requests_in_flight` recorded | not run |
 | 8 | Health and draining | stop a task under load; watch target health and the client's failed requests | time to deregister, and the requests that failed, recorded; then set the deregistration delay from them | not run |
@@ -755,7 +773,8 @@ refused with 409, F35.3a), not how throughput grows with tasks: the same load on
 side by side, with no scaling claim. Each task's share is counted from a header the balancer adds; `GET /fuse/metrics` is scraped too, but
 its query timer misses `GET /query/cypher/run` (KNOWN_ISSUES Q58) and when this run was made it had no in-flight, CPU or heap gauge
 (0.19.0 added them, the engine load report, #517; not yet read by a smoke run). Separate Fargate
-tasks are a later run. Until then, keep sticky sessions (Step 6, "More tasks").
+tasks are a later run. Its cursors use the default scroll paging, so these 409s stay from 0.21.0 on too; a cursor on a Point in
+Time that continues on another task is not part of the smoke test yet. Keep sticky sessions (Step 6, "More tasks").
 
 What it does **not** measure: the AWS cost of a run or of a domain, multi-node, multi-zone or dedicated-master domains (the smoke test's `data_nodes`, `zone_aware` and `dedicated_masters` inputs are built, with their checks, but not yet run on AWS), UltraWarm
 or other storage tiers, your own mappings and query mix, and anything bigger than large (a huge size is planned). Until a run is

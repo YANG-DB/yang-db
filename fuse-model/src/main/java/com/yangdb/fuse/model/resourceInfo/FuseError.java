@@ -58,6 +58,7 @@ public class FuseError {
     private String budget;
     private Long limit;
     private String hop;
+    private Long retryAfterSeconds;
 
     public FuseError() {}
 
@@ -121,6 +122,16 @@ public class FuseError {
 
     public void setHop(String hop) {
         this.hop = hop;
+    }
+
+    /** F35.3b: when to ask again, on a cursor another engine task holds for now, else not rendered */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Long getRetryAfterSeconds() {
+        return retryAfterSeconds;
+    }
+
+    public void setRetryAfterSeconds(Long retryAfterSeconds) {
+        this.retryAfterSeconds = retryAfterSeconds;
     }
 
     @Override

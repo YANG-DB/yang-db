@@ -226,7 +226,7 @@ def sync_detailed(
 ) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse]:
     """ Create cursor
 
-     Create cursor for query Id
+     Create cursor for query Id. Read the cursor's id from the answer: it is not always a plain number.
 
     Args:
         id (str):
@@ -265,7 +265,7 @@ def sync(
 ) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse | None:
     """ Create cursor
 
-     Create cursor for query Id
+     Create cursor for query Id. Read the cursor's id from the answer: it is not always a plain number.
 
     Args:
         id (str):
@@ -299,7 +299,7 @@ async def asyncio_detailed(
 ) -> Response[CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse]:
     """ Create cursor
 
-     Create cursor for query Id
+     Create cursor for query Id. Read the cursor's id from the answer: it is not always a plain number.
 
     Args:
         id (str):
@@ -338,7 +338,7 @@ async def asyncio(
 ) -> CreateCursorResponse400Type1 | Error | CreateCursorResponse401Type1 | Error | CreateCursorResponse404Type1 | Error | CreateCursorResponse409Type1 | Error | CreateCursorResponse500Type1 | Error | CursorResourceInfoResponse | None:
     """ Create cursor
 
-     Create cursor for query Id
+     Create cursor for query Id. Read the cursor's id from the answer: it is not always a plain number.
 
     Args:
         id (str):

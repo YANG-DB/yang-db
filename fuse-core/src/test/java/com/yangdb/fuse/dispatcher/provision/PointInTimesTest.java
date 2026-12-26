@@ -36,4 +36,15 @@ public class PointInTimesTest {
         Assert.assertFalse(PointInTimes.get(null).isPresent());
         Assert.assertFalse(PointInTimes.get("not-registered").isPresent());
     }
+
+    @Test
+    public void testForgottenPointInTimeIsLeftOpenForTheEngineThatReadsOn() {
+        AtomicInteger deletes = new AtomicInteger();
+        String cursor = PointInTimes.cursorContext("qF", "1");
+        PointInTimes.register(cursor, new PointInTimes.Handle("p", 1000, deletes::incrementAndGet));
+        PointInTimes.forget(cursor);
+        PointInTimes.release(cursor);
+        Assert.assertEquals(0, deletes.get());
+        Assert.assertFalse(PointInTimes.get(cursor).isPresent());
+    }
 }

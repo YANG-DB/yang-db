@@ -107,3 +107,12 @@ def test_message_alone_in_a_2xx_is_not_an_error():
 def test_handle_decodes_text_and_bad_json():
     assert handle(httpx.Response(200, text="0.18.0", headers={"content-type": "text/plain"})) == "0.18.0"
     assert handle(httpx.Response(200, text="{not json", headers={"content-type": "application/json"})) == "{not json"
+
+
+def test_conflict_says_when_to_ask_again_only_when_that_helps():
+    held = {"errorDescription": "cursor q/1 can't return more pages here (running_elsewhere)", "retryAfterSeconds": 12}
+    for body in ({"data": {"error": held}}, {"error": {"message": held["errorDescription"], "retryAfterSeconds": 12}}):
+        x = err(409, body)
+        assert type(x) is e.Conflict and x.retry_after == 12
+    assert err(409, {"error": {"message": "interrupted"}}).retry_after is None
+    assert err(409, None, "conflict").retry_after is None
