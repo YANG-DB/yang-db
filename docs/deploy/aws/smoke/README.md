@@ -15,7 +15,7 @@ been deployed or verified in an ECS task, and no release is scheduled for that c
 ## What it does
 
 The workflow [aws-smoke.yml](https://github.com/YANG-DB/yang-db/blob/main/.github/workflows/aws-smoke.yml) runs, in
-this order (the AWS steps are sub-commands of [smoke.sh](smoke.sh); every command is echoed):
+this order (the AWS steps are sub-commands of [smoke.sh](smoke.sh)):
 
 1. Builds the engine image from the checked-out source (the same build as the CI Docker e2e job).
 2. Assumes the deployer role through GitHub's OIDC (no key is stored anywhere).
@@ -27,11 +27,13 @@ this order (the AWS steps are sub-commands of [smoke.sh](smoke.sh); every comman
 4. `smoke.sh fgac`: as the master user (SigV4-signed requests, [sigv4_call.py](sigv4_call.py)), creates the FGAC role
    `yangdb_engine` from `fgac-role.json` (the placeholder index pattern replaced by the Dragons indices, plus the load
    permissions of the guide's step 1) and maps the engine role's ARN to it as a backend role.
-5. `smoke.sh assume`: assumes the engine role and keeps its temporary credentials in `ENGINE_AWS_*` (masked in the
-   log); the deployer's credentials stay as they are for the delete.
+5. `smoke.sh assume`: assumes the engine role for an hour and writes its temporary credentials to
+   `/tmp/smoke-engine-creds/current.json` on the runner. The checks run it again every 15 minutes
+   ([runs longer than an hour](#runs-longer-than-an-hour-built-2026-12-26-not-yet-run-on-aws)).
 6. `smoke.sh engine`: starts the engine container with `opensearch.auth.type = sigv4`, the domain's endpoint and the
-   region appended to its config. The credentials reach it only as environment variables, where the AWS SDK's default
-   chain finds them; no key is in a file or a command line. `fuse.resources.sweepMinutes = 1` makes the background
+   region appended to its config. The credentials folder is mounted read-only; the AWS SDK's default chain finds a profile there
+   whose `credential_process` reads the current file. No key is in the container's environment, its config or a command
+   line. `fuse.resources.sweepMinutes = 1` makes the background
    sweep of `fuse_system` run during the test. The index codecs are set to none (the cluster default): ZSTD is not
    verified on the service and is not what this test is about.
 7. [smoke_checks.py](smoke_checks.py), as the engine role: loads the Dragons data through the engine; a count per type
@@ -109,11 +111,46 @@ keeps why: `bulk_load.error` (the HTTP status and the start of the answer, maske
 `m6g.large.search` offers the OpenSearch version you pick (check the console for 3.x).
 
 Time (the job stops at 120 minutes, not raised): the create step waits at most 45 minutes and the delete at most 30,
-which leaves 45 for the build and every check, whatever the scale. The bulk load of 1,000,000 rows is 10 times
+which leaves 45 for the build and every check, whatever the scale (a standing domain has neither wait). The bulk load of 1,000,000 rows is 10 times
 the 100,000-row load that took 14 s, so seconds to minutes if it scales linearly (derived, not measured); the projection
 test at 1,000,000 rows is the unknown. No large run has happened: if the job nears the limit, lower `scale_rows`. A job
 that times out or is cancelled still runs the `always()` steps, which delete the domain (`teardown.sh` deletes every
 `yangdb-smoke-*` domain whatever its size, and its volume goes with it); check the console after any large run.
+
+### Runs longer than an hour (built 2026-12-26, not yet run on AWS)
+
+**What failed (measured, 2026-12-26):** a 10,000,000-row run on a standing domain started at 20:02 UTC. Everything passed until about
+21:05 UTC; then every call failed with `The security token included in the request is expired`: HTTP 403 for the script's own calls to
+the domain, HTTP 500 from the engine. 17 checks failed, all after that moment. Both sessions last one hour: the deployer's
+(`configure-aws-credentials`, its default) and the engine role's (assumed from the deployer's session, "role chaining", which AWS limits to one
+hour whatever the role's maximum is). The engine and the script held the first set for the whole run.
+
+**What changed:**
+
+- **Renewal:** `smoke_checks.py --renew-every 15 --renew-cmd "smoke.sh assume"` runs `smoke.sh assume` in the background while the checks
+  run. Each time it asks GitHub for a new OIDC token, signs in as the deployer role again and assumes the engine role for another hour. A failed
+  renewal is tried again 15 minutes later. The row `engine-role credentials renewed every 15 minutes` says how many were
+  written, and is a `FAIL` when the last one was not.
+- **The script's own calls** read the credentials file on every request (`SMOKE_CREDS_FILE`).
+- **The engine renews by itself, with no restart:** its SDK reads the file through `credential_process` and asks again when its set is about to
+  expire. This is the path `--phase refresh` already checked on a real domain with 15-minute credentials.
+- **The steps after the checks** that sign as the master user (probe, minimal role) start with a new deployer sign-in.
+- **IAM:** nothing to change. It is the same role, trust policy and session length as before; a longer maximum session on the deployer role
+  would not help, because the engine role's hour comes from role chaining.
+- **Logs:** the renewals' masks go to stderr. The second engine's renewal used to print them to stdout, so `refresh.log`, which is uploaded, held
+  that set of engine-role credentials (valid for 15 minutes) in clear.
+
+**Not verified on real AWS:** the renewal inside the checks step, a run of more than an hour, and how long GitHub goes on giving a job new
+OIDC tokens. The tests use a fake `aws`, a fake OIDC endpoint and a stub domain that refuses the first set.
+
+**Is 120 minutes enough?** (estimates, scaled linearly from the 10,000,000-row run: load 440.9 s, normal run 433 s, projection write 295 s, read-back
+1,942 s)
+
+- **10,000,000 rows:** those four take 52 minutes. With the build, the other checks and the optional 18-minute renewal check it should fit on a
+  standing domain. The limit stays at 120.
+- **100,000,000 rows:** the same four would take about 8.6 hours, of which the read-back is 5.4 and the load 1.2. That is over the 6 hours a job may run on
+  a GitHub-hosted runner, so raising `timeout-minutes` cannot make it fit. It needs a smaller projection than the load, or
+  another runner.
 
 If a run is cancelled or its delete step failed, delete by hand (credentials of the deployer role, or any identity
 allowed `es:DeleteDomain`):

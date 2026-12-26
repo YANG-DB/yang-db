@@ -13,7 +13,8 @@
 #   smoke.sh image-args print --engine-image <tag> when SMOKE_ENGINE_IMAGE is set, --engine-heap <size> when SMOKE_ENGINE_HEAP is set (nothing otherwise)
 #   smoke.sh standing-args print --standing-domain for use_existing_domain (nothing otherwise)
 #   smoke.sh fgac       as the domain's master user, create the FGAC role from ../fgac-role.json and map the engine role
-#   smoke.sh assume     assume the engine role; the temporary credentials go to $GITHUB_ENV as ENGINE_AWS_* (masked)
+#   smoke.sh assume     assume the engine role for an hour and write the credentials where the engine and the checks read them
+#                       (SMOKE_ENGINE_CREDS_DIR/current.json); run again it renews them, and signs in as the deployer again first
 #   smoke.sh engine     start the engine image against the domain with opensearch.auth.type = sigv4
 #   smoke.sh scale-args print the --bulk-rows / --projection-sizes arguments of smoke_checks.py for $SMOKE_SCALE
 #   smoke.sh projection-args print the --phase projection arguments of smoke_checks.py for the dedicated projection smoke
@@ -29,12 +30,16 @@
 #   smoke.sh restart-cmd print the command that restarts the engine (every task, then the balancer)
 #
 # Needs: aws CLI, jq, python3 with botocore (sigv4_call.py), docker (engine). Credentials of the deployer role in the
-# environment (the workflow gets them from OIDC). Every command is echoed; no credential is ever an argument.
+# environment (the workflow gets them from OIDC). No credential is ever an argument, and none is printed but
+# as the ::add-mask:: lines that hide it in the workflow's log (stderr).
 #
 # Settings (environment):
 #   AWS_REGION             required, e.g. us-east-2
 #   OPENSEARCH_VERSION     default 2.19 (domain engine version OpenSearch_<it>)
-#   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user
+#   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user; and in the workflow for
+#                          assume, refresh and renew, which sign in as it again
+#   SMOKE_ENGINE_CREDS_DIR default /tmp/smoke-engine-creds: the engine role's credentials for the engine and the checks (assume)
+#   SMOKE_CREDS_DIR        default /tmp/smoke-creds: the 15-minute ones of the second engine (refresh, renew)
 #   ENGINE_ROLE_NAME       default yangdb-smoke-engine
 #   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
 #   SMOKE_ENGINE_IMAGE     optional, workflow input engine_image: a published image, exactly ghcr.io/yang-db/yang.db:<X.Y.Z> (release tag, no
@@ -88,6 +93,8 @@ ENGINE_ROLE_NAME="${ENGINE_ROLE_NAME:-yangdb-smoke-engine}"
 PUBLISHED_IMAGE="${SMOKE_ENGINE_IMAGE:-}"   # empty = the workflow builds the image
 ENGINE_IMAGE="${PUBLISHED_IMAGE:-${ENGINE_IMAGE:-yangdb/yang.db:Dragons}}"
 CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
+ENGINE_CREDS_DIR="${SMOKE_ENGINE_CREDS_DIR:-/tmp/smoke-engine-creds}"   # the engine's and the checks' (assume)
+RENEW_CREDS_DIR="${SMOKE_CREDS_DIR:-/tmp/smoke-creds}"                  # the second engine's (refresh, renew)
 
 # Scale: one place for every number that differs between the default run and the bigger ones. One block per scale; a new
 # scale (huge) is one more block here, its name in SCALES and its entry in benchmarks/report/benchmark_report.py.
@@ -584,16 +591,7 @@ cmd_fgac() {
 }
 
 cmd_assume() {
-    : "${GITHUB_ENV:?assume runs in the workflow: it writes the credentials to GITHUB_ENV}"
-    local account out key secret token
-    account="$(account_id)"
-    echo "+ aws sts assume-role --role-arn arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME} --role-session-name yangdb-smoke"
-    out="$(aws sts assume-role --role-arn "arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}" \
-        --role-session-name yangdb-smoke --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)"
-    key="$(echo "$out" | cut -f1)"; secret="$(echo "$out" | cut -f2)"; token="$(echo "$out" | cut -f3)"
-    echo "::add-mask::$key"; echo "::add-mask::$secret"; echo "::add-mask::$token"
-    { echo "ENGINE_AWS_ACCESS_KEY_ID=$key"; echo "ENGINE_AWS_SECRET_ACCESS_KEY=$secret"; echo "ENGINE_AWS_SESSION_TOKEN=$token"; } >> "$GITHUB_ENV"
-    echo "engine role assumed; credentials are in ENGINE_AWS_* (the deployer's AWS_* are left alone)"
+    write_process_credentials "$ENGINE_CREDS_DIR" 3600   # an hour, the most AWS gives a role assumed from another role's session
 }
 
 # The traversal budget caps a bulk load needs, one name=value per word (nothing for scale off, which loads 100,000 rows under
@@ -637,13 +635,13 @@ EOF
 }
 
 cmd_engine() {
-    : "${ENGINE_AWS_ACCESS_KEY_ID:?run assume first}"
+    [ -f "$ENGINE_CREDS_DIR/current.json" ] || { echo "no engine credentials: run assume first" >&2; exit 1; }
     local endpoint conf
     endpoint="$(endpoint_of)"
     conf="$(mktemp)"
     # The engine reads only its config file. These keys come last, so they win over the image's
-    # opensearch.hosts = ["opensearch"]. No key, secret or token here: the AWS SDK's default chain finds them in the
-    # container's environment. sweepMinutes = 1 makes the background sweep of fuse_system run during the test.
+    # opensearch.hosts = ["opensearch"]. No key, secret or token here (start_engine). sweepMinutes = 1 makes the
+    # background sweep of fuse_system run during the test.
     # The two codec lines set no index.codec (the cluster default applies): zstd on Amazon
     # OpenSearch Service is not verified, and it is not what this test is about.
     engine_conf "$endpoint" > "$conf"
@@ -655,7 +653,7 @@ cmd_engine() {
         net=(--network "$TASK_NETWORK")
     fi
     for t in $(seq 1 "$TASKS"); do
-        start_engine "$(task_name "$t")" "$(task_port "$t")" "$conf" ${net[@]+"${net[@]}"}
+        start_engine "$(task_name "$t")" "$(task_port "$t")" "$conf" "$ENGINE_CREDS_DIR" ${net[@]+"${net[@]}"}
     done
     for t in $(seq 1 "$TASKS"); do
         wait_engine "$(task_name "$t")" "$(task_port "$t")" || return 1
@@ -666,22 +664,21 @@ cmd_engine() {
     fi
 }
 
-# One engine container (name, host port, extra config file, docker run options): the engine role's credentials from the
-# environment, the extra config appended to the image's.
+# One engine container (name, host port, extra config file, credentials folder, docker run options): the extra config appended
+# to the image's. No AWS key in its environment: the SDK's default chain finds the profile in the folder, whose
+# credential_process reads the file write_process_credentials replaces, so a renewal needs no restart.
 start_engine() {
-    local name="$1" port="$2" conf="$3" heap=()
-    shift 3
+    local name="$1" port="$2" conf="$3" creds="$4" heap=()
+    shift 4
     # the image's start script reads --heapSize (default 1g); only passed when SMOKE_ENGINE_HEAP is set
     [ -z "${SMOKE_ENGINE_HEAP:-}" ] || heap=(--heapSize "$SMOKE_ENGINE_HEAP")
     run docker rm -f "$name" >/dev/null 2>&1 || true
-    # -e NAME without a value passes the runner's variable on without writing it into this command line
-    AWS_ACCESS_KEY_ID="$ENGINE_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$ENGINE_AWS_SECRET_ACCESS_KEY" \
-    AWS_SESSION_TOKEN="$ENGINE_AWS_SESSION_TOKEN" AWS_REGION="$REGION" \
-        run docker run -d --name "$name" -p "$port:8888" "$@" \
-            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION \
-            -v "$conf:/tmp/smoke-extra.conf:ro" \
-            --entrypoint bash "$ENGINE_IMAGE" \
-            -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh "$@"' bash ${heap[@]+"${heap[@]}"}
+    run docker run -d --name "$name" -p "$port:8888" "$@" \
+        -e AWS_CONFIG_FILE=/creds/config -e AWS_SHARED_CREDENTIALS_FILE=/creds/none -e AWS_EC2_METADATA_DISABLED=true \
+        -e AWS_REGION="$REGION" \
+        -v "$creds:/creds:ro" -v "$conf:/tmp/smoke-extra.conf:ro" \
+        --entrypoint bash "$ENGINE_IMAGE" \
+        -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh "$@"' bash ${heap[@]+"${heap[@]}"}
 }
 
 wait_engine() {
@@ -698,62 +695,68 @@ wait_engine() {
     return 1
 }
 
-# Assume the engine role for 15 minutes (the shortest) and write them where the credential_process of the second
-# engine reads them: the JSON the SDK expects. Nothing is printed except masks.
+# In the workflow: sign in as the deployer role again with a new GitHub OIDC token, through the AWS CLI's own web-identity
+# provider, for the rest of this script. The AWS_* the workflow's sign-in step exported last an hour, and no step can be
+# repeated while the checks step runs. The same role, audience and session name as that step, so IAM needs no change.
+# Run by hand there is no OIDC: the caller's own credentials stay.
+renew_deployer() {
+    [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || return 0
+    local token_file
+    token_file="$(mktemp)" || return 1
+    curl -sSf --retry 3 --max-time 30 -H @<(printf 'Authorization: bearer %s' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}") \
+        "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -er .value > "$token_file" \
+        || { echo "no OIDC token from GitHub" >&2; return 1; }
+    unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+    export AWS_WEB_IDENTITY_TOKEN_FILE="$token_file" AWS_ROLE_ARN="$DEPLOYER_ROLE_ARN" AWS_ROLE_SESSION_NAME=GitHubActions
+}
+
+# Assume the engine role for SECONDS and write DIR/current.json, the JSON the SDK's credential_process expects, by a rename
+# (a reader never sees half a file); DIR/config is the profile that reads it. Run again, it is the renewal.
+# The masks go to stderr: the renewals run under `smoke_checks.py | tee <log>`, and that log is uploaded as it is.
 write_process_credentials() {
-    local account out dir="$1"
-    account="$(account_id)"
-    out="$(aws sts assume-role --role-arn "arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}" \
-        --role-session-name yangdb-smoke-renew --duration-seconds 900 --output json --query 'Credentials')"
+    local dir="$1" seconds="$2" account out err
+    err="$(mktemp)"
+    renew_deployer || return 1
+    if ! { account="$(account_id 2> "$err")" && out="$(aws sts assume-role --role-arn "arn:aws:iam::${account}:role/${ENGINE_ROLE_NAME}" \
+            --role-session-name yangdb-smoke --duration-seconds "$seconds" --output json --query 'Credentials' 2> "$err")"; }; then
+        # only the error code and the operation: the whole message names the account and the roles
+        echo "assuming the engine role failed: $(grep -oE '\([A-Za-z]+\) when calling the [A-Za-z]+ operation' "$err" || echo 'no AWS error code')" >&2
+        rm -f "$err"
+        return 1
+    fi
+    rm -f "$err"
+    mkdir -p "$dir" && chmod 755 "$dir" || return 1   # this folder, the profile and the file: readable by the container's user
+    [ -f "$dir/config" ] || { printf '[default]\ncredential_process = cat /creds/current.json\n' > "$dir/config"; chmod 644 "$dir/config"; }
     CREDS_JSON="$out" python3 - "$dir" <<'PY'
 import json, os, sys, datetime
 c = json.loads(os.environ["CREDS_JSON"])
 exp = datetime.datetime.fromisoformat(c["Expiration"].replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
 for k in ("AccessKeyId", "SecretAccessKey", "SessionToken"):
-    print(f"::add-mask::{c[k]}")
+    print(f"::add-mask::{c[k]}", file=sys.stderr)
 tmp = sys.argv[1] + "/current.json.tmp"
 with open(tmp, "w") as f:
     json.dump({"Version": 1, "AccessKeyId": c["AccessKeyId"], "SecretAccessKey": c["SecretAccessKey"],
                "SessionToken": c["SessionToken"], "Expiration": exp.strftime("%Y-%m-%dT%H:%M:%SZ")}, f)
+os.chmod(tmp, 0o644)
 os.replace(tmp, sys.argv[1] + "/current.json")
+print(f"engine-role credentials written, valid until {exp:%H:%M:%S} UTC")
 PY
 }
 
 cmd_refresh() {
-    local endpoint dir conf
+    local endpoint conf
+    cmd_renew
     endpoint="$(endpoint_of)"
-    dir="${SMOKE_CREDS_DIR:-/tmp/smoke-creds}"
-    mkdir -p "$dir"; chmod 755 "$dir"
-    printf '[default]\ncredential_process = cat /creds/current.json\n' > "$dir/config"
-    write_process_credentials "$dir"
-    chmod 644 "$dir/current.json" "$dir/config"
     conf="$(mktemp)"
     engine_conf "$endpoint" > "$conf"
     chmod 644 "$conf"
-    run docker rm -f yangdb-smoke-renew >/dev/null 2>&1 || true
-    # no AWS key in this container's environment: the SDK finds the profile, which asks `cat /creds/current.json`
-    run docker run -d --name yangdb-smoke-renew -p 8889:8888 \
-        -e AWS_CONFIG_FILE=/creds/config -e AWS_SHARED_CREDENTIALS_FILE=/creds/none -e AWS_EC2_METADATA_DISABLED=true \
-        -e AWS_REGION="$REGION" \
-        -v "$dir:/creds:ro" -v "$conf:/tmp/smoke-extra.conf:ro" \
-        --entrypoint bash "$ENGINE_IMAGE" \
-        -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh'
-    local i
-    for i in $(seq 1 60); do
-        if curl -sf -o /dev/null http://localhost:8889/fuse/health; then
-            echo "second engine is up after about $((i * 5)) seconds"
-            return 0
-        fi
-        sleep 5
-    done
-    echo "the second engine did not become healthy in 5 minutes; its log:" >&2
-    docker logs yangdb-smoke-renew 2>&1 | tail -60 >&2
-    return 1
+    # the image's own heap: the main engine is still running next to it
+    SMOKE_ENGINE_HEAP="" start_engine yangdb-smoke-renew 8889 "$conf" "$RENEW_CREDS_DIR"
+    wait_engine yangdb-smoke-renew 8889
 }
 
 cmd_renew() {
-    write_process_credentials "${SMOKE_CREDS_DIR:-/tmp/smoke-creds}"
-    echo "renewed credentials written"
+    write_process_credentials "$RENEW_CREDS_DIR" 900   # the shortest AWS allows: the check waits for them to expire
 }
 
 cmd_scale_args() {
