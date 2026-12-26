@@ -151,7 +151,7 @@ public class ResourceStoreFactory implements ResourceStore {
     /** F35.3b: into the in-memory store, not written again to the system index (it is saved there already) */
     @Override
     public synchronized boolean keepQueryResource(QueryResource queryResource) {
-        final ResourceStore memory = stores.iterator().next();
+        final ResourceStore memory = memoryStore();
         if (memory.getQueryResource(queryResource.getQueryMetadata().getId()).isPresent()) return false;
         return memory.addQueryResource(queryResource);
     }

@@ -118,6 +118,7 @@ public class QueryResource {
 
     public void deleteCursorResource(String cursorId) {
         this.cursorResources.remove(cursorId);
+        this.cursorLocks.remove(cursorId);
     }
 
     public synchronized String getNextCursorId() {

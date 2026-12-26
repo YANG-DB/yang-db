@@ -19,7 +19,6 @@ package com.yangdb.fuse.executor.resource;
  * limitations under the License.
  * #L%
  */
-import com.yangdb.fuse.model.logical.Edge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.AbstractModule;

@@ -19,7 +19,6 @@ package com.yangdb.fuse.dispatcher.driver;
  * limitations under the License.
  * #L%
  */
-import com.yangdb.fuse.model.logical.Edge;
 
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
@@ -86,6 +85,8 @@ public class PageDriverBaseHandoverTest {
     /** run once, by the next read of rows */
     private Runnable duringRead = () -> { };
     private RuntimeException saveFailure;
+    /** the failing save reached the saved cursor all the same */
+    private boolean savedAllTheSame;
     private int pointsInTimeDeleted;
 
     private final Engine a = new Engine("a");
@@ -162,9 +163,10 @@ public class PageDriverBaseHandoverTest {
 
         @Override
         public boolean saveCursor(String queryId, CursorResource cursor) {
-            if (saveFailure != null) throw saveFailure;
+            if (saveFailure != null && !savedAllTheSame) throw saveFailure;
             if (!writeAsHolder(queryId, cursor)) return false;
             cursorDocs.get(queryId + "/" + cursor.getCursorId()).position = cursor.getPosition();
+            if (saveFailure != null) throw saveFailure;
             return true;
         }
 
@@ -387,6 +389,58 @@ public class PageDriverBaseHandoverTest {
     }
 
     @Test
+    public void testPageWhosePositionWasSavedAfterAllIsReadByItsId() {
+        String cursor = cursor();
+        a.page(cursor, 10);
+        saveFailure = new IllegalStateException("no answer");
+        savedAllTheSame = true;
+        try {
+            a.page(cursor, 10);
+            fail("this engine can't know");
+        } catch (IllegalStateException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("a later one if the position was saved after all"));
+        }
+        saveFailure = null;
+        assertEquals("page 3 follows, so page 2 was counted", "3", a.pages.create("q", cursor, 10).get().getResourceId());
+        assertEquals(horses(10, 20), a.rows(cursor, "2"));
+        assertEquals(horses(20, 25), a.rows(cursor, "3"));
+    }
+
+    @Test
+    public void testPageThatRunsOutOfTimeOrMemoryIsReadAgainInFull() {
+        String cursor = cursor();
+        for (Throwable failure : Arrays.asList(new BudgetExceededException(new BudgetBreach(TraversalBudget.TIMEOUT_MS, 3, "A")),
+                new OutOfMemoryError("test"))) {
+            duringRead = () -> {
+                if (failure instanceof Error) throw (Error) failure;
+                throw (RuntimeException) failure;
+            };
+            try {
+                a.page(cursor, 10);
+                fail("the read failed");
+            } catch (BudgetExceededException | OutOfMemoryError e) {
+                assertEquals(failure, e);
+            }
+        }
+        assertEquals("a time limit starts anew with each page", horses(0, 10), a.page(cursor, 10));
+    }
+
+    @Test
+    public void testRequestsOfOneCursorAtOnceReturnEachRowOnce() throws Exception {
+        String cursor = cursor();
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(5);
+        try {
+            List<java.util.concurrent.Future<List<String>>> pages = new ArrayList<>();
+            for (int i = 0; i < 5; i++) pages.add(pool.submit(() -> a.page(cursor, 5)));
+            HashSet<String> rows = new HashSet<>();
+            for (java.util.concurrent.Future<List<String>> page : pages) rows.addAll(page.get());
+            assertEquals(new HashSet<>(horses(0, 25)), rows);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     public void testPageThatFailsHalfWayIsReadAgainInFull() {
         String cursor = cursor();
         a.page(cursor, 10);
@@ -436,6 +490,7 @@ public class PageDriverBaseHandoverTest {
         a.page(cursor, 100);
         //no lease to wait for: nobody reads on
         assertEquals(Collections.emptyList(), b.page(cursor, 100));
+        assertEquals("nor does the engine that read it", Collections.emptyList(), a.page(cursor, 100));
     }
 
     @Test

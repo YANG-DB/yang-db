@@ -2697,7 +2697,7 @@
           "cursor"
         ],
         "summary": "Create cursor ",
-        "description": "Create cursor for query Id",
+        "description": "Create cursor for query Id. Read the cursor's id from the answer: it is not always a plain number.",
         "parameters": [
           {
             "name": "id",

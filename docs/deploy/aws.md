@@ -577,7 +577,7 @@ future edit of the `TargetGroupAttributes` block.
   that made it answers `404`. `nextPageData` returns the rows in one call and avoids it.
 - The engine tasks share the one `fuse_system` index on the domain; the permissions are the same (`index` and `read`).
 - Cursor ids are unique across tasks and restarts from 0.21.0: a cursor that can move, or that is made on a query read
-  back, has an id such as `2-9f3c01ab`; others keep plain numbers.
+  back, has an id such as `2-9f3c01ab`; others keep plain numbers. Read the id from the answer that creates the cursor.
 - Other session state is separate: `fuse-mcp` keeps its sessions in memory in one task (see the MCP bullet above), so
   its stickiness is not covered by this change.
 

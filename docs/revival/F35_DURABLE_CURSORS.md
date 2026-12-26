@@ -83,9 +83,10 @@ pages are served normally.
 - **Checked replay.** The digest is a 64-bit hash over the ids of the rows returned (the lines, for csv). A replay that
   reads other rows answers 409; it never continues from a wrong place.
 - **A page counts once it is saved.** The position is written before the page is returned. If that write fails, the
-  page is a 500, its rows come with the next request, and the iterator is rebuilt from the saved position. If the answer is lost on its way to
-  the client after the write, the next request returns the *next* page; the lost one can be read by its id, if it
-  was small enough to be saved.
+  page is a 500 and the iterator is rebuilt from the saved position, so the next request returns those rows. If the
+  answer was lost after the write (between the engine and OpenSearch, or on its way to the client), the next request
+  returns the *next* page; its page id shows it, and the lost page can be read by its id if it was small enough to be
+  saved.
 - **Which cursors move:** paths, forwardPaths, csv and subgraph, on a Point in Time. Left for PR C or later: graph,
   graph hierarchy, count, find paths, hierarchy flatten, neighbourhood and projection cursors, queries with inner
   queries, and plans with a join. They answer 409 with the reason.

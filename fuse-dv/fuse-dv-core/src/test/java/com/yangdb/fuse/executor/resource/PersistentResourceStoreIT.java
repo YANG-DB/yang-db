@@ -28,8 +28,16 @@ import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
+import org.opensearch.OpenSearchException;
+import org.opensearch.action.ActionRequest;
+import org.opensearch.action.ActionType;
 import org.opensearch.action.admin.indices.delete.DeleteIndexRequest;
 import org.opensearch.action.admin.indices.exists.indices.IndicesExistsRequest;
+import org.opensearch.action.update.UpdateRequest;
+import org.opensearch.core.action.ActionListener;
+import org.opensearch.core.action.ActionResponse;
+import org.opensearch.transport.client.Client;
+import org.opensearch.transport.client.FilterClient;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -354,6 +362,39 @@ public class PersistentResourceStoreIT implements BaseITMarker {
     }
 
     @Test
+    public void testPositionThatWasSavedWithoutAnAnswerIsNoFailure() {
+        CursorResource held = movingCursor("m6");
+        held.withPosition(held.getPosition().after(5, new CsvQueryResult(new String[]{"b"})));
+        long before = held.getLease().getSeqNo();
+        Client deaf = new FilterClient(client) {
+            @Override
+            protected <Request extends ActionRequest, Response extends ActionResponse> void doExecute(
+                    ActionType<Response> action, Request request, ActionListener<Response> listener) {
+                if (request instanceof UpdateRequest) {
+                    client.execute(action, request).actionGet();
+                    listener.onFailure(new OpenSearchException("no answer"));
+                } else {
+                    super.doExecute(action, request, listener);
+                }
+            }
+        };
+        PersistentResourceStore b = new PersistentResourceStore(() -> deaf, new ObjectMapper(), Collections.emptySet());
+        Assert.assertTrue(b.saveCursor("m6", held));
+        Assert.assertTrue(held.getLease().getSeqNo() > before);
+        Assert.assertEquals("5x2", client.prepareGet(PersistentResourceStore.SYSTEM, "m6/1-ab").get().getSource()
+                .get(PersistentResourceStore.PAGES_RETURNED));
+    }
+
+    @Test
+    public void testCursorPagedWithoutALeaseIsNotContinuedFromItsStalePosition() {
+        movingCursor("m7");
+        Assert.assertTrue(store.updateCursor("m7", "1-ab", CursorResource.DONE));
+        Assert.assertNotNull("read to its end: any engine answers an empty page", restarted().getCursorResource("m7", "1-ab").get().getPosition());
+        Assert.assertTrue(store.updateCursor("m7", "1-ab", CursorResource.OPEN));
+        Assert.assertNull(restarted().getCursorResource("m7", "1-ab").get().getPosition());
+    }
+
+    @Test
     public void testHeartbeatIsWrittenWhileAPageIsReadAndNotOnEveryRenewal() throws Exception {
         CursorResource held = movingCursor("m4");
         long version = client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion();
@@ -379,7 +420,7 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Assert.assertTrue(store.saveCursor("m5", held));
         Assert.assertNull(held.getLease());
         Assert.assertTrue(store.renewCursor("m5", held));
-        Assert.assertFalse(store.holdsCursor("m5", "1-ab"));
+        Assert.assertTrue("its Point in Time is this engine's to close", store.holdsCursor("m5", "1-ab"));
         Assert.assertFalse("not made again", client.prepareGet(PersistentResourceStore.SYSTEM, "m5/1-ab").get().isExists());
     }
 

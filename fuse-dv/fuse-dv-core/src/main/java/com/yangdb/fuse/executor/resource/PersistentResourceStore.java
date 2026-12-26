@@ -362,11 +362,14 @@ public class PersistentResourceStore implements ResourceStore {
     String restoredState(Map<String, Object> source, long now) {
         if (CursorResource.DONE.equals(String.valueOf(source.get(STATE)))) return CursorResource.DONE;
         final Object engine = source.get(SystemResourceKind.ENGINE);
+        return engine != null && !engineId.equals(engine.toString()) && heartbeat(source) + cursorLeaseMillis > now ?
+                CursorResource.RUNNING_ELSEWHERE : CursorResource.INTERRUPTED;
+    }
+
+    /** 0 in a document that predates F35.3a */
+    private static long heartbeat(Map<String, Object> source) {
         final Object heartbeat = source.get(SystemResourceKind.HEARTBEAT);
-        if (engine != null && !engineId.equals(engine.toString()) && heartbeat != null
-                && now - Long.parseLong(heartbeat.toString()) < cursorLeaseMillis)
-            return CursorResource.RUNNING_ELSEWHERE;
-        return CursorResource.INTERRUPTED;
+        return heartbeat == null ? 0 : Long.parseLong(heartbeat.toString());
     }
 
     @Override
@@ -707,8 +710,7 @@ public class PersistentResourceStore implements ResourceStore {
             if (!response.isExists() || !SystemResourceKind.isExactly(response.getSource(), SystemResourceKind.CURSOR))
                 return Optional.empty();
             final long now = System.currentTimeMillis();
-            final Object heartbeat = response.getSource().get(SystemResourceKind.HEARTBEAT);
-            final long last = heartbeat == null ? 0 : Long.parseLong(heartbeat.toString());
+            final long last = heartbeat(response.getSource());
             return Optional.of(restoredCursor(response.getSource(), now)
                     .withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), last, last + cursorLeaseMillis - now)));
         } catch (IndexNotFoundException e) {
@@ -762,24 +764,35 @@ public class PersistentResourceStore implements ResourceStore {
                         .setIfSeqNo(seqNo).setIfPrimaryTerm(primaryTerm).get();
                 cursor.withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), now, 0));
                 return true;
-            } catch (org.opensearch.OpenSearchException e) {
-                if (e.status() == RestStatus.NOT_FOUND) {
+            } catch (RuntimeException e) {
+                final RestStatus status = org.opensearch.ExceptionsHelper.status(e);
+                if (status == RestStatus.NOT_FOUND) {
                     cursor.withLease(null);
                     return true;
                 }
-                if (e.status() != RestStatus.CONFLICT) throw e;
                 //this task's own write moves the document on too, when its answer was lost
                 final GetResponse current = client.prepareGet(SYSTEM, id).get();
-                if (!current.isExists() || !engineId.equals(current.getSource().get(SystemResourceKind.ENGINE))) return false;
+                final boolean held = current.isExists() && engineId.equals(current.getSource().get(SystemResourceKind.ENGINE));
+                if (held && doc.entrySet().stream().allMatch(field -> isSame(field.getValue(), current.getSource().get(field.getKey())))) {
+                    cursor.withLease(new CursorLease(current.getSeqNo(), current.getPrimaryTerm(), now, 0));
+                    return true;
+                }
+                if (status != RestStatus.CONFLICT) throw e;
+                if (!held) return false;
                 seqNo = current.getSeqNo();
                 primaryTerm = current.getPrimaryTerm();
             }
         }
     }
 
+    /** a number read back from a document may be an Integer where a Long was written */
+    private static boolean isSame(Object written, Object read) {
+        return String.valueOf(written).equals(String.valueOf(read));
+    }
+
     @Override
     public Runnable keepCursorAlive(String queryId, CursorResource cursor) {
-        final long interval = Math.max(1, cursorLeaseMillis / 3);
+        final long interval = Math.max(100, cursorLeaseMillis / 3);
         final java.util.concurrent.ScheduledFuture<?> beat = HEARTBEATS.scheduleWithFixedDelay(() -> {
             try {
                 renewCursor(queryId, cursor);
@@ -793,13 +806,14 @@ public class PersistentResourceStore implements ResourceStore {
 
     /**
      * asked before a Point in Time is deleted, so not knowing counts as no: another engine task may read on with it, and
-     * it closes by itself when its keep-alive ends
+     * it closes by itself when its keep-alive ends. A cursor with no document counts as this task's: it was never saved,
+     * or was deleted, and no task can take it over.
      */
     @Override
     public boolean holdsCursor(String queryId, String cursorId) {
         try {
             final GetResponse response = client.prepareGet(SYSTEM, cursorDocId(queryId, cursorId)).get();
-            return response.isExists() && engineId.equals(response.getSource().get(SystemResourceKind.ENGINE));
+            return !response.isExists() || engineId.equals(response.getSource().get(SystemResourceKind.ENGINE));
         } catch (RuntimeException e) {
             LOGGER.warn("holder of cursor {}/{} not known: {}", queryId, cursorId, e.toString());
             return false;
@@ -817,6 +831,9 @@ public class PersistentResourceStore implements ResourceStore {
             doc.put(STATE, state);
             doc.put(SystemResourceKind.ENGINE, engineId);
             doc.put(SystemResourceKind.HEARTBEAT, System.currentTimeMillis());
+            //F35.3b: this task pages the cursor without a lease, as when it did not hear that the cursor was saved: the
+            //saved position is not kept up, and another task must not go on from it
+            if (!CursorResource.DONE.equals(state)) doc.put(POINT_IN_TIME, null);
             return client.prepareUpdate(SYSTEM, cursorDocId(queryId, cursorId)).setDoc(doc).get().status() == RestStatus.OK;
         } catch (IndexNotFoundException | org.opensearch.index.engine.DocumentMissingException e) {
             return false;

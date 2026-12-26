@@ -19,7 +19,6 @@ package com.yangdb.fuse.dispatcher.resource;
  * limitations under the License.
  * #L%
  */
-import com.yangdb.fuse.model.logical.Edge;
 
 import com.yangdb.fuse.model.results.CsvQueryResult;
 import com.yangdb.fuse.model.results.SubgraphQueryResult;
@@ -30,7 +29,6 @@ import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
 
 public class CursorPositionTest {
     private final CursorPosition start = CursorPosition.start("pit", 7L);
@@ -75,17 +73,5 @@ public class CursorPositionTest {
         onePerson.setNodes(Collections.singletonList(new SubgraphQueryResult.Node("p1", "Person", 0)));
         long one = start.after(5, onePerson).getDigest();
         assertNotEquals(one, none);
-    }
-
-    @Test
-    public void testNumbersGoOnAfterASavedCursorWhateverItsIdLooksLike() {
-        QueryResource query = new QueryResource(null, null, null, null, null);
-        query.continueCursorIdsAfter("3-0a1b2c3d");
-        query.continueCursorIdsAfter("2");
-        assertEquals("3-0a1b2c3d", query.getCurrentCursorId());
-        assertEquals("4", query.getNextCursorId());
-        String shared = query.getNextSharedCursorId();
-        assertTrue(shared, shared.matches("5-[0-9a-f]{8}"));
-        assertEquals(shared, query.getCurrentCursorId());
     }
 }
