@@ -76,6 +76,39 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
     }
 
     /**
+     * F35.3b: make sure this engine task holds a saved cursor on a Point in Time, taking it over when no other task
+     * does; the document is written only when the last heartbeat is getting old
+     *
+     * @return false when another engine task holds it
+     */
+    default boolean renewCursor(String queryId, CursorResource cursor) {
+        return true;
+    }
+
+    /**
+     * F35.3b: record the position and state of a cursor this engine task holds, after a page
+     *
+     * @return false when another engine task took the cursor over: that page is the other task's to return
+     */
+    default boolean saveCursor(String queryId, CursorResource cursor) {
+        return true;
+    }
+
+    /**
+     * F35.3b: renew the heartbeat of a cursor while a page of it is read, however long that takes
+     *
+     * @return stops it
+     */
+    default Runnable keepCursorAlive(String queryId, CursorResource cursor) {
+        return () -> { };
+    }
+
+    /** F35.3b: this engine task holds the cursor, so its Point in Time is this task's to release */
+    default boolean holdsCursor(String queryId, String cursorId) {
+        return true;
+    }
+
+    /**
      * keep in this engine task a query read back from the system index with its plan (F35.3b), so a cursor built on it
      * is found again with its iterator; stores that already hold their queries in memory do nothing
      */

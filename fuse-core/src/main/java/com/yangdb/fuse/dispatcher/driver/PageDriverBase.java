@@ -22,8 +22,11 @@ package com.yangdb.fuse.dispatcher.driver;
 
 
 import com.google.inject.Inject;
+import com.google.inject.Provider;
 import com.yangdb.fuse.client.export.GraphWriterStrategy;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
+import com.yangdb.fuse.dispatcher.resource.CursorPosition;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageBytes;
 import com.yangdb.fuse.dispatcher.resource.PageReleasedException;
@@ -31,6 +34,7 @@ import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
@@ -46,6 +50,7 @@ import javaslang.collection.Stream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /**
  * Created by Roman on 12/15/2017.
@@ -77,6 +82,12 @@ public abstract class PageDriverBase implements PageDriver {
     public void setKeptPageBytes(@com.google.inject.name.Named(keptPageBytesName) long keptPageBytes) {
         this.keptPageBytes = keptPageBytes;
     }
+
+    /** a provider: the cursor driver is itself built with this page driver */
+    @Inject
+    public void setCursorDriver(Provider<CursorDriver> cursorDriver) {
+        this.cursorDriver = cursorDriver;
+    }
     //endregion
 
     //region PageDriver Implementation
@@ -87,48 +98,190 @@ public abstract class PageDriverBase implements PageDriver {
             return Optional.empty();
         }
 
-        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
+        Optional<CursorResource> cursorResource = this.resourceStore.getCursorResource(queryId, cursorId);
         if (!cursorResource.isPresent()) {
             return Optional.empty();
         }
-        //F35.3a: a saved cursor with no iterator here can't return more rows; say why instead of an empty page
         if (cursorResource.get().isRestored()) {
-            throw new CursorInterruptedException(queryId, cursorId, cursorResource.get().getState());
+            refuseUnlessContinues(queryResource.get(), cursorResource.get());
+        } else if (cursorResource.get().getLease() == null) {
+            return Optional.of(nextPage(queryResource.get(), cursorResource.get(), pageSize));
         }
+        //F35.3b: the requests of a cursor that may move between engine tasks run one by one here, on one copy of its query
+        this.resourceStore.keepQueryResource(queryResource.get());
+        final QueryResource query = this.resourceStore.getQueryResource(queryId).orElse(queryResource.get());
+        synchronized (query.cursorLock(cursorId)) {
+            return nextPageAsHolder(query, cursorId, pageSize);
+        }
+    }
 
+    /**
+     * F35.3a: a saved cursor with no iterator here can't return more rows unless it can be taken over (F35.3b); say why
+     * instead of an empty page
+     */
+    private void refuseUnlessContinues(QueryResource query, CursorResource saved) {
+        final String queryId = query.getQueryMetadata().getId();
+        final CursorPosition position = saved.getPosition();
+        if (position == null) {
+            throw new CursorInterruptedException(queryId, saved.getCursorId(), saved.getState());
+        }
+        if (CursorResource.RUNNING_ELSEWHERE.equals(saved.getState())) {
+            throw CursorInterruptedException.heldElsewhere(queryId, saved.getCursorId(), saved.getLease().getMillisLeft());
+        }
+        if (!query.hasExecutionPlan()) {
+            throw CursorInterruptedException.notResumable(queryId, saved.getCursorId(), "the plan of its query is not saved");
+        }
+        if (position.getQueryCreated() != query.getQueryMetadata().getCreationTime()) {
+            throw CursorInterruptedException.notResumable(queryId, saved.getCursorId(),
+                    "a query was posted again with the id of its query");
+        }
+    }
+
+    /** F35.3b: the next page of a cursor this engine task holds, or takes over from one that is gone */
+    private Optional<PageResourceInfo> nextPageAsHolder(QueryResource query, String cursorId, int pageSize) {
+        final String queryId = query.getQueryMetadata().getId();
+        //read again: the request before this one may have taken it over, lost it or returned its last page
+        final Optional<CursorResource> found = this.resourceStore.getCursorResource(queryId, cursorId);
+        if (!found.isPresent()) {
+            return Optional.empty();
+        }
+        final boolean restored = found.get().isRestored();
+        if (restored) {
+            refuseUnlessContinues(query, found.get());
+        }
+        final CursorResource cursor = restored ?
+                this.cursorDriver.get().resume(query, found.get()).withPosition(found.get().getPosition()) : found.get();
+        if (restored && CursorResource.DONE.equals(found.get().getState())) {
+            //nothing left to read, so nobody has to hold it: its pages from here on have no rows
+            cursor.setState(CursorResource.DONE);
+            query.addCursorResource(cursorId, cursor.resumedAfter(cursor.getPosition().pageSizes().size()));
+            return Optional.of(nextPage(query, cursor, pageSize));
+        }
+        if (restored) {
+            cursor.withLease(found.get().getLease());
+        }
+        if (!this.resourceStore.renewCursor(queryId, cursor)) {
+            throw lost(query, cursor);
+        }
+        final Runnable stopHeartbeat = this.resourceStore.keepCursorAlive(queryId, cursor);
+        try {
+            if (restored) {
+                skipReturnedPages(query, cursor);
+                query.addCursorResource(cursorId, cursor);
+            }
+            return Optional.of(nextPage(query, cursor, pageSize));
+        } finally {
+            stopHeartbeat.run();
+        }
+    }
+
+    /** F35.3b: reads the pages the cursor returned so far, at the sizes they had, and drops them */
+    private void skipReturnedPages(QueryResource query, CursorResource cursor) {
+        final CursorPosition position = cursor.getPosition();
+        CursorPosition reached = CursorPosition.start(position.getPointInTime(), position.getQueryCreated());
+        query.forgetRowsPaged(cursor.getCursorId());
+        try {
+            for (int size : position.pageSizes()) {
+                final PageResource<QueryResultBase> page = this.createResource(query, cursor, cursor.getNextPageId(), size);
+                query.addRowsPaged(cursor.getCursorId(), page.getActualSize());
+                reached = reached.after(size, page.getData());
+            }
+            if (reached.getDigest() != position.getDigest()) {
+                throw CursorInterruptedException.notResumable(query.getQueryMetadata().getId(), cursor.getCursorId(),
+                        "reading its query again gave other rows than the ones it returned");
+            }
+        } catch (RuntimeException e) {
+            surrender(query, cursor);
+            throw e;
+        }
+        cursor.resumedAfter(position.pageSizes().size());
+    }
+
+    /** another engine task holds the cursor now */
+    private CursorInterruptedException lost(QueryResource query, CursorResource cursor) {
+        surrender(query, cursor);
+        final String queryId = query.getQueryMetadata().getId();
+        return CursorInterruptedException.heldElsewhere(queryId, cursor.getCursorId(), this.resourceStore
+                .getCursorResource(queryId, cursor.getCursorId()).map(now -> now.getLease().getMillisLeft()).orElse(0L));
+    }
+
+    /**
+     * this task drops the cursor's iterator, because another task holds the cursor or because the iterator is ahead of
+     * the saved position. Asked again, this task takes the cursor over and reads on from that position, as any would.
+     */
+    private static void surrender(QueryResource query, CursorResource cursor) {
+        PointInTimes.forget(PointInTimes.cursorContext(query.getQueryMetadata().getId(), cursor.getCursorId()));
+        cursor.surrender();
+    }
+
+    private PageResourceInfo nextPage(QueryResource query, CursorResource cursor, int pageSize) {
+        final String queryId = query.getQueryMetadata().getId();
+        final String cursorId = cursor.getCursorId();
         //outer page id resource
-        String pageId = cursorResource.get().getNextPageId();
+        String pageId = cursor.getNextPageId();
         //create inner page resources
-        createInnerPage(queryResource.get(), cursorId, pageSize);
+        createInnerPage(query, cursorId, pageSize);
         // F2.1: a capped query (shortestPath: one row) returns no more than its cap over all the cursor's pages
-        final int maxRows = queryResource.get().getMaxRows();
+        final int maxRows = query.getMaxRows();
         final int size = maxRows < 0 ? pageSize
-                : Math.max(0, Math.min(pageSize, maxRows - queryResource.get().getRowsPaged(cursorId)));
-        PageResource<QueryResultBase> pageResource = this.createResource(queryResource.get(), cursorResource.get(), pageId, size);
-        if (maxRows >= 0) queryResource.get().addRowsPaged(cursorId, pageResource.getActualSize());
+                : Math.max(0, Math.min(pageSize, maxRows - query.getRowsPaged(cursorId)));
+        final PageResource<QueryResultBase> pageResource;
+        try {
+            pageResource = this.createResource(query, cursor, pageId, size);
+        } catch (RuntimeException e) {
+            //F35.3b: rows read before the failure would be missing from the next page; a refused budget stays refused
+            if (cursor.getLease() != null && BudgetExceededException.in(e) == null) surrender(query, cursor);
+            throw e;
+        }
+        if (maxRows >= 0) query.addRowsPaged(cursorId, pageResource.getActualSize());
         //measured while serializing, stopping past the cap: a page over it is the only one this cursor keeps
         if (keptPageBytes >= 0 && pageResource.getData() != null)
             pageResource.setDataBytes(PageBytes.measure(pageResource.getData(), keptPageBytes).orElse(-1));
+        //F35.3b: a page another engine task has to return now is not saved over that task's
+        requireHeld(query, cursor, pageId, () -> this.resourceStore.renewCursor(queryId, cursor));
         this.resourceStore.addPageResource(queryId, cursorId, pageResource);
-        cursorResource.get().releaseOldPages(keptPageBytes);
-        // a page shorter than asked for means the cursor is exhausted: its Point in Time, if any, isn't needed anymore
-        if (pageResource.getActualSize() < pageSize) {
-            com.yangdb.fuse.dispatcher.provision.PointInTimes.release(
-                    com.yangdb.fuse.dispatcher.provision.PointInTimes.cursorContext(queryId, cursorId));
-            cursorResource.get().setState(CursorResource.DONE);
+        cursor.releaseOldPages(keptPageBytes);
+        final boolean last = pageResource.getActualSize() < pageSize;
+        if (last) {
+            cursor.setState(CursorResource.DONE);
             //an empty page after the last rows: the client has seen the end, so the query may expire sooner
-            if (pageResource.getActualSize() == 0) cursorResource.get().setDrained();
+            if (pageResource.getActualSize() == 0) cursor.setDrained();
         }
-        //F35.3a: the saved cursor's heartbeat and state, so another engine task can tell it running, done or interrupted
-        this.resourceStore.updateCursor(queryId, cursorId, cursorResource.get().getState());
+        if (cursor.getLease() == null) {
+            //F35.3a: the saved cursor's heartbeat and state, so another engine task can tell it running, done or interrupted
+            this.resourceStore.updateCursor(queryId, cursorId, cursor.getState());
+        } else {
+            //a page is returned only once the saved cursor counts it, else another task would return its rows again
+            cursor.withPosition(cursor.getPosition().after(size, pageResource.getData()));
+            requireHeld(query, cursor, pageId, () -> this.resourceStore.saveCursor(queryId, cursor));
+        }
+        // a page shorter than asked for means the cursor is exhausted: its Point in Time, if any, isn't needed anymore
+        if (last) PointInTimes.release(PointInTimes.cursorContext(queryId, cursorId));
 
-        return Optional.of(new PageResourceInfo(
+        return new PageResourceInfo(
                 urlSupplier.resourceUrl(queryId, cursorId, pageId),
                 pageId,
                 pageSize,
                 pageResource.getActualSize(),
                 0,
-                true));
+                true);
+    }
+
+    /** F35.3b: a page that was read is returned only if {@code write} finds that this engine task holds the cursor */
+    private void requireHeld(QueryResource query, CursorResource cursor, String pageId, BooleanSupplier write) {
+        final boolean held;
+        try {
+            held = write.getAsBoolean();
+        } catch (RuntimeException e) {
+            cursor.deletePageResource(pageId);
+            surrender(query, cursor);
+            throw new IllegalStateException("page " + pageId + " of cursor " + query.getQueryMetadata().getId() + "/" + cursor.getCursorId()
+                    + " was read, but the cursor's position could not be saved: ask for the next page again", e);
+        }
+        if (!held) {
+            cursor.deletePageResource(pageId);
+            throw lost(query, cursor);
+        }
     }
 
     private void createInnerPage(QueryResource queryResource, String cursorId, int pageSize) {
@@ -144,15 +297,17 @@ public abstract class PageDriverBase implements PageDriver {
             return Optional.empty();
         }
 
-        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
+        Optional<CursorResource> cursorResource = this.resourceStore.getCursorResource(queryId, cursorId);
         if (!cursorResource.isPresent()) {
             return Optional.empty();
         }
 
-        //F35.3a: a cursor read back from the system index lists its saved pages
-        Iterable<PageResource> pages = cursorResource.get().isRestored() ?
-                this.resourceStore.getPageResources(queryId, cursorId) : cursorResource.get().getPageResources();
-        Iterable<String> resourceUrls = Stream.ofAll(pages)
+        //F35.3a: a cursor read back from the system index lists its saved pages; one resumed here (F35.3b) those and its own
+        Stream<PageResource> pages = Stream.ofAll(cursorResource.get().getPageResources());
+        if (cursorResource.get().isRestored() || cursorResource.get().isResumed()) {
+            pages = pages.appendAll(this.resourceStore.getPageResources(queryId, cursorId)).distinctBy(PageResource::getPageId);
+        }
+        Iterable<String> resourceUrls = pages
                 .sortBy(pageResource -> pageResource.getTimeCreated())
                 .map(pageResource -> pageResource.getPageId())
                 .map(pageId -> this.urlSupplier.resourceUrl(queryId, cursorId, pageId))
@@ -218,7 +373,7 @@ public abstract class PageDriverBase implements PageDriver {
             return Optional.empty();
         }
 
-        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
+        Optional<CursorResource> cursorResource = this.resourceStore.getCursorResource(queryId, cursorId);
         if (!cursorResource.isPresent()) {
             return Optional.empty();
         }
@@ -274,5 +429,6 @@ public abstract class PageDriverBase implements PageDriver {
     protected ResourceStore resourceStore;
     protected final AppUrlSupplier urlSupplier;
     private long keptPageBytes = DEFAULT_KEPT_PAGE_BYTES;
+    private Provider<CursorDriver> cursorDriver;
     //endregion
 }

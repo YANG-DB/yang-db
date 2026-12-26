@@ -81,6 +81,18 @@ engine and requires a new cursor on each to return the same rows:
 python3 docker/e2e/plan_restart.py --restart-cmd "docker restart dragons-graph"
 ```
 
+## A cursor continues on another engine (F35.3b)
+`cursor_handover.py` needs a second engine on the same OpenSearch. It opens cursors on a Point in Time on the first and
+reads them on from the second: refused with 409 and a `Retry-After` while the first engine's lease runs, then continued
+with exactly the rows one engine returns alone; again after a restart of the first engine. It also checks that two
+engines never give the same cursor id. It waits out the lease (30 s by default) twice:
+
+```bash
+docker run -d --name dragons-graph-2 --network opensearch-graphdb-dragons-demo -p 8890:8888 yangdb/yang.db:Dragons
+python3 docker/e2e/cursor_handover.py --other http://localhost:8890/fuse --restart-cmd "docker restart dragons-graph"
+docker rm -f dragons-graph-2
+```
+
 ## In CI
 The same suite runs on every pull request as the **Docker e2e** job of [CI](../../.github/workflows/ci.yml). On a
 failure, the job uploads the suite output and the YANG-DB and OpenSearch container logs as the `e2e-logs` artifact.

@@ -67,7 +67,12 @@ class NotFound(YangDBError):
 
 
 class Conflict(YangDBError):
-    """409: a cursor in a state that refuses the call."""
+    """409: a cursor in a state that refuses the call. ``retry_after``: when another engine task holds the cursor, the
+    seconds until asking again may continue it (engine 0.21.0 and later); None when asking again does not help."""
+
+    def __init__(self, description: str, *, retry_after: int | None = None, **kwargs: Any) -> None:
+        super().__init__(description, **kwargs)
+        self.retry_after = retry_after
 
 
 class UnsupportedMediaType(YangDBError):
@@ -150,6 +155,8 @@ def error_from(status: int, body: Any, fallback_text: str = "") -> YangDBError:
     kwargs: dict[str, Any] = {"status": status, "error_code": code if isinstance(code, str) else None, "raw": body}
     if status == 422:
         return _unprocessable(description, err or {}, kwargs)
+    if status == 409:
+        return Conflict(description, retry_after=_as_int((err or {}).get("retryAfterSeconds")), **kwargs)
     if status >= 500:
         return ServerError(description, **kwargs)
     return _BY_STATUS.get(status, YangDBError)(description, **kwargs)

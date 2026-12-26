@@ -26,11 +26,14 @@ import com.google.inject.Inject;
 import com.google.inject.Provider;
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
 import com.yangdb.fuse.dispatcher.cursor.CreateCursorRequestDeserializer;
+import com.yangdb.fuse.dispatcher.resource.CursorLease;
+import com.yangdb.fuse.dispatcher.resource.CursorPosition;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.resource.store.SystemResourceKind;
+import com.yangdb.fuse.executor.ExecutorModule;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.execution.plan.PlanCodec;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
@@ -100,6 +103,11 @@ public class PersistentResourceStore implements ResourceStore {
     /** a saved page's rows, as JSON (F35.2), and their class */
     public static final String DATA = "data";
     public static final String DATA_TYPE = "dataType";
+    /** the position of a cursor on a Point in Time ({@link CursorPosition}, F35.3b); absent on any other cursor */
+    public static final String POINT_IN_TIME = "pointInTime";
+    public static final String QUERY_CREATED = "queryCreated";
+    public static final String PAGES_RETURNED = "pagesReturned";
+    public static final String ROWS_DIGEST = "rowsDigest";
     static final int DELETE_BATCH = 1000;
     /**
      * setting: the largest page, in bytes of its rows' JSON, that is saved (F35.2). A larger page is still returned,
@@ -109,8 +117,9 @@ public class PersistentResourceStore implements ResourceStore {
     public static final int DEFAULT_PAGE_MAX_BYTES = 512 * 1024;
     private int pageMaxBytes = DEFAULT_PAGE_MAX_BYTES;
     /**
-     * setting: how long after its last page a cursor held by another engine task is still reported as running there,
-     * rather than interrupted (F35.3a)
+     * setting: how long after its last heartbeat a cursor is still another engine task's (F35.3a). Until then its next
+     * page is refused here; after it, a cursor on a Point in Time is taken over (F35.3b). The holder renews the
+     * heartbeat with every page, and while it reads one.
      */
     public static final String cursorLeaseName = "fuse.resources.cursorLeaseMillis";
     public static final long DEFAULT_CURSOR_LEASE_MILLIS = 30_000L;
@@ -124,6 +133,8 @@ public class PersistentResourceStore implements ResourceStore {
     private java.util.concurrent.ScheduledExecutorService sweeper;
     /** this engine task, drawn when it starts: a cursor saved by another engine (or before a restart) has another id */
     private final String engineId = UUID.randomUUID().toString();
+    private static final java.util.concurrent.ScheduledExecutorService HEARTBEATS =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "fuse-cursor-heartbeat"));
     /**
      * the former mapping type of the stored queries; OpenSearch 2.x has no types, the documents carry
      * {@link SystemResourceKind#FIELD} = {@link SystemResourceKind#QUERY} instead
@@ -133,8 +144,13 @@ public class PersistentResourceStore implements ResourceStore {
     private ObjectMapper mapper;
     private PlanCodec planCodec;
 
+    /**
+     * @param client not a request's client: that one refuses searches once it is older than the cursor timeout of the
+     *               request it was made for, and this store lives as long as the engine (Q88)
+     */
     @Inject
-    public PersistentResourceStore(Provider<Client> client, ObjectMapper mapper, Set<CompositeCursorFactory.Binding> cursorBindings) {
+    public PersistentResourceStore(@com.google.inject.name.Named(ExecutorModule.globalClient) Provider<Client> client, ObjectMapper mapper,
+                                   Set<CompositeCursorFactory.Binding> cursorBindings) {
         this.client = client.get();
         this.mapper = mapper;
         SimpleModule module = new SimpleModule();
@@ -167,13 +183,15 @@ public class PersistentResourceStore implements ResourceStore {
         stopSweep();
         if (minutes <= 0) return;
         final long interval = minutes * 60_000L;
-        sweeper = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
-            final Thread thread = new Thread(r, "fuse-resource-sweep");
-            thread.setDaemon(true);
-            return thread;
-        });
+        sweeper = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "fuse-resource-sweep"));
         sweeper.scheduleWithFixedDelay(this::sweepQuietly,
                 (long) (Math.random() * interval), interval, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static Thread daemon(Runnable work, String name) {
+        final Thread thread = new Thread(work, name);
+        thread.setDaemon(true);
+        return thread;
     }
 
     synchronized void stopSweep() {
@@ -314,15 +332,26 @@ public class PersistentResourceStore implements ResourceStore {
         final long now = System.currentTimeMillis();
         for (Map<String, Object> source : cursorSources(queryId)) {
             try {
-                final CursorDefinition definition = buildCursorDefinition(source);
-                query.addCursorResource(definition.getCursorId(), CursorResource.restored(definition.getCursorId(),
-                        definition.getRequest(), definition.getTimeCreated(), restoredState(source, now)));
-                query.continueCursorIdsAfter(Integer.parseInt(definition.getCursorId()));
+                final CursorResource cursor = restoredCursor(source, now);
+                query.addCursorResource(cursor.getCursorId(), cursor);
+                query.continueCursorIdsAfter(cursor.getCursorId());
             } catch (IOException | NumberFormatException e) {
                 LOGGER.warn("cursor of query {} not read back: {}", queryId, e.toString());
             }
         }
         return query;
+    }
+
+    private CursorResource restoredCursor(Map<String, Object> source, long now) throws IOException {
+        final CursorDefinition definition = buildCursorDefinition(source);
+        return CursorResource.restored(definition.getCursorId(), definition.getRequest(), definition.getTimeCreated(),
+                restoredState(source, now)).withPosition(position(source));
+    }
+
+    private static CursorPosition position(Map<String, Object> source) {
+        return source.get(POINT_IN_TIME) == null ? null : new CursorPosition(source.get(POINT_IN_TIME).toString(),
+                ((Number) source.get(QUERY_CREATED)).longValue(), source.get(PAGES_RETURNED).toString(),
+                ((Number) source.get(ROWS_DIGEST)).longValue());
     }
 
     /**
@@ -621,6 +650,8 @@ public class PersistentResourceStore implements ResourceStore {
         try {
             ensureSystemIndex();
             final long created = cursorResource.getTimeCreated().getTime();
+            final long now = System.currentTimeMillis();
+            final CursorPosition position = cursorResource.getPosition();
             IndexResponse response = client.prepareIndex(SYSTEM)
                     .setId(cursorDocId(queryId, cursorResource.getCursorId()))
                     .setSource(withOwner(jsonBuilder()
@@ -632,10 +663,15 @@ public class PersistentResourceStore implements ResourceStore {
                             .field(CREATION_TIME, created)
                             .field(REQUEST, mapper.writeValueAsString(cursorResource.getCursorRequest()))
                             .field(SystemResourceKind.ENGINE, engineId)
-                            .field(SystemResourceKind.HEARTBEAT, System.currentTimeMillis())
+                            .field(SystemResourceKind.HEARTBEAT, now)
+                            .field(POINT_IN_TIME, position == null ? null : position.getPointInTime())
+                            .field(QUERY_CREATED, position == null ? null : position.getQueryCreated())
+                            .field(PAGES_RETURNED, position == null ? null : position.getPages())
+                            .field(ROWS_DIGEST, position == null ? null : position.getDigest())
                             .field(SystemResourceKind.EXPIRES_AT, query == null ? null : pageExpiresAt(query, query.getCreationTime()))
                             .endObject())
                     .execute().actionGet();
+            if (position != null) cursorResource.withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), now, 0));
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
         } catch (IndexNotFoundException e) {
             createSystemIndex();
@@ -661,12 +697,113 @@ public class PersistentResourceStore implements ResourceStore {
     }
 
     /**
-     * a saved cursor, without an iterator (continuing it mid-stream is F35.3b), with its state as seen from this
-     * engine task; empty when it or its query is gone or expired (F35.3a)
+     * a saved cursor, without an iterator, with its state as seen from this engine task (F35.3a), and its position and
+     * lease (F35.3b); empty when it is gone. Read by its document id, so a cursor another task made just now is found.
      */
     @Override
     public Optional<CursorResource> getCursorResource(String queryId, String cursorId) {
-        return getQueryResource(queryId).flatMap(query -> query.getCursorResource(cursorId));
+        try {
+            final GetResponse response = client.prepareGet(SYSTEM, cursorDocId(queryId, cursorId)).get();
+            if (!response.isExists() || !SystemResourceKind.isExactly(response.getSource(), SystemResourceKind.CURSOR))
+                return Optional.empty();
+            final long now = System.currentTimeMillis();
+            final Object heartbeat = response.getSource().get(SystemResourceKind.HEARTBEAT);
+            final long last = heartbeat == null ? 0 : Long.parseLong(heartbeat.toString());
+            return Optional.of(restoredCursor(response.getSource(), now)
+                    .withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), last, last + cursorLeaseMillis - now)));
+        } catch (IndexNotFoundException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * the heartbeat is written again once a third of the lease has passed, so a cursor paged quickly costs one write a
+     * page, as before F35.3b
+     */
+    @Override
+    public boolean renewCursor(String queryId, CursorResource cursor) {
+        synchronized (cursor) {
+            return cursor.getLease() == null
+                    || System.currentTimeMillis() - cursor.getLease().getHeartbeat() < cursorLeaseMillis / 3
+                    || writeAsHolder(queryId, cursor, new HashMap<>());
+        }
+    }
+
+    @Override
+    public boolean saveCursor(String queryId, CursorResource cursor) {
+        final Map<String, Object> doc = new HashMap<>();
+        doc.put(STATE, cursor.getState());
+        doc.put(PAGES_RETURNED, cursor.getPosition().getPages());
+        doc.put(ROWS_DIGEST, cursor.getPosition().getDigest());
+        synchronized (cursor) {
+            return writeAsHolder(queryId, cursor, doc);
+        }
+    }
+
+    /**
+     * update the cursor's document as the task that holds it, on condition that nobody else wrote it since this task
+     * last did or read it. The document gone (deleted, or swept with its expired query) is no conflict: no other task
+     * can find the cursor then, and this one reads on without a lease.
+     *
+     * @return false when another engine task holds the cursor
+     */
+    private boolean writeAsHolder(String queryId, CursorResource cursor, Map<String, Object> doc) {
+        final long now = System.currentTimeMillis();
+        doc.put(SystemResourceKind.ENGINE, engineId);
+        doc.put(SystemResourceKind.HEARTBEAT, now);
+        final String id = cursorDocId(queryId, cursor.getCursorId());
+        long seqNo = cursor.getLease().getSeqNo();
+        long primaryTerm = cursor.getLease().getPrimaryTerm();
+        while (true) {
+            try {
+                final org.opensearch.action.update.UpdateResponse response = client.prepareUpdate(SYSTEM, id).setDoc(doc)
+                        .setIfSeqNo(seqNo).setIfPrimaryTerm(primaryTerm).get();
+                cursor.withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), now, 0));
+                return true;
+            } catch (org.opensearch.OpenSearchException e) {
+                if (e.status() == RestStatus.NOT_FOUND) {
+                    cursor.withLease(null);
+                    return true;
+                }
+                if (e.status() != RestStatus.CONFLICT) throw e;
+                //this task's own write moves the document on too, when its answer was lost
+                final GetResponse current = client.prepareGet(SYSTEM, id).get();
+                if (!current.isExists() || !engineId.equals(current.getSource().get(SystemResourceKind.ENGINE))) return false;
+                seqNo = current.getSeqNo();
+                primaryTerm = current.getPrimaryTerm();
+            }
+        }
+    }
+
+    @Override
+    public Runnable keepCursorAlive(String queryId, CursorResource cursor) {
+        final long interval = Math.max(1, cursorLeaseMillis / 3);
+        final java.util.concurrent.ScheduledFuture<?> beat = HEARTBEATS.scheduleWithFixedDelay(() -> {
+            try {
+                renewCursor(queryId, cursor);
+            } catch (RuntimeException e) {
+                //the write after the page tells whether the cursor is still held
+                LOGGER.warn("heartbeat of cursor {}/{} not written: {}", queryId, cursor.getCursorId(), e.toString());
+            }
+        }, interval, interval, java.util.concurrent.TimeUnit.MILLISECONDS);
+        return () -> beat.cancel(false);
+    }
+
+    /**
+     * asked before a Point in Time is deleted, so not knowing counts as no: another engine task may read on with it, and
+     * it closes by itself when its keep-alive ends
+     */
+    @Override
+    public boolean holdsCursor(String queryId, String cursorId) {
+        try {
+            final GetResponse response = client.prepareGet(SYSTEM, cursorDocId(queryId, cursorId)).get();
+            return response.isExists() && engineId.equals(response.getSource().get(SystemResourceKind.ENGINE));
+        } catch (RuntimeException e) {
+            LOGGER.warn("holder of cursor {}/{} not known: {}", queryId, cursorId, e.toString());
+            return false;
+        }
     }
 
     /**

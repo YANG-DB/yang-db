@@ -770,7 +770,7 @@ public class QueryControllerRegistrar extends AppControllerRegistrarBase<QueryCo
                             req.param("cursorId").toOptional(String.class),
                             req.param(PAGE_SIZE_KEY).intValue(),
                             req.param("deletePage").isSet() ? req.param("deletePage").booleanValue() : true));
-            return Results.with(page, page.status().getStatus());
+            return RegistrarsUtils.withRetryAfter(page);
 
         }
 

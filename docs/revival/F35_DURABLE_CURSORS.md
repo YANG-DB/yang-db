@@ -75,9 +75,29 @@ order are all the same. It costs re-executing the query up to that point, which 
 the normal path. After the first recovered page, the rebuilt iterator lives in the task that recovered it, so later
 pages are served normally.
 
+**As built in 0.21.0 (F35.3b PR B).**
+
+- **Position.** The cursor document gains `pointInTime`, `queryCreated`, `pagesReturned` (the sizes asked for, as runs:
+  `1000x12,500x1`) and `rowsDigest`. No `search_after` values: the replay asks for the same pages again, one by one at
+  the sizes they had, so whatever a cursor counts per page (a traversal budget, Q68) comes out the same.
+- **Checked replay.** The digest is a 64-bit hash over the ids of the rows returned (the lines, for csv). A replay that
+  reads other rows answers 409; it never continues from a wrong place.
+- **A page counts once it is saved.** The position is written before the page is returned. If that write fails, the
+  page is a 500, its rows come with the next request, and the iterator is rebuilt from the saved position. If the answer is lost on its way to
+  the client after the write, the next request returns the *next* page; the lost one can be read by its id, if it
+  was small enough to be saved.
+- **Which cursors move:** paths, forwardPaths, csv and subgraph, on a Point in Time. Left for PR C or later: graph,
+  graph hierarchy, count, find paths, hierarchy flatten, neighbourhood and projection cursors, queries with inner
+  queries, and plans with a join. They answer 409 with the reason.
+- **A cursor read to its end** has no lease: any task answers an empty page, so a client that reads until an empty page
+  stops.
+- **Cursor ids.** Each task counted ids by itself, so two tasks gave the same id to two cursors of one saved query
+  (reproduced: 8 ids for 16 cursors). A cursor that can move, or that is made on a query read back, now has a random
+  part in its id (`2-9f3c01ab`).
+
 **Preconditions, checked rather than assumed:**
-- The cursor uses Point in Time (opt-in today, from 0.10). Without it there's no stable snapshot, and a recovered
-  cursor answers `409 cursor not resumable` with the reason. Layers 1 and 2 still apply.
+- The cursor uses Point in Time (opt-in today, from 0.10). Without it there's no stable snapshot, and the cursor
+  answers `409` with the reason. Layers 1 and 2 still apply.
 - The PIT hasn't expired. Its keep-alive is extended on every page; when it has expired anyway, the answer is the
   same `409`, and the pages already saved are still readable.
 - The rows' order is deterministic: sorted by `_shard_doc` within each search, which Point-in-Time searches already
@@ -87,6 +107,11 @@ pages are served normally.
 a page renews the heartbeat with an optimistic-concurrency update (`if_seq_no` / `if_primary_term`). Another task
 takes over a cursor whose heartbeat is older than a timeout (30 s by default), with the same conditional update, so
 two tasks can't both take it. That is what lets the load balancer drop sticky sessions.
+
+Decided 2026-12-26: while the lease runs, another task answers **409 with a `Retry-After`**; it does not wait, and does
+not take over early. A task renews the heartbeat with every page, and every third of a lease while it reads a long one.
+A former holder that comes back finds its conditional write refused and drops its iterator; the page it had read is
+not returned. A task does not give a cursor up when it shuts down, so its cursors wait for the rest of the lease.
 
 ### Layer 4: checkpoints per hop (with F31)
 
@@ -125,6 +150,7 @@ from the last completed stage, with no replay. Layer 3 stays as the fallback for
 
 - F35.1 Layer 1: every query, its plan, and cursor documents *(small)*
 - F35.2 Layer 2: pages written and read back, with F22.3 expiry *(small–medium)*
-- F35.3 Layer 3: replay and skip on a Point-in-Time cursor; the owner and heartbeat lease *(medium)*
+- F35.3 Layer 3: replay and skip on a Point-in-Time cursor; the owner and heartbeat lease *(medium)*: PR A (the saved
+  plan) and PR B (the lease, replay, cursor ids) built; PR C is the cursors listed above as left
 - F35.4 The AWS blueprint without sticky sessions, the AWS guide, docs *(small)*
 - F35.5 Layer 4 with F31 *(with F31)*

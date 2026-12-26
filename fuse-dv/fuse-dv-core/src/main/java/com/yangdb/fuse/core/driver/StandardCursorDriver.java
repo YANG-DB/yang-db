@@ -31,6 +31,7 @@ import com.yangdb.fuse.dispatcher.gta.TranslationContext;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.dispatcher.provision.CursorRuntimeProvision;
 import com.yangdb.fuse.dispatcher.profile.QueryProfileInfo;
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
@@ -62,6 +63,7 @@ import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
+import org.opensearch.OpenSearchException;
 import org.opensearch.action.search.CreatePitAction;
 import org.opensearch.action.search.CreatePitRequest;
 import org.opensearch.action.search.CreatePitResponse;
@@ -69,6 +71,8 @@ import org.opensearch.action.search.DeletePitAction;
 import org.opensearch.action.search.DeletePitRequest;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.core.action.ActionListener;
+import org.opensearch.core.rest.RestStatus;
+import org.opensearch.search.builder.PointInTimeBuilder;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.List;
@@ -112,9 +116,7 @@ public class StandardCursorDriver extends CursorDriverBase {
     @Override
     protected CursorResource createResource(QueryResource queryResource, String cursorId, CreateCursorRequest cursorRequest) {
         PlanWithCost<Plan, PlanDetailedCost> executionPlan = queryResource.getExecutionPlan();
-        //get the ontology name from the asg query since a transformation between ontologies might have occurred - see AsgMappingStrategy
-        Ontology ontology = this.ontologyProvider.get(queryResource.getAsgQuery().getOnt())
-                .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No target Ontology field found ", "No target Ontology field found for " + queryResource.getAsgQuery().getOnt())));
+        Ontology ontology = ontology(queryResource);
 
         GraphTraversal<?, ?> traversal = createTraversal(executionPlan, ontology, queryResource.getAsgQuery().getScoreOrder());
 
@@ -124,9 +126,57 @@ public class StandardCursorDriver extends CursorDriverBase {
 
         //a consistent cursor reads one Point in Time for all its searches and pages (ROADMAP 7.8)
         if (isConsistent(cursorRequest)) {
-            openPointInTime(prefix, executionPlan.getPlan(), ontology, queryResource.getQueryMetadata().getTtl());
+            openPointInTime(queryResource, cursorId, ontology);
         }
+        return cursorResource(queryResource, cursorId, cursorRequest, ontology, traversal);
+    }
 
+    @Override
+    public CursorResource resume(QueryResource query, CursorResource saved) {
+        final Ontology ontology = ontology(query);
+        final boolean done = CursorResource.DONE.equals(saved.getState());
+        final GraphTraversal<?, ?> traversal = done ? noRows(ontology) :
+                createTraversal(query.getExecutionPlan(), ontology, query.getAsgQuery().getScoreOrder());
+        final String queryId = query.getQueryMetadata().getId();
+        final String prefix = PointInTimes.cursorContext(queryId, saved.getCursorId());
+        traversal.asAdmin().getSideEffects().register(CONTEXT, () -> prefix, null);
+        if (!done) {
+            final String pitId = saved.getPosition().getPointInTime();
+            requireOpen(queryId, saved.getCursorId(), pitId);
+            //a handle this task still has on it, from holding the cursor before, must not delete it when it is replaced
+            PointInTimes.forget(prefix);
+            registerPointInTime(query, saved.getCursorId(), pitId);
+        }
+        return cursorResource(query, saved.getCursorId(), saved.getCursorRequest(), ontology, traversal);
+    }
+
+    private GraphTraversal<?, ?> noRows(Ontology ontology) {
+        try {
+            return uniGraphProvider.getGraph(ontology).traversal().inject();
+        } catch (Exception ex) {
+            throw new RuntimeException(ex);
+        }
+    }
+
+    /** the Point in Time is still there: its keep-alive ends when no page is asked for longer than the query's ttl */
+    private void requireOpen(String queryId, String cursorId, String pitId) {
+        try {
+            this.client.prepareSearch().setSize(0).setAllowPartialSearchResults(false)
+                    .setPointInTime(new PointInTimeBuilder(pitId)).get();
+        } catch (OpenSearchException e) {
+            if (e.status() != RestStatus.NOT_FOUND) throw e;
+            throw CursorInterruptedException.notResumable(queryId, cursorId, "its Point in Time has expired");
+        }
+    }
+
+    private Ontology ontology(QueryResource queryResource) {
+        //get the ontology name from the asg query since a transformation between ontologies might have occurred - see AsgMappingStrategy
+        return this.ontologyProvider.get(queryResource.getAsgQuery().getOnt())
+                .orElseThrow(() -> new FuseError.FuseErrorException(new FuseError("No target Ontology field found ", "No target Ontology field found for " + queryResource.getAsgQuery().getOnt())));
+    }
+
+    private CursorResource cursorResource(QueryResource queryResource, String cursorId, CreateCursorRequest cursorRequest,
+                                          Ontology ontology, GraphTraversal<?, ?> traversal) {
         //default no operation profiler - no memory footprint or activity
         traversal.asAdmin().getSideEffects().register(PROFILER, () -> Noop.instance, null);
 
@@ -145,28 +195,41 @@ public class StandardCursorDriver extends CursorDriverBase {
     }
 
     /** the request's choice, else opensearch.paging.mode (scroll unless set to pit) */
-    boolean isConsistent(CreateCursorRequest cursorRequest) {
+    @Override
+    protected boolean isConsistent(CreateCursorRequest cursorRequest) {
         return cursorRequest.getConsistent() != null
                 ? cursorRequest.getConsistent()
                 : PAGING_MODE_PIT.equalsIgnoreCase(this.pagingMode);
     }
 
-    private void openPointInTime(String cursorContext, Plan plan, Ontology ontology, long queryTtl) {
-        String[] indices = planIndices(plan, this.schemaProvider.get(ontology)).toArray(new String[0]);
+    private void openPointInTime(QueryResource query, String cursorId, Ontology ontology) {
+        String[] indices = planIndices(query.getExecutionPlan().getPlan(), this.schemaProvider.get(ontology)).toArray(new String[0]);
         if (indices.length == 0) {
             return; // nothing to search: the cursor's searches have no indices either
         }
-        // the PIT lives while the cursor may still be read: the query's ttl between pages (each search extends it)
-        long keepAlive = queryTtl > 0 ? queryTtl : DEFAULT_PIT_KEEP_ALIVE_MS;
-        CreatePitRequest request = new CreatePitRequest(TimeValue.timeValueMillis(keepAlive), false, indices);
+        CreatePitRequest request = new CreatePitRequest(TimeValue.timeValueMillis(keepAlive(query)), false, indices);
         // the schema may name indices that don't exist (a nested type, e.g. Dragons' profession, or a type with no data
         // yet), and the plan's searches may not need them: the PIT skips them. Q87: a scroll search on one is refused
         request.indicesOptions(org.opensearch.action.support.IndicesOptions.LENIENT_EXPAND_OPEN);
         CreatePitResponse response = this.client.execute(CreatePitAction.INSTANCE, request).actionGet();
-        String pitId = response.getId();
-        PointInTimes.register(cursorContext, new PointInTimes.Handle(pitId, keepAlive, () ->
+        registerPointInTime(query, cursorId, response.getId());
+    }
+
+    /** the PIT lives while the cursor may still be read: the query's ttl between pages (each search extends it) */
+    private static long keepAlive(QueryResource query) {
+        final long ttl = query.getQueryMetadata().getTtl();
+        return ttl > 0 ? ttl : DEFAULT_PIT_KEEP_ALIVE_MS;
+    }
+
+    private void registerPointInTime(QueryResource query, String cursorId, String pitId) {
+        final String queryId = query.getQueryMetadata().getId();
+        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive(query), () -> {
+            //F35.3b: not when another engine task went on with the cursor: it reads this PIT now
+            if (this.resourceStore.holdsCursor(queryId, cursorId)) {
                 this.client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pitId),
-                        ActionListener.wrap(r -> { }, e -> { /* expires with its keep-alive anyway */ }))));
+                        ActionListener.wrap(r -> { }, e -> { /* expires with its keep-alive anyway */ }));
+            }
+        }));
     }
 
     /**

@@ -58,6 +58,10 @@ public class ResourceStoreFactory implements ResourceStore {
         return stores.iterator().next();
     }
 
+    private ResourceStore persistentStore() {
+        return stores.stream().skip(1).findFirst().get();
+    }
+
     /** {@link InMemoryResourceStore#doneTtlMillisName} of the in-memory store */
     @Inject(optional = true)
     public void setDoneTtlMillis(@Named(InMemoryResourceStore.doneTtlMillisName) long doneTtlMillis) {
@@ -111,12 +115,16 @@ public class ResourceStoreFactory implements ResourceStore {
                 .findFirst().orElse(Optional.empty());
     }
 
+    /**
+     * the cursor with its iterator when this engine task has it; else as it is in the system index now, not as it was
+     * when this task read its query: another task may have made it, or read on, since (F35.3b)
+     */
     @Override
     public Optional<CursorResource> getCursorResource(String queryId, String cursorId) {
         if (queryId == null || cursorId == null) return Optional.empty();
-        return stores.stream().map(store -> store.getCursorResource(queryId, cursorId))
-                .filter(Optional::isPresent)
-                .findFirst().orElse(Optional.empty());
+        final Optional<CursorResource> held = memoryStore().getCursorResource(queryId, cursorId);
+        if (held.isPresent() && !held.get().isRestored()) return held;
+        return persistentStore().getCursorResource(queryId, cursorId);
     }
 
     @Override
@@ -142,7 +150,7 @@ public class ResourceStoreFactory implements ResourceStore {
 
     /** F35.3b: into the in-memory store, not written again to the system index (it is saved there already) */
     @Override
-    public boolean keepQueryResource(QueryResource queryResource) {
+    public synchronized boolean keepQueryResource(QueryResource queryResource) {
         final ResourceStore memory = stores.iterator().next();
         if (memory.getQueryResource(queryResource.getQueryMetadata().getId()).isPresent()) return false;
         return memory.addQueryResource(queryResource);
@@ -173,6 +181,27 @@ public class ResourceStoreFactory implements ResourceStore {
         final boolean[] updated = {false};
         persist("cursor state " + queryId + "/" + cursorId, store -> updated[0] = store.updateCursor(queryId, cursorId, state));
         return updated[0];
+    }
+
+    /** F35.3b: unlike the best-effort {@link #persist}, a failure is thrown: the hold on the cursor is not known then */
+    @Override
+    public boolean renewCursor(String queryId, CursorResource cursor) {
+        return persistentStore().renewCursor(queryId, cursor);
+    }
+
+    @Override
+    public boolean saveCursor(String queryId, CursorResource cursor) {
+        return persistentStore().saveCursor(queryId, cursor);
+    }
+
+    @Override
+    public Runnable keepCursorAlive(String queryId, CursorResource cursor) {
+        return persistentStore().keepCursorAlive(queryId, cursor);
+    }
+
+    @Override
+    public boolean holdsCursor(String queryId, String cursorId) {
+        return !durable || persistentStore().holdsCursor(queryId, cursorId);
     }
 
     @Override

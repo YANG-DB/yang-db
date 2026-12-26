@@ -32,6 +32,8 @@ class Error:
             budget (ErrorBudget | Unset): on a refused traversal budget only: the budget that ran out
             limit (int | Unset): on a refused budget or a neighbourhood too large only: the limit that was passed
             hop (str | Unset): on a refused budget or a neighbourhood too large only: the pattern tag of the step
+            retry_after_seconds (int | Unset): on a cursor another engine task holds only (409): ask again after this many
+                seconds
      """
 
     error_code: str | Unset = UNSET
@@ -39,6 +41,7 @@ class Error:
     budget: ErrorBudget | Unset = UNSET
     limit: int | Unset = UNSET
     hop: str | Unset = UNSET
+    retry_after_seconds: int | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
 
@@ -59,6 +62,8 @@ class Error:
 
         hop = self.hop
 
+        retry_after_seconds = self.retry_after_seconds
+
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -74,6 +79,8 @@ class Error:
             field_dict["limit"] = limit
         if hop is not UNSET:
             field_dict["hop"] = hop
+        if retry_after_seconds is not UNSET:
+            field_dict["retryAfterSeconds"] = retry_after_seconds
 
         return field_dict
 
@@ -100,12 +107,15 @@ class Error:
 
         hop = d.pop("hop", UNSET)
 
+        retry_after_seconds = d.pop("retryAfterSeconds", UNSET)
+
         error = cls(
             error_code=error_code,
             error_description=error_description,
             budget=budget,
             limit=limit,
             hop=hop,
+            retry_after_seconds=retry_after_seconds,
         )
 
 

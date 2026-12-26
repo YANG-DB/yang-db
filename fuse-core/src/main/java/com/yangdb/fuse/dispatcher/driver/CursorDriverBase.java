@@ -24,6 +24,8 @@ package com.yangdb.fuse.dispatcher.driver;
 
 import com.codahale.metrics.MetricRegistry;
 import com.google.inject.Inject;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
+import com.yangdb.fuse.dispatcher.resource.CursorPosition;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
@@ -40,6 +42,7 @@ import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateSubgraphCursorRequest;
 import javaslang.collection.Stream;
 
 import java.util.Collections;
@@ -63,6 +66,11 @@ public abstract class CursorDriverBase implements CursorDriver {
     //region CursorDriver Implementation
     @Override
     public Optional<CursorResourceInfo> create(String queryId, CreateCursorRequest cursorRequest) {
+        return create(queryId, cursorRequest, Optional.empty());
+    }
+
+    /** @param outerCursorId the id of the outer query's cursor, which an inner query's cursor has too */
+    private Optional<CursorResourceInfo> create(String queryId, CreateCursorRequest cursorRequest, Optional<String> outerCursorId) {
         Optional<QueryResource> queryResource = this.resourceStore.getQueryResource(queryId);
         if (!queryResource.isPresent()) {
                 //Q47: 404 with the reason (it was a NullPointerException, so 500)
@@ -80,11 +88,13 @@ public abstract class CursorDriverBase implements CursorDriver {
             //F2.2: also when the cursor is asked for after the query is stored
             return Optional.of(new CursorResourceInfo().error(variableLength.get()));
         }
+        final boolean continues = !outerCursorId.isPresent() && continues(queryResource.get(), cursorRequest);
         //outer query cursor id
-        String cursorId = queryResource.get().getNextCursorId();
+        String cursorId = outerCursorId.orElseGet(() -> continues || queryResource.get().isRestored() ?
+                queryResource.get().getNextSharedCursorId() : queryResource.get().getNextCursorId());
         //inner cursors for inner queries
-        createInnerCursor(queryResource.get(),cursorRequest);
-        CursorResource resource;
+        createInnerCursor(queryResource.get(), cursorRequest, cursorId);
+        final CursorResource resource;
         try {
             resource = this.createResource(queryResource.get(), cursorId, cursorRequest);
         } catch (FuseError.FuseErrorException e) {
@@ -93,6 +103,10 @@ public abstract class CursorDriverBase implements CursorDriver {
                 return Optional.of(new CursorResourceInfo().error(e.getError()));
             }
             throw e;
+        }
+        if (continues) {
+            PointInTimes.get(PointInTimes.cursorContext(queryId, cursorId)).ifPresent(pointInTime -> resource.withPosition(
+                    CursorPosition.start(pointInTime.getId(), queryResource.get().getQueryMetadata().getCreationTime())));
         }
         //F35.3b: a query read back with its plan is kept in this engine task, so the new cursor's iterator is found again
         if (queryResource.get().isRestored()) {
@@ -129,10 +143,30 @@ public abstract class CursorDriverBase implements CursorDriver {
                 "the " + cursorRequest.getCursorType() + CURSOR_WITH_VARIABLE_LENGTH));
     }
 
-    private void createInnerCursor(QueryResource query, CreateCursorRequest cursorRequest) {
+    /**
+     * F35.3b: the cursors that continue on another engine task: each page is the next rows, so reading the pages
+     * returned so far again leads to where the cursor was. A graph cursor's page is the whole graph so far, a
+     * projection writes what it reads. Exact classes, as above.
+     */
+    private static final java.util.Set<Class<?>> CONTINUING_CURSORS = new java.util.HashSet<>(java.util.Arrays.asList(
+            CreatePathsCursorRequest.class, CreateForwardOnlyPathTraversalCursorRequest.class,
+            CreateCsvCursorRequest.class, CreateSubgraphCursorRequest.class));
+
+    /** F35.3b: another engine task can go on with the cursor: it reads one Point in Time, of a query saved whole */
+    private boolean continues(QueryResource query, CreateCursorRequest cursorRequest) {
+        return isConsistent(cursorRequest) && CONTINUING_CURSORS.contains(cursorRequest.getClass())
+                && !query.getInnerQueryResources().iterator().hasNext();
+    }
+
+    /** the cursor reads one Point in Time for all its searches and pages */
+    protected boolean isConsistent(CreateCursorRequest cursorRequest) {
+        return Boolean.TRUE.equals(cursorRequest.getConsistent());
+    }
+
+    private void createInnerCursor(QueryResource query, CreateCursorRequest cursorRequest, String cursorId) {
         Iterable<QueryResource> innerQueryResources = query.getInnerQueryResources();
         innerQueryResources.forEach(innerQuery->{
-            create(innerQuery.getQueryMetadata().getId(),cursorRequest);
+            create(innerQuery.getQueryMetadata().getId(), cursorRequest, Optional.of(cursorId));
         });
     }
 
@@ -159,7 +193,7 @@ public abstract class CursorDriverBase implements CursorDriver {
             return Optional.empty();
         }
 
-        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
+        Optional<CursorResource> cursorResource = this.resourceStore.getCursorResource(queryId, cursorId);
         if (!cursorResource.isPresent()) {
             return Optional.empty();
         }
@@ -191,10 +225,12 @@ public abstract class CursorDriverBase implements CursorDriver {
         }
         //try delete inner cursors
         queryResource.get().getInnerQueryResources().forEach(inner->delete(inner.getQueryMetadata().getId(),cursorId));
-        Optional<CursorResource> cursorResource = queryResource.get().getCursorResource(cursorId);
+        Optional<CursorResource> cursorResource = this.resourceStore.getCursorResource(queryId, cursorId);
         if (!cursorResource.isPresent()) {
             return Optional.empty();
         }
+        //its Point in Time, while its saved copy still says that this engine task holds it (F35.3b)
+        PointInTimes.release(PointInTimes.cursorContext(queryId, cursorId));
         //remove any existing underlying open scrolls (a cursor read back from the system index has none)
         cursorResource.get().clearScrolls();
         //delete outer cursor

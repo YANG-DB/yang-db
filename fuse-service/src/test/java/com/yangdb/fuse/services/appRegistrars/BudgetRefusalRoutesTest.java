@@ -31,6 +31,8 @@ import com.yangdb.fuse.dispatcher.cursor.CreateCursorRequestDeserializer;
 import com.yangdb.fuse.dispatcher.driver.CursorDriver;
 import com.yangdb.fuse.dispatcher.driver.PageDriver;
 import com.yangdb.fuse.dispatcher.driver.QueryDriverBase;
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.InMemoryResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
@@ -294,6 +296,28 @@ public class BudgetRefusalRoutesTest {
         assertPagesFail("of", 500, reason);
     }
 
+    /** F35.3b: a page of a cursor another engine holds is a 409 that says when to ask again, on both next-page routes */
+    @Test
+    public void testAPageOfACursorAnotherEngineHoldsSaysWhenToAskAgain() throws Exception {
+        Reply created = call("POST", "/fuse/query", "{\"id\":\"he\",\"name\":\"n\",\"ontology\":\"Dragons\",\"query\":" + V1_QUERY + "}");
+        Assert.assertEquals(created.body, 201, created.status);
+        failure = CursorInterruptedException.heldElsewhere("he", "1", 12_000);
+        assertNextPageConflict("12");
+        // asking again does not help a cursor that is lost
+        failure = new CursorInterruptedException("he", "1", CursorResource.INTERRUPTED);
+        assertNextPageConflict(null);
+    }
+
+    private static void assertNextPageConflict(String retryAfter) throws Exception {
+        for (Reply reply : new Reply[]{call("POST", "/fuse/query/he/cursor/1/page", "{\"pageSize\":10}"),
+                call("POST", "/fuse/query/he/cursor/1/page", "{\"pageSize\":10,\"fetch\":true}"),
+                call("GET", "/fuse/query/he/cursor/1/nextPageData?pageSize=10", null)}) {
+            Assert.assertEquals(reply.body, 409, reply.status);
+            Assert.assertEquals(reply.body, retryAfter, reply.retryAfter);
+            Assert.assertEquals(reply.body, retryAfter != null, reply.body.contains("\"retryAfterSeconds\":" + retryAfter));
+        }
+    }
+
     private static void assertPagesFail(String id, int status, String reason) throws Exception {
         Reply created = call("POST", "/fuse/query", "{\"id\":\"" + id + "\",\"name\":\"n\",\"ontology\":\"Dragons\",\"query\":" + V1_QUERY + "}");
         Assert.assertEquals(created.body, 201, created.status);
@@ -372,6 +396,7 @@ public class BudgetRefusalRoutesTest {
         }
         Reply reply = new Reply();
         reply.status = connection.getResponseCode();
+        reply.retryAfter = connection.getHeaderField("Retry-After");
         InputStream in = reply.status < 400 ? connection.getInputStream() : connection.getErrorStream();
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         if (in != null) {
@@ -387,5 +412,6 @@ public class BudgetRefusalRoutesTest {
     private static class Reply {
         int status;
         String body;
+        String retryAfter;
     }
 }

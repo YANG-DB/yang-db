@@ -243,4 +243,57 @@ public class ResourceStoreFactoryTest {
         QueryMetadata metadata = new QueryMetadata(type, id, id, false, System.currentTimeMillis(), 100000L);
         return new QueryResource(request, query, null, metadata, PlanWithCost.EMPTY_PLAN);
     }
+
+    @Test
+    public void testCursorWithNoIteratorHereIsReadAgainFromTheSystemIndex() {
+        //F35.3b: this engine read the query back with its cursor; another engine reads the cursor on
+        QueryResource readBack = queryResource("q1", StorageType._volatile);
+        readBack.addCursorResource("c1", CursorResource.restored("c1", null, 1L, CursorResource.INTERRUPTED));
+        factory.keepQueryResource(readBack);
+        persistent.addQueryResource(queryResource("q1", StorageType._volatile));
+        persistent.addCursorResource("q1", CursorResource.restored("c1", null, 1L, CursorResource.RUNNING_ELSEWHERE));
+        Assert.assertEquals(CursorResource.RUNNING_ELSEWHERE, factory.getCursorResource("q1", "c1").get().getState());
+        CursorResource live = new CursorResource("c2", null, null, null);
+        factory.addCursorResource("q1", live);
+        Assert.assertSame("one with its iterator is this engine's", live, factory.getCursorResource("q1", "c2").get());
+        live.surrender();
+        persistent.deleteCursorResource("q1", "c2");
+        Assert.assertFalse(factory.getCursorResource("q1", "c2").isPresent());
+    }
+
+    @Test
+    public void testFailureToWriteTheHoldOnACursorIsThrown() {
+        ResourceStoreFactory factory = new ResourceStoreFactory(new InMemoryResourceStore(System::currentTimeMillis) {
+            @Override
+            public boolean renewCursor(String queryId, CursorResource cursor) {
+                throw new IllegalStateException("renew");
+            }
+
+            @Override
+            public boolean saveCursor(String queryId, CursorResource cursor) {
+                throw new IllegalStateException("save");
+            }
+
+            @Override
+            public boolean holdsCursor(String queryId, String cursorId) {
+                return false;
+            }
+        });
+        CursorResource cursor = new CursorResource("c1", null, null, null);
+        try {
+            factory.renewCursor("q1", cursor);
+            Assert.fail("not known whether this engine holds it");
+        } catch (IllegalStateException e) {
+            Assert.assertEquals("renew", e.getMessage());
+        }
+        try {
+            factory.saveCursor("q1", cursor);
+            Assert.fail("the position is not saved");
+        } catch (IllegalStateException e) {
+            Assert.assertEquals("save", e.getMessage());
+        }
+        Assert.assertFalse(factory.holdsCursor("q1", "c1"));
+        factory.setDurable(false);
+        Assert.assertTrue("not durable: no other engine can read it on", factory.holdsCursor("q1", "c1"));
+    }
 }

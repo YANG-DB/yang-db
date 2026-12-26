@@ -18,16 +18,14 @@ saved plan on a running engine (#575), Q86 (#570), Q87 (#576), Q89 (#572), Q92 (
 ## Item 1. F35.3b PR B and C: continue a cursor on another task
 
 - **What:** a cursor open on one engine task continues on another task, or after a restart, on the same Point in Time,
-  skipping rows already returned; an owner-and-heartbeat lease keeps two tasks from both taking it. Today a next page
-  asked of another task answers 409 and the AWS blueprint needs sticky sessions (keep stickiness on until this is
-  released). Design: [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md).
-- **Known:** PR A (the saved plan read back) is merged. The F35.4b guide is written; its **8-check AWS verification
-  list is all "not run"**. Q60 (no plan was read back on a running engine) is fixed (#575, 2026-12-26). That made a race
-  reachable that the 409 had hidden: two tasks that each make a cursor on the same read-back query can give the same
-  cursor id (a per-process counter) and overwrite each other's cursor document. Read in the code, not reproduced; PR B
-  must remove it. Keep sticky sessions until then.
-- **Open decision:** what an answer is while the first task's lease is still running (wait, refuse with a retry hint,
-  or take over after the heartbeat expires).
+  skipping rows already returned; an owner-and-heartbeat lease keeps two tasks from both taking it. Design and what was
+  built: [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md).
+- **PR A** (the saved plan read back) is merged. **PR B** is built: the lease, the replay, and cursor ids that two tasks can't both give
+  (the race was reproduced, then fixed). Checked with two engine containers in Docker, not on AWS: the **8-check AWS verification list is
+  all "not run"**, so keep sticky sessions on until it is.
+- **PR C, open:** the cursors that still answer 409 on another task (graph, count, find paths, neighbourhood, projection, queries with inner queries, plans with a join). Whether any is worth building is not decided.
+- **Decided 2026-12-26:** while the first task's lease runs, another task refuses with 409 and a retry hint; it takes over after the
+  heartbeat expires.
 - **Estimate:** earlier estimate, about 5 units / $50 at the Opus rate (range $37-75, 1.6 hours), the largest single
   risk of the old 0.20.0 plan. Re-estimate before starting.
 

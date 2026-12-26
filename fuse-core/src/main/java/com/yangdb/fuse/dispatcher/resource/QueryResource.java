@@ -35,6 +35,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -52,7 +54,7 @@ public class QueryResource {
         this.asgQuery = asgQuery;
         this.queryMetadata = queryMetadata;
         this.planNode = planNode;
-        this.cursorResources = new HashMap<>();
+        this.cursorResources = new ConcurrentHashMap<>();
         this.innerQueryResources = new HashMap<>();
         this.executionPlan = executionPlan;
     }
@@ -87,6 +89,11 @@ public class QueryResource {
         rowsPaged.computeIfAbsent(cursorId, id -> new AtomicInteger()).addAndGet(rows);
     }
 
+    /** F35.3b: {@code cursorId} is read again from its first page */
+    public void forgetRowsPaged(String cursorId) {
+        rowsPaged.remove(cursorId);
+    }
+
     public void addInnerQueryResource(QueryResource resource) {
         this.innerQueryResources.put(resource.getQueryMetadata().getId(), resource);
     }
@@ -113,16 +120,35 @@ public class QueryResource {
         this.cursorResources.remove(cursorId);
     }
 
-    public String getNextCursorId() {
-        return String.valueOf(this.cursorSequence.incrementAndGet());
+    public synchronized String getNextCursorId() {
+        this.currentCursorId = String.valueOf(++this.cursorSequence);
+        return this.currentCursorId;
     }
 
     /**
-     * new cursor ids continue after {@code lastCursorId}, so a query read back with its saved cursors (F35.3a) never
-     * gives a new cursor the id of a saved one
+     * F35.3b: a cursor id no other engine task gives, now or after a restart: the next number and a random part. The
+     * number alone is this task's own count, so two tasks that each make a cursor on one saved query would both write
+     * the cursor document {@code <query>/2}.
      */
-    public void continueCursorIdsAfter(int lastCursorId) {
-        this.cursorSequence.accumulateAndGet(lastCursorId, Math::max);
+    public synchronized String getNextSharedCursorId() {
+        this.currentCursorId = getNextCursorId() + "-" + UUID.randomUUID().toString().substring(0, 8);
+        return this.currentCursorId;
+    }
+
+    /**
+     * new cursor ids continue after {@code savedCursorId}, the id of a cursor read back with its query (F35.3a)
+     */
+    public synchronized void continueCursorIdsAfter(String savedCursorId) {
+        final int number = Integer.parseInt(savedCursorId.split("-")[0]);
+        if (number > this.cursorSequence) {
+            this.cursorSequence = number;
+            this.currentCursorId = savedCursorId;
+        }
+    }
+
+    /** F35.3b: held while a page of a saved cursor is read, so its requests in this engine task run one by one */
+    public Object cursorLock(String cursorId) {
+        return this.cursorLocks.computeIfAbsent(cursorId, id -> new Object());
     }
 
     /**
@@ -145,8 +171,8 @@ public class QueryResource {
                 && executionPlan.getPlan() != null && !executionPlan.getPlan().getOps().isEmpty();
     }
 
-    public String getCurrentCursorId() {
-        return String.valueOf(this.cursorSequence.get());
+    public synchronized String getCurrentCursorId() {
+        return this.currentCursorId;
     }
 
     //region Properties
@@ -185,8 +211,10 @@ public class QueryResource {
     private AsgQuery asgQuery;
     private Map<String, CursorResource> cursorResources;
     private Map<String, QueryResource> innerQueryResources;
-    private AtomicInteger cursorSequence = new AtomicInteger();
+    private int cursorSequence;
+    private String currentCursorId = "0";
+    private final Map<String, Object> cursorLocks = new ConcurrentHashMap<>();
     private int maxRows = -1;
-    private final Map<String, AtomicInteger> rowsPaged = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> rowsPaged = new ConcurrentHashMap<>();
     //endregion
 }

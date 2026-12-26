@@ -35,7 +35,8 @@ class CursorRequestBase:
             include (CursorRequestBaseInclude | Unset):  Default: CursorRequestBaseInclude.ALL.
             create_page_request (CreatePageRequest | Unset):
             consistent (bool | Unset): read one consistent snapshot of the index for the whole cursor (an OpenSearch point
-                in time); left out, the engine's `opensearch.paging.mode` decides
+                in time); left out, the engine's `opensearch.paging.mode` decides. A paths, forwardPaths, csv or subgraph cursor
+                that does continues on another engine task, or after a restart (F35.3b)
             budget (TraversalBudget | Unset): F26: limits on this cursor's traversal. Each lowers the engine's cap
                 (fuse.traversal.budget.*), never raises it; left out = the cap
      """

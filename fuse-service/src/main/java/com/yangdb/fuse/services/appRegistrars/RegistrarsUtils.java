@@ -21,6 +21,7 @@ package com.yangdb.fuse.services.appRegistrars;
  */
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
@@ -131,6 +132,19 @@ public class RegistrarsUtils {
         res.status(response.status().getStatus());
         res.type(MediaType.json);
         res.send(response);
+    }
+
+    /**
+     * a page answer; F35.3b: with a {@code Retry-After} header (seconds) when another engine task holds the cursor for
+     * now. The page route carries the refusal as its exception, nextPageData as the error of its data.
+     */
+    static Result withRetryAfter(ContentResponse<?> response) {
+        final Result result = Results.with(response, response.status().getStatus());
+        final FuseError error = response.getData() instanceof QueryResourceInfo ? ((QueryResourceInfo) response.getData()).getError() : null;
+        final Long seconds = response.getError() instanceof CursorInterruptedException ?
+                ((CursorInterruptedException) response.getError()).getRetryAfterSeconds() :
+                error == null ? null : error.getRetryAfterSeconds();
+        return seconds == null ? result : result.header("Retry-After", seconds);
     }
 
     protected static Result withImg(Request req, Response res, ContentResponse<File> response) throws Throwable {

@@ -94,6 +94,11 @@ public final class PointInTimes {
         }
     }
 
+    /** F35.3b: this engine task no longer holds the cursor; its PIT stays open for the task that goes on with it */
+    public static void forget(String cursorContext) {
+        BY_CURSOR.remove(cursorContext);
+    }
+
     /** releases the PITs of every cursor of a query (on delete or expiry) */
     public static void releaseQuery(String queryId) {
         String prefix = queryId + ".";

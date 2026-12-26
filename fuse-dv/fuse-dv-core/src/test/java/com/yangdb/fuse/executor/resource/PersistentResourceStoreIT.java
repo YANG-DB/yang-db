@@ -11,6 +11,7 @@ import com.yangdb.fuse.dispatcher.resource.store.ResourceStoreFactory;
 import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
+import com.yangdb.fuse.model.results.CsvQueryResult;
 import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.dispatcher.resource.store.SystemResourceKind;
@@ -36,6 +37,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
+import com.yangdb.fuse.dispatcher.resource.CursorLease;
+import com.yangdb.fuse.dispatcher.resource.CursorPosition;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
 import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.StorageType;
@@ -210,6 +213,11 @@ public class PersistentResourceStoreIT implements BaseITMarker {
                 }
 
                 @Override
+                public CursorResource resume(QueryResource query, CursorResource saved) {
+                    return new CursorResource(saved.getCursorId(), null, null, saved.getCursorRequest());
+                }
+
+                @Override
                 public Optional<org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal> traversal(PlanWithCost plan, String ontology) {
                     return Optional.empty();
                 }
@@ -283,6 +291,96 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         //the engine that holds it still serves it
         Assert.assertEquals(CursorResource.OPEN, a.cursors.getInfo("r2", "1").get().getState());
         Assert.assertTrue(a.pages.create("r2", "1", 1).isPresent());
+    }
+
+    /** F35.3b: a saved cursor on a Point in Time, of a query of {@code store}, after one page of 5 */
+    private CursorResource movingCursor(String queryId) {
+        store.getQueryResources();
+        store.addQueryResource(queryResource(queryId, queryId, StorageType._volatile));
+        CursorResource cursor = new CursorResource("1-ab", null, null, new CreatePathsCursorRequest(new CreatePageRequest(5)))
+                .withPosition(CursorPosition.start("pit", 7L));
+        Assert.assertTrue(store.addCursorResource(queryId, cursor));
+        cursor.withPosition(cursor.getPosition().after(5, new CsvQueryResult(new String[]{"a"})));
+        Assert.assertTrue(store.saveCursor(queryId, cursor));
+        return cursor;
+    }
+
+    private static PersistentResourceStore withLease(PersistentResourceStore store, long millis) {
+        store.setCursorLeaseMillis(millis);
+        return store;
+    }
+
+    @Test
+    public void testPositionOfACursorOnAPointInTimeIsReadByAnotherEngineAtOnce() {
+        CursorResource cursor = movingCursor("m1");
+        //by its document id, so without waiting for a refresh
+        CursorResource seen = restarted().getCursorResource("m1", "1-ab").get();
+        Assert.assertTrue(seen.isRestored());
+        Assert.assertEquals(CursorResource.RUNNING_ELSEWHERE, seen.getState());
+        Assert.assertTrue("" + seen.getLease().getMillisLeft(), seen.getLease().getMillisLeft() > 0
+                && seen.getLease().getMillisLeft() <= PersistentResourceStore.DEFAULT_CURSOR_LEASE_MILLIS);
+        Assert.assertEquals("pit", seen.getPosition().getPointInTime());
+        Assert.assertEquals(7L, seen.getPosition().getQueryCreated());
+        Assert.assertEquals("5x1", seen.getPosition().getPages());
+        Assert.assertEquals(cursor.getPosition().getDigest(), seen.getPosition().getDigest());
+        Assert.assertFalse(restarted().getCursorResource("m1", "nope").isPresent());
+    }
+
+    @Test
+    public void testOnlyOneOfTwoEnginesTakesAnExpiredCursorOverAndTheFormerHolderCanNotWrite() {
+        CursorResource held = movingCursor("m2");
+        PersistentResourceStore b = withLease(restarted(), 0);
+        PersistentResourceStore c = withLease(restarted(), 0);
+        CursorResource onB = b.getCursorResource("m2", "1-ab").get();
+        CursorResource onC = c.getCursorResource("m2", "1-ab").get();
+        Assert.assertEquals(CursorResource.INTERRUPTED, onB.getState());
+        Assert.assertTrue(b.renewCursor("m2", onB));
+        Assert.assertFalse("b was first", c.renewCursor("m2", onC));
+        Assert.assertTrue(b.holdsCursor("m2", "1-ab"));
+        Assert.assertFalse(store.holdsCursor("m2", "1-ab"));
+        held.withPosition(held.getPosition().after(5, new CsvQueryResult(new String[]{"b"})));
+        Assert.assertFalse("a page read by the former holder is not counted", store.saveCursor("m2", held));
+        Assert.assertEquals("5x1", b.getCursorResource("m2", "1-ab").get().getPosition().getPages());
+    }
+
+    @Test
+    public void testHolderWritesOnAfterItsOwnWriteItDidNotHearAbout() {
+        CursorResource held = movingCursor("m3");
+        CursorLease before = held.getLease();
+        Assert.assertTrue(store.saveCursor("m3", held));
+        held.withLease(before);
+        Assert.assertTrue(store.saveCursor("m3", held));
+        Assert.assertTrue(held.getLease().getSeqNo() > before.getSeqNo());
+    }
+
+    @Test
+    public void testHeartbeatIsWrittenWhileAPageIsReadAndNotOnEveryRenewal() throws Exception {
+        CursorResource held = movingCursor("m4");
+        long version = client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion();
+        Assert.assertTrue(store.renewCursor("m4", held));
+        Assert.assertEquals("a young heartbeat is not written again", version,
+                client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion());
+        withLease(store, 300);
+        Runnable stop = store.keepCursorAlive("m4", held);
+        Thread.sleep(1500);
+        long beaten = client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion();
+        Assert.assertTrue("" + beaten, beaten > version + 1);
+        stop.run();
+        Thread.sleep(300);
+        long stopped = client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion();
+        Thread.sleep(500);
+        Assert.assertEquals(stopped, client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion());
+    }
+
+    @Test
+    public void testHolderReadsOnWithoutALeaseWhenItsSavedCursorIsGone() {
+        CursorResource held = movingCursor("m5");
+        Assert.assertTrue(store.deleteCursorResource("m5", "1-ab"));
+        Assert.assertTrue(store.saveCursor("m5", held));
+        Assert.assertNull(held.getLease());
+        Assert.assertTrue(store.renewCursor("m5", held));
+        Assert.assertFalse(store.holdsCursor("m5", "1-ab"));
+        Assert.assertFalse("not made again", client.prepareGet(PersistentResourceStore.SYSTEM, "m5/1-ab").get().isExists());
     }
 
     @Test
@@ -451,11 +549,12 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         //a new cursor is created, not refused, and its iterator stays with this engine
         CursorResourceInfo created = b.cursors.create("p1", new CreatePathsCursorRequest(new CreatePageRequest(5))).get();
         Assert.assertNull(created.getError());
-        Assert.assertEquals("1", created.getResourceId());
-        Assert.assertFalse(b.store.getQueryResource("p1").get().getCursorResource("1").get().isRestored());
-        Assert.assertTrue(b.pages.create("p1", "1", 5).isPresent());
+        String cursorId = created.getResourceId();
+        Assert.assertTrue(cursorId, cursorId.startsWith("1-"));
+        Assert.assertFalse(b.store.getQueryResource("p1").get().getCursorResource(cursorId).get().isRestored());
+        Assert.assertTrue(b.pages.create("p1", cursorId, 5).isPresent());
         refresh();
-        Assert.assertTrue(client.prepareGet(PersistentResourceStore.SYSTEM, "p1/1").get().isExists());
+        Assert.assertTrue(client.prepareGet(PersistentResourceStore.SYSTEM, "p1/" + cursorId).get().isExists());
         //the query document was not written again: still one query, with the same plan
         Assert.assertEquals(1, restartedEngine().store.getQueryResources().size());
     }

@@ -176,4 +176,14 @@ public class QueryDriverBaseNextPageErrorTest {
         assertFalse(store.getQueryResource("q").isPresent());
         assertFalse("deleted already", driver.delete("q").isPresent());
     }
+
+    @Test
+    public void testNextPageOfACursorAnotherEngineHoldsSaysWhenToAskAgain() {
+        pageFailure = CursorInterruptedException.heldElsewhere("q", "1", 12_001);
+        FuseError error = nextPageError();
+        assertTrue("409: " + error, error instanceof FuseError.Conflict);
+        assertEquals(Long.valueOf(13), error.getRetryAfterSeconds());
+        pageFailure = new CursorInterruptedException("q", "1", "interrupted");
+        assertEquals("asking again does not help", null, nextPageError().getRetryAfterSeconds());
+    }
 }

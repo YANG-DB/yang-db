@@ -345,8 +345,9 @@ public abstract class QueryDriverBase implements QueryDriver {
             return rows(queryId, cursorID, pageResourceInfo.getResourceId());
         } catch (CursorInterruptedException err) {
             // Q55: a cursor read back without its iterator is 409, as on the page route (F35.3a)
-            return Optional.of(new QueryResourceInfo().error(
-                    new FuseError.Conflict(Query.class.getSimpleName(), err.getMessage())));
+            final FuseError.Conflict conflict = new FuseError.Conflict(Query.class.getSimpleName(), err.getMessage());
+            conflict.setRetryAfterSeconds(err.getRetryAfterSeconds());
+            return Optional.of(new QueryResourceInfo().error(conflict));
         } catch (Exception err) {
             return Optional.of(new QueryResourceInfo().error(pageError(err)));
         }

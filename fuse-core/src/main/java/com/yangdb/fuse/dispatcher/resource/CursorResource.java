@@ -43,7 +43,10 @@ public class CursorResource implements CursorRuntimeProvision {
     public static final String OPEN = "open";
     /** a cursor that returned its last page (a page shorter than asked for) */
     public static final String DONE = "done";
-    /** a saved cursor whose iterator was lost (its engine task restarted or stopped) before its last page (F35.3a) */
+    /**
+     * a saved cursor whose iterator was lost (its engine task restarted or stopped) before its last page (F35.3a); one
+     * with a {@link #getPosition()} continues when it is asked for its next page (F35.3b)
+     */
     public static final String INTERRUPTED = "interrupted";
     /** a saved cursor whose iterator another engine task holds, and served within the lease time (F35.3a) */
     public static final String RUNNING_ELSEWHERE = "running_elsewhere";
@@ -204,6 +207,46 @@ public class CursorResource implements CursorRuntimeProvision {
         return restored;
     }
 
+    /**
+     * F35.3b: this engine task no longer holds the cursor: its iterator is dropped, the pages it returned stay. What
+     * the cursor is now is in the system index, and its next page here has to take it over again.
+     */
+    public void surrender() {
+        this.restored = true;
+        this.cursor = null;
+        this.lease = null;
+    }
+
+    /** F35.3b: how far a cursor on a Point in Time has read; null for a cursor that can't continue on another task */
+    public CursorPosition getPosition() {
+        return position;
+    }
+
+    public CursorResource withPosition(CursorPosition position) {
+        this.position = position;
+        return this;
+    }
+
+    /** F35.3b: the hold on the saved cursor; null when it isn't saved, or can't continue on another task */
+    public CursorLease getLease() {
+        return lease;
+    }
+
+    public CursorResource withLease(CursorLease lease) {
+        this.lease = lease;
+        return this;
+    }
+
+    /** F35.3b: the cursor goes on after {@code pages} pages that this resource does not hold: they are saved ones */
+    public CursorResource resumedAfter(int pages) {
+        this.pageSequence.set(pages);
+        this.resumed = true;
+        return this;
+    }
+
+    public boolean isResumed() {
+        return resumed;
+    }
 
     @Override
     public int getActiveScrolls() {
@@ -221,10 +264,13 @@ public class CursorResource implements CursorRuntimeProvision {
     private String cursorId;
     private QueryProfileInfo profileInfo;
     private CreateCursorRequest cursorRequest;
-    private Cursor cursor;
+    private volatile Cursor cursor;
     private Date timeCreated;
     private volatile String state = OPEN;
-    private boolean restored;
+    private volatile boolean restored;
+    private volatile boolean resumed;
+    private volatile CursorPosition position;
+    private volatile CursorLease lease;
     private volatile boolean drained;
     private BudgetScope budgetScope;
 
