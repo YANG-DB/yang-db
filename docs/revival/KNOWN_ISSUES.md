@@ -376,6 +376,22 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix:** the probe keeps the `FuseError.Refusal`, so the same routes answer 400. The message still starts with the length, such as `shortestPath() length 1: ...`; the error code is now `Query`, as for other refused queries, instead of `shortestPath`. A probe that fails for another reason while it runs still answers 500, including one that runs out of its traversal budget (the final page answers 422 for that; not changed here). `/plan`, `findPath`, `getVertex` and `getNeighbors` keep the status they had.
 - **Tests:** `QueryDriverBaseShortestPathTest` (the refusal, and a probe that fails while it runs) and `BudgetRefusalRoutesTest` (over HTTP: 500 before the fix, 400 after).
 
+### Q86 — An index provider posted to the API is lost when the engine restarts · **fixed** for a restart of the same container (0.21); **open** for new or multiple tasks
+- **Symptom:** after a restart the ontology is back but its index provider is not. The engine then generates a provider (one index per type, named after the type in lower case), and queries answer 201 with no rows.
+- **Cause:** `DirectoryOntologyProvider.add` writes the ontology to the `ontology` directory; `DirectoryIndexProvider.add` only changed a map in memory.
+- **Fix:** `add` also writes the provider to the `indexProvider` directory, over the file its ontology was read from. It writes a temporary file and renames it, so a crash leaves the old file or the new one. An ontology name that is not a file name is refused (400), and a provider that can't be written is not registered (500).
+- **Open:** the directory is on the engine's own disk. New or multiple tasks still need baked files or a later shared store.
+- **Flagged, not fixed:** `DirectoryOntologyProvider.add` uses the ontology's name in the file path unchecked (`../x` writes outside the directory) and does not write atomically; at startup it reads a broken file as an empty ontology, without an error.
+- **Tests:** `DirectoryIndexProviderTest`, and `docker/e2e/provider_restart.py` in CI's Docker e2e job.
+
+### Q87 — A search that fails on the first page is answered as an empty 201 · **open** (owner decision; planned as the second part of the Q86 work)
+- **Cause:** `BudgetedSearch.emptyUnlessRefused`, used by `LoggingSearchController` and `LoggingSearchVertexController`, passes on budget refusals (Q67) and turns every other failure into no results. A missing index, for one, looks like a query without matches; that is what hid Q86.
+- **To decide:** whether such a failure becomes an error answer. That changes what existing callers get.
+
+### Q88 — `DELETE /fuse/query/{id}` answers 500 once the engine has been up about as long as `fuse.cursor.timeout` · **open** (found by the multi-engine experiment, not fixed)
+- **Measured:** 3 of 3 in a direct test, with the image's timeout of 30 minutes. A second delete of the same query answers 404.
+- **Cause:** the `PersistentResourceStore` singleton keeps the request-scoped client it was built with, and `TimeoutClientAdvisor.checkTime` compares that client's age to the timeout. `PersistentResourceStore.deleteDocuments` runs into it after the query's own document is deleted, so its cursors and pages may stay.
+
 ### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
 - **Ideas, not decided:** a cap across all running cursors; a separate, higher cap for `count`.
