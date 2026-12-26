@@ -439,6 +439,15 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q90 — Range and prefix filters on `id` answer no rows without an error · **open** (found 2026-12-25, not investigated)
 - **Found** by the multi-engine experiment ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): `h.id >= '10000000'` and `h.id STARTS WITH '1000000'` answer no rows and no error, although 600,496 stored ids are in that range; `h.id = ...` works. Cause not investigated.
 
+### Q93 — `toString()` of a count filter with `within` throws a `NullPointerException` · **open** (flagged 2026-12-26 in #575, not fixed)
+- **Where:** `AndCountFilterP`. Happens with or without a read-back of the saved plan. Not investigated further.
+
+### Q94 — `POST /fuse/mapping/register` says "registered" when the ontology was refused or not written · **open** (flagged 2026-12-26 in #574, not fixed)
+- `register` stores the index provider first (#570) and ignores the answer of `addOntology`. If the ontology write fails, the new provider now survives a restart without its ontology. Also listed in Q92.
+
+### Q95 — A consistent (Point in Time) cursor answers 500 `invalid id: [null]` when none of its indices exist · **open** (found 2026-12-26 in #576, not fixed)
+- With `"consistent": true` or `opensearch.paging.mode = pit`, a missing index is skipped when the plan has others; when none exists (also a nested type alone) the answer is 500, where the other routes now answer 400 (Q87).
+
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
 
