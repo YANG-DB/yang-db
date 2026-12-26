@@ -42,7 +42,7 @@ OTel-2, Terraform part 2, the 1 TB run). Those items need another release name o
   about a third of the single projection's time, so part of the gain may be the second heap. Recommendation: do not
   build slicing before the N = 1, 2, 3 runs on AWS; a "run N projections at once" helper needs no engine change.
 - **Still open:** AWS runs, several nodes or shards, other CPU and heap settings (all not measured). Found on the way:
-  KNOWN_ISSUES Q82 (seen again), Q90 and Q91.
+  KNOWN_ISSUES Q82 (seen again), Q90, and a delete that answers 500 after 30 minutes (tracked as Q88 in the restart-fix PR).
 - **Needs:** the AWS window (the owner's word and an approval click for each run).
 - **Estimate:** the AWS runs and any build: re-estimate.
 

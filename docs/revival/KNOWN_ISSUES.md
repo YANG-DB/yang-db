@@ -402,9 +402,6 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q90 — Range and prefix filters on `id` answer no rows without an error · **open** (found 2026-12-25, not investigated)
 - **Found** by the multi-engine experiment ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): `h.id >= '10000000'` and `h.id STARTS WITH '1000000'` answer no rows and no error, although 600,496 stored ids are in that range; `h.id = ...` works. Cause not investigated.
 
-### Q91 — Deleting a query answers 500 once an engine has been up for 30 minutes · **open** (found 2026-12-25, not fixed)
-- **Found** by the same experiment: 3 of 3 tries; a second delete answers 404. The store that deletes the saved copy keeps one client for the engine's whole life, and that client refuses searches when it is older than `fuse.cursor.timeout` (30 minutes in the image). Not verified beyond those tries.
-
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
 
