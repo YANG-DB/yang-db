@@ -368,12 +368,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Found** while recording the F47 showcase page (#550). The engine answered HTTP 500 with "Ontology doesn't Allow such Relation with Entities construct".
 - **Cause:** the query driver turned every query the validator refuses into a plain `FuseError`, which the routes answer with 500. It wasn't specific to classes: `(k:Kingdom)-[:OriginatedIn]-(d:Dragon)`, an OR or optional branch only some subtypes have, and any other validator refusal (V1 or Cypher) answered 500 too.
 - **Fix:** a query the validator refuses is a `FuseError.Refusal`: HTTP 400 on the routes that create or run a query. The query stays refused, and the message now names the relationship, the types that don't fit, the node, and for an undirected relationship that it is checked from its first node.
-- **Left as is:** a `shortestPath()` probe (a length below the maximum) that the validator refuses still answers 500 (`testRungFailureIsPrefixedWithItsLength` pins that on purpose). `/plan` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) keep the status they had.
+- **Left as is:** a `shortestPath()` probe the validator refuses still answered 500; fixed later in Q85. `/plan` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) keep the status they had.
 
-### Q85 — A `shortestPath()` probe the validator refuses answers 500 where a 400 may be right · **open, owner decision** (flagged 2026-12-25)
-- **Found** while fixing Q80 (#555): a query the validator refuses answers HTTP 400 on the routes that create or run a query, but a `shortestPath()` probe (a length below the maximum) that the validator refuses still answers 500.
-- **Why left:** `testRungFailureIsPrefixedWithItsLength` pins the 500 on purpose (the failure message is prefixed with the probe's length).
-- **Decision for the owner:** keep 500 for probes (they are the engine's own attempts), or answer 400 like any refused query and change that test.
+### Q85 — A `shortestPath()` probe the validator refuses answered 500 where a 400 is right · **fixed** (2026-12-25)
+- **Found** while fixing Q80 (#555): a query the validator refuses answers HTTP 400 on the routes that create or run a query, but a `shortestPath()` probe (a length below the maximum) that the validator refuses still answered 500.
+- **Cause:** the probe threw the refusal as a plain `IllegalArgumentException`, which the ladder reports as an engine error.
+- **Fix:** the probe keeps the `FuseError.Refusal`, so the same routes answer 400. The message still starts with the length, such as `shortestPath() length 1: ...`; the error code is now `Query`, as for other refused queries, instead of `shortestPath`. A probe that fails for another reason while it runs still answers 500. `/plan`, `findPath`, `getVertex` and `getNeighbors` keep the status they had.
+- **Tests:** `QueryDriverBaseShortestPathTest` (the refusal, and a probe that fails while it runs) and `BudgetRefusalRoutesTest` (over HTTP: 500 before the fix, 400 after).
 
 ### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
