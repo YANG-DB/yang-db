@@ -38,7 +38,7 @@ public class FilterEntitySearchPathsTest {
             "fuse-dv-core/src/main/java/com/yangdb/fuse/executor/projection/SavedResultsStore.java",
             "fuse-dv-core/src/main/java/com/yangdb/fuse/executor/resource/PersistentResourceStore.java",
             "fuse-dv-core/src/main/java/com/yangdb/fuse/executor/resource/SystemIndexApiKeyStore.java",
-            // Derived entities: a Filter entity of a Derived entity is refused
+            // Derived entities: a Filter entity of a Derived entity is refused, one at the source is not read (Q89)
             "fuse-dv-unipop/src/main/java/com/yangdb/fuse/unipop/controller/discrete/DerivedVertexSearch.java",
             // the controllers: ConstraintSearchAppender ANDs the vertex schema's constraint, the Filter query with it
             "fuse-dv-unipop/src/main/java/com/yangdb/fuse/unipop/controller/discrete/DiscreteElementReduceController.java",
