@@ -37,7 +37,7 @@ graph database.
 
 > **Status (2026):** the project is being revived after a few quiet years. `main` builds against
 > OpenSearch **3.10.1** (JDK 21). The latest release is
-> [0.19.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.19.0) (OpenSearch 3.10.1, Java 21): variable-length Cypher paths (`[:T*n..m]`), the MCP server over streamable HTTP, an engine load report, a streamed CSV load, and the IMDb, LDBC and fraud showcase pages (see the notes; paths, MCP over HTTP and the load report have not run on AWS); 0.18.0 (patch 0.18.1) brought the Python client, the MCP server with a traversal budget, text search with Amazon Bedrock, a cursor that works after an engine restart, and error statuses that say what they are (client-visible, see the notes; the AWS smoke test ran at small and medium scale, not every new fix on AWS); 0.17.0 (patch 0.17.1) brought GraphRAG on OpenSearch: `knn` vector search as the start of a pattern, traversal budgets, subgraph, ranked and neighbourhood cursors, and a read-only MCP server for agents (not yet run on a real AWS domain, see the notes); 0.16.0 brought API authentication, credentials towards OpenSearch, queries, cursors and pages that survive a restart, and quoted string values in Cypher (breaking); 0.15.0 brought `shortestPath()` and `?profile=true`, and 0.14.0
+> [0.20.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.20.0) (OpenSearch 3.10.1, Java 21): class hierarchies at query time, a faster projection write (parallel bulks), the ICIJ Offshore Leaks showcase, and fixes Q60 to Q62, Q65, Q68 to Q74 (client-visible, see the notes; nothing in it has run on AWS); 0.19.0 brought variable-length Cypher paths (`[:T*n..m]`), the MCP server over streamable HTTP, an engine load report, a streamed CSV load, and the IMDb, LDBC and fraud showcase pages (see the notes; paths, MCP over HTTP and the load report have not run on AWS); 0.18.0 (patch 0.18.1) brought the Python client, the MCP server with a traversal budget, text search with Amazon Bedrock, a cursor that works after an engine restart, and error statuses that say what they are (client-visible, see the notes; the AWS smoke test ran at small and medium scale, not every new fix on AWS); 0.17.0 (patch 0.17.1) brought GraphRAG on OpenSearch: `knn` vector search as the start of a pattern, traversal budgets, subgraph, ranked and neighbourhood cursors, and a read-only MCP server for agents (not yet run on a real AWS domain, see the notes); 0.16.0 brought API authentication, credentials towards OpenSearch, queries, cursors and pages that survive a restart, and quoted string values in Cypher (breaking); 0.15.0 brought `shortestPath()` and `?profile=true`, and 0.14.0
 > made Cypher `RETURN` return only what it lists, 0.13.0 brought full-text search inside graph queries, and 0.12.0 your existing indices as a graph, with a [mapping assistant](docs/tutorial/map-your-indices.md). For OpenSearch 2.19, use
 > [0.10.1](https://github.com/YANG-DB/yang-db/releases/tag/v0.10.1) (branch `release/0.10.x`); [0.8.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.8.0)
 > is the last on OpenSearch 1.3. Each has a ready-built distribution attached. The full build is green (about 1,300 tests, integration suites
@@ -63,7 +63,7 @@ OpenSearch 3.10.1 and OpenSearch Dashboards:
 
 ```bash
 cd docker
-YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.19.0 docker compose -f docker-compose-os.yml up -d
+YANGDB_IMAGE=ghcr.io/yang-db/yang.db YANGDB_TAG=0.20.0 docker compose -f docker-compose-os.yml up -d
 curl http://localhost:8888/fuse/health
 ```
 
