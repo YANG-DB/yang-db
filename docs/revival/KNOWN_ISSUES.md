@@ -385,24 +385,28 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q83 — LDBC query L10 on SF0.1 answers 422 on the default maxPaths · **open** (flagged 2026-12-24, cause not investigated)
 - **Found** while recording the LDBC page (#552): L10 is the one query of the page without a recorded answer (the others are recorded). Not known whether the budget is right to refuse it or the query plan multiplies partial paths.
 
-### Q84 — The loaders may print ok while OpenSearch was killed for lack of memory · **open** (observed once, not investigated)
+### Q84 — The loaders may print ok while OpenSearch was killed for lack of memory · **fixed** (0.21)
 - **Observed** with `load_ldbc.py`: it reported success while OpenSearch had been killed (out of memory). Other loaders were not checked.
+- **Cause:** `load_ldbc.py` and `load_openalex.py` ignored the `csv/load` answer, so a 200 that carried `failures` (or an `error`) counted as ok. `load_flights.py`, `load_imdb.py` and `docker/e2e/load_tutorial.py` already count them; `load_otel.py` and `load_samples.py` check the `_bulk` answer.
+- **Fix:** both loaders now raise on any failed row, so the step prints FAIL and the exit code is 1. Tests: `test_ldbc.py` (`test_a_200_answer_that_reports_failed_rows_fails_the_load`), `test_openalex.py` (`LoadCheckTest`).
 
 ### Q79 — A typed target on a backward hop, such as `(d:Dragon)<-[:Own]-(p:Person)`, may read redundant properties from the wrong end · **open, unverified** (flagged 2026-12-24)
 - **Reported** by the F47 work (#548, class hierarchies); not reproduced and not investigated. The F47 note says properties on a
   backward or undirected hop are read from the node, so this may already be covered; no test is known for the typed-target case.
 
-### Q75 — The OpenAPI `Error.budget` enum lacks `maxPaths` and `scanLimit` · **open** (flagged 2026-12-24, not fixed)
+### Q75 — The OpenAPI `Error.budget` enum lacks `maxPaths` and `scanLimit` · **fixed** (0.21)
 - **Found:** noted in the Q73 PR (#540). The engine already answers 422 errors that name these two budgets (Q69, F2.2), but the
   enum of `budget` in the `Error` schema of `openapi.json` lists `maxNodes`, `maxFrontier`, `maxEdgesPerNode` and `timeoutMs`.
   A client generated from the spec (the Python client is) may reject or mis-type the value. Not reproduced with a generated client.
+- **Fix:** the enum lists `maxPaths` and `scanLimit`; the Python client's `ErrorBudget` enum got the same two values. Test: `test_errorBudgetEnumListsEveryBudgetTheEngineRefusesOn`. Also: `openapi_drift.py` skips AppleDouble `._*` files (it crashed on them on an external drive).
 
-### Q76 — A graph JSON load ends on a partition date it cannot read · **open** (flagged 2026-12-24, not reproduced here, not fixed)
+### Q76 — A graph JSON load ends on a partition date it cannot read · **open** (flagged 2026-12-24, not reproduced here, not fixed; assessed 2026-12-25: not a small change)
 - **Reported** in the batch notes after the Q62 work (#542), which found the same behaviour in the CSV load: a value the
   translation throws on (an unreadable partition date) ends the load (400 when nothing was sent yet, else a `load stopped`
   failure) instead of failing only its row. The graph JSON load is reported to do the same; it was not run for this entry.
   Q62's "Open decision" (fail only the row?) covers both. Related and already listed in Q62: a property value of the wrong type
   (`weight` = `abc`) is left out of the stored document without a report (CSV load).
+- **Assessed (2026-12-25):** the fix is a per-row catch in `CSVTransformer` and the JSON transform path plus the "fail only the row?" decision of Q62; it spans engine code in more than one loader, so it was left for its own PR.
 
 ### Q77 — Two tasks starting together can race creating `fuse_node_info` · **open** (flagged 2026-12-24, not fixed)
 - **Found:** noted in the Q71 PR (#544), "was there before": two engine tasks that start at the same moment can both try to

@@ -63,6 +63,27 @@ def download(sf, cache):
     return data.find_root(target)
 
 
+def check_loaded(resp):
+    """Raise when a csv/load answer reports failed rows: a loader must not print ok after the engine lost rows.
+    (Same walk as load_tutorial.py and load_flights.py; the example loaders are standalone scripts, so it is repeated.)"""
+    bad = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            bad.extend(o.get("failures") or [])
+            for k, v in o.items():
+                if k != "failures":
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(resp)
+    if isinstance(resp, dict) and resp.get("error"):  # a whole-file failure, e.g. "load stopped"
+        bad.append(resp["error"])
+    if bad:
+        raise RuntimeError(f"{len(bad)} failed row(s), first: {json.dumps(bad[0], default=str)[:200]}")
+
+
 def chunks(header, rows, size):
     """YANG-DB CSV bodies of `size` rows each from an iterator of row lists."""
     batch = []
@@ -126,7 +147,7 @@ def load(fuse, os_url, root, reset=False, chunk_rows=5000):
     def send(kind, label, batches):
         qs = urllib.parse.urlencode({"directive": "INSERT", "type": kind, "label": label})
         for body in batches:
-            http("POST", f"{base}/csv/load?{qs}", body)
+            check_loaded(http("POST", f"{base}/csv/load?{qs}", body))
 
     for etype in data.ENTITIES:
         step(f"load {etype}", lambda: send("vertex", etype, vertex_batches(root, etype, chunk_rows)))

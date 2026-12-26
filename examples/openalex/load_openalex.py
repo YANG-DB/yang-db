@@ -31,6 +31,27 @@ def http(method, url, body=None, timeout=600, ndjson=False):
     return json.loads(raw) if raw else None
 
 
+def check_loaded(resp):
+    """Raise when a csv/load answer reports failed rows: a loader must not print ok after the engine lost rows.
+    (Same walk as load_tutorial.py and load_flights.py; the example loaders are standalone scripts, so it is repeated.)"""
+    bad = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            bad.extend(o.get("failures") or [])
+            for k, v in o.items():
+                if k != "failures":
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(resp)
+    if isinstance(resp, dict) and resp.get("error"):  # a whole-file failure, e.g. "load stopped"
+        bad.append(resp["error"])
+    if bad:
+        raise RuntimeError(f"{len(bad)} failed row(s), first: {json.dumps(bad[0], default=str)[:200]}")
+
+
 def paper_index_body():
     """The paper index definition without its `_comment`-style keys: OpenSearch rejects unknown top-level keys."""
     with open(PAPER_INDEX) as f:
@@ -79,6 +100,9 @@ def load(fuse, os_url, data, reset, chunk_rows=2000):
             else:
                 print(f"  FAIL  {name}: HTTP {e.code} {body}")
                 problems += 1
+        except RuntimeError as e:  # check_loaded: the engine answered 200 but reported failed rows
+            print(f"  FAIL  {name}: {e}")
+            problems += 1
 
     step("GET idgen/init", lambda: http("GET", f"{fuse}/idgen/init?names=Entity,Relation,Evalue,Rvalue,workerId"))
     step("POST catalog/ontology (OpenAlex)", lambda: http("POST", f"{fuse}/catalog/ontology", json.load(open(ONTOLOGY))))
@@ -91,7 +115,7 @@ def load(fuse, os_url, data, reset, chunk_rows=2000):
         header, rows = read_csv(os.path.join(data, label + ".csv.gz"))
         qs = urllib.parse.urlencode({"directive": "INSERT", "type": kind, "label": label})
         step(f"load {label} ({len(rows)} rows)",
-             lambda: [http("POST", f"{fuse}/load/ontology/OpenAlex/csv/load?{qs}", b) for b in chunks(header, rows, chunk_rows)])
+             lambda: [check_loaded(http("POST", f"{fuse}/load/ontology/OpenAlex/csv/load?{qs}", b)) for b in chunks(header, rows, chunk_rows)])
     http("POST", f"{os_url}/_refresh")
     if embeddings:
         def add():
