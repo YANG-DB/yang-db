@@ -50,7 +50,7 @@ def java_files(root=ROOT):
         for dp, dn, fn in os.walk(os.path.join(root, d)):
             dn[:] = [x for x in dn if x not in ("test", "target")]
             for f in fn:
-                if f.endswith(".java"):
+                if f.endswith(".java") and not f.startswith("._"):  # AppleDouble files on external drives
                     yield os.path.join(dp, f)
 
 

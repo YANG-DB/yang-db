@@ -68,6 +68,15 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(len(bad), 1)
         self.assertIn("NOPE", bad[0])
 
+    def test_skipsAppleDoubleFilesOfExternalDrives(self):
+        root = tempfile.mkdtemp()
+        d = os.path.join(root, "fuse-service/src/main/java/x")
+        os.makedirs(d)
+        pathlib.Path(d, "R.java").write_text('class R { void r() { app.get("/fuse/a", x); } }')
+        pathlib.Path(d, "._R.java").write_bytes(b"\x00\x05\x16\x07\xff\xfe not utf-8")
+        found, bad = od.routes(root)
+        self.assertEqual((found, bad), ({("GET", "/fuse/a")}, []))
+
 
 class CheckTest(unittest.TestCase):
     def test_shapeIgnoresParameterNames(self):
@@ -157,6 +166,12 @@ class RepoTest(unittest.TestCase):
         self.assertEqual([r for r in refs if not r.startswith("#/")], [])
         self.assertTrue(all(r[len("#/components/schemas/"):] in s["components"]["schemas"]
                             for r in refs if r.startswith("#/components/schemas/")))
+
+    def test_errorBudgetEnumListsEveryBudgetTheEngineRefusesOn(self):
+        import json
+        s = json.load(open(os.path.join(od.ROOT, od.SPEC), encoding="utf-8"))
+        enum = s["components"]["schemas"]["Error"]["properties"]["budget"]["enum"]
+        self.assertEqual(set(enum), (set(s["components"]["schemas"]["TraversalBudget"]["properties"]) - {"onBreach"}) | {"scanLimit"})
 
     def test_everyQueryCursorPageProjectionCatalogHealthRouteHasAnOperationId(self):
         import json

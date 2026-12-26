@@ -7,6 +7,23 @@ SAMPLE = os.path.join(HERE, "sample")
 ONT = json.load(open(os.path.join(HERE, "ontology", "OpenAlex.json")))
 
 
+class LoadCheckTest(unittest.TestCase):
+    def test_failed_rows_in_a_200_answer_raise_so_the_loader_exits_non_zero(self):
+        lo.check_loaded({"responses": [{"successes": ["a"], "failures": []}]})
+        with self.assertRaises(RuntimeError):
+            lo.check_loaded({"responses": [{"successes": [], "failures": [{"error": "oom"}]}]})
+        with self.assertRaises(RuntimeError):
+            lo.check_loaded({"error": {"message": "stopped"}})
+
+    def test_load_counts_a_failed_csv_answer_as_a_problem(self):
+        real, lo.http = lo.http, lambda m, u, b=None, timeout=0, ndjson=False: (
+            {"responses": [{"failures": [{"e": 1}]}]} if "csv/load" in u else {})
+        try:
+            self.assertGreater(lo.load("http://f/fuse", "http://os", SAMPLE, False), 0)
+        finally:
+            lo.http = real
+
+
 class FetchTest(unittest.TestCase):
     def test_abstract_rebuilt_from_inverted_index(self):
         self.assertEqual(fo.abstract_text({"graphs": [1], "Neural": [0], "rock": [2, 3]}), "Neural graphs rock rock")
