@@ -1,5 +1,8 @@
 """ Contains all the data models used in inputs/outputs """
 
+from .add_ontology_response_400_type_1 import AddOntologyResponse400Type1
+from .add_ontology_response_400_type_1_data_type_1 import AddOntologyResponse400Type1DataType1
+from .add_ontology_response_400_type_1_error import AddOntologyResponse400Type1Error
 from .add_ontology_response_401_type_1 import AddOntologyResponse401Type1
 from .add_ontology_response_401_type_1_data_type_1 import AddOntologyResponse401Type1DataType1
 from .add_ontology_response_401_type_1_error import AddOntologyResponse401Type1Error
@@ -1063,6 +1066,9 @@ from .yangdb_query_profile_totals import YANGDBQueryProfileTotals
 from .yangdb_query_profile_unattributed import YANGDBQueryProfileUnattributed
 
 __all__ = (
+    "AddOntologyResponse400Type1",
+    "AddOntologyResponse400Type1DataType1",
+    "AddOntologyResponse400Type1Error",
     "AddOntologyResponse401Type1",
     "AddOntologyResponse401Type1DataType1",
     "AddOntologyResponse401Type1Error",

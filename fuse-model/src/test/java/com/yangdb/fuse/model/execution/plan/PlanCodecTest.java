@@ -25,6 +25,7 @@ import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
+import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
 import com.yangdb.fuse.model.query.properties.RelProp;
@@ -292,9 +293,27 @@ public class PlanCodecTest {
     }
 
     @Test
-    public void testNodeOutsideTheAsgWithChildrenIsNotWritten() {
-        AsgEBase<EBase> copy = node(3).clone();
-        assertFalse(codec.encode(withCost(new EntityOp((AsgEBase) copy)), asg).isPresent());
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void testNodeOfACopyOfTheAsgReadsBackOnTheAsgReadBack() throws Exception {
+        //Q60: the engine plans a copy of the ASG; its nodes are other nodes, with children, that share their elements
+        AsgEBase<EBase> copy = AsgQueryUtil.deepClone((AsgEBase) node(3), n -> true, n -> true);
+        assertNotSame(node(3), copy);
+        assertFalse(copy.getNext().isEmpty());
+        Restored restored = roundTrip(withCost(new EntityOp((AsgEBase) copy)));
+        assertSame(restored.node(3), ((EntityOp) restored.op(0)).getAsgEbase());
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void testNodeWithAnElementOfItsOwnAndChildrenReadsBackAsItsElement() throws Exception {
+        AsgEBase<EBase> own = node(3).clone();
+        ((ETyped) own.geteBase()).seteTag("other");
+        assertFalse(own.getNext().isEmpty());
+        Restored restored = roundTrip(withCost(new EntityOp((AsgEBase) own)));
+        AsgEBase<?> read = ((EntityOp) restored.op(0)).getAsgEbase();
+        assertNotSame(restored.node(3), read);
+        assertEquals("other", ((ETyped) read.geteBase()).geteTag());
+        assertTrue(read.getNext().isEmpty());
     }
 
     @Test

@@ -65,6 +65,11 @@ another task):
    fixed sort order.
 3. Skip the rows already returned, then return the next page.
 
+Step 1 works from 0.21.0: before, the engine saved no plan, because it plans a copy of the query's ASG that the saved
+form did not recognise ([Q60](KNOWN_ISSUES.md)). `docker/e2e/plan_restart.py` checks it in CI: a new cursor on a saved
+query returns the same rows after a restart, for count filters, `distinct` and a query without an aggregation. Still not
+saved: plans with a join, and queries with inner queries.
+
 This returns exactly the rows the original cursor would have returned, because the plan, the data snapshot and the
 order are all the same. It costs re-executing the query up to that point, which is acceptable for recovery but not as
 the normal path. After the first recovered page, the rebuilt iterator lives in the task that recovered it, so later

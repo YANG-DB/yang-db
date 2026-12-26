@@ -26,11 +26,17 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.opensearch.action.ActionRequest;
+import org.opensearch.action.ActionType;
 import org.opensearch.action.bulk.BulkRequestBuilder;
+import org.opensearch.action.search.SearchRequest;
 import org.opensearch.action.search.SearchType;
 import org.opensearch.common.xcontent.XContentType;
+import org.opensearch.core.action.ActionListener;
+import org.opensearch.core.action.ActionResponse;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.transport.client.Client;
+import org.opensearch.transport.client.FilterClient;
 import org.unipop.configuration.UniGraphConfiguration;
 import org.unipop.process.predicate.ExistsP;
 import org.unipop.query.controller.ControllerManager;
@@ -41,6 +47,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 import static com.yangdb.fuse.model.GlobalConstants.HasKeys.CONSTRAINT;
@@ -58,7 +65,11 @@ public class FilterEntityEventIndexTraversalTest {
     private static final String CLUSTER_NAME = "knowledge";
     private static final String INDEX = "flights_f51_filter";
     private static List<Map<String, Object>> flights;
+    /** the searches sent by the graphs, in order */
+    private static final List<SearchRequest> searches = new CopyOnWriteArrayList<>();
     private static UniGraph graph;
+    /** the same index and relationships, without the Filter entity */
+    private static UniGraph graphWithoutFilter;
     private FuseGraphTraversalSource g;
 
     @BeforeClass
@@ -92,6 +103,19 @@ public class FilterEntityEventIndexTraversalTest {
         Assert.assertFalse(bulk.get().buildFailureMessage(), bulk.get().hasFailures());
         client.admin().indices().prepareRefresh(INDEX).get();
 
+        Client recording = new FilterClient(client) {
+            @Override
+            protected <Request extends ActionRequest, Response extends ActionResponse> void doExecute(
+                    ActionType<Response> action, Request request, ActionListener<Response> listener) {
+                if (request instanceof SearchRequest) searches.add((SearchRequest) request);
+                super.doExecute(action, request, listener);
+            }
+        };
+        graph = graph(recording, schema(true));
+        graphWithoutFilter = graph(recording, schema(false));
+    }
+
+    private static UniGraph graph(Client client, GraphElementSchemaProvider schemaProvider) throws Exception {
         OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
         configuration.setClusterName(CLUSTER_NAME);
         configuration.setElasticGraphScrollSize(1000);
@@ -103,8 +127,7 @@ public class FilterEntityEventIndexTraversalTest {
         uniGraphConfiguration.setBulkStart(1000);
         MetricRegistry registry = new MetricRegistry();
         SearchOrderProviderFactory orderProvider = context -> SearchOrderProvider.of(SearchOrderProvider.EMPTY, SearchType.DEFAULT);
-        GraphElementSchemaProvider schemaProvider = schema();
-        graph = new FuseUniGraph(uniGraphConfiguration, uniGraph -> new ControllerManager() {
+        return new FuseUniGraph(uniGraphConfiguration, uniGraph -> new ControllerManager() {
             @Override
             public Set<UniQueryController> getControllers() {
                 return ImmutableSet.of(
@@ -120,8 +143,8 @@ public class FilterEntityEventIndexTraversalTest {
         }, new DiscreteTraversalTest.NewStandardStrategyProvider());
     }
 
-    /** Flight (Event: FlightNum exists), CancelledFlight (Filter of Flight), and DepartsFrom stored in the flight */
-    private static GraphElementSchemaProvider schema() {
+    /** Flight (Event: FlightNum exists), CancelledFlight (Filter of Flight), DepartsFrom and ArrivesAt stored in the flight */
+    private static GraphElementSchemaProvider schema(boolean withFilter) {
         StaticIndexPartitions index = new StaticIndexPartitions(INDEX);
         List<GraphElementPropertySchema> properties = Arrays.asList(
                 new GraphElementPropertySchema.Impl("Carrier", "string"),
@@ -131,11 +154,19 @@ public class FilterEntityEventIndexTraversalTest {
                 properties, Optional.of("FlightNum"));
         GraphVertexSchema cancelled = new FilterVertexSchema("CancelledFlight", "Flight", QueryBuilders.termQuery("Cancelled", true),
                 isCancelledFlight(), Optional.empty(), Optional.of(index), properties, Optional.of("FlightNum"));
-        return new GraphElementSchemaProvider.Impl(
-                Arrays.asList(flight, cancelled),
-                Arrays.asList(departsFrom("Flight", isFlight(), index, new HashSet<>(Arrays.asList(endA, endB))),
-                        // the Filter entity's pair: its documents only, usable from the Filter entity only
-                        departsFrom("CancelledFlight", isCancelledFlight(), index, Collections.singleton(endA))));
+        List<GraphVertexSchema> vertices = new ArrayList<>(Collections.singletonList(flight));
+        List<GraphEdgeSchema> edges = new ArrayList<>();
+        for (String[] relation : new String[][]{{"DepartsFrom", "Origin"}, {"ArrivesAt", "Dest"}}) {
+            edges.add(airportOf(relation[0], relation[1], "Flight", isFlight(), index, new HashSet<>(Arrays.asList(endA, endB))));
+            if (withFilter) {
+                // the Filter entity's pair: its documents only, usable from the Filter entity only
+                edges.add(airportOf(relation[0], relation[1], "CancelledFlight", isCancelledFlight(), index, Collections.singleton(endA)));
+            }
+        }
+        if (withFilter) {
+            vertices.add(cancelled);
+        }
+        return new GraphElementSchemaProvider.Impl(vertices, edges);
     }
 
     private static GraphElementConstraint isFlight() {
@@ -147,15 +178,15 @@ public class FilterEntityEventIndexTraversalTest {
                 __.has(GlobalConstants.HasKeys.FILTER_QUERY, FilterQueryP.of(QueryBuilders.termQuery("Cancelled", true)))));
     }
 
-    private static GraphEdgeSchema departsFrom(String source, GraphElementConstraint constraint, StaticIndexPartitions index,
-                                               Set<GraphEdgeSchema.Application> applications) {
+    private static GraphEdgeSchema airportOf(String relation, String side, String source, GraphElementConstraint constraint,
+                                             StaticIndexPartitions index, Set<GraphEdgeSchema.Application> applications) {
         return new GraphEdgeSchema.Impl(
-                "DepartsFrom",
+                relation,
                 constraint,
                 Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList("FlightNum"), Optional.of(source),
                         Collections.emptyList(), Optional.empty(), Optional.of(index))),
-                Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList("OriginAirportID"), Optional.of("Airport"),
-                        Collections.singletonList(new GraphRedundantPropertySchema.Impl("city", "OriginCityName", "string")),
+                Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(side + "AirportID"), Optional.of("Airport"),
+                        Collections.singletonList(new GraphRedundantPropertySchema.Impl("city", side + "CityName", "string")),
                         Optional.empty(), Optional.empty())),
                 Direction.OUT,
                 Optional.empty(),
@@ -290,5 +321,43 @@ public class FilterEntityEventIndexTraversalTest {
             Assert.assertEquals(twin, filtered);
             Assert.assertFalse(filtered.isEmpty());
         }
+    }
+
+    /** the airports a traversal starts at, as id to city */
+    private static Map<String, Object> airports(UniGraph graph) {
+        return ((FuseGraphTraversalSource) graph.traversal()).V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Airport")))
+                .toList().stream().collect(Collectors.toMap(v -> v.id().toString(), v -> v.value("city")));
+    }
+
+    private static long countAirports(UniGraph graph) {
+        return ((FuseGraphTraversalSource) graph.traversal()).V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Airport")))
+                .count().next();
+    }
+
+    /** the bodies of the searches an action sends */
+    private static List<String> searchesOf(Runnable action) {
+        searches.clear();
+        action.run();
+        return searches.stream().map(search -> search.source().toString()).collect(Collectors.toList());
+    }
+
+    @Test
+    public void testADerivedEntityIsReadOncePerRelationshipWithAFilterEntityRegistered() {
+        // KNOWN_ISSUES Q89: CancelledFlight's own DepartsFrom and ArrivesAt were searched too, with the base's request
+        Set<String> expected = flights.stream()
+                .flatMap(f -> java.util.stream.Stream.of((String) f.get("OriginAirportID"), (String) f.get("DestAirportID")))
+                .collect(Collectors.toSet());
+        Assert.assertEquals(expected, airports(graph).keySet());
+        Assert.assertEquals(airports(graphWithoutFilter), airports(graph));
+        Assert.assertEquals(expected.size(), countAirports(graph));
+
+        // executing: one terms aggregation per relationship, the ones sent without the Filter entity
+        List<String> executed = searchesOf(() -> airports(graph));
+        Assert.assertEquals(executed.toString(), 2, executed.size());
+        Assert.assertEquals(searchesOf(() -> airports(graphWithoutFilter)), executed);
+        // planning: the count of the cost estimate
+        List<String> planned = searchesOf(() -> countAirports(graph));
+        Assert.assertEquals(planned.toString(), 2, planned.size());
+        Assert.assertEquals(searchesOf(() -> countAirports(graphWithoutFilter)), planned);
     }
 }

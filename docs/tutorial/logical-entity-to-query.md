@@ -289,9 +289,9 @@ and `CancelledFlight` registered as the document above. The plans are printed as
 searches are from the OpenSearch search slow log, with `boost` and `adjust_pure_negative` (always the defaults) and an
 empty `excludes` removed, and long id lists and repeated bodies shortened where marked with `…`. The slow log shows
 the same aggregation more than once per relationship for one query. The cause, found in the code and checked against the slow
-log: the count aggregation runs once while planning (its cost is cached for 10 minutes) and once while executing, and it runs
-twice as often when a `Filter` entity such as `CancelledFlight` is registered (`DerivedVertexSearch.sources()` removes repeats
-by index, id field and source entity, so the `Filter` entity's source is searched too; KNOWN_ISSUES Q89). Both relationships
+log: the count aggregation runs once while planning (its cost is cached for 10 minutes) and once while executing. In 0.20.0,
+the version captured here, it also ran twice as often when a `Filter` entity such as `CancelledFlight` was registered; since
+0.21 a `Filter` entity adds no aggregation (KNOWN_ISSUES Q89). Both relationships
 of the entity are read because the search is not told the next hop. On the 13,059-flight sample an aggregation took about
 1.1 to 2.2 ms and no end-to-end difference could be measured; large or multi-shard indices are not measured.
 Row counts are the sizes of the returned page.

@@ -40,6 +40,9 @@ The creation of logical ontologies inside the schema model is done here.
     [GET]  http://localhost:8888/fuse/catalog/ontology
     [GET]  http://localhost:8888/fuse/catalog/ontology/{id}
 
+   The POST answers 200, or 400 when the ontology's name (`ont`) is empty, starts with `.` or contains `/` or `\` (since
+   0.21): the name is also the name of its file.
+
  * List or get the physical schemas (index provider):
 
     [GET]  http://localhost:8888/fuse/catalog/schema

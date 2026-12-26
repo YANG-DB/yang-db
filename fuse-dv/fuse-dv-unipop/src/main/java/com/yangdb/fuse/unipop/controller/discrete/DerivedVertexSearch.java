@@ -81,9 +81,14 @@ public final class DerivedVertexSearch {
             if (idFields.size() != 1 || idFields.get(0).equals(GlobalConstants._ID)) {
                 continue;
             }
+            String source = schema.getEndA().flatMap(GraphEdgeSchema.End::getLabel).orElse("");
+            // a Filter entity's documents are its base's, and the schema requires the base's own pair (Q89)
+            if (Stream.ofAll(schemaProvider.getVertexSchemas(source)).exists(vertex -> vertex.getFilterOf().isPresent())) {
+                continue;
+            }
             // one per source entity too: a relationship from several types (Log, Span -> Service) shares its indices
             String key = Stream.ofAll(schema.getIndexPartitions().get().getIndices()).mkString(",") + "|" + idFields.get(0)
-                    + "|" + schema.getEndA().flatMap(GraphEdgeSchema.End::getLabel).orElse("");
+                    + "|" + source;
             sources.putIfAbsent(key, schema);
         }
         return new ArrayList<>(sources.values());
