@@ -236,7 +236,7 @@ class BenchmarkReport(unittest.TestCase):
         page = self.committed()
         blob = self.blob_of(page)
         self.assertEqual(["small", "medium", "small-multi-task", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][3]["label"])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][4]["label"])
         self.assertTrue(blob["runs"][4]["label"].startswith("Medium, standing domain, r8g.large"))
         self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][5]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
