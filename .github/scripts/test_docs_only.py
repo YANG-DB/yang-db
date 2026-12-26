@@ -134,6 +134,31 @@ class ScriptsOnlyTest(unittest.TestCase):
             self.assertFalse(do.docs_only(paths) and do.scripts_only(paths), paths)
 
 
+class RoadmapCardsTest(unittest.TestCase):
+    """The site's "Where the project is heading" section: one compact card per item, details behind it."""
+
+    def test_every_roadmap_card_has_title_summary_and_details(self):
+        import re
+        html = (HERE.parent.parent / "docs" / "index.html").read_text()
+        road = html[html.index('<div class="road">'):html.index("Full plan: ")]
+        cards = re.findall(r'<li class="rcard">(.*?)</li>', road, re.S)
+        self.assertEqual(len(re.findall(r"<li\b", road)), len(cards), "every item must be an rcard")
+        self.assertGreaterEqual(len(cards), 40, "the section lost items")
+        ids = []
+        for c in cards:
+            title = re.search(r'<span class="rt">(.+?)</span>', c, re.S)
+            summ = re.search(r'<span class="rs">(.+?)</span>', c, re.S)
+            more = re.search(r'<div class="rmore" id="([^"]+)">(.+)</div>', c, re.S)
+            self.assertTrue(title and title.group(1).strip(), c[:80])
+            self.assertTrue(summ and 0 < len(summ.group(1)) <= 110, "one short line: " + c[:80])
+            self.assertTrue(more and len(more.group(2).strip()) > 10, "details missing: " + c[:80])
+            self.assertIn('aria-controls="%s"' % more.group(1), c)
+            ids.append(more.group(1))
+        self.assertEqual(len(ids), len(set(ids)), "duplicate card ids")
+        for group in ("done", "next", "idea"):
+            self.assertIn('<div class="%s">' % group, road)
+
+
 class SiteIconLinksTest(unittest.TestCase):
     """docs/ is a project site (host/yang-db/), so an icon href must be relative and name a file that exists."""
 
