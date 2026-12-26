@@ -8,8 +8,12 @@ figures are **estimates**; where the [0.20.0 plan](RELEASE_0.20_PLAN.md) states 
 **Multi-engine: cursors that survive a change of engine task, and one projection split across engines.** The owner
 combined the two items into one dedicated release on 2026-12-25 and moved both out of 0.20.0.
 
-Naming clash to settle: the 0.20.0 plan proposed the name 0.21.0 for "business entities and scale" (F48, F49, F51.3,
-OTel-2, Terraform part 2, the 1 TB run). Those items need another release name or a decision to join this one: open.
+**Decided 2026-12-26 (owner): 0.21.0 is multi-engine only.** Business entities and scale (F48, F49, F51.3, Terraform
+part 2, the 1 TB run) and OpenTelemetry step 1 moved to 0.22.0 ([RELEASE_0.22_PLAN](RELEASE_0.22_PLAN.md), stub).
+
+**Already merged on main for 0.21.0 (not part of the multi-engine scope, they ship with it):** Q60 read-back of the
+saved plan on a running engine (#575), Q86 (#570), Q87 (#576), Q89 (#572), Q92 (#574), plus Q75, Q84, Q85. Details in
+[KNOWN_ISSUES](KNOWN_ISSUES.md).
 
 ## Item 1. F35.3b PR B and C: continue a cursor on another task
 
@@ -18,8 +22,10 @@ OTel-2, Terraform part 2, the 1 TB run). Those items need another release name o
   asked of another task answers 409 and the AWS blueprint needs sticky sessions (keep stickiness on until this is
   released). Design: [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md).
 - **Known:** PR A (the saved plan read back) is merged. The F35.4b guide is written; its **8-check AWS verification
-  list is all "not run"**. Q60 (no plan was read back on a running engine) is fixed. The unverified cursor-id race when
-  two tasks make cursors on a read-back query is related.
+  list is all "not run"**. Q60 (no plan was read back on a running engine) is fixed (#575, 2026-12-26). That made a race
+  reachable that the 409 had hidden: two tasks that each make a cursor on the same read-back query can give the same
+  cursor id (a per-process counter) and overwrite each other's cursor document. Read in the code, not reproduced; PR B
+  must remove it. Keep sticky sessions until then.
 - **Open decision:** what an answer is while the first task's lease is still running (wait, refuse with a retry hint,
   or take over after the heartbeat expires).
 - **Estimate:** earlier estimate, about 5 units / $50 at the Opus rate (range $37-75, 1.6 hours), the largest single
@@ -42,11 +48,11 @@ OTel-2, Terraform part 2, the 1 TB run). Those items need another release name o
   about a third of the single projection's time, so part of the gain may be the second heap. Recommendation: do not
   build slicing before the N = 1, 2, 3 runs on AWS; a "run N projections at once" helper needs no engine change.
 - **Still open:** AWS runs, several nodes or shards, other CPU and heap settings (all not measured). Found on the way:
-  KNOWN_ISSUES Q82 (seen again), Q90, and a delete that answers 500 after 30 minutes (tracked as Q88 in the restart-fix PR).
+  KNOWN_ISSUES Q82 (seen again), Q90, and Q88 (a delete that answers 500 once the engine has been up 30 minutes).
 - **Needs:** the AWS window (the owner's word and an approval click for each run).
 - **Estimate:** the AWS runs and any build: re-estimate.
 
 ## Not decided
 
-OpenTelemetry step 1 stays in 0.20.0 for now (the owner has not decided). It was sequenced after F35.3b because both
-touch `fuse-service`; that constraint is gone.
+Nothing open. OpenTelemetry step 1 moved to 0.22.0 (owner, 2026-12-26); the old sequencing constraint with F35.3b
+(both touch `fuse-service`) is gone.
