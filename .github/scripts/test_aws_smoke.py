@@ -4087,6 +4087,15 @@ class ProjectionSmoke(unittest.TestCase):
             if "github.event.inputs" in line:
                 self.assertRegex(line, r"^(      [A-Z_]+: |    name: )", line)
 
+    def test_the_workflow_renews_credentials_like_the_main_smoke(self):
+        code = "\n".join(l for l in open(PROJECTION_WORKFLOW).read().splitlines() if not l.lstrip().startswith("#"))
+        self.assertIn("SMOKE_CREDS_FILE: /tmp/smoke-engine-creds/current.json", code)
+        self.assertIn('--renew-every 15 --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh assume"', code)
+        self.assertNotIn("ENGINE_AWS_ACCESS_KEY_ID", code)
+        # the deployer signs in again before the steps that sign as the master user after the projections
+        after = code[code.index("--phase projection") if "--phase projection" in code else code.index("projection-args"):]
+        self.assertLess(after.index("aws-actions/configure-aws-credentials"), after.index("--pool-stage after"))
+
     def test_it_runs_the_projection_phase_and_not_the_other_suites(self):
         code = "\n".join(l for l in open(PROJECTION_WORKFLOW).read().splitlines() if not l.lstrip().startswith("#"))
         self.assertIn("--phase pool --pool-stage before", code)

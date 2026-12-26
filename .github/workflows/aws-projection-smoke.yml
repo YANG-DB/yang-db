@@ -135,9 +135,8 @@ jobs:
 
       - name: Init, bulk load and the projections as the engine role
         env:
-          AWS_ACCESS_KEY_ID: ${{ env.ENGINE_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ env.ENGINE_AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ env.ENGINE_AWS_SESSION_TOKEN }}
+          # the engine role's, written by the step above (smoke.sh assume) and renewed below; the script's own calls sign with it (AWS_* are the deployer's)
+          SMOKE_CREDS_FILE: /tmp/smoke-engine-creds/current.json
         run: |
           set -o pipefail
           # --phase projection --bulk-rows N --bulk-request-rows R --projection-sizes ...: validated again by smoke.sh (no AWS call)
@@ -146,11 +145,13 @@ jobs:
           # the run is named projection (results go to docs/benchmarks/aws/projection-standing.json), with the standing domain's own size
           SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta) $(bash docs/deploy/aws/smoke/smoke.sh standing-args) $(bash docs/deploy/aws/smoke/smoke.sh image-args)"
           CLUSTER_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh cluster-args)"
+          # --renew-every: the engine role's credentials last an hour and the projections can last longer. Every 15 minutes, so three
+          # renewals in a row can fail before anything expires
           # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            $PROJECTION_ARGS $SCALE_META $CLUSTER_ARGS --results-json results.json --summary "$GITHUB_STEP_SUMMARY" | tee projection.log
+            $PROJECTION_ARGS $SCALE_META $CLUSTER_ARGS --renew-every 15 --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh assume" --results-json results.json --summary "$GITHUB_STEP_SUMMARY" | tee projection.log
 
-      # The projections can outlast the first credentials: fresh ones for everything after them
+      # The deployer's session lasts an hour from the sign-in before the domain steps, and the projections can outlast it: a new one for the steps after
       - name: Assume the deployer role again (fresh credentials for the readings after)
         if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e

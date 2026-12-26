@@ -2010,8 +2010,8 @@ def main(argv=None):
     p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
     p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
-    p.add_argument("--renew-cmd", help="refresh phase, and checks phase with --renew-every: the command that writes renewed credentials")
-    p.add_argument("--renew-every", type=float, metavar="MINUTES", help="checks phase: run --renew-cmd this often while the checks run")
+    p.add_argument("--renew-cmd", help="refresh phase, and checks and projection phases with --renew-every: the command that writes renewed credentials")
+    p.add_argument("--renew-every", type=float, metavar="MINUTES", help="checks and projection phases: run --renew-cmd this often while the checks run")
     p.add_argument("--refresh-minutes", type=int, default=17)
     p.add_argument("--renew-at", type=int, default=5)
     p.add_argument("--results-json", metavar="PATH", help="write the measured numbers to this JSON file (no ids, endpoints or accounts); the probe phase adds to an existing file")
@@ -2076,12 +2076,15 @@ def main(argv=None):
             if not sizes:
                 p.error("--phase projection needs --bulk-rows and --projection-sizes (positive whole numbers, each at most --bulk-rows)")
             load_tutorial.http = protect(domain)
+            finish_renewals = start_renewals(a.renew_cmd, a.renew_every) if a.renew_every else None   # the projections outlast the credentials' hour
             for step in (lambda: init_engine(a.fuse), lambda: check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows),
                          lambda: check_projection_scale(a.fuse, domain, a.bulk_rows, sizes)):
                 try:
                     step()
                 except Exception as e:  # noqa: BLE001 - a failed init or load is a failed row; the run goes on to say so
                     add("projection smoke step", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+            if finish_renewals:
+                finish_renewals()
         elif a.phase == "pool":
             snap = pool_snapshot(domain)
             if a.pool_stage == "before":   # results.json does not exist yet: the projection phase starts it
