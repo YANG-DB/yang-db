@@ -300,9 +300,10 @@ without its provider, and queries found no rows).
 - **The directory is on the engine's own disk.** A new container, a replaced ECS task or a second engine does not have
   the posted provider. New or multiple tasks still need baked files or a later shared store: see
   [Build the engine image](../../deploy/aws.md#step-3-build-the-engine-image).
-- **The ontology's name must work as a file name:** one with `/` or `\`, one that starts with `.` and an empty one are
-  refused with 400.
-- **A provider that can't be written** (a read-only or full disk) is not registered, and the request fails with 500.
+- **The ontology's name must work as a file name** when it needs a new file: one with `/` or `\`, one that starts with
+  `.` and an empty one are refused with 400.
+- **A provider that can't be written** (a read-only or full disk, or a `.conf` file that is itself a mount: mount the
+  directory instead) is not registered, and the request fails with 500.
 - **A file the engine can't read stops startup**, with the file or the rule in the log: broken JSON, an unknown
   `mapping`, or a `minEngineVersion` above the engine's. Before starting an older engine on the same directory, remove
   the providers it is too old for.

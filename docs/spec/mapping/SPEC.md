@@ -223,7 +223,8 @@ by severity, the checks that ran, and the findings. Each finding has `check`, `s
 `POST /fuse/mapping/register` runs the checks first. With an error it registers nothing and answers 409 with the
 report, unless the request has `force: true`. Without errors it does three things:
 - adds the ontology (`POST /fuse/catalog/ontology`);
-- adds the index provider (`POST /fuse/catalog/indexProvider`);
+- adds the index provider (`POST /fuse/catalog/indexProvider`); since 0.21 it is also
+  [kept on the engine's disk](../../info/components/IndexProvider.md#where-a-provider-is-kept);
 - initialises the ontology (`GET /fuse/load/ontology/{id}/init`), unless `init: false`.
 
 It answers 201 with the report.
