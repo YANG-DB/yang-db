@@ -1,7 +1,7 @@
 """Tests for multi_engine_disjoint.py that need no engine. Run by CI's "Build & test" job:
     python3 -m unittest discover -s docker/e2e -p 'test_multi_engine_disjoint.py'
 """
-import operator, os, sys, unittest
+import json, operator, os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import multi_engine_disjoint as m  # noqa: E402
@@ -46,6 +46,16 @@ class MultiEngineDisjointTest(unittest.TestCase):
     def test_a_gap_hidden_by_a_repeat_is_not_exact(self):
         # three rows for three: a row count alone would pass
         self.assertFalse(m.is_exact(m.compare(["a", "b", "c"], [["a", "b"], ["b"]])))
+
+    def test_nothing_to_compare_with_is_refused(self):
+        with self.assertRaises(ValueError):
+            m.compare([], [[]])
+
+    def test_rows_of_reads_the_first_page_and_the_next_ones(self):
+        page = {"assignments": [{"entities": [entity("n", "Dragon", "1")]}]}
+        first = {"data": {"cursorResourceInfos": [{"pageResourceInfos": [{"data": page}]}]}}
+        last = {"data": {"queryId": "q"}}
+        self.assertEqual(2, len(m.rows_of([json.dumps(p) for p in (first, {"data": page}, last)])))
 
     def test_merge_keeps_a_shared_row_once(self):
         self.assertEqual(["a", "b", "c"], m.merge([["a", "b"], ["b", "c"]]))

@@ -57,8 +57,9 @@ The queue is the longest seen in OpenSearch's search and write thread pools, sam
 
 ## An `OR` query as separate queries
 
-Each branch is a range of `distance` that matches 10% of the horses, read with the `paths` cursor. The times end at the
-last byte of the last page; parsing the JSON and joining the rows are not included.
+Each branch is a range of `distance` that matches 10% of the horses, read with the `paths` cursor. The times run
+until every page is read and the query deleted. Parsing the JSON and joining the rows are not included. Where one engine gets
+several queries, each starts 0.1 s after the one before.
 
 | Case | Rows | Median (3 runs) | Speed-up |
 |---|---|---|---|
@@ -153,7 +154,8 @@ python3 docker/e2e/multi_engine_disjoint.py exact --engines $E
 ```
 
 [`multi_engine_disjoint.py`](https://github.com/YANG-DB/yang-db/blob/main/docker/e2e/multi_engine_disjoint.py) prints the timing
-tables and fails when a row is wrong. The garbage collection times came from the engines' GC logs, read separately.
+tables and fails when a row is wrong. Add `--containers engine1,engine2,engine3,opensearch` (your containers' names) for the CPU times.
+After these runs, it got stricter checks for empty data and failed loads, and those changes were tested only without an engine. The garbage collection times came from the engines' GC logs, read separately.
 
 ## Found on the way (not fixed)
 

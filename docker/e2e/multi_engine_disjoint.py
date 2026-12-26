@@ -20,7 +20,7 @@ import argparse, collections, csv, io, json, statistics, subprocess, sys, thread
 from concurrent.futures import ThreadPoolExecutor
 
 import load_tutorial
-from doc_queries import scan
+from doc_queries import page_of, scan
 from load_tutorial import http
 
 FIRST_ID = 10_000_000  # the generated rows' ids, far from the tutorial's
@@ -51,6 +51,8 @@ def slice_conditions(field, bounds):
 
 def compare(expected, parts):
     """Rows missing from the parts, unexpected in them, repeated inside one part, and shared by several parts."""
+    if not expected:
+        raise ValueError("no rows to compare with: is the data loaded?")
     counts = [collections.Counter(p) for p in parts]
     expected, found = set(expected), set().union(*counts)
     return {"missing": len(expected - found), "unexpected": len(found - expected),
@@ -59,6 +61,7 @@ def compare(expected, parts):
 
 
 def is_exact(difference):
+    """nothing differs; an answer with no rows at all proves nothing, so compare() refuses an empty expectation"""
     return not any(difference.values())
 
 
@@ -165,7 +168,7 @@ def read_pages(fuse, query):
     """every page of a paths cursor as it came: parsing is left out, since one Python client would parse branch after branch"""
     body = body_of(query, "paths")
     pages = [raw("POST", f"{fuse}/query/cypher", body)]
-    while b'"assignments":[' in pages[-1]:
+    while b'"assignments":[{' in pages[-1]:
         pages.append(raw("GET", f"{fuse}/query/{body['id']}/cursor/1/nextPageData?pageSize={PAGE}&deletePage=true"))
     http("DELETE", f"{fuse}/query/{body['id']}")
     return pages
@@ -174,9 +177,8 @@ def read_pages(fuse, query):
 def rows_of(pages):
     rows = []
     for page in pages:
-        data = json.loads(page)["data"]
-        if "cursorResourceInfos" in data:  # the first page comes inside the created query
-            data = data["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+        answer = json.loads(page)
+        data = page_of(answer) or answer["data"]  # the first page comes inside the created query
         rows += [answer_key(r) for r in data.get("assignments") or []]
     return rows
 
@@ -186,9 +188,8 @@ def counted(fuse, query):
     body = body_of(query, "count")
     answer = http("POST", f"{fuse}/query/cypher", body)
     http("DELETE", f"{fuse}/query/{body['id']}")
-    rows = answer["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"].get("assignments") or []
     total = collections.Counter()
-    for row in rows:
+    for row in page_of(answer).get("assignments") or []:
         total.update({k: v for k, v in row.items() if k != "id"})
     return dict(total)
 
@@ -220,7 +221,9 @@ def load(a):
             writer.writerow((FIRST_ID + i, f"Bulk Horse {i}", FIRST_WEIGHT + i, 10 + i % 30, i % 1000))
         problems += load_tutorial.count_outcomes(http("POST", url, out.getvalue().encode()))[1]
     http("POST", f"{a.opensearch}/horse/_refresh")
-    print(f"{load_tutorial.doc_count(a.opensearch, 'horse')} horses, {problems} problems")
+    stored, expected = load_tutorial.doc_count(a.opensearch, "horse"), a.rows + load_tutorial.rows(f"{load_tutorial.CSV_DIR}/horses.csv")
+    problems += stored != expected
+    print(f"{stored} horses of {expected}, {problems} problems")
     return problems
 
 
@@ -337,7 +340,7 @@ def run_exact(a):
     if a.out:
         with open(a.out, "w") as f:
             json.dump(out, f, indent=1)
-    return sum(r["elements"]["missing"] + r["elements"]["unexpected"] for r in out.values())
+    return sum(r["elements"][k] for r in out.values() for k in ("missing", "unexpected", "repeated"))
 
 
 def main():
