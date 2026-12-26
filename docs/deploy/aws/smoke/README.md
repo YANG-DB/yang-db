@@ -68,11 +68,16 @@ and `large` only, at least 100,000) changes the load size.
 | Domain | one `t3.small.search` data node, 10 GB gp3 | one `m6g.large.search` data node, 50 GB gp3 | one `m6g.large.search` data node, 100 GB gp3 |
 | Bulk load (`--bulk-rows`) | 100,000 Horse rows | 250,000 Horse rows (`scale_rows` overrides) | 1,000,000 Horse rows (`scale_rows` overrides) |
 | Rows per load request (`--bulk-request-rows`) | all in one request | at most 250,000 | at most 250,000 |
-| Projection test (`--projection-sizes`) | 1,000, 10,000, 100,000 | 100,000 and 250,000 | 100,000 and 1,000,000 |
+| Projection test (`--projection-sizes`) | 1,000, 10,000, 100,000 | 100,000 only | 100,000 only |
 | After the load (`--rerun-after-bulk`) | not run | latency, concurrency and the traversal-budget checks again, plus latency of a count and a first page of the bulk Horse rows | the same |
 
+The large projections (the bulk rows, up to millions) are no longer part of these runs: a 10,000,000-row run spent about 50 minutes in
+them. `medium` and `large` keep the 100,000-row projection as a check that saving and reading back a result works, and the large
+sizes are run by their own workflow, [the projection smoke](#the-projection-smoke-workflow-aws-projection-smokeyml-built-2026-12-26-not-yet-run-on-aws).
+What a medium or large run therefore does **not** measure is the cost of a projection at the bulk-row size.
+
 Order in a medium or large run: the tutorial checks, latency and the feature checks on the small data first, then the bulk load
-(rows per second is the load's `bulk load speed` row), the projection test on the bulk rows, then the read checks again
+(rows per second is the load's `bulk load speed` row), the 100,000-row projection test, then the read checks again
 with the bulk rows in the domain, then the restart check; the probe, minimize and renewal steps follow as usual. Compare
 the two latency rows of each kind to see the effect of size. The reruns repeat the Dragon and Person queries, so the
 Horse rows are measured by the two added `Horse` rows; the traversal budget check still runs on the tutorial graph.
@@ -250,6 +255,42 @@ One run against a standing domain, committed as [large-1m-standing.json](https:/
 What this does **not** show: it is one run, from a GitHub runner that is not a production client; the AWS cost was not measured; the
 10,000,000 and 100,000,000-row runs follow.
 
+## The projection smoke (workflow `aws-projection-smoke.yml`, built 2026-12-26, not yet run on AWS)
+
+A separate, manual-only workflow for the large projection runs: saving the result of a query of up to millions of rows and
+reading it back. **Actions > AWS projection smoke test > Run workflow.** It uses the same environment (`aws-smoke`, so the
+same approval), the same deployer role and the same concurrency group (`aws-smoke`: it never runs at the same time as the
+other smoke workflows). It runs on the **standing domain only**: it attaches to it (`smoke.sh attach`, which refuses a
+shape different from `data_nodes`) and never creates, resizes or deletes a domain; it has no create or delete step, and
+`smoke.sh` refuses `SMOKE_PROJECTION_RUN` without the standing domain. It removes only the smoke's own indices, at the start and at
+the end, as the other standing-domain runs do.
+
+| Input | Default | |
+|---|---|---|
+| `opensearch_version` | 2.19 | the standing domain's version (nothing is changed) |
+| `scale_rows` | 1000000 | rows of the bulk load, at least 100,000 |
+| `projection_sizes` | empty: 100,000 and `scale_rows` | comma-separated positive whole numbers, no spaces, at most 10, each at most `scale_rows`; anything else stops the run in the first step, before the build and before any AWS call. It reaches the scripts through the environment, never inside a command line |
+| `engine_heap` | the image's 1g | as in the main smoke (a 10,000,000-row load needs more; not a measured value) |
+| `data_nodes` | 1 | declares the standing domain's shape, checked, never changed |
+
+What it runs, in order: the engine's init calls (id generator, the Dragons ontology, the indices), the bulk load (requests of at most
+250,000 rows, the budget caps of `large`), then for each size the normal run of the query, the projection write, the full read-back in
+pages of 1,000, the first page re-run against read, and an aggregate over the saved rows (the same code as the main smoke's
+projection rows, `smoke_checks.py --phase projection`). Around them, as the master user, `--phase pool` reads the write and search
+thread pool rejections, and the CPU and heap of the data nodes, before and after.
+
+What it does **not** measure: the tutorial data and its queries, latency, concurrency, the traversal budgets, knn, the fuse-mcp process, the
+engine restart, credential renewal, the minimal role, storage bytes per row and the replica or shard checks. The CPU and heap are one
+reading at each end of the run, not a peak or an average, so a short spike in the middle is not seen. The rejection figures are
+counters read before and after (shown as not measured if a node restarted in between). The engine runs on the runner, so its own CPU is
+the runner's, not the domain's. A 1-hour credential limit applies to each step as in the other workflows (the readings after the projections
+assume the deployer role again); the job stops at 240 minutes.
+
+Results: the same `results.json` shape (name `projection`, plus the optional `projection_pool` section), uploaded as the artifact
+`aws-projection-smoke-results`. Commit it as `docs/benchmarks/aws/projection-standing.json` (see "The benchmark report"): the report
+renders it as its own section, "Projections (dedicated run)". The file records the sizes that actually ran (`projection[].target_rows`), so a
+run with fewer sizes shows only those; the other results files stay valid.
+
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 
 By default the workflow builds the engine from the checked-out ref (Maven build and `docker build`, several minutes). Set
@@ -302,7 +343,7 @@ What changes in the run:
   on this domain.** A cleanup that fails is a warning in `results.json` (`cleanup`) and in the job summary, not a hidden pass
   and not a failed run.
 - **`scale` medium or large means the workload size only.** Nothing is created or resized: the run uses the rows
-  (`scale_rows` / `SMOKE_BULK_ROWS`, default 250,000 or 1,000,000), the projection sizes (100,000 and the bulk rows), the
+  (`scale_rows` / `SMOKE_BULK_ROWS`, default 250,000 or 1,000,000), the projection size (100,000), the
   chunked bulk load (`--bulk-request-rows`, 250,000 rows a request) and `--rerun-after-bulk`, exactly as on a created
   domain. The instance type and volume are **not** the scale's table values: `attach` reads them with `describe-domain`
   and `scale-meta` refuses to run without them. `scale` off keeps one request of 100,000 rows.
@@ -570,6 +611,7 @@ For each 403 the run lists (the call, and the action in the error text, e.g. `in
 | File | What |
 |---|---|
 | [smoke.sh](smoke.sh) | `create`, `fgac`, `assume`, `engine`, `scale-args`, `scale-meta` (the scale table), `task-args`, `task-names`, `restart-cmd` (the engine tasks) |
+| `smoke.sh projection-args` | the dedicated projection smoke's arguments (workflow `aws-projection-smoke.yml`), validated first |
 | [balancer.sh](balancer.sh) | nginx `least_conn` in front of several engine containers (`conf`, `up`, `down`); no AWS |
 | [smoke_checks.py](smoke_checks.py) | the engine and `_count` checks, the result table, `results.json` |
 | [sigv4_call.py](sigv4_call.py) | one SigV4-signed call to the domain (needs `botocore==1.44.22`) |

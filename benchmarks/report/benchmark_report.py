@@ -24,7 +24,9 @@ LATENCY_PROBES = ["count of Dragon", "one hop MemberOf", "first page of 10 Perso
 LATENCY_BULK_PROBES = LATENCY_PROBES + ["count of Horse (bulk rows)", "first page of 10 Horses"]
 NOT_MEASURED = None
 # Runs at a smaller row count than the scale's own run, kept beside it (the file large-1m-standing.json has "scale": "large-1m"): their page titles.
-EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows"}
+EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
+                # the dedicated projection smoke (aws-projection-smoke.yml) runs on the standing domain: projection-standing.json, "scale": "projection"
+                "projection": "Projections (dedicated run)"}
 # A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
 MULTI_SUFFIX = "-multi-task"
 # A run against a standing domain (made by hand, its own size) is committed next to its scale: small-standing.json (its "scale" is "small",
@@ -106,6 +108,14 @@ def measure_rows(d):
               (t + "aggregate, p50", num(e.get("aggregate_p50_ms"), "ms")),
               (t + "first page of 100, re-run p50 / read p50", None if e.get("rerun_first_page_p50_ms") is None else
                f"{num(e['rerun_first_page_p50_ms'])} / {num(e.get('read_first_page_p50_ms')) or 'n/a'} ms")]
+    pool = get(d, "projection_pool")
+    if pool:   # only the dedicated projection run has it; readings at the two ends of the run, not a peak
+        r += [("Thread pool during the run: write rejections", num(pool.get("write_rejected_during"))),
+              ("Thread pool during the run: search rejections", num(pool.get("search_rejected_during"))),
+              ("CPU, highest node, before / after (one reading each)", None if pool.get("cpu_percent_before_max") is None and pool.get("cpu_percent_after_max") is None else
+               f"{num(pool.get('cpu_percent_before_max')) or 'n/a'} / {num(pool.get('cpu_percent_after_max')) or 'n/a'} %"),
+              ("Heap, highest node, before / after (one reading each)", None if pool.get("heap_percent_before_max") is None and pool.get("heap_percent_after_max") is None else
+               f"{num(pool.get('heap_percent_before_max')) or 'n/a'} / {num(pool.get('heap_percent_after_max')) or 'n/a'} %")]
     for key, probes, title in (("latency_ms", LATENCY_PROBES, "Latency"), ("latency_ms_with_bulk_rows", LATENCY_BULK_PROBES, "Latency with the bulk rows loaded")):
         have = get(d, key) or {}
         if not have and key.endswith("rows"):
