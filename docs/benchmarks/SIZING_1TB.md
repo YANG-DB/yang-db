@@ -192,6 +192,10 @@ dedicated masters, not zone aware, one engine on the GitHub runner sending 40 re
 
 **The cause of the variance is unknown.**
 
+A smaller run on the same shape ([aws/large-1m-standing.json](aws/large-1m-standing.json), 2026-12-26): 1,000,000 rows in 35.0 s,
+28,563 rows/s, 0 failed rows, 4 requests of 250,000 rows. One run; its rate is not comparable to the 10M table as a trend (different row count, one run each).
+Its bytes per row of primary data were 73.2 (1 shard, 0 replicas), against 69.6 at 10M.
+
 Arithmetic only, not a forecast: 7.9 billion rows (section 1) at 13,820 rows/s is about 159 hours, at 21,997 rows/s
 about 100 hours, at 24,550 rows/s about 89 hours.
 That is not a forecast for shape G: the instance size, node count, masters, zone awareness, the number of engines and

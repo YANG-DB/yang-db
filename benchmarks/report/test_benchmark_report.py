@@ -101,6 +101,11 @@ class BenchmarkReport(unittest.TestCase):
         self.assertEqual(1, page.count('id="huge"'))
         self.assertIn(">Huge</h3>", page)
 
+    def test_a_smaller_run_of_a_scale_has_its_own_title(self):
+        d = self.data_dir(**{"large-1m-standing": dict(FAKE, scale="large-1m", standing_domain=True)})
+        labels = [l for _, l in br.run_order(br.load(d))]
+        self.assertTrue(labels[0].startswith("Large, 1,000,000 rows, standing domain"), labels)
+
     def test_a_file_that_looks_like_an_identifier_is_refused(self):
         for bad in ("123456789012", "arn:aws:iam::1:role/x", "search-x.es.amazonaws.com", "a@b.c", "yangdb-smoke-2-19", "10.1.2.3"):
             d = self.data_dir(medium=dict(FAKE, instance_type=bad))

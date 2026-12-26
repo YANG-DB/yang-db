@@ -23,6 +23,8 @@ FORBIDDEN = [r"\b\d{12}\b", r"arn:", r"amazonaws", r"@", r"search-", r"yangdb-sm
 LATENCY_PROBES = ["count of Dragon", "one hop MemberOf", "first page of 10 Persons"]
 LATENCY_BULK_PROBES = LATENCY_PROBES + ["count of Horse (bulk rows)", "first page of 10 Horses"]
 NOT_MEASURED = None
+# Runs at a smaller row count than the scale's own run, kept beside it (the file large-1m-standing.json has "scale": "large-1m"): their page titles.
+EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows"}
 # A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
 MULTI_SUFFIX = "-multi-task"
 # A run against a standing domain (made by hand, its own size) is committed next to its scale: small-standing.json (its "scale" is "small",
@@ -192,7 +194,7 @@ def heap_text(h):
 def run_order(results):
     """[(run name, label)] in page order: the scales, then each <scale>-multi-task run, then any other file."""
     known = [n for n, _ in SCALES]
-    titles = dict(SCALES)
+    titles = {**dict(SCALES), **EXTRA_TITLES}
     names = [n for n in known if n in results]
     names += [n + MULTI_SUFFIX for n in known if n + MULTI_SUFFIX in results]
     names += sorted(n for n in results if n not in names)
