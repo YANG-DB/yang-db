@@ -43,7 +43,7 @@ import java.util.Map;
  * {@code YANGDB_MCP_HTTP_*} settings ({@link McpHttpServer.Settings}).
  */
 public final class YangDbMcpServer {
-    public static final String VERSION = "0.20.0";
+    public static final String VERSION = "0.21.0-SNAPSHOT";
 
     private YangDbMcpServer() {
     }
