@@ -1,7 +1,9 @@
 package com.yangdb.fuse.epb.plan;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yangdb.fuse.dispatcher.epb.PlanSearcher;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
+import com.yangdb.fuse.dispatcher.validation.QueryValidator;
 import com.yangdb.fuse.epb.plan.estimation.pattern.PredicateCostEstimator;
 import com.yangdb.fuse.epb.plan.estimation.pattern.RegexPatternCostEstimator;
 import com.yangdb.fuse.epb.plan.extenders.M1.M1DfsRedundantPlanExtensionStrategy;
@@ -25,8 +27,11 @@ import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.properties.EProp;
+import com.yangdb.fuse.model.query.properties.FunctionRelProp;
 import com.yangdb.fuse.model.query.properties.RelProp;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
+import com.yangdb.fuse.model.query.properties.constraint.CountConstraintOp;
+import com.yangdb.fuse.model.validation.ValidationResult;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -41,6 +46,7 @@ import static com.yangdb.fuse.epb.utils.DfsTestUtils.ruleBaseEstimator;
 import static com.yangdb.fuse.model.OntologyTestUtils.DRAGON;
 import static com.yangdb.fuse.model.OntologyTestUtils.FIRE;
 import static com.yangdb.fuse.model.OntologyTestUtils.FREEZE;
+import static com.yangdb.fuse.model.OntologyTestUtils.KNOW;
 import static com.yangdb.fuse.model.OntologyTestUtils.OWN;
 import static com.yangdb.fuse.model.OntologyTestUtils.PERSON;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.concrete;
@@ -49,13 +55,16 @@ import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.optional;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.quant1;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.rel;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.relProp;
+import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.relPropGroup;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.typed;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.unTyped;
 import static com.yangdb.fuse.model.query.Rel.Direction.L;
 import static com.yangdb.fuse.model.query.Rel.Direction.R;
+import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.distinct;
 import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.eq;
 import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.gt;
 import static com.yangdb.fuse.model.query.quant.QuantType.all;
+import static com.yangdb.fuse.model.query.quant.QuantType.some;
 import static org.mockito.Matchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -80,6 +89,14 @@ public class PlanCodecPlannerTest {
         this.schemaProviderFactory = ontology -> buildSchemaProvider(new Ontology.Accessor(ontology));
     }
 
+    /** the searcher the engine binds ({@code BaseEpbModule}): it plans copies of the ASG, one per union branch */
+    @SuppressWarnings("unchecked")
+    private PlanSearcher<Plan, PlanDetailedCost, AsgQuery> enginePlanner() {
+        QueryValidator<AsgQuery> validator = mock(QueryValidator.class);
+        when(validator.validate(any())).thenReturn(ValidationResult.OK);
+        return new UnionPlanSearcher(planner(), validator, ontologyProvider);
+    }
+
     private BottomUpPlanSearcher<Plan, PlanDetailedCost, AsgQuery> planner() {
         return new BottomUpPlanSearcher<>(
                 new M1DfsRedundantPlanExtensionStrategy(ontologyProvider, schemaProviderFactory),
@@ -93,7 +110,10 @@ public class PlanCodecPlannerTest {
                         (plan, context) -> new PlanWithCost<>(plan, context.getPreviousCost().get().getCost())));
     }
 
-    /** the queries of the planner tests: a chain, a filter the planner copies onto the edge, a quantifier, an optional */
+    /**
+     * the queries of the planner tests: a chain, a filter the planner copies onto the edge, a quantifier, an optional,
+     * and the aggregations the engine plans (Q60): a count filter ({@code WHERE count(k) > 15}) and {@code distinct(f)}
+     */
     private static List<AsgQuery> corpus() {
         return Arrays.asList(
                 AsgQuery.Builder.start("chain", "Dragons")
@@ -132,6 +152,20 @@ public class PlanCodecPlannerTest {
                                         .next(concrete(6, "eId00001", PERSON.type, "entity1", "C").next(ePropGroup(601))),
                                 optional(7).next(rel(8, OWN.getrType(), R).below(relProp(801))
                                         .next(typed(9, PERSON.type, "E").next(ePropGroup(901)))))
+                        .build(),
+                AsgQuery.Builder.start("count", "Dragons")
+                        .next(typed(1, PERSON.type, "A"))
+                        .next(ePropGroup(101))
+                        .next(rel(2, KNOW.getrType(), R).below(relPropGroup(200, FunctionRelProp.of(201, "count", Constraint.of(CountConstraintOp.gt, "15")))))
+                        .next(typed(3, PERSON.type, "B"))
+                        .next(ePropGroup(301))
+                        .build(),
+                AsgQuery.Builder.start("distinct", "Dragons")
+                        .next(typed(1, DRAGON.type, "A"))
+                        .next(ePropGroup(101))
+                        .next(rel(2, FIRE.getrType(), R).below(relPropGroup(200, FunctionRelProp.of(201, "distinct:f", Constraint.of(distinct, "f")))))
+                        .next(typed(3, DRAGON.type, "B"))
+                        .next(ePropGroup(301))
                         .build());
     }
 
@@ -148,15 +182,35 @@ public class PlanCodecPlannerTest {
         return nodes;
     }
 
+    /** the ASG has the node's element: the node is of the ASG, or of a copy the engine's searcher planned */
     private static boolean inAsg(AsgQuery asg, AsgEBase<? extends EBase> node) {
-        return PlanCodec.nodes(asg).stream().anyMatch(n -> n == node);
+        return PlanCodec.nodes(asg).stream().anyMatch(n -> n.geteBase() == node.geteBase());
     }
 
     @Test
     public void testPlansThePlannerChoosesReadBackOnTheAsgReadBack() throws Exception {
+        assertPlansReadBackOnTheAsgReadBack(planner(), corpus());
+    }
+
+    @Test
+    public void testPlansTheEngineChoosesOnCopiesOfTheAsgReadBackOnTheAsgReadBack() throws Exception {
+        List<AsgQuery> queries = new ArrayList<>(corpus());
+        queries.add(AsgQuery.Builder.start("union of a count and a chain", "Dragons")
+                .next(typed(1, PERSON.type, "A"))
+                .next(quant1(4, some))
+                .in(ePropGroup(101),
+                        rel(5, KNOW.getrType(), R).below(relPropGroup(500, FunctionRelProp.of(501, "count", Constraint.of(CountConstraintOp.lt, "5"))))
+                                .next(typed(6, PERSON.type, "B").next(ePropGroup(601))),
+                        rel(7, OWN.getrType(), R).below(relProp(701))
+                                .next(typed(8, DRAGON.type, "C").next(ePropGroup(801))))
+                .build());
+        assertPlansReadBackOnTheAsgReadBack(enginePlanner(), queries);
+    }
+
+    private void assertPlansReadBackOnTheAsgReadBack(PlanSearcher<Plan, PlanDetailedCost, AsgQuery> searcher, List<AsgQuery> queries) throws Exception {
         int outside = 0;
-        for (AsgQuery query : corpus()) {
-            PlanWithCost<Plan, PlanDetailedCost> chosen = planner().search(query);
+        for (AsgQuery query : queries) {
+            PlanWithCost<Plan, PlanDetailedCost> chosen = searcher.search(query);
             Assert.assertNotNull(query.getName(), chosen);
             String json = codec.encodeOrThrow(chosen, query);
 

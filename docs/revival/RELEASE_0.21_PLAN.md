@@ -18,8 +18,8 @@ OTel-2, Terraform part 2, the 1 TB run). Those items need another release name o
   asked of another task answers 409 and the AWS blueprint needs sticky sessions (keep stickiness on until this is
   released). Design: [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md).
 - **Known:** PR A (the saved plan read back) is merged. The F35.4b guide is written; its **8-check AWS verification
-  list is all "not run"**. Q60 (an `Agg` plan cannot be read back) and the unverified cursor-id race when two tasks make
-  cursors on a read-back query are related.
+  list is all "not run"**. Q60 (no plan was read back on a running engine) is fixed. The unverified cursor-id race when
+  two tasks make cursors on a read-back query is related.
 - **Open decision:** what an answer is while the first task's lease is still running (wait, refuse with a retry hint,
   or take over after the heartbeat expires).
 - **Estimate:** earlier estimate, about 5 units / $50 at the Opus rate (range $37-75, 1.6 hours), the largest single

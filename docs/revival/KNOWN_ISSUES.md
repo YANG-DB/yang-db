@@ -322,6 +322,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   queries saved before 0.18.0, plans with a join, and queries with inner queries. Tests: `PlanCodecTest`,
   `PlanCodecPlannerTest`, `PlanCodecTranslationTest`, `PersistentResourceStorePlanTest`, `CursorDriverBaseTest`,
   `PersistentResourceStoreIT`.
+- **Works on a running engine from 0.21.0 only:** until then the engine saved no plan, so the 409 stayed (see the second
+  part of Q60).
 
 ### Q47 — Creating a cursor on an unknown query answers 500, not the intended error · **fixed** (PR for F35.4)
 - **Found by** the F35.3a characterization tests (2026-12-09). `CursorDriverBase.create` on an unknown query returns
@@ -732,7 +734,25 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   makes a posted v1 query with an `Agg` parse, and no planner step reads an `Agg`: tried on the planner, its condition was
   dropped in silence or the planning failed with a null pointer. So `AsgStepsValidatorStrategy` refuses such a query and
   points to the `FunctionRelProp` count constraint. (The V1 schema lists `Agg` as "accepted, not specified", as it did
-  while it could not be parsed; that text is unchanged.)
+  while it could not be parsed; that text is unchanged.) Owner decision 2026-12-26: `Agg` stays listed.
+- **Second part: no plan was read back, with an aggregation or without** (found 2026-12-26 on a live engine, Dragons data):
+  after a restart a new cursor answered 409 for 11 of 11 saved Cypher queries (each count filter operator, `AND`, `OR`,
+  `distinct`, and one without an aggregation) and a V1 query's plan was not saved either. The log said "plan not saved
+  ... node 1 is outside the ASG and has children". The engine plans through `UnionPlanSearcher`, which plans a *copy* of
+  the ASG, and `PlanCodec` (0.18.0, #433) looked for the very node of the ASG. Its tests ran the inner planner, which plans the
+  ASG itself, so they passed. The Q46 fix of 0.18.0 therefore did not work on a running engine in 0.18.0 to 0.20.0.
+- **Fix of the second part:** `PlanCodec` writes a node by its number when it shares its *element* with the ASG (a copy
+  does), and any other node as its element, without children (no step after planning reads them). The saved format is
+  still version 2. A query saved before this fix has no plan and keeps answering 409.
+- **Now reachable:** two engine tasks that each make a cursor on the same read-back query. Each task counts cursor ids by
+  itself, so both can give the same id and overwrite each other's cursor document. The 409 hid this; it was read in the
+  code, not reproduced, and belongs to F35.3b PR B. Sticky sessions stay needed.
+- **Aggregations a plan can hold:** count filters (`count(k) > n`) and `distinct(f)`. `sum`, `avg`, `min`, `max` and a
+  returned `count(...)` are not planned (Cypher refuses them; the projection's aggregate route computes them), so there
+  is no plan of theirs to read back.
+- **Tests of the second part:** `PlanCodecPlannerTest` (the engine's searcher; failed before), `PlanCodecTest`,
+  `PlanCodecTranslationTest` (each count operator, `distinct`), and in CI `docker/e2e/plan_restart.py` (the 11 queries,
+  same rows after a restart; 0 of 11 before, 11 of 11 after).
 - **Tests:** `EBaseReadBackTest` (every registered element type, and an ASG with an `Agg` field by field; both failed before),
   `PlanCodecTest` (its group-by operators now wrap an `Agg`), `AsgStepsValidatorStrategyTest`.
 
