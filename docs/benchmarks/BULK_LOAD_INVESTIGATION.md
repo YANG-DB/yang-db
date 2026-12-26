@@ -57,7 +57,8 @@ not be told apart.
 passes the keys as environment variables; only the separate renewal engine (port 8889) refreshes. A check after one hour
 gets 403s. In this run the engine and the domain calls answered correctly after the load (the Dragon latency rows, the
 Horse count equal on both sides), so the credentials were still valid. The 1,000,000-row run's expired token is this:
-its checks step ran longer. Not fixed here; see "What is left".
+its checks step ran longer. Fixed on 2026-12-26 (not yet run on AWS):
+[runs longer than an hour](../deploy/aws/smoke/README.md#runs-longer-than-an-hour-built-2026-12-26-not-yet-run-on-aws).
 
 ### 4. Request size limit (unlikely)
 
@@ -102,7 +103,6 @@ The job limit is 120 minutes; the run went on to the reads, the restart and the 
   what the engine can load.
 - The image: `-XX:+ExitOnOutOfMemoryError` (or a heap dump) so an engine that ran out restarts instead of answering
   badly; a heap gauge in `/fuse/metrics`.
-- The main smoke engine on renewable credentials (as the renewal engine already is) so runs longer than an hour hold.
 - Not verified: that 250,000 rows per request load on `large`, and the engine's heap during a load. A local reproduction
   (Docker OpenSearch, the engine with `--heapSize 1g`, 750,000 rows in one request, `jcmd GC.heap_info`) would settle
   hypothesis 1 without AWS.

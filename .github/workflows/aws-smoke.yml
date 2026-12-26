@@ -201,9 +201,8 @@ jobs:
 
       - name: Smoke queries and fuse_system calls as the engine role
         env:
-          AWS_ACCESS_KEY_ID: ${{ env.ENGINE_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ env.ENGINE_AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ env.ENGINE_AWS_SESSION_TOKEN }}
+          # the engine role's, written by the step above; the script's own calls sign with it (AWS_* are the deployer's)
+          SMOKE_CREDS_FILE: /tmp/smoke-engine-creds/current.json
         run: |
           set -o pipefail
           # --bulk-rows N --projection-sizes ...: the bulk load runs first, then the projection test on it, then the
@@ -231,12 +230,22 @@ jobs:
             test -f "$MCP_JAR"
             MCP_CMD="java -jar $MCP_JAR"
           fi
+          # --renew-every: the engine role's credentials last an hour, this step can last longer. Every 15 minutes, so three
+          # renewals in a row can fail before anything expires
           # shellcheck disable=SC2086
           python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
-            --feature-checks ${MCP_CMD:+--mcp-cmd "$MCP_CMD"} $SCALE_ARGS $SCALE_META $TASK_ARGS $CLUSTER_ARGS --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
+            --feature-checks ${MCP_CMD:+--mcp-cmd "$MCP_CMD"} $SCALE_ARGS $SCALE_META $TASK_ARGS $CLUSTER_ARGS --renew-every 15 --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh assume" --results-json results.json --restart-cmd "$RESTART_CMD" --summary "$GITHUB_STEP_SUMMARY" | tee smoke.log
 
       # The steps after the checks run even when the checks failed (run 8 lost its probe and minimize results to one failing
       # check); the teardown stays `always()`. A cancelled run skips them.
+      # The deployer's session lasts an hour from the sign-in before the domain steps: a new one for the steps that sign as the master user
+      - name: Assume the deployer role again (the checks can outlast its hour)
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
       # As the master user (the deployer role, whose credentials are the runner's AWS_*): which index settings the service accepts
       - name: Service probe (codecs, shards, replicas, force-merge) as the deployer role
         if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
@@ -255,13 +264,6 @@ jobs:
             --summary "$GITHUB_STEP_SUMMARY" | tee minimize.log
 
       # A second engine on renewable credentials: the first ones last 15 minutes, a renewal is written at minute 5
-      - name: Assume the deployer role again (the first credentials are about to age out)
-        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && github.event.inputs.credential_renewal == 'true' }}
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
-        with:
-          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
-          aws-region: us-east-2
-
       - name: Credential renewal (a second engine on credential_process, about 18 minutes)
         if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && github.event.inputs.credential_renewal == 'true' }}
         run: |

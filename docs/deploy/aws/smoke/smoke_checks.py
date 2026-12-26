@@ -4,8 +4,8 @@ against the domain itself.
 
     python3 smoke_checks.py --endpoint <domain endpoint> --summary "$GITHUB_STEP_SUMMARY"
 
-Environment: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN of the ENGINE role (used for the domain's
-own `_count` calls; the engine container has its own copy) and AWS_REGION. Needs botocore (sigv4_call.py).
+Environment: SMOKE_CREDS_FILE, the ENGINE role's credentials (used for the domain's own `_count` calls; the engine container
+reads the same file; the other phases sign with the deployer's AWS_*), and AWS_REGION. Needs botocore (sigv4_call.py).
 
 What it does: loads the Dragons tutorial data through the engine, then compares what the engine answers (a count per
 type, one hop per relationship) with `_count` on the domain; creates a query, a cursor and a page (fuse_system),
@@ -1467,6 +1467,24 @@ def check_minimal_role(fuse, domain, role, settle=4):
     add("not shown needed by the suite (kept: load, index creation and force-merge are not in it)", "-", ", ".join(not_shown) or "none", None)
 
 
+def start_renewals(renew_cmd, every_minutes):
+    """Runs renew_cmd every `every_minutes` in the background while the checks go on: they can outlast the credentials' hour. A
+    failed renewal is tried again at the next turn. Returns the function that stops it and adds the row that says how it went."""
+    stop, written = threading.Event(), []
+
+    def loop():
+        while not stop.wait(every_minutes * 60):
+            written.append(subprocess.run(renew_cmd, shell=True).returncode == 0)
+
+    threading.Thread(target=loop, daemon=True).start()
+
+    def finish():
+        stop.set()
+        add(f"engine-role credentials renewed every {every_minutes:g} minutes during the checks", "-",
+            f"{sum(written)} of {len(written)} renewals written", None)
+    return finish
+
+
 def check_credential_renewal(fuse, domain, minutes, renew_at, renew_cmd, step_seconds=60):
     """The engine reads its credentials through credential_process; the first ones expire after 15 minutes. A renewal is
     written at `renew_at`; every query after the first expiry proves the engine picked it up without a restart."""
@@ -1929,7 +1947,8 @@ def main(argv=None):
     p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
     p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
-    p.add_argument("--renew-cmd", help="refresh phase: the command that writes renewed credentials")
+    p.add_argument("--renew-cmd", help="refresh phase, and checks phase with --renew-every: the command that writes renewed credentials")
+    p.add_argument("--renew-every", type=float, metavar="MINUTES", help="checks phase: run --renew-cmd this often while the checks run")
     p.add_argument("--refresh-minutes", type=int, default=17)
     p.add_argument("--renew-at", type=int, default=5)
     p.add_argument("--results-json", metavar="PATH", help="write the measured numbers to this JSON file (no ids, endpoints or accounts); the probe phase adds to an existing file")
@@ -1960,6 +1979,8 @@ def main(argv=None):
         p.error("give exactly one of --endpoint and --local-opensearch")
     if not a.local_opensearch and not a.region:
         p.error("--region or AWS_REGION is needed with --endpoint")
+    if a.renew_every and not a.renew_cmd:
+        p.error("--renew-every needs --renew-cmd")
     tasks = [t.strip().rstrip("/") for t in a.tasks.split(",") if t.strip()]
     if len(tasks) == 1:
         p.error("--tasks needs the URLs of two or more engine tasks (one task needs no balancer)")
@@ -2015,6 +2036,7 @@ def main(argv=None):
         failed = [r for r in rows if r[3] == "FAIL"]
         print("SMOKE PASS" if not failed and not forbidden else f"SMOKE FAIL: {len(failed)} check(s), {len(forbidden)} 403(s)")
         return 1 if failed or forbidden else 0
+    finish_renewals = start_renewals(a.renew_cmd, a.renew_every) if a.renew_every else None
     check_load.reset = a.reset
     load_tutorial.http = protect(domain)
     for step in (check_load, check_counts, check_hops, check_fuse_system, check_index_settings, check_latency, check_concurrency):
@@ -2060,6 +2082,8 @@ def main(argv=None):
             check_restart(a.fuse, domain, a.restart_cmd, tasks=tasks or None)
         except Exception as e:  # noqa: BLE001
             add("check_restart", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+    if finish_renewals:
+        finish_renewals()
     if a.local_opensearch:
         write_summary(a.summary, a.version, "Rehearsal against the CI Docker OpenSearch: no signing, no role, no AWS. It checks the checks "
                       "(counts, hops, fuse_system, projection delete), not SigV4 or the role. Every value was measured in this run.",
