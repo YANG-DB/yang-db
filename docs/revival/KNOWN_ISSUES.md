@@ -370,6 +370,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix:** a query the validator refuses is a `FuseError.Refusal`: HTTP 400 on the routes that create or run a query. The query stays refused, and the message now names the relationship, the types that don't fit, the node, and for an undirected relationship that it is checked from its first node.
 - **Left as is:** a `shortestPath()` probe (a length below the maximum) that the validator refuses still answers 500 (`testRungFailureIsPrefixedWithItsLength` pins that on purpose). `/plan` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) keep the status they had.
 
+### Q85 — A `shortestPath()` probe the validator refuses answers 500 where a 400 may be right · **open, owner decision** (flagged 2026-12-25)
+- **Found** while fixing Q80 (#555): a query the validator refuses answers HTTP 400 on the routes that create or run a query, but a `shortestPath()` probe (a length below the maximum) that the validator refuses still answers 500.
+- **Why left:** `testRungFailureIsPrefixedWithItsLength` pins the 500 on purpose (the failure message is prefixed with the probe's length).
+- **Decision for the owner:** keep 500 for probes (they are the engine's own attempts), or answer 400 like any refused query and change that test.
+
 ### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
 - **Ideas, not decided:** a cap across all running cursors; a separate, higher cap for `count`.
