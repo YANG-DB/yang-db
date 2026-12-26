@@ -4,8 +4,8 @@
     sigv4_call.py GET https://<endpoint>/_cluster/health
     sigv4_call.py PUT https://<endpoint>/_plugins/_security/api/roles/x --data role.json
 
-Credentials come from the environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN), never from
-arguments. Prints the response body to stdout and `HTTP <status>` to stderr; exits 0 for a status below 400, else 1.
+Credentials come from the file SMOKE_CREDS_FILE names (what `smoke.sh assume` writes and renews), else from the environment
+(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN), never from arguments. Prints the response body to stdout and `HTTP <status>` to stderr; exits 0 for a status below 400, else 1.
 Needs botocore (pip install botocore==1.44.22); imported by smoke_checks.py, which uses call().
 """
 import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
@@ -26,6 +26,17 @@ def wire_url(url):
     return urllib.parse.urlunsplit(u._replace(path=urllib.parse.quote(u.path, safe="/~%"), query=query))
 
 
+def credentials():
+    """SMOKE_CREDS_FILE is read on every call, so a renewed file is used by the next request. Set but unreadable is an error, not a
+    fall back to the environment: those are the deployer's, the master user, and the checks would pass with the wrong role."""
+    path = os.environ.get("SMOKE_CREDS_FILE")
+    if not path:
+        return Credentials(os.environ["AWS_ACCESS_KEY_ID"], os.environ["AWS_SECRET_ACCESS_KEY"], os.environ.get("AWS_SESSION_TOKEN"))
+    with open(path) as f:
+        c = json.load(f)
+    return Credentials(c["AccessKeyId"], c["SecretAccessKey"], c["SessionToken"])
+
+
 def call(method, url, body=None, region=None, service="es", timeout=120):
     """(status, text) of one signed request; body is bytes, str or a JSON-able object. HTTP errors are returned, not
     raised."""
@@ -37,10 +48,8 @@ def call(method, url, body=None, region=None, service="es", timeout=120):
     data = body.encode() if isinstance(body, str) else body
     url = wire_url(url)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    creds = Credentials(os.environ["AWS_ACCESS_KEY_ID"], os.environ["AWS_SECRET_ACCESS_KEY"],
-                        os.environ.get("AWS_SESSION_TOKEN"))
     req = AWSRequest(method=method, url=url, data=data, headers=headers)
-    SigV4Auth(creds, service, region).add_auth(req)
+    SigV4Auth(credentials(), service, region).add_auth(req)
     r = urllib.request.Request(url, data=data, method=method, headers=dict(req.headers.items()))
     try:
         with urllib.request.urlopen(r, timeout=timeout) as resp:

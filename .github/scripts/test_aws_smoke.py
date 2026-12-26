@@ -7,7 +7,7 @@ fake `aws` command and a local stub server.
 
     python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
 """
-import contextlib, http.server, importlib, importlib.util, io, json, os, re, urllib.error, urllib.parse, shutil, stat, subprocess, sys, tempfile, threading, unittest
+import contextlib, http.server, importlib, importlib.util, io, json, os, re, urllib.error, urllib.parse, shutil, stat, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
@@ -15,6 +15,11 @@ SMOKE = os.path.join(ROOT, "docs", "deploy", "aws", "smoke")
 SMOKE_SH = os.path.join(SMOKE, "smoke.sh")
 SCRIPTS = [os.path.join(SMOKE, "smoke.sh"), os.path.join(SMOKE, "teardown.sh"), os.path.join(SMOKE, "balancer.sh"), os.path.join(SMOKE, "standing.sh")]
 BALANCER_SH = os.path.join(SMOKE, "balancer.sh")
+try:
+    import botocore  # noqa: F401
+    HAVE_BOTOCORE = True
+except ImportError:
+    HAVE_BOTOCORE = False
 
 
 def workflow_text():
@@ -594,8 +599,9 @@ class ProductionChecks(unittest.TestCase):
         self.assertEqual(sorted(order), order)
         self.assertIn("credential_renewal:", w)
         self.assertRegex(w, r"credential_renewal:\n\s+description:.*\n\s+required: false\n\s+type: boolean\n\s+default: true")
-        # the refresh step logs in again first: the first credentials are about to age out
-        self.assertLess(w.index("about to age out"), w.index("--phase refresh"))
+        # the steps that sign as the master user log in again first: the checks can outlast the deployer's hour
+        self.assertLess(w.index("--restart-cmd"), w.index("the checks can outlast its hour"))
+        self.assertLess(w.index("the checks can outlast its hour"), w.index("--phase probe"))
 
     def test_ci_rehearsal_includes_the_restart_and_the_probe(self):
         ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
@@ -1653,10 +1659,10 @@ class RoleFileAndStepGuards(unittest.TestCase):
     def test_the_optional_steps_stay_optional(self):
         self.assertIn("minimize_permissions == 'true'", self.step("Minimal role"))
         self.assertIn("credential_renewal == 'true'", self.step("Credential renewal"))
-        self.assertIn("credential_renewal == 'true'", self.step("Assume the deployer role again (the first"))
 
     def test_the_steps_need_a_domain_and_teardown_stays_always(self):
-        self.assertIn("env.SMOKE_ENDPOINT != ''", self.step("Service probe"))
+        for name in ("Assume the deployer role again (the checks can outlast", "Service probe"):
+            self.assertIn("if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}", self.step(name), name)
         self.assertRegex(self.step("Delete the domain and verify"), DELETE_ALWAYS)
 
 
@@ -1675,10 +1681,164 @@ class RenewalCredentials(unittest.TestCase):
         self.assertEqual({"Version": 1, "AccessKeyId": "AK", "SecretAccessKey": "SK", "SessionToken": "TK",
                           "Expiration": "2026-12-10T17:00:00Z"}, c)
         for v in ("AK", "SK", "TK"):
-            self.assertIn(f"::add-mask::{v}", r.stdout)
+            self.assertIn(f"::add-mask::{v}", r.stderr)
+            self.assertNotIn(v, r.stdout)   # tee writes stdout to refresh.log, which is uploaded
         self.assertIn("--duration-seconds 900", fa.calls())
-        self.assertNotIn("SK", r.stdout.replace("::add-mask::SK", ""))
+        self.assertNotIn("SK", r.stderr.replace("::add-mask::SK", ""))
         self.assertFalse(os.path.exists(os.path.join(creds, "current.json.tmp")))
+
+
+class RunLongerThanTheSession(unittest.TestCase):
+    """The deployer's and the engine role's sessions last an hour; the 10,000,000-row run outlasted them (2026-12-26). A fake GitHub
+    OIDC endpoint (curl), a fake aws that refuses the job's first, expired credentials and issues a new engine set per call, and
+    a stub domain that accepts only the set it is told is valid."""
+
+    AWS = """#!/usr/bin/env bash
+echo "$*" >> "$FAKE/aws.log"
+if [ -n "${AWS_ACCESS_KEY_ID:-}" ] || [ "$(cat "$AWS_WEB_IDENTITY_TOKEN_FILE")" != OIDC-VALUE ] || [ "$AWS_ROLE_ARN" != "$DEPLOYER_ROLE_ARN" ] || [ -f "$FAKE/refuse" ]; then
+    echo "An error occurred (ExpiredToken) when calling the AssumeRole operation: arn:aws:sts::123456789012:assumed-role/private-name/x" >&2; exit 254
+fi
+case "$1 $2" in
+  "sts get-caller-identity") echo 123456789012 ;;
+  "sts assume-role") echo x >> "$FAKE/sets"; n=$(($(wc -l < "$FAKE/sets")))
+     echo "{\\"AccessKeyId\\":\\"KEYVALUE$n\\",\\"SecretAccessKey\\":\\"SECRETVALUE$n\\",\\"SessionToken\\":\\"TOKENVALUE$n\\",\\"Expiration\\":\\"2030-01-01T0$n:00:00+00:00\\"}" ;;
+esac
+"""
+    CURL = """#!/usr/bin/env bash
+echo "$*" >> "$FAKE/curl.log"
+for a in "$@"; do case "$a" in @*) grep -qx 'Authorization: bearer REQUEST-VALUE' "${a#@}" || exit 22 ;; esac; done
+echo '{"value":"OIDC-VALUE"}'
+"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        for name, body in (("aws", self.AWS), ("curl", self.CURL)):
+            with open(os.path.join(self.tmp, name), "w") as f:
+                f.write(body)
+            os.chmod(os.path.join(self.tmp, name), 0o755)
+        self.creds = os.path.join(self.tmp, "creds")
+        self.file = os.path.join(self.creds, "current.json")
+        base = {k: v for k, v in os.environ.items() if not k.startswith(("SMOKE_", "GITHUB_", "AWS_"))}
+        self.env = dict(base, PATH=self.tmp + os.pathsep + os.environ["PATH"], FAKE=self.tmp, AWS_REGION="us-east-2", SMOKE_ENGINE_CREDS_DIR=self.creds,
+                        DEPLOYER_ROLE_ARN="arn:aws:iam::123456789012:role/private-name", AWS_ACCESS_KEY_ID="OLDKEY", AWS_SECRET_ACCESS_KEY="OLDSECRET",
+                        AWS_SESSION_TOKEN="OLDTOKEN", ACTIONS_ID_TOKEN_REQUEST_URL="https://oidc.example/token?v=1", ACTIONS_ID_TOKEN_REQUEST_TOKEN="REQUEST-VALUE")
+
+    def assume(self):
+        return subprocess.run(["bash", SMOKE_SH, "assume"], env=self.env, capture_output=True, text=True)
+
+    def read(self, name):
+        with open(os.path.join(self.tmp, name)) as f:
+            return f.read()
+
+    def test_assume_signs_in_again_with_a_new_oidc_token_and_prints_no_value(self):
+        r = self.assume()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("&audience=sts.amazonaws.com", self.read("curl.log"))
+        self.assertIn("--duration-seconds 3600", self.read("aws.log"))
+        arguments = self.read("curl.log") + self.read("aws.log")
+        for v in ("KEYVALUE1", "SECRETVALUE1", "TOKENVALUE1"):
+            self.assertIn(f"::add-mask::{v}", r.stderr)
+            self.assertNotIn(v, r.stdout + r.stderr.replace(f"::add-mask::{v}", "") + arguments)
+        for v in ("OIDC-VALUE", "REQUEST-VALUE", "OLDSECRET", "123456789012", "private-name"):
+            self.assertNotIn(v, r.stdout + r.stderr)
+        for v in ("OIDC-VALUE", "REQUEST-VALUE", "OLDSECRET"):
+            self.assertNotIn(v, arguments)
+
+    def test_a_refused_renewal_keeps_the_credentials_there_are_and_names_no_account_or_role(self):
+        self.assertEqual(0, self.assume().returncode)
+        before = open(self.file).read()
+        open(os.path.join(self.tmp, "refuse"), "w").close()
+        r = self.assume()
+        self.assertEqual(1, r.returncode)
+        self.assertIn("(ExpiredToken) when calling the AssumeRole operation", r.stderr)
+        self.assertNotRegex(r.stdout + r.stderr, "123456789012|private-name")
+        self.assertEqual(before, open(self.file).read())
+
+    @unittest.skipUnless(HAVE_BOTOCORE, "botocore is not installed (pip install botocore==1.44.22)")
+    def test_a_call_after_the_expiry_succeeds_through_the_renewal_for_the_script_and_the_engine(self):
+        valid = {"key": "KEYVALUE1"}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                ok = f"Credential={valid['key']}/" in self.headers["Authorization"]
+                self.send_response(200 if ok else 403)
+                self.end_headers()
+                self.wfile.write(b'{"count": 7}' if ok else b'{"message":"The security token included in the request is expired"}')
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        sc = HopExpectations().load()
+        sc.forbidden.clear()
+        sc.rows.clear()
+        self.assertEqual(0, self.assume().returncode)
+        domain = sc.Domain("unused", "us-east-2")
+        domain.base = f"http://127.0.0.1:{server.server_port}"
+        out = os.path.join(self.tmp, "renewals.out")
+        # the environment holds the deployer's credentials, as in the workflow: a call must never sign with those
+        with unittest.mock.patch.dict(os.environ, dict(self.env, SMOKE_CREDS_FILE=self.file)), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(7, domain.count("fuse_system"))
+            valid["key"] = "KEYVALUE2"   # the hour is over: the first set is refused
+            self.assertEqual("HTTP 403", domain.count("fuse_system"))
+            finish = sc.start_renewals(f'bash "{SMOKE_SH}" assume > "{out}" 2>/dev/null', 0.02)
+            deadline = time.time() + 60
+            while "KEYVALUE1" in open(self.file).read() and time.time() < deadline:
+                time.sleep(0.05)
+            valid["key"] = json.load(open(self.file))["AccessKeyId"]
+            self.assertNotEqual("KEYVALUE1", valid["key"])
+            self.assertEqual(7, domain.count("fuse_system"))
+            finish()
+            # the engine's side: its profile's credential_process, with the container's mount point replaced by the folder
+            process = re.search("credential_process = (.*)", open(os.path.join(self.creds, "config")).read()).group(1)
+            answer = json.loads(subprocess.check_output(process.replace("/creds/", self.creds + "/"), shell=True))
+            self.assertEqual(1, answer["Version"])
+            self.assertNotEqual("KEYVALUE1", answer["AccessKeyId"])
+            os.remove(self.file)
+            with self.assertRaises(FileNotFoundError):   # never the deployer's (the master user's) instead
+                domain.count("fuse_system")
+        self.assertNotRegex(open(out).read(), "KEYVALUE|SECRETVALUE|TOKENVALUE")
+        self.assertRegex(sc.rows[-1][2], r"^\d+ of \d+ renewals written$")
+
+    def test_the_renewal_row_fails_when_the_last_renewal_failed_and_is_info_when_none_was_due(self):
+        sc = HopExpectations().load()
+        for command, minutes, wait, want in (("exit 1", 0.001, 0.5, "FAIL"), ("exit 0", 0.001, 0.5, "pass"), ("exit 1", 60, 0, "info")):
+            sc.rows.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                finish = sc.start_renewals(command, minutes)
+                time.sleep(wait)
+                finish()
+            self.assertEqual(want, sc.rows[-1][3].lower() if want == "info" else sc.rows[-1][3], command)
+
+    def test_a_failed_renewal_is_counted_and_the_next_one_still_runs(self):
+        sc = HopExpectations().load()
+        sc.rows.clear()
+        mark = os.path.join(self.tmp, "mark")
+        with contextlib.redirect_stdout(io.StringIO()):
+            finish = sc.start_renewals(f'test -f "{mark}.2" && exit 0; test -f "{mark}" && touch "{mark}.2" && exit 0; touch "{mark}"; exit 1', 0.001)
+            deadline = time.time() + 30
+            while not os.path.exists(mark + ".2") and time.time() < deadline:
+                time.sleep(0.02)
+            time.sleep(0.2)
+            finish()
+        done, asked = map(int, re.match(r"(\d+) of (\d+)", sc.rows[-1][2]).groups())
+        self.assertEqual(asked - 1, done)
+        self.assertGreaterEqual(done, 1)
+
+    def test_the_checks_step_renews_and_signs_with_the_file_smoke_sh_writes(self):
+        step = [s for s in steps_of(workflow_text()) if "--feature-checks" in s][0]
+        self.assertIn('--renew-every 15 --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh assume"', step)
+        path = re.search(r"SMOKE_CREDS_FILE: (\S+)/current\.json", step).group(1)
+        with open(SMOKE_SH) as f:
+            self.assertIn(f"${{SMOKE_ENGINE_CREDS_DIR:-{path}}}", f.read())
+        # the other phases sign as the master user
+        self.assertEqual(1, workflow_text().count("SMOKE_CREDS_FILE:"))
+        self.assertNotIn("ENGINE_AWS_", workflow_text())
 
 
 class FakeAws(unittest.TestCase):
@@ -2711,13 +2871,6 @@ class EngineLogAfterTheRestart(unittest.TestCase):
         self.assertIn('>> "$GITHUB_STEP_SUMMARY"', step)
 
 
-try:
-    import botocore  # noqa: F401
-    HAVE_BOTOCORE = True
-except ImportError:
-    HAVE_BOTOCORE = False
-
-
 @unittest.skipUnless(HAVE_BOTOCORE, "botocore is not installed (pip install botocore==1.44.22)")
 class SignedCall(unittest.TestCase):
     """sigv4_call.call() against a local stub that keeps the request it got."""
@@ -3236,8 +3389,9 @@ class MultiTask(unittest.TestCase):
             with open(os.path.join(tmp, name), "w") as f:
                 f.write("#!/usr/bin/env bash\n" + body + "\n")
             os.chmod(os.path.join(tmp, name), 0o755)
-        env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], ENGINE_AWS_ACCESS_KEY_ID="AKFAKE-KEY-VALUE", ENGINE_AWS_SECRET_ACCESS_KEY="SKFAKE-SECRET-VALUE",
-                   ENGINE_AWS_SESSION_TOKEN="TKFAKE-TOKEN-VALUE")
+        with open(os.path.join(tmp, "current.json"), "w") as f:   # what smoke.sh assume leaves
+            f.write('{"SecretAccessKey": "SKFAKE-SECRET-VALUE"}')
+        env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], SMOKE_ENGINE_CREDS_DIR=tmp)
         return tmp, log, env
 
     def test_engine_with_one_task_starts_exactly_the_usual_container_and_no_balancer(self):
@@ -3246,10 +3400,19 @@ class MultiTask(unittest.TestCase):
         self.assertEqual(0, r.returncode, r.stderr)
         runs = [l for l in open(log).read().splitlines() if l.startswith("run ")]
         self.assertEqual(1, len(runs), runs)
-        self.assertTrue(runs[0].startswith("run -d --name yangdb-smoke -p 8888:8888 -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY "
-                                           "-e AWS_SESSION_TOKEN -e AWS_REGION -v "), runs[0])
+        self.assertTrue(runs[0].startswith("run -d --name yangdb-smoke -p 8888:8888 -e AWS_CONFIG_FILE=/creds/config "
+                                           "-e AWS_SHARED_CREDENTIALS_FILE=/creds/none -e AWS_EC2_METADATA_DISABLED=true "
+                                           f"-e AWS_REGION=us-east-2 -v {tmp}:/creds:ro -v "), runs[0])   # the folder, not the file: a renewal replaces the file
         self.assertNotIn("network", open(log).read())
-        self.assertNotIn("AKFAKE-KEY-VALUE", open(log).read())   # a short value such as "AK" matches the random temp dir name; the key is passed through the environment, never on the command line
+        self.assertNotIn("SKFAKE-SECRET-VALUE", open(log).read() + r.stdout + r.stderr)
+
+    def test_engine_without_credentials_says_to_run_assume_first(self):
+        tmp, log, env = self.fake_tools()
+        os.remove(os.path.join(tmp, "current.json"))
+        r = self.sh("engine", **env)
+        self.assertEqual(1, r.returncode)
+        self.assertIn("run assume first", r.stderr)
+        self.assertFalse(os.path.exists(log), "no container")
 
     def test_engine_heap_is_passed_to_the_start_script_only_when_asked_for(self):
         tmp, log, env = self.fake_tools()
@@ -3782,8 +3945,8 @@ class BulkLoadEngineBudget(unittest.TestCase):
             with open(os.path.join(tmp, name), "w") as f:
                 f.write("#!/usr/bin/env bash\n" + body + "\n")
             os.chmod(os.path.join(tmp, name), 0o755)
-        creds = dict(PATH=tmp + os.pathsep + os.environ["PATH"], ENGINE_AWS_ACCESS_KEY_ID="AKFAKE", ENGINE_AWS_SECRET_ACCESS_KEY="SKFAKE",
-                     ENGINE_AWS_SESSION_TOKEN="TKFAKE", SMOKE_CREDS_DIR=os.path.join(tmp, "creds"))
+        creds = dict(PATH=tmp + os.pathsep + os.environ["PATH"], SMOKE_ENGINE_CREDS_DIR=os.path.join(tmp, "creds"), SMOKE_CREDS_DIR=os.path.join(tmp, "renew"))
+        self.assertEqual(0, self.sh("assume", **creds).returncode)
         r = self.sh(command, **creds, **env)
         self.assertEqual(0, r.returncode, r.stderr)
         return open(os.path.join(tmp, "extra.conf")).read()
