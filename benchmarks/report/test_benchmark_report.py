@@ -9,7 +9,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import benchmark_report as br  # noqa: E402
 
-ICON_TAG = re.compile(r'<link rel="icon" href="data:[^>]*>')
+ICON_TAG = re.compile(r'<link rel="(?:icon|apple-touch-icon)" href="[^"]*"[^>]*>')
 
 SMOKE = HERE.parent.parent / "docs" / "deploy" / "aws" / "smoke"
 
@@ -144,7 +144,7 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_page_prints_no_tck_figures_and_links_only_inside_docs_or_to_github(self):
         page = br.render(br.load(self.data_dir(medium=FAKE)))
         self.assertNotIn("TCK", page)
-        page = ICON_TAG.sub("", page)   # the favicon is an inline data: URI
+        page = ICON_TAG.sub("", page)   # the favicon links are the site's own files
         for href in re.findall(r'href="([^"#]+)"', body_text(page)):
             self.assertTrue(href.startswith(("https://", "../")), href)
 
@@ -296,7 +296,7 @@ class BenchmarkReport(unittest.TestCase):
 
     def test_the_page_has_no_external_resource_and_links_only_to_github_or_the_site(self):
         page = self.committed()
-        page = ICON_TAG.sub("", page)   # the favicon is an inline data: URI, not an external resource
+        page = ICON_TAG.sub("", page)   # the favicon links point at the site's own files, not an external resource
         for url in re.findall(r"https?://[^\"' <>)]+", page):
             self.assertTrue(url.startswith(("https://github.com/YANG-DB/yang-db", "https://yang-db.github.io/yang-db/")), url)
         self.assertNotRegex(page, r"(src|href)=\"//")
