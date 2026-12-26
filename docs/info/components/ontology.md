@@ -160,6 +160,7 @@ The ontology schema is constructed from the next elements:
         
        [POST] http://localhost:8888/fuse/catalog/ontology
              Body => Ontology json document
+             400  => the name ("ont") is empty, starts with "." or contains "/" or "\" (since 0.21)
   
      Get All ontologies
      
@@ -172,3 +173,10 @@ The ontology schema is constructed from the next elements:
 
 
 **For additional API - see swagger reference**
+
+ ### Where an ontology is kept
+ At startup the engine reads every `*.json` file of its `ontology` directory (`fuse.ontology_provider_dir`), except hidden
+ ones. The `ont` inside a file says which ontology it is, not the file name; a JSON file without `ont` is skipped with a
+ warning in the log. An ontology sent to the API is written to the same directory, so a restart of the same container
+ has it again. Since 0.21 a file the engine can't read (broken JSON, an unknown field) stops startup, with the file's
+ name in the log; before, it was loaded as an empty ontology.

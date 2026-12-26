@@ -8,6 +8,7 @@ from ...client import AuthenticatedClient, Client
 from ...types import Response, UNSET
 from ... import errors
 
+from ...models.add_ontology_response_400_type_1 import AddOntologyResponse400Type1
 from ...models.add_ontology_response_401_type_1 import AddOntologyResponse401Type1
 from ...models.add_ontology_response_403_type_1 import AddOntologyResponse403Type1
 from ...models.add_ontology_response_500_type_1 import AddOntologyResponse500Type1
@@ -44,13 +45,37 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
     if response.status_code == 200:
         response_200 = OntologyResponse.from_dict(response.json())
 
 
 
         return response_200
+
+    if response.status_code == 400:
+        def _parse_response_400(data: object) -> AddOntologyResponse400Type1 | Error:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_400_type_0 = Error.from_dict(data)
+
+
+
+                return response_400_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_400_type_1 = AddOntologyResponse400Type1.from_dict(data)
+
+
+
+            return response_400_type_1
+
+        response_400 = _parse_response_400(response.json())
+
+        return response_400
 
     if response.status_code == 401:
         def _parse_response_401(data: object) -> AddOntologyResponse401Type1 | Error:
@@ -130,7 +155,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -144,7 +169,7 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
+) -> Response[AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
     """ add an ontology to catalog
 
      add an ontology to catalog
@@ -168,7 +193,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]
+        Response[AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]
      """
 
 
@@ -188,7 +213,7 @@ def sync(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
+) -> AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
     """ add an ontology to catalog
 
      add an ontology to catalog
@@ -212,7 +237,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse
+        AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse
      """
 
 
@@ -227,7 +252,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
+) -> Response[AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]:
     """ add an ontology to catalog
 
      add an ontology to catalog
@@ -251,7 +276,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]
+        Response[AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse]
      """
 
 
@@ -271,7 +296,7 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: Ontology,
 
-) -> AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
+) -> AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse | None:
     """ add an ontology to catalog
 
      add an ontology to catalog
@@ -295,7 +320,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse
+        AddOntologyResponse400Type1 | Error | AddOntologyResponse401Type1 | Error | AddOntologyResponse403Type1 | Error | AddOntologyResponse500Type1 | Error | OntologyResponse
      """
 
 
