@@ -370,7 +370,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix:** a query the validator refuses is a `FuseError.Refusal`: HTTP 400 on the routes that create or run a query. The query stays refused, and the message now names the relationship, the types that don't fit, the node, and for an undirected relationship that it is checked from its first node.
 - **Left as is:** a `shortestPath()` probe the validator refuses still answered 500; fixed later in Q85. `/plan` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) keep the status they had.
 
-### Q85 — A `shortestPath()` probe the validator refuses answered 500 where a 400 is right · **fixed** (2026-12-25)
+### Q85 — A `shortestPath()` probe the validator refuses answered 500 where a 400 is right · **fixed** (#563, 2026-12-25)
 - **Found** while fixing Q80 (#555): a query the validator refuses answers HTTP 400 on the routes that create or run a query, but a `shortestPath()` probe (a length below the maximum) that the validator refuses still answered 500.
 - **Cause:** the probe threw the refusal as a plain `IllegalArgumentException`, which the ladder reports as an engine error.
 - **Fix:** the probe keeps the `FuseError.Refusal`, so the same routes answer 400. The message still starts with the length, such as `shortestPath() length 1: ...`; the error code is now `Query`, as for other refused queries, instead of `shortestPath`. A probe that fails for another reason while it runs still answers 500, including one that runs out of its traversal budget (the final page answers 422 for that; not changed here). `/plan`, `findPath`, `getVertex` and `getNeighbors` keep the status they had.
