@@ -701,7 +701,7 @@ public class PersistentResourceStore implements ResourceStore {
 
     /**
      * a saved cursor, without an iterator, with its state as seen from this engine task (F35.3a), and its position and
-     * lease (F35.3b); empty when it is gone. Read by its document id, so a cursor another task made just now is found.
+     * lease (F35.3b); empty when it is gone or expired. Read by its document id, so a cursor another task made just now is found.
      */
     @Override
     public Optional<CursorResource> getCursorResource(String queryId, String cursorId) {
@@ -710,6 +710,9 @@ public class PersistentResourceStore implements ResourceStore {
             if (!response.isExists() || !SystemResourceKind.isExactly(response.getSource(), SystemResourceKind.CURSOR))
                 return Optional.empty();
             final long now = System.currentTimeMillis();
+            //it expires with its query, before a sweep deletes it
+            final Object expiresAt = response.getSource().get(SystemResourceKind.EXPIRES_AT);
+            if (expiresAt != null && Long.parseLong(expiresAt.toString()) < now) return Optional.empty();
             final long last = heartbeat(response.getSource());
             return Optional.of(restoredCursor(response.getSource(), now)
                     .withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), last, last + cursorLeaseMillis - now)));
