@@ -455,15 +455,15 @@ var PLANNED = [
   ]},
  {v:"0.22.0", title:"Business entities and scale", line:3, closed:true,
   f:[
-   {c:"platform", id:"1 TB", t:"The 1 TB run on EC2", d:"Part 2 of the Terraform (engines, loaders, the internal load balancer, an SSM-dispatched workflow) and a multi-node, multi-engine run. The sizing plan and Terraform part 1 are in 0.19.0; nothing has run on this shape."
+   {c:"platform", id:"1 TB", t:"The 1 TB run on EC2", d:"Part 2 of the Terraform (engines, loaders, the internal load balancer, an SSM-dispatched workflow) and a multi-node, multi-engine run. The sizing plan and Terraform part 1 are in 0.19.0; nothing has run on this shape.",
     l:[["Sizing plan", G+"docs/benchmarks/SIZING_1TB.md"]]},
-   {c:"platform", id:"OTel", t:"OpenTelemetry support", d:"Today the engine emits no OpenTelemetry signals, only Prometheus-format metrics. Planned: traces for a query and the same metrics as OTLP."
+   {c:"platform", id:"OTel", t:"OpenTelemetry support", d:"Today the engine emits no OpenTelemetry signals, only Prometheus-format metrics. Planned: traces for a query and the same metrics as OTLP.",
     l:[["Roadmap", RP]]},
-   {c:"data", id:"F51", t:"Logical entities defined by a query (F51.3)", d:"A business entity aggregated from events and materialized with an OpenSearch transform: sessions, services and the calls between them. Filter entities (F51.1) are in 0.19.0."
+   {c:"data", id:"F51", t:"Logical entities defined by a query (F51.3)", d:"A business entity aggregated from events and materialized with an OpenSearch transform: sessions, services and the calls between them. Filter entities (F51.1) are in 0.19.0.",
     l:[["Roadmap", RP]]},
-   {c:"query", id:"F49", t:"Constraints the planner uses", d:"Unique keys, foreign keys and cardinality declared on mappings, so the planner can drop redundant joins."
+   {c:"query", id:"F49", t:"Constraints the planner uses", d:"Unique keys, foreign keys and cardinality declared on mappings, so the planner can drop redundant joins.",
     l:[["Roadmap", RP]]},
-   {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"R2RML and RML mappings imported; the mapped graph exported as N-Triples or Turtle."
+   {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"R2RML and RML mappings imported; the mapped graph exported as N-Triples or Turtle.",
     l:[["Roadmap", RP]]}
   ]},
  {v:"0.21.0", title:"Multi-engine", line:3, closed:true,
