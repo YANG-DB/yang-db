@@ -24,7 +24,8 @@ LATENCY_PROBES = ["count of Dragon", "one hop MemberOf", "first page of 10 Perso
 LATENCY_BULK_PROBES = LATENCY_PROBES + ["count of Horse (bulk rows)", "first page of 10 Horses"]
 NOT_MEASURED = None
 # Runs at a smaller row count than the scale's own run, kept beside it (the file large-1m-standing.json has "scale": "large-1m"): their page titles.
-EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows"}
+EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
+                "large-10m-2": "Large, 10,000,000 rows, second run, 2026-12-26, partial (failed)"}
 # A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
 MULTI_SUFFIX = "-multi-task"
 # A run against a standing domain (made by hand, its own size) is committed next to its scale: small-standing.json (its "scale" is "small",
@@ -394,6 +395,16 @@ PAGE = """<!DOCTYPE html>
       PR #512) and passed in the run shown above. The projection of about 10,000,000 rows answered HTTP 500 after 583.9 seconds; it still fails in the run
       shown above, with a different symptom that is now visible (the asynchronous projection failed after 4,230,000 rows). The numbers of the failed runs
       are kept as files under <a href="@@GH@@docs/benchmarks/aws/failed">docs/benchmarks/aws/failed</a>, not as results.</p>
+    <p class="muted">The Large 10,000,000-row run of 2026-12-26 (second 10,000,000-row run, same standing domain, run the same day as the 1,000,000-row run) is a
+      partial run and it failed: 47 checks passed and 17 failed. The bulk load, the 100,000-row projection and the 10,000,000-row projection were measured
+      (10,000,000 rows stored in 440.9 seconds, 22,683 rows per second, 0 failed rows). Every failed check ran after the session credentials had expired
+      (the run had lasted about an hour): the domain answered HTTP 403 (the security token included in the request is expired) to the script's own signed calls
+      and the engine answered HTTP 500 once its own credentials had expired. These are not measured at 10,000,000 rows: reads, concurrency, the node budget and
+      the restart with the bulk rows loaded, thread-pool rejections, the shard spread, the cluster status and the bytes per row. Read the rows of the table
+      with that in mind: the restart row and the concurrency-with-bulk-rows row hold values the script recorded although their checks failed (that concurrency
+      run answered 0 of 50 queries right, each with HTTP 500, so its queries per second is the rate of the errors). The cause was the harness credentials, which
+      lasted one hour; the fix is in a separate pull request (#581, in review when this page was written). The run's file is kept as it was written, the
+      failure messages included.</p>
   </div>
 </section>
 

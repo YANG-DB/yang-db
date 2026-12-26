@@ -196,6 +196,11 @@ A smaller run on the same shape ([aws/large-1m-standing.json](aws/large-1m-stand
 28,563 rows/s, 0 failed rows, 4 requests of 250,000 rows. One run; its rate is not comparable to the 10M table as a trend (different row count, one run each).
 Its bytes per row of primary data were 73.2 (1 shard, 0 replicas), against 69.6 at 10M.
 
+A second 10M run on the same shape, the same day ([aws/large-10m-2-standing.json](aws/large-10m-2-standing.json), 2026-12-26, **a partial, failed run**):
+10,000,000 rows in 440.9 s, 22,683 rows/s, 0 failed rows. Against 28,563 rows/s at 1M the same day on the same domain (derived comparison; the cause
+was not investigated). Its checks after the session credentials expired (about an hour in) failed, so it has no storage figure (the storage block is
+null): bytes per row stay 69.6 from the first 10M run. One run; not a trend.
+
 Arithmetic only, not a forecast: 7.9 billion rows (section 1) at 13,820 rows/s is about 159 hours, at 21,997 rows/s
 about 100 hours, at 24,550 rows/s about 89 hours.
 That is not a forecast for shape G: the instance size, node count, masters, zone awareness, the number of engines and
