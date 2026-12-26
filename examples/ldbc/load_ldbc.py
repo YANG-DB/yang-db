@@ -64,14 +64,13 @@ def download(sf, cache):
 
 
 def check_loaded(resp):
-    """Raise when a csv/load answer reports failed rows: a loader must not print ok after the engine lost rows."""
+    """Raise when a csv/load answer reports failed rows: a loader must not print ok after the engine lost rows.
+    (Same walk as load_tutorial.py and load_flights.py; the example loaders are standalone scripts, so it is repeated.)"""
     bad = []
 
     def walk(o):
         if isinstance(o, dict):
-            bad.extend(o["failures"] if isinstance(o.get("failures"), list) else [])
-            if o.get("error"):
-                bad.append(o["error"])
+            bad.extend(o.get("failures") or [])
             for k, v in o.items():
                 if k != "failures":
                     walk(v)
@@ -79,6 +78,8 @@ def check_loaded(resp):
             for v in o:
                 walk(v)
     walk(resp)
+    if isinstance(resp, dict) and resp.get("error"):  # a whole-file failure, e.g. "load stopped"
+        bad.append(resp["error"])
     if bad:
         raise RuntimeError(f"{len(bad)} failed row(s), first: {json.dumps(bad[0], default=str)[:200]}")
 
