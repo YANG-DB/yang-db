@@ -3,7 +3,7 @@
 
     python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
 """
-import pathlib, subprocess, sys, unittest
+import pathlib, re, subprocess, sys, unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -132,6 +132,23 @@ class ScriptsOnlyTest(unittest.TestCase):
     def test_the_two_classes_never_overlap(self):
         for paths in (["docs/index.html"], ["benchmarks/report/page.js"], ["docs/index.html", "docs/benchmarks/aws.html"]):
             self.assertFalse(do.docs_only(paths) and do.scripts_only(paths), paths)
+
+
+class SiteIconLinksTest(unittest.TestCase):
+    """docs/ is a project site (host/yang-db/), so an icon href must be relative and name a file that exists."""
+
+    def test_icon_hrefs_are_relative_and_exist(self):
+        docs = HERE.parent.parent / "docs"
+        tag = re.compile(r'<link\b[^>]*\brel="(?:icon|apple-touch-icon)"[^>]*>')
+        seen = 0
+        for page in docs.rglob("*.html"):
+            for t in tag.findall(page.read_text(encoding="utf-8", errors="replace")):
+                href = re.search(r'href="([^"]*)"', t).group(1)
+                seen += 1
+                self.assertFalse(href.startswith("/"), "%s: root-absolute icon href %s" % (page, href))
+                if not re.match(r"[a-z]+:|data:", href):
+                    self.assertTrue((page.parent / href).is_file(), "%s: icon %s does not exist" % (page, href))
+        self.assertGreater(seen, 0)
 
 
 if __name__ == "__main__":
