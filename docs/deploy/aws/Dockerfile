@@ -15,7 +15,8 @@ RUN sed -i 's|^opensearch.hosts = .*|opensearch.hosts = [ "http://localhost:8080
  && grep -q '^opensearch.hosts = \[ "http://localhost:8080" \]' /opt/engine/config/application.conf
 
 # Loaded at start-up: every *.json in ontology/ and every *.conf in indexProvider/. Ontologies and mappings sent to
-# the catalog API are kept in memory only, so a restarted task would lose them; baking them in keeps tasks stateless.
+# the catalog API are kept on the task's own disk only: a replaced task loses them and a second task never has them;
+# baking them in keeps tasks stateless.
 COPY ontology/ /opt/engine/ontology/
 COPY indexProvider/ /opt/engine/indexProvider/
 

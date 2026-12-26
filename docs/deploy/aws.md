@@ -233,7 +233,8 @@ The fields that link documents should be `keyword` fields.
 **Named subsets (0.19, ROADMAP F51.1).** A `Filter` entity, such as `CancelledFlight` of `Flight`, reads its base's
 indices with a query ANDed in, so it needs no index and no permission beyond the base's. Two operational rules:
 upgrade every engine task to 0.19.0 or later before registering a provider with one (the provider carries
-`minEngineVersion`, and older engines refuse it), and register it on every task, as any provider. See
+`minEngineVersion`, and older engines refuse it), and bake it into the image (Step 3) or register it on every task, as
+any provider: a posted one is lost when ECS replaces the task. See
 [IndexProvider.md](../info/components/IndexProvider.md#filter-entities-since-0190).
 
 **Or let the engine suggest the pair (0.12, ROADMAP F32).** `POST /fuse/mapping/suggest {"indices": ["your-index-pattern-*"]}`
@@ -247,7 +248,9 @@ below (`read` and `indices:admin/mappings/get` on the indices you point it at). 
 ## Step 3. Build the engine image
 
 The engine reads its configuration only from the config file in the image, not from environment variables, and keeps
-ontologies sent to its API in memory only. So build one image that carries both:
+ontologies and index providers sent to its API on the task's own disk: they survive a restart of the same container
+(index providers since 0.21), not the replacement of the task, and a second task does not have
+them. New or multiple tasks still need baked files or a later shared store. So build one image that carries both:
 
 ```bash
 mkdir -p yangdb-image/ontology yangdb-image/indexProvider

@@ -34,6 +34,9 @@ clone, open [tutorial.html](tutorial.html).
 python3 load_flights.py --in-place          # after "Add sample data", only registers the mapping
 ```
 
+The registered pair survives a restart of the same engine container (the index provider since 0.21).
+A new container does not have it: run the command again.
+
 FlightEvents uses **the same names as Flights** (types, relationships and properties: `price` is `AvgTicketPrice`,
 `delayType` is `FlightDelayType`, a carrier's id is its name), so a query written for one runs on the other. Only
 `Route` is missing in place: it is computed from all the flights between two airports, which a mapping can't do.

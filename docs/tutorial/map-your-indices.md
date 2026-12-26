@@ -90,6 +90,10 @@ Then the **recommendations**. They never stop a registration:
 both documents to the catalog and initialises the ontology. Nothing is created in your indices: `Event`, `Field` and
 `Derived` types read them as they are.
 
+Both documents are kept on the engine's own disk, so they survive a restart of the same container (the index provider
+since 0.21). A new container or a second engine does not have them: register there too, or
+[bake both files into the image](../deploy/aws.md#step-3-build-the-engine-image).
+
 ### 4. Query
 
 `queries` runs `MATCH (a:A)-[r:R]->(b:B) RETURN *` for every relationship and `MATCH (n:T) RETURN *` for every type,

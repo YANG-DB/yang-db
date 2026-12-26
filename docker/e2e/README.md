@@ -57,6 +57,14 @@ It writes into each ontology's `projection_<ontology>` index and deletes what it
 The class hierarchies page (`hierarchies`, F47) first registers its ontology with `register_animals.py`, and each of its
 class queries is also run for each subtype and must return the same rows together.
 
+## A restart keeps a posted index provider (Q86)
+`provider_restart.py` registers a small ontology and its index provider, restarts the engine and requires the same
+provider and the same rows:
+
+```bash
+python3 docker/e2e/provider_restart.py --restart-cmd "docker restart dragons-graph"
+```
+
 ## In CI
 The same suite runs on every pull request as the **Docker e2e** job of [CI](../../.github/workflows/ci.yml). On a
 failure, the job uploads the suite output and the YANG-DB and OpenSearch container logs as the `e2e-logs` artifact.

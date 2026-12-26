@@ -286,6 +286,28 @@ The OpenSearch index provider offers the next possibilities to store Person / St
              
  **For additional API - see swagger reference**
 
+## Where a provider is kept
+
+At startup the engine reads every `*.conf` file of its `indexProvider` directory (`fuse.index_provider_dir`), except
+hidden ones. The `"ontology"` inside a file says which ontology it is for, not the file name; when two files name the
+same ontology, the last by file name wins.
+
+A provider sent to the API (`POST /fuse/catalog/indexProvider` or `POST /fuse/mapping/register`) takes effect at once and,
+since 0.21, is also written to that directory. It replaces the file its ontology was read from, or creates
+`<ontology>IndexProvider.conf`. So a restart of the same container has it again (before 0.21 the ontology came back
+without its provider, and queries found no rows).
+
+- **The directory is on the engine's own disk.** A new container, a replaced ECS task or a second engine does not have
+  the posted provider. New or multiple tasks still need baked files or a later shared store: see
+  [Build the engine image](../../deploy/aws.md#step-3-build-the-engine-image).
+- **The ontology's name must work as a file name** when it needs a new file: one with `/` or `\`, one that starts with
+  `.` and an empty one are refused with 400.
+- **A provider that can't be written** (a read-only or full disk, or a `.conf` file that is itself a mount: mount the
+  directory instead) is not registered, and the request fails with 500.
+- **A file the engine can't read stops startup**, with the file or the rule in the log: broken JSON, an unknown
+  `mapping`, or a `minEngineVersion` above the engine's. Before starting an older engine on the same directory, remove
+  the providers it is too old for.
+
 ## Existing indices: Event, Derived and Field (since 0.12.0)
 
 Everything above describes indices written by YANG-DB's own loaders, which carry a `type` field and duplicate each
@@ -402,7 +424,7 @@ Behaviour:
   the query, so the answer is the twin's, `(d:Dragon {color: 'BLACK'})`.
 - **Untyped ends** (`(p:Person)-[:Own]->(n)`) are the base: each dragon comes back once, as a `Dragon`.
 - **Re-registering** the provider with a changed query takes effect on the next query of the node it was registered
-  on. Registration is per node (the providers live in the node's catalog directory): register on every node.
+  on. Registration is per node: register on every node (see [Where a provider is kept](#where-a-provider-is-kept)).
 
 Limits: `Filter` relationships (a relationship type defined by a query) are not supported yet. When a `Filter`
 entity is the target (`eTypeB`) of a `Field` relationship, hops into it work (base pair, then the check), but a hop
