@@ -30,6 +30,7 @@ import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.ContentResponse.Builder;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
+import com.yangdb.fuse.model.transport.Status;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 
 import java.util.Optional;
@@ -72,10 +73,11 @@ public class StandardPageController implements PageController<PageController,Pag
                     .compose();
         } catch (FuseError.FuseErrorException e) {
             //Q87: a page the engine refuses (a search on an index that does not exist): 400 with the reason
-            if (!(e.getError() instanceof FuseError.Refusal)) {
+            final Status refused = StandardQueryController.refusalStatus(e.getError(), INTERNAL_SERVER_ERROR);
+            if (refused == INTERNAL_SERVER_ERROR) {
                 throw e;
             }
-            return Builder.<PageResourceInfo>builder(BAD_REQUEST, BAD_REQUEST)
+            return Builder.<PageResourceInfo>builder(refused, refused)
                     .data(Optional.empty())
                     .error(e)
                     .compose();

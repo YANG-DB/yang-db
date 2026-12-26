@@ -386,13 +386,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q87 — A search that fails on the first page is answered as an empty 201 · **fixed** (0.21; owner decision 2026-12-26: fail loudly)
 - **Cause:** the logging wrappers of the search controllers (`LoggingSearchController`, `LoggingSearchVertexController`) passed on budget refusals (Q67) and turned every other failure into no results. A missing index, for one, looked like a query without matches; that is what hid Q86. It was not only the first page: each hop's first search was swallowed, on any page. A failure later in a scroll already was an error.
-- **Fix (a behaviour change):** a failed search is an error on every route that reads a page.
+- **Fix (a behaviour change):** a failed search is an error on the query, `/run`, page and `nextPageData` routes.
   - **An index that does not exist: 400.** The message names the index, the types stored in it and the ontology: `no index provider is registered for ontology X; the engine searched index y for Y, which does not exist`, or `index y does not exist; the index provider of ontology X names it for Y`.
   - **Any other failure (a 403, a 429, a timeout, a closed index): 500** with OpenSearch's message.
   - A budget refusal stays 422. An index that exists and is empty stays 201 without rows. An ontology without a provider still works when the generated indices exist.
-- **Kept empty on purpose:** a query on nested types alone (`MATCH (p:Profession) RETURN p` in Dragons). They are stored in another type's documents and have no index, so OpenSearch is told to ignore a missing one. `docker/e2e/record_example_pages.py --pages map` runs such a query and fails on an error.
+- **Kept empty on purpose:** a search on nested types alone (`MATCH (p:Profession) RETURN p` in Dragons, or a filter on the professions a hop reached). They are stored in another type's documents and have no index, so OpenSearch is told to ignore a missing one. `docker/e2e/record_example_pages.py --pages map` runs such a query and fails on an error.
 - **Left as is:**
-  - A consistent cursor (`"consistent": true` or `opensearch.paging.mode = pit`) opens its Point in Time on the indices that exist, so a missing index can still be answered without an error.
+  - `POST /query/call` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) answer 2xx for every error, as before. A failed search is now in their body as an error, not as no rows.
+  - A consistent cursor (`"consistent": true` or `opensearch.paging.mode = pit`) opens its Point in Time on the indices that exist. A missing index is skipped without an error when the plan has others; when it has none (also for a nested type alone) the answer is 500 `invalid id: [null]`.
   - An index pattern (`logs-*`) that matches nothing answers no rows: OpenSearch doesn't report that as a failure.
   - The planner's counts (`LoggingReduceController`) still read a failed count as 0. That affects the plan's cost, not the answer.
 - **Tests:** `LoggingSearchBudgetRefusalTest`, `StandardPageDriverMissingIndexTest`, `ElementIndexSearchAppenderNestedTest`, `BudgetRefusalRoutesTest` (over HTTP), `OpenApiStatusesTest`, and `docker/e2e/missing_index.py` in CI's Docker e2e job. A closed index stands for the 500 cases there; a real 403, 429 or timeout was not run.

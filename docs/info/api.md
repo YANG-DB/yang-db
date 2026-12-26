@@ -73,7 +73,7 @@ hits, time, the planner's estimate against the real count) in a `profile` field:
 as on the other `/run` routes.
 
 A search that fails is an error, not an answer without rows (since 0.21, KNOWN_ISSUES Q87; before, 201 with no rows). On
-every route that reads a page:
+the query, `/run`, page and `nextPageData` routes:
 
 | What happened | Status |
 |---|---|
@@ -83,7 +83,9 @@ every route that reads a page:
 | OpenSearch refused or failed the search (403, 429, a timeout, a closed index) | 500 with OpenSearch's message |
 
 A type stored only inside another type's documents (`nested`) has no index, so a query on it alone answers no rows. A
-consistent cursor (`"consistent": true`) skips the indices that do not exist, so it can still answer no rows for a missing one.
+consistent cursor (`"consistent": true`) skips a missing index when the query has others, and
+answers 500 `invalid id: [null]` when none exists.
+`POST /fuse/query/call` and the GraphApi routes put any error in the body and still answer 2xx.
 
 There is no SQL query endpoint. Every registered language also answers on `[POST] /fuse/query/{lang}` and
 `[GET|POST] /fuse/query/{lang}/run`; an unknown `{lang}` returns 404 with the list of available languages.

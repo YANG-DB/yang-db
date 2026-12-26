@@ -290,7 +290,10 @@ public abstract class QueryDriverBase implements QueryDriver {
         //activate profile flag
         queryResource.getRequest().getCreateCursorRequest().withProfile(true);
         //execute query
-        this.getQueryResourceInfo(queryResource.getRequest(), this.getInfo(queryId));
+        final FuseError failed = this.getQueryResourceInfo(queryResource.getRequest(), this.getInfo(queryId)).get().getError();
+        //a failed run has no profile; one that ran out of its budget has
+        if (failed != null && !(failed instanceof FuseError.Unprocessable))
+            throw new FuseError.FuseErrorException(failed.getErrorDescription(), failed);
 
         if(this.getInfo(queryId).get().getError()!=null)
             return Optional.of(this.getInfo(queryId).get().getError());

@@ -106,7 +106,7 @@ public class BudgetRefusalRoutesTest {
         CursorDriver cursors = (CursorDriver) Proxy.newProxyInstance(BudgetRefusalRoutesTest.class.getClassLoader(),
                 new Class[]{CursorDriver.class}, (proxy, method, args) -> "create".equals(method.getName())
                         ? Optional.of(new CursorResourceInfo("/fuse/query/" + args[0] + "/cursor/1", "1",
-                        (CreateCursorRequest) args[1], "/fuse/query/" + args[0] + "/cursor/1/page")) : null);
+                        (CreateCursorRequest) args[1], "/fuse/query/" + args[0] + "/cursor/1/page")) : Optional.empty());
         return new QueryDriverBase(cursors, pages, null, type -> query -> shortestPath(),
                 query -> INVALID.equals(query.getName()) || INVALID.equals(query.getOnt())
                 ? new ValidationResult(false, "stub", "not allowed") : ValidationResult.OK, new InMemoryResourceStore(), URLS) {
@@ -308,6 +308,10 @@ public class BudgetRefusalRoutesTest {
             Assert.assertEquals(reply.body, status, reply.status);
             Assert.assertTrue(reply.body, reply.body.contains(reason));
         }
+        // the profile route runs the stored query again; it has no 4xx for a run that fails
+        Reply profile = call("GET", "/fuse/query/" + id + "2/profile", null);
+        Assert.assertEquals(profile.body, 500, profile.status);
+        Assert.assertTrue(profile.body, profile.body.contains(reason));
     }
 
     private static void assertRefused(Reply reply) throws IOException {

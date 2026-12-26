@@ -159,8 +159,8 @@ public class StandardCursorDriver extends CursorDriverBase {
         // the PIT lives while the cursor may still be read: the query's ttl between pages (each search extends it)
         long keepAlive = queryTtl > 0 ? queryTtl : DEFAULT_PIT_KEEP_ALIVE_MS;
         CreatePitRequest request = new CreatePitRequest(TimeValue.timeValueMillis(keepAlive), false, indices);
-        // the schema may name indices that don't exist (a type with no data yet, e.g. Dragons' profession): a scroll
-        // search skips them, so the PIT does too
+        // the schema may name indices that don't exist (a nested type, e.g. Dragons' profession, or a type with no data
+        // yet), and the plan's searches may not need them: the PIT skips them. Q87: a scroll search on one is refused
         request.indicesOptions(org.opensearch.action.support.IndicesOptions.LENIENT_EXPAND_OPEN);
         CreatePitResponse response = this.client.execute(CreatePitAction.INSTANCE, request).actionGet();
         String pitId = response.getId();
