@@ -86,12 +86,22 @@ def note(hist, version):
     return f"- Coverage: {r['line']}% of lines, measured by JaCoCo in CI on the release commit{tail}."
 
 
+def find_coverage_json(root):
+    """coverage.json inside a downloaded artifact directory. `gh run download -n coverage -D d` writes it to
+    d/coverage.json, but with `-p` too it goes to d/coverage/coverage.json (one folder per artifact), so look at both."""
+    root = pathlib.Path(root)
+    for c in (root / "coverage.json", root / "coverage" / "coverage.json"):
+        if c.is_file():
+            return c
+    raise FileNotFoundError(f"no coverage.json under {root}")
+
+
 def from_run(run_id):
     """Line coverage of a CI run's `coverage` artifact (coverage.json), downloaded with gh."""
     with tempfile.TemporaryDirectory() as d:
-        subprocess.run(["gh", "run", "download", str(run_id), "-n", "coverage", "-D", d, "-p", "coverage.json"],
+        subprocess.run(["gh", "run", "download", str(run_id), "-n", "coverage", "-D", d],
                        check=True, capture_output=True)
-        return json.loads((pathlib.Path(d) / "coverage.json").read_text())["line"]
+        return json.loads(find_coverage_json(d).read_text())["line"]
 
 
 def main(argv=None):

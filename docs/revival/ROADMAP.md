@@ -690,6 +690,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [ ] 2026-12-25 **Q85** (open owner decision) a `shortestPath()` probe the validator refuses still answers 500, not 400.
 
 ### Remaining for 0.20.0 (2026-12-25)
+- [x] 2026-12-25 `release_coverage.py record --run <id>` read no file: `gh run download -n coverage -p coverage.json` put it in a `coverage/` folder. It now downloads by name only and looks in both places (unit test, no network); checked against a main CI run (64.6%).
 - [x] Release prep (this PR, `release-prep/0.20.0`): poms (26) and the MCP server version set to `0.20.0`, notes [v0.20.0.md](../releases/v0.20.0.md), the releases page (a 0.20.0 column and three rows), the timeline (the planned 0.20.0 became the entry; what moved out went to "Later"), the site's Done and Next lists. OpenTelemetry, the 1 TB run part 2, S7 with vectors, F45, F48, F49 and F51.3 are not in 0.20.0; F35.3b PR B and C and projection slicing are planned for 0.21.0. Not run on AWS; not measured: coverage, AWS cost, the parallel-bulk gain on AWS.
 - [x] Date and coverage PR (this PR): proposed release date 2026-12-26 (re-check on the tag day) and 64.6% line coverage (JaCoCo, CI coverage artifact of main 8272d57; +0.7 points against 0.19.0's 63.9%); `docs/coverage-history.json` has the 0.20.0 row.
 - [ ] The release itself (tag `v0.20.0`, GitHub release, published-image end-to-end run) and the post-release PR: only on the owner's word.

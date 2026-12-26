@@ -95,5 +95,29 @@ class CliTest(unittest.TestCase):
         self.assertEqual(rc.main(["--check", "--history", self.hist]), 1)
 
 
+class FindCoverageJsonTest(unittest.TestCase):
+    def _put(self, root, *parts):
+        f = pathlib.Path(root, *parts)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text('{"line": 64.6}')
+        return f
+
+    def test_flat_layout_of_download_by_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self._put(d, "coverage.json")
+            self.assertEqual(rc.find_coverage_json(d), f)
+
+    def test_nested_layout_when_a_pattern_is_given(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self._put(d, "coverage", "coverage.json")
+            self._put(d, "coverage", "html", "coverage.json")  # a nested report file is not the one
+            self.assertEqual(rc.find_coverage_json(d), f)
+
+    def test_missing_file_is_a_clear_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(FileNotFoundError):
+                rc.find_coverage_json(d)
+
+
 if __name__ == "__main__":
     unittest.main()
