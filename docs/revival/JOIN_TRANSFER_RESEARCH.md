@@ -1,6 +1,8 @@
 # Joining across indices and nodes: how the ids should travel
 
-Status: **research only** (2026-12-26). No engine code changed. Code references are to `main` at `0befacac2`. Steps
+Status: **research only** (2026-12-26). No engine code changed. Related: ROADMAP 7.9 and F5 (routing), F31 (staged
+execution), and the [OpenSearch 3.9 feature review](OPENSEARCH_39_LUCENE_105_FEATURE_REVIEW.md), which set the bitmap
+filter aside because our ids are strings. Code references are to `main` at `0befacac2`. Steps
 marked *estimate* are not measured, and anything we could not confirm from a source is marked **unverified**.
 
 ## The question
@@ -15,10 +17,11 @@ it? Would it be better to store the documents that join on the same shard (co-lo
    so it must test every candidate document instead of looking ids up in the index. Its false positives also grow
    with the size of the *index*, not of the filter: in our test a 1,000-id filter returned 33% extra rows.
 2. **For numeric ids, a roaring bitmap is the better filter.** It is exact and OpenSearch supports it. With 200,000
-   ids it took 12 ms and 86 KB, against 326 ms and 3.1 MB for today's chunks of 10,000 string ids. Our ids are
-   strings, so using it needs a numeric id field and a reindex.
-3. **Sending the ids is probably not our bottleneck.** Reading one page of 10,000 matching documents took about 94 ms,
-   of which the filter was about 16 ms. An earlier benchmark raised the chunk from 1,000 to 10,000 ids: OpenSearch did
+   densely numbered ids, one bitmap search took 12 ms and 86 KB. The same ids as strings took 326 ms and 3.1 MB in
+   chunks of 10,000, as today, or 185 ms in the largest chunks allowed. Our ids are strings, so using a bitmap needs a
+   numeric id field and a reindex.
+3. **Sending the ids is probably not our bottleneck.** A search for 10,000 ids took about 16 ms when it only counted the
+   matches and about 94 ms when it returned the first 10,000 documents. An earlier benchmark raised the chunk from 1,000 to 10,000 ids: OpenSearch did
    half the work and end-to-end latency did not improve ([benchmark, phase 7.4](../benchmark.md#phase-74-growing-bulks)).
 4. **The larger gain should be reading fewer rows:** when the far side of a hop is the smaller set, send *its* ids too,
    so that the shards drop the rows we would throw away. This needs no reindex.
@@ -111,10 +114,8 @@ on a 2.19.7 container. Nothing was run on 3.9 or 3.10.1.
 **Amazon OpenSearch Service.**
 - It accepts [custom plugins](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/custom-plugins.html),
   including ones that add query types (`SearchPlugin`), so a Bloom query plugin is possible in principle.
-- That page is inconsistent about versions: it says "version 2.15", "2.15 or later", and a descriptor of the form
-  `2.x.x`. Support on 3.9 is **unverified**.
-- ROADMAP F31 says an OpenSearch plugin "can't be installed on Amazon OpenSearch Service". That is out of date as a
-  general statement. This PR does not edit the roadmap.
+- That page says "2.15 or later" in one place, but every version it names is a 2.x one. Support on 3.9 is
+  **unverified**.
 - The separate [Optimized engine](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/optimized-log-analytics-queries.html)
   supports joins in PPL and SQL. It does not support scroll, `must_not` or vector fields, all of which YANG-DB uses, so
   it is not a drop-in option.
@@ -174,13 +175,20 @@ searched all 3. Every case took about 1 ms, so there was no time difference to s
 
 **Smaller side first.**
 - The planner already starts at the smallest entity. It does not see a small far side behind a large hop. Example: one
-  person (count 1) who owns a million things, joined to 100 matching horses. It starts at the person and reads all
-  million relationships.
+  person (count 1) who owns 90,000 things, joined to 100 matching horses. It starts at the person and reads all 90,000
+  relationships. Above 100,000 per node the shipped budget refuses the query (`maxEdgesPerNode`).
 - A far-side filter would fetch the 100 horse ids first and add `terms entityB.id [100 ids]` to the relationship
   search. The count of both ends is already taken during planning.
 - It does not help a single hop whose two sides are both large, or a hop whose far side has no filter.
 - Where the filtered property is already copied onto the relationship document (redundant fields), the engine can
   filter there today, and this adds nothing.
+- Risks the design note must settle:
+  - The far set must be complete. A truncated set, or one read before a later write, would silently drop rows. The
+    planner's counts are cached, so the real size has to be checked when the ids are read. Above the cap, fall back
+    to today's search.
+  - `OPTIONAL` and `NOT` patterns and derived entities (capped at 10,000 values) need their own rules, or are left out.
+  - The far ids are sent again with every chunk of near ids.
+  - Budgets would count fewer relationships, so some queries refused today would succeed.
 
 **Chunking.** Raising `unipop.bulk.max` to 50,000 is only a setting. Phase 7.4 suggests the end-to-end gain would be
 small, so measure it before changing the default.
@@ -206,6 +214,8 @@ set, not for a single hop.
   engine splits the ids by shard and sends each shard its own part, which is new code.
 - *What it costs.* A reindex. All relationships of a very connected node also land on one shard.
   `index.routing_partition_size` spreads them, and gives back part of the saving.
+- *Migration risk.* Loading a relationship again with a different routing value can leave two documents with the same
+  `_id` on different shards, and reading or deleting it by id then needs the routing value.
 
 **Several engines.** Today no engine sends ids to another; each query runs in one engine. If one query is ever split
 across engines (ROADMAP F31), the set to exchange should be a roaring bitmap when ids are numeric, and a sorted,
@@ -225,12 +235,13 @@ Goal: find out which part of a hop costs the most, on real engine queries, befor
 
 **Data.** The generated 10,000,000 Horse rows of the AWS smoke test are entities without relationships, so they can
 measure a filter on ids but not a hop. For hops, use `benchmarks/engine/scale_data.py`: about 455 copies of the
-tutorial data give about 10,000,000 rows. The copies are separate graphs, so add one generated owner with 1,000,000
-relationships for the hub case. Start with 45 copies (about 1,000,000 rows) and go on only if the disk and the load
+tutorial data give about 10,000,000 rows. The copies are separate graphs, so add one generated owner with 90,000
+relationships for the hub case, under the shipped limit of 100,000 per node. Start with 45 copies (about 1,000,000 rows) and go on only if the disk and the load
 time allow it.
 
-**Queries:** a selective start; a start of 1,000, 10,000, 50,000, 200,000 and 1,000,000 ids; a two-hop query whose last
-entity has a small filter; and the hub case. Run each with 1 and 3 shards.
+**Queries:** a selective start; starts of 1,000, 10,000, 50,000 and 200,000 ids; a two-hop query whose last entity has a
+small filter; and the hub case. Run each with 1 and 3 shards. One copy has 1,000 dragons, its largest entity type, so
+45 copies reach a start of 45,000 ids and 455 copies reach 455,000.
 
 | Measure | How |
 |---|---|
@@ -248,7 +259,7 @@ same rows.
 
 **What the results decide:**
 - Build step 1 if at least one realistic query keeps less than half the rows it reads.
-- Consider bitmaps if the filter itself takes over 20% of a query's time.
+- Consider bitmaps if replaying a query's searches with a bitmap cuts its end-to-end time by over 20%.
 - Consider routing if small hops on 3 or more shards, on more than one node, are slowed by fan-out. One local node
   cannot show this.
 
@@ -263,7 +274,7 @@ hours per unit in [EFFICIENCY.md](agents/EFFICIENCY.md).
 |---:|---|---|---:|---|---:|---:|
 | 0 | Run the measurement plan | none | 3 | Sonnet; Opus reads the results | $15–18 | ~1 |
 | 1 | Far-side filter: when the far side's count is small, send its ids with the relationship search | step 0 shows rows read and dropped | 5 | Opus | $25–50 | ~1.6 |
-| 2 | Sort each chunk's ids, refuse `unipop.bulk.max` above 65,536, choose its default from step 0 | none for the check; step 0 for the default | 1 | Opus | $5–6 | ~0.3 |
+| 2 | Sort each chunk's ids, warn at startup when `unipop.bulk.max` is above 65,536 (the index limit can be raised), choose its default from step 0 | none for the warning; step 0 for the default | 1 | Opus | $5–6 | ~0.3 |
 | 3 | Route relationships by their near end, as an index provider setting (ROADMAP 7.9) | fan-out hurts on several nodes | 8 | Opus | $40–80 | ~2.6 |
 | 4 | Bitmap filter for ontologies with integer ids, refused on any other field type | filter time matters and a user has integer ids | 5 | Opus | $25–50 | ~1.6 |
 | 5 | Shared id sets between engines: bitmap, or compressed list | only as part of F31 | sized with F31 | Opus | not estimated | not estimated |
