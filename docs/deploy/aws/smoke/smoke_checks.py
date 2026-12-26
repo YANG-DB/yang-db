@@ -1476,12 +1476,14 @@ def start_renewals(renew_cmd, every_minutes):
         while not stop.wait(every_minutes * 60):
             written.append(subprocess.run(renew_cmd, shell=True).returncode == 0)
 
-    threading.Thread(target=loop, daemon=True).start()
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
 
     def finish():
         stop.set()
+        thread.join(60)   # a renewal that is running counts
         add(f"engine-role credentials renewed every {every_minutes:g} minutes during the checks", "-",
-            f"{sum(written)} of {len(written)} renewals written", None)
+            f"{sum(written)} of {len(written)} renewals written", written[-1] if written else None)   # a short run has none; a broken renewal must show before a run is long enough to need it
     return finish
 
 

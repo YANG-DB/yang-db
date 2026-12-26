@@ -1805,6 +1805,16 @@ echo '{"value":"OIDC-VALUE"}'
         self.assertNotRegex(open(out).read(), "KEYVALUE|SECRETVALUE|TOKENVALUE")
         self.assertRegex(sc.rows[-1][2], r"^\d+ of \d+ renewals written$")
 
+    def test_the_renewal_row_fails_when_the_last_renewal_failed_and_is_info_when_none_was_due(self):
+        sc = HopExpectations().load()
+        for command, minutes, wait, want in (("exit 1", 0.001, 0.5, "FAIL"), ("exit 0", 0.001, 0.5, "pass"), ("exit 1", 60, 0, "info")):
+            sc.rows.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                finish = sc.start_renewals(command, minutes)
+                time.sleep(wait)
+                finish()
+            self.assertEqual(want, sc.rows[-1][3].lower() if want == "info" else sc.rows[-1][3], command)
+
     def test_a_failed_renewal_is_counted_and_the_next_one_still_runs(self):
         sc = HopExpectations().load()
         sc.rows.clear()

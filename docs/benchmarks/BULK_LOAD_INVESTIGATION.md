@@ -53,9 +53,9 @@ not be told apart.
 
 ### 3. Expired engine credentials (ruled out for this run, real for long runs)
 
-`smoke.sh assume` assumes the engine role once (role chaining from the OIDC role: at most one hour), and `start_engine`
-passes the keys as environment variables; only the separate renewal engine (port 8889) refreshes. A check after one hour
-gets 403s. In this run the engine and the domain calls answered correctly after the load (the Dragon latency rows, the
+`smoke.sh assume` assumed the engine role once (role chaining from the OIDC role: at most one hour), and `start_engine`
+passed the keys as environment variables; only the separate renewal engine (port 8889) refreshed. A check after one hour
+got 403s. In this run the engine and the domain calls answered correctly after the load (the Dragon latency rows, the
 Horse count equal on both sides), so the credentials were still valid. The 1,000,000-row run's expired token is this:
 its checks step ran longer. Fixed on 2026-12-26 (not yet run on AWS):
 [runs longer than an hour](../deploy/aws/smoke/README.md#runs-longer-than-an-hour-built-2026-12-26-not-yet-run-on-aws).

@@ -28,12 +28,16 @@
 #   smoke.sh restart-cmd print the command that restarts the engine (every task, then the balancer)
 #
 # Needs: aws CLI, jq, python3 with botocore (sigv4_call.py), docker (engine). Credentials of the deployer role in the
-# environment (the workflow gets them from OIDC). No credential is ever printed or an argument.
+# environment (the workflow gets them from OIDC). No credential is ever an argument, and none is printed but
+# as the ::add-mask:: lines that hide it in the workflow's log (stderr).
 #
 # Settings (environment):
 #   AWS_REGION             required, e.g. us-east-2
 #   OPENSEARCH_VERSION     default 2.19 (domain engine version OpenSearch_<it>)
-#   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user
+#   DEPLOYER_ROLE_ARN      required for create and fgac: the identity that is the domain's master user; and in the workflow for
+#                          assume, refresh and renew, which sign in as it again
+#   SMOKE_ENGINE_CREDS_DIR default /tmp/smoke-engine-creds: the engine role's credentials for the engine and the checks (assume)
+#   SMOKE_CREDS_DIR        default /tmp/smoke-creds: the 15-minute ones of the second engine (refresh, renew)
 #   ENGINE_ROLE_NAME       default yangdb-smoke-engine
 #   ENGINE_IMAGE           default yangdb/yang.db:Dragons (built by the workflow)
 #   SMOKE_ENGINE_IMAGE     optional, workflow input engine_image: a published image, exactly ghcr.io/yang-db/yang.db:<X.Y.Z> (release tag, no
@@ -679,8 +683,10 @@ write_process_credentials() {
             --role-session-name yangdb-smoke --duration-seconds "$seconds" --output json --query 'Credentials' 2> "$err")"; }; then
         # only the error code and the operation: the whole message names the account and the roles
         echo "assuming the engine role failed: $(grep -oE '\([A-Za-z]+\) when calling the [A-Za-z]+ operation' "$err" || echo 'no AWS error code')" >&2
+        rm -f "$err"
         return 1
     fi
+    rm -f "$err"
     mkdir -p "$dir" && chmod 755 "$dir" || return 1   # this folder, the profile and the file: readable by the container's user
     [ -f "$dir/config" ] || { printf '[default]\ncredential_process = cat /creds/current.json\n' > "$dir/config"; chmod 644 "$dir/config"; }
     CREDS_JSON="$out" python3 - "$dir" <<'PY'

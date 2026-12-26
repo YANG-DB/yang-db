@@ -124,7 +124,8 @@ hour whatever the role's maximum is). The engine and the script held the first s
 
 - **Renewal:** `smoke_checks.py --renew-every 15 --renew-cmd "smoke.sh assume"` runs `smoke.sh assume` in the background while the checks
   run. Each time it asks GitHub for a new OIDC token, signs in as the deployer role again and assumes the engine role for another hour. A failed
-  renewal is tried again 15 minutes later. The row `engine-role credentials renewed every 15 minutes` says how many were written.
+  renewal is tried again 15 minutes later. The row `engine-role credentials renewed every 15 minutes` says how many were
+  written, and is a `FAIL` when the last one was not.
 - **The script's own calls** read the credentials file on every request (`SMOKE_CREDS_FILE`).
 - **The engine renews by itself, with no restart:** its SDK reads the file through `credential_process` and asks again when its set is about to
   expire. This is the path `--phase refresh` already checked on a real domain with 15-minute credentials.
