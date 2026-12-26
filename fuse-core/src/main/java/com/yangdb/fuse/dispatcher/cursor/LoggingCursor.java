@@ -68,7 +68,8 @@ public class LoggingCursor implements Cursor {
             if (refused != null) {
                 throw refused;
             }
-            throw new FuseError.FuseErrorException(new FuseError("Cursor Error",ex));
+            //Q87: with its message and cause, so the page driver can tell a missing index from another failure
+            throw new FuseError.FuseErrorException(ex.getMessage(), ex, new FuseError("Cursor Error",ex));
         } finally {
             metricRegistry.counter(CURSOR_COUNT).dec(1);
             if (!thrownException) {

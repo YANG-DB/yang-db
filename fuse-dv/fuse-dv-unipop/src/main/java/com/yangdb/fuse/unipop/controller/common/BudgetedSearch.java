@@ -76,19 +76,6 @@ public final class BudgetedSearch {
     }
 
     /**
-     * Q67: what a logging search wrapper answers for a failed search. A budget refusal goes on to the caller (422): the
-     * frontier is checked before the search is sent, inside the wrapper, which answered it with an empty hop (HTTP 201,
-     * rows missing, no flag). Any other failure keeps its old answer, {@code empty}.
-     */
-    public static <T> T emptyUnlessRefused(Exception ex, T empty) {
-        BudgetExceededException refusal = BudgetExceededException.in(ex);
-        if (refusal != null) {
-            throw refusal;
-        }
-        return empty;
-    }
-
-    /**
      * Q69: a search of a step with no limit of its own ({@code builder.isCapped()}) reads at most the engine's cap
      * ({@code opensearch.default_search_size}). Reading past it with rows left does what the budget of the page call
      * running now says ({@code onBreach}); without a budget it is refused, as {@code fail} is the default. Before this

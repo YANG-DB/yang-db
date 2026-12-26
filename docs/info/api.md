@@ -75,6 +75,21 @@ hits, time, the planner's estimate against the real count) in a `profile` field:
 400 for a refused query, 422 for a refused traversal budget and 500 when the engine failed, with the error in `data`,
 as on the other `/run` routes.
 
+A search that fails is an error, not an answer without rows (since 0.21, KNOWN_ISSUES Q87; before, 201 with no rows). On
+the query, `/run`, page and `nextPageData` routes:
+
+| What happened | Status |
+|---|---|
+| The query matches nothing, or its index is empty | 201 (200 for `nextPageData`), no rows |
+| The query names an index that does not exist | 400; the message names the index, its types and the ontology, and says when no index provider is registered for it |
+| A traversal budget ran out (`onBreach: fail`) | 422 |
+| OpenSearch refused or failed the search (403, 429, a timeout, a closed index) | 500 with OpenSearch's message |
+
+A type stored only inside another type's documents (`nested`) has no index, so a query on it alone answers no rows. A
+consistent cursor (`"consistent": true`) skips a missing index when the query has others, and
+answers 500 `invalid id: [null]` when none exists.
+`POST /fuse/query/call` and the GraphApi routes put any error in the body and still answer 2xx.
+
 There is no SQL query endpoint. Every registered language also answers on `[POST] /fuse/query/{lang}` and
 `[GET|POST] /fuse/query/{lang}/run`; an unknown `{lang}` returns 404 with the list of available languages.
 

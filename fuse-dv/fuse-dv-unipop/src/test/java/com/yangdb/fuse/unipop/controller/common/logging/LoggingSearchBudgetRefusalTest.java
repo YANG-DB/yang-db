@@ -31,19 +31,20 @@ import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.junit.Assert;
 import org.junit.Test;
 import org.mockito.Mockito;
+import org.opensearch.index.IndexNotFoundException;
 import org.unipop.query.search.SearchQuery;
 import org.unipop.query.search.SearchVertexQuery;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Iterator;
 
 import static org.mockito.Mockito.when;
 
 /**
  * Q67: the engine wraps every search controller in a logging wrapper that answered any failure with an empty hop. The
  * frontier ({@code maxFrontier}) is checked before the search is sent, inside that wrapper, so a breach with
- * {@code onBreach: fail} gave HTTP 201 with rows missing and no flag. A budget refusal now goes on to the caller.
+ * {@code onBreach: fail} gave HTTP 201 with rows missing and no flag. A budget refusal now goes on to the caller, and
+ * since Q87 so does every other failure.
  */
 public class LoggingSearchBudgetRefusalTest {
 
@@ -90,29 +91,43 @@ public class LoggingSearchBudgetRefusalTest {
         }
     }
 
+    /** Q87: any other failure was answered with an empty hop, so a missing index looked like a query without matches */
     @Test
-    public void testVertexSearchKeepsAnsweringAnyOtherFailureWithAnEmptyHop() {
+    public void testVertexSearchPassesAnyOtherFailureOn() {
+        IndexNotFoundException missing = new IndexNotFoundException("flight");
         SearchVertexQuery.SearchVertexController inner = Mockito.mock(SearchVertexQuery.SearchVertexController.class);
-        when(inner.search(Mockito.any())).thenThrow(new IllegalStateException("index missing"));
+        when(inner.search(Mockito.any())).thenThrow(missing);
 
-        Iterator<Edge> edges = new LoggingSearchVertexController(inner, new MetricRegistry()).search(query(1));
-
-        Assert.assertFalse(edges.hasNext());
+        try {
+            new LoggingSearchVertexController(inner, new MetricRegistry()).search(query(1));
+            Assert.fail("a failed search was answered with an empty hop");
+        } catch (IndexNotFoundException e) {
+            Assert.assertSame(missing, e);
+        }
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    public void testSearchPassesABudgetRefusalOnAndKeepsAnsweringAnyOtherFailureWithNothing() {
-        SearchQuery.SearchController inner = Mockito.mock(SearchQuery.SearchController.class);
-        when(inner.search(Mockito.any())).thenThrow(REFUSAL).thenThrow(new IllegalStateException("index missing"));
-        LoggingSearchController controller = new LoggingSearchController(inner, new MetricRegistry());
-
-        try {
-            controller.search(Mockito.mock(SearchQuery.class));
-            Assert.fail("a budget refusal was answered with no elements");
-        } catch (BudgetExceededException e) {
-            Assert.assertSame(REFUSAL, e);
+    public void testSearchPassesABudgetRefusalAndAnyOtherFailureOn() {
+        for (RuntimeException failure : new RuntimeException[]{REFUSAL, new IndexNotFoundException("flight"),
+                new IllegalStateException("429 too many requests")}) {
+            SearchQuery.SearchController inner = Mockito.mock(SearchQuery.SearchController.class);
+            when(inner.search(Mockito.any())).thenThrow(failure);
+            try {
+                new LoggingSearchController(inner, new MetricRegistry()).search(Mockito.mock(SearchQuery.class));
+                Assert.fail("a failed search was answered with no elements: " + failure);
+            } catch (RuntimeException e) {
+                Assert.assertSame(failure, e);
+            }
         }
-        Assert.assertFalse(controller.search(Mockito.mock(SearchQuery.class)).hasNext());
+    }
+
+    /** a search that matches nothing is still an answer without elements */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testASearchWithoutMatchesAnswersNothing() {
+        SearchQuery.SearchController inner = Mockito.mock(SearchQuery.SearchController.class);
+        when(inner.search(Mockito.any())).thenReturn(Collections.emptyIterator());
+        Assert.assertFalse(new LoggingSearchController(inner, new MetricRegistry()).search(Mockito.mock(SearchQuery.class)).hasNext());
     }
 }

@@ -83,7 +83,7 @@ public class StandardPageDriverBudgetTest {
     }
 
     private static StandardPageDriver driver(TraversalBudget caps) {
-        return new StandardPageDriver(null, null, null, new TraversalBudgetSettings(caps));
+        return new StandardPageDriver(null, null, null, new TraversalBudgetSettings(caps), null);
     }
 
     private static CursorResource cursor(StubCursor stub, TraversalBudget requested) {
@@ -193,11 +193,11 @@ public class StandardPageDriverBudgetTest {
     public void testRequestBudgetLowersTheMaxPathsCapNeverRaisesIt() {
         TraversalBudgetSettings defaults = TraversalBudgetSettings.fromConfig(ConfigFactory.empty());
         StubCursor lowered = new StubCursor(1);
-        new StandardPageDriver(null, null, null, defaults)
+        new StandardPageDriver(null, null, null, defaults, null)
                 .nextResults(HOP, cursor(lowered, new TraversalBudget().withMaxPaths(2L)), 10);
         assertEquals(Long.valueOf(2), lowered.seen.get().getBudget().getMaxPaths());
         StubCursor raised = new StubCursor(1);
-        new StandardPageDriver(null, null, null, defaults)
+        new StandardPageDriver(null, null, null, defaults, null)
                 .nextResults(HOP, cursor(raised, new TraversalBudget().withMaxPaths(1_000_000L)), 10);
         assertEquals(Long.valueOf(100_000), raised.seen.get().getBudget().getMaxPaths());
     }

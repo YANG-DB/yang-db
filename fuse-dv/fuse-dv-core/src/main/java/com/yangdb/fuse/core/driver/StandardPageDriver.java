@@ -29,6 +29,7 @@ import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.executor.ontology.schema.OntologySchemas;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
@@ -39,10 +40,13 @@ import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
+import org.opensearch.ExceptionsHelper;
+import org.opensearch.index.IndexNotFoundException;
 
 import java.util.List;
 
@@ -53,9 +57,10 @@ public class StandardPageDriver extends PageDriverBase {
     //region Constructors
     @Inject
     public StandardPageDriver(ResourceStore resourceStore, AppUrlSupplier urlSupplier, GraphWriterStrategy strategy,
-                              TraversalBudgetSettings budgets) {
+                              TraversalBudgetSettings budgets, OntologySchemas ontologies) {
         super(resourceStore, urlSupplier, strategy);
         this.budgets = budgets;
+        this.ontologies = ontologies;
     }
     //endregion
 
@@ -87,7 +92,18 @@ public class StandardPageDriver extends PageDriverBase {
                     isPlainScan(queryResource.getAsgQuery()) && !(request instanceof CreateGraphCursorRequest));
             cursorResource.setBudgetScope(scope);
         }
-        QueryResultBase results = scope.run(() -> cursorResource.getCursor().getNextResults(pageSize));
+        QueryResultBase results;
+        try {
+            results = scope.run(() -> cursorResource.getCursor().getNextResults(pageSize));
+        } catch (RuntimeException e) {
+            // Q87: a search on an index that does not exist is a mapping to fix: a refusal that names it
+            IndexNotFoundException missing = (IndexNotFoundException) ExceptionsHelper.unwrap(e, IndexNotFoundException.class);
+            if (missing == null) {
+                throw e;
+            }
+            FuseError.Refusal refusal = ontologies.missingIndex(queryResource.getAsgQuery().getOnt(), missing.getIndex().getName());
+            throw new FuseError.FuseErrorException(refusal.getErrorDescription(), e, refusal);
+        }
         if (results != null && scope.getBreach() != null) {
             results.setTruncated(scope.getBreach());
         } else if (results != null && results.getTruncated() == null && results.getSize() < pageSize) {
@@ -109,5 +125,6 @@ public class StandardPageDriver extends PageDriverBase {
     }
 
     private final TraversalBudgetSettings budgets;
+    private final OntologySchemas ontologies;
     //endregion
 }

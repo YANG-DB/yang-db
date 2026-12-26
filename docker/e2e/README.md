@@ -57,6 +57,14 @@ It writes into each ontology's `projection_<ontology>` index and deletes what it
 The class hierarchies page (`hierarchies`, F47) first registers its ontology with `register_animals.py`, and each of its
 class queries is also run for each subtype and must return the same rows together.
 
+## A query on a missing index is an error (Q87)
+`missing_index.py` queries a small ontology with no index provider, with one that names a missing index, and with that
+index empty and then closed. Run it once per engine: the provider stays registered.
+
+```bash
+python3 docker/e2e/missing_index.py
+```
+
 ## A restart keeps a posted index provider (Q86)
 `provider_restart.py` registers a small ontology and its index provider, restarts the engine and requires the same
 provider and the same rows:

@@ -386,6 +386,20 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Flagged here, fixed in Q92:** `DirectoryOntologyProvider` had the same path, write and broken-file problems.
 - **Tests:** `DirectoryIndexProviderTest`, and `docker/e2e/provider_restart.py` in CI's Docker e2e job.
 
+### Q87 — A search that fails on the first page is answered as an empty 201 · **fixed** (0.21; owner decision 2026-12-26: fail loudly)
+- **Cause:** the logging wrappers of the search controllers (`LoggingSearchController`, `LoggingSearchVertexController`) passed on budget refusals (Q67) and turned every other failure into no results. A missing index, for one, looked like a query without matches; that is what hid Q86. It was not only the first page: each hop's first search was swallowed, on any page. A failure later in a scroll already was an error.
+- **Fix (a behaviour change):** a failed search is an error on the query, `/run`, page and `nextPageData` routes.
+  - **An index that does not exist: 400.** The message names the index, the types stored in it and the ontology: `no index provider is registered for ontology X; the engine searched index y for Y, which does not exist`, or `index y does not exist; the index provider of ontology X names it for Y`.
+  - **Any other failure (a 403, a 429, a timeout, a closed index): 500** with OpenSearch's message.
+  - A budget refusal stays 422. An index that exists and is empty stays 201 without rows. An ontology without a provider still works when the generated indices exist.
+- **Kept empty on purpose:** a search on nested types alone (`MATCH (p:Profession) RETURN p` in Dragons, or a filter on the professions a hop reached). They are stored in another type's documents and have no index, so OpenSearch is told to ignore a missing one. `docker/e2e/record_example_pages.py --pages map` runs such a query and fails on an error.
+- **Left as is:**
+  - `POST /query/call` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) answer 2xx for every error, as before. A failed search is now in their body as an error, not as no rows.
+  - A consistent cursor (`"consistent": true` or `opensearch.paging.mode = pit`) opens its Point in Time on the indices that exist. A missing index is skipped without an error when the plan has others; when it has none (also for a nested type alone) the answer is 500 `invalid id: [null]`.
+  - An index pattern (`logs-*`) that matches nothing answers no rows: OpenSearch doesn't report that as a failure.
+  - The planner's counts (`LoggingReduceController`) still read a failed count as 0. That affects the plan's cost, not the answer.
+- **Tests:** `LoggingSearchBudgetRefusalTest`, `StandardPageDriverMissingIndexTest`, `ElementIndexSearchAppenderNestedTest`, `BudgetRefusalRoutesTest` (over HTTP), `OpenApiStatusesTest`, and `docker/e2e/missing_index.py` in CI's Docker e2e job. A closed index stands for the 500 cases there; a real 403, 429 or timeout was not run.
+
 ### Q92 — An ontology's name is written into a file path unchecked; a broken ontology file is read as empty · **fixed** (0.21, 2026-12-26)
 - **Found** by the review of #570 (Q86).
 - **Symptom:** `POST /fuse/catalog/ontology` with `"ont": "../x"` wrote `x.json` outside the `ontology` directory. The file was not written atomically, so an engine killed while writing left half a file, and the next startup read that as an ontology without types, without an error.
@@ -393,10 +407,6 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Also changed:** a JSON object without `ont` is not an ontology: it is skipped with a warning in the log. The shipped `mapping.json` (the mapping provider's) and `OntologyStructure.json` are such files; `GET /fuse/catalog/ontology` listed each as an ontology without a name. An ontology that was read from a file with another name is written back to that file, not to a second one.
 - **Flagged, not fixed:** (1) an ontology whose name contains "transformation" is written but skipped at the next startup, because such files belong to the transformer provider. (2) `DirectoryOntologyMappingProvider` and `DirectoryOntologyTransformerProvider` still read a broken file as an empty one. (3) `POST /fuse/mapping/register` doesn't look at the answer of `addOntology`, so it says "registered" when the ontology was refused or couldn't be written. (4) `OntologyStructure.json` is not read by any code. (5) `DirectiveType` has no constructor Jackson can use, so an ontology file with `directives` (the OWL importer makes them) can't be read: it was loaded as empty, now it stops startup.
 - **Tests:** `DirectoryOntologyProviderTest`, and the POST tests of `CatalogOntologyAiContextTest`.
-
-### Q87 — A search that fails on the first page is answered as an empty 201 · **open** (owner decision; planned as the second part of the Q86 work)
-- **Cause:** `BudgetedSearch.emptyUnlessRefused`, used by `LoggingSearchController` and `LoggingSearchVertexController`, passes on budget refusals (Q67) and turns every other failure into no results. A missing index, for one, looks like a query without matches; that is what hid Q86.
-- **To decide:** whether such a failure becomes an error answer. That changes what existing callers get.
 
 ### Q88 — `DELETE /fuse/query/{id}` answers 500 once the engine has been up about as long as `fuse.cursor.timeout` · **open** (found by the multi-engine experiment, not fixed)
 - **Measured:** 3 of 3 in a direct test, with the image's timeout of 30 minutes. A second delete of the same query answers 404.

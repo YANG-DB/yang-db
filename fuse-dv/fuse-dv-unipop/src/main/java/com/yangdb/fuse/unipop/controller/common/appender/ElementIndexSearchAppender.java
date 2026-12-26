@@ -68,14 +68,7 @@ public class ElementIndexSearchAppender implements SearchAppender<ElementControl
                 .map(schema -> (GraphElementSchema) schema)
                 .toJavaList();
 
-        // a nested (child) type lives inside its parent's documents and has no index of its own; searching its
-        // declared index fails the whole request (an untyped "match (p)" expands to every type, nested ones included)
-        List<GraphElementSchema> standaloneSchemas = Stream.ofAll(schemas)
-                .filter(schema -> !(schema.getIndexPartitions().orElse(null) instanceof NestedIndexPartitions))
-                .toJavaList();
-        if (!standaloneSchemas.isEmpty()) {
-            schemas = standaloneSchemas;
-        }
+        schemas = withAnIndex(schemas, searchBuilder);
 
         Set<String> indices = Stream.ofAll(schemas)
                 .map(GraphElementSchema::getIndexPartitions)
@@ -86,6 +79,23 @@ public class ElementIndexSearchAppender implements SearchAppender<ElementControl
         return indices.size() > 0;
     }
     //endregion
+
+    /**
+     * The schemas a search names the indices of. A nested (child) type lives inside its parent's documents and has no
+     * index of its own; searching its declared index fails the whole request (an untyped "match (p)" expands to every
+     * type, nested ones included), so nested schemas are left out. Q87: with nested types only, no index is expected:
+     * a missing one is no results, not a failed search.
+     */
+    public static <S extends GraphElementSchema> List<S> withAnIndex(List<S> schemas, SearchBuilder searchBuilder) {
+        List<S> standalone = Stream.ofAll(schemas)
+                .filter(schema -> !(schema.getIndexPartitions().orElse(null) instanceof NestedIndexPartitions))
+                .toJavaList();
+        if (standalone.isEmpty() && !schemas.isEmpty()) {
+            searchBuilder.setIndicesOptional(true);
+            return schemas;
+        }
+        return standalone;
+    }
 
     //region Private Methods
     private Iterable<String> getIndices(Optional<IndexPartitions> indexPartitions, ElementControllerContext context) {

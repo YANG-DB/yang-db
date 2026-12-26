@@ -295,7 +295,8 @@ same ontology, the last by file name wins.
 A provider sent to the API (`POST /fuse/catalog/indexProvider` or `POST /fuse/mapping/register`) takes effect at once and,
 since 0.21, is also written to that directory. It replaces the file its ontology was read from, or creates
 `<ontology>IndexProvider.conf`. So a restart of the same container has it again (before 0.21 the ontology came back
-without its provider, and queries found no rows).
+without its provider, and queries found no rows). An ontology without its provider is searched in one index per type,
+named after the type in lower case; since 0.21 a query answers 400 and says so when that index does not exist.
 
 - **The directory is on the engine's own disk.** A new container, a replaced ECS task or a second engine does not have
   the posted provider. New or multiple tasks still need baked files or a later shared store: see

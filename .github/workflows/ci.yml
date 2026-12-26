@@ -457,6 +457,9 @@ jobs:
         continue-on-error: true
         run: python3 docker/e2e/os_diagnostics.py --label "after smoke rehearsal" --log-lines 30 --window-from-log smoke-rehearsal.log
 
+      - name: A query on a missing index is an error (Q87)
+        run: python3 docker/e2e/missing_index.py
+
       # Q86: an index provider posted to the catalog survives a restart of the same container
       - name: A posted index provider survives a restart
         run: python3 docker/e2e/provider_restart.py --restart-cmd "docker restart dragons-graph"
