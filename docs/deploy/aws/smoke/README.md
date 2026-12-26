@@ -230,6 +230,26 @@ unmerged segments. It holds for the generated Horse rows of the smoke and is not
 fails the row says "not measured" and `storage` stays `null`; it never fails the run. `docs/benchmarks/SIZING_1TB.md` takes its bytes
 per row from here.
 
+### A measured run at 1,000,000 rows (2026-12-26)
+
+One run against a standing domain, committed as [large-1m-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/large-1m-standing.json)
+(its `scale` is `large-1m`, so it sits beside the 10,000,000-row `large-standing.json` instead of replacing it) and shown on the
+[benchmark page](https://yang-db.github.io/yang-db/benchmarks/aws.html). Every number below is in that file; a sum or ratio is marked *derived*.
+
+- **Setup:** OpenSearch 3.9; a standing domain of 3 data nodes (`r8g.large.search`), 100 GB of gp3 each; engine heap 2g; one engine on a
+  GitHub runner; the engine built from `main` at that time; credential renewal and permission minimising skipped.
+- **Checks:** 66 passed, 0 failed (39 informational).
+- **Bulk load:** 1,000,000 rows in 35.0 s, 28,563 rows/s, 0 failed rows.
+- **Storage:** 73.2 bytes per row of primary data (1 shard, 0 replicas, the `horse` index).
+- **Projection of 1,000,000 rows:** normal run 34,779 ms, write 30,157 ms, read-back 96,125 ms over 1,001 pages; the first page read
+  back took p50 55 ms against p50 195 ms for a rerun of the query. (Projection of 100,000 rows: 5,497 ms, 4,876 ms and 9,439 ms.)
+- **Concurrency:** 50 of 50 queries right on 10 workers, 31.6 queries/s; during a bulk load 37.0 queries/s, 50 of 50 right, one asked again.
+- **Latency, p50:** count of Dragon 254 ms; first page of 10 Persons 130 ms; one hop `MemberOf` 207 ms.
+- **Domain:** 0 search-rejected and 0 write-rejected; cluster green; shards per node 5, 2 and 1 (uneven).
+
+What this does **not** show: it is one run, from a GitHub runner that is not a production client; the AWS cost was not measured; the
+10,000,000 and 100,000,000-row runs follow.
+
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 
 By default the workflow builds the engine from the checked-out ref (Maven build and `docker build`, several minutes). Set

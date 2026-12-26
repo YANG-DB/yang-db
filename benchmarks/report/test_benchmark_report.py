@@ -101,6 +101,11 @@ class BenchmarkReport(unittest.TestCase):
         self.assertEqual(1, page.count('id="huge"'))
         self.assertIn(">Huge</h3>", page)
 
+    def test_a_smaller_run_of_a_scale_has_its_own_title(self):
+        d = self.data_dir(**{"large-1m-standing": dict(FAKE, scale="large-1m", standing_domain=True)})
+        labels = [l for _, l in br.run_order(br.load(d))]
+        self.assertTrue(labels[0].startswith("Large, 1,000,000 rows, standing domain"), labels)
+
     def test_a_file_that_looks_like_an_identifier_is_refused(self):
         for bad in ("123456789012", "arn:aws:iam::1:role/x", "search-x.es.amazonaws.com", "a@b.c", "yangdb-smoke-2-19", "10.1.2.3"):
             d = self.data_dir(medium=dict(FAKE, instance_type=bad))
@@ -230,10 +235,10 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][3]["label"])
-        self.assertTrue(blob["runs"][4]["label"].startswith("Medium, standing domain, r8g.large"))
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][5]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][4]["label"])
+        self.assertTrue(blob["runs"][5]["label"].startswith("Medium, standing domain, r8g.large"))
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][6]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]
