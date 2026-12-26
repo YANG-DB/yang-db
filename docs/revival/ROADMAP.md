@@ -494,7 +494,7 @@ Follow-ups (open):
 ## Release plan (set 2026-12-02)
 Target releases for the open work. A target, not a promise: an item can move when it turns out larger than it looks,
 and each feature still gets its design note before work starts. The site's [release timeline](../timeline.html) shows
-the same plan. Main is `0.20.0-SNAPSHOT` (since 2026-12-23) until the release-prep PR sets `0.20.0`.
+the same plan. Main is `0.20.0-SNAPSHOT` (since 2026-12-23) until the release-prep PR (`release-prep/0.20.0`) sets `0.20.0`.
 
 **Reordered 2026-12-10:** GraphRAG moved ahead of the showcase datasets and the two swapped numbers (GraphRAG
 is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core ~14 units, ~$90, against ~30 units,
@@ -665,7 +665,7 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [ ] 2026-12-23 **0.20.0 plan, a proposal for the owner** ([RELEASE_0.20_PLAN.md](RELEASE_0.20_PLAN.md)): candidates with units, models, cost and AWS need, waves, a date derived from the estimates, and the decisions to make. Nothing decided; all costs are estimates.
 - Q60 to Q62, Q65, Q68 to Q74 are fixed on main in 0.20.0-SNAPSHOT (see "Merged since 0.19.0" below); Q64 to Q67, Q69 and Q70 were fixed earlier. **Q74** (the MCP HTTP server answered SDK-transport errors with a serialized Java exception) is fixed on main (#554); accepted risks are listed in KNOWN_ISSUES. Open owner decisions: whether an unreadable partition date fails only its row (Q62), and whether `Agg` stays listed in the V1 schema (Q60).
 
-### Merged since 0.19.0 (main is 0.20.0-SNAPSHOT; checked against `git log origin/main` and the PRs on 2026-12-24)
+### Merged since 0.19.0 (main was 0.20.0-SNAPSHOT until the release-prep PR; checked against `git log origin/main` and the PRs on 2026-12-24)
 - [x] 2026-12-23 #531 claims review (stale auth and "not ready" claims), #536 the remaining stale claims (ECS blueprint wording, trust store, Cypher clause list, past-due plans), #532 KNOWN_ISSUES (Q71 to Q73, TS1).
 - [x] 2026-12-23 #534 and #538 the 0.20.0 plan proposal ([RELEASE_0.20_PLAN.md](RELEASE_0.20_PLAN.md); nothing decided by the plan itself; #538 adds a research item, slicing one projection across engines).
 - [x] 2026-12-23 #533 **projection phase timers**: `GET /fuse/query/{id}/projection/progress` also reports `readNanos`, `engineNanos` and `writeNanos` (new, additive); [PROJECTION_TIMING.md](../benchmarks/PROJECTION_TIMING.md). Measured on one local OpenSearch node, not AWS: a scan spent 61% of its time writing. Recommendation: no plugin now.
@@ -688,6 +688,11 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [ ] 2026-12-24 New open items from the measurements: Q80 to Q84 (a 500 for a 400, merged: #555, see below; out of memory on large path queries; a possible `NullPointerException` on simultaneous first requests, unconfirmed; LDBC L10; loaders printing ok after an OpenSearch kill).
 - [x] 2026-12-25 #555 **Q80** a query the validator refuses (for example `MATCH (k:Kingdom)-[o:OriginatedIn]-(a:Animal) RETURN *`) answers HTTP 400 with a readable message instead of 500, in V1, Cypher and the other languages, on the routes that create or run a query; the message also changed in `/validate` and `/plan`. `shortestPath()` probes keep 500 (pinned by `testRungFailureIsPrefixedWithItsLength`, owner decision open: Q85); `/plan`, `findPath`, `getVertex`, `getNeighbors` keep their status. The class hierarchies page now records the real 400.
 - [ ] 2026-12-25 **Q85** (open owner decision) a `shortestPath()` probe the validator refuses still answers 500, not 400.
+
+### Remaining for 0.20.0 (2026-12-25)
+- [x] Release prep (this PR, `release-prep/0.20.0`): poms (26) and the MCP server version set to `0.20.0`, notes [v0.20.0.md](../releases/v0.20.0.md), the releases page (a 0.20.0 column and three rows), the timeline (the planned 0.20.0 became the entry; what moved out went to "Later"), the site's Done and Next lists. OpenTelemetry, the 1 TB run part 2, S7 with vectors, F45, F48, F49 and F51.3 are not in 0.20.0; F35.3b PR B and C and projection slicing are planned for 0.21.0. Not run on AWS; not measured: coverage, AWS cost, the parallel-bulk gain on AWS.
+- [ ] Date and coverage PR (`TODO-DATE`, `TODO-COVERAGE`; `docs/coverage-history.json`) after the merge, from the CI coverage artifact.
+- [ ] The release itself (tag `v0.20.0`, GitHub release, published-image end-to-end run) and the post-release PR: only on the owner's word.
 
 - [ ] 2026-12-19 **Q61 backport memo**: [Q61_BACKPORT_MEMO.md](Q61_BACKPORT_MEMO.md). The same `Stream.ofAll` code is on `release/0.8.x`, `0.9.x` and `0.10.x` (3 files read); plan: 0.10.2 for OpenSearch 2.19, a note for 0.8 and 0.9, point 0.11 to 0.17 users at 0.18.1. Waiting for the owner.
 
