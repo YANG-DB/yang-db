@@ -35,7 +35,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The directory that {@link DirectoryOntologyProvider} or {@link DirectoryIndexProvider} reads at startup and writes to:
@@ -78,8 +80,11 @@ class ProviderDirectory {
                         String ontology = reader.read(file);
                         if (ontology != null) {
                             this.files.put(ontology, file);
+                        } else {
+                            this.others.add(file);
                         }
-                    } catch (IOException e) {
+                    } catch (IOException | NullPointerException e) {
+                        // a null list ("properties": null) is valid JSON, and fails only when the list is read
                         String message = "Error reading " + content + " ";
                         throw new FuseError.FuseErrorException(message, e, new FuseError(message, file.getName()));
                     }
@@ -105,14 +110,14 @@ class ProviderDirectory {
     //endregion
 
     //region Private Methods
-    /** the file of an ontology that has none yet; a file of that name that holds another ontology is left alone */
+    /** the file of an ontology that has none yet; a file of that name that holds something else is left alone */
     private File newFile(String ontology) {
         if (ontology == null || ontology.trim().isEmpty() || ontology.startsWith(".") || ontology.matches("(?s).*[/\\\\\\x00].*")) {
             String message = content + ": the ontology must have a name with no \"/\" or \"\\\" that doesn't start with \".\", not \"" + ontology + "\"";
             throw new FuseError.FuseErrorException(message, new FuseError.Refusal(StringUtils.capitalize(content) + " error", message));
         }
         File file = new File(this.dir, ontology + suffix);
-        for (int i = 2; this.files.containsValue(file); i++) {
+        for (int i = 2; this.files.containsValue(file) || this.others.contains(file); i++) {
             file = new File(this.dir, ontology + FilenameUtils.getBaseName(suffix) + "-" + i + "." + FilenameUtils.getExtension(suffix));
         }
         return file;
@@ -125,5 +130,7 @@ class ProviderDirectory {
     private final String suffix;
     /** the file each ontology was read from or written to */
     private final Map<String, File> files = new HashMap<>();
+    /** the files the reader skipped */
+    private final Set<File> others = new HashSet<>();
     //endregion
 }

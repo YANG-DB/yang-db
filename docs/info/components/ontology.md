@@ -178,5 +178,9 @@ The ontology schema is constructed from the next elements:
  At startup the engine reads every `*.json` file of its `ontology` directory (`fuse.ontology_provider_dir`), except hidden
  ones. The `ont` inside a file says which ontology it is, not the file name; a JSON file without `ont` is skipped with a
  warning in the log. An ontology sent to the API is written to the same directory, so a restart of the same container
- has it again. Since 0.21 a file the engine can't read (broken JSON, an unknown field) stops startup, with the file's
- name in the log; before, it was loaded as an empty ontology.
+ has it again. Since 0.21 a file the engine can't read (broken JSON, an unknown top-level field) stops startup, with
+ the file's name in the log; before, it was loaded as an empty ontology.
+ - **The file:** the one the ontology was read from, else `<ont>.json`, or `<ont>-2.json` when that file holds something
+   else. When two files hold the same `ont`, the last by file name wins.
+ - **An ontology that can't be written** (a read-only or full disk, or a `.json` file that is itself a mount: mount the
+   directory instead) is not registered, and the request fails with 500.

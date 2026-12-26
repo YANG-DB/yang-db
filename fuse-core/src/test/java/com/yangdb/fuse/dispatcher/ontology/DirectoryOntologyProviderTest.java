@@ -125,6 +125,22 @@ public class DirectoryOntologyProviderTest {
     }
 
     @Test
+    public void testAnOntologyNamedAfterTheMappingProvidersFileLeavesItAlone() throws Exception {
+        String mapping = "{\"source.ontology\":\"LogicalDragons\"}";
+        bake("mapping.json", mapping);
+        start().add(ontology("mapping", "Flight"));
+        Assert.assertEquals(mapping, new String(Files.readAllBytes(new File(dir, "mapping.json").toPath()), StandardCharsets.UTF_8));
+        Assert.assertEquals("Flight", entityType(start(), "mapping"));
+    }
+
+    @Test
+    public void testTheLastOfTwoFilesOfAnOntologyWins() throws Exception {
+        bake("a.json", json("Flights", "Flight"));
+        bake("b.json", json("Flights", "Route"));
+        Assert.assertEquals("Route", entityType(start(), "Flights"));
+    }
+
+    @Test
     public void testAnOntologyNameThatIsNotAFileNameIsRefused() throws Exception {
         DirectoryOntologyProvider ontologies = start();
         for (String name : new String[]{"../x", "a/b", "a\\b", "..", "", " ", "a\0b", ".x", null}) {
@@ -161,9 +177,9 @@ public class DirectoryOntologyProviderTest {
 
     @Test
     public void testABrokenFileStopsStartupNamingTheFile() throws Exception {
-        // half a file, an empty one (what an interrupted write left before Q92), no object, a field of the wrong kind, an unknown field
+        // half a file, an empty one (what an interrupted write left before Q92), no object, a field of the wrong kind, an unknown field, a null list
         for (String broken : new String[]{"{\"ont\":\"Flig", "", "[]", "{\"ont\":\"Flights\",\"entityTypes\":5}",
-                "{\"ont\":\"Flights\",\"entityTypse\":[]}"}) {
+                "{\"ont\":\"Flights\",\"entityTypse\":[]}", "{\"ont\":\"Flights\",\"properties\":null}"}) {
             bake("Flights.json", broken);
             try {
                 start();

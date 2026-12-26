@@ -251,7 +251,7 @@ The engine reads its configuration only from the config file in the image, not f
 ontologies and index providers sent to its API on the task's own disk: they survive a restart of the same container
 (index providers since 0.21), not the replacement of the task, and a second task does not have
 them. New or multiple tasks still need baked files or a later shared store. Since 0.21 a broken file in `ontology/`
-(not valid JSON, or an unknown field) stops the task at startup with the file's name in the log, as one in
+(not valid JSON, or an unknown top-level field) stops the task at startup with the file's name in the log, as one in
 `indexProvider/` does; before, it was loaded as an empty ontology. So build one image that carries both:
 
 ```bash
