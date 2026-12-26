@@ -25,10 +25,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.dispatcher.driver.CursorDriver;
 import com.yangdb.fuse.dispatcher.driver.PageDriver;
 import com.yangdb.fuse.dispatcher.driver.QueryDriver;
+import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.budget.TraversalBudget;
+import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
@@ -126,6 +128,16 @@ public class OpenApiStatusesTest {
 
     private static CreateJsonQueryRequest jsonRequest() {
         return new CreateJsonQueryRequest("q", "q", "cypher", "MATCH (p) RETURN p", "Dragons", (CreateCursorRequest) null);
+    }
+
+    /** Q92: an ontology whose name can't be a file name */
+    @Test
+    public void testAddOntologyDocumentsTheControllersRefusal() {
+        OntologyProvider ontologies = mock(OntologyProvider.class);
+        when(ontologies.add(any(Ontology.class))).thenThrow(new FuseError.FuseErrorException(new FuseError.Refusal("Ontology error", "bad name")));
+        Status refused = new StandardCatalogController(ontologies, null).addOntology(new Ontology()).status();
+        Assert.assertEquals(Status.BAD_REQUEST, refused);
+        assertDocuments(refused, "post", "/catalog/ontology");
     }
 
     @Test
