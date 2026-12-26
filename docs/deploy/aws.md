@@ -554,8 +554,8 @@ future edit of the `TargetGroupAttributes` block.
   30000 today). Right after a task dies, the design implies a client may have to retry until the
   lease passes; the exact answer in that window is not specified yet.
 - The engine tasks share the one `fuse_system` index on the domain; the permissions are expected to stay the same (`index` and `read`).
-- Known gap in the design: the cursor-id race on a read-back query is unverified. (Q60, the saved plan could not be read
-  back, is fixed in 0.21.0.)
+- Known gap in the design: the cursor-id race when two tasks each make a cursor on the same read-back query is
+  unverified, and reachable since Q60 (the saved plan could not be read back) is fixed in 0.21.0: keep sticky sessions.
 - Other session state is separate: `fuse-mcp` keeps its sessions in memory in one task (see the MCP bullet above), so
   its stickiness is not covered by this change.
 

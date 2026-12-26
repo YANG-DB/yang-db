@@ -14,6 +14,7 @@ import com.yangdb.fuse.model.execution.plan.PlanOp;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.OptionalOp;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
+import com.yangdb.fuse.model.execution.plan.composite.UnionOp;
 import com.yangdb.fuse.model.execution.plan.costs.DoubleCost;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
 import com.yangdb.fuse.model.execution.plan.entity.EntityFilterOp;
@@ -42,6 +43,7 @@ import org.unipop.query.controller.ControllerManager;
 import org.unipop.query.controller.UniQueryController;
 import org.unipop.structure.UniGraph;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 
@@ -164,6 +166,24 @@ public class PlanCodecTranslationTest {
     @Test
     public void testDistinctTranslatesTheSameAfterReadBack() throws Exception {
         assertAggregationTranslatesTheSameAfterReadBack(FunctionRelProp.of(201, "distinct:o", Constraint.of(distinct, "o")));
+    }
+
+    /** {@code WHERE count(o) < 5 OR count(o) > 20}: a branch per count filter */
+    @Test
+    public void testUnionOfCountFiltersTranslatesTheSameAfterReadBack() throws Exception {
+        AsgQuery asg = AsgQuery.Builder.start("union", "Dragons")
+                .next(typed(1, PERSON.type, "A"))
+                .next(quant1(4, QuantType.some))
+                .in(rel(5, OWN.getrType(), Rel.Direction.R)
+                                .below(relPropGroup(500, FunctionRelProp.of(501, "count", Constraint.of(CountConstraintOp.lt, "5"))))
+                                .next(typed(6, DRAGON.type, "B")),
+                        rel(7, OWN.getrType(), Rel.Direction.R)
+                                .below(relPropGroup(700, FunctionRelProp.of(701, "count", Constraint.of(CountConstraintOp.gt, "20"))))
+                                .next(typed(8, DRAGON.type, "C")))
+                .build();
+        assertSameTraversalAfterReadBack(asg, new UnionOp(Arrays.asList(
+                Arrays.asList(new EntityOp(at(asg, 1)), new RelationOp(at(asg, 5)), new RelationFilterOp(at(asg, 500)), new EntityOp(at(asg, 6))),
+                Arrays.asList(new EntityOp(at(asg, 1)), new RelationOp(at(asg, 7)), new RelationFilterOp(at(asg, 700)), new EntityOp(at(asg, 8))))));
     }
 
     private void assertAggregationTranslatesTheSameAfterReadBack(RelProp aggregation) throws Exception {

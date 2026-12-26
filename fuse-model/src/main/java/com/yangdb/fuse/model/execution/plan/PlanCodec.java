@@ -94,7 +94,7 @@ public class PlanCodec {
     static final String MIN_HOPS = "minHops";
     static final String MAX_HOPS = "maxHops";
 
-    /** a plan holds an op (or a node) the codec can't write */
+    /** a plan holds an op the codec can't write */
     public static class UnsupportedPlanException extends RuntimeException {
         public UnsupportedPlanException(String message) {
             super(message);
@@ -110,7 +110,7 @@ public class PlanCodec {
     //region encode
 
     /**
-     * the plan's compact form; empty when the plan is empty or holds an op or a node the codec can't write (the reason
+     * the plan's compact form; empty when the plan is empty or holds an op the codec can't write (the reason
      * is in {@link #explain})
      */
     public Optional<String> encode(PlanWithCost<Plan, PlanDetailedCost> planWithCost, AsgQuery asg) {

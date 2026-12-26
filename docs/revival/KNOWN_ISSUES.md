@@ -735,6 +735,9 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix of the second part:** `PlanCodec` writes a node by its number when it shares its *element* with the ASG (a copy
   does), and any other node as its element, without children (no step after planning reads them). The saved format is
   still version 2. A query saved before this fix has no plan and keeps answering 409.
+- **Now reachable:** two engine tasks that each make a cursor on the same read-back query. Each task counts cursor ids by
+  itself, so both can give the same id and overwrite each other's cursor document. The 409 hid this; it was read in the
+  code, not reproduced, and belongs to F35.3b PR B. Sticky sessions stay needed.
 - **Aggregations a plan can hold:** count filters (`count(k) > n`) and `distinct(f)`. `sum`, `avg`, `min`, `max` and a
   returned `count(...)` are not planned (Cypher refuses them; the projection's aggregate route computes them), so there
   is no plan of theirs to read back.

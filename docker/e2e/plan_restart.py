@@ -54,15 +54,19 @@ def main(argv=None):
     a = p.parse_args(argv)
 
     ids = {name: f"plan-restart-{name}-{int(time.time())}" for name in QUERIES}
-    for name, query in QUERIES.items():
-        http("POST", f"{a.fuse}/query/cypher", {"id": ids[name], "name": name, "type": "cypher", "ontology": "Dragons",
-                                                "ttl": 3600000, "query": query})
-    before = {name: rows(a.fuse, i) for name, i in ids.items()}
-    subprocess.run(a.restart_cmd, shell=True, check=True)
-    wait_healthy(a.fuse)
-    after = {name: rows(a.fuse, i) for name, i in ids.items()}
-    for i in ids.values():
-        http("DELETE", f"{a.fuse}/query/{i}")
+    posted = []
+    try:
+        for name, query in QUERIES.items():
+            http("POST", f"{a.fuse}/query/cypher", {"id": ids[name], "name": name, "type": "cypher", "ontology": "Dragons",
+                                                    "ttl": 3600000, "query": query})
+            posted.append(ids[name])
+        before = {name: rows(a.fuse, i) for name, i in ids.items()}
+        subprocess.run(a.restart_cmd, shell=True, check=True)
+        wait_healthy(a.fuse)
+        after = {name: rows(a.fuse, i) for name, i in ids.items()}
+    finally:
+        for i in posted:
+            http("DELETE", f"{a.fuse}/query/{i}")
 
     failed = 0
     for name in QUERIES:
