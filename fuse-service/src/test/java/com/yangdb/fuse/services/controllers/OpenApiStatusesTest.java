@@ -235,6 +235,13 @@ public class OpenApiStatusesTest {
         when(overBudget.create(anyString(), anyString(), anyInt()))
                 .thenThrow(new BudgetExceededException(new BudgetBreach(TraversalBudget.MAX_NODES, 3, "A")));
         assertDocuments(new StandardPageController(overBudget).create("q", "1", request).status(), "post", PAGE);
+        // Q87: a missing index is 400
+        PageDriver missingIndex = mock(PageDriver.class);
+        when(missingIndex.create(anyString(), anyString(), anyInt()))
+                .thenThrow(new FuseError.FuseErrorException(new FuseError.Refusal("Missing index", "index flight does not exist")));
+        Status refused = new StandardPageController(missingIndex).create("q", "1", request).status();
+        Assert.assertEquals(400, refused.getStatus());
+        assertDocuments(refused, "post", PAGE);
     }
 
     @Test

@@ -75,6 +75,9 @@ public class ElementIndexSearchAppender implements SearchAppender<ElementControl
                 .toJavaList();
         if (!standaloneSchemas.isEmpty()) {
             schemas = standaloneSchemas;
+        } else if (!schemas.isEmpty()) {
+            // Q87: only nested types: no index is expected, so a missing one is no results, not a failed search
+            searchBuilder.setIndicesOptional(true);
         }
 
         Set<String> indices = Stream.ofAll(schemas)

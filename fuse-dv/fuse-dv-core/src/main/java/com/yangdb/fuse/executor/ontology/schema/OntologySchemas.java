@@ -28,8 +28,11 @@ import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.schema.IndexProvider;
+import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
+import javaslang.collection.Stream;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -81,6 +84,32 @@ public class OntologySchemas {
 
     public RawSchema rawSchema(String name) {
         return entry(name).rawSchema;
+    }
+
+    /**
+     * Q87: why a query on the ontology searched an index that does not exist: no index provider is registered, so the
+     * engine generated one with an index per type, or the registered one maps the types to an index that is not there
+     */
+    public FuseError.Refusal missingIndex(String name, String index) {
+        List<String> types = typesIn(schemaProvider(name), index);
+        String of = types.isEmpty() ? "" : " for " + String.join(", ", types);
+        return new FuseError.Refusal("Missing index", indexProviderFactory.get(name).isPresent()
+                ? "index " + index + " does not exist; the index provider of ontology " + name + " names it" + of
+                : "no index provider is registered for ontology " + name + "; the engine searched index " + index + of
+                        + ", which does not exist");
+    }
+
+    /** the entity types stored in the index, else the relationship types */
+    private static List<String> typesIn(GraphElementSchemaProvider schema, String index) {
+        List<String> entities = Stream.ofAll(schema.getVertexLabels())
+                .filter(label -> Stream.ofAll(schema.getVertexSchemas(label)).exists(s -> isIn(s, index))).toJavaList();
+        return !entities.isEmpty() ? entities : Stream.ofAll(schema.getEdgeLabels())
+                .filter(label -> Stream.ofAll(schema.getEdgeSchemas(label)).exists(s -> isIn(s, index))).toJavaList();
+    }
+
+    private static boolean isIn(GraphElementSchema schema, String index) {
+        return schema.getIndexPartitions().isPresent()
+                && Stream.ofAll(schema.getIndexPartitions().get().getIndices()).contains(index);
     }
 
     private Entry entry(String name) {

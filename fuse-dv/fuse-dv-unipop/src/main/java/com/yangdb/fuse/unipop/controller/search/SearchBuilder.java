@@ -22,6 +22,7 @@ package com.yangdb.fuse.unipop.controller.search;
 
 import javaslang.collection.Stream;
 import org.opensearch.action.search.SearchRequestBuilder;
+import org.opensearch.action.support.IndicesOptions;
 import org.opensearch.transport.client.Client;
 import org.opensearch.search.aggregations.bucket.composite.CompositeAggregationBuilder;
 import org.opensearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
@@ -145,6 +146,11 @@ public class SearchBuilder {
     public Collection<String> getRouting() {
         return this.routing;
     }
+
+    /** the search answers no hits, instead of failing, when an index it names does not exist */
+    public void setIndicesOptional(boolean indicesOptional) {
+        this.indicesOptional = indicesOptional;
+    }
     //endregion
 
     //region API
@@ -156,6 +162,9 @@ public class SearchBuilder {
         searchRequestBuilder.setQuery(queryBuilder.getQuery());
         searchRequestBuilder.setSize((int) getLimit());
         searchRequestBuilder.setIndices(indices);
+        if (this.indicesOptional) {
+            searchRequestBuilder.setIndicesOptions(IndicesOptions.lenientExpandOpen());
+        }
 
         if (!routing.isEmpty()) {
             searchRequestBuilder.setRouting(Stream.ofAll(this.routing).toJavaArray(String.class));
@@ -209,6 +218,7 @@ public class SearchBuilder {
     private Collection<String> indices;
     private Collection<String> routing;
     private Set<String> labels;
+    private boolean indicesOptional;
 
     private QueryBuilder queryBuilder;
     private AggregationBuilder aggregationBuilder;

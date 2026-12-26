@@ -250,7 +250,9 @@ below (`read` and `indices:admin/mappings/get` on the indices you point it at). 
 The engine reads its configuration only from the config file in the image, not from environment variables, and keeps
 ontologies and index providers sent to its API on the task's own disk: they survive a restart of the same container
 (index providers since 0.21), not the replacement of the task, and a second task does not have
-them. New or multiple tasks still need baked files or a later shared store. So build one image that carries both:
+them. New or multiple tasks still need baked files or a later shared store. A task that has the ontology but not its
+index provider answers queries with 400 `no index provider is registered for ontology ...` (since 0.21; before, 201 with
+no rows), and a search the domain refuses (403, 429) answers 500 instead of no rows. So build one image that carries both:
 
 ```bash
 mkdir -p yangdb-image/ontology yangdb-image/indexProvider

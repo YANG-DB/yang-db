@@ -29,12 +29,10 @@ import org.slf4j.LoggerFactory;
 import org.unipop.process.Profiler;
 import org.unipop.query.search.SearchVertexQuery;
 
-import java.util.Collections;
 import java.util.Iterator;
 
 import static com.codahale.metrics.MetricRegistry.name;
 import static com.yangdb.fuse.dispatcher.logging.LogMessage.Level.trace;
-import static com.yangdb.fuse.unipop.controller.common.BudgetedSearch.emptyUnlessRefused;
 
 /**
  * Created by Roman on 12/14/2017.
@@ -54,7 +52,10 @@ public class LoggingSearchVertexController implements SearchVertexQuery.SearchVe
     @Override
     public Iterator<Edge> search(SearchVertexQuery searchVertexQuery) {
         return new LoggingSyncMethodDecorator<Iterator<Edge>>(this.logger, this.metricRegistry, search, trace)
-                .decorate(() -> this.searchVertexController.search(searchVertexQuery), new Passthrough<>((ex) -> emptyUnlessRefused(ex, Collections.emptyIterator())));
+                .decorate(() -> this.searchVertexController.search(searchVertexQuery), new Passthrough<>(ex -> {
+                    // Q87: a failed search is an error, not a hop without results
+                    throw (RuntimeException) ex;
+                }));
     }
 
     @Override

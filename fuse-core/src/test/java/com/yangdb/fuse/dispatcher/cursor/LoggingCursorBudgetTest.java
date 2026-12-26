@@ -36,7 +36,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.fail;
 
 /**
- * KNOWN_ISSUES Q53: the logging cursor wraps a cursor's failure in a {@code FuseErrorException} without its cause, so a
+ * KNOWN_ISSUES Q53: the logging cursor wrapped a cursor's failure in a {@code FuseErrorException} without its cause, so a
  * refused traversal budget reached the routes as a plain error and was answered 500 on a live engine. It now lets the
  * budget refusal go up as it is; other failures are still wrapped.
  */
@@ -73,10 +73,12 @@ public class LoggingCursorBudgetTest {
 
     @Test
     public void testOtherFailureIsStillACursorError() {
+        IllegalStateException boom = new IllegalStateException("boom");
         try {
-            failingWith(new IllegalStateException("boom")).getNextResults(10);
+            failingWith(boom).getNextResults(10);
             fail("the failure is thrown");
         } catch (FuseError.FuseErrorException e) {
+            assertSame("Q87: the page driver looks for a missing index in the cause", boom, e.getCause());
             assertEquals("Cursor Error", e.getError().getErrorCode());
             assertEquals("boom", e.getError().getErrorDescription());
         }

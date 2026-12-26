@@ -92,7 +92,9 @@ both documents to the catalog and initialises the ontology. Nothing is created i
 
 Both documents are kept on the engine's own disk, so they survive a restart of the same container (the index provider
 since 0.21). A new container or a second engine does not have them: register there too, or
-[bake both files into the image](../deploy/aws.md#step-3-build-the-engine-image).
+[bake both files into the image](../deploy/aws.md#step-3-build-the-engine-image). Without its index provider, a query
+there answers 400 `no index provider is registered for ontology ...` (since 0.21; before, 201 with no rows), unless
+indices named after the types exist.
 
 ### 4. Query
 

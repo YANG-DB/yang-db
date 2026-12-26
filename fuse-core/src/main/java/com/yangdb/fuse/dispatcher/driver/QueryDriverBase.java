@@ -345,15 +345,22 @@ public abstract class QueryDriverBase implements QueryDriver {
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError.Conflict(Query.class.getSimpleName(), err.getMessage())));
         } catch (Exception err) {
-            // Q55: a later page over its traversal budget is the same refusal (422) as the first page (Q53)
-            BudgetExceededException refused = BudgetExceededException.in(err);
-            if (refused != null) {
-                return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage(), refused.getBreach())));
-            }
-            return Optional.of(new QueryResourceInfo().error(
-                    new FuseError(Query.class.getSimpleName(),
-                            err.getMessage())));
+            return Optional.of(new QueryResourceInfo().error(pageError(err)));
         }
+    }
+
+    /**
+     * the error of a failed page, the same for the first and a later one (Q55): a traversal budget that ran out
+     * ({@code onBreach: fail}) is a refusal (422) naming the budget and the hop (Q53); an error that says what it is,
+     * such as a missing index (400) or a failed cursor (500), is kept (Q87)
+     */
+    private static FuseError pageError(Exception err) {
+        BudgetExceededException refused = BudgetExceededException.in(err);
+        if (refused != null) {
+            return new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage(), refused.getBreach());
+        }
+        return err instanceof FuseError.FuseErrorException ? ((FuseError.FuseErrorException) err).getError()
+                : new FuseError(Query.class.getSimpleName(), err);
     }
 
     /**
@@ -735,12 +742,7 @@ public abstract class QueryDriverBase implements QueryDriver {
                     cursorResourceInfo.get().getResourceId(),
                     request.getCreateCursorRequest().getCreatePageRequest().getPageSize());
         } catch (RuntimeException e) {
-            //Q53: the traversal budget ran out (onBreach: fail): the caller's refusal (422) naming the budget and the hop
-            BudgetExceededException refused = BudgetExceededException.in(e);
-            if (refused == null) {
-                throw e;
-            }
-            return Optional.of(new QueryResourceInfo().error(new FuseError.Unprocessable(BUDGET_EXCEEDED, refused.getMessage(), refused.getBreach())));
+            return Optional.of(new QueryResourceInfo().error(pageError(e)));
         }
 
         if (!pageResourceInfo.isPresent()) {

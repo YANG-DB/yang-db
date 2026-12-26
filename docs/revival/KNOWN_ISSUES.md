@@ -384,9 +384,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Flagged, not fixed:** `DirectoryOntologyProvider.add` uses the ontology's name in the file path unchecked (`../x` writes outside the directory) and does not write atomically; at startup it reads a broken file as an empty ontology, without an error.
 - **Tests:** `DirectoryIndexProviderTest`, and `docker/e2e/provider_restart.py` in CI's Docker e2e job.
 
-### Q87 — A search that fails on the first page is answered as an empty 201 · **open** (owner decision; planned as the second part of the Q86 work)
-- **Cause:** `BudgetedSearch.emptyUnlessRefused`, used by `LoggingSearchController` and `LoggingSearchVertexController`, passes on budget refusals (Q67) and turns every other failure into no results. A missing index, for one, looks like a query without matches; that is what hid Q86.
-- **To decide:** whether such a failure becomes an error answer. That changes what existing callers get.
+### Q87 — A search that fails on the first page is answered as an empty 201 · **fixed** (0.21; owner decision 2026-12-26: fail loudly)
+- **Cause:** the logging wrappers of the search controllers (`LoggingSearchController`, `LoggingSearchVertexController`) passed on budget refusals (Q67) and turned every other failure into no results. A missing index, for one, looked like a query without matches; that is what hid Q86. It was not only the first page: each hop's first search was swallowed, on any page. A failure later in a scroll already was an error.
+- **Fix (a behaviour change):** a failed search is an error on every route that reads a page.
+  - **An index that does not exist: 400.** The message names the index, the types stored in it and the ontology: `no index provider is registered for ontology X; the engine searched index y for Y, which does not exist`, or `index y does not exist; the index provider of ontology X names it for Y`.
+  - **Any other failure (a 403, a 429, a timeout, a closed index): 500** with OpenSearch's message.
+  - A budget refusal stays 422. An index that exists and is empty stays 201 without rows. An ontology without a provider still works when the generated indices exist.
+- **Kept empty on purpose:** a query on nested types alone (`MATCH (p:Profession) RETURN p` in Dragons). They are stored in another type's documents and have no index, so OpenSearch is told to ignore a missing one. `docker/e2e/record_example_pages.py --pages map` runs such a query and fails on an error.
+- **Left as is:**
+  - A consistent cursor (`"consistent": true` or `opensearch.paging.mode = pit`) opens its Point in Time on the indices that exist, so a missing index can still be answered without an error.
+  - An index pattern (`logs-*`) that matches nothing answers no rows: OpenSearch doesn't report that as a failure.
+  - The planner's counts (`LoggingReduceController`) still read a failed count as 0. That affects the plan's cost, not the answer.
+- **Tests:** `LoggingSearchBudgetRefusalTest`, `StandardPageDriverMissingIndexTest`, `ElementIndexSearchAppenderNestedTest`, `BudgetRefusalRoutesTest` (over HTTP), `OpenApiStatusesTest`, and `docker/e2e/missing_index.py` in CI's Docker e2e job. A closed index stands for the 500 cases there; a real 403, 429 or timeout was not run.
 
 ### Q88 — `DELETE /fuse/query/{id}` answers 500 once the engine has been up about as long as `fuse.cursor.timeout` · **open** (found by the multi-engine experiment, not fixed)
 - **Measured:** 3 of 3 in a direct test, with the image's timeout of 30 minutes. A second delete of the same query answers 404.

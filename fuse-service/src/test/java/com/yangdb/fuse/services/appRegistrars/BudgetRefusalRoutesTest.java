@@ -47,6 +47,7 @@ import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
@@ -61,6 +62,7 @@ import com.yangdb.fuse.services.modules.LoggingJacksonModule;
 import com.yangdb.fuse.services.suppliers.RequestExternalMetadataSupplier;
 import com.yangdb.fuse.services.suppliers.RequestIdSupplier;
 import org.jooby.Jooby;
+import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -94,6 +96,9 @@ public class BudgetRefusalRoutesTest {
             + "\"createPageRequest\":{\"pageSize\":100}}";
     private static final String V1_QUERY = "{\"ont\":\"Dragons\",\"name\":\"q\",\"elements\":[]}";
     private static final String INVALID = "invalid";
+    private static final RuntimeException OVER_BUDGET = new BudgetExceededException(new BudgetBreach(TraversalBudget.MAX_NODES, 3, "A"));
+    /** why the page fails */
+    private static volatile RuntimeException failure = OVER_BUDGET;
     private static Jooby app;
     private static int port;
 
@@ -155,7 +160,7 @@ public class BudgetRefusalRoutesTest {
         PageDriver pages = (PageDriver) Proxy.newProxyInstance(BudgetRefusalRoutesTest.class.getClassLoader(),
                 new Class[]{PageDriver.class}, (proxy, method, args) -> {
                     if ("create".equals(method.getName())) {
-                        throw new BudgetExceededException(new BudgetBreach(TraversalBudget.MAX_NODES, 3, "A"));
+                        throw failure;
                     }
                     throw new UnsupportedOperationException(method.getName());
                 });
@@ -265,6 +270,43 @@ public class BudgetRefusalRoutesTest {
                 "{\"id\":\"s1\",\"name\":\"s1\",\"query\":\"" + path + "\",\"ontology\":\"" + INVALID + "\"}")}) {
             Assert.assertEquals(reply.body, 400, reply.status);
             Assert.assertTrue(reply.body, reply.body.contains("shortestPath() length 1: stub:[not allowed]"));
+        }
+    }
+
+    @After
+    public void overBudgetAgain() {
+        failure = OVER_BUDGET;
+    }
+
+    /** Q87: a search on an index that does not exist answered 201 without rows; now 400 naming the index, on every page route */
+    @Test
+    public void testAPageOnAMissingIndexIsABadRequest() throws Exception {
+        String reason = "no index provider is registered for ontology Flights; the engine searched index flight";
+        failure = new FuseError.FuseErrorException(reason, new FuseError.Refusal("Missing index", reason));
+        assertPagesFail("mi", 400, reason);
+    }
+
+    /** Q87: a search OpenSearch fails (a 429, a closed index) answered 201 without rows; now 500 with OpenSearch's reason */
+    @Test
+    public void testAPageOpenSearchFailsIsAServerError() throws Exception {
+        String reason = "OpenSearch exception [type=index_closed_exception, reason=closed]";
+        failure = new FuseError.FuseErrorException(reason, new IllegalStateException(reason), new FuseError("Cursor Error", reason));
+        assertPagesFail("of", 500, reason);
+    }
+
+    private static void assertPagesFail(String id, int status, String reason) throws Exception {
+        Reply created = call("POST", "/fuse/query", "{\"id\":\"" + id + "\",\"name\":\"n\",\"ontology\":\"Dragons\",\"query\":" + V1_QUERY + "}");
+        Assert.assertEquals(created.body, 201, created.status);
+        for (Reply reply : new Reply[]{
+                call("POST", "/fuse/query/cypher", "{\"id\":\"" + id + "1\",\"name\":\"n\",\"query\":\"MATCH (a) RETURN *\",\"ontology\":\"Dragons\"," + CURSOR + "}"),
+                call("POST", "/fuse/query", "{\"id\":\"" + id + "2\",\"name\":\"n\",\"ontology\":\"Dragons\",\"query\":" + V1_QUERY + "," + CURSOR + "}"),
+                call("GET", "/fuse/query/cypher/run?ontology=Dragons&query=MATCH%20(a)%20RETURN%20a", null),
+                call("POST", "/fuse/query/v1/run", V1_QUERY),
+                call("GET", "/fuse/query/" + id + "/cursor/1/nextPageData?pageSize=10", null),
+                call("POST", "/fuse/query/" + id + "/cursor/1/page", "{\"pageSize\":100}"),
+                call("POST", "/fuse/query/" + id + "/cursor/1/page", "{\"pageSize\":100,\"fetch\":true}")}) {
+            Assert.assertEquals(reply.body, status, reply.status);
+            Assert.assertTrue(reply.body, reply.body.contains(reason));
         }
     }
 

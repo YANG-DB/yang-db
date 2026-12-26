@@ -9,6 +9,7 @@ from ...types import Response, UNSET
 from ... import errors
 
 from ...models.create_page_request import CreatePageRequest
+from ...models.create_page_response_400_type_1 import CreatePageResponse400Type1
 from ...models.create_page_response_401_type_1 import CreatePageResponse401Type1
 from ...models.create_page_response_404_type_1 import CreatePageResponse404Type1
 from ...models.create_page_response_409_type_1 import CreatePageResponse409Type1
@@ -48,13 +49,37 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse | None:
     if response.status_code == 201:
         response_201 = PageResourceInfoResponse.from_dict(response.json())
 
 
 
         return response_201
+
+    if response.status_code == 400:
+        def _parse_response_400(data: object) -> CreatePageResponse400Type1 | Error:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_400_type_0 = Error.from_dict(data)
+
+
+
+                return response_400_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_400_type_1 = CreatePageResponse400Type1.from_dict(data)
+
+
+
+            return response_400_type_1
+
+        response_400 = _parse_response_400(response.json())
+
+        return response_400
 
     if response.status_code == 401:
         def _parse_response_401(data: object) -> CreatePageResponse401Type1 | Error:
@@ -182,7 +207,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -198,7 +223,7 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: CreatePageRequest,
 
-) -> Response[CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]:
+) -> Response[CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]:
     """ Fetch the next page
 
     Args:
@@ -211,7 +236,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]
+        Response[CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]
      """
 
 
@@ -235,7 +260,7 @@ def sync(
     client: AuthenticatedClient | Client,
     body: CreatePageRequest,
 
-) -> CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse | None:
+) -> CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse | None:
     """ Fetch the next page
 
     Args:
@@ -248,7 +273,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse
+        CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse
      """
 
 
@@ -267,7 +292,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: CreatePageRequest,
 
-) -> Response[CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]:
+) -> Response[CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]:
     """ Fetch the next page
 
     Args:
@@ -280,7 +305,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]
+        Response[CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse]
      """
 
 
@@ -304,7 +329,7 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: CreatePageRequest,
 
-) -> CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse | None:
+) -> CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse | None:
     """ Fetch the next page
 
     Args:
@@ -317,7 +342,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse
+        CreatePageResponse400Type1 | Error | CreatePageResponse401Type1 | Error | CreatePageResponse404Type1 | Error | CreatePageResponse409Type1 | Error | CreatePageResponse422Type1 | Error | CreatePageResponse500Type1 | Error | PageResourceInfoResponse
      """
 
 
