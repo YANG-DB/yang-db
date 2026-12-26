@@ -364,8 +364,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   The smoke check and the Docker e2e `budget_check` now require 422 on `POST /query`
   and on the cursor page route (`test_aws_smoke.py`: a 500 with the right text fails).
 
-### Q80 — An undirected hop from a class to another type, such as `MATCH (k:Kingdom)-[o:OriginatedIn]-(a:Animal)`, is refused with a 500 where a 400 is right · **open** (flagged 2026-12-24, not fixed)
-- **Found** while recording the F47 showcase page (#550). The engine answers HTTP 500 with "Ontology doesn't Allow such Relation with Entities construct". The query is refused for a real reason; the status code is wrong (it is the caller's query, so 400).
+### Q80 — An undirected hop from a class to another type, such as `MATCH (k:Kingdom)-[o:OriginatedIn]-(a:Animal)`, was refused with a 500 where a 400 is right · **fixed** (#555, 2026-12-24)
+- **Found** while recording the F47 showcase page (#550). The engine answered HTTP 500 with "Ontology doesn't Allow such Relation with Entities construct".
+- **Cause:** the query driver turned every query the validator refuses into a plain `FuseError`, which the routes answer with 500. It wasn't specific to classes: `(k:Kingdom)-[:OriginatedIn]-(d:Dragon)`, an OR or optional branch only some subtypes have, and any other validator refusal (V1 or Cypher) answered 500 too.
+- **Fix:** a query the validator refuses is a `FuseError.Refusal`: HTTP 400 on the routes that create or run a query. The query stays refused, and the message now names the relationship, the types that don't fit, the node, and for an undirected relationship that it is checked from its first node.
+- **Left as is:** a `shortestPath()` probe (a length below the maximum) that the validator refuses still answers 500 (`testRungFailureIsPrefixedWithItsLength` pins that on purpose). `/plan` and the `/graph/api` routes (`findPath`, `getVertex`, `getNeighbors`) keep the status they had.
 
 ### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.

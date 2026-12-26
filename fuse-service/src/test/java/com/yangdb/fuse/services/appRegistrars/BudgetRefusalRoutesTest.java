@@ -90,6 +90,7 @@ public class BudgetRefusalRoutesTest {
     private static final String CURSOR = "\"createCursorRequest\":{\"cursorType\":\"paths\",\"budget\":{\"maxNodes\":3},"
             + "\"createPageRequest\":{\"pageSize\":100}}";
     private static final String V1_QUERY = "{\"ont\":\"Dragons\",\"name\":\"q\",\"elements\":[]}";
+    private static final String INVALID = "invalid";
     private static Jooby app;
     private static int port;
 
@@ -98,7 +99,8 @@ public class BudgetRefusalRoutesTest {
                 new Class[]{CursorDriver.class}, (proxy, method, args) -> "create".equals(method.getName())
                         ? Optional.of(new CursorResourceInfo("/fuse/query/" + args[0] + "/cursor/1", "1",
                         (CreateCursorRequest) args[1], "/fuse/query/" + args[0] + "/cursor/1/page")) : null);
-        return new QueryDriverBase(cursors, pages, null, null, query -> ValidationResult.OK, new InMemoryResourceStore(), URLS) {
+        return new QueryDriverBase(cursors, pages, null, null, query -> INVALID.equals(query.getName())
+                ? new ValidationResult(false, "stub", "not allowed") : ValidationResult.OK, new InMemoryResourceStore(), URLS) {
             @Override
             protected Optional<QueryResourceInfo> create(CreateJsonQueryRequest request, QueryMetadata metadata) {
                 return Optional.of(new QueryResourceInfo(null, "/fuse/query/" + metadata.getId(), metadata.getId(),
@@ -223,6 +225,17 @@ public class BudgetRefusalRoutesTest {
         Reply reply = call("GET", "/fuse/query/none/cursor/1/nextPageData?pageSize=10", null);
         Assert.assertEquals(reply.body, 404, reply.status);
         Assert.assertTrue(reply.body, reply.body.contains("Query with id[none] not found in store"));
+    }
+
+    /** Q80: a query the validator refuses answered 500; now 400 with the validator's message */
+    @Test
+    public void testAQueryTheValidatorRefusesIsABadRequest() throws Exception {
+        String query = V1_QUERY.replace("\"q\"", "\"" + INVALID + "\"");
+        for (Reply reply : new Reply[]{call("POST", "/fuse/query/v1/run", query), call("POST", "/fuse/query",
+                "{\"id\":\"i1\",\"name\":\"" + INVALID + "\",\"ontology\":\"Dragons\",\"query\":" + query + "}")}) {
+            Assert.assertEquals(reply.body, 400, reply.status);
+            Assert.assertTrue(reply.body, reply.body.contains("stub:[not allowed]"));
+        }
     }
 
     private static void assertRefused(Reply reply) throws IOException {

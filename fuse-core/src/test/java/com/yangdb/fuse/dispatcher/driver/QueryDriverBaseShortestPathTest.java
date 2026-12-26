@@ -166,6 +166,17 @@ public class QueryDriverBaseShortestPathTest {
         assertEquals(0, store.getQueryResources().size());
     }
 
+    /** Q80: a Cypher query the validator refuses is the caller's error (400) */
+    @Test
+    public void testAnInvalidQueryIsARefusal() {
+        marked = false;
+        failingRung = 1;
+        FuseError error = run(null).get().getError();
+        assertEquals("stub:[rung refused]", error.getErrorDescription());
+        assertTrue(error instanceof FuseError.Refusal);
+        assertEquals(0, store.getQueryResources().size());
+    }
+
     @Test
     public void testCountCursorIsRefused() {
         pathLength = 1;

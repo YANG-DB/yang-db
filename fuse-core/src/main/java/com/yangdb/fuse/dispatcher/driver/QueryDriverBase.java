@@ -372,10 +372,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             ValidationResult validationResult = this.queryValidator.validate(asgQuery);
 
             if (!validationResult.valid()) {
-                return Optional.of(new QueryResourceInfo().error(
-                        new FuseError(Query.class.getSimpleName(),
-                                validationResult.getValidator() + ":"
-                                        + Arrays.toString(Stream.ofAll(validationResult.errors()).toJavaArray(String.class)))));
+                return Optional.of(new QueryResourceInfo().error(refusal(validationResult)));
             }
 
             //create inner query
@@ -459,7 +456,7 @@ public abstract class QueryDriverBase implements QueryDriver {
     private QueryResource getQueryResource(CreateQueryRequestMetadata request, QueryMetadata metadata, AsgQuery inner) {
         ValidationResult validate = this.queryValidator.validate(inner);
         if (!validate.valid()) {
-            throw new IllegalArgumentException(validate.toString());
+            throw new FuseError.FuseErrorException(refusal(validate));
         }
         //inner recursive query hierarchy - only one level hierarchy allowed
 //        final List<QueryResource> innerQuery = compositeQuery(request, metadata, outer);
@@ -512,9 +509,7 @@ public abstract class QueryDriverBase implements QueryDriver {
 
             ValidationResult validationResult = validateAsgQuery(asgQuery);
             if (!validationResult.valid()) {
-                return Optional.of(new QueryResourceInfo().error(
-                        new FuseError(Query.class.getSimpleName(),
-                                validationResult.getValidator() + ":" + Arrays.toString(Stream.ofAll(validationResult.errors()).toJavaArray(String.class)))));
+                return Optional.of(new QueryResourceInfo().error(refusal(validationResult)));
             }
 
             Query build = Query.Builder.instance()
@@ -594,8 +589,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             rung = rewrite(rung);
             final ValidationResult validationResult = validateAsgQuery(rung);
             if (!validationResult.valid()) {
-                throw new IllegalArgumentException(validationResult.getValidator() + ":"
-                        + Arrays.toString(Stream.ofAll(validationResult.errors()).toJavaArray(String.class)));
+                throw new IllegalArgumentException(refusal(validationResult).getErrorDescription());
             }
             final QueryMetadata probe = new QueryMetadata(metadata.getType(), metadata.getStorageType(), probeId,
                     metadata.getName(), metadata.isSearchPlan(), System.currentTimeMillis(), metadata.getTtl());
@@ -620,6 +614,12 @@ public abstract class QueryDriverBase implements QueryDriver {
         } finally {
             delete(probeId);
         }
+    }
+
+    /** Q80: a query the validator refuses is the caller's error: the query and run routes answer 400 */
+    private static FuseError refusal(ValidationResult invalid) {
+        return new FuseError.Refusal(Query.class.getSimpleName(),
+                invalid.getValidator() + ":" + Arrays.toString(Stream.ofAll(invalid.errors()).toJavaArray(String.class)));
     }
 
     protected ValidationResult validateAsgQuery(AsgQuery query) {

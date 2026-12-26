@@ -19,6 +19,7 @@ import com.yangdb.fuse.model.query.properties.EProp;
 import com.yangdb.fuse.model.query.properties.EPropGroup;
 import com.yangdb.fuse.model.query.properties.SchematicEProp;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
+import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.validation.ValidationResult;
 import org.junit.Assert;
@@ -80,6 +81,17 @@ public class CypherSubTypesM2Test {
                 new AsgEntityPropertiesValidatorStrategy().apply(query, context))) {
             Assert.assertTrue(result.toString(), result.valid());
         }
+    }
+
+    /** Q80: refused, once per case below, with a message that names the relationship, the type that doesn't fit and why */
+    private static void assertRefused(AsgQuery query, String... errors) {
+        ValidationResult result = new AsgOntologyRelValidatorStrategy().apply(query,
+                new AsgStrategyContext(new Ontology.Accessor(pipeline.ontology)));
+        Assert.assertFalse(result.valid());
+        List<String> expected = Arrays.stream(errors).map(e -> AsgOntologyRelValidatorStrategy.ERROR_2 + ":" + e).collect(Collectors.toList());
+        List<String> actual = new ArrayList<>();
+        result.errors().forEach(actual::add);
+        Assert.assertEquals(expected, actual);
     }
 
     private static List<EProp> props(AsgQuery query, String tag) {
@@ -152,9 +164,7 @@ public class CypherSubTypesM2Test {
     public void testARelationshipNoTypeOfTheClassHasIsRefusedNamingTheClass() {
         AsgQuery query = pipeline.rewrite("MATCH (a:Animal)-[k:knows]->(p:Person) RETURN *");
         Assert.assertEquals("Animal", ((ETyped) node(query, "a")).geteType());
-        ValidationResult result = new AsgOntologyRelValidatorStrategy().apply(query,
-                new AsgStrategyContext(new Ontology.Accessor(pipeline.ontology)));
-        Assert.assertFalse(result.valid());
+        assertRefused(query, "'knows' can't start at Animal (node 'a'), only at Person");
     }
 
     @Test
@@ -185,8 +195,45 @@ public class CypherSubTypesM2Test {
         // each side is Dragon or Horse; the validator asks every type of a node to fit the relationship as written
         AsgQuery query = pipeline.rewrite("MATCH (a:Animal)-[c:chase]-(b:Animal) RETURN *");
         assertTypes(query, "a", "Dragon", "Horse");
-        Assert.assertFalse(new AsgOntologyRelValidatorStrategy().apply(query,
-                new AsgStrategyContext(new Ontology.Accessor(pipeline.ontology))).valid());
+        String why = "; the node can be Dragon, Horse, and each of them has to fit"
+                + "; an undirected relationship is checked as one that starts at node 'a', not in both directions";
+        assertRefused(query, "'chase' can't start at Horse (node 'a'), only at Dragon" + why,
+                "'chase' can't end at Dragon (node 'b'), only at Horse" + why);
+    }
+
+    @Test
+    public void testAnUndirectedRelationshipWrittenFromItsSecondSideIsRefusedForAClassAsForOneType() {
+        String why = "; an undirected relationship is checked as one that starts at node 'k', not in both directions";
+        assertRefused(pipeline.rewrite("MATCH (k:Kingdom)-[o:originatedIn]-(a:Animal) RETURN *"),
+                "'originatedIn' can't start at Kingdom (node 'k'), only at Dragon, Horse" + why,
+                "'originatedIn' can't end at Dragon, Horse (node 'a'), only at Kingdom" + why);
+        assertRefused(pipeline.rewrite("MATCH (k:Kingdom)-[o:originatedIn]-(d:Dragon) RETURN *"),
+                "'originatedIn' can't start at Kingdom (node 'k'), only at Dragon, Horse" + why,
+                "'originatedIn' can't end at Dragon (node 'd'), only at Kingdom" + why);
+        assertValid(pipeline.rewrite("MATCH (k:Kingdom)<-[o:originatedIn]-(a:Animal) RETURN *"));
+    }
+
+    @Test
+    public void testAnOrBranchOnlySomeSubTypesHaveIsRefused() {
+        AsgQuery query = pipeline.rewrite(AsgQuery.Builder.start("q", pipeline.ontology.getOnt())
+                .next(AsgQuery.Builder.typed(1, "Animal", "a")).next(AsgQuery.Builder.quant1(2, QuantType.some))
+                .in(AsgQuery.Builder.rel(3, "fire", Rel.Direction.R).next(AsgQuery.Builder.typed(4, "Dragon", "d")),
+                        AsgQuery.Builder.rel(5, "originatedIn", Rel.Direction.R).next(AsgQuery.Builder.typed(6, "Kingdom", "k")))
+                .build());
+        assertRefused(query, "'fire' can't start at Horse (node 'a'), only at Dragon"
+                + "; the node can be Dragon, Horse, and each of them has to fit");
+    }
+
+    @Test
+    public void testAnOptionalBranchOnlySomeSubTypesHaveIsRefused() {
+        AsgQuery query = pipeline.rewrite(AsgQuery.Builder.start("q", pipeline.ontology.getOnt())
+                .next(AsgQuery.Builder.typed(1, "Animal", "a")).next(AsgQuery.Builder.quant1(2, QuantType.all))
+                .in(AsgQuery.Builder.rel(3, "originatedIn", Rel.Direction.R).next(AsgQuery.Builder.typed(4, "Kingdom", "k")),
+                        AsgQuery.Builder.optional(5).next(AsgQuery.Builder.rel(6, "fire", Rel.Direction.R)
+                                .next(AsgQuery.Builder.typed(7, "Dragon", "d"))))
+                .build());
+        assertRefused(query, "'fire' can't start at Horse (node 'a'), only at Dragon"
+                + "; the node can be Dragon, Horse, and each of them has to fit");
     }
 
     @Test

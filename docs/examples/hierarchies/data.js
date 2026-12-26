@@ -506,7 +506,7 @@ window.EXAMPLE = {
    "id": "X2",
    "title": "An undirected hop from a class",
    "cypher": "MATCH (k:Kingdom)-[o:OriginatedIn]-(a:Animal) RETURN *",
-   "about": "The same pattern as H4, written undirected. The engine's validator refuses it, with the message below (an HTTP 500, not a 400). The directed form (H4) works. This case is not in the design note&#39;s list of refused queries, which names an undirected relationship between two different subtypes; it was found while recording this page.",
+   "about": "The same pattern as H4, written undirected. The engine's validator refuses it, with the message below. The recording shows HTTP 500; since the fix of Q80 the answer is HTTP 400, and the message names the types that don&#39;t fit. The directed form (H4) works. This case is not in the design note&#39;s list of refused queries, which names an undirected relationship between two different subtypes; it was found while recording this page.",
    "expect": "Ontology doesn't Allow"
   }
  ]
