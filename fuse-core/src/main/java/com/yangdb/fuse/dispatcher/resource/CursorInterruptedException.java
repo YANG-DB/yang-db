@@ -29,7 +29,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  */
 public class CursorInterruptedException extends RuntimeException {
     /** which cursors continue on another engine task, or after a restart */
-    static final String CONTINUES = "only a paths, forwardPaths, csv or subgraph cursor that reads one Point in Time "
+    static final String CONTINUES = "only a paths, forwardPaths, csv, subgraph or projection cursor that reads one Point in Time "
             + "(\"consistent\": true, or opensearch.paging.mode = pit) continues on another engine task or after a restart";
     private final String state;
     private final Long retryAfterSeconds;
@@ -63,6 +63,7 @@ public class CursorInterruptedException extends RuntimeException {
         return CursorResource.RUNNING_ELSEWHERE.equals(state) ?
                 "another engine task holds its iterator: ask that task; " + CONTINUES :
                 CursorResource.DONE.equals(state) ? "it returned its last page" :
+                CursorResource.FAILED.equals(state) ? "its projection failed, so rows may be missing from the saved results" :
                 "the engine task that ran it restarted or stopped before its last page; " + CONTINUES;
     }
 

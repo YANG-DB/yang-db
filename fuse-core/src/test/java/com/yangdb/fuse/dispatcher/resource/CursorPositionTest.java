@@ -47,6 +47,14 @@ public class CursorPositionTest {
     }
 
     @Test
+    public void testFirstRowIsKeptOverThePagesAndNotPartOfTheDigest() {
+        assertEquals(null, start.after(5, lines("a")).getFirstRow());
+        CursorPosition numbered = start.withFirstRow(12).after(5, lines("a"));
+        assertEquals(Long.valueOf(12), numbered.getFirstRow());
+        assertEquals(start.after(5, lines("a")).getDigest(), numbered.getDigest());
+    }
+
+    @Test
     public void testStartHasNoPages() {
         assertEquals("", start.getPages());
         assertEquals(Collections.emptyList(), start.pageSizes());

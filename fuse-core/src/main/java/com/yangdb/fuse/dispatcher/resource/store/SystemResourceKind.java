@@ -85,9 +85,9 @@ public final class SystemResourceKind {
      * version of the {@code fuse_system} mapping, kept in the index mapping's {@code _meta}:
      * 1 = kind only (0.14), 2 = adds the query, cursor and plan fields of F35.1, 3 = adds the page fields of F35.2,
      * 4 = adds the API key fields and the owner of F1a, 5 = adds a cursor's engine and heartbeat (F35.3a),
-     * 6 = adds a cursor's position (F35.3b)
+     * 6 = adds a cursor's position (F35.3b), 7 = adds the first row of a projection's cursor (F35.3b)
      */
-    public static final int MAPPING_VERSION = 6;
+    public static final int MAPPING_VERSION = 7;
     public static final String MAPPING_VERSION_FIELD = "fuse_system_mapping_version";
 
     private SystemResourceKind() {
@@ -133,7 +133,7 @@ public final class SystemResourceKind {
                 "pointInTime", "pagesReturned"})
             properties.put(field, keyword(false));
         for (String field : new String[]{EXPIRES_AT, "created", "expires", "revoked", "lastUsed", HEARTBEAT,
-                "queryCreated", "rowsDigest"})
+                "queryCreated", "rowsDigest", "firstRow"})
             properties.put(field, Collections.singletonMap("type", "long"));
         Map<String, Object> mapping = new LinkedHashMap<>();
         mapping.put("_meta", Collections.singletonMap(MAPPING_VERSION_FIELD, MAPPING_VERSION));

@@ -185,18 +185,18 @@ public class ResourceStoreFactory implements ResourceStore {
 
     /** F35.3b: unlike the best-effort {@link #persist}, a failure is thrown: the hold on the cursor is not known then */
     @Override
-    public boolean renewCursor(String queryId, CursorResource cursor) {
-        return persistentStore().renewCursor(queryId, cursor);
+    public boolean renewCursor(QueryMetadata query, CursorResource cursor) {
+        return persistentStore().renewCursor(query, cursor);
     }
 
     @Override
-    public boolean saveCursor(String queryId, CursorResource cursor) {
-        return persistentStore().saveCursor(queryId, cursor);
+    public boolean saveCursor(QueryMetadata query, CursorResource cursor) {
+        return persistentStore().saveCursor(query, cursor);
     }
 
     @Override
-    public Runnable keepCursorAlive(String queryId, CursorResource cursor) {
-        return persistentStore().keepCursorAlive(queryId, cursor);
+    public Runnable keepCursorAlive(QueryMetadata query, CursorResource cursor) {
+        return persistentStore().keepCursorAlive(query, cursor);
     }
 
     @Override

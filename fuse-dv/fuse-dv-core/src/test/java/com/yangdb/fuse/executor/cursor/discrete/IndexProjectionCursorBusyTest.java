@@ -1,5 +1,6 @@
 package com.yangdb.fuse.executor.cursor.discrete;
 
+import com.yangdb.fuse.dispatcher.cursor.Drain;
 import com.yangdb.fuse.executor.projection.ProjectionProgressRegistry;
 import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetScope;
@@ -21,6 +22,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.mockito.Matchers.any;
 import static org.mockito.Matchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 
@@ -86,73 +88,97 @@ public class IndexProjectionCursorBusyTest {
         Assert.assertFalse(cursor.isBusy());
     }
 
-    /** Q96: the page driver keeps the cursor's Point in Time until then; the answer itself never has a row */
+    /** Q96: the page driver keeps the cursor's Point in Time until then */
     @Test
-    public void testAsyncDrainThatEndsOrFailsEndsTheCursorOnceAndNotBefore() throws Exception {
+    public void testAsyncDrainThatEndsOrFailsReportsItsEndOnceBeforeItsRecordAndNotEarlier() throws Exception {
         for (boolean fails : new boolean[]{false, true}) {
             ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
             CountDownLatch slowPage = new CountDownLatch(1);
             AtomicInteger pages = new AtomicInteger();
+            RuntimeException failure = new IllegalStateException("all shards failed");
             IndexProjectionCursor cursor = cursor(true, progress, () -> {
                 if (pages.incrementAndGet() == 1) return rows();
                 Assert.assertTrue(slowPage.await(10, TimeUnit.SECONDS));
-                if (fails) throw new IllegalStateException("all shards failed");
+                if (fails) throw failure;
                 return empty();
             });
+            Drain drain = Mockito.mock(Drain.class);
             AtomicInteger ended = new AtomicInteger();
+            doAnswer(i -> {
+                Assert.assertTrue("its query must not expire yet", cursor.isBusy());
+                Assert.assertEquals(ProjectionProgress.State.running, progress.get("q1").get().getState());
+                Assert.assertSame(fails ? failure : null, i.getArguments()[0]);
+                return ended.incrementAndGet();
+            }).when(drain).end(any());
+            Assert.assertTrue(cursor.takeDrain(drain));
             Assert.assertEquals(0, cursor.getNextResults(10).getSize());
-            Assert.assertFalse("fails: " + fails, cursor.isExhausted(10, 0));
-            cursor.whenExhausted(ended::incrementAndGet);
+            Mockito.verify(drain).begin();
             Assert.assertEquals("fails: " + fails, 0, ended.get());
 
             slowPage.countDown();
-            ProjectionCursors.awaitFinished(progress);
-            Assert.assertEquals("before its record ends, fails: " + fails, 1, ended.get());
-            Assert.assertTrue(cursor.isExhausted(10, 0));
-            cursor.whenExhausted(ended::incrementAndGet);
-            Assert.assertEquals("at once when it has ended", 2, ended.get());
+            Assert.assertEquals(fails ? ProjectionProgress.State.failed : ProjectionProgress.State.done,
+                    ProjectionCursors.awaitFinished(progress).getState());
+            Assert.assertEquals("fails: " + fails, 1, ended.get());
         }
+    }
+
+    /** its rows are read once: a second drain would find none, and its record would say that nothing was saved */
+    @Test
+    public void testEndedCursorAskedAgainKeepsItsRecord() throws Exception {
+        ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+        AtomicInteger pages = new AtomicInteger();
+        IndexProjectionCursor cursor = cursor(true, progress, () -> pages.incrementAndGet() < 3 ? rows() : empty());
+        cursor.getNextResults(10);
+        long started = ProjectionCursors.awaitFinished(progress).getStartedAt();
+        Drain late = Mockito.mock(Drain.class);
+        cursor.takeDrain(late);
+        cursor.getNextResults(10);
+        Assert.assertEquals(3, pages.get());
+        Mockito.verifyZeroInteractions(late);
+        Assert.assertEquals(started, progress.get("q1").get().getStartedAt());
+    }
+
+    /** F35.3b: how the page driver asks a projection that ended, here or on another engine task, for a page */
+    @Test
+    public void testCursorWithoutADrainReadsNothing() throws Exception {
+        ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+        IndexProjectionCursor cursor = cursor(true, progress, IndexProjectionCursorBusyTest::rows);
+        cursor.takeDrain(null);
+        Assert.assertEquals(0, cursor.getNextResults(10).getSize());
+        Assert.assertFalse(cursor.isBusy());
+        Assert.assertFalse(progress.get("q1").isPresent());
     }
 
     /** Q96: it only reports the other cursor's drain; its own rows are still to be read */
     @Test
-    public void testCursorAskedWhileAnotherDrainsTheQueryIsNotAtItsEnd() throws Exception {
+    public void testCursorAskedWhileAnotherDrainsTheQueryReadsWhenAskedAfterIt() throws Exception {
         ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
         progress.start("q1");
-        IndexProjectionCursor cursor = cursor(true, progress, IndexProjectionCursorBusyTest::empty);
+        AtomicInteger pages = new AtomicInteger();
+        IndexProjectionCursor cursor = cursor(true, progress, () -> pages.incrementAndGet() < 3 ? rows() : empty());
         cursor.getNextResults(10);
-        Assert.assertFalse(cursor.isExhausted(10, 0));
+        Assert.assertFalse(cursor.isBusy());
+        Assert.assertEquals(0, pages.get());
 
         progress.done("q1", null, null);
         cursor.getNextResults(10);
         ProjectionCursors.awaitFinished(progress);
-        Assert.assertTrue(cursor.isExhausted(10, 0));
+        Assert.assertEquals(3, pages.get());
     }
 
+    /** F35.3b: every row was read, but another engine task holds the cursor: that one tells the end */
     @Test
-    public void testBlockingDrainIsAtItsEndWhenItAnswers() throws Exception {
-        AtomicInteger pages = new AtomicInteger();
-        IndexProjectionCursor cursor = cursor(false, new ProjectionProgressRegistry(1),
-                () -> pages.incrementAndGet() < 3 ? rows() : empty());
-        cursor.getNextResults(1);
-        Assert.assertTrue(cursor.isExhausted(1, 0));
-    }
-
-    /** the callback's failure must not lose the drain's own record */
-    @Test
-    public void testDrainWhoseEndCannotBeSavedStillEndsItsRecord() throws Exception {
+    public void testDrainWhoseEndIsRefusedIsNotRecordedAsDone() throws Exception {
         ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
-        CountDownLatch registered = new CountDownLatch(1);
-        IndexProjectionCursor cursor = cursor(true, progress, () -> {
-            Assert.assertTrue(registered.await(10, TimeUnit.SECONDS));
-            return empty();
-        });
+        IndexProjectionCursor cursor = cursor(true, progress, IndexProjectionCursorBusyTest::empty);
+        Drain drain = Mockito.mock(Drain.class);
+        Mockito.doThrow(new IllegalStateException("another engine task holds it")).when(drain).end(null);
+        cursor.takeDrain(drain);
         cursor.getNextResults(10);
-        cursor.whenExhausted(() -> {
-            throw new IllegalStateException("fuse_system is not reachable");
-        });
-        registered.countDown();
-        Assert.assertEquals(ProjectionProgress.State.done, ProjectionCursors.awaitFinished(progress).getState());
+        ProjectionProgress ended = ProjectionCursors.awaitFinished(progress);
+        Assert.assertEquals(ProjectionProgress.State.failed, ended.getState());
+        Assert.assertEquals("another engine task holds it", ended.getError());
+        Assert.assertFalse(cursor.isBusy());
     }
 
     /** a client that sees the record end finds the cursor idle: the drain stops being busy before it writes the end */

@@ -29,13 +29,18 @@ public final class CursorLease {
     private final long primaryTerm;
     private final long heartbeat;
     private final long millisLeft;
+    private final long queryExtended;
 
-    /** @param millisLeft how long another task still holds the cursor; 0 when this task holds it or may take it */
-    public CursorLease(long seqNo, long primaryTerm, long heartbeat, long millisLeft) {
+    /**
+     * @param millisLeft    how long another task still holds the cursor; 0 when this task holds it or may take it
+     * @param queryExtended when this task last moved the expiry of the cursor's query (epoch millis), 0 when it did not
+     */
+    public CursorLease(long seqNo, long primaryTerm, long heartbeat, long millisLeft, long queryExtended) {
         this.seqNo = seqNo;
         this.primaryTerm = primaryTerm;
         this.heartbeat = heartbeat;
         this.millisLeft = millisLeft;
+        this.queryExtended = queryExtended;
     }
 
     public long getSeqNo() {
@@ -53,5 +58,9 @@ public final class CursorLease {
 
     public long getMillisLeft() {
         return millisLeft;
+    }
+
+    public long getQueryExtended() {
+        return queryExtended;
     }
 }

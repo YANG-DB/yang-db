@@ -56,7 +56,7 @@ public class SystemResourceKindTest {
     public void mappingIsVersioned() {
         Map<?, ?> meta = (Map<?, ?>) SystemResourceKind.mapping().get("_meta");
         Assert.assertEquals(SystemResourceKind.MAPPING_VERSION, meta.get(SystemResourceKind.MAPPING_VERSION_FIELD));
-        Assert.assertEquals(6, SystemResourceKind.MAPPING_VERSION);
+        Assert.assertEquals(7, SystemResourceKind.MAPPING_VERSION);
     }
 
     @Test

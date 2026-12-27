@@ -2,8 +2,10 @@ package com.yangdb.fuse.dispatcher.driver;
 
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
+import com.yangdb.fuse.dispatcher.cursor.Drain;
 import com.yangdb.fuse.dispatcher.cursor.LoggingCursor;
 import com.yangdb.fuse.dispatcher.provision.PointInTimes;
+import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
@@ -23,7 +25,9 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Q96: the cursor says when it has ended, not the size of its page: only then is it done and its Point in Time deleted.
@@ -105,23 +109,27 @@ public class PageDriverBaseCursorEndTest {
 
     /** as an async projection: an empty answer, and a reading that ends when the test says so */
     private static final class ReadsOn extends Pages {
-        private final List<Runnable> then = new ArrayList<>();
-        private final boolean endsBeforeItIsAsked;
+        private Drain drain;
+        private int drainsGiven;
+        private final boolean endsBeforeItAnswers;
 
-        ReadsOn(boolean endsBeforeItIsAsked) {
+        ReadsOn(boolean endsBeforeItAnswers) {
             super(0, 0);
-            this.endsBeforeItIsAsked = endsBeforeItIsAsked;
+            this.endsBeforeItAnswers = endsBeforeItAnswers;
         }
 
         @Override
-        public boolean isExhausted(int asked, int returned) {
-            return false;
+        public boolean takeDrain(Drain drain) {
+            drainsGiven++;
+            this.drain = drain;
+            return true;
         }
 
         @Override
-        public void whenExhausted(Runnable then) {
-            if (endsBeforeItIsAsked) then.run();
-            else this.then.add(then);
+        public QueryResultBase getNextResults(int size) {
+            if (drainsGiven == 1) drain.begin();
+            if (endsBeforeItAnswers) drain.end(null);
+            return super.getNextResults(size);
         }
     }
 
@@ -195,7 +203,7 @@ public class PageDriverBaseCursorEndTest {
         assertOpenOnItsPointInTime();
         assertFalse(resource.isDrained());
 
-        cursor.then.forEach(Runnable::run);
+        cursor.drain.end(null);
         assertDone(1);
         assertTrue("nothing is left to read, so its query may expire sooner", resource.isDrained());
         assertEquals(Arrays.asList(CursorResource.OPEN, CursorResource.DONE), saved);
@@ -210,13 +218,43 @@ public class PageDriverBaseCursorEndTest {
     }
 
     @Test
+    public void testPageOfAnEndedProjectionIsEmptyAndDoesNotStartItAgain() {
+        ReadsOn cursor = new ReadsOn(false);
+        cursor(cursor, true);
+        page();
+        cursor.drain.end(null);
+        page();
+        assertEquals("it reads nothing without a drain", 1, cursor.drainsGiven);
+        assertDone(1);
+    }
+
+    @Test
+    public void testReadingThatFailsEndsTheCursorAsFailedNotDone() {
+        ReadsOn cursor = new ReadsOn(false);
+        cursor(cursor, true);
+        page();
+        cursor.drain.end(new IllegalStateException("all shards failed"));
+        assertEquals(CursorResource.FAILED, resource.getState());
+        assertEquals(1, pointsInTimeDeleted);
+        assertEquals(Arrays.asList(CursorResource.OPEN, CursorResource.FAILED), saved);
+        try {
+            page();
+            fail("reading on would end it as done, with rows missing");
+        } catch (CursorInterruptedException e) {
+            assertEquals(CursorResource.FAILED, e.getState());
+            assertNull(e.getRetryAfterSeconds());
+            assertTrue(e.getMessage(), e.getMessage().contains("its projection failed"));
+        }
+    }
+
+    @Test
     public void testDeletedCursorWhoseReadingEndsLaterHasNothingLeftToRelease() {
         ReadsOn cursor = new ReadsOn(false);
         cursor(cursor, true);
         page();
         store.deleteQueryResource("q");
         assertEquals(1, pointsInTimeDeleted);
-        cursor.then.forEach(Runnable::run);
+        cursor.drain.end(null);
         assertFalse(PointInTimes.get(CONTEXT).isPresent());
         assertEquals(1, pointsInTimeDeleted);
         assertEquals(Collections.singletonList(CursorResource.OPEN), saved);
@@ -229,7 +267,7 @@ public class PageDriverBaseCursorEndTest {
         page();
         cursor(new Pages(10, 3), true); //the same query and cursor id; its Point in Time replaces the old one
         assertEquals(1, pointsInTimeDeleted);
-        old.then.forEach(Runnable::run);
+        old.drain.end(null);
         assertEquals(CursorResource.OPEN, resource.getState());
         assertTrue(PointInTimes.get(CONTEXT).isPresent());
         assertEquals("the new cursor's Point in Time is kept", 1, pointsInTimeDeleted);

@@ -28,6 +28,7 @@ import com.yangdb.fuse.model.descriptors.Descriptor;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -168,18 +169,18 @@ public class LoggingResourceStore implements ResourceStore {
     }
 
     @Override
-    public boolean renewCursor(String queryId, CursorResource cursor) {
-        return this.innerResourceStore.renewCursor(queryId, cursor);
+    public boolean renewCursor(QueryMetadata query, CursorResource cursor) {
+        return this.innerResourceStore.renewCursor(query, cursor);
     }
 
     @Override
-    public boolean saveCursor(String queryId, CursorResource cursor) {
-        return this.innerResourceStore.saveCursor(queryId, cursor);
+    public boolean saveCursor(QueryMetadata query, CursorResource cursor) {
+        return this.innerResourceStore.saveCursor(query, cursor);
     }
 
     @Override
-    public Runnable keepCursorAlive(String queryId, CursorResource cursor) {
-        return this.innerResourceStore.keepCursorAlive(queryId, cursor);
+    public Runnable keepCursorAlive(QueryMetadata query, CursorResource cursor) {
+        return this.innerResourceStore.keepCursorAlive(query, cursor);
     }
 
     @Override

@@ -43,6 +43,7 @@ import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCurs
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateSubgraphCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import javaslang.collection.Stream;
 
 import java.util.Collections;
@@ -145,17 +146,22 @@ public abstract class CursorDriverBase implements CursorDriver {
 
     /**
      * F35.3b: the cursors that continue on another engine task: each page is the next rows, so reading the pages
-     * returned so far again leads to where the cursor was. A graph cursor's page is the whole graph so far, a
-     * projection writes what it reads. Exact classes, as above.
+     * returned so far again leads to where the cursor was. A projection returns no rows: it runs again from its first,
+     * and saves them under the same ids. A graph cursor's page is the whole graph so far. Exact classes, as above.
      */
     private static final java.util.Set<Class<?>> CONTINUING_CURSORS = new java.util.HashSet<>(java.util.Arrays.asList(
             CreatePathsCursorRequest.class, CreateForwardOnlyPathTraversalCursorRequest.class,
-            CreateCsvCursorRequest.class, CreateSubgraphCursorRequest.class));
+            CreateCsvCursorRequest.class, CreateSubgraphCursorRequest.class, ProjectionCursorRequest.class));
 
     /** F35.3b: another engine task can go on with the cursor: it reads one Point in Time, of a query saved whole */
     private boolean continues(QueryResource query, CreateCursorRequest cursorRequest) {
-        return isConsistent(cursorRequest) && CONTINUING_CURSORS.contains(cursorRequest.getClass())
+        return isConsistent(cursorRequest) && mayContinue(cursorRequest)
                 && !query.getInnerQueryResources().iterator().hasNext();
+    }
+
+    /** also asked before a saved cursor is taken over: a later version may save the position of other cursors */
+    static boolean mayContinue(CreateCursorRequest cursorRequest) {
+        return CONTINUING_CURSORS.contains(cursorRequest.getClass());
     }
 
     /** the cursor reads one Point in Time for all its searches and pages */

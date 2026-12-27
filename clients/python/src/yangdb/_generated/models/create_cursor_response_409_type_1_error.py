@@ -27,7 +27,8 @@ class CreateCursorResponse409Type1Error:
             budget (str | Unset):
             limit (int | Unset):
             hop (str | Unset):
-            state (str | Unset): a page of a cursor: its state, `running_elsewhere`, `interrupted` or `done`
+            state (str | Unset): a page of a cursor: its state, `running_elsewhere`, `interrupted`, `done` or `failed` (a
+                projection that failed)
             retry_after_seconds (int | Unset):
      """
 

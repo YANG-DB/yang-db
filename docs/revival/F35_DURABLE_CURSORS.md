@@ -87,15 +87,41 @@ pages are served normally.
   answer was lost after the write (between the engine and OpenSearch, or on its way to the client), the next request
   returns the *next* page; its page id shows it, and the lost page can be read by its id if it was small enough to be
   saved.
-- **Which cursors move:** paths, forwardPaths, csv and subgraph, on a Point in Time. Left for PR C or later: graph,
-  graph hierarchy, count, find paths, hierarchy flatten, neighbourhood and projection cursors, queries with inner
-  queries, and plans with a join. They answer 409 with the reason. Which of them are worth building:
-  [F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) (a proposal).
+- **Which cursors move:** paths, forwardPaths, csv and subgraph, and projection in its own way (below), on a Point in
+  Time. Left for later: graph, graph hierarchy, count, find paths, hierarchy flatten and neighbourhood cursors, queries
+  with inner queries, and plans with a join. They answer 409 with the reason. Which of them are worth building:
+  [F35_PR_C_DESIGN](F35_PR_C_DESIGN.md).
+- **Expiry moves with the lease** (PR C). The query and the cursor expire one `ttl` after the last page or heartbeat,
+  not one `ttl` after they were posted, so a cursor read for longer than its `ttl` is still found by another task.
 - **A cursor read to its end** has no lease: any task answers an empty page, so a client that reads until an empty page
   stops.
 - **Cursor ids.** Each task counted ids by itself, so two tasks gave the same id to two cursors of one saved query
   (reproduced: 8 ids for 16 cursors). A cursor that can move, or that is made on a query read back, now has a random
   part in its id (`2-9f3c01ab`).
+
+**Projections (PR C step 2, 0.21.0): run again, not continued.** A projection writes what it reads, and a saved row's
+document id is a hash of the query, the cursor and the row. So a task that takes one over runs it again from its first
+row, on the same Point in Time, and overwrites the same documents. It needs no record of which bulks were answered.
+
+- **The lease lasts as long as the reading**, not as long as the page request, for `"async": true` and for a blocking
+  one. A task that has lost the lease stops before it writes its next page.
+- **Rows carry their own cursor's id.** Before, they carried the query's latest one, so two projections of one query
+  could overwrite each other.
+- **The first row number is saved** (`firstRow`) before the first row is written, and the second run numbers its rows
+  from there. If another projection of the query has saved rows since, the takeover answers 409: the two would share
+  row numbers.
+- **The check.** The position (pages and digest) is saved before each page of rows is written. If the second run reads
+  other rows, or ends before the first run's position, the projection ends `failed` and says why; never `done`.
+- **The client restarts it**, by asking the same cursor for a page again. It gets 409 with `Retry-After` while the lease
+  runs. No task picks one up by itself, and `GET .../projection/progress` still answers 404 on a task that did not run
+  it.
+- **Deadline:** the Point in Time stays open for one `ttl` after its last search. After that the projection has to be
+  run again with a new cursor.
+- **New state `failed`:** without it, another task would show a projection that failed as `done`. Any task answers 409
+  when such a cursor is asked for a page; its rows saved so far stay.
+- A projection on scroll paging has no snapshot. It still answers 409 with the reason.
+- **Not the same on a second run:** when the `RETURN` drops part of the pattern, several matches can give one row, which
+  is one document. Which of their row numbers it keeps can differ.
 
 **Preconditions, checked rather than assumed:**
 - The cursor uses Point in Time (opt-in today, from 0.10). Without it there's no stable snapshot, and the cursor
@@ -153,6 +179,7 @@ from the last completed stage, with no replay. Layer 3 stays as the fallback for
 - F35.1 Layer 1: every query, its plan, and cursor documents *(small)*
 - F35.2 Layer 2: pages written and read back, with F22.3 expiry *(small–medium)*
 - F35.3 Layer 3: replay and skip on a Point-in-Time cursor; the owner and heartbeat lease *(medium)*: PR A (the saved
-  plan) and PR B (the lease, replay, cursor ids) built; PR C is the cursors listed above as left
+  plan), PR B (the lease, replay, cursor ids) and PR C (the end of a cursor, projections) built; the cursors listed
+  above as left stay at 409
 - F35.4 The AWS blueprint without sticky sessions, the AWS guide, docs *(small)*
 - F35.5 Layer 4 with F31 *(with F31)*

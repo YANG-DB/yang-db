@@ -21,6 +21,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.query.Query;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
+import com.yangdb.fuse.executor.projection.ProjectionReader;
 import com.yangdb.test.BaseITMarker;
 import org.junit.After;
 import com.yangdb.fuse.model.resourceInfo.CursorResourceInfo;
@@ -313,7 +314,7 @@ public class PersistentResourceStoreIT implements BaseITMarker {
                 .withPosition(CursorPosition.start("pit", 7L));
         Assert.assertTrue(store.addCursorResource(queryId, cursor));
         cursor.withPosition(cursor.getPosition().after(5, new CsvQueryResult(new String[]{"a"})));
-        Assert.assertTrue(store.saveCursor(queryId, cursor));
+        Assert.assertTrue(store.saveCursor(metadata(queryId), cursor));
         return cursor;
     }
 
@@ -346,12 +347,12 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         CursorResource onB = b.getCursorResource("m2", "1-ab").get();
         CursorResource onC = c.getCursorResource("m2", "1-ab").get();
         Assert.assertEquals(CursorResource.INTERRUPTED, onB.getState());
-        Assert.assertTrue(b.renewCursor("m2", onB));
-        Assert.assertFalse("b was first", c.renewCursor("m2", onC));
+        Assert.assertTrue(b.renewCursor(metadata("m2"), onB));
+        Assert.assertFalse("b was first", c.renewCursor(metadata("m2"), onC));
         Assert.assertTrue(b.holdsCursor("m2", "1-ab"));
         Assert.assertFalse(store.holdsCursor("m2", "1-ab"));
         held.withPosition(held.getPosition().after(5, new CsvQueryResult(new String[]{"b"})));
-        Assert.assertFalse("a page read by the former holder is not counted", store.saveCursor("m2", held));
+        Assert.assertFalse("a page read by the former holder is not counted", store.saveCursor(metadata("m2"), held));
         Assert.assertEquals("5x1", b.getCursorResource("m2", "1-ab").get().getPosition().getPages());
     }
 
@@ -359,9 +360,9 @@ public class PersistentResourceStoreIT implements BaseITMarker {
     public void testHolderWritesOnAfterItsOwnWriteItDidNotHearAbout() {
         CursorResource held = movingCursor("m3");
         CursorLease before = held.getLease();
-        Assert.assertTrue(store.saveCursor("m3", held));
+        Assert.assertTrue(store.saveCursor(metadata("m3"), held));
         held.withLease(before);
-        Assert.assertTrue(store.saveCursor("m3", held));
+        Assert.assertTrue(store.saveCursor(metadata("m3"), held));
         Assert.assertTrue(held.getLease().getSeqNo() > before.getSeqNo());
     }
 
@@ -383,7 +384,7 @@ public class PersistentResourceStoreIT implements BaseITMarker {
             }
         };
         PersistentResourceStore b = new PersistentResourceStore(() -> deaf, new ObjectMapper(), Collections.emptySet());
-        Assert.assertTrue(b.saveCursor("m6", held));
+        Assert.assertTrue(b.saveCursor(metadata("m6"), held));
         Assert.assertTrue(held.getLease().getSeqNo() > before);
         Assert.assertEquals("5x2", client.prepareGet(PersistentResourceStore.SYSTEM, "m6/1-ab").get().getSource()
                 .get(PersistentResourceStore.PAGES_RETURNED));
@@ -402,11 +403,11 @@ public class PersistentResourceStoreIT implements BaseITMarker {
     public void testHeartbeatIsWrittenWhileAPageIsReadAndNotOnEveryRenewal() throws Exception {
         CursorResource held = movingCursor("m4");
         long version = client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion();
-        Assert.assertTrue(store.renewCursor("m4", held));
+        Assert.assertTrue(store.renewCursor(metadata("m4"), held));
         Assert.assertEquals("a young heartbeat is not written again", version,
                 client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion());
         withLease(store, 300);
-        Runnable stop = store.keepCursorAlive("m4", held);
+        Runnable stop = store.keepCursorAlive(metadata("m4"), held);
         Thread.sleep(1500);
         long beaten = client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion();
         Assert.assertTrue("" + beaten, beaten > version + 1);
@@ -421,11 +422,121 @@ public class PersistentResourceStoreIT implements BaseITMarker {
     public void testHolderReadsOnWithoutALeaseWhenItsSavedCursorIsGone() {
         CursorResource held = movingCursor("m5");
         Assert.assertTrue(store.deleteCursorResource("m5", "1-ab"));
-        Assert.assertTrue(store.saveCursor("m5", held));
+        Assert.assertTrue(store.saveCursor(metadata("m5"), held));
         Assert.assertNull(held.getLease());
-        Assert.assertTrue(store.renewCursor("m5", held));
+        Assert.assertTrue(store.renewCursor(metadata("m5"), held));
         Assert.assertTrue("its Point in Time is this engine's to close", store.holdsCursor("m5", "1-ab"));
         Assert.assertFalse("not made again", client.prepareGet(PersistentResourceStore.SYSTEM, "m5/1-ab").get().isExists());
+    }
+
+    private void post(QueryMetadata metadata) {
+        Query query = Query.Builder.instance().withName(metadata.getName()).withOnt("Dragons").build();
+        store.addQueryResource(new QueryResource(new CreateQueryRequest(metadata.getId(), metadata.getName(), query), query, null,
+                metadata, PlanWithCost.EMPTY_PLAN));
+    }
+
+    /** a saved query, and a cursor on a Point in Time of it */
+    private CursorResource cursorOfAnOldQuery(QueryMetadata query) {
+        store.getQueryResources();
+        post(query);
+        CursorResource cursor = new CursorResource("1-ab", null, null, new CreatePathsCursorRequest(new CreatePageRequest(5)))
+                .withPosition(CursorPosition.start("pit", query.getCreationTime()));
+        Assert.assertTrue(store.addCursorResource(query.getId(), cursor, query));
+        return cursor;
+    }
+
+    private static long expiresAt(String id) {
+        return ((Number) client.prepareGet(PersistentResourceStore.SYSTEM, id).get().getSource().get(SystemResourceKind.EXPIRES_AT)).longValue();
+    }
+
+    /** F35.3b: the query expires a ttl after its last use, as in memory, not after it was posted */
+    @Test
+    public void testCursorThatIsReadKeepsItsQueryAndItselfFromExpiring() {
+        long posted = System.currentTimeMillis() - 99_000;
+        QueryMetadata query = new QueryMetadata(StorageType._volatile, "x1", "x1", false, posted, 100_000L);
+        CursorResource cursor = cursorOfAnOldQuery(query);
+        Assert.assertEquals(posted + 100_000, expiresAt("x1"));
+        long before = System.currentTimeMillis();
+        Assert.assertTrue(store.saveCursor(query, cursor));
+        Assert.assertTrue(expiresAt("x1") >= before + 100_000);
+        Assert.assertTrue(expiresAt("x1/1-ab") >= before + 100_000);
+        refresh();
+        //later than the query's creation and ttl, sooner than its last use and ttl
+        Assert.assertEquals(0, store.deleteExpiredPages(posted + 150_000));
+
+        long version = client.prepareGet(PersistentResourceStore.SYSTEM, "x1").get().getVersion();
+        Assert.assertTrue(store.saveCursor(query, cursor));
+        Assert.assertEquals("not written with every page", version, client.prepareGet(PersistentResourceStore.SYSTEM, "x1").get().getVersion());
+    }
+
+    @Test
+    public void testQueryPastItsCreationAndTtlIsReadBackWhileItsCursorKeepsIt() {
+        QueryMetadata query = new QueryMetadata(StorageType._volatile, "x2", "x2", false, System.currentTimeMillis() - 200_000, 100_000L);
+        CursorResource cursor = cursorOfAnOldQuery(query);
+        Assert.assertFalse(restarted().getQueryResource("x2").isPresent());
+        Assert.assertTrue(restarted().getQueryResources().isEmpty());
+        //a cursor that is read since before the query's ttl has passed
+        Assert.assertTrue(store.saveCursor(query, cursor));
+        refresh();
+        Assert.assertTrue(restarted().getQueryResource("x2").isPresent());
+        Assert.assertEquals(1, restarted().getQueryResources().size());
+        Assert.assertTrue(restarted().getCursorResource("x2", "1-ab").isPresent());
+    }
+
+    @Test
+    public void testCursorDoesNotMoveTheExpiryOfAQueryPostedAgainUnderItsIdOrDeleted() {
+        long now = System.currentTimeMillis();
+        QueryMetadata query = new QueryMetadata(StorageType._volatile, "x3", "x3", false, now - 50_000, 100_000L);
+        CursorResource cursor = cursorOfAnOldQuery(query);
+        QueryMetadata again = new QueryMetadata(StorageType._volatile, "x3", "x3", false, now, 900_000L);
+        post(again);
+        Assert.assertTrue(store.saveCursor(query, cursor));
+        Assert.assertEquals(now + 900_000, expiresAt("x3"));
+
+        client.prepareDelete(PersistentResourceStore.SYSTEM, "x3").get();
+        cursor.withLease(new CursorLease(cursor.getLease().getSeqNo(), cursor.getLease().getPrimaryTerm(), 0, 0, 0));
+        Assert.assertTrue(store.saveCursor(query, cursor));
+        Assert.assertFalse("not made again", client.prepareGet(PersistentResourceStore.SYSTEM, "x3").get().isExists());
+    }
+
+    @Test
+    public void testStoredQueryStillHasNoExpiryAfterItsCursorIsRead() {
+        QueryMetadata query = new QueryMetadata(_stored, "x4", "x4", false, 1L, 100_000L);
+        Assert.assertTrue(store.saveCursor(query, cursorOfAnOldQuery(query)));
+        Assert.assertNull(client.prepareGet(PersistentResourceStore.SYSTEM, "x4").get().getSource().get(SystemResourceKind.EXPIRES_AT));
+        Assert.assertTrue(restarted().getQueryResource("x4").isPresent());
+    }
+
+    @Test
+    public void testFirstRowAndFailedEndOfAProjectionAreReadBack() {
+        CursorResource held = movingCursor("m8");
+        Assert.assertNull("no projection", restarted().getCursorResource("m8", "1-ab").get().getPosition().getFirstRow());
+        held.withPosition(held.getPosition().withFirstRow(12));
+        held.setState(CursorResource.FAILED);
+        Assert.assertTrue(store.saveCursor(metadata("m8"), held));
+        CursorResource seen = restarted().getCursorResource("m8", "1-ab").get();
+        Assert.assertEquals(Long.valueOf(12), seen.getPosition().getFirstRow());
+        Assert.assertEquals("also while the lease of the engine that ran it lasts", CursorResource.FAILED, seen.getState());
+    }
+
+    @Test
+    public void testRowsAnotherCursorSavedUnderTheSameNumbersAreFound() {
+        String index = "projection_handover_it";
+        String keywords = "{\"properties\":{\"queryId\":{\"type\":\"keyword\"},\"cursorId\":{\"type\":\"keyword\"},\"rowId\":{\"type\":\"long\"}}}";
+        Assert.assertFalse("nothing saved yet", ProjectionReader.othersSavedFrom(client, "p1", "1-ab", 0));
+        client.admin().indices().prepareCreate(index).setMapping(keywords).get();
+        try {
+            for (Object[] row : new Object[][]{{"p1", "0-aa", 9}, {"p1", "1-ab", 10}, {"p1", "1-ab", 11}, {"p2", "2-cd", 12}}) {
+                client.prepareIndex(index).setSource("queryId", row[0], "cursorId", row[1], "rowId", row[2]).get();
+            }
+            client.admin().indices().prepareRefresh(index).get();
+            Assert.assertFalse("its own rows, and those saved before it", ProjectionReader.othersSavedFrom(client, "p1", "1-ab", 10));
+            client.prepareIndex(index).setSource("queryId", "p1", "cursorId", "2-cd", "rowId", 12)
+                    .setRefreshPolicy(org.opensearch.action.support.WriteRequest.RefreshPolicy.IMMEDIATE).get();
+            Assert.assertTrue(ProjectionReader.othersSavedFrom(client, "p1", "1-ab", 10));
+        } finally {
+            client.admin().indices().delete(new DeleteIndexRequest(index)).actionGet();
+        }
     }
 
     @Test
@@ -818,6 +929,11 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         Assert.assertEquals(Long.valueOf(3000L), revoked.getRevoked());
         Assert.assertEquals(Long.valueOf(2000L), revoked.getLastUsed());
         Assert.assertFalse(revoked.isActive(2500L));
+    }
+
+    /** of a query just posted by {@link #queryResource} */
+    private static QueryMetadata metadata(String id) {
+        return new QueryMetadata(StorageType._volatile, id, id, false, System.currentTimeMillis(), 100000L);
     }
 
     private static QueryResource queryResource(String id, String name) {

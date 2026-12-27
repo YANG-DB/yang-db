@@ -158,6 +158,18 @@ public class ProjectionReader {
         }
     }
 
+    /** F35.3b: another cursor than {@code cursorId} has saved rows of the query, numbered {@code firstRow} or higher */
+    public static boolean othersSavedFrom(Client client, String queryId, String cursorId, long firstRow) {
+        return client.prepareSearch(ProjectionIndex.ALL).setIndicesOptions(ProjectionIndex.READ_OPTIONS)
+                .setQuery(QueryBuilders.boolQuery()
+                        .filter(QueryBuilders.termQuery(QUERY_ID, queryId))
+                        .filter(QueryBuilders.rangeQuery(ROW_ID).gte(firstRow))
+                        .mustNot(QueryBuilders.termQuery(CURSOR_ID, cursorId)))
+                .setFetchSource(false)
+                .setSize(1)
+                .get().getHits().getHits().length > 0;
+    }
+
     // ------------------------------------------------------------------ document -> assignment
 
     /**

@@ -10771,7 +10771,7 @@
           },
           "consistent": {
             "type": "boolean",
-            "description": "read one consistent snapshot of the index for the whole cursor (an OpenSearch point in time); left out, the engine's `opensearch.paging.mode` decides. A paths, forwardPaths, csv or subgraph cursor that does continues on another engine task, or after a restart (F35.3b)"
+            "description": "read one consistent snapshot of the index for the whole cursor (an OpenSearch point in time); left out, the engine's `opensearch.paging.mode` decides. A paths, forwardPaths, csv or subgraph cursor that does continues on another engine task, or after a restart, and a projection is run again there from its first row (F35.3b)"
           },
           "budget": {
             "$ref": "#/components/schemas/TraversalBudget"
@@ -11443,7 +11443,7 @@
                         },
                         "state": {
                           "type": "string",
-                          "description": "a page of a cursor: its state, `running_elsewhere`, `interrupted` or `done`"
+                          "description": "a page of a cursor: its state, `running_elsewhere`, `interrupted`, `done` or `failed` (a projection that failed)"
                         },
                         "retryAfterSeconds": {
                           "type": "integer"

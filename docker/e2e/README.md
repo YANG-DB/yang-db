@@ -86,11 +86,13 @@ python3 docker/e2e/plan_restart.py --restart-cmd "docker restart dragons-graph"
 reads them on from the second: refused with 409 and a `Retry-After` while the first engine's lease runs, then continued
 with exactly the rows one engine returns alone; again after a restart of the first engine. It also checks that two
 engines never give the same cursor id, and that on one engine a graph cursor and an async projection keep their Point in
-Time until the last of 10,500 rows (Q96). It waits out the lease (30 s by default) twice:
+Time until the last of 10,500 rows (Q96). Then it kills the first engine while it runs an async projection: the second engine refuses it while the lease runs,
+then runs it again to `done`, with the documents one engine alone writes. A projection whose snapshot changed ends
+`failed`. It waits out the lease (30 s by default) several times, and restarts the engine it killed:
 
 ```bash
 docker run -d --name dragons-graph-2 --network opensearch-graphdb-dragons-demo -p 8890:8888 yangdb/yang.db:Dragons
-python3 docker/e2e/cursor_handover.py --other http://localhost:8890/fuse --restart-cmd "docker restart dragons-graph"
+python3 docker/e2e/cursor_handover.py --other http://localhost:8890/fuse --restart-cmd "docker restart dragons-graph" --kill-cmd "docker kill dragons-graph"
 docker rm -f dragons-graph-2
 ```
 

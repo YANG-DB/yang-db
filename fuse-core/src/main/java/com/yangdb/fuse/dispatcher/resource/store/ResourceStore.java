@@ -77,11 +77,12 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
 
     /**
      * F35.3b: make sure this engine task holds a saved cursor on a Point in Time, taking it over when no other task
-     * does; the document is written only when the last heartbeat is getting old
+     * does; the document is written only when the last heartbeat is getting old. The cursor and its query then expire a
+     * ttl from now, as they do in memory
      *
      * @return false when another engine task holds it
      */
-    default boolean renewCursor(String queryId, CursorResource cursor) {
+    default boolean renewCursor(QueryMetadata query, CursorResource cursor) {
         return true;
     }
 
@@ -90,7 +91,7 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
      *
      * @return false when another engine task took the cursor over: that page is the other task's to return
      */
-    default boolean saveCursor(String queryId, CursorResource cursor) {
+    default boolean saveCursor(QueryMetadata query, CursorResource cursor) {
         return true;
     }
 
@@ -99,7 +100,7 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
      *
      * @return stops it
      */
-    default Runnable keepCursorAlive(String queryId, CursorResource cursor) {
+    default Runnable keepCursorAlive(QueryMetadata query, CursorResource cursor) {
         return () -> { };
     }
 

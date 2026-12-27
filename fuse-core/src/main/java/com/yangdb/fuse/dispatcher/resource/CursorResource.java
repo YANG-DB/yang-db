@@ -43,6 +43,8 @@ public class CursorResource implements CursorRuntimeProvision {
     public static final String OPEN = "open";
     /** a cursor that returned its last page ({@link Cursor#isExhausted}) */
     public static final String DONE = "done";
+    /** a projection that ended before its last row: rows may be missing, and it does not go on (F35.3b) */
+    public static final String FAILED = "failed";
     /**
      * a saved cursor whose iterator was lost (its engine task restarted or stopped) before its last page (F35.3a); one
      * with a {@link #getPosition()} continues when it is asked for its next page (F35.3b)
@@ -172,7 +174,7 @@ public class CursorResource implements CursorRuntimeProvision {
         return this.cursorRequest;
     }
 
-    /** one of {@link #OPEN}, {@link #DONE}, {@link #INTERRUPTED}, {@link #RUNNING_ELSEWHERE} */
+    /** one of {@link #OPEN}, {@link #DONE}, {@link #FAILED}, {@link #INTERRUPTED}, {@link #RUNNING_ELSEWHERE} */
     /** F26: the cursor's traversal budget while it runs (counts over its pages), or null before its first page */
     public BudgetScope getBudgetScope() {
         return budgetScope;

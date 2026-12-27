@@ -40,6 +40,7 @@ import com.yangdb.fuse.executor.CompositeTraversalCursorContext;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
 import com.yangdb.fuse.executor.ontology.UniGraphProvider;
+import com.yangdb.fuse.executor.projection.ProjectionReader;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
@@ -143,6 +144,7 @@ public class StandardCursorDriver extends CursorDriverBase {
         if (!done) {
             final String pitId = saved.getPosition().getPointInTime();
             requireOpen(queryId, saved.getCursorId(), pitId);
+            requireOwnRowNumbers(queryId, saved);
             //a handle this task still has on it, from holding the cursor before, must not delete it when it is replaced
             PointInTimes.forget(prefix);
             registerPointInTime(query, saved.getCursorId(), pitId);
@@ -166,6 +168,15 @@ public class StandardCursorDriver extends CursorDriverBase {
         } catch (OpenSearchException e) {
             if (e.status() != RestStatus.NOT_FOUND) throw e;
             throw CursorInterruptedException.notResumable(queryId, cursorId, "its Point in Time has expired");
+        }
+    }
+
+    /** a projection writes its rows again under the numbers they had: no other cursor of the query may have those now */
+    private void requireOwnRowNumbers(String queryId, CursorResource saved) {
+        final Long firstRow = saved.getPosition().getFirstRow();
+        if (firstRow != null && ProjectionReader.othersSavedFrom(this.client, queryId, saved.getCursorId(), firstRow)) {
+            throw CursorInterruptedException.notResumable(queryId, saved.getCursorId(),
+                    "another projection of its query has saved rows since, under the same row numbers");
         }
     }
 
@@ -276,6 +287,7 @@ public class StandardCursorDriver extends CursorDriverBase {
                 ontology,
                 queryResource,
                 cursorRequest,
+                cursorId,
                 new CursorRuntimeProvision.MetricRegistryCursorRuntimeProvision(prefix, registry),
                 traversal.path());
         if (hasInnerQuery(queryResource.getAsgQuery())) {
@@ -289,6 +301,7 @@ public class StandardCursorDriver extends CursorDriverBase {
                             ontology,
                             queryResource,
                             new CreateInnerQueryCursorRequest(cursorRequest),
+                            cursorId,
                             new CursorRuntimeProvision.MetricRegistryCursorRuntimeProvision(prefix, registry),
                             traversal.path()), queryResources);
         }
