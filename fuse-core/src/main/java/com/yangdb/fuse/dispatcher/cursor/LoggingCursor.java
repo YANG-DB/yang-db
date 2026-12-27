@@ -94,6 +94,16 @@ public class LoggingCursor implements Cursor {
         return cursor.isBusy();
     }
 
+    @Override
+    public boolean isExhausted(int asked, int returned) {
+        return cursor.isExhausted(asked, returned);
+    }
+
+    @Override
+    public void whenExhausted(Runnable then) {
+        cursor.whenExhausted(then);
+    }
+
 
     @Override
     public boolean clearScrolls() {

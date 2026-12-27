@@ -149,6 +149,24 @@ public class GraphTraversalCursorTest {
         Assert.assertEquals(2, graph.getAssignments().get(0).getRelationships().size());
     }
 
+    /** Q96: a graph page is one row whatever it read, so its size says nothing about the end */
+    @Test
+    public void testGraphIsAtItsEndWhenAPageReadsFewerRowsThanAsked() {
+        AssignmentsQueryResult<Entity, Relationship> two = AssignmentsQueryResult.Builder.instance()
+                .withAssignment(Assignment.Builder.instance().withEntity(entity("Person", "1", "p")).build())
+                .withAssignment(Assignment.Builder.instance().withEntity(entity("Person", "2", "p")).build()).build();
+        GraphTraversalCursor cursor = new GraphTraversalCursor(inner(two,
+                page(Collections.singletonList(entity("Person", "3", "p")), Collections.emptyList()),
+                AssignmentsQueryResult.Builder.instance().build()));
+
+        Assert.assertEquals(1, cursor.getNextResults(2).getSize());
+        Assert.assertFalse("a full page of rows was read", cursor.isExhausted(2, 1));
+        Assert.assertEquals(1, cursor.getNextResults(2).getSize());
+        Assert.assertTrue("one row of two", cursor.isExhausted(2, 1));
+        Assert.assertEquals(1, cursor.getNextResults(1).getSize());
+        Assert.assertTrue("no row, though the page is not empty", cursor.isExhausted(1, 1));
+    }
+
     @Test
     public void testGraphKeepsAVariableLengthLevelNodeWhoseTagIsNotInTheQuery() {
         // Q66: (p)-[:Know*1..2]->(d) - the level node is tagged Rel_#2_n1 by the paths cursor; the query has no such

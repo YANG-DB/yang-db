@@ -175,6 +175,12 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
         return returnResults(pattern, builder);
     }
 
+    /** the page is always one row; reading stops short of the counted ids asked for only when no rows are left */
+    @Override
+    public boolean isExhausted(int asked, int returned) {
+        return this.distinctIds.size() < asked;
+    }
+
     /**
      * A returned relationship whose end is not returned brings that end in as an id-only stub, so the graph has no
      * dangling edge (7.11b). Never happens without a return spec.

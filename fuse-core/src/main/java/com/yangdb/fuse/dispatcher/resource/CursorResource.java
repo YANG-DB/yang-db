@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class CursorResource implements CursorRuntimeProvision {
     /** a cursor that can return more pages */
     public static final String OPEN = "open";
-    /** a cursor that returned its last page (a page shorter than asked for) */
+    /** a cursor that returned its last page ({@link Cursor#isExhausted}) */
     public static final String DONE = "done";
     /**
      * a saved cursor whose iterator was lost (its engine task restarted or stopped) before its last page (F35.3a); one

@@ -12,6 +12,8 @@ Two engines on one OpenSearch, without a load balancer: the script says which en
 - of two engines asked at once for a cursor nobody holds, one answers;
 - rows written or deleted after the cursor was opened don't show on the other engine;
 - a cursor continues after engine 1 restarted, on both engines; a page asked for with a different size works;
+- on one engine (Q96), a graph cursor and an async projection read more rows than one search returns, as many on a Point
+  in Time as on a scroll, and their Point in Time is deleted once they have read the last row, not before;
 - a cursor without a Point in Time, or whose Point in Time is gone, is refused with 409 and no Retry-After.
 
 Needs the tutorial data (load_tutorial.py), and waits out the engines' cursor lease (30 s by default) twice.
@@ -40,6 +42,7 @@ CASES = [("one-hop", "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *", "paths", 3
          ("count-filter", "MATCH (a:Person)-[k:Know]->(b:Person) WHERE count(k) > 15 RETURN *", "paths", 53),
          ("levels", "MATCH (a:Person)-[k:Know*1..2]->(b:Person) WHERE a.gender = 'FEMALE' RETURN *", "paths", 211)]
 NAME, INDEX, DOCS = "CursorHandover", "cursor-handover-docs", 25
+MANY = 10_500  # more than opensearch.scroll_size (10,000): a scan needs a second search
 ONTOLOGY = {"ont": NAME, "relationshipTypes": [], "enumeratedTypes": [], "compositeTypes": [],
             "entityTypes": [{"eType": "Probe", "name": "Probe", "metadata": ["id", "type"], "properties": ["name"]}],
             "properties": [{"pType": "id", "name": "id", "type": "string"}, {"pType": "type", "name": "type", "type": "string"},
@@ -145,6 +148,62 @@ def cursor_ids(one, two, query_id):
     check("two engines never give the same cursor id", len(set(ids)) == len(ids), f"{len(set(ids))} ids for {len(ids)} cursors")
 
 
+def open_points_in_time(opensearch):
+    nodes = http("GET", f"{opensearch}/_nodes/stats/indices/search")["nodes"].values()
+    return sum(node["indices"]["search"]["point_in_time_current"] for node in nodes)
+
+
+def saved_cursor(opensearch, query_id, cursor):
+    return http("GET", f"{opensearch}/fuse_system/_doc/{query_id}%2F{cursor}")["_source"]
+
+
+def graph_sizes(fuse, opensearch, query_id, cursor, size):
+    """the entities in each page, up to one that adds none, and the cursor's state after each"""
+    sizes, states = [], []
+    while len(sizes) < 2 or sizes[-1] != sizes[-2]:
+        try:
+            page = http("GET", f"{fuse}/query/{query_id}/cursor/{cursor}/nextPageData?pageSize={size}&deletePage=false")["data"]
+        except urllib.error.HTTPError as e:
+            sizes.append(f"HTTP {e.code}")
+            break
+        sizes.append(len(page["assignments"][0]["entities"]))
+        states.append(saved_cursor(opensearch, query_id, cursor)["state"])
+    return sizes, states
+
+
+def reads_to_the_end(fuse, opensearch, query):
+    """Q96: the page of a graph cursor or an async projection is shorter than asked, whatever rows are left"""
+    bulk = "".join(f'{{"index":{{"_id":"{i}"}}}}\n{{"probeId":"p{i}","name":"probe {i}"}}\n' for i in range(MANY))
+    loaded = http("POST", f"{opensearch}/{INDEX}/_bulk?refresh=true", bulk.encode())
+    check(f"{MANY} rows to read", not loaded["errors"])
+    before = open_points_in_time(opensearch)
+    for paging, consistent in (("Point in Time", True), ("scroll", False)):
+        query_id = query(f"end-graph-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
+        expected = [*range(4000, MANY, 4000), MANY, MANY]
+        sizes, states = graph_sizes(fuse, opensearch, query_id, open_cursor(fuse, query_id, "graph", consistent), 4000)
+        check(f"graph on a {paging}: every page answers, done with the last row", sizes == expected
+              and states == ["open"] * (len(sizes) - 2) + ["done"] * 2, f"{sizes} {states}")
+
+        query_id = query(f"end-projection-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
+        cursor = http("POST", f"{fuse}/query/{query_id}/cursor",
+                      {"cursorType": "projection", "async": True, "consistent": consistent})["data"]["resourceId"]
+        http("POST", f"{fuse}/query/{query_id}/cursor/{cursor}/page", {"pageSize": 1000})
+        progress, end = {"state": "running"}, time.time() + 120
+        while progress["state"] == "running" and time.time() < end:
+            time.sleep(0.5)
+            progress = http("GET", f"{fuse}/query/{query_id}/projection/progress")["data"]
+        state = saved_cursor(opensearch, query_id, cursor)["state"]
+        check(f"async projection on a {paging}: every row is saved", progress["state"] == state == "done"
+              and progress["rows"] == MANY, f"{progress['state']}, {progress['rows']} rows, cursor {state} {progress.get('error', '')[:200]}")
+        http("DELETE", f"{fuse}/query/{query_id}/projection")
+    end = time.time() + 10
+    while open_points_in_time(opensearch) > before and time.time() < end:
+        time.sleep(0.5)  # the engine doesn't wait for the deletion
+    left = open_points_in_time(opensearch) - before
+    check("no Point in Time is left open", left == 0, f"{left} more than before")
+    http("DELETE", f"{opensearch}/{INDEX}")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fuse", default="http://localhost:8888/fuse", help="engine 1")
@@ -161,11 +220,12 @@ def main(argv=None):
     try:
         cursor_ids(one, two, query("ids", CASES[0][1]))
 
-        for i in range(DOCS):
-            http("PUT", f"{a.opensearch}/{INDEX}/_doc/{i}?refresh=true", {"probeId": f"p{i}", "name": f"probe {i}"})
         for fuse in (one, two):
             http("POST", f"{fuse}/catalog/ontology", ONTOLOGY)
             http("POST", f"{fuse}/catalog/indexProvider", PROVIDER)
+        reads_to_the_end(one, a.opensearch, query)
+        for i in range(DOCS):
+            http("PUT", f"{a.opensearch}/{INDEX}/_doc/{i}?refresh=true", {"probeId": f"p{i}", "name": f"probe {i}"})
 
         # what one engine returns alone, then two pages of another cursor on it
         cases = []
@@ -219,7 +279,7 @@ def main(argv=None):
         winner = (one, two)[race[1][0] is None]
         same_rows("the cursor two engines were asked for", raced_read + rest(winner, cases[0][1], raced, 37), cases[0][5])
 
-        doc = http("GET", f"{a.opensearch}/fuse_system/_doc/{cases[0][1]}%2F{expired}")["_source"]
+        doc = saved_cursor(a.opensearch, cases[0][1], expired)
         http("DELETE", f"{a.opensearch}/_search/point_in_time", {"pit_id": [doc["pointInTime"]]})
         refused_for_good("its Point in Time is gone", lambda: next_page(two, cases[0][1], expired, 37), "expired")
 

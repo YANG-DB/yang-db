@@ -12,6 +12,7 @@ import org.mockito.Mockito;
 import org.opensearch.transport.client.Client;
 
 import java.util.LinkedHashMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.mockito.Mockito.when;
@@ -31,6 +32,7 @@ final class ProjectionCursors {
         set(IndexProjectionCursor.class, cursor, "progress", progress);
         // a mock runs no constructor and no field initializer
         set(IndexProjectionCursor.class, cursor, "drains", new AtomicInteger());
+        set(IndexProjectionCursor.class, cursor, "drained", new CompletableFuture<>());
         set(IndexProjectionCursor.class, cursor, "refusals", new LinkedHashMap<>());
         set(IndexProjectionCursor.class, cursor, "bulks",
                 new ParallelBulks(bulksInFlight, new LoadSettings(1, 1, 2, 1, false, false), client, cursor::saved));

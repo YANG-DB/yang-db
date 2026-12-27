@@ -1,6 +1,6 @@
 # F35.3b PR C: which other cursors should move between engine tasks (design note)
 
-Status: **proposal, 2026-12-26. Nothing here is built.** It follows [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md) (PR A
+Status: **proposal, 2026-12-26. Step 1 is built (Q96 in [KNOWN_ISSUES](KNOWN_ISSUES.md)), step 2 is not.** It follows [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md) (PR A
 and PR B are merged) and item 1 of the [0.21.0 plan](RELEASE_0.21_PLAN.md). Units are **estimates**: small = 1,
 small-medium = 2, medium = 3, medium-large = 5, large = 8. Code references are to `main` at `675c5f0ac`.
 

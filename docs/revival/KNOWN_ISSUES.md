@@ -447,6 +447,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q94 — `POST /fuse/mapping/register` says "registered" when the ontology was refused or not written · **open** (flagged 2026-12-26 in #574, not fixed)
 - `register` stores the index provider first (#570) and ignores the answer of `addOntology`. If the ontology write fails, the new provider now survives a restart without its ontology. Also listed in Q92.
 
+### Q96 — On a Point in Time, a `graph` cursor and an async projection delete their own snapshot after the first answer · **fixed** (0.21)
+- **Found** by the F35.3b PR C design note ([F35_PR_C_DESIGN](F35_PR_C_DESIGN.md)). With `"consistent": true` or `opensearch.paging.mode = pit`, and more rows than one search returns (10,000 with the shipped `opensearch.scroll_size`): `graph` answered HTTP 500 from the page that needs the next search on, an async projection ended `failed` after 10,000 rows (`using [point in time] is not allowed in a scroll context`). Scroll paging read every row.
+- **Cause:** the page driver took a page shorter than asked for as the last one, marked the cursor `done` and deleted its Point in Time. A graph page is always one row, and an async projection answers with none while its drain still reads. `graph hierarchy` had the same pattern (found in the code, not run in Docker).
+- **Fix:** the cursor says when it has ended: `Cursor.isExhausted` (by default a page shorter than asked for, as before), and `Cursor.whenExhausted` for one that reads on after its answer. A cursor of these kinds is now saved as `open` until its last row is read, on scroll paging too; it was `done` from its first page.
+- **Checked** in Docker (OpenSearch 2.19.7, one engine, 30,500 rows, pages of 4,000): before, `graph` failed on page 3 and the projection after 10,000 rows; after, both return all 30,500, and no Point in Time is left open. Tests: `PageDriverBaseCursorEndTest`, `IndexProjectionCursorBusyTest`, `GraphTraversalCursorTest`, `NewGraphHierarchyTraversalCursorTest`, `docker/e2e/cursor_handover.py` (10,500 rows, in CI).
+- **Left as is:** a `graph hierarchy` page size counts the ids of the earlier pages too, so a client that repeats one size never reaches the end; its Point in Time now stays open until the cursor or query is deleted or expires.
+
+### Q97 — A `graph` page is flagged `truncated` before the last page when the engine lowered the query's `LIMIT` · **open** (found 2026-12-26 in the Q96 review by reading the code, not reproduced)
+- `StandardPageDriver.nextResults` adds the flag "on the last page only", and takes a page shorter than asked for as the last. A graph or graph hierarchy page is always one row, so every page qualifies. A client that stops at a truncated page (the Python client does) would miss rows. `Cursor.isExhausted` (Q96) is the check to use there.
+
 ### Q95 — A consistent (Point in Time) cursor answers 500 `invalid id: [null]` when none of its indices exist · **open** (found 2026-12-26 in #576, not fixed)
 - With `"consistent": true` or `opensearch.paging.mode = pit`, a missing index is skipped when the plan has others; when none exists (also a nested type alone) the answer is 500, where the other routes now answer 400 (Q87).
 

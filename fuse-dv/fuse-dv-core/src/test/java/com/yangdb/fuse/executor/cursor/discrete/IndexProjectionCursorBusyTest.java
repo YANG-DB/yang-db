@@ -86,6 +86,75 @@ public class IndexProjectionCursorBusyTest {
         Assert.assertFalse(cursor.isBusy());
     }
 
+    /** Q96: the page driver keeps the cursor's Point in Time until then; the answer itself never has a row */
+    @Test
+    public void testAsyncDrainThatEndsOrFailsEndsTheCursorOnceAndNotBefore() throws Exception {
+        for (boolean fails : new boolean[]{false, true}) {
+            ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+            CountDownLatch slowPage = new CountDownLatch(1);
+            AtomicInteger pages = new AtomicInteger();
+            IndexProjectionCursor cursor = cursor(true, progress, () -> {
+                if (pages.incrementAndGet() == 1) return rows();
+                Assert.assertTrue(slowPage.await(10, TimeUnit.SECONDS));
+                if (fails) throw new IllegalStateException("all shards failed");
+                return empty();
+            });
+            AtomicInteger ended = new AtomicInteger();
+            Assert.assertEquals(0, cursor.getNextResults(10).getSize());
+            Assert.assertFalse("fails: " + fails, cursor.isExhausted(10, 0));
+            cursor.whenExhausted(ended::incrementAndGet);
+            Assert.assertEquals("fails: " + fails, 0, ended.get());
+
+            slowPage.countDown();
+            ProjectionCursors.awaitFinished(progress);
+            Assert.assertEquals("before its record ends, fails: " + fails, 1, ended.get());
+            Assert.assertTrue(cursor.isExhausted(10, 0));
+            cursor.whenExhausted(ended::incrementAndGet);
+            Assert.assertEquals("at once when it has ended", 2, ended.get());
+        }
+    }
+
+    /** Q96: it only reports the other cursor's drain; its own rows are still to be read */
+    @Test
+    public void testCursorAskedWhileAnotherDrainsTheQueryIsNotAtItsEnd() throws Exception {
+        ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+        progress.start("q1");
+        IndexProjectionCursor cursor = cursor(true, progress, IndexProjectionCursorBusyTest::empty);
+        cursor.getNextResults(10);
+        Assert.assertFalse(cursor.isExhausted(10, 0));
+
+        progress.done("q1", null, null);
+        cursor.getNextResults(10);
+        ProjectionCursors.awaitFinished(progress);
+        Assert.assertTrue(cursor.isExhausted(10, 0));
+    }
+
+    @Test
+    public void testBlockingDrainIsAtItsEndWhenItAnswers() throws Exception {
+        AtomicInteger pages = new AtomicInteger();
+        IndexProjectionCursor cursor = cursor(false, new ProjectionProgressRegistry(1),
+                () -> pages.incrementAndGet() < 3 ? rows() : empty());
+        cursor.getNextResults(1);
+        Assert.assertTrue(cursor.isExhausted(1, 0));
+    }
+
+    /** the callback's failure must not lose the drain's own record */
+    @Test
+    public void testDrainWhoseEndCannotBeSavedStillEndsItsRecord() throws Exception {
+        ProjectionProgressRegistry progress = new ProjectionProgressRegistry(1);
+        CountDownLatch registered = new CountDownLatch(1);
+        IndexProjectionCursor cursor = cursor(true, progress, () -> {
+            Assert.assertTrue(registered.await(10, TimeUnit.SECONDS));
+            return empty();
+        });
+        cursor.getNextResults(10);
+        cursor.whenExhausted(() -> {
+            throw new IllegalStateException("fuse_system is not reachable");
+        });
+        registered.countDown();
+        Assert.assertEquals(ProjectionProgress.State.done, ProjectionCursors.awaitFinished(progress).getState());
+    }
+
     /** a client that sees the record end finds the cursor idle: the drain stops being busy before it writes the end */
     @Test
     public void testDrainIsIdleBeforeItsRecordEnds() throws Exception {

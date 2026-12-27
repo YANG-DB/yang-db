@@ -90,7 +90,7 @@ public class PageDriverBaseKeptPagesTest {
         QueryResource resource = new QueryResource(null, null, null, new QueryMetadata(
                 CreateQueryRequestMetadata.StorageType._volatile, id, id, false, System.currentTimeMillis(), ttl), null);
         store.addQueryResource(resource);
-        store.addCursorResource(id, new CursorResource("1", null, null, null));
+        store.addCursorResource(id, new CursorResource("1", new CursorDriverBaseTest.StubCursor(), null, null));
         return resource;
     }
 
