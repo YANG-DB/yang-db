@@ -517,6 +517,19 @@ The same checks and the same use cases on more than AWS, each cloud called suppo
 - [ ] First GKE run at 1,000,000 rows, with its cost read from the billing report.
 - [ ] Oracle Cloud (OCI Search with OpenSearch): the same checks against a managed service. Not started.
 - [ ] 10,000,000 rows, the traces and LDBC showcases on each cloud, and one page with the runs side by side. Not started.
+- [ ] **DataStax HCD (IBM), after Google Cloud** *(added 2026-12-27, owner's word; planned, nothing built or run)*: a use case and
+      partner route, not another cloud. HCD 2.0.8 (2026-10-16) copies Cassandra table rows into an OpenSearch cluster the customer
+      runs, one flat document per row, which other applications may query ([docs](https://docs.datastax.com/en/hyper-converged-database/2.0/integrations/opensearch.html)).
+      HCD does not support DSE Graph ([migration guide](https://docs.datastax.com/en/hyper-converged-database/2.0/migrate/dse-to-hcd-20.html)).
+      The case to prove: graph queries on the OpenSearch that HCD already fills, without another copy.
+  - [ ] First, HCD's licence: may it run for a demo, and may results be published? Not confirmed. Neither is the partner program's cost.
+  - [ ] The current engine on OpenSearch 3.9: HCD supports 3.7 to 3.9, `main` is built and tested on 3.10.1. An earlier engine
+        passed the AWS smoke checks on 3.9 (2026-12-17).
+  - [ ] The demo, on one machine: the fraud data in HCD tables, synced to OpenSearch 3.9, mapped with an index provider, and the
+        fraud showcase's queries against the same oracle. Check HCD's default mapping (`text` with a `.keyword` sub-field).
+  - [ ] Measure the queries, and the delay from a write in HCD to its row in a graph answer.
+  - Open: DSE Graph users write Gremlin and YANG-DB takes Cypher, so their queries need rewriting; how many still use it is unknown.
+- [ ] OpenRAG (IBM, OpenSearch 3.8) as a second demo: its chunks as a graph of documents, owners and access. An idea, not started.
 
 ### 0.19.0 (planned): engine load and routing (added 2026-12-17, owner's decision)
 
