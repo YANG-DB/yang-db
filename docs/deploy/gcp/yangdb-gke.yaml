@@ -1,0 +1,186 @@
+# YANG-DB next to a self-managed OpenSearch on Kubernetes: one OpenSearch node, one engine, and a client pod that runs the
+# smoke checks inside the cluster. Applied by smoke/gke.sh, which fills in the double-underscore placeholders and creates the Secret
+# `opensearch-admin` (key `password`) first. Guide: docs/deploy/gcp.md.
+#
+# A test setup, not a production one: a single OpenSearch node without replicas, plain HTTP inside the cluster (the password
+# crosses the pod network readable), and the engine signs in as OpenSearch's admin. Nothing is reachable from outside: every
+# Service is a ClusterIP. The three pods prefer three different nodes, so that they do not compete for CPU.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: opensearch, labels: {app: opensearch}}
+spec:
+  serviceName: opensearch
+  replicas: 1
+  selector: {matchLabels: {app: opensearch}}
+  template:
+    metadata: {labels: {app: opensearch, spread: yangdb-smoke}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 1000}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm: {topologyKey: kubernetes.io/hostname, labelSelector: {matchLabels: {spread: yangdb-smoke}}}
+      initContainers:
+        - name: max-map-count   # OpenSearch maps its index files; the default limit of a node is too low for it
+          image: opensearchproject/opensearch:__OS_VERSION__
+          # the image has no sysctl program; a node that already allows more is left as it is
+          command: [bash, -c, 'f=/proc/sys/vm/max_map_count; [ "$(cat $f)" -ge 262144 ] || echo 262144 > $f']
+          securityContext: {privileged: true, runAsUser: 0}
+      containers:
+        - name: opensearch
+          image: opensearchproject/opensearch:__OS_VERSION__
+          env:
+            - {name: cluster.name, value: Dragons}
+            - {name: discovery.type, value: single-node}
+            - {name: plugins.security.ssl.http.enabled, value: "false"}
+            - {name: OPENSEARCH_JAVA_OPTS, value: "-Xms__OS_HEAP__ -Xmx__OS_HEAP__"}
+            - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: opensearch-admin, key: password}}
+          ports: [{containerPort: 9200, name: http}]
+          readinessProbe:
+            exec:
+              command: [bash, -c, 'curl -sf -o /dev/null -u "admin:$OPENSEARCH_INITIAL_ADMIN_PASSWORD" "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s"']
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: {cpu: "1", memory: 4Gi}
+            limits: {memory: 5Gi}
+          volumeMounts: [{name: data, mountPath: /usr/share/opensearch/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:   # no storageClassName: the cluster's default (on GKE a balanced persistent disk, deleted with the claim)
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: __VOLUME_GB__Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: opensearch}
+spec:
+  selector: {app: opensearch}
+  ports: [{port: 9200, targetPort: http}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: yangdb-extra-config}
+data:
+  # Appended to the image's application.conf, so these keys win. The password comes from the environment. The codec and sweep
+  # keys are those of the AWS smoke test (docs/deploy/aws/smoke/smoke.sh engine_conf), so that the runs stay comparable.
+  extra.conf: |
+
+    opensearch.hosts = [ "http://opensearch:9200" ]
+    opensearch.auth.type = basic
+    opensearch.auth.username = admin
+    opensearch.auth.password = ${?OPENSEARCH_PASSWORD}
+    opensearch.index.codec = ""
+    opensearch.index.projection_codec = ""
+    fuse.resources.sweepMinutes = 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: yangdb, labels: {app: yangdb}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: yangdb}}
+  template:
+    metadata: {labels: {app: yangdb, spread: yangdb-smoke}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm: {topologyKey: kubernetes.io/hostname, labelSelector: {matchLabels: {spread: yangdb-smoke}}}
+      containers:
+        - name: yangdb
+          image: __ENGINE_IMAGE__
+          command: [bash, -c]
+          args: ['cat /extra/extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh --heapSize __ENGINE_HEAP__']
+          env:
+            - name: OPENSEARCH_PASSWORD
+              valueFrom: {secretKeyRef: {name: opensearch-admin, key: password}}
+          ports: [{containerPort: 8888, name: http}]
+          readinessProbe:
+            httpGet: {path: /fuse/health, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 10
+          resources:
+            requests: {cpu: "1", memory: 3Gi}
+            limits: {memory: 4Gi}
+          volumeMounts: [{name: extra, mountPath: /extra}]
+      volumes: [{name: extra, configMap: {name: yangdb-extra-config}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: yangdb}
+spec:
+  selector: {app: yangdb}
+  ports: [{port: 8888, targetPort: http}]
+---
+# The client restarts the engine by deleting its pod (smoke/restart_engine.py): it may do that in this namespace, nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: smoke-client}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: smoke-client}
+rules: [{apiGroups: [""], resources: [pods], verbs: [get, list, delete]}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: smoke-client}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: smoke-client}
+subjects: [{kind: ServiceAccount, name: smoke-client}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: smoke-client, labels: {app: smoke-client}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: smoke-client}}
+  template:
+    metadata: {labels: {app: smoke-client, spread: yangdb-smoke}}
+    spec:
+      serviceAccountName: smoke-client
+      terminationGracePeriodSeconds: 1
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm: {topologyKey: kubernetes.io/hostname, labelSelector: {matchLabels: {spread: yangdb-smoke}}}
+      containers:
+        - name: client
+          image: python:3.12-slim
+          command: [sleep, infinity]
+          env:
+            - name: OPENSEARCH_PASSWORD
+              valueFrom: {secretKeyRef: {name: opensearch-admin, key: password}}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 3Gi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: opensearch-from-engine-and-client}
+spec:
+  podSelector: {matchLabels: {app: opensearch}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: yangdb}}}, {podSelector: {matchLabels: {app: smoke-client}}}]
+      ports: [{port: 9200}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: yangdb-from-client}
+spec:
+  podSelector: {matchLabels: {app: yangdb}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: smoke-client}}}]
+      ports: [{port: 8888}]

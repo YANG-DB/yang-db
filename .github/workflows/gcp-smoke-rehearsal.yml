@@ -1,0 +1,52 @@
+# The GCP smoke test's manifest, deploy and checks on a kind cluster (Kubernetes in Docker) on the runner: no Google Cloud, no
+# credentials, no cost. It checks the setup and the checks, not GKE and not speed. The real run is by hand:
+# docs/deploy/gcp/smoke/README.md.
+name: GCP smoke rehearsal
+
+on:
+  pull_request:
+    paths:
+      - "docs/deploy/gcp/**"
+      - "docs/deploy/aws/smoke/smoke_checks.py"
+      - ".github/scripts/test_gcp_smoke.py"
+      - ".github/workflows/gcp-smoke-rehearsal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gcp-smoke-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: GCP smoke rehearsal (kind)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline tests
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_gcp_smoke.py' -v
+          shellcheck docs/deploy/gcp/smoke/gke.sh
+      - name: Create the kind cluster
+        run: kind create cluster --name smoke --wait 2m
+      - name: Deploy and check
+        env:
+          KUBE_CONTEXT: kind-smoke
+          MACHINE_TYPE: github-runner
+          VOLUME_GB: 10
+          BULK_ROWS: 20000
+          PROJECTION_SIZES: "1000"
+          CHECK_MINUTES: 30
+          OUT: ${{ github.workspace }}/smoke-out
+        run: |
+          docs/deploy/gcp/smoke/gke.sh deploy
+          docs/deploy/gcp/smoke/gke.sh checks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gcp-smoke-rehearsal
+          path: smoke-out
+          if-no-files-found: ignore

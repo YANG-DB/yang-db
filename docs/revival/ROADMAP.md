@@ -509,6 +509,28 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 | **0.22.0** (planned, not built) | Business entities and scale | F48 (R2RML/RML import, RDF export), F49 (constraints the planner uses), F51.3 (materialized entities), Terraform part 2, the 1 TB run and OpenTelemetry step 1, plus F18 (Cypher count, sum and avg with grouping, pushed down) and the join-transfer follow-ups ([JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md)). **Added 2026-12-27 (owner):** the projection split across engines, as a redesign with a projection index per engine, based on the [AWS slicing measurement](../benchmarks/SLICING_5M.md). Moved here from the 0.21.0 name clash by the owner on 2026-12-26 (stub: [RELEASE_0.22_PLAN](RELEASE_0.22_PLAN.md)) |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
 
+### Multi-cloud proof (added 2026-12-27, owner's direction)
+The same checks and the same use cases on more than AWS, each cloud called supported only after a recorded run.
+- [ ] **Google Cloud first** ([guide](../deploy/gcp.md), [runbook](../deploy/gcp/smoke/README.md)): self-managed OpenSearch
+      on GKE, since Google has no OpenSearch service of its own. Built 2026-12-27: manifest, `gke.sh`, the AWS smoke checks and
+      the fraud showcase with a password sign-in, rehearsed in CI on kind. **Not yet run on Google Cloud.**
+- [ ] First GKE run at 1,000,000 rows, with its cost read from the billing report.
+- [ ] Oracle Cloud (OCI Search with OpenSearch): the same checks against a managed service. Not started.
+- [ ] 10,000,000 rows, the traces and LDBC showcases on each cloud, and one page with the runs side by side. Not started.
+- [ ] **DataStax HCD (IBM), after Google Cloud** *(added 2026-12-27, owner's word; planned, nothing built or run)*: a use case and
+      partner route, not another cloud. HCD 2.0.8 (2026-10-16) copies Cassandra table rows into an OpenSearch cluster the customer
+      runs, one flat document per row, which other applications may query ([docs](https://docs.datastax.com/en/hyper-converged-database/2.0/integrations/opensearch.html)).
+      HCD does not support DSE Graph ([migration guide](https://docs.datastax.com/en/hyper-converged-database/2.0/migrate/dse-to-hcd-20.html)).
+      The case to prove: graph queries on the OpenSearch that HCD already fills, without another copy.
+  - [ ] First, HCD's licence: may it run for a demo, and may results be published? Not confirmed. Neither is the partner program's cost.
+  - [ ] The current engine on OpenSearch 3.9: HCD supports 3.7 to 3.9, `main` is built and tested on 3.10.1. An earlier engine
+        passed the AWS smoke checks on 3.9 (2026-12-17).
+  - [ ] The demo, on one machine: the fraud data in HCD tables, synced to OpenSearch 3.9, mapped with an index provider, and the
+        fraud showcase's queries against the same oracle. Check HCD's default mapping (`text` with a `.keyword` sub-field).
+  - [ ] Measure the queries, and the delay from a write in HCD to its row in a graph answer.
+  - Open: DSE Graph users write Gremlin and YANG-DB takes Cypher, so their queries need rewriting; how many still use it is unknown.
+- [ ] OpenRAG (IBM, OpenSearch 3.8) as a second demo: its chunks as a graph of documents, owners and access. An idea, not started.
+
 ### 0.19.0 (planned): engine load and routing (added 2026-12-17, owner's decision)
 
 Load-aware routing between engine tasks, in steps; each step only if the one before shows it is needed. Step 1, least

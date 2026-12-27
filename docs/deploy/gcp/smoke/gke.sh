@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# The GCP smoke test: YANG-DB next to a self-managed OpenSearch on a throw-away GKE cluster. Runbook: README.md.
+#
+#   GCP_PROJECT=<project id> ./gke.sh run      preflight, up, deploy, checks and always down
+#   gke.sh preflight   read only: the project, its quota, the tools (needs the Compute Engine API on)
+#   gke.sh up          create the cluster (this costs credit until `down`)
+#   gke.sh deploy      OpenSearch, the engine and the client pod
+#   gke.sh checks      run the checks in the client pod; results.json and checks.log land in OUT
+#   gke.sh down        delete the cluster and its disks, then list what is left
+#
+# GCP_PROJECT is always required and passed to every gcloud call: gcloud's own default project is never used. The kubeconfig
+# is a file of this script, so your own is not touched. With KUBE_CONTEXT set (the CI rehearsal on kind), deploy and checks
+# run on that context and no gcloud call is made.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../../../.." && pwd)"
+
+ZONE="${ZONE:-us-central1-a}"
+CLUSTER="${CLUSTER:-yangdb-smoke}"
+NAMESPACE=yangdb-smoke
+MACHINE_TYPE="${MACHINE_TYPE:-n2-standard-2}"   # 2 vCPU, 8 GB; three of them: OpenSearch, the engine, the client
+NODES=3
+BOOT_GB=30
+VOLUME_GB="${VOLUME_GB:-50}"
+OS_VERSION="${OS_VERSION:-3.10.1}"
+OS_HEAP="${OS_HEAP:-2g}"
+ENGINE_IMAGE="${ENGINE_IMAGE:-ghcr.io/yang-db/yang.db:0.20.0}"
+ENGINE_HEAP="${ENGINE_HEAP:-2g}"
+BULK_ROWS="${BULK_ROWS:-1000000}"
+PROJECTION_SIZES="${PROJECTION_SIZES:-1000,100000}"
+CHECK_MINUTES="${CHECK_MINUTES:-90}"
+OUT="${OUT:-$PWD/gcp-smoke-results}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-}"
+
+# Above this the engine's traversal budgets must be raised, as smoke.sh budget_overrides does on AWS: not built here yet.
+[ "$BULK_ROWS" -le 2000000 ] || { echo "BULK_ROWS is at most 2000000 here" >&2; exit 2; }
+
+project() { : "${GCP_PROJECT:?set GCP_PROJECT to the project id to use (gcloud projects list)}"; }
+gc() { gcloud --project "$GCP_PROJECT" --quiet "$@"; }
+kc() { kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} -n "$NAMESPACE" "$@"; }
+
+credentials() {
+    [ -z "$KUBE_CONTEXT" ] || return 0
+    project
+    export KUBECONFIG="${TMPDIR:-/tmp}/yangdb-smoke-$GCP_PROJECT-$CLUSTER.kubeconfig"
+    gc container clusters get-credentials "$CLUSTER" --zone "$ZONE"
+}
+
+cmd_preflight() {
+    project
+    local tool dir
+    for tool in gcloud kubectl gke-gcloud-auth-plugin python3; do
+        command -v "$tool" >/dev/null || { echo "missing: $tool (Google Cloud Shell has all of them)" >&2; exit 1; }
+    done
+    echo "project $GCP_PROJECT, zone $ZONE, $NODES x $MACHINE_TYPE, signed in as $(gcloud config get-value account 2>/dev/null)"
+    dir="$(mktemp -d)"
+    gc compute regions describe "${ZONE%-*}" --format=json > "$dir/region.json"
+    gc compute project-info describe --format=json > "$dir/project.json"
+    python3 "$HERE/quota_check.py" "$dir/region.json" "$dir/project.json" --machine-type "$MACHINE_TYPE" --nodes "$NODES" \
+        --disk-gb $((NODES * BOOT_GB + VOLUME_GB))
+    rm -r "$dir"
+}
+
+cmd_up() {
+    project
+    gc services enable compute.googleapis.com container.googleapis.com
+    cmd_preflight
+    echo "creating the cluster $CLUSTER (several minutes); it uses credit until: $0 down"
+    gc container clusters create "$CLUSTER" --zone "$ZONE" --num-nodes "$NODES" --machine-type "$MACHINE_TYPE" \
+        --disk-type pd-balanced --disk-size "$BOOT_GB" --enable-dataplane-v2 --labels purpose=yangdb-smoke
+}
+
+cmd_deploy() {
+    credentials
+    kc create namespace "$NAMESPACE" --dry-run=client -o yaml | kc apply -f -
+    # a new password per cluster, sent on stdin: never in an argument, a file or the output
+    if ! kc get secret opensearch-admin >/dev/null 2>&1; then
+        printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: opensearch-admin}\nstringData: {password: "Yd-%s-Z"}\n' \
+            "$(openssl rand -hex 20)" | kc create -f -
+    fi
+    sed -e "s|__OS_VERSION__|$OS_VERSION|g" -e "s|__OS_HEAP__|$OS_HEAP|g" -e "s|__VOLUME_GB__|$VOLUME_GB|g" \
+        -e "s|__ENGINE_IMAGE__|$ENGINE_IMAGE|g" -e "s|__ENGINE_HEAP__|$ENGINE_HEAP|g" "$HERE/../yangdb-gke.yaml" | kc apply -f -
+    local what
+    for what in statefulset/opensearch deployment/yangdb deployment/smoke-client; do
+        kc rollout status "$what" --timeout=10m || { diagnose; return 1; }
+    done
+    echo "pods per node (three nodes: one each):"
+    kc get pods -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName
+}
+
+diagnose() {
+    kc get pods,pvc -o wide || true
+    kc get events --sort-by=.lastTimestamp | tail -20 || true
+    kc logs statefulset/opensearch --tail=40 || true
+    kc logs deployment/yangdb --tail=40 || true
+}
+
+# The checks run detached in the client pod and are polled: a dropped connection does not end them.
+cmd_checks() {
+    credentials
+    mkdir -p "$OUT"
+    local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" i code=""
+    [ -z "$KUBE_CONTEXT" ] || { provider=kind; service="rehearsal on kind"; zone=none; }
+    client="$(kc get pod -l app=smoke-client -o jsonpath='{.items[0].metadata.name}')"
+    (cd "$REPO" && git ls-files -z docker/e2e docs/deploy docs/examples/fraud examples/fraud examples/flights \
+            docs/tutorial/sample/dragons/csv distribution/resources/assembly/Dragons/ontology/Dragons.json \
+            examples/dragons/ext/src/main/resources/dragons/playground/openapi.json \
+        | COPYFILE_DISABLE=1 tar --null -T - -cf -) | kc exec -i "$client" -- sh -c 'rm -rf /work && mkdir /work && tar -xf - -C /work'
+    # shellcheck disable=SC2016  # the pod's shell expands these, not this one
+    kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > exit" > checks.log 2>&1 &' sh \
+        "python3 -u docs/deploy/gcp/smoke/run_checks.py --version $OS_VERSION --engine-image $ENGINE_IMAGE --engine-heap $ENGINE_HEAP \
+--provider $provider --service '$service' --zone $zone --machine-type $MACHINE_TYPE --nodes $NODES --volume-gb $VOLUME_GB \
+--scale gke --bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES"
+    for i in $(seq 1 $((CHECK_MINUTES * 4))); do
+        sleep 15
+        code="$(kc exec "$client" -- cat /work/exit 2>/dev/null || true)"
+        [ -z "$code" ] || break
+        [ $((i % 4)) -ne 0 ] || echo "$((i / 4)) min: $(kc exec "$client" -- tail -n 1 /work/checks.log 2>/dev/null | cut -c1-150 || true)"
+    done
+    kc exec "$client" -- cat /work/checks.log > "$OUT/checks.log" || true
+    kc exec "$client" -- cat /work/results.json > "$OUT/results.json" || true
+    kc logs deployment/yangdb > "$OUT/engine.log" 2>&1 || true
+    cat "$OUT/checks.log"
+    [ -n "$code" ] || { echo "the checks did not finish in $CHECK_MINUTES minutes" >&2; return 1; }
+    echo "results: $OUT"
+    return "$code"
+}
+
+cmd_down() {
+    project
+    local label left
+    label="$(gc container clusters list --filter="name=$CLUSTER AND location=$ZONE" --format='value(resourceLabels.purpose)')"
+    if [ -n "$label" ] || gc container clusters describe "$CLUSTER" --zone "$ZONE" >/dev/null 2>&1; then
+        [ "$label" = yangdb-smoke ] || { echo "$CLUSTER is not labelled purpose=yangdb-smoke: not deleting it" >&2; exit 1; }
+        # the namespace first: deleting its volume claim deletes the data disk, which deleting the cluster would leave behind
+        if (credentials && kc delete namespace "$NAMESPACE" --ignore-not-found --timeout=5m); then :; else
+            echo "the namespace was not deleted; its disk may be left (listed below)" >&2
+        fi
+        gc container clusters delete "$CLUSTER" --zone "$ZONE"
+    else
+        echo "no cluster $CLUSTER in $ZONE"
+    fi
+    left="$(gc compute disks list --filter="labels.goog-k8s-cluster-name=$CLUSTER" --format='value(name,zone.basename(),sizeGb)')"
+    if [ -n "$left" ]; then
+        echo "disks of this cluster still there (delete them in the console or with gcloud compute disks delete):" >&2
+        echo "$left" >&2
+        exit 1
+    fi
+    echo "nothing of the smoke test is left in $GCP_PROJECT"
+}
+
+cmd_run() {
+    project
+    if [ -n "$(gc container clusters list --filter="name=$CLUSTER AND location=$ZONE" --format='value(name)' 2>/dev/null)" ]; then
+        echo "the cluster $CLUSTER already exists: use deploy and checks, or down first" >&2; exit 1
+    fi
+    # through bash: the cleanup must not depend on this file's executable bit
+    trap 'code=$?; trap - EXIT; bash "$HERE/gke.sh" down || code=1; exit $code' EXIT
+    trap 'exit 130' INT TERM HUP
+    cmd_up
+    cmd_deploy
+    cmd_checks
+}
+
+case "${1:-}" in
+    preflight | up | deploy | checks | down | run) "cmd_$1" ;;
+    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
