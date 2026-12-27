@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<title>YANG-DB on Google Cloud: benchmark report</title>
+<meta name="description" content="Measured numbers of YANG-DB next to a self-managed OpenSearch on Google Kubernetes Engine: loading, query time, saved results and concurrency.">
+<meta property="og:title" content="YANG-DB on Google Cloud: benchmark report">
+<meta property="og:description" content="Loading, query time, saved results and concurrency on Google Kubernetes Engine. Only what was measured is shown.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yang-db.github.io/yang-db/benchmarks/gcp.html">
+<style>
+:root{--bg:#0b0f17;--surface:#131a26;--surface-2:#182131;--border:#253042;--text:#e6edf3;--text-2:#9aa7b8;--text-3:#8793a6;--accent:#58a6ff;--good:#3fb950;--warn:#e3b341;--bad:#f85149;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f7f9fc;--surface:#fff;--surface-2:#f3f6fa;--border:#d8dee8;--text:#111827;--text-2:#4b5565;--text-3:#5d6778;--accent:#0969da;--good:#1a7f37;--warn:#9a6700;--bad:#cf222e;--s1:#257de0;--s2:#f47230;--s3:#00b894;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f7f9fc;--surface:#fff;--surface-2:#f3f6fa;--border:#d8dee8;--text:#111827;--text-2:#4b5565;--text-3:#5d6778;--accent:#0969da;--good:#1a7f37;--warn:#9a6700;--bad:#cf222e;--s1:#257de0;--s2:#f47230;--s3:#00b894;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.86em;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--border)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+.brand{font-weight:800;color:var(--text)}
+.hnav{display:flex;align-items:center;gap:18px;font-size:14px}.hnav a{color:var(--text-2)}
+.icon-btn{background:none;border:1px solid var(--border);border-radius:10px;width:36px;height:36px;color:var(--text-2);cursor:pointer}
+@media (max-width:760px){.hnav .opt{display:none}}
+section{padding:40px 0 4px}
+.eyebrow{font:600 12px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.1;margin:14px 0 12px;letter-spacing:-.02em}
+h2{font-size:clamp(22px,3vw,30px);margin:10px 0 8px}h3{margin:28px 0 0}h4{margin:24px 0 0}
+.lead{color:var(--text-2);font-size:18px;max-width:780px;margin:0}
+.muted{color:var(--text-2)}.small{font-size:13px;color:var(--text-3)}
+.tbl{margin-top:14px;overflow-x:auto;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{font:600 12px/1.3 ui-monospace,monospace;color:var(--text-3);background:var(--surface-2)}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+.notm{color:var(--text-3);font-style:italic}
+.fact{display:flex;flex-wrap:wrap;gap:8px 28px;margin:12px 0 0;font-size:14px;color:var(--text-2)}.fact b{color:var(--text)}
+footer{margin-top:64px;border-top:1px solid var(--border);padding:28px 0;font-size:13px;color:var(--text-3)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}footer nav{display:flex;gap:16px}
+/* controls */
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.seg button{font:600 13px/1 inherit;font-family:inherit;color:var(--text-2);background:none;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+.seg button:hover{color:var(--text);background:var(--surface-2)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .seg button[aria-pressed="true"]{color:#06101c}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .seg button[aria-pressed="true"]{color:#06101c}}
+.switch{position:sticky;top:60px;z-index:9;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--border)}
+.switch .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.switch .lbl{font:600 12px/1 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+/* hero tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:22px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 18px 16px;position:relative;overflow:hidden}
+.tile:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--s1)}
+.tile .k{font:600 11px/1.2 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.tile .v{font-size:clamp(24px,2.6vw,34px);font-weight:800;letter-spacing:-.02em;line-height:1.15;margin-top:8px;overflow-wrap:break-word;word-break:keep-all}
+.tile .u{display:block;font-size:14px;margin:2px 0 0;font-weight:600;color:var(--text-2);}
+.tile .v.notm{font-size:18px;font-weight:500}
+/* cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin-top:16px}
+.card h3{margin:0 0 4px;font-size:18px}.card .sub{margin:0 0 14px;font-size:14px;color:var(--text-2)}
+.cardhead{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--text-2);margin:0 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.row{display:grid;grid-template-columns:minmax(110px,230px) 1fr;gap:6px 16px;padding:10px 12px;border-radius:12px;outline-offset:-2px}
+@media (max-width:640px){.row{grid-template-columns:1fr}}
+.row:hover,.row:focus-visible{background:var(--surface-2)}
+.row .name{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.row .name small{display:block;font-weight:400;color:var(--text-3);font-size:12px}
+.b{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:8px;margin:3px 0;min-height:16px}
+.b .t{font:600 11px/1 ui-monospace,monospace;color:var(--text-2)}
+.b .track{display:flex;align-items:center;gap:8px;min-width:0}
+.bar{height:10px;border-radius:0 4px 4px 0;background:var(--c);min-width:3px;flex:none}
+.b .val{font:12px/1 ui-monospace,monospace;color:var(--text);white-space:nowrap}
+.b.nm .val{font-family:inherit;font-style:italic;color:var(--text-3)}
+/* big numbers inside panels */
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.mini>div{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.mini .k{font:600 11px/1.2 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.mini .v{font-size:24px;font-weight:800;margin-top:4px;line-height:1.2}
+.mini .v.notm{font-size:15px;font-weight:500}
+.meter{height:14px;border-radius:7px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden;display:flex;margin:6px 0 4px}
+.meter span{display:block;height:100%;background:var(--good)}
+.meter span.rest{background:var(--bad)}
+/* donut + cursor bar */
+.donutbox{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.donut circle.seg1{cursor:pointer}.donut circle:focus-visible{outline:none;stroke-width:26}
+.donut text{fill:var(--text);font-family:inherit}
+.dl{list-style:none;margin:0;padding:0;font-size:14px}.dl li{display:flex;align-items:center;gap:8px;margin:6px 0}
+.dl i{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.cur{display:flex;gap:2px;margin:10px 0 6px}
+.cur .seg2{flex:var(--n) 1 0;min-width:0;border-top:10px solid var(--c);background:var(--surface-2);border-radius:4px;padding:6px 8px;font-size:13px;overflow:hidden}
+.cur .seg2 b{font-size:20px;display:block;line-height:1.2}
+.cur .seg2 em{font-style:normal;color:var(--text-2);font-size:12px}
+.callout{border-left:4px solid var(--warn);background:var(--surface-2);border-radius:0 12px 12px 0;padding:12px 16px;margin:14px 0 0;font-size:14px}
+.callout.ok{border-color:var(--s1)}
+svg.diag{width:100%;height:auto;max-width:720px;display:block}
+svg.diag text{fill:var(--text);font:13px Inter,system-ui,sans-serif}
+svg.diag .dim{fill:var(--text-2);font-size:12px}
+svg.diag .box{fill:var(--surface-2);stroke:var(--border);stroke-width:1.5}
+svg.diag .ln{stroke:var(--text-3);stroke-width:1.5;fill:none}
+.nmbox{border:1px solid var(--border);border-left:4px solid var(--warn);background:var(--surface);border-radius:16px;padding:20px;margin-top:16px}
+.nmbox ul{margin:8px 0 0;padding-left:20px;color:var(--text-2)}.nmbox li{margin:5px 0}
+.nmbox code{font-size:.8em}
+.links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px}
+details.all{margin-top:16px}details.all summary{cursor:pointer;font-weight:700;padding:10px 0}
+.pill{display:inline-block;font:600 11px/1 ui-monospace,monospace;border:1px solid var(--border);border-radius:999px;padding:4px 8px;color:var(--text-2)}
+#tip{position:fixed;z-index:50;max-width:320px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:8px 11px;font-size:13px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none;white-space:pre-line;display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:no-preference){.bar,.cur .seg2{transition:flex .3s,width .3s}}
+
+.tile .v.long{font-size:20px;word-break:normal;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="../">YANG-DB</a>
+    <nav class="hnav" aria-label="Page">
+      <a class="opt" href="#care">Read with care</a>
+      <a class="opt" href="aws.html">AWS report</a>
+      <a class="opt" href="../releases.html">Releases</a>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">&#9680;</button>
+    </nav>
+  </div>
+</header>
+<main>
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Benchmarks</div>
+    <h1>YANG-DB on Google Cloud.</h1>
+    <p class="lead">YANG-DB next to a self-managed OpenSearch on Google Kubernetes Engine (GKE), as a small test setup. One run so far.
+      A measure that a run did not produce says "not measured".</p>
+  </div>
+</section>
+<section id="gke-1m"><div class="wrap"><div class="eyebrow">Run of 2026-12-27</div><h2>GKE, 1,000,000 rows</h2>
+<div class="fact"><span>Machines <b>3 x n2-standard-2</b></span><span>Zone <b>us-central1-a</b></span><span>OpenSearch <b>3.10.1, self-managed, one node</b></span><span>Engine <b>0.20.0</b></span><span>Engine heap <b>2 GB</b></span><span>Disk <b>50 GB</b></span></div>
+<div class="tiles">
+<div class="tile"><div class="k">Checks passed</div><div class="v">78 of 78<span class="u">smoke test and fraud showcase</span></div></div>
+<div class="tile"><div class="k">Loading</div><div class="v">17,048<span class="u">rows per second, 1,000,000 rows in 58.7 s</span></div></div>
+<div class="tile"><div class="k">One hop</div><div class="v">91 ms<span class="u">median, with 1,000,000 rows loaded</span></div></div>
+<div class="tile"><div class="k">At once</div><div class="v">23.7<span class="u">queries per second, 10 workers, 50 of 50 right</span></div></div>
+</div>
+<div class="card"><h3>Query time</h3><p class="sub">With 1,000,000 rows loaded. p50 is the median; 95 of 100 queries were faster than p95.</p>
+<div class="row"><div class="name">count of Dragon<small>20 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:29.9%"></span><span class="val">137 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:64.3%"></span><span class="val">295 ms</span></div></div></div></div>
+<div class="row"><div class="name">first page of 10 Horses<small>10 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:33.6%"></span><span class="val">154 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:65.0%"></span><span class="val">298 ms</span></div></div></div></div>
+<div class="row"><div class="name">first page of 10 Persons<small>20 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:9.6%"></span><span class="val">44 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:11.3%"></span><span class="val">52 ms</span></div></div></div></div>
+<div class="row"><div class="name">one hop MemberOf<small>20 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:19.8%"></span><span class="val">91 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:39.5%"></span><span class="val">181 ms</span></div></div></div></div><p class="callout"><b>Not drawn: count of Horse (bulk rows, pages of 10000), 54,111 ms</b> (median of 2 runs). It reads every loaded row through the engine, page by page. It is not a typical graph query.</p>
+</div>
+<div class="cols">
+<div class="card"><h3>Whole result, 100,500 rows</h3><p class="sub">One run each.</p>
+<div class="row"><div class="name">Normal run<small>the query alone</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s1);width:46.7%"></span><span class="val">8,351 ms</span></div></div></div></div>
+<div class="row"><div class="name">Run and save<small>the query, also saving its result</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s1);width:65.0%"></span><span class="val">11,630 ms</span></div></div></div></div>
+<div class="row"><div class="name">Read back<small>every saved row</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s1);width:48.7%"></span><span class="val">8,721 ms</span></div></div></div></div>
+</div>
+<div class="card"><h3>First page of the same result</h3><p class="sub">Median. A saved result pays off for its first pages and for counts.</p>
+<div class="row"><div class="name">Run again<small>first page of 100</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s3);width:65.0%"></span><span class="val">334 ms</span></div></div></div></div>
+<div class="row"><div class="name">Saved result<small>first page of 100</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s3);width:5.6%"></span><span class="val">29 ms</span></div></div></div></div>
+<div class="row"><div class="name">Count per group<small>over the saved rows</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s3);width:16.2%"></span><span class="val">83 ms</span></div></div></div></div>
+</div>
+</div>
+<details class="all"><summary>Every number as a table</summary><div class="tbl"><table>
+<thead><tr><th>Measure</th><th>Value</th></tr></thead>
+<tbody>
+<tr><th scope="row">Bulk load, seconds</th><td>58.7 s</td></tr>
+<tr><th scope="row">Bulk load, rows per second</th><td>17,048 rows/s</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: rows saved</th><td>1,000</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: normal run</th><td>341 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: write (run with the projection cursor)</th><td>342 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: read back, all pages</th><td>121 ms in 1 pages</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: aggregate, p50</th><td>57 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: first page of 100, re-run p50 / read p50</th><td>115 / 50 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: rows saved</th><td>100,500</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: normal run</th><td>8,351 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: write (run with the projection cursor)</th><td>11,630 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: read back, all pages</th><td>8,721 ms in 101 pages</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: aggregate, p50</th><td>83 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: first page of 100, re-run p50 / read p50</th><td>334 / 29 ms</td></tr>
+<tr><th scope="row">Latency, count of Dragon (p50 / p95 / max)</th><td>219 / 301 / 308 ms</td></tr>
+<tr><th scope="row">Latency, one hop MemberOf (p50 / p95 / max)</th><td>130 / 165 / 174 ms</td></tr>
+<tr><th scope="row">Latency, first page of 10 Persons (p50 / p95 / max)</th><td>66 / 126 / 179 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, count of Dragon (p50 / p95 / max)</th><td>137 / 295 / 351 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, one hop MemberOf (p50 / p95 / max)</th><td>91 / 181 / 205 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, first page of 10 Persons (p50 / p95 / max)</th><td>44 / 52 / 62 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, count of Horse (bulk rows) (p50 / p95 / max)</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, first page of 10 Horses (p50 / p95 / max)</th><td>154 / 298 / 298 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, count of Horse (bulk rows, pages of 10000) (p50 / p95 / max)</th><td>54,111 / 54,267 / 54,267 ms</td></tr>
+<tr><th scope="row">Concurrency, one-hop queries answered right</th><td>50 of 50 (10 workers)</td></tr>
+<tr><th scope="row">Concurrency, queries per second</th><td>22.4</td></tr>
+<tr><th scope="row">Concurrency, cursors created at once</th><td>10</td></tr>
+<tr><th scope="row">Concurrency with the bulk rows loaded, one-hop queries answered right</th><td>50 of 50 (10 workers)</td></tr>
+<tr><th scope="row">Concurrency with the bulk rows loaded, queries per second</th><td>23.7</td></tr>
+<tr><th scope="row">Concurrency with the bulk rows loaded, cursors created at once</th><td>10</td></tr>
+<tr><th scope="row">Engine restart: healthy again after</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">OpenSearch write thread pool: requests rejected</th><td>0</td></tr>
+<tr><th scope="row">OpenSearch search thread pool: requests rejected</th><td>0</td></tr>
+<tr><th scope="row">Saved-results index on disk</th><td>13,678,916 bytes</td></tr>
+<tr><th scope="row">Checks passed / failed / info</th><td>59 / 0 / 37</td></tr>
+<tr><th scope="row">Cost of the run</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">Fraud showcase: checks failed</th><td>0</td></tr>
+<tr><th scope="row">Fraud showcase: whole run</th><td>21.0 s</td></tr>
+</tbody></table></div></details>
+<div class="links"><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/gcp/gke-1m.json">Raw file of this run</a></div></div></section>
+<section id="care">
+  <div class="wrap">
+    <h2>Read these with care</h2>
+    <div class="nmbox"><ul>
+      <li><b>One run is one sample</b>, on small machines with one OpenSearch node. Treat the figures as an order of magnitude, not a promise.</li>
+      <li><b>This does not rank the clouds.</b> The <a href="aws.html">AWS runs</a> used a managed service and other machines.</li>
+      <li><b>Restart time was not measured.</b> The script's clock started too late. That the engine keeps its data over a restart was checked.</li>
+      <li><b>Cost is not recorded yet.</b></li>
+      <li><b>A production setup on Google Cloud has not been tried.</b></li>
+    </ul></div>
+    <div class="links"><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/gcp/README.md">Google Cloud guide</a><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/gcp/architecture.md">Architecture</a>
+      <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/gcp/smoke/README.md">Run it yourself</a><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/gcp">All result files</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>YANG-DB &middot; Apache 2.0</span>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="https://github.com/YANG-DB/yang-db">GitHub</a><a href="../releases.html">Releases</a></nav>
+  </div>
+</footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  try { var t = localStorage.getItem("yangdb-theme"); if (t) root.dataset.theme = t; } catch (e) {}
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    var dark = root.dataset.theme ? root.dataset.theme === "dark" : !matchMedia("(prefers-color-scheme: light)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("yangdb-theme", root.dataset.theme); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>

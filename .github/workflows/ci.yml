@@ -38,8 +38,8 @@
 #   .github/workflows/aws-smoke.yml            read only by test_aws_smoke.py (it is workflow_dispatch only)
 #   docs/deploy/aws/smoke/smoke.sh, teardown.sh  read only by test_aws_smoke.py; no ci.yml step runs them
 #   docs/deploy/aws/smoke/README.md            read by nothing
-#   benchmarks/report/*                        benchmark_report.py --check and test_benchmark_report.py (run by Docs checks)
-#   docs/benchmarks/**                         benchmark_report.py --check (aws/*.json, aws.html); no Maven test reads it
+#   benchmarks/report/*                        benchmark_report.py and gcp_report.py --check and their tests (run by Docs checks)
+#   docs/benchmarks/**                         benchmark_report.py and gcp_report.py --check (aws, gcp); no Maven test reads it
 # NOT on the list (a change runs everything): docs/deploy/aws/smoke/smoke_checks.py (both rehearsal steps run it),
 # log_tail.py and sigv4_call.py (smoke_checks.py imports them), balancer.sh (run by the second rehearsal step), fgac-role.json
 # (smoke_checks.py role_body), docs/deploy/aws.md, this workflow, docs_only.py and its test, and every other path.
@@ -121,7 +121,8 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_docs_only.py'
           python3 -m unittest discover -s .github/scripts -p 'test_pr_labels.py'
           python3 benchmarks/report/benchmark_report.py --check
-          python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
+          python3 benchmarks/report/gcp_report.py --check
+          python3 -m unittest discover -s benchmarks/report -p 'test_*_report.py'
       - name: Style guard (changed Java lines; none in a docs-only or scripts-only PR)
         run: python3 .github/scripts/style_guard.py --base "${{ github.base_ref }}"
 
@@ -242,7 +243,8 @@ jobs:
           python3 .github/scripts/cypher_coverage.py --check
           python3 .github/scripts/cypher_compat_page.py --check
           python3 benchmarks/report/benchmark_report.py --check
-          python3 -m unittest discover -s benchmarks/report -p 'test_benchmark_report.py'
+          python3 benchmarks/report/gcp_report.py --check
+          python3 -m unittest discover -s benchmarks/report -p 'test_*_report.py'
           python3 .github/scripts/openapi_drift.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_openapi_drift.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cypher_compat_page.py'

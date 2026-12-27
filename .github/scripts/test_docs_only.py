@@ -79,8 +79,8 @@ SCRIPTS_ONLY_PATHS = [
     ".github/scripts/test_aws_smoke.py", ".github/workflows/aws-smoke.yml",
     "docs/deploy/aws/smoke/README.md", "docs/deploy/aws/smoke/smoke.sh", "docs/deploy/aws/smoke/teardown.sh",
     "benchmarks/report/benchmark_report.py", "benchmarks/report/page.css", "benchmarks/report/page.js",
-    "benchmarks/report/test_benchmark_report.py",
-    "docs/benchmarks/aws.html", "docs/benchmarks/aws/small.json", "docs/benchmarks/SIZING_1TB.md",
+    "benchmarks/report/test_benchmark_report.py", "benchmarks/report/gcp_report.py", "benchmarks/report/test_gcp_report.py",
+    "docs/benchmarks/aws.html", "docs/benchmarks/gcp.html", "docs/benchmarks/aws/small.json", "docs/benchmarks/SIZING_1TB.md",
 ]
 NOT_SCRIPTS_ONLY = [
     "docs/deploy/aws/smoke/smoke_checks.py", "docs/deploy/aws/smoke/log_tail.py", "docs/deploy/aws/smoke/sigv4_call.py",

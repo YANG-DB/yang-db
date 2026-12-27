@@ -1,7 +1,11 @@
 # Google Cloud benchmark
 
 One run so far, on 2026-12-27: YANG-DB 0.20.0 and a self-managed OpenSearch 3.10.1 on GKE. **All 78 checks passed**: 59
-of the smoke test and the 19 of the fraud showcase. The numbers are from [gke-1m.json](gke-1m.json).
+of the smoke test and the 19 of the fraud showcase. The numbers are from [gke-1m.json](gke-1m.json);
+the same run with charts: [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html).
+
+To add a run: put its `results.json` here under a new name, give it a title in `RUNS` of `benchmarks/report/gcp_report.py`,
+and run `python3 benchmarks/report/gcp_report.py --write`.
 
 Setup: three `n2-standard-2` machines (2 vCPU, 8 GB each) in `us-central1-a`, one each for OpenSearch, the engine and the client;
 2g heap for the engine and for OpenSearch, 50 GB disk, one shard, no replicas. [Architecture](../../deploy/gcp/architecture.md),
