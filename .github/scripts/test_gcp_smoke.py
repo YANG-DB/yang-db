@@ -4,7 +4,7 @@ and a fake kubectl on the PATH that write down every call.
 
     python3 -m unittest discover -s .github/scripts -p 'test_gcp_smoke.py'
 """
-import base64, http.server, importlib.util, json, os, re, shutil, subprocess, tempfile, threading, unittest, urllib.request
+import base64, http.server, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, unittest, urllib.request
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SMOKE = os.path.join(ROOT, "docs", "deploy", "gcp", "smoke")
@@ -118,6 +118,25 @@ class GkeScript(unittest.TestCase):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertFalse([c for c in calls if c.startswith("gcloud")])
         self.assertTrue(all("--context kind-x -n yangdb-smoke" in c for c in calls), calls)
+
+    def test_the_files_sent_to_the_client_are_enough_for_the_checks(self):
+        with open(GKE) as f:
+            listed = re.search(r"git ls-files -z (.*?)\| COPYFILE", f.read(), re.S).group(1).replace("\\\n", " ").split()
+        files = subprocess.run(["git", "ls-files", "-z", *listed], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        work = os.path.join(self.dir, "work")
+        for name in files.strip("\0").split("\0"):
+            os.makedirs(os.path.dirname(os.path.join(work, name)), exist_ok=True)
+            shutil.copy(os.path.join(ROOT, name), os.path.join(work, name))
+        code = """import os, sys
+sys.path.insert(0, "docs/deploy/gcp/smoke")
+import run_checks, doc_queries, smoke_checks, load_tutorial
+sys.path.insert(0, doc_queries.FRAUD_DIR)
+import fraud_data, fraud_queries, load_fraud
+for path in (load_tutorial.CSV_DIR, load_tutorial.ONTOLOGY, load_fraud.ONTOLOGY, "docs/examples/fraud/data.js"):
+    assert os.path.exists(path), path
+"""
+        r = subprocess.run([sys.executable, "-c", code], cwd=work, capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
 
 
 class Manifest(unittest.TestCase):

@@ -104,6 +104,7 @@ cmd_checks() {
     client="$(kc get pod -l app=smoke-client -o jsonpath='{.items[0].metadata.name}')"
     (cd "$REPO" && git ls-files -z docker/e2e docs/deploy docs/examples/fraud examples/fraud examples/flights \
             docs/tutorial/sample/dragons/csv distribution/resources/assembly/Dragons/ontology/Dragons.json \
+            examples/dragons/ext/src/main/resources/dragons/playground/openapi.json \
         | COPYFILE_DISABLE=1 tar --null -T - -cf -) | kc exec -i "$client" -- sh -c 'rm -rf /work && mkdir /work && tar -xf - -C /work'
     # shellcheck disable=SC2016  # the pod's shell expands these, not this one
     kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > exit" > checks.log 2>&1 &' sh \
