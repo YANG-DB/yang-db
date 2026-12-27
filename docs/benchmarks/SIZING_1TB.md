@@ -157,8 +157,8 @@ part 2.
 
 ## 3. EC2 fleet
 
-A first, smaller step is built and not yet run (2026-12-26): one instance with the engine and the load script against the standing smoke domain
-([the engine on EC2](../deploy/aws/smoke/README.md#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-not-yet-run-on-aws)). It uses the
+A first, smaller step is built and has run once (2026-12-27, 1,000,000 rows, passed, see the linked section; no 100,000,000-row result yet): one instance with the engine and the load script against the standing smoke domain
+([the engine on EC2](../deploy/aws/smoke/README.md#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-first-run-2026-12-27)). It uses the
 instance profile, the SSM commands and the shutdown timer planned below, but no VPC domain, no load balancer and no second engine.
 
 Why EC2 and not the GitHub runner: the runner shares one machine between engines (`engine_tasks` measures balancing,

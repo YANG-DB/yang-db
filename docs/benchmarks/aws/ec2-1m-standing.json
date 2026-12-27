@@ -1,0 +1,101 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "requests": 4,
+    "requests_answered": 4,
+    "rows_per_second": 29366,
+    "rows_stored": 1000000,
+    "seconds": 34.1
+  },
+  "bulk_rows": 1000000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "failure_messages": {},
+    "info": 14,
+    "passed": 6
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 21,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 22,
+      "left_alone": 16,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": null,
+    "zone_aware": false
+  },
+  "concurrency": null,
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-27",
+  "engine_budget": {
+    "maxNodes": 5000000,
+    "opensearch.default_search_size": 10000000,
+    "timeoutMs": 600000
+  },
+  "engine_heap": "8g",
+  "engine_host": "m7g.2xlarge",
+  "engine_image": "ghcr.io/yang-db/yang.db:0.20.0",
+  "instance_type": "r8g.2xlarge.search",
+  "latency_ms": {},
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": null,
+    "write_rejected": null
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 64,
+      "normal_run_ms": 6397,
+      "read_back_ms": 5197,
+      "read_back_pages": 100,
+      "read_first_page_p50_ms": 27,
+      "rerun_first_page_p50_ms": 261,
+      "saved_rows": 100000,
+      "target_rows": 100000,
+      "write_ms": 4631
+    },
+    {
+      "aggregate_p50_ms": 48,
+      "normal_run_ms": 37442,
+      "read_back_ms": 57569,
+      "read_back_pages": 1000,
+      "read_first_page_p50_ms": 22,
+      "rerun_first_page_p50_ms": 134,
+      "saved_rows": 1000000,
+      "target_rows": 1000000,
+      "write_ms": 30091
+    }
+  ],
+  "projection_pool": {
+    "cpu_percent_after_max": 1,
+    "cpu_percent_before_max": 3,
+    "heap_percent_after_max": 30,
+    "heap_percent_before_max": 12,
+    "search_rejected_during": 0,
+    "write_rejected_during": 0
+  },
+  "restart_healthy_seconds": null,
+  "scale": "ec2-1m",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": null,
+  "volume_gb": 100
+}
