@@ -55,7 +55,7 @@ public interface Cursor<T> extends CursorRuntimeProvision {
 
     /**
      * Runs {@code then} once a cursor that reads on after it answered ({@link #isBusy()}) has read its last row or
-     * failed; at once if it already has. Any other cursor never runs it: {@link #isExhausted} says when it ends.
+     * failed, on the thread that read it; at once if it already has. Any other cursor never runs it: {@link #isExhausted} says when it ends.
      */
     default void whenExhausted(Runnable then) {
     }

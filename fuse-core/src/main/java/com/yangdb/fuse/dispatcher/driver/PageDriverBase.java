@@ -264,6 +264,8 @@ public abstract class PageDriverBase implements PageDriver {
         } else {
             //Q96: an async projection reads on after this answer. Asked after the state above is saved, so `done` is saved last
             cursor.getCursor().whenExhausted(() -> {
+                //deleted meanwhile, its Point in Time with it; its ids may be another cursor's now (the query posted again)
+                if (this.resourceStore.getCursorResource(queryId, cursorId).orElse(null) != cursor) return;
                 markDone(cursor, pageResource);
                 PointInTimes.release(PointInTimes.cursorContext(queryId, cursorId));
                 this.resourceStore.updateCursor(queryId, cursorId, cursor.getState());

@@ -217,7 +217,22 @@ public class PageDriverBaseCursorEndTest {
         store.deleteQueryResource("q");
         assertEquals(1, pointsInTimeDeleted);
         cursor.then.forEach(Runnable::run);
-        assertDone(1);
-        assertEquals(Collections.emptyList(), new ArrayList<>(store.getQueryResources()));
+        assertFalse(PointInTimes.get(CONTEXT).isPresent());
+        assertEquals(1, pointsInTimeDeleted);
+        assertEquals(Collections.singletonList(CursorResource.OPEN), saved);
+    }
+
+    @Test
+    public void testReadingThatEndsAfterItsQueryWasPostedAgainLeavesTheNewCursorAlone() {
+        ReadsOn old = new ReadsOn(false);
+        cursor(old, true);
+        page();
+        cursor(new Pages(10, 3), true); //the same query and cursor id; its Point in Time replaces the old one
+        assertEquals(1, pointsInTimeDeleted);
+        old.then.forEach(Runnable::run);
+        assertEquals(CursorResource.OPEN, resource.getState());
+        assertTrue(PointInTimes.get(CONTEXT).isPresent());
+        assertEquals("the new cursor's Point in Time is kept", 1, pointsInTimeDeleted);
+        assertEquals(Collections.singletonList(CursorResource.OPEN), saved);
     }
 }
