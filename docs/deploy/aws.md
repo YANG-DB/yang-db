@@ -4,8 +4,8 @@ This guide adds a graph layer to an OpenSearch domain you already run on AWS. Yo
 stay as they are: YANG-DB runs next to the domain as a container, maps an ontology onto your indices, and answers
 graph queries (Cypher) by sending ordinary searches to the domain.
 
-Nothing is installed on the domain. Amazon OpenSearch Service doesn't accept custom plugins, and YANG-DB doesn't need
-any.
+Nothing is installed on the domain, and YANG-DB doesn't need a plugin. (Amazon OpenSearch Service now documents custom
+plugins for OpenSearch 2.15 and later; we have not verified that on our side, and nothing here depends on it.)
 
 ```
             Your VPC
