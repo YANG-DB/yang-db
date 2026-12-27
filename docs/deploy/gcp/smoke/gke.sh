@@ -152,7 +152,8 @@ cmd_run() {
     if [ -n "$(gc container clusters list --filter="name=$CLUSTER AND location=$ZONE" --format='value(name)' 2>/dev/null)" ]; then
         echo "the cluster $CLUSTER already exists: use deploy and checks, or down first" >&2; exit 1
     fi
-    trap 'code=$?; trap - EXIT; "$0" down || code=1; exit $code' EXIT
+    # through bash: the cleanup must not depend on this file's executable bit
+    trap 'code=$?; trap - EXIT; bash "$HERE/gke.sh" down || code=1; exit $code' EXIT
     trap 'exit 130' INT TERM HUP
     cmd_up
     cmd_deploy

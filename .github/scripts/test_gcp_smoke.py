@@ -40,11 +40,11 @@ class GkeScript(unittest.TestCase):
                 f.write(FAKE)
             os.chmod(path, 0o755)
 
-    def run_script(self, command, **env):
+    def run_script(self, command, script=GKE, **env):
         calls = os.path.join(self.dir, "calls")
         open(calls, "w").close()
         base = {k: v for k, v in os.environ.items() if k not in ("GCP_PROJECT", "KUBE_CONTEXT", "KUBECONFIG")}
-        r = subprocess.run(["bash", GKE, command], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
+        r = subprocess.run(["bash", script, command], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
                            env={**base, "PATH": self.dir + os.pathsep + os.environ["PATH"], "CALLS": calls, "TMPDIR": self.dir, **env})
         with open(calls) as f:
             return r, f.read().splitlines()
@@ -98,6 +98,15 @@ class GkeScript(unittest.TestCase):
         self.assertNotEqual(0, r.returncode)
         self.assertTrue([c for c in calls if "clusters create" in c])
         self.assertTrue([c for c in calls if "clusters delete yangdb-smoke" in c])
+
+    def test_run_cleans_up_without_the_executable_bit(self):
+        copy = os.path.join(self.dir, "docs", "deploy", "gcp", "smoke")
+        shutil.copytree(SMOKE, copy, ignore=shutil.ignore_patterns("__pycache__", "._*"))
+        os.chmod(os.path.join(copy, "gke.sh"), 0o644)
+        r, calls = self.run_script("run", script=os.path.join(copy, "gke.sh"), GCP_PROJECT="trial-1", LABEL="yangdb-smoke",
+                                   FAIL_ON="create namespace")
+        self.assertNotEqual(0, r.returncode)
+        self.assertTrue([c for c in calls if "clusters delete yangdb-smoke" in c], r.stderr)
 
     def test_run_refuses_an_existing_cluster_and_keeps_it(self):
         r, calls = self.run_script("run", GCP_PROJECT="trial-1", EXISTING="yangdb-smoke", LABEL="yangdb-smoke")
