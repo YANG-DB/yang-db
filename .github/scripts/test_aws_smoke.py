@@ -4144,11 +4144,17 @@ else: sys.exit("unexpected call " + call)
         self.assertRegex(log, r"systemd-run --unit=yangdb-smoke .* bash \S+/ec2\.sh on-instance")
         for part in ("--setenv=SMOKE_INSTANCE_PROFILE=true", f"--setenv=SMOKE_ENDPOINT={self.ENDPOINT}", "--setenv=SMOKE_ENGINE_HEAP=8g",
                      "--setenv=SMOKE_PROJECTION_ROWS=100000000", "--phase projection --bulk-rows 100000000 --bulk-request-rows 250000 --projection-sizes 100000,10000000",
-                     "--scale ec2 --standing-domain --standing-template absent --engine-image ghcr.io/yang-db/yang.db:0.20.0", "--data-nodes 3 --engine-host m7g.2xlarge"):
+                     "--standing-domain --standing-template absent --engine-image ghcr.io/yang-db/yang.db:0.20.0", "--data-nodes 3 --scale ec2 --engine-host m7g.2xlarge"):
             self.assertIn(part, log)
         self.assertGreater(log.index("--scale ec2"), log.index("--scale projection"))   # the last one wins
         for word in ("SMOKE_EC2_PROFILE", "DEPLOYER_ROLE_ARN", "ACCESS_KEY", "SMOKE_EXISTING_DOMAIN"):
             self.assertNotIn(word, log)
+
+    def test_start_stops_when_one_part_of_the_arguments_is_missing(self):
+        self.put("instance", "running")
+        r = self.ec2("start", SMOKE_INSTANCE_TYPE="")   # attach did not read the domain's size
+        self.assertEqual(1, r.returncode)
+        self.assertNotIn("send-command", self.get("aws.log"))
 
     def test_start_does_not_run_anything_without_the_shutdown_timer(self):
         self.put("instance", "running")
@@ -4172,7 +4178,7 @@ else: sys.exit("unexpected call " + call)
         self.put("refuse", "ssm send-command")
         r = self.ec2("wait", "first")
         self.assertEqual(1, r.returncode)
-        self.assertIn("did not answer 5 times", r.stderr)
+        self.assertIn("did not answer 15 times", r.stderr)
         self.put("instance", "terminated")
         self.assertIn("no live instance of this run", self.ec2("wait", "last").stderr)
 
@@ -4193,8 +4199,8 @@ else: sys.exit("unexpected call " + call)
         self.put("instance", "running")
         noise = "".join(f"{(i * 2654435761) % 2**32:08x}" for i in range(12000))   # does not compress below one SSM answer
         self.put("work/results.json", json.dumps({"scale": "ec2", "noise": noise}))
-        self.put("work/run.log", f"loading\nopensearch.hosts = https://{self.ENDPOINT}:443\n")
-        self.put("work/summary.md", f"| a row | 5 | 5 | pass |\n- 403: User arn:aws:sts::123456789012:assumed-role/x/{self.INSTANCE} at {self.ENDPOINT}\n")
+        self.put("work/run.log", f"loading\nhost {self.INSTANCE}\nopensearch.hosts = https://{self.ENDPOINT}:443\n")
+        self.put("work/summary.md", f"| a row | 5 | 5 | pass |\n- 403: User arn:aws:sts::123456789012:assumed-role/x/{self.INSTANCE} on {self.INSTANCE} at {self.ENDPOINT}\n")
         self.put("work/state", "done 0\n")
         r = self.ec2("collect")
         self.assertEqual(0, r.returncode, r.stderr)
@@ -4271,6 +4277,9 @@ else: sys.exit("unexpected call " + call)
         self.assertEqual(3, self.ec2("on-instance", script=d, **env).returncode)
         self.assertEqual("done 3\n", self.get("work/state"))
         self.assertIn(f"--endpoint {self.ENDPOINT} --version 2.19 --phase projection --scale ec2 --results-json results.json --summary summary.md", self.get("checks.log"))
+        self.put("checks", f'#!/usr/bin/env bash\necho "$PYTHONUNBUFFERED" > "{self.tmp}/checks.log"\nkill -TERM $PPID\n')
+        self.assertEqual(143, self.ec2("on-instance", script=d, **env).returncode)
+        self.assertEqual(("done 143\n", "1\n"), (self.get("work/state"), self.get("checks.log")))   # stopped from outside: never "done 0"
         os.remove(os.path.join(self.tmp, "checks.log"))
         self.put("dnf", "#!/usr/bin/env bash\nexit 7\n")   # an install that failed: nothing after it runs
         self.assertEqual(7, self.ec2("on-instance", script=d, **env).returncode)
@@ -4338,6 +4347,9 @@ else: sys.exit("unexpected call " + call)
             self.assertIn(f"if: {condition}\n", step[0])
             self.assertLess(job.index("ec2.sh collect"), job.index("ec2.sh terminate"))
         self.assertIn("if: ${{ always() && needs.engine-on-ec2.outputs.handover == 'true' }}", second)
+        # the second job waits before any setup that could fail: a failure there would terminate a healthy run
+        self.assertEqual(["*mask", "*checkout"], [s.strip() for s in steps_of(second)[:2]])
+        self.assertIn("ec2.sh wait last", steps_of(second)[2])
         self.assertLess(first.index("ec2.sh preflight"), first.index("configure-aws-credentials"))
         # the end cleanup deletes the indices the run still uses: never while the second job is to go on
         for step in steps_of(first):

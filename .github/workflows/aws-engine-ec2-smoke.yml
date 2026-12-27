@@ -114,21 +114,18 @@ jobs:
       - name: Check the inputs and the secrets (no AWS call)
         run: bash docs/deploy/aws/smoke/ec2.sh preflight
 
-      - &tools
-        name: Install the tools (botocore for the signed calls)
+      - name: Install the tools (botocore for the signed calls)
         run: pip install botocore==1.44.22
 
       # v6.3.2, pinned by commit
-      - &signin
-        name: Assume the deployer role (OIDC)
+      - name: Assume the deployer role (OIDC)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
           role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
           aws-region: us-east-2
 
       # No create step in this workflow. Reads the endpoint, requires Active and not Processing, and refuses a shape that differs from data_nodes.
-      - &attach
-        name: Attach to the standing domain (nothing is created)
+      - name: Attach to the standing domain (nothing is created)
         run: bash docs/deploy/aws/smoke/smoke.sh attach
 
       - name: Remove the stale index template from the standing domain (as master user)
@@ -179,8 +176,7 @@ jobs:
         run: bash docs/deploy/aws/smoke/ec2.sh terminate
 
       # The deployer's session lasts an hour from the sign-in before the domain steps: a new one for the steps after
-      - &signin_after
-        name: Assume the deployer role again (fresh credentials for the readings after)
+      - name: Assume the deployer role again (fresh credentials for the readings after)
         if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && env.SMOKE_EC2_HANDOVER != 'true' }}
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
@@ -239,27 +235,41 @@ jobs:
     steps:
       - *mask
       - *checkout
-      - *tools
-      - *signin
-      - *attach
-      - name: Get the readings before
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: aws-engine-ec2-smoke-state
-
+      # Before any other setup: a failed one must not end a run that is hours old. ec2.sh signs in by itself
       - name: Wait for the run on the instance
         run: bash docs/deploy/aws/smoke/ec2.sh wait last
 
       - name: Bring the results back
-        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
+        if: ${{ !cancelled() }}
         run: bash docs/deploy/aws/smoke/ec2.sh collect
 
       - name: Terminate the instance
         if: always()
         run: bash docs/deploy/aws/smoke/ec2.sh terminate
 
-      - *signin_after
+      # For the readings and the cleanup after, also when a check failed
+      - name: Install the tools (botocore for the signed calls)
+        if: ${{ !cancelled() }}
+        run: pip install botocore==1.44.22
+
+      - name: Assume the deployer role (OIDC)
+        if: ${{ !cancelled() }}
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Attach to the standing domain (nothing is created)
+        if: ${{ !cancelled() }}
+        run: bash docs/deploy/aws/smoke/smoke.sh attach
+
+      - name: Get the readings before
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: aws-engine-ec2-smoke-state
+
       - *pool_after
       - *cleanup_end
       - *logs

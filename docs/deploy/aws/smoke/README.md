@@ -410,6 +410,9 @@ GitHub stops a job on a hosted runner at 6 hours. The run on the instance does n
 the workflow stops waiting after 315 minutes, collects the logs, terminates and fails. With `long_run` the first job instead moves the instance's timer to
 420 minutes from then and hands over to a second job, which waits up to another 315 minutes, collects and terminates. **The second job needs its own approval** (the
 environment asks for each job): approve it within about 90 minutes. If nobody does, or it is rejected, the instance runs on until its timer ends it, and the results are lost.
+**Before you reject the second job or cancel a run that waits for it, terminate the instance by hand:** it is still loading into the domain, and once the workflow run ends
+another smoke may start on the same indices (only this workflow's `launch` looks for a live instance). While the approval is pending, no other smoke
+workflow starts, the domain's tear-down included.
 
 ### 100,000,000 rows (estimates, not measurements)
 
@@ -440,7 +443,7 @@ Do this once, as an administrator of the account, in `us-east-2`. The account id
      {"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]}
    ```
 
-   Attach the AWS managed policy `AmazonSSMManagedInstanceCore` (Run Command). Keep the role: deleting and re-creating it breaks the domain's access policy.
+   Attach the AWS managed policy `AmazonSSMManagedInstanceCore` (Run Command). It also lets this role read the account's SSM parameters: keep no secrets there in this account. Keep the role: deleting and re-creating it breaks the domain's access policy.
 2. **Instance profile** with that role in it.
 3. **Deployer role**: add this policy. Every write is limited to instances with the `purpose` tag:
 
@@ -478,7 +481,7 @@ Then do a first run with the defaults (1,000,000 rows) before a large one: it sh
 The artifact `aws-engine-ec2-smoke-results` holds the usual `results.json`, named `ec2`, with one more key: `engine_host`, the EC2 instance type (`null` in every other
 smoke: the GitHub runner). Without it a file could not say that its numbers come from another machine than the other runs' numbers. Commit it as
 `docs/benchmarks/aws/ec2-standing.json` ("The benchmark report" above); until then the page lists this run as not run. The logs artifact holds masked tails
-(errors, warnings and the last 400 lines), not the whole logs. What the projection smoke does not measure is not measured here either.
+(errors, warnings and the last 400 lines), not the whole logs. `results.json` is written at the end of the run: a run that was cut off leaves only the rows in `ec2-run.log`. What the projection smoke does not measure is not measured here either.
 
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 

@@ -65,9 +65,15 @@ live_instances() {
     echo "$ids" | tr -s '[:space:]' '\n' | sed '/^$/d'
 }
 
-# The one instance of this workflow run, in $ID, masked. The second job finds it the same way.
+# The one instance of this workflow run, in $ID, masked. The second job finds it the same way. One failed call must not end a run of hours.
 find_instance() {
-    ID="$(live_instances yangdb-smoke-run "$GITHUB_RUN_ID")" || return 1
+    local i
+    for i in 1 2 3 4 5; do
+        if ID="$(live_instances yangdb-smoke-run "$GITHUB_RUN_ID")"; then break; fi
+        [ "$i" -lt 5 ] || return 1
+        sleep "$POLL_SECONDS"
+        sign_in || true
+    done
     [ -n "$ID" ] || { echo "no live instance of this run: it was terminated, or its shutdown timer ended it" >&2; return 1; }
     echo "::add-mask::$ID"
 }
@@ -142,9 +148,14 @@ cmd_launch() {
 
 cmd_start() {
     find_instance || exit 1
-    local args settings="" name
+    local args part settings="" name
     # the same arguments as the projection smoke, under the results' own name (argparse: the last --scale wins)
-    args="$(bash "$HERE/smoke.sh" projection-args) $(bash "$HERE/smoke.sh" scale-meta) --scale ec2 $(bash "$HERE/smoke.sh" standing-args) $(bash "$HERE/smoke.sh" image-args) $(bash "$HERE/smoke.sh" cluster-args) --engine-host $SMOKE_EC2_INSTANCE_TYPE"
+    args=""
+    for part in projection-args scale-meta standing-args image-args cluster-args; do
+        part="$(bash "$HERE/smoke.sh" "$part")" || exit 1   # one at a time: a failed one must not leave its arguments out
+        args="$args$part "
+    done
+    args="$args--scale ec2 --engine-host $SMOKE_EC2_INSTANCE_TYPE"
     export SMOKE_CHECK_ARGS="$args" SMOKE_INSTANCE_PROFILE=true
     for name in AWS_REGION OPENSEARCH_VERSION SMOKE_ENDPOINT SMOKE_ENGINE_IMAGE SMOKE_ENGINE_HEAP SMOKE_PROJECTION_RUN SMOKE_PROJECTION_ROWS \
         SMOKE_USE_EXISTING_DOMAIN SMOKE_INSTANCE_PROFILE SMOKE_CHECK_ARGS; do
@@ -178,13 +189,17 @@ cmd_wait() {
             esac
         else
             misses=$((misses + 1))
-            [ "$misses" -lt 5 ] || { echo "the instance did not answer 5 times in a row" >&2; return 1; }
+            [ "$misses" -lt 15 ] || { echo "the instance did not answer 15 times in a row" >&2; return 1; }
         fi
         [ "$SECONDS" -lt "$deadline" ] || break
         sleep "$POLL_SECONDS"
     done
     if [ "$window" = first ] && [ "${SMOKE_EC2_LONG_RUN:-false}" = true ]; then
-        on_instance "shutdown -h +$HANDOVER_DEADMAN_MINUTES" > /dev/null || return 1
+        for misses in 1 2 3 4 5; do
+            if on_instance "shutdown -h +$HANDOVER_DEADMAN_MINUTES" > /dev/null; then break; fi
+            [ "$misses" -lt 5 ] || return 1
+            sleep "$POLL_SECONDS"
+        done
         echo "SMOKE_EC2_HANDOVER=true" >> "$GITHUB_ENV"
         echo "handover=true" >> "$GITHUB_OUTPUT"
         echo "still running after $WAIT_MINUTES minutes: the second job goes on once a person approves it; without it the instance ends itself in $HANDOVER_DEADMAN_MINUTES minutes"
@@ -197,32 +212,29 @@ cmd_wait() {
 # A file of the instance, gzipped and in base64 pieces that fit an SSM answer; the checksum shows a lost or cut piece.
 fetch() {
     local remote="$1" out="$2" head size sum i encoded=""
-    head="$(on_instance "set -eu; cd $WORK; gzip -9nc $remote | base64 -w0 > $remote.b64; echo \$(wc -c < $remote.b64) \$(sha256sum < $remote)")" || return 1
+    head="$(on_instance "set -eu; cd $WORK; [ -f $remote ]; gzip -9nc $remote | base64 -w0 > $remote.b64; echo \$(wc -c < $remote.b64) \$(sha256sum < $remote)")" || return 1
     read -r size sum _ <<< "$head"
     [ "$size" -le $((CHUNK * MAX_CHUNKS)) ] || { echo "$out is too large to bring back ($size characters)" >&2; return 1; }
     for ((i = 0; i * CHUNK < size; i++)); do
         encoded="$encoded$(on_instance "tail -c +$((i * CHUNK + 1)) $WORK/$remote.b64 | head -c $CHUNK")" || return 1
     done
-    printf '%s' "$encoded" | python3 -c 'import base64, gzip, sys; sys.stdout.buffer.write(gzip.decompress(base64.b64decode(sys.stdin.read())))' > "$out.part" || return 1
-    [ "$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$out.part")" = "$sum" ] || { echo "$out arrived damaged" >&2; return 1; }
+    printf '%s' "$encoded" | base64 -d | gzip -d > "$out.part" || return 1
+    [ "$(sha256sum < "$out.part" | cut -d' ' -f1)" = "$sum" ] || { echo "$out arrived damaged" >&2; return 1; }
     mv "$out.part" "$out"
 }
 
 cmd_collect() {
     find_instance || exit 1
     local bad=0 state
-    # the logs are masked on the instance, the summary here: the artifacts and the run page are public
-    on_instance "cd $WORK; export SMOKE_ENDPOINT=$SMOKE_ENDPOINT
-python3 repo/docs/deploy/aws/smoke/log_tail.py --last 400 < run.log > run.tail
-docker logs yangdb-smoke 2>&1 | python3 repo/docs/deploy/aws/smoke/log_tail.py --last 400 > engine.tail" > /dev/null || bad=1
+    # masked on the instance: the artifacts and the run page are public. log_tail.py knows the endpoint's and an ARN's form, not an instance id's
+    on_instance "cd $WORK
+masked() { python3 repo/docs/deploy/aws/smoke/log_tail.py \"\$@\" | sed 's/i-[0-9a-f]\{8,\}/[removed]/g'; }
+masked --last 400 < run.log > run.tail
+docker logs yangdb-smoke 2>&1 | masked --last 400 > engine.tail
+[ ! -f summary.md ] || masked --all < summary.md > summary.masked" > /dev/null || bad=1
     fetch run.tail ec2-run.log || bad=1
     fetch engine.tail engine.log || bad=1
-    fetch summary.md ec2-summary.md || bad=1
-    [ ! -f ec2-summary.md ] || python3 -c 'import sys
-sys.path.insert(0, sys.argv[1])
-import log_tail
-for line in sys.stdin:
-    print(log_tail.masked(line, sys.argv[2:]))' "$HERE" "$SMOKE_ENDPOINT" "$ID" < ec2-summary.md >> "$GITHUB_STEP_SUMMARY"
+    if fetch summary.masked ec2-summary.md; then cat ec2-summary.md >> "$GITHUB_STEP_SUMMARY"; else bad=1; fi
     fetch results.json results.json || bad=1
     state="$(on_instance "cat $WORK/state")" || bad=1
     [ "$state" = "done 0" ] || { echo "the run on the instance ended as: $state (ec2-run.log in the artifact aws-engine-ec2-smoke-logs)" >&2; bad=1; }
@@ -255,6 +267,8 @@ cmd_on_instance() {
     cd "$WORK"
     exec > run.log 2>&1
     trap 'echo "done $?" > state' EXIT
+    trap 'exit 143' TERM            # stopped from outside (an out-of-memory kill stops the unit): never "done 0"
+    export PYTHONUNBUFFERED=1       # the rows so far are in run.log when the run is cut off
     echo "running install" > state
     dnf install -y docker python3.12 python3.12-pip
     python3.12 -m venv venv
