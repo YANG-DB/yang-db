@@ -455,6 +455,8 @@ var PLANNED = [
   ]},
  {v:"0.22.0", title:"Business entities and scale", line:3, closed:true,
   f:[
+   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Redesign, planned, not built. On AWS (5,000,000 rows, one round, no engine overhead) writers into one shared index gained nothing beyond 2 (44,425 rows/s with 1, 42,601 with 8); an index per worker reached 133,626. So the split needs a projection index per engine. Moved from 0.21.0 by the owner.",
+    l:[["Plan", G+"docs/revival/RELEASE_0.22_PLAN.md"],["AWS run", G+"docs/benchmarks/SLICING_5M.md"],["Local experiment", G+"docs/benchmarks/MULTI_ENGINE_DISJOINT.md"]]},
    {c:"platform", id:"1 TB", t:"The 1 TB run on EC2", d:"Part 2 of the Terraform (engines, loaders, the internal load balancer, an SSM-dispatched workflow) and a multi-node, multi-engine run. The sizing plan and Terraform part 1 are in 0.19.0; nothing has run on this shape.",
     l:[["Sizing plan", G+"docs/benchmarks/SIZING_1TB.md"]]},
    {c:"platform", id:"OTel", t:"OpenTelemetry support", d:"Today the engine emits no OpenTelemetry signals, only Prometheus-format metrics. Planned: traces for a query and the same metrics as OTLP.",
@@ -470,8 +472,6 @@ var PLANNED = [
   f:[
    {c:"platform", id:"F35.3b", t:"A cursor continues after a restart (PR B, C)", d:"A cursor replays its saved plan on the same point in time and skips the rows already returned; another engine task can take it over. Then the AWS blueprint drops sticky sessions (F35.4b).",
     l:[["Design", G+"docs/revival/F35_DURABLE_CURSORS.md"]]},
-   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Research, planned, not built. A local experiment (one OpenSearch node) cut a projection into slices on 2 engines: 1.68x as fast and row-exact; a third engine added nothing. Not measured on AWS.",
-    l:[["Plan", G+"docs/revival/RELEASE_0.21_PLAN.md"],["Experiment", G+"docs/benchmarks/MULTI_ENGINE_DISJOINT.md"]]},
    {c:"fix", id:"Q60", t:"A new cursor after a restart works on a running engine", d:"The saved plan is now read back: after a restart or on another task a new cursor on a saved query is created. Before, it answered 409 (11 of 11 queries tried), also in 0.18.0 to 0.20.0. Keep sticky sessions: two tasks can give the same cursor id until F35.3b PR B.",
     l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
    {c:"fix", id:"Q86", t:"A posted index provider survives a restart", d:"POST /fuse/catalog/indexProvider and mapping/register write the provider to the indexProvider directory, so a restart of the same container keeps it. New or multiple tasks still need baked files or a shared store.",

@@ -10,6 +10,8 @@ cutting the work into disjoint queries itself and sending each to a different en
 times as fast as one, and answered a two-branch `OR` 1.7 times as fast. A third engine did not speed up the projection:
 OpenSearch had almost no CPU left. Slices whose rows are scattered over the index gained nothing.
 
+The AWS run of the slicing measurement (5,000,000 rows, 2026-12-27) is on [SLICING_5M](SLICING_5M.md).
+
 Measured 2026-12-25 on one laptop, with one OpenSearch node and one CPU setting. This is not an AWS cluster. "Not measured"
 means just that.
 

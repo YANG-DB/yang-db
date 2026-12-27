@@ -1,6 +1,6 @@
 # Release 0.22.0 plan: stub (business entities and scale)
 
-Status: **stub, 2026-12-26. Planned, not built, not started.** Nothing here is decided beyond the scope below. No cost
+Status: **stub, 2026-12-26 (the projection split added 2026-12-27). Planned, not built, not started.** Nothing here is decided beyond the scope below. No cost
 figures yet: re-estimate from the [0.20.0 plan](RELEASE_0.20_PLAN.md) before starting.
 
 ## Theme
@@ -24,6 +24,14 @@ these items here; they had been proposed for "0.21.0" by the 0.20.0 plan.
   Estimate (not measured): about 5 units, about $50 (range $35-80), Opus, a design note first; a count-only first slice
   is about $25-35. Cursors and projections would refuse aggregate rows in the first version. F51.3's transforms do not
   depend on it; the telemetry rollup idea does (reading rollup rows needs it to add them up).
+- **Projection split across engines, as a redesign (owner, 2026-12-27; moved from 0.21.0):** one projection saved by several
+  engines, each into its own projection index. The AWS slicing run ([SLICING_5M](../benchmarks/SLICING_5M.md), 5,000,000 rows,
+  3 data nodes, one round, no engine overhead) saved 44,425 rows/s with 1 worker into one shared index and 42,601 with 8; with an
+  index per worker and load-order ranges 46,557 and 133,626. The reading (not proof): writers beyond 2 gain nothing while the
+  projection is one index, so the split needs an index per engine, which changes how projections are stored and read back.
+  Needs a design note first: the slice field, how to cut (load-order ranges, not the PIT slice, which made reads dearer), the shared
+  snapshot, row numbering and read-back across indices, takeover per slice ([F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) lists what PR C
+  already keeps for it). Estimate: not measured. Not measured either: real engines, domain CPU, other sizes and settings.
 - **Join-transfer follow-ups** from [JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md) (candidates, each needs a design
   note and the owner's approval): measurement plan, far-side filter, sorted chunk ids, routing, bitmap for integer ids.
 

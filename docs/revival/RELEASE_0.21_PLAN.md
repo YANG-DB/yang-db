@@ -29,7 +29,9 @@ saved plan on a running engine (#575), Q86 (#570), Q87 (#576), Q89 (#572), Q92 (
 - **Estimate:** earlier estimate, about 5 units / $50 at the Opus rate (range $37-75, 1.6 hours), the largest single
   risk of the old 0.20.0 plan. Re-estimate before starting.
 
-## Item 2. One projection split into slices across engines (research)
+## Item 2. One projection split into slices across engines (research; moved to 0.22.0 on 2026-12-27)
+
+- **Moved (owner, 2026-12-27):** the AWS run ([SLICING_5M](../benchmarks/SLICING_5M.md)) showed no gain beyond 2 writers into one shared projection index (44,425 rows/s with 1 worker, 42,601 with 8) and a gain with an index per worker (46,557 to 133,626). The split is now a redesign with a projection index per engine, in [0.22.0](RELEASE_0.22_PLAN.md). It is no longer part of 0.21.0.
 
 - **What:** a research item, not a build decision. Can one large projection be cut into disjoint slices, run on several
   engines at once and give the same target index faster, in proportion to the number of engines, until a measured limit?
