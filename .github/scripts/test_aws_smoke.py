@@ -13,7 +13,8 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
 SMOKE = os.path.join(ROOT, "docs", "deploy", "aws", "smoke")
 SMOKE_SH = os.path.join(SMOKE, "smoke.sh")
-SCRIPTS = [os.path.join(SMOKE, "smoke.sh"), os.path.join(SMOKE, "teardown.sh"), os.path.join(SMOKE, "balancer.sh"), os.path.join(SMOKE, "standing.sh")]
+SCRIPTS = [os.path.join(SMOKE, "smoke.sh"), os.path.join(SMOKE, "teardown.sh"), os.path.join(SMOKE, "balancer.sh"), os.path.join(SMOKE, "standing.sh"),
+           os.path.join(SMOKE, "deployer.sh"), os.path.join(SMOKE, "ec2.sh")]
 BALANCER_SH = os.path.join(SMOKE, "balancer.sh")
 try:
     import botocore  # noqa: F401
@@ -3988,6 +3989,360 @@ class BulkLoadEngineBudget(unittest.TestCase):
 
 
 PROJECTION_WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-projection-smoke.yml")
+EC2_WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-engine-ec2-smoke.yml")
+
+
+class EngineOnEc2(unittest.TestCase):
+    """The engine-on-EC2 smoke: ec2.sh against a fake `aws` that keeps one instance's state and runs each SSM command in a local folder
+    standing in for the instance, and the shape of its workflow."""
+
+    INSTANCE = "i-0123456789abcdef0"
+    ENDPOINT = "search-private-name.us-east-2.es.amazonaws.com"
+    PRIVATE = ("i-0123456789abcdef0", "subnet-0aaa1111", "sg-0bbb2222", "example-profile", "123456789012", "private-name")
+    AWS = r"""#!/usr/bin/env python3
+import json, os, subprocess, sys
+fake, a = os.environ["FAKE"], sys.argv[1:]
+def path(n): return os.path.join(fake, n)
+def read(n): return open(path(n)).read() if os.path.exists(path(n)) else ""
+def write(n, text): open(path(n), "w").write(text)
+def arg(name): return a[a.index(name) + 1]
+with open(path("aws.log"), "a") as f: f.write(" ".join(a) + "\n")
+call = " ".join(a[:2])
+if call in read("refuse").splitlines():
+    sys.exit("An error occurred (UnauthorizedOperation) when calling the " + a[1].title().replace("-", "") + " operation: User arn:aws:sts::123456789012:assumed-role/private-name/x may not touch i-0123456789abcdef0")
+if call == "configure export-credentials": print("export AWS_ACCESS_KEY_ID=NEWKEY")
+elif call == "ec2 describe-instances":
+    print("" if read("instance") in ("", "terminated") else "i-0123456789abcdef0")
+elif call == "ssm get-parameter": print("ami-0ccc3333")
+elif call == "ec2 run-instances": write("instance", "running"); print("i-0123456789abcdef0")
+elif call == "ec2 terminate-instances":
+    if not read("stuck"): write("instance", "terminated")
+    print("shutting-down")
+elif call == "ssm describe-instance-information": print("Online")
+elif call == "ssm send-command":
+    text = json.loads(arg("--parameters"))["commands"][0].replace("/opt/yangdb-smoke", path("work")).replace("/run/systemd/shutdown/scheduled", path("timer"))
+    r = subprocess.run(["bash", "-c", text], capture_output=True, text=True)
+    write("out", r.stdout[:24000]); write("err", r.stderr); write("status", "Success" if r.returncode == 0 else "Failed"); print("command-1")
+elif call == "ssm get-command-invocation": print(read({"Status": "status", "StandardOutputContent": "out", "StandardErrorContent": "err"}[arg("--query")]))
+else: sys.exit("unexpected call " + call)
+"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.work = os.path.join(self.tmp, "work")
+        os.makedirs(os.path.join(self.work, "repo", "docs", "deploy", "aws"))
+        shutil.copytree(SMOKE, os.path.join(self.work, "repo", "docs", "deploy", "aws", "smoke"))
+        log = f'echo "$(basename "$0") $*" >> "{self.tmp}/instance.log"'
+        for name, body in (("aws", self.AWS), ("shutdown", log), ("systemd-run", log), ("curl", log), ("tar", "cat > /dev/null; " + log),
+                           ("systemctl", f'cat "{self.tmp}/unit"'), ("docker", "echo engine log line; echo calling https://" + self.ENDPOINT)):
+            self.put(name, body if body.startswith("#!") else "#!/usr/bin/env bash\n" + body + "\n")
+            os.chmod(os.path.join(self.tmp, name), 0o755)
+        self.put("timer", "")
+        self.put("unit", "active\n")
+        base = {k: v for k, v in os.environ.items() if not k.startswith(("SMOKE_", "GITHUB_", "AWS_", "ACTIONS_", "ENGINE_"))}
+        self.env = dict(base, PATH=self.tmp + os.pathsep + os.environ["PATH"], FAKE=self.tmp, AWS_REGION="us-east-2", OPENSEARCH_VERSION="2.19",
+                        DEPLOYER_ROLE_ARN="arn:aws:iam::123456789012:role/private-name", SMOKE_PROJECTION_RUN="true", SMOKE_USE_EXISTING_DOMAIN="true",
+                        SMOKE_EXISTING_DOMAIN="abc", SMOKE_PROJECTION_ROWS="100000000", SMOKE_PROJECTION_SIZES="100000,10000000", SMOKE_ENGINE_HEAP="8g",
+                        SMOKE_ENGINE_IMAGE="ghcr.io/yang-db/yang.db:0.20.0", SMOKE_DATA_NODES="3", SMOKE_EC2_INSTANCE_TYPE="m7g.2xlarge",
+                        SMOKE_EC2_PROFILE="example-profile", SMOKE_EC2_SUBNET="subnet-0aaa1111", SMOKE_EC2_SG="sg-0bbb2222", SMOKE_EC2_POLL_SECONDS="0",
+                        SMOKE_ENDPOINT=self.ENDPOINT, SMOKE_INSTANCE_TYPE="r8g.large.search", SMOKE_VOLUME_GB="100", GITHUB_RUN_ID="4242", GITHUB_SHA="a" * 40,
+                        **{k: os.path.join(self.tmp, k) for k in ("GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY")})
+
+    def put(self, name, text):
+        with open(os.path.join(self.tmp, name), "w") as f:
+            f.write(text)
+
+    def get(self, name):
+        p = os.path.join(self.tmp, name)
+        if not os.path.exists(p):
+            return ""
+        with open(p) as f:
+            return f.read()
+
+    def ec2(self, *args, script=None, **env):
+        r = subprocess.run(["bash", script or os.path.join(SMOKE, "ec2.sh"), *args], env=dict(self.env, **env), capture_output=True, text=True, cwd=self.tmp)
+        shown = "\n".join(l for l in (r.stdout + r.stderr).splitlines() if not l.startswith("::add-mask::"))
+        for word in self.PRIVATE:
+            self.assertNotIn(word, shown, args)   # whatever happened, no identifier in the log
+        return r
+
+    def short_wait(self):
+        """ec2.sh with a wait of 0 minutes, next to the files it sources."""
+        d = os.path.join(self.tmp, "short")
+        shutil.copytree(SMOKE, d)
+        with open(os.path.join(d, "ec2.sh")) as f:
+            text = f.read()
+        self.assertEqual(1, text.count("\nWAIT_MINUTES=315\n"))
+        with open(os.path.join(d, "ec2.sh"), "w") as f:
+            f.write(text.replace("\nWAIT_MINUTES=315\n", "\nWAIT_MINUTES=0\n"))
+        return os.path.join(d, "ec2.sh")
+
+    def test_preflight_accepts_the_defaults_and_refuses_each_bad_setting_before_any_aws_call(self):
+        self.assertEqual(0, self.ec2("preflight").returncode)
+        for key, bad, said in (("SMOKE_EC2_INSTANCE_TYPE", "m5.large", "instance_type"), ("SMOKE_EC2_INSTANCE_TYPE", "m7g.2xlarge m7g.xlarge;x", "instance_type"),
+                               ("SMOKE_EC2_INSTANCE_TYPE", "", "instance_type"), ("SMOKE_ENGINE_IMAGE", "", "engine_image"),
+                               ("SMOKE_ENGINE_IMAGE", "ghcr.io/yang-db/yang.db:latest", "engine_image"), ("SMOKE_ENGINE_HEAP", "8g; id", "SMOKE_ENGINE_HEAP"),
+                               ("SMOKE_PROJECTION_SIZES", "100000001", "projection_sizes"), ("SMOKE_PROJECTION_SIZES", "$(id)", "projection_sizes"),
+                               ("SMOKE_PROJECTION_ROWS", "10", "SMOKE_PROJECTION_ROWS"), ("SMOKE_DATA_NODES", "4", "SMOKE_DATA_NODES"),
+                               ("SMOKE_USE_EXISTING_DOMAIN", "false", "standing domain only"), ("SMOKE_EC2_PROFILE", "", "AWS_SMOKE_EC2_PROFILE"),
+                               ("SMOKE_EC2_PROFILE", "arn:aws:iam::123456789012:instance-profile/private-name", "AWS_SMOKE_EC2_PROFILE"),
+                               ("SMOKE_EC2_SUBNET", "vpc-private-name", "AWS_SMOKE_EC2_SUBNET"), ("SMOKE_EC2_SG", "", "AWS_SMOKE_EC2_SG")):
+            r = self.ec2("preflight", **{key: bad})
+            self.assertEqual(2, r.returncode, (key, bad))
+            self.assertIn(said, r.stderr)
+        self.assertEqual("", self.get("aws.log"))
+
+    def test_launch_starts_one_locked_down_instance_that_ends_itself(self):
+        r = self.ec2("launch")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn(f"::add-mask::{self.INSTANCE}", r.stdout)
+        self.assertIn("SMOKE_EC2_LAUNCHED=1", self.get("GITHUB_ENV"))
+        call = self.get("aws.log").split("ec2 run-instances", 1)[1].split("\nssm describe-instance-information")[0]
+        for part in ("--count 1", "--instance-type m7g.2xlarge", "--iam-instance-profile Name=example-profile", "HttpTokens=required,HttpPutResponseHopLimit=2",
+                     "--instance-initiated-shutdown-behavior terminate", "#!/bin/bash\nshutdown -h +350 ", "DeleteOnTermination=true}",
+                     "{Key=purpose,Value=yangdb-smoke-ec2}", "{Key=yangdb-smoke-run,Value=4242}"):
+            self.assertIn(part, call)
+        self.assertNotIn("--key-name", call)
+
+    def test_the_shutdown_timer_ends_the_instance_no_later_than_about_the_job(self):
+        with open(os.path.join(SMOKE, "ec2.sh")) as f:
+            n = {k: int(v) for k, v in re.findall(r"(?m)^(\w+_MINUTES)=(\d+)", f.read())}
+        limits = {int(m) for m in re.findall(r"timeout-minutes: (\d+)", self.workflow())}
+        self.assertEqual(1, len(limits))
+        job = limits.pop()
+        self.assertLess(job, 360)
+        self.assertLessEqual(n["DEADMAN_MINUTES"], job)
+        self.assertLessEqual(n["WAIT_MINUTES"] + 30, n["DEADMAN_MINUTES"])           # time to collect before the timer
+        self.assertLess(n["WAIT_MINUTES"], n["HANDOVER_DEADMAN_MINUTES"])
+
+    def test_launch_refuses_a_second_instance_and_a_listing_that_failed(self):
+        self.put("instance", "running")
+        self.assertEqual(1, self.ec2("launch").returncode)
+        self.put("instance", "")
+        self.put("refuse", "ec2 describe-instances")
+        r = self.ec2("launch")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("(UnauthorizedOperation)", r.stderr)
+        self.assertNotIn("run-instances", self.get("aws.log"))
+
+    def test_a_refused_launch_shows_only_the_error_code_and_terminate_still_looks(self):
+        self.put("refuse", "ec2 run-instances")
+        r = self.ec2("launch")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("aws ec2 run-instances failed: (UnauthorizedOperation) when calling the RunInstances operation", r.stderr)
+        r = self.ec2("terminate", SMOKE_EC2_LAUNCHED="1")
+        self.assertEqual(0, r.returncode)
+        self.assertEqual(8, self.get("aws.log").count("ec2 describe-instances"))   # the launch's own check, then asked seven times
+
+    def test_start_passes_the_settings_and_the_check_arguments_and_no_credential(self):
+        self.put("instance", "running")
+        r = self.ec2("start", SMOKE_STANDING_TEMPLATE="absent")
+        self.assertEqual(0, r.returncode, r.stderr)
+        log = self.get("instance.log")
+        self.assertIn(f"codeload.github.com/YANG-DB/yang-db/tar.gz/{'a' * 40}", log)
+        self.assertRegex(log, r"systemd-run --unit=yangdb-smoke .* bash \S+/ec2\.sh on-instance")
+        for part in ("--setenv=SMOKE_INSTANCE_PROFILE=true", f"--setenv=SMOKE_ENDPOINT={self.ENDPOINT}", "--setenv=SMOKE_ENGINE_HEAP=8g",
+                     "--setenv=SMOKE_PROJECTION_ROWS=100000000", "--phase projection --bulk-rows 100000000 --bulk-request-rows 250000 --projection-sizes 100000,10000000",
+                     "--scale ec2 --standing-domain --standing-template absent --engine-image ghcr.io/yang-db/yang.db:0.20.0", "--data-nodes 3 --engine-host m7g.2xlarge"):
+            self.assertIn(part, log)
+        self.assertGreater(log.index("--scale ec2"), log.index("--scale projection"))   # the last one wins
+        for word in ("SMOKE_EC2_PROFILE", "DEPLOYER_ROLE_ARN", "ACCESS_KEY", "SMOKE_EXISTING_DOMAIN"):
+            self.assertNotIn(word, log)
+
+    def test_start_does_not_run_anything_without_the_shutdown_timer(self):
+        self.put("instance", "running")
+        os.remove(os.path.join(self.tmp, "timer"))
+        self.put("sleep", "#!/usr/bin/env bash\n")
+        os.chmod(os.path.join(self.tmp, "sleep"), 0o755)
+        r = self.ec2("start")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("shutdown timer is not set", r.stderr)
+        self.assertNotIn("systemd-run", self.get("instance.log"))
+
+    def test_wait_ends_with_the_run_and_fails_when_it_vanished_or_never_answers(self):
+        self.put("instance", "running")
+        self.put("work/state", "done 1\n")
+        self.put("unit", "inactive\n")
+        self.assertEqual(0, self.ec2("wait", "first").returncode)   # collect says that the run failed
+        self.put("work/state", "running checks\n")
+        r = self.ec2("wait", "first")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("without an exit code", r.stderr)
+        self.put("refuse", "ssm send-command")
+        r = self.ec2("wait", "first")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("did not answer 5 times", r.stderr)
+        self.put("instance", "terminated")
+        self.assertIn("no live instance of this run", self.ec2("wait", "last").stderr)
+
+    def test_only_a_long_run_hands_over_and_it_moves_the_shutdown_timer(self):
+        script = self.short_wait()
+        self.put("instance", "running")
+        self.put("work/state", "running checks\n")
+        for window, long_run in (("first", "false"), ("last", "true"), ("last", "false")):
+            r = self.ec2("wait", window, script=script, SMOKE_EC2_LONG_RUN=long_run)
+            self.assertEqual(1, r.returncode, (window, long_run))
+        self.assertEqual("", self.get("GITHUB_ENV") + self.get("GITHUB_OUTPUT") + self.get("instance.log"))
+        r = self.ec2("wait", "first", script=script, SMOKE_EC2_LONG_RUN="true")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual(("SMOKE_EC2_HANDOVER=true\n", "handover=true\n", "shutdown -h +420\n"),
+                         (self.get("GITHUB_ENV"), self.get("GITHUB_OUTPUT"), self.get("instance.log")))
+
+    def test_collect_brings_large_files_back_whole_and_masks_what_is_public(self):
+        self.put("instance", "running")
+        noise = "".join(f"{(i * 2654435761) % 2**32:08x}" for i in range(12000))   # does not compress below one SSM answer
+        self.put("work/results.json", json.dumps({"scale": "ec2", "noise": noise}))
+        self.put("work/run.log", f"loading\nopensearch.hosts = https://{self.ENDPOINT}:443\n")
+        self.put("work/summary.md", f"| a row | 5 | 5 | pass |\n- 403: User arn:aws:sts::123456789012:assumed-role/x/{self.INSTANCE} at {self.ENDPOINT}\n")
+        self.put("work/state", "done 0\n")
+        r = self.ec2("collect")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual(self.get("work/results.json"), self.get("results.json"))
+        self.assertGreater(self.get("aws.log").count("head -c 20000"), 4)
+        self.assertIn("loading", self.get("ec2-run.log"))
+        self.assertIn("engine log line", self.get("engine.log"))
+        self.assertIn("| a row | 5 | 5 | pass |", self.get("GITHUB_STEP_SUMMARY"))
+        for name in ("ec2-run.log", "engine.log", "GITHUB_STEP_SUMMARY"):
+            for word in self.PRIVATE:
+                self.assertNotIn(word, self.get(name), name)
+
+    def test_collect_fails_after_a_failed_run_but_keeps_what_there_is(self):
+        self.put("instance", "running")
+        self.put("work/run.log", "Traceback\n")
+        self.put("work/state", "done 137\n")
+        r = self.ec2("collect")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("ended as: done 137", r.stderr)
+        self.assertIn("Traceback", self.get("ec2-run.log"))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "results.json")))   # no numbers invented
+
+    def test_terminate_verifies_repeats_safely_and_says_when_it_could_not(self):
+        self.put("instance", "running")
+        r = self.ec2("terminate", SMOKE_EC2_LAUNCHED="1")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("Verified: no instance of this run is left", r.stdout)
+        self.assertEqual(1, self.get("aws.log").count("terminate-instances"))
+        self.assertIn("Name=tag:yangdb-smoke-run,Values=4242", self.get("aws.log"))
+        self.assertEqual(0, self.ec2("terminate").returncode)
+        self.put("refuse", "ec2 describe-instances")   # not readable is never "none left"
+        r = self.ec2("terminate")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("NOT VERIFIED", r.stderr)
+        self.put("refuse", "")
+        self.put("instance", "running")
+        self.put("stuck", "yes")
+        self.assertEqual(1, self.ec2("terminate").returncode)
+
+    def test_terminate_goes_on_when_github_gives_no_token(self):
+        self.put("instance", "running")
+        self.put("curl", "#!/usr/bin/env bash\nexit 22\n")
+        r = self.ec2("terminate", ACTIONS_ID_TOKEN_REQUEST_URL="https://oidc.example/token?v=1", ACTIONS_ID_TOKEN_REQUEST_TOKEN="REQUEST-VALUE")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("terminated", self.get("instance"))
+
+    def test_the_engine_on_the_instance_signs_with_the_instance_profile_and_calls_no_aws(self):
+        self.put("docker", f'#!/usr/bin/env bash\necho "$*" >> "{self.tmp}/docker.log"\n')
+        env = dict(self.env, SMOKE_INSTANCE_PROFILE="true")
+        r = subprocess.run(["bash", SMOKE_SH, "engine"], env=env, capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+        run = [l for l in self.get("docker.log").splitlines() if l.startswith("run ")][0]
+        self.assertTrue(run.startswith("run -d --name yangdb-smoke -p 8888:8888 -e AWS_REGION=us-east-2 -v "), run)
+        for word in ("AWS_EC2_METADATA_DISABLED", "/creds", "AWS_CONFIG_FILE"):
+            self.assertNotIn(word, run)
+        self.assertIn("--heapSize 8g", run)
+        self.assertIn(f'opensearch.hosts = [ "https://{self.ENDPOINT}:443" ]', r.stdout)
+        self.assertIn("fuse.traversal.budget.maxNodes = 200000000", r.stdout)
+        self.assertEqual("", self.get("aws.log"))
+
+    def test_the_run_on_the_instance_leaves_its_exit_code_whatever_ends_it(self):
+        d = os.path.join(self.work, "repo", "docs", "deploy", "aws", "smoke", "ec2.sh")
+        with open(d) as f:
+            text = f.read()
+        with open(d, "w") as f:
+            f.write(text.replace("WORK=/opt/yangdb-smoke ", f"WORK={self.work} "))
+        fakes = {"dnf": "exit 0", "systemctl": "exit 0", "docker": "exit 0", "curl": "exit 0",
+                 "python3.12": f'mkdir -p venv/bin; cp "{self.tmp}/dnf" venv/bin/pip; cp "{self.tmp}/checks" venv/bin/python',
+                 "checks": f'echo "$*" > "{self.tmp}/checks.log"; exit 3'}
+        for name, body in fakes.items():
+            self.put(name, "#!/usr/bin/env bash\n" + body + "\n")
+            os.chmod(os.path.join(self.tmp, name), 0o755)
+        env = dict(SMOKE_INSTANCE_PROFILE="true", SMOKE_CHECK_ARGS="--phase projection --scale ec2")
+        self.assertEqual(3, self.ec2("on-instance", script=d, **env).returncode)
+        self.assertEqual("done 3\n", self.get("work/state"))
+        self.assertIn(f"--endpoint {self.ENDPOINT} --version 2.19 --phase projection --scale ec2 --results-json results.json --summary summary.md", self.get("checks.log"))
+        os.remove(os.path.join(self.tmp, "checks.log"))
+        self.put("dnf", "#!/usr/bin/env bash\nexit 7\n")   # an install that failed: nothing after it runs
+        self.assertEqual(7, self.ec2("on-instance", script=d, **env).returncode)
+        self.assertEqual(("done 7\n", ""), (self.get("work/state"), self.get("checks.log")))
+
+    @unittest.skipUnless(HAVE_BOTOCORE, "botocore is not installed (pip install botocore==1.44.22)")
+    def test_the_checks_on_the_instance_sign_with_the_metadata_credentials_only(self):
+        sys.path.insert(0, SMOKE)
+        self.addCleanup(sys.path.remove, SMOKE)
+        import sigv4_call
+        answers = iter([{"role_name": "r", "access_key": f"KEY{i}", "secret_key": "S", "token": "T", "expiry_time": "2099-01-01T00:00:00Z"} for i in (1, 2)] + [{}])
+        with unittest.mock.patch.dict(os.environ, SMOKE_INSTANCE_PROFILE="true", AWS_ACCESS_KEY_ID="ENVKEY", AWS_SECRET_ACCESS_KEY="x"), \
+                unittest.mock.patch.object(sigv4_call.InstanceMetadataFetcher, "retrieve_iam_role_credentials", lambda self: next(answers)):
+            self.assertEqual(["KEY1", "KEY2"], [sigv4_call.credentials().access_key for _ in range(2)])   # asked again on each call
+            with self.assertRaises(RuntimeError):   # never the environment's instead
+                sigv4_call.credentials()
+
+    def test_results_json_names_the_engine_host_or_null(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        self.addCleanup(importlib.reload, sc)
+        path = os.path.join(self.tmp, "r.json")
+        sc.new_results("ec2", "r8g.large.search", 100, 100000000, "2.19", "2026-12-26", standing=True, engine_host="m7g.2xlarge")
+        sc.write_results(path)
+        self.assertEqual(("ec2", "m7g.2xlarge", True), tuple(json.loads(self.get("r.json"))[k] for k in ("scale", "engine_host", "standing_domain")))
+        sc.new_results("small")
+        self.assertIsNone(sc.results["engine_host"])
+
+    def workflow(self):
+        with open(EC2_WORKFLOW) as f:
+            return "\n".join(l for l in f.read().splitlines() if not l.lstrip().startswith("#"))
+
+    def test_the_workflow_is_manual_only_approved_and_shares_the_smoke_group(self):
+        code = self.workflow()
+        self.assertEqual(["workflow_dispatch"], [l.strip().rstrip(":") for l in top_level_block(code, "on") if re.match(r"^  \S", l)])
+        for word in ("pull_request", "push:", "schedule", "workflow_run"):
+            self.assertNotIn(word, code)
+        self.assertEqual(code.count("runs-on:"), len(re.findall(r"(?m)^    environment: aws-smoke$", code)))
+        self.assertRegex(code, r"(?m)^  group: aws-smoke$")
+        self.assertEqual(["id-token: write", "contents: read"], [l.strip() for l in top_level_block(code, "permissions") if l.strip()])
+        for word in ("smoke.sh create", "domain-up", "domain-down", "teardown.sh", "create-domain", "delete-domain", "SMOKE_DOMAIN_CREATED"):
+            self.assertNotIn(word, code)
+        for use in re.findall(r"uses: (aws-actions/\S+)", code):
+            self.assertRegex(use, r"@[0-9a-f]{40}$")
+
+    def test_inputs_and_secrets_reach_the_scripts_through_the_environment_only(self):
+        code = self.workflow()
+        for line in code.splitlines():
+            if "github.event.inputs" in line:
+                self.assertRegex(line, r"^(      [A-Z_0-9]+: |    name: )", line)
+            if "secrets." in line:
+                self.assertRegex(line, r"^(      [A-Z_0-9]+|          role-to-assume): \$\{\{ secrets\.\w+ \}\}$", line)
+        inputs = "\n".join(top_level_block(code, "on"))
+        for word in ("subnet", "security_group", "profile", "region", "account"):
+            self.assertNotIn(word + ":", inputs)
+        types = re.findall(r"- (\w+\.\w+)$", inputs, re.M)
+        with open(os.path.join(SMOKE, "ec2.sh")) as f:
+            self.assertEqual(re.search(r'INSTANCE_TYPES="(.*)"', f.read()).group(1).split(), types)
+
+    def test_every_job_terminates_the_instance_whatever_happened(self):
+        first, second = self.workflow().split("\n  engine-on-ec2-continued:\n")
+        for job, condition in ((first, "${{ always() && (cancelled() || env.SMOKE_EC2_HANDOVER != 'true') }}"), (second, "always()")):
+            step = [s for s in steps_of(job) if "ec2.sh terminate" in s]
+            self.assertEqual(1, len(step))
+            self.assertIn(f"if: {condition}\n", step[0])
+            self.assertLess(job.index("ec2.sh collect"), job.index("ec2.sh terminate"))
+        self.assertIn("if: ${{ always() && needs.engine-on-ec2.outputs.handover == 'true' }}", second)
+        self.assertLess(first.index("ec2.sh preflight"), first.index("configure-aws-credentials"))
+        # the end cleanup deletes the indices the run still uses: never while the second job is to go on
+        for step in steps_of(first):
+            if "cleanup-stage end" in step or "pool-stage after" in step:
+                self.assertIn("env.SMOKE_EC2_HANDOVER != 'true'", step)
 
 
 class ProjectionSmoke(unittest.TestCase):

@@ -27,7 +27,11 @@ NOT_MEASURED = None
 EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
                 "large-10m-2": "Large, 10,000,000 rows, second run, 2026-12-26, partial (failed)",
                 # the dedicated projection smoke (aws-projection-smoke.yml) runs on the standing domain: projection-standing.json, "scale": "projection"
-                "projection": "Projections (dedicated run)"}
+                "projection": "Projections (dedicated run)",
+                # the engine-on-EC2 smoke (aws-engine-ec2-smoke.yml), also on the standing domain: ec2-standing.json, "scale": "ec2"
+                "ec2": "Engine on AWS (EC2)"}
+# Runs of EXTRA_TITLES that are built but have no numbers yet: the page names each as not run until its file is committed.
+PLANNED = ["ec2-standing"]
 # A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
 MULTI_SUFFIX = "-multi-task"
 # A run against a standing domain (made by hand, its own size) is committed next to its scale: small-standing.json (its "scale" is "small",
@@ -189,6 +193,8 @@ def section(name, title, d):
              ("Bulk-loaded rows", num(d.get("bulk_rows"))), ("OpenSearch", d.get("opensearch_version")), ("Run date (UTC)", d.get("date"))]
     if d.get("engine_heap"):
         facts.insert(3, ("Engine heap", heap_text(d["engine_heap"]) or d["engine_heap"]))
+    if d.get("engine_host"):
+        facts.insert(3, ("Engine on", f"EC2 {d['engine_host']}"))
     facts_html = "".join(f"<span>{html.escape(k)} <b>{cell(v)}</b></span>" for k, v in facts)
     body = "".join(f'<tr><th scope="row">{html.escape(l)}</th><td>{cell(v)}</td></tr>\n' for l, v in measure_rows(d))
     return (f'<h3 id="{name}">{html.escape(title)}</h3>\n<div class="fact">{facts_html}</div>\n<div class="tbl"><table>\n'
@@ -244,6 +250,7 @@ def read(name):
 def render(results):
     known = {n for n, _ in SCALES}
     scales = SCALES + [(n, l) for n, l in run_order(results) if n not in known]
+    scales += [(n, f"{EXTRA_TITLES[base_scale(n)]}: not run") for n in PLANNED if n not in results]
     sections = "\n".join(section(n, t, results.get(n)) for n, t in scales)
     banner = "" if results else ('<p class="muted"><b>No run recorded yet.</b> The charts and tables appear here after a person commits '
                                  'the numbers of a real run.</p>')

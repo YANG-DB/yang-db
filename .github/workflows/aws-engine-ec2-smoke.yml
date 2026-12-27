@@ -1,0 +1,266 @@
+# Engine-on-EC2 smoke: ONE EC2 instance runs the engine and the projection smoke's load and projections against the STANDING Amazon OpenSearch
+# Service domain, so the engine is inside AWS: no hop from a GitHub runner to the domain, and credentials from an instance profile that AWS renews.
+# The runner only launches the instance, asks it how far it is, brings the results back and terminates it (docs/deploy/aws/smoke/ec2.sh).
+# It NEVER creates, resizes or deletes a domain. It starts only by hand (Actions > "AWS engine-on-EC2 smoke test" > Run workflow), and its
+# environment (aws-smoke, the same deployer role and approval as the other smokes) makes a person approve each run.
+# The instance always ends: the terminate step runs on failure and cancellation too, and the instance's own shutdown timer terminates it when the
+# runner is gone. A run that outlasts one job (GitHub stops a job at 6 hours) needs long_run: a second job, with its own approval, goes on.
+# Runbook, one-time setup, what it measures: docs/deploy/aws/smoke/README.md, "The engine on EC2".
+# tests: .github/scripts/test_aws_smoke.py (EngineOnEc2).
+name: AWS engine-on-EC2 smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      opensearch_version:
+        description: "OpenSearch version of the standing domain, e.g. 2.19 (the domain itself is never changed)"
+        required: true
+        default: "2.19"
+      scale_rows:
+        description: "Rows of the bulk load (at least 100000; the largest projection cannot be more than this)"
+        required: false
+        default: "1000000"
+      projection_sizes:
+        description: "Comma-separated row counts to project, e.g. 100000,1000000 (no spaces; positive whole numbers, at most 10, each at most scale_rows; checked before any AWS call). Empty = 100000 and scale_rows. The large ones take hours: see long_run"
+        required: false
+        default: ""
+      engine_image:
+        description: "The published release image the instance runs, exactly ghcr.io/yang-db/yang.db:<X.Y.Z> (nothing is built here)"
+        required: true
+        type: string
+        default: "ghcr.io/yang-db/yang.db:0.20.0"
+      engine_heap:
+        description: "Empty (default): the image's own heap (1g). Or the JVM heap of the engine container, like 8g; leave the rest of the instance's memory to the load script"
+        required: false
+        type: string
+        default: ""
+      instance_type:
+        description: "The EC2 instance (Graviton) for the engine and the load script. Memory in GiB for xlarge / 2xlarge / 4xlarge: c7g 8 / 16 / 32, m7g 16 / 32 / 64, r7g 32 / 64 / 128"
+        required: false
+        type: choice
+        options:
+          - c7g.xlarge
+          - c7g.2xlarge
+          - c7g.4xlarge
+          - m7g.xlarge
+          - m7g.2xlarge
+          - m7g.4xlarge
+          - r7g.xlarge
+          - r7g.2xlarge
+          - r7g.4xlarge
+        default: m7g.2xlarge
+      data_nodes:
+        description: "Data nodes of the standing domain: DECLARES its shape (checked against the real domain, never changed). 1, 2 or 3"
+        required: false
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+        default: "1"
+      long_run:
+        description: "The run may take more than about 5 hours: when the first job's time is over, a second job goes on. It needs a second approval within about 90 minutes"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+# the same group as the other smoke workflows: one run at a time against the standing domain, the second job included
+concurrency:
+  group: aws-smoke
+  cancel-in-progress: false
+
+jobs:
+  engine-on-ec2:
+    name: Engine on EC2 against OpenSearch ${{ github.event.inputs.opensearch_version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    environment: aws-smoke
+    outputs:
+      handover: ${{ steps.wait.outputs.handover }}
+    env: &settings
+      AWS_REGION: us-east-2
+      OPENSEARCH_VERSION: ${{ github.event.inputs.opensearch_version }}
+      # smoke.sh in projection mode: the standing domain only (preflight refuses anything else); every input below reaches the scripts through the
+      # environment, never inside a command line
+      SMOKE_PROJECTION_RUN: "true"
+      SMOKE_USE_EXISTING_DOMAIN: "true"
+      SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
+      SMOKE_PROJECTION_ROWS: ${{ github.event.inputs.scale_rows }}
+      SMOKE_PROJECTION_SIZES: ${{ github.event.inputs.projection_sizes }}
+      SMOKE_ENGINE_IMAGE: ${{ github.event.inputs.engine_image }}
+      SMOKE_ENGINE_HEAP: ${{ github.event.inputs.engine_heap }}
+      SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '1' }}
+      SMOKE_EC2_INSTANCE_TYPE: ${{ github.event.inputs.instance_type }}
+      SMOKE_EC2_LONG_RUN: ${{ github.event.inputs.long_run }}
+      SMOKE_EC2_PROFILE: ${{ secrets.AWS_SMOKE_EC2_PROFILE }}
+      SMOKE_EC2_SUBNET: ${{ secrets.AWS_SMOKE_EC2_SUBNET }}
+      SMOKE_EC2_SG: ${{ secrets.AWS_SMOKE_EC2_SG }}
+      DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+    steps:
+      # The role ARN holds the AWS account ID: mask it alone as well, so a string built from it is masked too.
+      - &mask
+        name: Mask the account ID
+        run: |
+          acct=$(printf '%s' "$DEPLOYER_ROLE_ARN" | cut -d: -f5)
+          [ -n "$acct" ] && echo "::add-mask::$acct"
+          exit 0
+      - &checkout
+        uses: actions/checkout@v4
+
+      - name: Check the inputs and the secrets (no AWS call)
+        run: bash docs/deploy/aws/smoke/ec2.sh preflight
+
+      - &tools
+        name: Install the tools (botocore for the signed calls)
+        run: pip install botocore==1.44.22
+
+      # v6.3.2, pinned by commit
+      - &signin
+        name: Assume the deployer role (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      # No create step in this workflow. Reads the endpoint, requires Active and not Processing, and refuses a shape that differs from data_nodes.
+      - &attach
+        name: Attach to the standing domain (nothing is created)
+        run: bash docs/deploy/aws/smoke/smoke.sh attach
+
+      - name: Remove the stale index template from the standing domain (as master user)
+        run: bash docs/deploy/aws/smoke/smoke.sh domain-template
+
+      - name: Create the FGAC role and map the engine role (as master user)
+        run: bash docs/deploy/aws/smoke/smoke.sh fgac
+
+      - name: Clean the smoke's indices on the standing domain (start)
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase cleanup --cleanup-stage start --standing-domain --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Thread pools and CPU before (as master user)
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase pool --pool-stage before --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Launch the instance
+        run: bash docs/deploy/aws/smoke/ec2.sh launch
+
+      - name: Start the engine, the load and the projections on the instance
+        run: bash docs/deploy/aws/smoke/ec2.sh start
+
+      - name: Wait for the run on the instance
+        id: wait
+        run: bash docs/deploy/aws/smoke/ec2.sh wait first
+
+      # Only counters and percentages of the two before steps: the second job's after steps compare with them
+      - name: Keep the readings before for the second job
+        if: ${{ !cancelled() && env.SMOKE_EC2_HANDOVER == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-engine-ec2-smoke-state
+          path: |
+            pool_before.json
+            cleanup_start.json
+          retention-days: 1
+
+      # After a failed wait too: the logs say why
+      - name: Bring the results back
+        if: ${{ !cancelled() && env.SMOKE_EC2_LAUNCHED == '1' && env.SMOKE_EC2_HANDOVER != 'true' }}
+        run: bash docs/deploy/aws/smoke/ec2.sh collect
+
+      # On success, failure and cancellation. Skipped only when the second job took over (it terminates), and not even then when this run is cancelled
+      - name: Terminate the instance
+        if: ${{ always() && (cancelled() || env.SMOKE_EC2_HANDOVER != 'true') }}
+        run: bash docs/deploy/aws/smoke/ec2.sh terminate
+
+      # The deployer's session lasts an hour from the sign-in before the domain steps: a new one for the steps after
+      - &signin_after
+        name: Assume the deployer role again (fresh credentials for the readings after)
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && env.SMOKE_EC2_HANDOVER != 'true' }}
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - &pool_after
+        name: Thread pools and CPU after (as master user)
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && env.SMOKE_EC2_HANDOVER != 'true' }}
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase pool --pool-stage after --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --results-json results.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - &cleanup_end
+        name: Clean the smoke's indices on the standing domain (end)
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' && env.SMOKE_EC2_HANDOVER != 'true' }}
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase cleanup --cleanup-stage end --standing-domain --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --results-json results.json --summary "$GITHUB_STEP_SUMMARY"
+
+      # Masked tails (log_tail.py), never the whole logs
+      - &logs
+        name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-engine-ec2-smoke-logs
+          path: |
+            ec2-run.log
+            engine.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # The benchmark numbers (measured values only, no run id, endpoint, account or role). Never printed: this page is public.
+      # A person downloads it, checks it, and commits it as docs/benchmarks/aws/ec2-standing.json (smoke/README.md).
+      - &results
+        name: Upload the benchmark numbers (results.json)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-engine-ec2-smoke-results
+          path: results.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # long_run only: the first job's time is over and the run on the instance goes on. The same steps, without the launch.
+  engine-on-ec2-continued:
+    name: Engine on EC2, continued (long_run)
+    needs: engine-on-ec2
+    # always(): a first job that failed after the handover still leaves an instance to terminate
+    if: ${{ always() && needs.engine-on-ec2.outputs.handover == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    environment: aws-smoke
+    env: *settings
+    steps:
+      - *mask
+      - *checkout
+      - *tools
+      - *signin
+      - *attach
+      - name: Get the readings before
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: aws-engine-ec2-smoke-state
+
+      - name: Wait for the run on the instance
+        run: bash docs/deploy/aws/smoke/ec2.sh wait last
+
+      - name: Bring the results back
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
+        run: bash docs/deploy/aws/smoke/ec2.sh collect
+
+      - name: Terminate the instance
+        if: always()
+        run: bash docs/deploy/aws/smoke/ec2.sh terminate
+
+      - *signin_after
+      - *pool_after
+      - *cleanup_end
+      - *logs
+      - *results

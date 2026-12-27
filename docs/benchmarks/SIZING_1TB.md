@@ -157,6 +157,10 @@ part 2.
 
 ## 3. EC2 fleet
 
+A first, smaller step is built and not yet run (2026-12-26): one instance with the engine and the load script against the standing smoke domain
+([the engine on EC2](../deploy/aws/smoke/README.md#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-not-yet-run-on-aws)). It uses the
+instance profile, the SSM commands and the shutdown timer planned below, but no VPC domain, no load balancer and no second engine.
+
 Why EC2 and not the GitHub runner: the runner shares one machine between engines (`engine_tasks` measures balancing,
 not scale-out, as the smoke README says), sits outside the VPC, and the job stops at 120 minutes
 (`timeout-minutes: 120`); a 1 TiB load is unlikely to fit (not measured).

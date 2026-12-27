@@ -101,7 +101,7 @@ class BenchmarkReport(unittest.TestCase):
         self.assertIn("AWS cost of the run</th><td><span class=\"notm\">not measured", page)
         # the other scales have no file: their own empty note, one table only
         self.assertEqual(1, page.count("<table>"))
-        self.assertEqual(2, body_text(page).count("No run recorded yet."))
+        self.assertEqual(3, body_text(page).count("No run recorded yet."))   # small, large and the planned engine-on-EC2 run
 
     def test_a_result_with_every_measure_missing_is_all_not_measured(self):
         empty = {"scale": "large"}
@@ -117,7 +117,7 @@ class BenchmarkReport(unittest.TestCase):
         self.assertLess(page.index('id="small"'), page.index('id="medium"'))
         self.assertLess(page.index('id="medium"'), page.index('id="large"'))
         self.assertLess(page.index('id="large"'), page.index('id="huge"'))
-        self.assertEqual(1, body_text(page).count("No run recorded yet."))
+        self.assertEqual(2, body_text(page).count("No run recorded yet."))   # one scale and the planned engine-on-EC2 run
 
     def test_adding_huge_is_one_entry_in_scales(self):
         d = self.data_dir(huge=dict(FAKE, scale="huge"))
@@ -151,6 +151,18 @@ class BenchmarkReport(unittest.TestCase):
         none = dict(one, projection=[])
         text = body_text(br.render(br.load(self.data_dir(**{"projection-standing": none}))))
         self.assertIn("Projection: write, read-back and aggregate", text)
+
+    def test_the_engine_on_ec2_run_is_named_not_run_until_its_file_is_committed(self):
+        page = br.render(br.load(self.data_dir(medium=dict(FAKE))))
+        self.assertIn('<h3 id="ec2-standing">Engine on AWS (EC2): not run</h3>\n<p class="muted">No run recorded yet.</p>', page)
+        self.assertEqual(["medium"], [r["key"] for r in self.blob_of(page)["runs"]])   # no numbers: nothing for the charts to pick
+        run = dict(FAKE, scale="ec2", standing_domain=True, engine_host="m7g.2xlarge", engine_heap="8g")
+        page = br.render(br.load(self.data_dir(**{"ec2-standing": run})))
+        self.assertNotIn(": not run", page)
+        self.assertEqual(1, page.count('id="ec2-standing"'))
+        self.assertEqual("Engine on AWS (EC2), standing domain, m6g.large, 8 GB engine heap", self.blob_of(page)["runs"][0]["label"])
+        self.assertIn("Engine on <b>EC2 m7g.2xlarge</b>", page)
+        self.assertNotIn("Engine on <b>", br.render(br.load(self.data_dir(medium=dict(FAKE)))))
 
     def test_a_file_without_the_pool_section_has_no_pool_rows_and_projection_scale_must_match_its_name(self):
         page = br.render(br.load(self.data_dir(medium=dict(FAKE))))

@@ -5,14 +5,16 @@
     sigv4_call.py PUT https://<endpoint>/_plugins/_security/api/roles/x --data role.json
 
 Credentials come from the file SMOKE_CREDS_FILE names (what `smoke.sh assume` writes and renews), else from the environment
-(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN), never from arguments. Prints the response body to stdout and `HTTP <status>` to stderr; exits 0 for a status below 400, else 1.
+(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN), never from arguments. With SMOKE_INSTANCE_PROFILE=true (ec2.sh, on the
+instance) they are the instance profile's, asked from the instance metadata on every call, so an expired set is never used. Prints the response body to stdout and `HTTP <status>` to stderr; exits 0 for a status below 400, else 1.
 Needs botocore (pip install botocore==1.44.22); imported by smoke_checks.py, which uses call().
 """
 import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
 
 from botocore.auth import SigV4Auth
 from botocore.awsrequest import AWSRequest
-from botocore.credentials import Credentials
+from botocore.credentials import Credentials, InstanceMetadataProvider
+from botocore.utils import InstanceMetadataFetcher
 
 
 def wire_url(url):
@@ -29,6 +31,11 @@ def wire_url(url):
 def credentials():
     """SMOKE_CREDS_FILE is read on every call, so a renewed file is used by the next request. Set but unreadable is an error, not a
     fall back to the environment: those are the deployer's, the master user, and the checks would pass with the wrong role."""
+    if os.environ.get("SMOKE_INSTANCE_PROFILE") == "true":
+        found = InstanceMetadataProvider(iam_role_fetcher=InstanceMetadataFetcher(timeout=5, num_attempts=3)).load()
+        if found is None:
+            raise RuntimeError("the instance metadata gave no credentials: is the instance profile attached?")
+        return found.get_frozen_credentials()
     path = os.environ.get("SMOKE_CREDS_FILE")
     if not path:
         return Credentials(os.environ["AWS_ACCESS_KEY_ID"], os.environ["AWS_SECRET_ACCESS_KEY"], os.environ.get("AWS_SESSION_TOKEN"))
