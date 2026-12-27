@@ -30,7 +30,7 @@ EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
                 # the dedicated projection smoke (aws-projection-smoke.yml) runs on the standing domain: projection-standing.json, "scale": "projection"
                 "projection": "Projections (dedicated run)",
                 # the engine-on-EC2 smoke (aws-engine-ec2-smoke.yml), also on the standing domain: ec2-standing.json, "scale": "ec2"
-                "ec2": "Engine on AWS (EC2)",
+                "ec2": "Engine on AWS (EC2), 100,000,000 rows, partial projection, 2026-12-27",
                 "ec2-1m": "Engine on AWS (EC2), 1,000,000 rows, first run, 2026-12-27"}
 # Runs of EXTRA_TITLES that are built but have no numbers yet: the page names each as not run until its file is committed.
 PLANNED = ["ec2-standing"]
