@@ -10,7 +10,7 @@ projection index per engine, which is a layout change, not a setting. This is th
 ## Setup
 
 - **Run:** the engine-on-EC2 workflow with `slice_test` on, 2026-12-27. One round per case.
-- **Domain:** 3 data nodes of `r8g.2xlarge.search`, OpenSearch 3.9 (standing domain). The results file's `instance_type` field recorded a default (`r8g.large.search`), not the real domain type.
+- **Domain:** 3 data nodes, OpenSearch 3.9 (standing domain). Instance type recorded by the run: `r8g.large.search` (read from the domain); the owner recalls choosing `r8g.2xlarge.search`; not resolved. The conclusion about the write limit holds for the domain as recorded.
 - **Engine host:** EC2 `m7g.2xlarge`, 8 GB engine heap.
 - **Data:** 5,000,000 rows, bulk-loaded at 29,799 rows/s. Pages of 10,000 rows, 4 bulks in flight (1 in the last row group below).
 - **No engine takes part:** worker processes copy one index from a Point in Time. There is no row numbering, digest,
