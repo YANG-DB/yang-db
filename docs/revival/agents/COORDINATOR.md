@@ -267,3 +267,15 @@ python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
   branch named `docs/batch*` or with `DASHBOARD_SNAPSHOT=1`, when changes are staged and it is over 1 h old; it skips
   with a note if transcripts are missing, and never fails a commit). CI runs `check_snapshot.py` as a soft check
   (warning only, never fails a PR): missing file, older than 7 days, or the latest merged PR not listed.
+
+## PR labels (automatic)
+`.github/workflows/pr-labeler.yml` runs `.github/scripts/pr_labels.py` on every opened, reopened, pushed or retitled PR. It
+adds, never removes, and never touches a label a human set. Labels: **docs** (documentation, site, roadmap, release notes),
+**engine** (production Java under `src/main`), **tests** (test-only change), **ci** (workflows, scripts, tooling),
+**aws** (AWS workflows, smoke harness, `docs/deploy/aws/`), **benchmark** (benchmarks, AWS runs, measurement scripts),
+**release** (release prep, post-release), **research** (research or design notes, spikes), **fixing** (fixes a bug),
+**features** (new capability). **breaking-change** and **needs-decision** are set by humans only.
+Rules are a short table in `labels_for`; a side edit (one `aws.md` clause, one `ci.yml` step) does not earn aws or ci.
+Housekeeping for old PRs, run locally with your own `gh` login (dry run by default, resumable, waits out rate limits,
+skips PRs that already carry one of these labels):
+`python3 .github/scripts/pr_labels.py --repo YANG-DB/yang-db --backfill --from 300 --to 600 [--state merged] [--apply]`

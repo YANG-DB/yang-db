@@ -1,0 +1,43 @@
+# Adds labels to a pull request from its title and changed files (rules: .github/scripts/pr_labels.py). It only adds:
+# never removes a label, never touches one a human set, never adds breaking-change or needs-decision.
+#
+# Why pull_request_target is safe here: a pull_request run from a fork gets a read-only token and could not label.
+# pull_request_target runs with a write token, which is dangerous only if it runs code from the pull request. This one
+# does not: it checks out the BASE branch only (the default ref of this event; no ref: or repository: input points at the
+# PR head), so the only code it executes is pr_labels.py as it is on main. The PR's title, branch name and file paths are
+# read as data through the API and are passed to the script as values, never interpolated into a shell command. The token
+# can write pull requests (labels) and read contents, nothing else; there are no other secrets.
+#
+# Not testable before merge (the event runs the workflow file on the base branch). The first live run is the first PR
+# opened after this one merges: look for "PR #N: ... adding [...]" in the "Label" step.
+name: PR labeler
+
+on:
+  pull_request_target:
+    types: [ opened, reopened, synchronize, edited ]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-labeler-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # base branch only, and only the one script
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts/pr_labels.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Label
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 .github/scripts/pr_labels.py
