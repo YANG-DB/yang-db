@@ -89,7 +89,8 @@ pages are served normally.
   saved.
 - **Which cursors move:** paths, forwardPaths, csv and subgraph, on a Point in Time. Left for PR C or later: graph,
   graph hierarchy, count, find paths, hierarchy flatten, neighbourhood and projection cursors, queries with inner
-  queries, and plans with a join. They answer 409 with the reason.
+  queries, and plans with a join. They answer 409 with the reason. Which of them are worth building:
+  [F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) (a proposal).
 - **A cursor read to its end** has no lease: any task answers an empty page, so a client that reads until an empty page
   stops.
 - **Cursor ids.** Each task counted ids by itself, so two tasks gave the same id to two cursors of one saved query
@@ -101,8 +102,8 @@ pages are served normally.
   answers `409` with the reason. Layers 1 and 2 still apply.
 - The PIT hasn't expired. Its keep-alive is extended on every page; when it has expired anyway, the answer is the
   same `409`, and the pages already saved are still readable.
-- The rows' order is deterministic: sorted by `_shard_doc` within each search, which Point-in-Time searches already
-  use.
+- The rows' order is deterministic: sorted by `_doc`, `_index` and `_id` within each search, as Point-in-Time
+  searches already are.
 
 **Ownership between engine tasks.** A cursor document carries an owner (task id) and a heartbeat time. A task serving
 a page renews the heartbeat with an optimistic-concurrency update (`if_seq_no` / `if_primary_term`). Another task
