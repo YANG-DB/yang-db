@@ -606,6 +606,8 @@ details.all{margin-top:16px}details.all summary{cursor:pointer;font-weight:700;p
 <tr><th scope="row">Checks passed / failed / info</th><td>57 / 0 / 34</td></tr>
 <tr><th scope="row">AWS cost of the run</th><td><span class="notm">not measured</span></td></tr>
 </tbody></table></div>
+<h3 id="ec2-standing">Engine on AWS (EC2): not run</h3>
+<p class="muted">No run recorded yet.</p>
     </details>
   </div>
 </section>
@@ -714,6 +716,7 @@ details.all{margin-top:16px}details.all summary{cursor:pointer;font-weight:700;p
       ["OpenSearch", d.opensearch_version || null, ""], ["Volume", fmt(d.volume_gb), "GB"]];
     var cl = d.cluster;
     if (d.engine_heap) t.splice(3, 0, ["Engine heap", String(d.engine_heap).toUpperCase().replace(/^(\d+)([GM])$/, "$1 $2B"), ""]);
+    if (d.engine_host) t.splice(3, 0, ["Engine on EC2", String(d.engine_host), ""]);
     if (cl && isNum(cl.data_nodes)) t.splice(3, 0, ["Data nodes", fmt(cl.data_nodes), ""]);
     return t.map(function (x) {
       return '<div class="tile"><div class="k">' + esc(x[0]) + "</div>" + (x[1] === null ? '<div class="v notm">not measured</div>' :

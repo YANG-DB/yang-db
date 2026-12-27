@@ -92,6 +92,7 @@
       ["OpenSearch", d.opensearch_version || null, ""], ["Volume", fmt(d.volume_gb), "GB"]];
     var cl = d.cluster;
     if (d.engine_heap) t.splice(3, 0, ["Engine heap", String(d.engine_heap).toUpperCase().replace(/^(\d+)([GM])$/, "$1 $2B"), ""]);
+    if (d.engine_host) t.splice(3, 0, ["Engine on EC2", String(d.engine_host), ""]);
     if (cl && isNum(cl.data_nodes)) t.splice(3, 0, ["Data nodes", fmt(cl.data_nodes), ""]);
     return t.map(function (x) {
       return '<div class="tile"><div class="k">' + esc(x[0]) + "</div>" + (x[1] === null ? '<div class="v notm">not measured</div>' :

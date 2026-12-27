@@ -6,6 +6,7 @@ domain, the account or a person (a 12-digit number, an ARN, an AWS host name, an
 the run) is replaced by [removed], so the page shows what the engine said and nothing that names where it ran.
 
   log_tail.py [--last N] [--errors N] [--width N]
+  log_tail.py --all    every line, masked and not cut
 """
 import argparse, os, re, sys
 
@@ -32,7 +33,12 @@ def main(argv=None):
     p.add_argument("--last", type=int, default=80)
     p.add_argument("--errors", type=int, default=40)
     p.add_argument("--width", type=int, default=300)
+    p.add_argument("--all", action="store_true")
     a = p.parse_args(argv)
+    if a.all:
+        for line in sys.stdin:
+            print(masked(line, (os.environ.get("SMOKE_ENDPOINT"),)))
+        return 0
     problems, last = tail(sys.stdin.read().splitlines(), a.last, a.errors, a.width, extra=(os.environ.get("SMOKE_ENDPOINT"),))
     print(f"-- errors and warnings ({len(problems)}, the first {a.errors} at most) --")
     print("\n".join(problems) if problems else "none")
