@@ -148,7 +148,7 @@ OIDC tokens. The tests use a fake `aws`, a fake OIDC endpoint and a stub domain 
 
 - **10,000,000 rows:** those four take 52 minutes. With the build, the other checks and the optional 18-minute renewal check it should fit on a
   standing domain. The limit stays at 120.
-- **100,000,000 rows** (see [the engine on EC2](#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-not-yet-run-on-aws)): the same four would take about 8.6 hours, of which the read-back is 5.4 and the load 1.2. That is over the 6 hours a job may run on
+- **100,000,000 rows** (see [the engine on EC2](#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-first-run-2026-12-27)): the same four would take about 8.6 hours, of which the read-back is 5.4 and the load 1.2. That is over the 6 hours a job may run on
   a GitHub-hosted runner, so raising `timeout-minutes` cannot make it fit. It needs a smaller projection than the load, or
   another runner.
 
@@ -375,9 +375,9 @@ Every number below is in that file; a sum or ratio is marked *derived*.
 
 What this does **not** show: it is one run, from a GitHub runner that is not a production client; the AWS cost was not measured.
 
-## The engine on EC2 (workflow `aws-engine-ec2-smoke.yml`, built 2026-12-26, not yet run on AWS)
+## The engine on EC2 (workflow `aws-engine-ec2-smoke.yml`, built 2026-12-26, first run 2026-12-27)
 
-**Status: not run.** Nothing in this section has been seen working on AWS, and there are no numbers yet.
+**Status: one run, 1,000,000 rows, passed (2026-12-27); see [the first run](#the-first-run-1000000-rows-2026-12-27) below.** The 100,000,000-row run has no numbers yet.
 
 In the other smokes the engine runs on the GitHub runner, outside AWS. Here **one EC2 instance** runs the engine container and the
 [projection smoke](#the-projection-smoke-workflow-aws-projection-smokeyml-built-2026-12-26-not-yet-run-on-aws)'s phase: init, the bulk load, and each
@@ -503,6 +503,30 @@ The artifact `aws-engine-ec2-smoke-results` holds the usual `results.json`, name
 smoke: the GitHub runner). Without it a file could not say that its numbers come from another machine than the other runs' numbers. Commit it as
 `docs/benchmarks/aws/ec2-standing.json` ("The benchmark report" above); until then the page lists this run as not run. The logs artifact holds masked tails
 (errors, warnings and the last 400 lines), not the whole logs. `results.json` is written at the end of the run: a run that was cut off leaves only the rows in `ec2-run.log`. What the projection smoke does not measure is not measured here either.
+
+### The first run, 1,000,000 rows (2026-12-27)
+
+Committed as [ec2-1m-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/ec2-1m-standing.json) (its `scale` is `ec2-1m`; the
+100,000,000-row run will be `ec2-standing.json`, which the [benchmark page](https://yang-db.github.io/yang-db/benchmarks/aws.html) still lists as not run).
+6 checks passed, 0 failed (14 informational). Every number below is in that file; a ratio is marked *derived*.
+
+- **Setup:** the engine on one `m7g.2xlarge` instance, 8g heap, image `ghcr.io/yang-db/yang.db:0.20.0`; the standing domain was 3 data nodes of
+  `r8g.2xlarge.search`, 100 GB each; OpenSearch 3.9.
+- **Bulk load:** 1,000,000 rows in 34.1 s, 29,366 rows/s, 0 failed rows, 4 requests of 250,000 rows.
+- **Projection of 100,000 rows:** normal run 6,397 ms, write 4,631 ms, read-back 5,197 ms over 100 pages; the first page read back took p50 27 ms
+  against p50 261 ms for a rerun; aggregate p50 64 ms.
+- **Projection of 1,000,000 rows:** normal run 37,442 ms, write 30,091 ms, read-back 57,569 ms over 1,000 pages; first page p50 22 ms against 134 ms for a
+  rerun; aggregate p50 48 ms.
+- **Domain pool readings during the projections:** CPU at most 3% before and 1% after; heap at most 12% before and 30% after; 0 search-rejected and 0
+  write-rejected during.
+- **Against the runner's 1,000,000-row run** ([large-1m-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/large-1m-standing.json):
+  28,563 rows/s, normal run 34,779 ms, write 30,157 ms, read-back 96,125 ms): 29,366 against 28,563 rows/s, and a read-back of 57,569 ms against 96,125 ms
+  (*derived* comparison). The domain also changed (3 x `r8g.2xlarge.search` here, 3 x `r8g.large.search` there), as did the engine host, so the cause of the
+  difference is not established.
+- **What the run proved:** the IAM setup, the SSM commands, the instance-profile credentials, and the results coming back through SSM all worked. The workflow
+  reported that the instance was terminated, but the termination is not shown in the log.
+- **Not measured by this workflow:** latency, concurrency, storage bytes per row, shards per node, the restart and the rejections probe (`null` in the file);
+  the AWS cost. One run.
 
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 

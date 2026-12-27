@@ -765,14 +765,14 @@ policy naming the engine role, FGAC off: see the README for why), the engine's E
 Step 1 HTTP actions plus SSM, no keys, no SSH) and a budget alarm. State and tfvars stay out of git. Engines, loaders,
 the load balancer and the run workflow are a later part.
 
-**The engine on EC2 (workflow `aws-engine-ec2-smoke.yml`, built 2026-12-26, not yet run on AWS).** The recorded runs had the engine on a GitHub runner,
+**The engine on EC2 (workflow `aws-engine-ec2-smoke.yml`, built 2026-12-26, first run 2026-12-27: 1,000,000 rows, passed).** The recorded runs had the engine on a GitHub runner,
 outside AWS. This manual workflow starts one Graviton instance that runs the engine and the load against the standing smoke domain, brings the numbers back
 and terminates the instance. The engine signs with the **instance profile** through the SDK's default chain, the setup of Step 1 on EC2. If your engine runs
 in a container on EC2 with bridge networking, set the instance's metadata hop limit to 2, or the container cannot read those credentials. The deployer role needs `ec2:RunInstances`, `ec2:TerminateInstances`,
 `ec2:DescribeInstances`, `ec2:CreateTags`, `iam:PassRole` on the engine role, `ssm:SendCommand`, `ssm:GetCommandInvocation`,
 `ssm:DescribeInstanceInformation` and `ssm:GetParameter`; the engine role needs `AmazonSSMManagedInstanceCore` and a trust statement for
 `ec2.amazonaws.com`. Policies, setup and how the instance is always ended:
-[the smoke README](aws/smoke/README.md#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-not-yet-run-on-aws). AWS cost: not measured.
+[the smoke README](aws/smoke/README.md#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-first-run-2026-12-27). AWS cost: not measured.
 
 **Scaling out (more engine tasks).** The smoke test's `engine_tasks` input (2 or 3, built 2026-12-17, not yet run on AWS)
 runs that many engine containers behind nginx `least_conn`, the closest local match to the load balancer's "least
