@@ -395,6 +395,7 @@ Standing domain only: it never creates, resizes or deletes a domain.
 | `engine_heap` | the image's 1g | leave memory to the load script, see below |
 | `instance_type` | `m7g.2xlarge` | `c7g`, `m7g` or `r7g`, each `.xlarge`, `.2xlarge` or `.4xlarge` (Graviton) |
 | `long_run` | false | the run may outlast one job, see below |
+| `slice_test` | false | also measure [one projection in slices](#one-projection-in-slices-slice_test-built-2026-12-27-not-yet-run-on-aws); `scale_rows` at most 10,000,000 |
 
 ### How it works
 
@@ -451,6 +452,53 @@ Scaled linearly from the 10,000,000-row run of 2026-12-26, whose engine ran on a
 - **Domain disk:** at the measured 69.6 bytes per row the load is about 7 GB on the primary shard, and the saved projection comes on top (its size was not measured). Check the domain's free storage.
 - A projection write that takes more than two hours fails the row (`PROJECTION_MAX_WAIT_SECONDS`); the estimate for 100,000,000 rows is 50 minutes.
 - AWS cost: not measured.
+
+### One projection in slices (`slice_test`, built 2026-12-27, not yet run on AWS)
+
+Would a projection be faster if several engines each saved a part of it? With `slice_test` on, and only after a normal run that passed, the instance runs
+[slice_test.py](slice_test.py) on the rows the run loaded: 1, 2, 4 and 8 worker processes copy them from one Point in Time into new indices with the mapping
+and settings of the engine's `projection_dragons`. The page size, the bulk size and the bulks in flight are the engine's (the script says where each comes from).
+
+**The rows per second are an upper bound for as many engines:** no engine takes part, so there is no row numbering across slices, digest, heartbeat, saved
+position or query plan. **The speed-up of K over 1 is not a bound.** One worker asks more of the domain than one engine does, so the domain is full at a smaller
+K; real engines can gain more. On a laptop, [two small engines were 1.68 times as fast as one](../../../benchmarks/MULTI_ENGINE_DISJOINT.md). So compare the highest
+`rows_per_second` with what one engine wrote in the same run (`saved_rows` / `write_ms`): that is the room there is.
+
+| Case | What it isolates |
+|---|---|
+| `slice/own` | OpenSearch's own PIT `slice`, one new index per worker |
+| `range/own` | the same, cut by load order (`_seq_no` ranges) instead: what the slice filter costs |
+| `range/shared` | load-order ranges into one index with one primary shard, as a real projection writes: what sharing the target costs |
+
+Each case runs with K = 1, 2, 4 and 8, then one K = 1 run waits for each bulk before it reads on, which times reading and writing apart. 13 runs in all.
+
+**How to read the result** (key `slice_test` in `results.json`, a table in the summary):
+
+- compare K with the K = 1 runs. There are three with the same settings, and their spread is the noise; the first one can be slower (cold caches);
+- `rows_per_second` that stops growing while `bulk_ms` grows: the domain's write side is the limit. While `read_ms_per_page` grows: the read side is;
+- `write_wait_ms_per_page` near 0, or `client_cores` near the instance's vCPUs: the workers' reading and row building are the limit, not the domain's writing;
+- each request opens a connection and signs again, unlike the engine's: that time is in `read_ms_per_page` and `bulk_ms`;
+- only K = 1 is repeated, and the order is fixed: a small difference between two larger K says nothing. Run the workflow twice before relying on one;
+- every run checks that each source row was stored once. One that fails has an `error` and no speed, and the workflow run fails;
+- `write_queue_max` and `cpu_percent_max` are `null` here: the engine role may not read node statistics. Refused bulks are counted by the script. For the domain's CPU
+  during the test, look at CloudWatch. **`projection_pool` then covers the slice test too**, not the projections
+  alone, so don't commit the `results.json` of such a run as a benchmark file.
+
+**Measured on a laptop, not representative of AWS** (2026-12-27; OpenSearch 2.19.7 in Docker, one node, 1.5 GB heap, a VM with 4 vCPUs shared with other
+containers; the script outside the VM; rows/s of two rounds, 500,000 generated rows):
+
+| Case | K = 1 | K = 2 | K = 4 |
+|---|---|---|---|
+| `slice/own` | 76,370 (cold) and 99,995 | 103,103 and 101,136 | 110,148 and 114,452 |
+| `range/own` | 83,390 and 98,800 | 134,541 and 129,297 | 129,087 and 120,772 |
+| `range/shared` | 101,442 and 97,488 | 92,252 and 100,587 | 90,257 and 100,536 |
+
+- **Into one shared index, as a projection writes today: no gain** (0.92 to 1.02 times the median of the six K = 1 runs, 98,144 rows/s). With an index per worker and
+  load-order ranges, 1.23 to 1.37 times. The node's CPU was at 94 to 98% in those runs with K = 4, so this laptop says nothing about a domain with CPU to spare.
+- **Read and write apart (K = 1, 1 bulk in flight):** 29 to 30 ms to read a page, 149 to 158 ms to write it. The write is the slow side.
+- **The PIT slice makes the read dearer:** at K = 4 a page took 204 to 207 ms, against 89 to 91 ms with ranges into indices of their own. With 2,000,000 rows it took
+  322 ms against 90 ms (one round). So `slice/own` at 10,000,000 rows can be slow; not measured.
+- No row was refused.
 
 ### One-time setup
 
@@ -587,7 +635,7 @@ What changes in the run:
 - Cleanup, as the master user, at the start and at the end: only the indices the smoke and its engine create are deleted,
   one `DELETE` per index, matched by an exact allow-list or a smoke prefix: `dragon`, `person`, `horse`, `kingdom`,
   `guild`, `know`, `memberof`, `originatedin`, `own`, `registeredin`, `subjectof`, `projection_dragons`, `fuse_system`,
-  `smoke_knn`, `smoke_scratch_replicas`, and the prefixes `idx_fire_`, `idx_freeze_`, `smoke_probe_`
+  `smoke_knn`, `smoke_scratch_replicas`, and the prefixes `idx_fire_`, `idx_freeze_`, `smoke_probe_`, `projection_slicetest_`
   (`OWNED_EXACT` and `OWNED_PREFIXES` in [smoke_checks.py](smoke_checks.py)). Every other index, and every index whose name
   starts with a dot (the service's and the security plugin's), is left alone. **Do not keep your own data under these names
   on this domain.** A cleanup that fails is a warning in `results.json` (`cleanup`) and in the job summary, not a hidden pass
@@ -874,6 +922,7 @@ For each 403 the run lists (the call, and the action in the error text, e.g. `in
 | [deployer.sh](deployer.sh) | sourced by `smoke.sh` and `ec2.sh`: signs in as the deployer role again (`renew_deployer`) |
 | [balancer.sh](balancer.sh) | nginx `least_conn` in front of several engine containers (`conf`, `up`, `down`); no AWS |
 | [smoke_checks.py](smoke_checks.py) | the engine and `_count` checks, the result table, `results.json` |
+| [slice_test.py](slice_test.py) | one projection copied in 1, 2, 4 and 8 slices, without the engine (`slice_test` input) |
 | [sigv4_call.py](sigv4_call.py) | one SigV4-signed call to the domain (needs `botocore==1.44.22`) |
 | [teardown.sh](teardown.sh) | delete and verify (skips a domain tagged `yangdb-standing=true`) |
 | [standing.sh](standing.sh) | sourced by `smoke.sh` and `teardown.sh`: reads the `yangdb-standing` tag (`domain_kind`) |

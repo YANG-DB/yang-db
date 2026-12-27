@@ -1344,7 +1344,7 @@ def zone_split_problems(rows_, zone_of):
 # smoke owns. Cleanup deletes only an index that matches, one DELETE per index (never a wildcard); anything else, and every dot index
 # (the service's and the security plugin's), is left alone.
 OWNED_EXACT = frozenset(p for p in PATTERNS if "*" not in p) | {"smoke_knn", "projection_dragons", "fuse_system", MULTI_NODE_SCRATCH}
-OWNED_PREFIXES = tuple(p[:-1] for p in PATTERNS if p.endswith("*")) + ("smoke_probe_",)
+OWNED_PREFIXES = tuple(p[:-1] for p in PATTERNS if p.endswith("*")) + ("smoke_probe_", "projection_slicetest_")
 SAFE_INDEX_NAME = re.compile(r"^[a-z0-9_][a-z0-9_.-]*$")
 
 

@@ -2649,7 +2649,7 @@ class StandingDomainCleanup(unittest.TestCase):
             return 200, "{}"
 
     SMOKE = ["dragon", "person", "horse", "kingdom", "guild", "know", "memberof", "own", "originatedin", "registeredin", "subjectof",
-             "idx_fire_2024", "idx_freeze_x", "smoke_knn", "smoke_probe_zstd", "smoke_scratch_replicas", "projection_dragons", "fuse_system"]
+             "idx_fire_2024", "idx_freeze_x", "smoke_knn", "smoke_probe_zstd", "projection_slicetest_0", "smoke_scratch_replicas", "projection_dragons", "fuse_system"]
     OTHERS = ["orders", "dragons_backup", "horse2", "idx_fire_", "smoke", "idx_other", ".kibana_1", ".opendistro_security", ".opensearch-observability",
               "Dragon", "dragon-copy", "customers-2024"]
 
@@ -4193,6 +4193,22 @@ else: sys.exit("unexpected call " + call)
         for word in ("SMOKE_EC2_PROFILE", "DEPLOYER_ROLE_ARN", "ACCESS_KEY", "SMOKE_EXISTING_DOMAIN"):
             self.assertNotIn(word, log)
 
+    def test_the_slice_test_is_off_unless_asked_for_and_refuses_more_than_ten_million_rows(self):
+        self.put("instance", "running")
+        for off in ({}, {"SMOKE_SLICE_TEST": ""}, {"SMOKE_SLICE_TEST": "false"}):
+            self.assertEqual(0, self.ec2("preflight", **off).returncode)
+            self.assertEqual(0, self.ec2("start", **off).returncode)
+        self.assertNotIn("SLICE_TEST", self.get("instance.log"))
+        self.assertEqual(0, self.ec2("start", SMOKE_SLICE_TEST="true").returncode)
+        self.assertIn(" --setenv=SMOKE_SLICE_TEST=true bash ", self.get("instance.log"))
+        few = dict(SMOKE_SLICE_TEST="true", SMOKE_PROJECTION_SIZES="100000")
+        self.assertEqual(0, self.ec2("preflight", SMOKE_PROJECTION_ROWS="10000000", **few).returncode)
+        for bad in (dict(few, SMOKE_PROJECTION_ROWS="10000001"), {"SMOKE_SLICE_TEST": "$(id)"}):
+            r = self.ec2("preflight", **bad)
+            self.assertEqual(2, r.returncode)
+            self.assertIn("slice_test", r.stderr)
+        self.assertRegex(self.workflow(), r"(?m)^      slice_test:\n(?:        .*\n)*?        type: boolean\n        default: false$")
+
     def test_start_stops_when_one_part_of_the_arguments_is_missing(self):
         self.put("instance", "running")
         r = self.ec2("start", SMOKE_INSTANCE_TYPE="")   # attach did not read the domain's size
@@ -4320,6 +4336,12 @@ else: sys.exit("unexpected call " + call)
         self.assertEqual(3, self.ec2("on-instance", script=d, **env).returncode)
         self.assertEqual("done 3\n", self.get("work/state"))
         self.assertIn(f"--endpoint {self.ENDPOINT} --version 2.19 --phase projection --scale ec2 --results-json results.json --summary summary.md", self.get("checks.log"))
+        self.assertNotIn("slice_test.py", self.get("checks.log"))
+        for on, code, ran in (("true", 3, False), ("false", 0, False), ("true", 0, True)):   # opt-in, and only after a run that passed
+            self.put("checks", f'#!/usr/bin/env bash\necho "$*" >> "{self.tmp}/checks.log"\nexit {code}\n')
+            self.put("checks.log", "")
+            self.assertEqual(code, self.ec2("on-instance", script=d, SMOKE_SLICE_TEST=on, **env).returncode)
+            self.assertEqual(ran, f"slice_test.py --endpoint {self.ENDPOINT} --split-phases --results-json results.json --summary summary.md" in self.get("checks.log"))
         self.put("checks", f'#!/usr/bin/env bash\necho "$PYTHONUNBUFFERED" > "{self.tmp}/checks.log"\nkill -TERM $PPID\n')
         self.assertEqual(143, self.ec2("on-instance", script=d, **env).returncode)
         self.assertEqual(("done 143\n", "1\n"), (self.get("work/state"), self.get("checks.log")))   # stopped from outside: never "done 0"
@@ -4398,6 +4420,156 @@ else: sys.exit("unexpected call " + call)
         for step in steps_of(first):
             if "cleanup-stage end" in step or "pool-stage after" in step:
                 self.assertIn("env.SMOKE_EC2_HANDOVER != 'true'", step)
+
+
+class SliceTest(unittest.TestCase):
+    """slice_test.py from end to end, its worker processes included, against a small stand-in for OpenSearch: a PIT search with slices, _seq_no
+    ranges and search_after, bulk, count, and the node stats."""
+
+    ROWS = 25
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.indices, self.bulks, self.pits, self.settings, self.lost, self.refuse, self.stats = {}, [], [], [], 0, 0, True
+        self.broken = None
+        self.lock = threading.Lock()
+        test = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def handle_any(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+                with test.lock:
+                    status, answer = test.answer(self.command, self.path.split("?")[0], body)
+                data = json.dumps(answer).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            do_GET = do_POST = do_PUT = do_DELETE = handle_any
+
+            def log_message(self, *args):
+                pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{server.server_port}"
+
+    def answer(self, method, path, body):
+        index = path.split("/")[1]
+        if (method, path) == self.broken and self.indices.get(index):   # a filled target that can't be deleted, once
+            self.broken = None
+            self.indices.pop(index)
+            return 500, {}
+        if path == "/projection_dragons":
+            return 200, {index: {"mappings": {"properties": {"rowId": {"type": "long"}}}, "settings": {"index": {"number_of_shards": "1", "codec": "zstd", "uuid": "u"}}}}
+        if path == "/_nodes/stats/thread_pool,os":
+            return (200, {"nodes": {"a": {"thread_pool": {"write": {"queue": 3}}, "os": {"cpu": {"percent": 40}}}}}) if self.stats else (403, {})
+        if path.endswith("/_search/point_in_time"):
+            self.pits.append(method)
+            return 200, {"pit_id": "p"}
+        if path == "/horse/_search":
+            return 200, {"hits": {"hits": [{"sort": [self.ROWS - 1]}]}}
+        if path == "/_search":
+            q = json.loads(body)
+            part, seq = q.get("slice", {"id": 0, "max": 1}), q.get("query", {}).get("range", {}).get("_seq_no", {"gte": 0, "lt": self.ROWS})
+            cut = "slice" in q or "query" in q
+            rows = [i for i in range(self.ROWS) if i % part["max"] == part["id"] and seq["gte"] <= i < seq["lt"] and i > q.get("search_after", [-1])[0]]
+            if cut and self.lost:
+                rows = [i for i in rows if i != self.lost]
+            return 200, {"hits": {"hits": [{"_id": f"h{i}", "_source": {"id": f"h{i}", "type": "Horse", "weight": i}, "sort": [i, "horse", f"h{i}"]} for i in rows[:q["size"]]]}}
+        if path.endswith("/_bulk"):
+            lines = [json.loads(l) for l in body.splitlines()]
+            if self.refuse:   # one row of this bulk: a full write queue
+                self.refuse -= 1
+                lines = lines[2:]
+                items = [{"index": {"status": 429}}] + [{"index": {"status": 201}} for _ in lines[::2]]
+            else:
+                items = []
+            self.bulks.append((index, lines[1::2]))
+            self.indices[index].update((l["index"]["_id"], row) for l, row in zip(lines[::2], lines[1::2]))
+            return 200, {"errors": True, "items": items} if items else {"errors": False}
+        if path.endswith("/_refresh"):
+            return 200, {}
+        if path.endswith("/_count"):
+            return 200, {"count": self.ROWS if index == "horse" else len(self.indices[index])}
+        if method == "PUT":
+            self.settings.append(json.loads(body))
+            self.indices[index] = {}
+        if method == "DELETE":
+            self.indices.pop(index, None)
+        return 200, {}
+
+    def run_it(self, *args):
+        """(exit code, slice_test of results.json, everything printed), with pages of 4 rows."""
+        with open(os.path.join(SMOKE, "slice_test.py")) as f:
+            text = f.read()
+        self.assertEqual(1, text.count("RETRIES, BACKOFF_SECONDS, KEEP_ALIVE = 10000, "))
+        script = os.path.join(self.tmp, "slice_test.py")
+        with open(script, "w") as f:
+            f.write(text.replace("KEEP_ALIVE = 10000, ", "KEEP_ALIVE = 4, ").replace("HERE = os.path.dirname(os.path.abspath(__file__))", f"HERE = {SMOKE!r}"))
+        path = os.path.join(self.tmp, "results.json")
+        with open(path, "w") as f:
+            json.dump({"scale": "ec2"}, f)
+        r = subprocess.run([sys.executable, script, "--local-opensearch", self.url, "--results-json", path, *args], capture_output=True, text=True, timeout=120)
+        with open(path) as f:
+            out = json.load(f)
+        self.assertEqual("ec2", out["scale"], r.stderr)   # what the normal run wrote is kept
+        self.assertEqual({}, self.indices)                # whatever happened, no index and no Point in Time is left
+        self.assertEqual(self.pits.count("POST"), self.pits.count("DELETE"))
+        return r.returncode, out.get("slice_test"), r.stdout + r.stderr
+
+    def test_every_case_copies_each_row_once_into_an_index_like_the_engines(self):
+        self.refuse = 1
+        code, result, said = self.run_it("--workers", "1,3", "--split-phases")
+        self.assertEqual(0, code, said)
+        self.assertEqual([("slice/own", 1, 4), ("slice/own", 3, 4), ("range/own", 1, 4), ("range/own", 3, 4), ("range/shared", 1, 4), ("range/shared", 3, 4), ("slice/own", 1, 1)],
+                         [(r["case"], r["workers"], r["bulks_in_flight"]) for r in result["runs"]])
+        self.assertEqual([1] + [0] * 6, [r["bulk_rejections"] for r in result["runs"]])   # sent again, and counted
+        for r in result["runs"]:
+            self.assertEqual((self.ROWS, None), (r["rows"], r["error"]))
+            self.assertGreater(r["rows_per_second"], 0)
+        self.assertEqual(1 + 3 + 1 + 3 + 1 + 1 + 1, len(self.settings))                    # one target per worker, or a shared one
+        self.assertEqual({"mappings": {"properties": {"rowId": {"type": "long"}}}, "settings": {"index": {"number_of_shards": "1", "codec": "zstd"}}}, self.settings[0])
+        self.assertEqual({"id": "h0", "type": "Horse", "tag": "h", "weight": "0"}, next(row for _, rows in self.bulks for row in rows if row["Horse"][0]["id"] == "h0")["Horse"][0])
+
+    def test_a_row_that_no_slice_reads_fails_the_run_and_leaves_no_speed(self):
+        self.lost = 7
+        code, result, _ = self.run_it("--workers", "1,2", "--cases", "slice/own")
+        self.assertEqual(1, code)
+        self.assertIsNone(result["runs"][0]["error"])
+        self.assertIn("wrong rows", result["runs"][1]["error"])
+        self.assertIsNone(result["runs"][1]["rows_per_second"])
+
+    def test_a_failed_delete_is_said_and_loses_no_measurement(self):
+        self.broken = ("DELETE", "/projection_slicetest_0")
+        code, result, _ = self.run_it("--workers", "1,2", "--cases", "range/shared")
+        self.assertEqual(1, code)
+        self.assertIn("cleanup: RuntimeError: DELETE /projection_slicetest_0: HTTP 500", result["runs"][0]["error"])
+        self.assertGreater(result["runs"][0]["rows_per_second"], 0)
+        self.assertEqual((2, None), (result["runs"][1]["workers"], result["runs"][1]["error"]))
+
+    def test_node_stats_the_role_may_not_read_are_null_and_nothing_else_changes(self):
+        self.stats = False
+        code, result, said = self.run_it("--workers", "1", "--cases", "slice/own")
+        self.assertEqual(0, code, said)
+        self.assertEqual((None, None), (result["runs"][0]["write_queue_max"], result["runs"][0]["cpu_percent_max"]))
+
+    def test_the_sizes_are_the_engines_and_the_first_run_is_never_cut(self):
+        with open(os.path.join(SMOKE, "slice_test.py")) as f:
+            page, bulks, retries, backoff = re.search(r"= (\d+), (\d+), (\d+), ([\d.]+), \"5m\"", f.read()).groups()
+        def java(name, constant):
+            with open(os.path.join(ROOT, "fuse-dv", "fuse-dv-core", "src", "main", "java", "com", "yangdb", "fuse", "executor", *name)) as f:
+                return int(re.search(constant + r" = ([\d_]+)", f.read()).group(1).replace("_", ""))
+        settings = ("ontology", "schema", "load", "LoadSettings.java")
+        self.assertEqual(java(("cursor", "discrete", "IndexProjectionCursor.java"), "DEFAULT_BULKS_IN_FLIGHT"), int(bulks))
+        self.assertEqual((java(settings, "DEFAULT_RETRIES"), java(settings, "DEFAULT_BACKOFF_MS")), (int(retries), round(float(backoff) * 1000)))
+        with open(os.path.join(ROOT, "distribution", "resources", "assembly", "Dragons", "config", "application.test.engine3.m1.dfs.dragons.public.conf")) as f:
+            self.assertEqual(re.search(r"(?m)^opensearch.scroll_size = (\d+)", f.read()).group(1), page)
+        for bad in (["--workers", "2,4"], ["--cases", "slice/shared"]):
+            r = subprocess.run([sys.executable, os.path.join(SMOKE, "slice_test.py"), "--local-opensearch", self.url, *bad], capture_output=True, text=True)
+            self.assertEqual(2, r.returncode)
 
 
 class ProjectionSmoke(unittest.TestCase):
