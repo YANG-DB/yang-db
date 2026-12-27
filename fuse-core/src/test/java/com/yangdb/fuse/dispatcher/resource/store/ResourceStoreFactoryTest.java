@@ -265,12 +265,12 @@ public class ResourceStoreFactoryTest {
     public void testFailureToWriteTheHoldOnACursorIsThrown() {
         ResourceStoreFactory factory = new ResourceStoreFactory(new InMemoryResourceStore(System::currentTimeMillis) {
             @Override
-            public boolean renewCursor(String queryId, CursorResource cursor) {
+            public boolean renewCursor(QueryMetadata query, CursorResource cursor) {
                 throw new IllegalStateException("renew");
             }
 
             @Override
-            public boolean saveCursor(String queryId, CursorResource cursor) {
+            public boolean saveCursor(QueryMetadata query, CursorResource cursor) {
                 throw new IllegalStateException("save");
             }
 
@@ -281,13 +281,13 @@ public class ResourceStoreFactoryTest {
         });
         CursorResource cursor = new CursorResource("c1", null, null, null);
         try {
-            factory.renewCursor("q1", cursor);
+            factory.renewCursor(null, cursor);
             Assert.fail("not known whether this engine holds it");
         } catch (IllegalStateException e) {
             Assert.assertEquals("renew", e.getMessage());
         }
         try {
-            factory.saveCursor("q1", cursor);
+            factory.saveCursor(null, cursor);
             Assert.fail("the position is not saved");
         } catch (IllegalStateException e) {
             Assert.assertEquals("save", e.getMessage());

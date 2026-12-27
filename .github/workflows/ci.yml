@@ -468,13 +468,14 @@ jobs:
       - name: The plans of saved queries survive a restart
         run: python3 docker/e2e/plan_restart.py --restart-cmd "docker restart dragons-graph"
 
-      # F35.3b: a cursor on a Point in Time goes on on another engine, and after a restart, with every row once. Its own
+      # F35.3b: a cursor on a Point in Time goes on on another engine, and after a restart, with every row once; so does
+      # an async projection whose engine is killed. Its own
       # second engine, removed afterwards, so the rehearsal below starts from one engine.
       - name: A cursor continues on another engine
         run: |
           docker run -d --name dragons-graph-handover --network opensearch-graphdb-dragons-demo -p 8891:8888 yangdb/yang.db:Dragons
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8891/fuse/health && break; sleep 5; done
-          python3 docker/e2e/cursor_handover.py --other http://localhost:8891/fuse --restart-cmd "docker restart dragons-graph"
+          python3 docker/e2e/cursor_handover.py --other http://localhost:8891/fuse --restart-cmd "docker restart dragons-graph" --kill-cmd "docker kill dragons-graph"
 
       - name: Remove the handover check's second engine
         if: always()

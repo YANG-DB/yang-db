@@ -46,6 +46,7 @@ public class TraversalCursorContext implements CursorFactory.Context<GraphElemen
             Ontology ontology,
             QueryResource queryResource,
             CreateCursorRequest cursorRequest,
+            String cursorId,
             CursorRuntimeProvision runtimeProvision,
             Traversal<?, Path> traversal) {
         this.client = client;
@@ -54,6 +55,7 @@ public class TraversalCursorContext implements CursorFactory.Context<GraphElemen
         this.ontology = ontology;
         this.queryResource = queryResource;
         this.cursorRequest = cursorRequest;
+        this.cursorId = cursorId;
         this.runtimeProvision = runtimeProvision;
         this.traversal = traversal;
         this.hitsCounter = new AtomicLong(0);
@@ -91,6 +93,11 @@ public class TraversalCursorContext implements CursorFactory.Context<GraphElemen
     }
 
     //region Properties
+    /** this cursor's own id: {@link QueryResource#getCurrentCursorId()} is that of the query's latest cursor */
+    public String getCursorId() {
+        return cursorId;
+    }
+
     public Traversal<?, Path> getTraversal() {
         return this.traversal;
     }
@@ -147,7 +154,7 @@ y     * @return
 
     @Override
     public TraversalCursorContext clone()  {
-        return new TraversalCursorContext(client,schemaProvider,ontologyProvider,ontology,queryResource,cursorRequest,runtimeProvision,traversal);
+        return new TraversalCursorContext(client,schemaProvider,ontologyProvider,ontology,queryResource,cursorRequest,cursorId,runtimeProvision,traversal);
     }
 
     private Client client;
@@ -157,6 +164,7 @@ y     * @return
     private Ontology ontology;
     private QueryResource queryResource;
     private CreateCursorRequest cursorRequest;
+    private final String cursorId;
     private AtomicLong hitsCounter;
     private CursorRuntimeProvision runtimeProvision;
     private Traversal<?, Path> traversal;

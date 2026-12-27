@@ -1,6 +1,6 @@
 # F35.3b PR C: which other cursors should move between engine tasks (design note)
 
-Status: **proposal, 2026-12-26. Step 1 is built (Q96 in [KNOWN_ISSUES](KNOWN_ISSUES.md)), step 2 is not.** It follows [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md) (PR A
+Status: **proposal, 2026-12-26. Steps 1 (Q96 in [KNOWN_ISSUES](KNOWN_ISSUES.md)) and 2 are built; [step 2 as built](#step-2-as-built).** It follows [F35_DURABLE_CURSORS](F35_DURABLE_CURSORS.md) (PR A
 and PR B are merged) and item 1 of the [0.21.0 plan](RELEASE_0.21_PLAN.md). Units are **estimates**: small = 1,
 small-medium = 2, medium = 3, medium-large = 5, large = 8. Code references are to `main` at `675c5f0ac`.
 
@@ -138,6 +138,22 @@ a new state, `interrupted`, in the API and the Python client.
 
 **Reused:** the lease and conditional writes, `CursorPosition`, `resume()`, `keepCursorAlive`. **Not in PR C:**
 skipping the writes already answered, automatic pickup, and projections on scroll paging, which have no snapshot and stay 409.
+
+### Step 2 as built
+
+Where the code differs from the plan above:
+
+- **One hook instead of two.** Step 1's `Cursor.whenExhausted` (never released) is replaced by `Cursor.takeDrain(Drain)`. The
+  page driver gives a projection a drain, and the cursor reports its start, its first row number, each page before it
+  is written, and its end. The driver's side of it holds the lease, checks the rows, sets the state and releases the
+  Point in Time, in one place.
+- **No page-size field.** The sizes are already in `pagesReturned`; only `firstRow` is new (mapping version 7).
+- **The position is saved before each page is written**, one small update per page on a Point in Time. If it can't be
+  saved, the projection fails instead of writing rows the check would not cover.
+- **A new cursor state, `failed`**, on every paging mode. Asked for a page again, a failed projection answers 409.
+- **Blocking projections move too.** They use the same drain.
+- **The moving expiry covers every cursor that moves**, since they share the heartbeat. That closes the gap point 5 names
+  for `paths`.
 
 ## Failure modes
 

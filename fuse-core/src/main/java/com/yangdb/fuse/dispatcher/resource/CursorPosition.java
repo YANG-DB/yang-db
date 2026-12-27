@@ -35,24 +35,26 @@ import java.util.List;
  * saved plan again on the same Point in Time, asks for the pages returned so far and drops them. The pages are asked
  * for one by one, at the sizes they had, so a count kept per page (a traversal budget, Q68) comes out as it did.
  * {@link #getDigest()} is over the rows of those pages: a second reading that returns other rows is noticed, not
- * continued.
+ * continued. For a projection the pages are those its drain read, whatever pages the client asked for.
  */
 public final class CursorPosition {
     private final String pointInTime;
     private final long queryCreated;
     private final String pages;
     private final long digest;
+    private final Long firstRow;
 
-    public CursorPosition(String pointInTime, long queryCreated, String pages, long digest) {
+    public CursorPosition(String pointInTime, long queryCreated, String pages, long digest, Long firstRow) {
         this.pointInTime = pointInTime;
         this.queryCreated = queryCreated;
         this.pages = pages;
         this.digest = digest;
+        this.firstRow = firstRow;
     }
 
     /** a cursor that returned no page yet */
     public static CursorPosition start(String pointInTime, long queryCreated) {
-        return new CursorPosition(pointInTime, queryCreated, "", 0);
+        return new CursorPosition(pointInTime, queryCreated, "", 0, null);
     }
 
     /** the position after one more page, asked for with {@code size} */
@@ -62,7 +64,11 @@ public final class CursorPosition {
         final String next = run[0].equals(String.valueOf(size))
                 ? pages.substring(0, last) + size + "x" + (Integer.parseInt(run[1]) + 1)
                 : pages + (pages.isEmpty() ? "" : ",") + size + "x1";
-        return new CursorPosition(pointInTime, queryCreated, next, digest(digest, rows));
+        return new CursorPosition(pointInTime, queryCreated, next, digest(digest, rows), firstRow);
+    }
+
+    public CursorPosition withFirstRow(long firstRow) {
+        return new CursorPosition(pointInTime, queryCreated, pages, digest, firstRow);
     }
 
     /** the size asked for of each page returned so far, in order */
@@ -93,6 +99,11 @@ public final class CursorPosition {
 
     public long getDigest() {
         return digest;
+    }
+
+    /** the rowId of the first row a projection saves; null before its first page, and for any other cursor */
+    public Long getFirstRow() {
+        return firstRow;
     }
 
     /** {@code digest} continued with the ids of the page's rows, in the order they were returned */

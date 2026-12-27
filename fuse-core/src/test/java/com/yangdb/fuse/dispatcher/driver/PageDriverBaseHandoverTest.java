@@ -22,6 +22,7 @@ package com.yangdb.fuse.dispatcher.driver;
 
 import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
+import com.yangdb.fuse.dispatcher.cursor.Drain;
 import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.dispatcher.resource.CursorInterruptedException;
 import com.yangdb.fuse.dispatcher.resource.CursorLease;
@@ -45,6 +46,7 @@ import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest;
 import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.junit.Test;
@@ -88,6 +90,11 @@ public class PageDriverBaseHandoverTest {
     /** the failing save reached the saved cursor all the same */
     private boolean savedAllTheSame;
     private int pointsInTimeDeleted;
+    private int heartbeats;
+    /** the rows projections saved: each document's id and its rowId */
+    private final Map<String, Long> projected = new java.util.TreeMap<>();
+    /** the rowId a projection would start with now */
+    private long firstFree = 100;
 
     private final Engine a = new Engine("a");
     private final Engine b = new Engine("b");
@@ -135,39 +142,63 @@ public class PageDriverBaseHandoverTest {
             doc.engine = engine;
             doc.heartbeat = now;
             doc.state = cursor.getState();
-            cursor.withLease(new CursorLease(++doc.seqNo, 1, now, 0));
+            cursor.withLease(new CursorLease(++doc.seqNo, 1, now, 0, 0));
         }
 
         @Override
         public Optional<CursorResource> getCursorResource(String queryId, String cursorId) {
             return Optional.ofNullable(cursorDocs.get(queryId + "/" + cursorId)).map(doc -> {
                 long left = doc.heartbeat + LEASE - now;
-                String state = CursorResource.DONE.equals(doc.state) ? CursorResource.DONE :
+                String state = CursorResource.DONE.equals(doc.state) || CursorResource.FAILED.equals(doc.state) ? doc.state :
                         !engine.equals(doc.engine) && left > 0 ? CursorResource.RUNNING_ELSEWHERE : CursorResource.INTERRUPTED;
                 return CursorResource.restored(cursorId, doc.request, 1L, state).withPosition(doc.position)
-                        .withLease(new CursorLease(doc.seqNo, 1, doc.heartbeat, left));
+                        .withLease(new CursorLease(doc.seqNo, 1, doc.heartbeat, left, 0));
             });
         }
 
-        private boolean writeAsHolder(String queryId, CursorResource cursor) {
-            SavedCursor doc = cursorDocs.get(queryId + "/" + cursor.getCursorId());
+        private boolean writeAsHolder(QueryMetadata query, CursorResource cursor) {
+            SavedCursor doc = cursorDocs.get(query.getId() + "/" + cursor.getCursorId());
+            if (doc == null) { //deleted
+                cursor.withLease(null);
+                return true;
+            }
             if (doc.seqNo != cursor.getLease().getSeqNo() && !doc.engine.equals(engine)) return false;
             write(doc, cursor);
             return true;
         }
 
         @Override
-        public boolean renewCursor(String queryId, CursorResource cursor) {
-            return cursor.getLease() == null || writeAsHolder(queryId, cursor);
+        public boolean renewCursor(QueryMetadata query, CursorResource cursor) {
+            return cursor.getLease() == null || writeAsHolder(query, cursor);
         }
 
         @Override
-        public boolean saveCursor(String queryId, CursorResource cursor) {
+        public boolean saveCursor(QueryMetadata query, CursorResource cursor) {
             if (saveFailure != null && !savedAllTheSame) throw saveFailure;
-            if (!writeAsHolder(queryId, cursor)) return false;
-            cursorDocs.get(queryId + "/" + cursor.getCursorId()).position = cursor.getPosition();
+            if (!writeAsHolder(query, cursor)) return false;
+            if (cursor.getLease() != null) cursorDocs.get(query.getId() + "/" + cursor.getCursorId()).position = cursor.getPosition();
             if (saveFailure != null) throw saveFailure;
             return true;
+        }
+
+        @Override
+        public boolean updateCursor(String queryId, String cursorId, String state) {
+            SavedCursor doc = cursorDocs.get(queryId + "/" + cursorId);
+            doc.engine = engine;
+            doc.heartbeat = now;
+            doc.state = state;
+            return true;
+        }
+
+        @Override
+        public Runnable keepCursorAlive(QueryMetadata query, CursorResource cursor) {
+            heartbeats++;
+            return () -> heartbeats--;
+        }
+
+        @Override
+        public boolean deleteCursorResource(String queryId, String cursorId) {
+            return cursorDocs.remove(queryId + "/" + cursorId) != null;
         }
 
         @Override
@@ -218,7 +249,79 @@ public class PageDriverBaseHandoverTest {
         }
     }
 
+    /** as an async projection: its page call only starts it, and the test reads its pages ({@link #step}) */
+    private final class Projection implements Cursor<Object> {
+        private final Rows rows = new Rows();
+        private Drain drain;
+        private boolean started;
+        private boolean ended;
+        private int size;
+        private long nextRow = -1;
+
+        @Override
+        public boolean takeDrain(Drain drain) {
+            if (!started) this.drain = drain;
+            return true;
+        }
+
+        @Override
+        public QueryResultBase getNextResults(int size) {
+            if (drain != null && !started) {
+                started = true;
+                this.size = size;
+                drain.begin();
+            }
+            return PageDriverBaseKeptPagesTest.rows(0, 0);
+        }
+
+        /** reads the next page and saves its rows; false when there was none */
+        boolean step() {
+            AssignmentsQueryResult<Entity, ?> page = (AssignmentsQueryResult<Entity, ?>) rows.getNextResults(size);
+            if (page.getSize() > 0 && nextRow < 0) nextRow = drain.firstRow(() -> firstFree);
+            drain.read(size, page);
+            page.getAssignments().forEach(row -> projected.put(row.getEntities().get(0).geteID(), nextRow++));
+            return page.getSize() > 0;
+        }
+
+        /** to its end, as the engine's does */
+        void run() {
+            try {
+                while (step());
+            } catch (RuntimeException e) {
+                end(e);
+                throw e;
+            }
+            end(null);
+        }
+
+        private void end(RuntimeException failure) {
+            ended = true;
+            drain.end(failure);
+        }
+
+        @Override
+        public boolean isBusy() {
+            return started && !ended;
+        }
+
+        @Override
+        public Object getContext() {
+            return null;
+        }
+
+        @Override
+        public int getActiveScrolls() {
+            return 0;
+        }
+
+        @Override
+        public boolean clearScrolls() {
+            return true;
+        }
+    }
+
     private final class Engine {
+        Projection projection;
         final ResourceStoreFactory store;
         final PageDriverBase pages;
         final CursorDriverBase cursors;
@@ -240,16 +343,20 @@ public class PageDriverBaseHandoverTest {
                         PointInTimes.register(PointInTimes.cursorContext(query.getQueryMetadata().getId(), cursorId),
                                 new PointInTimes.Handle("pit", 1000, () -> pointsInTimeDeleted++));
                     }
-                    return new CursorResource(cursorId, new Rows(), CursorDriverBaseTest.PROFILE, request);
+                    return new CursorResource(cursorId, rows(request), CursorDriverBaseTest.PROFILE, request);
+                }
+
+                private Cursor<Object> rows(CreateCursorRequest request) {
+                    return request instanceof ProjectionCursorRequest ? projection = new Projection() : new Rows();
                 }
 
                 @Override
                 public CursorResource resume(QueryResource query, CursorResource saved) {
                     resumed++;
                     assertEquals("pit", saved.getPosition().getPointInTime());
-                    Rows rows = new Rows();
+                    Cursor<Object> rows = rows(saved.getCursorRequest());
                     //as the cursor driver of the engine does: a cursor that returned its last row reads nothing
-                    if (CursorResource.DONE.equals(saved.getState())) rows.next = firstRow + total;
+                    if (CursorResource.DONE.equals(saved.getState()) && rows instanceof Rows) ((Rows) rows).next = firstRow + total;
                     return new CursorResource(saved.getCursorId(), rows, CursorDriverBaseTest.PROFILE, saved.getCursorRequest());
                 }
 
@@ -515,6 +622,297 @@ public class PageDriverBaseHandoverTest {
             assertEquals(CursorResource.INTERRUPTED, refusal.getState());
             assertTrue(refusal.getMessage(), refusal.getMessage().contains("\"consistent\": true"));
         }
+        assertEquals(0, b.resumed);
+    }
+
+    private String projection() {
+        String cursor = cursor(consistent(new ProjectionCursorRequest().async(true)));
+        assertEquals(0, a.page(cursor, 10).size());
+        return cursor;
+    }
+
+    private String savedState(String cursor) {
+        return cursorDocs.get("q/" + cursor).state;
+    }
+
+    private Map<String, Long> everyRowNumberedFrom(long first) {
+        Map<String, Long> rows = new java.util.TreeMap<>();
+        for (int i = 0; i < total; i++) rows.put("Horse_" + i, first + i);
+        return rows;
+    }
+
+    @Test
+    public void testProjectionIsRunAgainOnAnotherEngineAfterTheLeaseWithTheSameRowNumbers() {
+        String cursor = projection();
+        assertTrue("its id is its own on every engine", cursor.contains("-"));
+        a.projection.step();
+        a.projection.step();
+        assertEquals(20, projected.size());
+        firstFree = 120; //as the rows saved so far say
+        now += LEASE;
+        assertEquals("the answer has no rows", Collections.emptyList(), b.page(cursor, 10));
+        assertEquals(CursorResource.OPEN, savedState(cursor));
+        b.projection.run();
+        assertEquals(everyRowNumberedFrom(100), projected);
+        assertEquals(CursorResource.DONE, savedState(cursor));
+        assertEquals("released once, at the end", 1, pointsInTimeDeleted);
+    }
+
+    @Test
+    public void testDrainHoldsTheCursorWhileItReads() {
+        String cursor = projection();
+        assertEquals("beyond the page request", 1, heartbeats);
+        now += LEASE - 1;
+        a.projection.step();
+        now += 10_001;
+        CursorInterruptedException refusal = b.refusal(cursor);
+        assertEquals(CursorResource.RUNNING_ELSEWHERE, refusal.getState());
+        assertEquals("a page read renews the lease", Long.valueOf(20), refusal.getRetryAfterSeconds());
+        assertEquals("asked again, it reads on", 0, a.page(cursor, 10).size());
+        assertEquals("with the drain it has", 1, heartbeats);
+        a.projection.run();
+        assertEquals(0, heartbeats);
+        assertEquals(0, b.resumed);
+        assertEquals(everyRowNumberedFrom(100), projected);
+    }
+
+    @Test
+    public void testDrainThatLostItsCursorStopsAndLeavesItToTheOtherEngine() {
+        String cursor = projection();
+        a.projection.step();
+        now += LEASE;
+        b.page(cursor, 10);
+        try {
+            a.projection.run();
+            fail("b holds it");
+        } catch (CursorInterruptedException e) {
+            assertEquals(CursorResource.RUNNING_ELSEWHERE, e.getState());
+        }
+        assertEquals("its last page is not saved", 10, projected.size());
+        assertEquals("b's end to tell", CursorResource.OPEN, savedState(cursor));
+        assertEquals("b reads it", 0, pointsInTimeDeleted);
+        assertEquals("b's", 1, heartbeats);
+        b.projection.run();
+        assertEquals(everyRowNumberedFrom(100), projected);
+        assertEquals(CursorResource.DONE, savedState(cursor));
+    }
+
+    @Test
+    public void testEngineThatReadTheLastRowAfterItLostTheCursorDoesNotSayDone() {
+        String cursor = projection();
+        while (a.projection.step());
+        now += LEASE;
+        b.page(cursor, 10);
+        try {
+            a.projection.drain.end(null);
+            fail("b holds it");
+        } catch (CursorInterruptedException e) {
+            assertEquals(CursorResource.RUNNING_ELSEWHERE, e.getState());
+        }
+        assertEquals(CursorResource.OPEN, savedState(cursor));
+        b.projection.run();
+        assertEquals(everyRowNumberedFrom(100), projected);
+        assertEquals(CursorResource.DONE, savedState(cursor));
+    }
+
+    @Test
+    public void testSecondRunThatReadsOtherRowsFailsTheProjectionOnEveryEngine() {
+        secondRunFails(() -> firstRow = 1);
+    }
+
+    @Test
+    public void testSecondRunThatEndsBeforeTheFirstOneGotFailsTheProjectionOnEveryEngine() {
+        secondRunFails(() -> total = 10); //all of them as before
+    }
+
+    private void secondRunFails(Runnable change) {
+        String cursor = projection();
+        a.projection.step();
+        a.projection.step();
+        now += LEASE;
+        change.run();
+        b.page(cursor, 10);
+        try {
+            b.projection.run();
+            fail("rows of the first run are left over");
+        } catch (CursorInterruptedException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("gave other rows"));
+        }
+        assertEquals(CursorResource.FAILED, savedState(cursor));
+        assertEquals("a finds out that it lost the cursor", CursorResource.RUNNING_ELSEWHERE, a.refusal(cursor).getState());
+        for (Engine engine : Arrays.asList(a, b, new Engine("c"))) {
+            CursorInterruptedException refusal = engine.refusal(cursor);
+            assertEquals(CursorResource.FAILED, refusal.getState());
+            assertNull("asking again does not help", refusal.getRetryAfterSeconds());
+        }
+    }
+
+    @Test
+    public void testSecondRunReadsPagesOfTheFirstRunsSizeWhateverIsAsked() {
+        String cursor = projection();
+        a.projection.step();
+        now += LEASE;
+        b.page(cursor, 7);
+        assertEquals(10, b.projection.size);
+        b.projection.run();
+        assertEquals(CursorResource.DONE, savedState(cursor));
+    }
+
+    @Test
+    public void testThirdRunIsCheckedAgainstTheFurthestPageAnyRunSaved() {
+        String cursor = projection();
+        a.projection.step();
+        a.projection.step();
+        now += LEASE;
+        b.page(cursor, 10);
+        b.projection.step();
+        assertEquals("b is not as far", "10x2", cursorDocs.get("q/" + cursor).position.getPages());
+        now += LEASE;
+        Engine c = new Engine("c");
+        c.page(cursor, 10);
+        c.projection.run();
+        assertEquals(everyRowNumberedFrom(100), projected);
+        assertEquals("10x3", cursorDocs.get("q/" + cursor).position.getPages());
+    }
+
+    @Test
+    public void testProjectionWhoseEngineDiedBeforeItsFirstPageStartsFresh() {
+        String cursor = projection();
+        firstFree = 500; //another cursor saved rows meanwhile
+        now += LEASE;
+        b.page(cursor, 7);
+        assertEquals("no page to compare with", 7, b.projection.size);
+        b.projection.run();
+        assertEquals(everyRowNumberedFrom(500), projected);
+    }
+
+    @Test
+    public void testEndedProjectionAnswersAnEmptyPageOnAnotherEngineAndIsNotRunAgain() {
+        String cursor = projection();
+        a.projection.run();
+        projected.clear();
+        assertEquals("nobody holds it", Collections.emptyList(), b.page(cursor, 10));
+        assertFalse(b.projection.started);
+        assertEquals(CursorResource.DONE, savedState(cursor));
+    }
+
+    @Test
+    public void testProjectionWhosePositionIsNotSavedDoesNotWriteThatPage() {
+        String cursor = projection();
+        a.projection.step();
+        saveFailure = new IllegalStateException("system index down");
+        try {
+            a.projection.run();
+            fail("another run could not be checked against those rows");
+        } catch (IllegalStateException e) {
+            assertEquals(saveFailure, e);
+        }
+        assertEquals(10, projected.size());
+        saveFailure = null;
+        now += LEASE;
+        assertEquals("its end was not saved either", CursorResource.OPEN, savedState(cursor));
+        b.page(cursor, 10);
+        b.projection.run();
+        assertEquals("so another engine runs it again", everyRowNumberedFrom(100), projected);
+    }
+
+    @Test
+    public void testProjectionWhoseEndIsNotSavedIsRunAgainOnAnotherEngineAndDoesNotShortenItsQuery() {
+        String cursor = projection();
+        a.pages.create("q", cursor, 10);
+        while (a.projection.step());
+        saveFailure = new IllegalStateException("no answer");
+        a.projection.end(null);
+        saveFailure = null;
+        assertFalse("a drained query expires sooner, and its Point in Time with it",
+                a.store.getCursorResource("q", cursor).get().isDrained());
+        assertEquals(0, pointsInTimeDeleted);
+        now += LEASE;
+        b.pages.create("q", cursor, 10);
+        b.projection.run();
+        assertEquals(CursorResource.DONE, savedState(cursor));
+        assertEquals(everyRowNumberedFrom(100), projected);
+    }
+
+    @Test
+    public void testOldDrainDoesNotTakeThePointInTimeOfTheRunThatFollowedOnItsEngine() {
+        String cursor = projection();
+        a.pages.create("q", cursor, 10);
+        a.projection.step();
+        Projection old = a.projection;
+        now += LEASE;
+        b.pages.create("q", cursor, 10);
+        assertEquals(CursorResource.RUNNING_ELSEWHERE, a.refusal(cursor).getState());
+        now += LEASE;
+        a.pages.create("q", cursor, 10);
+        String context = PointInTimes.cursorContext("q", cursor);
+        PointInTimes.register(context, new PointInTimes.Handle("pit", 1000, () -> pointsInTimeDeleted++));
+        try {
+            old.run();
+            fail("the old drain read on");
+        } catch (CursorInterruptedException expected) {
+            assertTrue("the new run reads it", PointInTimes.get(context).isPresent());
+        }
+        assertEquals(0, pointsInTimeDeleted);
+        a.projection.run();
+        assertEquals(CursorResource.DONE, savedState(cursor));
+        assertEquals(1, pointsInTimeDeleted);
+    }
+
+    @Test
+    public void testProjectionIsNotRunAgainWhileAnotherOfItsQueryRunsThere() {
+        String cursor = projection();
+        a.pages.create("q", cursor, 10);
+        a.projection.step();
+        now += LEASE;
+        String other = b.cursors.create("q", consistent(new ProjectionCursorRequest())).get().getResourceId();
+        b.pages.create("q", other, 10);
+        CursorInterruptedException refusal = b.refusal(cursor);
+        assertTrue(refusal.getMessage(), refusal.getMessage().contains("another projection of its query is running"));
+        assertNull("asking again does not help", refusal.getRetryAfterSeconds());
+        assertEquals("not taken", "a", cursorDocs.get("q/" + cursor).engine);
+    }
+
+    @Test
+    public void testDrainOfACursorDeletedOnAnotherEngineStops() {
+        String cursor = projection();
+        a.projection.step();
+        cursorDocs.clear();
+        try {
+            a.projection.run();
+            fail("nobody can ask for it any more");
+        } catch (CursorInterruptedException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("it was deleted"));
+        }
+        assertEquals(10, projected.size());
+        assertEquals("no other engine reads it", 1, pointsInTimeDeleted);
+        assertEquals(0, heartbeats);
+    }
+
+    @Test
+    public void testProjectionOnAScrollStaysOnItsEngine() {
+        String cursor = cursor(new ProjectionCursorRequest().async(true));
+        a.page(cursor, 10);
+        assertEquals("1", cursor);
+        assertEquals(0, heartbeats);
+        a.projection.step();
+        now += LEASE;
+        CursorInterruptedException refusal = b.refusal(cursor);
+        assertNull(refusal.getRetryAfterSeconds());
+        assertTrue(refusal.getMessage(), refusal.getMessage().contains("projection cursor that reads one Point in Time"));
+        a.projection.run();
+        assertEquals(everyRowNumberedFrom(100), projected);
+        assertEquals(CursorResource.DONE, savedState(cursor));
+    }
+
+    /** a later version may save the position of a cursor that this one can't go on with */
+    @Test
+    public void testSavedPositionOfACursorThisVersionCannotContinueIsRefused() {
+        String cursor = cursor();
+        a.page(cursor, 10);
+        cursorDocs.get("q/" + cursor).request = consistent(new CreateGraphCursorRequest(new CreatePageRequest(10)));
+        now += LEASE;
+        assertNull(b.refusal(cursor).getRetryAfterSeconds());
         assertEquals(0, b.resumed);
     }
 

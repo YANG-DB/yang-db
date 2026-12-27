@@ -104,14 +104,16 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse.resources.pageMaxBytes` (default 524288, 512 KB of JSON) are saved: a larger page is still returned, only not
   saved, so each write stays small next to the domain's heap (a 100,000-row page is many MB; 0 saves no page). Saved
   pages grow the index with the rows clients fetch: size `fuse_system` for that, or set
-  `fuse.resources.durable = false`. An existing `fuse_system` index keeps its older mapping (version 2 to 5): the
+  `fuse.resources.durable = false`. An existing `fuse_system` index keeps its older mapping (version 2 to 6): the
   new fields are mapped dynamically, which works, and the mapping isn't updated;
 - since 0.16 (F35.3a) a cursor's document records the engine task that holds its iterator (`engine`, an id each task
   draws when it starts) and when that task last served it a page (`heartbeat`). That is one more small update to
   `fuse_system` per page; the `index` permission covers it. After a restart, or on another task, the cursor is still
   listed and described with a `state`:
   - `done`: it returned its last page;
-  - `running_elsewhere`: another task served it a page within `fuse.resources.cursorLeaseMillis` (default 30000);
+  - `running_elsewhere`: another task served it a page within `fuse.resources.cursorLeaseMillis` (default 30000), or
+    still runs its projection on a Point in Time;
+  - `failed` (0.21.0): its projection failed, so rows may be missing from the saved results;
   - `interrupted`: anything else.
 
   Its saved pages are listed and served. Since 0.21.0 (F35.3b) a cursor on a **Point in Time** also continues there:
@@ -120,8 +122,8 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   paging, still answers **409** with the reason, and its client re-posts the query. Which cursors move, and what that
   costs: "Without sticky sessions" below. Within the lease time after the old task's last page, a cursor shows
   `running_elsewhere`, even if that task is gone. The cursor's document also records its position (`pointInTime`,
-  `queryCreated`, `pagesReturned`, `rowsDigest`; no rows), in mapping version 6. The permissions are the same: the
-  document is read, updated and indexed as before. Since 0.21.0 (F35.3b, the
+  `queryCreated`, `pagesReturned`, `rowsDigest`, and `firstRow` for a projection; no rows), in mapping version 7. The
+  permissions are the same: the document is read, updated and indexed as before. Since 0.21.0 (F35.3b, the
   plan read back; in 0.18.0 to 0.20.0 the plan was not saved, Q60) a query document also carries its chosen plan in a compact form (field `plan`, `"version":2`, and
   `maxRows`), so a **new** cursor on a query read back after a restart, or on another task, is created there instead
   of answering 409; that task then holds the new cursor. Queries saved by an earlier version, plans with a join and
@@ -531,7 +533,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
 **Status: built for 0.21.0, checked in Docker, not run on AWS.** From 0.21.0 a cursor on a Point in Time continues on
 another engine task, or after a restart. Verified: two engine containers on one OpenSearch 2.19 container, without a load
 balancer (`docker/e2e/cursor_handover.py`, in CI): no row missing or repeated against a run on one engine, a live
-lease refused, an expired one taken over, and the same after a restart of the first engine. **Not verified:** everything
+lease refused, an expired one taken over, the same after a restart of the first engine, and an async projection whose
+engine was killed halfway run to its end by the other, with the same documents. **Not verified:** everything
 that needs AWS, see the checklist below (all items: not run). Until it is run, **keep the target group's
 stickiness on** (the template does, `stickiness.type` `lb_cookie`) for production traffic.
 
@@ -543,6 +546,15 @@ task that holds it. A task that is asked for the next page of a cursor it doesn'
 - else takes the cursor over, runs the saved plan again on the same snapshot, reads past the pages already returned,
   checks that they hold the same rows, and returns the next page
   ([design](../revival/F35_DURABLE_CURSORS.md)). The former holder, if it is still there, is then refused in its turn.
+
+A **projection** is run again from its first row instead, on the same snapshot, and overwrites the rows saved before.
+The client restarts it by asking the same cursor for a page again: no task picks it up by itself. If the second run
+reads other rows, the projection ends `failed`. `GET .../projection/progress` is answered only by the task that runs it
+(`404` elsewhere), so without stickiness poll the cursor's `state`: `running_elsewhere` or `open` while it runs, then
+`done` or `failed`; `interrupted` means that its task is gone and a page request restarts it. This holds on a Point in
+Time only: a projection on scroll paging shows `interrupted` on the other tasks 30 s after it started, although it
+runs. Rows that OpenSearch refused don't change the state: `done` says that every row was read, and only the progress
+record counts the refused ones (`errors`), so compare the number of saved rows when that matters.
 
 **What can then be removed.** The design keeps stickiness as an optimisation (a client usually stays on the task that
 holds its iterator, which avoids a replay), so removing it is a choice, not a requirement:
@@ -559,12 +571,13 @@ future edit of the `TargetGroupAttributes` block.
 
 - The cursor uses **Point in Time**: `"consistent": true` on the cursor request, or `opensearch.paging.mode = pit` for
   the engine. The shipped configuration uses `scroll`, whose cursors stay on their task and answer `409` elsewhere.
-- It is a `paths`, `forwardPaths`, `csv` or `subgraph` cursor, on a query without inner queries and whose plan has no
-  join. Other cursors (graph, count, find paths, neighbourhood, projection) answer `409` with the reason; their saved
+- It is a `paths`, `forwardPaths`, `csv`, `subgraph` or `projection` cursor, on a query without inner queries and whose
+  plan has no join. Other cursors (graph, count, find paths, neighbourhood) answer `409` with the reason; their saved
   pages are still read.
-- The Point in Time has not expired: every page extends it by the query's `ttl`. The query has not expired either: a
-  `_volatile` query leaves `fuse_system` its `ttl` after it was **posted**, whatever is read, and another task then
-  answers `404`. Set a `ttl` longer than a client reads.
+- The Point in Time has not expired: every page extends it by the query's `ttl`. The query has not expired either: such
+  a cursor moves the expiry of its `_volatile` query with every page and heartbeat, and one `ttl` after the last one
+  another task answers `404`. Set a `ttl` longer than the lease plus a client's longest pause; for a projection, longer
+  than it takes to notice that its task is gone.
 - **A client waits for the lease.** Without stickiness, each page that lands on another task than the one before waits
   up to `fuse.resources.cursorLeaseMillis` (default 30000) and then costs a second reading of all earlier pages. So a
   long cursor spread over tasks is slow. Stickiness avoids both; a lower lease shortens the wait, at one more small

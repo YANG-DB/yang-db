@@ -108,6 +108,8 @@ public class PersistentResourceStore implements ResourceStore {
     public static final String QUERY_CREATED = "queryCreated";
     public static final String PAGES_RETURNED = "pagesReturned";
     public static final String ROWS_DIGEST = "rowsDigest";
+    /** the rowId of the first row a projection's cursor saves, once it has read one */
+    public static final String FIRST_ROW = "firstRow";
     static final int DELETE_BATCH = 1000;
     /**
      * setting: the largest page, in bytes of its rows' JSON, that is saved (F35.2). A larger page is still returned,
@@ -254,12 +256,12 @@ public class PersistentResourceStore implements ResourceStore {
                 return Arrays.asList(response.getHits().getHits()).stream()
                         .map(hit -> {
                             try {
-                                return buildQueryResource(hit.getId(),hit.getSourceAsMap());
+                                return isExpired(hit.getSourceAsMap()) ? null : buildQueryResource(hit.getId(),hit.getSourceAsMap());
                             } catch (IOException e) {
                                 e.printStackTrace();
                             }
                             return null;
-                        }).filter(Objects::nonNull).filter(q -> !isExpired(q)).collect(Collectors.toList());
+                        }).filter(Objects::nonNull).collect(Collectors.toList());
             } catch (IndexNotFoundException e) {
                 createSystemIndex();
 
@@ -291,20 +293,23 @@ public class PersistentResourceStore implements ResourceStore {
 
     /**
      * a saved query that is not {@code _stored} lives for its ttl, like the in-memory one (the document is removed by
-     * the expiry clean-up of F22.3 / F35.2; until then it is just not served)
+     * the expiry clean-up of F22.3 / F35.2; until then it is just not served), and longer while a cursor of it that may
+     * move is read ({@link #extendQuery}). A document written before F35.3a has no expiry time, nor a storage type before F35.1
      */
-    private static boolean isExpired(QueryResource resource) {
-        final QueryMetadata metadata = resource.getQueryMetadata();
-        return metadata.getStorageType() != _stored && metadata.getCreationTime() + metadata.getTtl() < System.currentTimeMillis();
+    private static boolean isExpired(Map<String, Object> query) {
+        final Object expiresAt = query.get(SystemResourceKind.EXPIRES_AT);
+        if (expiresAt != null) return Long.parseLong(expiresAt.toString()) < System.currentTimeMillis();
+        final Object storageType = query.get(STORAGE_TYPE);
+        return storageType != null && !_stored.name().equals(storageType.toString())
+                && Long.parseLong(query.get(CREATION_TIME).toString()) + Long.parseLong(query.get(TTL).toString()) < System.currentTimeMillis();
     }
 
     @Override
     public Optional<QueryResource> getQueryResource(String queryId) {
         try {
             final GetResponse response = client.prepareGet(SYSTEM, queryId).get();
-            if (isQueryResource(response))
-                return Optional.of(buildQueryResource(queryId, response.getSource())).filter(q -> !isExpired(q))
-                        .map(this::withSavedCursors);
+            if (isQueryResource(response) && !isExpired(response.getSource()))
+                return Optional.of(withSavedCursors(buildQueryResource(queryId, response.getSource())));
         } catch (IndexNotFoundException e) {
             final CreateIndexResponse response = createSystemIndex();
             if(response.isAcknowledged()) {
@@ -351,16 +356,19 @@ public class PersistentResourceStore implements ResourceStore {
     private static CursorPosition position(Map<String, Object> source) {
         return source.get(POINT_IN_TIME) == null ? null : new CursorPosition(source.get(POINT_IN_TIME).toString(),
                 ((Number) source.get(QUERY_CREATED)).longValue(), source.get(PAGES_RETURNED).toString(),
-                ((Number) source.get(ROWS_DIGEST)).longValue());
+                ((Number) source.get(ROWS_DIGEST)).longValue(),
+                source.get(FIRST_ROW) == null ? null : ((Number) source.get(FIRST_ROW)).longValue());
     }
 
     /**
-     * the state of a saved cursor this engine task has no iterator for: done when it returned its last page; running
+     * the state of a saved cursor this engine task has no iterator for: done when it returned its last page, failed when
+     * it is a projection that did (both stay); running
      * elsewhere when another engine task served it a page within the lease time; else interrupted (its engine task
      * restarted or stopped, or the document predates F35.3a)
      */
     String restoredState(Map<String, Object> source, long now) {
-        if (CursorResource.DONE.equals(String.valueOf(source.get(STATE)))) return CursorResource.DONE;
+        final String state = String.valueOf(source.get(STATE));
+        if (CursorResource.DONE.equals(state) || CursorResource.FAILED.equals(state)) return state;
         final Object engine = source.get(SystemResourceKind.ENGINE);
         return engine != null && !engineId.equals(engine.toString()) && heartbeat(source) + cursorLeaseMillis > now ?
                 CursorResource.RUNNING_ELSEWHERE : CursorResource.INTERRUPTED;
@@ -674,7 +682,8 @@ public class PersistentResourceStore implements ResourceStore {
                             .field(SystemResourceKind.EXPIRES_AT, query == null ? null : pageExpiresAt(query, query.getCreationTime()))
                             .endObject())
                     .execute().actionGet();
-            if (position != null) cursorResource.withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), now, 0));
+            if (position != null) cursorResource.withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), now, 0,
+                    query == null ? 0 : query.getCreationTime()));
             return response.status() == RestStatus.CREATED || response.status() == RestStatus.OK;
         } catch (IndexNotFoundException e) {
             createSystemIndex();
@@ -715,7 +724,7 @@ public class PersistentResourceStore implements ResourceStore {
             if (expiresAt != null && Long.parseLong(expiresAt.toString()) < now) return Optional.empty();
             final long last = heartbeat(response.getSource());
             return Optional.of(restoredCursor(response.getSource(), now)
-                    .withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), last, last + cursorLeaseMillis - now)));
+                    .withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), last, last + cursorLeaseMillis - now, 0)));
         } catch (IndexNotFoundException e) {
             return Optional.empty();
         } catch (IOException e) {
@@ -728,22 +737,24 @@ public class PersistentResourceStore implements ResourceStore {
      * page, as before F35.3b
      */
     @Override
-    public boolean renewCursor(String queryId, CursorResource cursor) {
+    public boolean renewCursor(QueryMetadata query, CursorResource cursor) {
         synchronized (cursor) {
             return cursor.getLease() == null
                     || System.currentTimeMillis() - cursor.getLease().getHeartbeat() < cursorLeaseMillis / 3
-                    || writeAsHolder(queryId, cursor, new HashMap<>());
+                    || writeAsHolder(query, cursor, new HashMap<>());
         }
     }
 
     @Override
-    public boolean saveCursor(String queryId, CursorResource cursor) {
+    public boolean saveCursor(QueryMetadata query, CursorResource cursor) {
         final Map<String, Object> doc = new HashMap<>();
         doc.put(STATE, cursor.getState());
         doc.put(PAGES_RETURNED, cursor.getPosition().getPages());
         doc.put(ROWS_DIGEST, cursor.getPosition().getDigest());
+        if (cursor.getPosition().getFirstRow() != null) doc.put(FIRST_ROW, cursor.getPosition().getFirstRow());
         synchronized (cursor) {
-            return writeAsHolder(queryId, cursor, doc);
+            //a heartbeat may have found the document gone just now
+            return cursor.getLease() == null || writeAsHolder(query, cursor, doc);
         }
     }
 
@@ -754,18 +765,23 @@ public class PersistentResourceStore implements ResourceStore {
      *
      * @return false when another engine task holds the cursor
      */
-    private boolean writeAsHolder(String queryId, CursorResource cursor, Map<String, Object> doc) {
+    private boolean writeAsHolder(QueryMetadata query, CursorResource cursor, Map<String, Object> doc) {
         final long now = System.currentTimeMillis();
+        final Long expiresAt = pageExpiresAt(query, now);
+        final boolean extend = expiresAt != null && now - cursor.getLease().getQueryExtended() >= cursorLeaseMillis / 3;
+        //before the cursor's: a cursor can't be found without its query
+        final long queryExtended = extend && extendQuery(query, expiresAt) ? now : cursor.getLease().getQueryExtended();
+        doc.put(SystemResourceKind.EXPIRES_AT, expiresAt);
         doc.put(SystemResourceKind.ENGINE, engineId);
         doc.put(SystemResourceKind.HEARTBEAT, now);
-        final String id = cursorDocId(queryId, cursor.getCursorId());
+        final String id = cursorDocId(query.getId(), cursor.getCursorId());
         long seqNo = cursor.getLease().getSeqNo();
         long primaryTerm = cursor.getLease().getPrimaryTerm();
         while (true) {
             try {
                 final org.opensearch.action.update.UpdateResponse response = client.prepareUpdate(SYSTEM, id).setDoc(doc)
                         .setIfSeqNo(seqNo).setIfPrimaryTerm(primaryTerm).get();
-                cursor.withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), now, 0));
+                cursor.withLease(new CursorLease(response.getSeqNo(), response.getPrimaryTerm(), now, 0, queryExtended));
                 return true;
             } catch (RuntimeException e) {
                 final RestStatus status = org.opensearch.ExceptionsHelper.status(e);
@@ -777,7 +793,7 @@ public class PersistentResourceStore implements ResourceStore {
                 final GetResponse current = client.prepareGet(SYSTEM, id).get();
                 final boolean held = current.isExists() && engineId.equals(current.getSource().get(SystemResourceKind.ENGINE));
                 if (held && doc.entrySet().stream().allMatch(field -> isSame(field.getValue(), current.getSource().get(field.getKey())))) {
-                    cursor.withLease(new CursorLease(current.getSeqNo(), current.getPrimaryTerm(), now, 0));
+                    cursor.withLease(new CursorLease(current.getSeqNo(), current.getPrimaryTerm(), now, 0, queryExtended));
                     return true;
                 }
                 if (status != RestStatus.CONFLICT) throw e;
@@ -788,20 +804,40 @@ public class PersistentResourceStore implements ResourceStore {
         }
     }
 
+    /**
+     * the query expires at {@code expiresAt}: one that is read for longer than its ttl is still found by another engine
+     * task, as it is kept in memory by its use. Not a query posted since under the same id, which has its own ttl.
+     *
+     * @return false when it was not written: the cursor is still held, and its next write tries again
+     */
+    private boolean extendQuery(QueryMetadata query, long expiresAt) {
+        try {
+            final GetResponse saved = client.prepareGet(SYSTEM, query.getId()).setFetchSource(CREATION_TIME, null).get();
+            if (saved.isExists() && isSame(query.getCreationTime(), saved.getSource().get(CREATION_TIME))) {
+                //another cursor of the query may move it at the same time
+                client.prepareUpdate(SYSTEM, query.getId()).setDoc(SystemResourceKind.EXPIRES_AT, expiresAt).setRetryOnConflict(3).get();
+            }
+            return true;
+        } catch (RuntimeException e) {
+            LOGGER.warn("expiry of query {} not moved: {}", query.getId(), e.toString());
+            return false;
+        }
+    }
+
     /** a number read back from a document may be an Integer where a Long was written */
     private static boolean isSame(Object written, Object read) {
         return String.valueOf(written).equals(String.valueOf(read));
     }
 
     @Override
-    public Runnable keepCursorAlive(String queryId, CursorResource cursor) {
+    public Runnable keepCursorAlive(QueryMetadata query, CursorResource cursor) {
         final long interval = Math.max(100, cursorLeaseMillis / 3);
         final java.util.concurrent.ScheduledFuture<?> beat = HEARTBEATS.scheduleWithFixedDelay(() -> {
             try {
-                renewCursor(queryId, cursor);
+                renewCursor(query, cursor);
             } catch (RuntimeException e) {
                 //the write after the page tells whether the cursor is still held
-                LOGGER.warn("heartbeat of cursor {}/{} not written: {}", queryId, cursor.getCursorId(), e.toString());
+                LOGGER.warn("heartbeat of cursor {}/{} not written: {}", query.getId(), cursor.getCursorId(), e.toString());
             }
         }, interval, interval, java.util.concurrent.TimeUnit.MILLISECONDS);
         return () -> beat.cancel(false);

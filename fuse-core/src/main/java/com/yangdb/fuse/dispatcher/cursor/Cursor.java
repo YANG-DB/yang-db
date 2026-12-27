@@ -54,10 +54,13 @@ public interface Cursor<T> extends CursorRuntimeProvision {
     }
 
     /**
-     * Runs {@code then} once a cursor that reads on after it answered ({@link #isBusy()}) has read its last row or
-     * failed, on the thread that read it; at once if it already has. Any other cursor never runs it: {@link #isExhausted} says when it ends.
+     * Given before each page call until the cursor has ended. A cursor that reads its whole query in one page call, or on
+     * after it (a projection), reports that reading to {@code drain}, and reads nothing without one.
+     *
+     * @return false for any other cursor, which ignores it: {@link #isExhausted} says when that one ends
      */
-    default void whenExhausted(Runnable then) {
+    default boolean takeDrain(Drain drain) {
+        return false;
     }
 
 }

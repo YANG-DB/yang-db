@@ -100,8 +100,8 @@ public class LoggingCursor implements Cursor {
     }
 
     @Override
-    public void whenExhausted(Runnable then) {
-        cursor.whenExhausted(then);
+    public boolean takeDrain(Drain drain) {
+        return cursor.takeDrain(drain);
     }
 
 

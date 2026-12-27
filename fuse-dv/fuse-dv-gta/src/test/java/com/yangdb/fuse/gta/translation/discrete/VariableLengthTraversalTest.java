@@ -163,7 +163,7 @@ public class VariableLengthTraversalTest {
                 new QueryMetadata(CreateQueryRequestMetadata.StorageType._volatile, "q", "q", false, 0, 0));
         Mockito.when(resource.getExecutionPlan()).thenReturn(plan);
         Mockito.when(resource.getAsgQuery()).thenReturn(query);
-        return new TraversalCursorContext(null, null, null, ONT.get(), resource, request, null, traversal(plan));
+        return new TraversalCursorContext(null, null, null, ONT.get(), resource, request, "1", null, traversal(plan));
     }
 
     private static List<Assignment> rows(Rel.Direction dir, int n, int m) {

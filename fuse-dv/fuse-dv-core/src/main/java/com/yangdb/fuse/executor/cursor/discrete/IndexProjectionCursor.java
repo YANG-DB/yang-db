@@ -23,6 +23,7 @@ package com.yangdb.fuse.executor.cursor.discrete;
 import com.google.common.base.Throwables;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
+import com.yangdb.fuse.dispatcher.cursor.Drain;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.ontology.schema.PartitionResolver;
 import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
@@ -132,13 +133,14 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
 
     /**
      * The transformer, created on the first page: it numbers the rows (rowId) from one past the highest rowId already
-     * saved for this query, so a second projection cursor on the same query continues the numbering.
+     * saved for this query, so a second projection cursor on the same query continues the numbering, and one run again
+     * on another engine task (F35.3b) numbers them as the first time.
      */
     private ProjectionTransformer transformer() {
         if (transformer == null) {
             // the ontology's own saved-results index, created with its mapping on the first save (ROADMAP F22.3)
             resolver = new PartitionResolver.StaticPartitionResolver(ProjectionIndex.ensure(this.context.getClient(), context.getOntology()));
-            long firstRow = ProjectionReader.nextRowId(this.context.getClient(), context.getQueryResource().getQueryMetadata().getId());
+            long firstRow = drain.firstRow(() -> ProjectionReader.nextRowId(this.context.getClient(), context.getQueryResource().getQueryMetadata().getId()));
             transformer = new ProjectionTransformer(new Ontology.Accessor(context.getOntology()), firstRow);
         }
         return transformer;
@@ -150,24 +152,28 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         final Query pattern = context.getQueryResource().getQuery();
         builder.withPattern(pattern)
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
-                .withCursorId(context.getQueryResource().getCurrentCursorId())
+                .withCursorId(context.getCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime());
 
         final String queryId = context.getQueryResource().getQueryMetadata().getId();
-        if (async() && progress.get(queryId).map(p -> p.getState() == ProjectionProgress.State.running).orElse(false)) {
-            // a drain of this query is already running: report it, never start a second one
+        if (drain == null || async() && progress.get(queryId).map(p -> p.getState() == ProjectionProgress.State.running).orElse(false)) {
+            // it has ended (F35.3b), or a drain of this query is already running: report it, never start a second one
+            return builder.build();
+        }
+        // busy from now, also while the drain waits for a pool thread: no client call marks the query as used. Once only:
+        // its rows can't be read a second time, that takes the cursor to be opened again
+        if (!started.compareAndSet(false, true)) {
             return builder.build();
         }
         progress.start(queryId);
-        // busy from now, also while the drain waits for a pool thread: no client call marks the query as used
-        drains.incrementAndGet();
+        drain.begin();
         // Q72: the cursor's budget is bound to this thread only: a drain on a pool thread takes it along
         final BudgetScope budget = BudgetScope.current();
         if (async()) {
             try {
                 progress.executor().submit(() -> drain(queryId, numResults, budget));
             } catch (RuntimeException e) { // the pool refused it (shut down)
-                drainEnded();
+                drainEnded(e);
                 progress.failed(queryId, e);
             }
         } else {
@@ -180,27 +186,28 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     /** true while a drain is queued or running: its query must not expire under it (Q70) */
     @Override
     public boolean isBusy() {
-        return drains.get() > 0;
+        return started.get() && !ended;
     }
 
-    /** the answer has no rows, and an async one comes while the drain still reads: the drain tells the end */
+    /** the one it was given last is the one it reads for: they are all of this cursor */
     @Override
-    public boolean isExhausted(int asked, int returned) {
-        return drained.isDone();
+    public boolean takeDrain(Drain drain) {
+        if (!started.get()) {
+            this.drain = drain;
+        }
+        return true;
     }
 
-    @Override
-    public void whenExhausted(Runnable then) {
-        // it may run on the pool thread, where nobody else would see it fail
-        drained.thenRun(then).exceptionally(e -> {
-            LOGGER.warn("the end of a projection cursor was not saved", e);
-            return null;
-        });
-    }
-
-    private void drainEnded() {
-        drains.decrementAndGet();
-        drained.complete(null);
+    /** idle before the record says it ended: whoever sees `done` or `failed` finds the cursor idle, and its end saved */
+    private Throwable drainEnded(Throwable failure) {
+        try {
+            drain.end(failure);
+            return failure;
+        } catch (RuntimeException e) { // another engine task holds the cursor
+            return failure == null ? e : failure;
+        } finally {
+            ended = true;
+        }
     }
 
     private boolean async() {
@@ -215,10 +222,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             savePages(queryId, numResults, budget);
         } catch (RuntimeException | Error e) { // never let a failure kill the pool thread
             failure = e;
-        } finally {
-            // idle before the record says it ended: whoever sees `done` or `failed` finds the cursor idle
-            drainEnded();
         }
+        failure = drainEnded(failure);
         RuntimeException refused = takeRefusals();
         if (failure == null) {
             BudgetBreach stopped = budget == null ? null : budget.getBreach();
@@ -309,6 +314,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         AssignmentsQueryResult result;
         try {
             result = super.toQuery(numResults);
+            // the rows' own cursor, not the query's latest: a second run of it writes the same documents
+            result.setCursorId(this.context.getCursorId());
         } finally {
             if (profiled == null) {
                 scope.close();
@@ -316,6 +323,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         }
         long read = scope.requestNanos() - readBefore;
         if (result.getAssignments().isEmpty()) {
+            drain.read(numResults, result);
             progress.time(result.getQueryId(), read, System.nanoTime() - start - read, 0);
             return result;
         }
@@ -325,6 +333,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         //load bulk requests
         Tuple2<Response, BulkRequestBuilder> bulk = LoadUtils.load(resolver, this.context.getClient(), (DataTransformerContext) context, IndexRequest.OpType.INDEX);
         long writeStart = System.nanoTime();
+        //the position first: another engine task checks its reading against every row that may be written
+        drain.read(numResults, result);
         //submit bulk request
         bulks.send(bulk._2(), bulk._1());
         progress.time(result.getQueryId(), read, writeStart - start - read, System.nanoTime() - writeStart);
@@ -340,9 +350,8 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     // the causes of refused documents a record names at most; the log has the refusal of every document
     private static final int MAX_REFUSALS = 10;
     private final Map<String, FuseError> refusals = new LinkedHashMap<>();
-    // drains queued or running: counted, so one ending never clears another's (two calls racing past the running check)
-    private final java.util.concurrent.atomic.AtomicInteger drains = new java.util.concurrent.atomic.AtomicInteger();
-    // this cursor's first drain read its last row or failed: its rows can't be read again
-    private final java.util.concurrent.CompletableFuture<Void> drained = new java.util.concurrent.CompletableFuture<>();
+    private volatile Drain drain;
+    private final java.util.concurrent.atomic.AtomicBoolean started = new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile boolean ended;
 
 }
