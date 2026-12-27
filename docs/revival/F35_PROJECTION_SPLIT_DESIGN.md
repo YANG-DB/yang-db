@@ -48,7 +48,7 @@ client cut the query itself by a field range, and part of the gain may be the se
 | PIT `slice {id, max}` | Yes, on the same PIT and `max` | Reads got 14 times dearer at 8 workers | No |
 | **`_seq_no` ranges** | Yes: a document's `_seq_no` is fixed inside a PIT | Reads stayed at 82 to 110 ms a page | **Yes** |
 | A range on a user's field | Yes | Needs a suitable field; rows without it are in no slice; scattered values gained nothing on the laptop | No |
-| One shard per slice (search `preference`) | Yes | K is tied to the shard count, and the tutorial and smoke indices have one shard | Later, for large multi-shard sources |
+| One shard per slice (search `preference`) | Yes | K is tied to the shard count; the smoke's Horse index has one shard | Later, for large multi-shard sources |
 
 - **The bounds:** read the highest `_seq_no` on the PIT and cut `[0, max]` into K equal ranges; the last one has no upper end. The bounds are saved
   and never computed again.
@@ -70,8 +70,8 @@ element, but its row count is not known in advance (section 3), and slicing one 
 | Index per slice, shared by the ontology's projections | At most K indices per ontology | Delete stays a delete by query; two split projections compete again | Fallback, if index count hurts |
 | **One index, K primary shards** | Reading, aggregating, listing and deleting stay as they are | **Not measured**; each bulk goes to all shards; the existing `projection_<ontology>` index keeps its one shard, so it needs a new index anyway | **Measure first** |
 
-- **Name:** `projection_<ontology>.<hash of query id and its creation time>.<slice>`. An ontology's name never puts a dot in an index name
-  (`ProjectionIndex.name`), so nothing collides. The `projection*` pattern covers it for reads and in the
+- **Name:** `projection_<ontology>.<hash of query id, its creation time and cursor id>.<slice>`. An ontology's name never puts a dot in an index name
+  (`ProjectionIndex.name`), and two projections of one query get different indices. The `projection*` pattern covers it for reads and in the
   [engine role](../deploy/aws.md).
 - **Mapping and settings:** those of today's index: the ontology's mapping, 1 primary shard, the configured replicas and codec. The
   engine that writes the plan creates all K indices before any slice starts.
@@ -97,6 +97,9 @@ Reading assumes numbers from 0 without gaps for `page=n` (`ProjectionReader.read
 - **The check:** a slice must read exactly the rows counted for it. More or fewer makes it `failed`, never `done`.
 - **All rows carry the parent cursor's id**, as the rows of one cursor do today. So `othersSavedFrom` does not mistake a sibling slice for another
   projection, and the document id (query, cursor and row) does not depend on who writes it.
+- **The numbers are reserved before the rows exist.** Another projection of the query, on any engine, would start one past the highest *saved* row and
+  land inside the reserved range. So while a split projection of a query runs, a new projection of that query is refused with 409, by
+  reading the parent document. An engine of an older version does not know this rule: finish the rollout before using `slices`.
 - **One limit:** an entity id stored in two indices of a type is one row today (up to 1,000,000 matches remembered per cursor). Inside a slice
   that fails the count; across two slices it is saved twice. The guide must say that split needs ids that are unique in the type.
 - **While it runs**, rows come from all slices at once, so there are gaps until `done`. `after` can pass rows that arrive later. Today a
@@ -122,12 +125,16 @@ Recommended: the second, with a setting to switch it off. An engine takes one sl
 than slices still finish. The first engine starts on slice 0 at once.
 
 - **Lease and heartbeat:** those of PR B, per slice: 30 s, renewed each third, conditional writes. Two engines can't hold one slice.
-- **The PIT** is shared, and every slice's search extends it. No slice may release it; only the end of the parent does. Today a cursor that ends
-  deletes its own (`SavedDrain.end`).
+- **The PIT** is shared, and every slice's search extends it. No slice may release it; only the end or deletion of the parent does. Today
+  a cursor that ends deletes its own (`SavedDrain.end`), and so does the creator when its query expires in memory. Both must check the parent first.
+- **The parent stays alive through its slices.** It has no lease, so every slice heartbeat also moves its expiry, or it would expire one `ttl` after the
+  query was posted and be swept mid-run. Its state is read from its own field and its slices, not from a missing heartbeat ("interrupted").
+- **Each heartbeat reads the parent**, and the slice stops when it is failed or gone. A slice's own lease would not show that.
 - **A page request on any engine:** it takes a free slice if there is one. All slices leased elsewhere: 409 with `Retry-After`, the shortest time left.
   `done`: an empty page. `failed`: 409 without `Retry-After`.
-- **An older engine must not touch it.** 0.21.0 would see a projection cursor with a free lease and could run the *whole* projection. The parent therefore needs a
-  request type 0.21.0 does not list as movable. `fuse_system` goes to mapping version 8. Test this with the 0.21.0 image.
+- **An older engine must not touch it.** 0.21.0 would see a projection cursor with a free lease and could run the *whole* projection. So the parent is *saved* as
+  a new document kind that 0.21.0 does not read as a cursor; the client's request stays `projection` with `slices`. The slice documents are a new kind too: the
+  sweep and the delete of a query or cursor must learn both. `fuse_system` goes to mapping version 8. What 0.21.0 answers for such a cursor: test it with its image.
 
 ## 5. The end, takeover and cleanup
 
@@ -147,8 +154,10 @@ The others go on, and their searches keep the PIT open. When the last working en
 
 - `DELETE /fuse/query/{id}/projection` drops the query's K split indices and deletes by query elsewhere. It counts the rows first, since the answer says how many.
 - `DELETE /fuse/projection?olderThan=` does the same for each split projection that is old enough.
-- Deleting while it runs: the parent goes first, so the slices stop; then the indices. A late bulk could otherwise **create a dropped index again** with a
-  guessed mapping, so bulks to split indices need `require_alias` or an equivalent guard. To settle in the build.
+- **Deleting the rows while it runs** also ends the split projection: the parent goes first, the slices stop at their next heartbeat, then the indices go. Today the same
+  call removes only the rows. A late bulk could otherwise **create a dropped index again** with a
+  guessed mapping, so each split index needs a guard, such as an alias of its own with
+  `require_alias` on the bulks. To settle in the build.
 - A failed projection keeps its rows until deleted, as today.
 
 ## 6. API and clients
@@ -157,6 +166,9 @@ The others go on, and their searches keep the PIT open. When the last working en
 - **Progress:** `GET /fuse/query/{id}/projection/progress` adds the slices up from their documents, so **every** engine can answer for a split projection (today only the
   one that runs it). New field `slices`: number, state, rows, expected rows. No new route or role.
 - **OpenAPI:** the two schemas above and the 400 and 409 texts. **Python client:** `Cursor.projection(async_=True, slices=4)`; reading back is unchanged.
+- **Inside the engine:** the progress registry has one record per query and starts no second drain of it. For split it needs one per slice. An engine runs
+  at most two background projections at once, and slices count toward that.
+- **Budgets:** `maxNodes` and `timeoutMs` apply to each slice, so a split projection may use up to K times the limit. The guide must say so.
 - **AWS guide:** settings, index names, shard count, and when split is worth it.
 
 **Out of scope:** splitting into today's one-shard index, scroll paging, traversals, moving a running projection to another K, choosing K automatically, and
@@ -166,10 +178,11 @@ other cursor kinds.
 
 - **Unit:** ranges are disjoint and complete (gaps, several shards, fewer rows than slices, an empty slice); `firstRow` from counts; each refusal; the parent's end for every mix
   of slice states; a lost lease stops one slice only; the PIT outlives the first slice to end.
-- **Store IT:** two stores claim one slice and one wins; a parent without all slices is never offered.
+- **Store IT:** two stores claim one slice and one wins; a parent without all slices is never offered; the parent outlives its `ttl` while a slice runs; the
+  creator's expiry leaves the PIT open; a second projection of the query is refused; delete and sweep remove the slice documents.
 - **Read-back:** page, `after`, aggregate, list, expire and delete over K indices, next to an unsplit projection of the same ontology.
 - **Docker e2e** (extends `cursor_handover.py`): 2 engines and 4 slices give the same elements, fields and row numbers 0 to n-1 as a set, with none missing or twice; kill an engine
-  mid-slice; change source data meanwhile; delete while running; a 0.21.0 engine next to it.
+  mid-slice; change source data meanwhile; delete while running; run longer than the `ttl`; a 0.21.0 engine next to it.
 
 **Order is not kept.** Row *n* of a split projection need not be row *n* of an unsplit one. Compare rows as a set.
 
