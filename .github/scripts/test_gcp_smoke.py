@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Offline tests of the GCP smoke test (docs/deploy/gcp/smoke): no Google Cloud, no cluster. gke.sh runs with a fake gcloud
+and a fake kubectl on the PATH that write down every call.
+
+    python3 -m unittest discover -s .github/scripts -p 'test_gcp_smoke.py'
+"""
+import base64, http.server, importlib.util, json, os, re, shutil, subprocess, tempfile, threading, unittest, urllib.request
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+SMOKE = os.path.join(ROOT, "docs", "deploy", "gcp", "smoke")
+GKE = os.path.join(SMOKE, "gke.sh")
+
+FAKE = r'''#!/usr/bin/env bash
+echo "$(basename "$0") $*" >> "$CALLS"
+[ "$(basename "$0")" = gcloud ] || { [ -z "${FAIL_ON:-}" ] || [[ "$*" != *"$FAIL_ON"* ]] || exit 1; exit 0; }
+case "$*" in
+    *"clusters list"*resourceLabels*) echo "${LABEL:-}" ;;
+    *"clusters list"*) echo "${EXISTING:-}" ;;
+    *"clusters describe"*) [ -n "${EXISTING:-}" ] ;;
+    *"disks list"*) echo "${DISKS:-}" ;;
+    *"describe"*) echo "{\"quotas\": [{\"metric\": \"N2_CPUS\", \"limit\": ${N2:-8}, \"usage\": 0}]}" ;;
+esac
+'''
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(SMOKE, name + ".py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class GkeScript(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        for tool in ("gcloud", "kubectl", "gke-gcloud-auth-plugin"):
+            path = os.path.join(self.dir, tool)
+            with open(path, "w") as f:
+                f.write(FAKE)
+            os.chmod(path, 0o755)
+
+    def run_script(self, command, **env):
+        calls = os.path.join(self.dir, "calls")
+        open(calls, "w").close()
+        base = {k: v for k, v in os.environ.items() if k not in ("GCP_PROJECT", "KUBE_CONTEXT", "KUBECONFIG")}
+        r = subprocess.run(["bash", GKE, command], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
+                           env={**base, "PATH": self.dir + os.pathsep + os.environ["PATH"], "CALLS": calls, "TMPDIR": self.dir, **env})
+        with open(calls) as f:
+            return r, f.read().splitlines()
+
+    def test_without_a_project_nothing_is_called(self):
+        for command in ("preflight", "up", "deploy", "checks", "down", "run"):
+            r, calls = self.run_script(command)
+            self.assertNotEqual(0, r.returncode, command)
+            self.assertIn("set GCP_PROJECT", r.stderr, command)
+            self.assertEqual([], calls, command)
+
+    def test_every_gcloud_call_that_reaches_the_cloud_names_the_project(self):
+        for command in ("up", "down"):
+            _, calls = self.run_script(command, GCP_PROJECT="trial-1", EXISTING="yangdb-smoke", LABEL="yangdb-smoke")
+            cloud = [c for c in calls if c.startswith("gcloud") and "config get-value" not in c]
+            self.assertTrue(cloud, command)
+            for c in cloud:
+                self.assertIn("--project trial-1", c)
+
+    def test_up_creates_a_labelled_cluster_after_the_quota_check(self):
+        r, calls = self.run_script("up", GCP_PROJECT="trial-1")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("clusters create yangdb-smoke", calls[-1])
+        self.assertIn("--labels purpose=yangdb-smoke", calls[-1])
+
+    def test_up_creates_nothing_when_the_quota_is_too_small(self):
+        r, calls = self.run_script("up", GCP_PROJECT="trial-1", N2="4")
+        self.assertNotEqual(0, r.returncode)
+        self.assertFalse([c for c in calls if "clusters create" in c])
+
+    def test_down_leaves_a_cluster_without_the_label_alone(self):
+        r, calls = self.run_script("down", GCP_PROJECT="trial-1", EXISTING="yangdb-smoke")
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("not deleting it", r.stderr)
+        self.assertFalse([c for c in calls if "delete" in c])
+
+    def test_down_deletes_the_namespace_before_the_cluster(self):
+        r, calls = self.run_script("down", GCP_PROJECT="trial-1", EXISTING="yangdb-smoke", LABEL="yangdb-smoke")
+        self.assertEqual(0, r.returncode, r.stderr)
+        deletes = [c for c in calls if " delete " in c]
+        self.assertEqual(["kubectl", "gcloud"], [c.split()[0] for c in deletes])
+        self.assertIn("nothing of the smoke test is left", r.stdout)
+
+    def test_down_fails_and_names_the_disks_that_are_left(self):
+        r, _ = self.run_script("down", GCP_PROJECT="trial-1", DISKS="pvc-1 us-central1-a 50")
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("pvc-1", r.stderr)
+
+    def test_run_deletes_the_cluster_when_a_step_fails(self):
+        r, calls = self.run_script("run", GCP_PROJECT="trial-1", LABEL="yangdb-smoke", FAIL_ON="rollout status")
+        self.assertNotEqual(0, r.returncode)
+        self.assertTrue([c for c in calls if "clusters create" in c])
+        self.assertTrue([c for c in calls if "clusters delete yangdb-smoke" in c])
+
+    def test_run_refuses_an_existing_cluster_and_keeps_it(self):
+        r, calls = self.run_script("run", GCP_PROJECT="trial-1", EXISTING="yangdb-smoke", LABEL="yangdb-smoke")
+        self.assertNotEqual(0, r.returncode)
+        self.assertFalse([c for c in calls if "create" in c or "delete" in c])
+
+    def test_with_a_kube_context_deploy_calls_no_gcloud(self):
+        r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse([c for c in calls if c.startswith("gcloud")])
+        self.assertTrue(all("--context kind-x -n yangdb-smoke" in c for c in calls), calls)
+
+
+class Manifest(unittest.TestCase):
+    def text(self):
+        with open(os.path.join(ROOT, "docs", "deploy", "gcp", "yangdb-gke.yaml")) as f:
+            return f.read()
+
+    def test_the_script_fills_in_every_placeholder(self):
+        with open(GKE) as f:
+            script = f.read()
+        names = set(re.findall(r"__[A-Z_]+__", self.text()))
+        self.assertTrue(names)
+        for name in names:
+            self.assertIn(f"s|{name}|", script)
+
+    def test_nothing_is_reachable_from_outside(self):
+        self.assertNotRegex(self.text(), r"LoadBalancer|NodePort|kind: Ingress\b|hostPort|hostNetwork")
+
+
+class Quota(unittest.TestCase):
+    q = load("quota_check")
+
+    def test_the_family_picks_the_cpu_quota(self):
+        self.assertEqual(6, self.q.needs("n2-standard-2", 3, 140)["N2_CPUS"])
+        self.assertEqual(12, self.q.needs("e2-standard-4", 3, 140)["CPUS"])
+        with self.assertRaises(ValueError):
+            self.q.needs("e2-medium", 3, 140)
+
+    def test_usage_counts_and_an_unlisted_quota_passes(self):
+        rows = {r[0]: r[3] for r in self.q.check([{"metric": "CPUS", "limit": 8, "usage": 3}], {"CPUS": 6, "SSD_TOTAL_GB": 140})}
+        self.assertEqual({"CPUS": False, "SSD_TOTAL_GB": True}, rows)
+
+
+class RestartEngine(unittest.TestCase):
+    def test_it_waits_until_the_old_pod_is_gone(self):
+        calls, lists = [], [["a"], ["a"], ["a", "b"], ["b"]]
+
+        def api(method, path):
+            calls.append((method, path))
+            return {"items": [{"metadata": {"uid": u, "name": "pod-" + u}} for u in lists.pop(0)]} if method == "GET" else {}
+        self.assertEqual(1, load("restart_engine").restart(api, "ns", sleep=lambda s: None))
+        self.assertEqual([("DELETE", "/api/v1/namespaces/ns/pods/pod-a")], [c for c in calls if c[0] == "DELETE"])
+        self.assertEqual([], lists)
+
+    def test_no_engine_pod_is_an_error(self):
+        with self.assertRaises(RuntimeError):
+            load("restart_engine").restart(lambda m, p: {"items": []}, "ns")
+
+
+class SignIn(unittest.TestCase):
+    def server(self):
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get("Authorization"))
+                self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_address[1]}", seen
+
+    def test_only_opensearch_gets_the_password(self):
+        self.addCleanup(urllib.request.install_opener, None)
+        opensearch, at_opensearch = self.server()
+        engine, at_engine = self.server()
+        load("run_checks").sign_in(opensearch, "admin", "pw")
+        urllib.request.urlopen(opensearch + "/person/_count").close()
+        urllib.request.urlopen(engine + "/fuse/health").close()
+        self.assertEqual(["Basic " + base64.b64encode(b"admin:pw").decode()], at_opensearch)
+        self.assertEqual([None], at_engine)
+
+    def test_results_get_the_cloud_and_the_fraud_outcome(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "r.json")
+            with open(path, "w") as f:
+                json.dump({"scale": "gke"}, f)
+            args = type("A", (), dict(provider="gcp", service="s", zone="z", machine_type="n2-standard-2", nodes=3))
+            load("run_checks").add_results(path, args, {"failed": 0, "seconds": 1.0})
+            with open(path) as f:
+                r = json.load(f)
+        self.assertEqual(("gke", "gcp", 0), (r["scale"], r["cloud"]["provider"], r["fraud"]["failed"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

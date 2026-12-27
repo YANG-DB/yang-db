@@ -509,6 +509,15 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 | **0.22.0** (planned, not built) | Business entities and scale | F48 (R2RML/RML import, RDF export), F49 (constraints the planner uses), F51.3 (materialized entities), Terraform part 2, the 1 TB run and OpenTelemetry step 1, plus F18 (Cypher count, sum and avg with grouping, pushed down) and the join-transfer follow-ups ([JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md)). **Added 2026-12-27 (owner):** the projection split across engines, as a redesign with a projection index per engine, based on the [AWS slicing measurement](../benchmarks/SLICING_5M.md). Moved here from the 0.21.0 name clash by the owner on 2026-12-26 (stub: [RELEASE_0.22_PLAN](RELEASE_0.22_PLAN.md)) |
 | **later** | Bigger bets | F4 Gremlin, R10 (`OR` branches in parallel, on virtual threads; measured gain at most about 1% latency, so moved out of 0.16.0), F22.4 (graph queries over saved results), F13 (Dashboards graph view), the write path F6–F9 |
 
+### Multi-cloud proof (added 2026-12-27, owner's direction)
+The same checks and the same use cases on more than AWS, each cloud called supported only after a recorded run.
+- [ ] **Google Cloud first** ([guide](../deploy/gcp.md), [runbook](../deploy/gcp/smoke/README.md)): self-managed OpenSearch
+      on GKE, since Google has no OpenSearch service of its own. Built 2026-12-27: manifest, `gke.sh`, the AWS smoke checks and
+      the fraud showcase with a password sign-in, rehearsed in CI on kind. **Not yet run on Google Cloud.**
+- [ ] First GKE run at 1,000,000 rows, with its cost read from the billing report.
+- [ ] Oracle Cloud (OCI Search with OpenSearch): the same checks against a managed service. Not started.
+- [ ] 10,000,000 rows, the traces and LDBC showcases on each cloud, and one page with the runs side by side. Not started.
+
 ### 0.19.0 (planned): engine load and routing (added 2026-12-17, owner's decision)
 
 Load-aware routing between engine tasks, in steps; each step only if the one before shows it is needed. Step 1, least
