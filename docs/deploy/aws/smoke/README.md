@@ -148,7 +148,7 @@ OIDC tokens. The tests use a fake `aws`, a fake OIDC endpoint and a stub domain 
 
 - **10,000,000 rows:** those four take 52 minutes. With the build, the other checks and the optional 18-minute renewal check it should fit on a
   standing domain. The limit stays at 120.
-- **100,000,000 rows:** the same four would take about 8.6 hours, of which the read-back is 5.4 and the load 1.2. That is over the 6 hours a job may run on
+- **100,000,000 rows** (see [the engine on EC2](#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-not-yet-run-on-aws)): the same four would take about 8.6 hours, of which the read-back is 5.4 and the load 1.2. That is over the 6 hours a job may run on
   a GitHub-hosted runner, so raising `timeout-minutes` cannot make it fit. It needs a smaller projection than the load, or
   another runner.
 
@@ -374,6 +374,135 @@ Every number below is in that file; a sum or ratio is marked *derived*.
 - **Domain:** 0 search-rejected and 0 write-rejected; shards per node 5, 2 and 1 (uneven); the engine was healthy again 6 s after its restart.
 
 What this does **not** show: it is one run, from a GitHub runner that is not a production client; the AWS cost was not measured.
+
+## The engine on EC2 (workflow `aws-engine-ec2-smoke.yml`, built 2026-12-26, not yet run on AWS)
+
+**Status: not run.** Nothing in this section has been seen working on AWS, and there are no numbers yet.
+
+In the other smokes the engine runs on the GitHub runner, outside AWS. Here **one EC2 instance** runs the engine container and the
+[projection smoke](#the-projection-smoke-workflow-aws-projection-smokeyml-built-2026-12-26-not-yet-run-on-aws)'s phase: init, the bulk load, and each
+projection's write and read-back. Every request between the script, the engine and the domain starts inside the region. The domain is the same standing
+domain with its public endpoint; it is not a VPC domain, so this is not the private-network setup of [SIZING_1TB.md](../../../benchmarks/SIZING_1TB.md).
+The runner-based smokes stay the choice for smaller runs.
+
+**Actions > AWS engine-on-EC2 smoke test > Run workflow.** Same environment, approval, deployer role and concurrency group as the others.
+Standing domain only: it never creates, resizes or deletes a domain.
+
+| Input | Default | |
+|---|---|---|
+| `opensearch_version`, `scale_rows`, `projection_sizes`, `data_nodes` | as in the projection smoke | same checks, before any AWS call |
+| `engine_image` | `ghcr.io/yang-db/yang.db:0.20.0` | a published release (the instance builds nothing); it has a `linux/arm64` image |
+| `engine_heap` | the image's 1g | leave memory to the load script, see below |
+| `instance_type` | `m7g.2xlarge` | `c7g`, `m7g` or `r7g`, each `.xlarge`, `.2xlarge` or `.4xlarge` (Graviton) |
+| `long_run` | false | the run may outlast one job, see below |
+
+### How it works
+
+The script is [ec2.sh](ec2.sh). On the runner, as the domain's master user: attach, the FGAC role, the cleanup and the thread pool readings (small calls,
+the same steps as the projection smoke). Then:
+
+1. `launch`: one Amazon Linux 2023 instance (image id from AWS's public SSM parameter), no key pair, a security group without inbound rules, IMDSv2 only,
+   a 30 GB encrypted volume that goes with it, tags `purpose=yangdb-smoke-ec2` and the workflow run's number. Refused while another instance with that `purpose` is live.
+2. `start`: through SSM Run Command, the instance downloads the scripts of the workflow's commit from this public repository and starts the run as a systemd unit.
+3. `wait`: asks for the state once a minute. The runner's own sessions can expire or drop without touching the run.
+4. `collect`: `results.json`, the summary and the masked log tails come back through SSM.
+5. `terminate`, always.
+
+**Credentials: the instance profile is the engine role itself** (`yangdb-smoke-engine`). The domain's access policy and the FGAC mapping already name that
+role, so neither the domain nor its policy changes. The engine finds the credentials through the AWS SDK's default chain and the load script asks the instance metadata
+on each call; AWS renews them, so the one-hour limit of a role assumed from another role's session does not apply. The metadata hop limit is 2 so that the
+engine reads them from inside its container.
+
+**Results without a bucket:** an SSM answer holds at most 24,000 characters, so `collect` reads each file gzipped, in base64 pieces of 20,000 characters, and
+compares its SHA-256. `results.json` is a few kilobytes. A bucket would add a resource, a policy and something to clean up.
+
+**What ends the instance:**
+
+- the `Terminate the instance` step runs on success, failure and cancellation, and waits until no live instance carries the run's tag. It finds the instance by tag, so
+  a launch that was cut off half-way is covered. If it cannot verify, the step fails and says so;
+- the instance's own timer: the first line of its user data is `shutdown -h +350`, and a shutdown terminates it
+  (`InstanceInitiatedShutdownBehavior=terminate`). `start` refuses to run anything when the timer is not set. This is what is left when the runner dies.
+
+By hand: EC2 console, instances with the tag `purpose` = `yangdb-smoke-ec2`, Terminate.
+
+### Runs of more than about five hours (`long_run`)
+
+GitHub stops a job on a hosted runner at 6 hours. The run on the instance does not depend on the runner, but something has to collect and terminate. Without `long_run`
+the workflow stops waiting after 315 minutes, collects the logs, terminates and fails. With `long_run` the first job instead moves the instance's timer to
+420 minutes from then and hands over to a second job, which waits up to another 315 minutes, collects and terminates. **The second job needs its own approval** (the
+environment asks for each job): approve it within about 90 minutes. If nobody does, or it is rejected, the instance runs on until its timer ends it, and the results are lost.
+**Before you reject the second job or cancel a run that waits for it, terminate the instance by hand:** it is still loading into the domain, and once the workflow run ends
+another smoke may start on the same indices (only this workflow's `launch` looks for a live instance). While the approval is pending, no other smoke
+workflow starts, the domain's tear-down included.
+
+### 100,000,000 rows (estimates, not measurements)
+
+Scaled linearly from the 10,000,000-row run of 2026-12-26, whose engine ran on a GitHub runner (load 440.9 s, normal run 433 s, projection write 295 s, read-back 1,942 s):
+
+| Run | Estimate |
+|---|---|
+| Load of 100,000,000 rows | 1.2 hours |
+| plus projections of 100,000 and 10,000,000 rows | about 2.2 hours in all: fits one job |
+| plus a projection of all 100,000,000 rows | about 8.6 hours with the load, of which the read-back is 5.4: needs `long_run` |
+
+- Whether the read-back is faster from inside the region is one of the things this run is for; not measured.
+- **Memory:** the load script keeps the id of every row of a normal run in memory: by arithmetic 10 to 15 GB for 100,000,000 rows, 1 to 2 GB for 10,000,000. With an
+  8 GB engine heap the full projection needs 32 GB, so `m7g.2xlarge`, `r7g.xlarge` or larger. Not measured.
+- **Domain disk:** at the measured 69.6 bytes per row the load is about 7 GB on the primary shard, and the saved projection comes on top (its size was not measured). Check the domain's free storage.
+- A projection write that takes more than two hours fails the row (`PROJECTION_MAX_WAIT_SECONDS`); the estimate for 100,000,000 rows is 50 minutes.
+- AWS cost: not measured.
+
+### One-time setup
+
+Do this once, as an administrator of the account, in `us-east-2`. The account id is `123456789012` and the instance profile `example-profile` below.
+
+1. **Engine role** (`yangdb-smoke-engine`): let EC2 use it next to the deployer role. Its trust policy becomes:
+
+   ```json
+   {"Version": "2012-10-17", "Statement": [
+     {"Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::123456789012:role/example-deployer"}, "Action": "sts:AssumeRole"},
+     {"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]}
+   ```
+
+   Attach the AWS managed policy `AmazonSSMManagedInstanceCore` (Run Command). It also lets this role read the account's SSM parameters: keep no secrets there in this account. Keep the role: deleting and re-creating it breaks the domain's access policy.
+2. **Instance profile** with that role in it.
+3. **Deployer role**: add this policy. Every write is limited to instances with the `purpose` tag:
+
+   ```json
+   {"Version": "2012-10-17", "Statement": [
+     {"Effect": "Allow", "Action": "ec2:RunInstances", "Resource": "arn:aws:ec2:us-east-2:123456789012:instance/*",
+      "Condition": {"StringEquals": {"aws:RequestTag/purpose": "yangdb-smoke-ec2"},
+                    "StringLike": {"ec2:InstanceType": ["c7g.*", "m7g.*", "r7g.*"]}}},
+     {"Effect": "Allow", "Action": "ec2:RunInstances", "Resource": [
+       "arn:aws:ec2:us-east-2::image/*", "arn:aws:ec2:us-east-2:123456789012:volume/*", "arn:aws:ec2:us-east-2:123456789012:network-interface/*",
+       "arn:aws:ec2:us-east-2:123456789012:subnet/EXAMPLE-SUBNET", "arn:aws:ec2:us-east-2:123456789012:security-group/EXAMPLE-GROUP"]},
+     {"Effect": "Allow", "Action": "ec2:CreateTags", "Resource": "arn:aws:ec2:us-east-2:123456789012:instance/*",
+      "Condition": {"StringEquals": {"ec2:CreateAction": "RunInstances"}}},
+     {"Effect": "Allow", "Action": "ec2:TerminateInstances", "Resource": "arn:aws:ec2:us-east-2:123456789012:instance/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/purpose": "yangdb-smoke-ec2"}}},
+     {"Effect": "Allow", "Action": "iam:PassRole", "Resource": "arn:aws:iam::123456789012:role/yangdb-smoke-engine",
+      "Condition": {"StringEquals": {"iam:PassedToService": "ec2.amazonaws.com"}}},
+     {"Effect": "Allow", "Action": "ssm:SendCommand", "Resource": "arn:aws:ssm:us-east-2::document/AWS-RunShellScript"},
+     {"Effect": "Allow", "Action": "ssm:SendCommand", "Resource": "arn:aws:ec2:us-east-2:123456789012:instance/*",
+      "Condition": {"StringEquals": {"ssm:resourceTag/purpose": "yangdb-smoke-ec2"}}},
+     {"Effect": "Allow", "Action": "ssm:GetParameter", "Resource": "arn:aws:ssm:us-east-2::parameter/aws/service/ami-amazon-linux-latest/*"},
+     {"Effect": "Allow", "Action": ["ec2:DescribeInstances", "ssm:GetCommandInvocation", "ssm:DescribeInstanceInformation"], "Resource": "*"}]}
+   ```
+
+4. **Network**: a subnet with a route to an internet gateway. The default VPC's subnets have one; check that the account still has a default VPC, and that the subnet's
+   availability zone offers the instance type. The instance gets a public address for its outbound calls (GitHub, the image, packages, SSM, the domain).
+5. **Security group** in that VPC with **no inbound rule** and the default outbound rule.
+6. **Environment secrets** on `aws-smoke` (never variables or inputs: the logs are public): `AWS_SMOKE_EC2_PROFILE` (the instance profile's name),
+   `AWS_SMOKE_EC2_SUBNET` (`subnet-...`), `AWS_SMOKE_EC2_SG` (`sg-...`).
+
+Then do a first run with the defaults (1,000,000 rows) before a large one: it shows whether the profile, SSM and the policy work.
+
+### The results
+
+The artifact `aws-engine-ec2-smoke-results` holds the usual `results.json`, named `ec2`, with one more key: `engine_host`, the EC2 instance type (`null` in every other
+smoke: the GitHub runner). Without it a file could not say that its numbers come from another machine than the other runs' numbers. Commit it as
+`docs/benchmarks/aws/ec2-standing.json` ("The benchmark report" above); until then the page lists this run as not run. The logs artifact holds masked tails
+(errors, warnings and the last 400 lines), not the whole logs. `results.json` is written at the end of the run: a run that was cut off leaves only the rows in `ec2-run.log`. What the projection smoke does not measure is not measured here either.
 
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 
@@ -696,6 +825,8 @@ For each 403 the run lists (the call, and the action in the error text, e.g. `in
 |---|---|
 | [smoke.sh](smoke.sh) | `create`, `fgac`, `assume`, `engine`, `scale-args`, `scale-meta` (the scale table), `task-args`, `task-names`, `restart-cmd` (the engine tasks) |
 | `smoke.sh projection-args` | the dedicated projection smoke's arguments (workflow `aws-projection-smoke.yml`), validated first |
+| [ec2.sh](ec2.sh) | the engine-on-EC2 smoke: `preflight`, `launch`, `start`, `wait`, `collect`, `terminate`, and `on-instance` (what the instance runs) |
+| [deployer.sh](deployer.sh) | sourced by `smoke.sh` and `ec2.sh`: signs in as the deployer role again (`renew_deployer`) |
 | [balancer.sh](balancer.sh) | nginx `least_conn` in front of several engine containers (`conf`, `up`, `down`); no AWS |
 | [smoke_checks.py](smoke_checks.py) | the engine and `_count` checks, the result table, `results.json` |
 | [sigv4_call.py](sigv4_call.py) | one SigV4-signed call to the domain (needs `botocore==1.44.22`) |

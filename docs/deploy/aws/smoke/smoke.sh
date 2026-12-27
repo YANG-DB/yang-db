@@ -58,6 +58,8 @@
 #                          anything else, so it never creates or deletes a domain), load size SMOKE_PROJECTION_ROWS (default 1000000, at
 #                          least 100000), projection sizes SMOKE_PROJECTION_SIZES (comma-separated positive whole numbers, at most 10, each at most the
 #                          rows; default 100000 and the rows; checked by preflight before any AWS call). Results are named projection
+#   SMOKE_INSTANCE_PROFILE true only on the EC2 instance of the engine-on-EC2 smoke (set by ec2.sh, never by the workflow): `engine` takes the
+#                          endpoint from SMOKE_ENDPOINT (no AWS call) and the engine signs with the instance profile, which AWS renews
 #   SMOKE_ENGINE_HEAP      optional, workflow input engine_heap, e.g. 2g or 1536m: passed to the engine as --heapSize. Unset = the image's default (1g). The runner has
 #                          limited RAM: raise it only for a run that needs it
 #   SMOKE_ENGINE_TASKS     1 (default, one engine as always), 2 or 3: that many engine containers on this runner behind
@@ -73,6 +75,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REGION="${AWS_REGION:?set AWS_REGION, e.g. us-east-2}"
 # shellcheck source=/dev/null
 . "$HERE/standing.sh"
+# shellcheck source=/dev/null
+. "$HERE/deployer.sh"
 VERSION="${OPENSEARCH_VERSION:-2.19}"
 PREFIX="yangdb-smoke-"
 if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
@@ -90,6 +94,7 @@ else
     DOMAIN="${PREFIX}${VERSION//./-}"
 fi
 ENGINE_ROLE_NAME="${ENGINE_ROLE_NAME:-yangdb-smoke-engine}"
+INSTANCE_PROFILE="${SMOKE_INSTANCE_PROFILE:-false}"
 PUBLISHED_IMAGE="${SMOKE_ENGINE_IMAGE:-}"   # empty = the workflow builds the image
 ENGINE_IMAGE="${PUBLISHED_IMAGE:-${ENGINE_IMAGE:-yangdb/yang.db:Dragons}}"
 CREATE_TIMEOUT_SECONDS=2700   # 45 minutes
@@ -635,9 +640,13 @@ EOF
 }
 
 cmd_engine() {
-    [ -f "$ENGINE_CREDS_DIR/current.json" ] || { echo "no engine credentials: run assume first" >&2; exit 1; }
     local endpoint conf
-    endpoint="$(endpoint_of)"
+    if [ "$INSTANCE_PROFILE" = true ]; then
+        endpoint="${SMOKE_ENDPOINT:?set SMOKE_ENDPOINT (ec2.sh start passes it to the instance)}"
+    else
+        [ -f "$ENGINE_CREDS_DIR/current.json" ] || { echo "no engine credentials: run assume first" >&2; exit 1; }
+        endpoint="$(endpoint_of)"
+    fi
     conf="$(mktemp)"
     # The engine reads only its config file. These keys come last, so they win over the image's
     # opensearch.hosts = ["opensearch"]. No key, secret or token here (start_engine). sweepMinutes = 1 makes the
@@ -666,17 +675,19 @@ cmd_engine() {
 
 # One engine container (name, host port, extra config file, credentials folder, docker run options): the extra config appended
 # to the image's. No AWS key in its environment: the SDK's default chain finds the profile in the folder, whose
-# credential_process reads the file write_process_credentials replaces, so a renewal needs no restart.
+# credential_process reads the file write_process_credentials replaces, so a renewal needs no restart. On EC2 the chain finds the
+# instance profile instead, which AWS renews: no folder, no profile.
 start_engine() {
     local name="$1" port="$2" conf="$3" creds="$4" heap=()
     shift 4
+    local access=(-e AWS_CONFIG_FILE=/creds/config -e AWS_SHARED_CREDENTIALS_FILE=/creds/none -e AWS_EC2_METADATA_DISABLED=true
+        -e AWS_REGION="$REGION" -v "$creds:/creds:ro")
+    [ "$INSTANCE_PROFILE" != true ] || access=(-e AWS_REGION="$REGION")
     # the image's start script reads --heapSize (default 1g); only passed when SMOKE_ENGINE_HEAP is set
     [ -z "${SMOKE_ENGINE_HEAP:-}" ] || heap=(--heapSize "$SMOKE_ENGINE_HEAP")
     run docker rm -f "$name" >/dev/null 2>&1 || true
     run docker run -d --name "$name" -p "$port:8888" "$@" \
-        -e AWS_CONFIG_FILE=/creds/config -e AWS_SHARED_CREDENTIALS_FILE=/creds/none -e AWS_EC2_METADATA_DISABLED=true \
-        -e AWS_REGION="$REGION" \
-        -v "$creds:/creds:ro" -v "$conf:/tmp/smoke-extra.conf:ro" \
+        "${access[@]}" -v "$conf:/tmp/smoke-extra.conf:ro" \
         --entrypoint bash "$ENGINE_IMAGE" \
         -c 'cat /tmp/smoke-extra.conf >> /opt/engine/config/application.conf && exec /opt/engine/start-fuse-service.sh "$@"' bash ${heap[@]+"${heap[@]}"}
 }
@@ -693,21 +704,6 @@ wait_engine() {
     echo "the engine $name did not become healthy in 5 minutes; its log:" >&2
     docker logs "$name" 2>&1 | tail -60 >&2
     return 1
-}
-
-# In the workflow: sign in as the deployer role again with a new GitHub OIDC token, through the AWS CLI's own web-identity
-# provider, for the rest of this script. The AWS_* the workflow's sign-in step exported last an hour, and no step can be
-# repeated while the checks step runs. The same role, audience and session name as that step, so IAM needs no change.
-# Run by hand there is no OIDC: the caller's own credentials stay.
-renew_deployer() {
-    [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || return 0
-    local token_file
-    token_file="$(mktemp)" || return 1
-    curl -sSf --retry 3 --max-time 30 -H @<(printf 'Authorization: bearer %s' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}") \
-        "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -er .value > "$token_file" \
-        || { echo "no OIDC token from GitHub" >&2; return 1; }
-    unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
-    export AWS_WEB_IDENTITY_TOKEN_FILE="$token_file" AWS_ROLE_ARN="$DEPLOYER_ROLE_ARN" AWS_ROLE_SESSION_NAME=GitHubActions
 }
 
 # Assume the engine role for SECONDS and write DIR/current.json, the JSON the SDK's credential_process expects, by a rename
