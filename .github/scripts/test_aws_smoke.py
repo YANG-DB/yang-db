@@ -2094,7 +2094,7 @@ esac
 
     def test_scale_medium_on_a_standing_domain_sends_the_workload_but_creates_and_resizes_nothing(self):
         r = self.run_script(SMOKE_SH, "scale-args", SMOKE_SCALE="medium", SMOKE_BULK_ROWS="600000")
-        self.assertEqual("--bulk-rows 600000 --projection-sizes 100000,600000 --bulk-request-rows 250000 --rerun-after-bulk", r.stdout.strip())
+        self.assertEqual("--bulk-rows 600000 --projection-sizes 100000 --bulk-request-rows 250000 --rerun-after-bulk", r.stdout.strip())
         r = self.run_script(SMOKE_SH, "attach", SMOKE_SCALE="large", FAKE_ITYPE="r8g.medium.search", FAKE_VOLUME="30")
         self.assertEqual(0, r.returncode, r.stderr)
         for forbidden in ("delete-domain", "create-domain", "update-domain-config"):
@@ -2729,9 +2729,9 @@ esac
 
     def test_large_check_arguments_and_the_rows_override(self):
         r = self.sh("scale-args", SMOKE_SCALE="large")
-        self.assertEqual("--bulk-rows 1000000 --projection-sizes 100000,1000000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
+        self.assertEqual("--bulk-rows 1000000 --projection-sizes 100000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
         r = self.sh("scale-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="250000")
-        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
+        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
         r = self.sh("scale-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="")
         self.assertIn("--bulk-rows 1000000", r.stdout)
 
@@ -2740,9 +2740,9 @@ esac
         self.assertIn("InstanceType=m6g.large.search,InstanceCount=1,DedicatedMasterEnabled=false,ZoneAwarenessEnabled=false", c)
         self.assertIn("EBSEnabled=true,VolumeType=gp3,VolumeSize=50 ", c)
         r = self.sh("scale-args", SMOKE_SCALE="medium")
-        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000,250000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
+        self.assertEqual("--bulk-rows 250000 --projection-sizes 100000 --bulk-request-rows 250000 --rerun-after-bulk\n", r.stdout)
         r = self.sh("scale-args", SMOKE_SCALE="medium", SMOKE_BULK_ROWS="400000")
-        self.assertIn("--bulk-rows 400000 --projection-sizes 100000,400000", r.stdout)
+        self.assertIn("--bulk-rows 400000 --projection-sizes 100000", r.stdout)
 
     def test_scale_meta_names_the_run_for_the_report_and_off_is_small(self):
         want = {"off": "--scale small --instance-type t3.small.search --volume-gb 10\n",
@@ -3985,3 +3985,170 @@ class BulkLoadEngineBudget(unittest.TestCase):
             self.assertEqual(budget, json.load(f)["engine_budget"])
         sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18")
         self.assertIsNone(sc.results["engine_budget"])
+
+
+PROJECTION_WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-projection-smoke.yml")
+
+
+class ProjectionSmoke(unittest.TestCase):
+    """The dedicated projection smoke: its own manual-only workflow on the standing domain, validated inputs, and the main smoke
+    keeping only the small projection."""
+
+    ENV = {"AWS_REGION": "us-east-2", "OPENSEARCH_VERSION": "2.19", "SMOKE_PROJECTION_RUN": "true",
+           "SMOKE_USE_EXISTING_DOMAIN": "true", "SMOKE_EXISTING_DOMAIN": "abc"}
+
+    def sh(self, sub, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith("SMOKE_")}
+        e.update(self.ENV)
+        e.update(env)
+        return subprocess.run(["bash", SMOKE_SH, sub], env=e, capture_output=True, text=True)
+
+    def sc(self):
+        sc = HopExpectations().load()
+        importlib.reload(sc)
+        self.addCleanup(importlib.reload, sc)
+        return sc
+
+    def test_defaults_are_100000_and_the_rows_of_one_million(self):
+        r = self.sh("projection-args")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("--phase projection --bulk-rows 1000000 --bulk-request-rows 250000 --projection-sizes 100000,1000000\n", r.stdout)
+        r = self.sh("projection-args", SMOKE_PROJECTION_ROWS="10000000")
+        self.assertIn("--bulk-rows 10000000 --bulk-request-rows 250000 --projection-sizes 100000,10000000", r.stdout)
+
+    def test_a_valid_list_is_used_as_given(self):
+        r = self.sh("projection-args", SMOKE_PROJECTION_ROWS="10000000", SMOKE_PROJECTION_SIZES="100000,2000000,10000000")
+        self.assertIn("--projection-sizes 100000,2000000,10000000", r.stdout)
+        self.assertEqual(0, self.sh("preflight", SMOKE_PROJECTION_SIZES="100000").returncode)
+
+    def test_an_invalid_list_is_refused_in_preflight_and_nothing_reaches_a_command(self):
+        for bad in ("abc", "100000,", ",100000", "100000, 200000", "0", "-5", "1.5", "100000;echo x", "$(id)", "1000000,1000001",
+                    "0100000", ",".join(["1000"] * 11), "99999999999999999999"):
+            for sub in ("preflight", "projection-args"):
+                r = self.sh(sub, SMOKE_PROJECTION_SIZES=bad)
+                self.assertEqual(2, r.returncode, (sub, bad))
+                self.assertNotIn("echo x", r.stdout)
+        self.assertEqual(2, self.sh("preflight", SMOKE_PROJECTION_ROWS="99999").returncode)
+
+    def test_it_runs_on_the_standing_domain_only(self):
+        r = self.sh("preflight", SMOKE_USE_EXISTING_DOMAIN="false")
+        self.assertEqual(2, r.returncode)
+        self.assertIn("standing domain only", r.stderr)
+        r = self.sh("create", SMOKE_USE_EXISTING_DOMAIN="false")   # refused before any AWS call
+        self.assertEqual(2, r.returncode)
+
+    def test_the_results_are_named_projection(self):
+        r = self.sh("scale-meta", SMOKE_INSTANCE_TYPE="m6g.large.search", SMOKE_VOLUME_GB="100")
+        self.assertEqual("--scale projection --instance-type m6g.large.search --volume-gb 100\n", r.stdout)
+
+    def test_the_main_smoke_keeps_only_the_small_projection(self):
+        for scale, rows in (("medium", "250000"), ("large", "10000000")):
+            r = self.sh("scale-args", SMOKE_PROJECTION_RUN="false", SMOKE_SCALE=scale, SMOKE_BULK_ROWS=rows)
+            self.assertIn(f"--bulk-rows {rows} --projection-sizes 100000 ", r.stdout)
+        r = self.sh("scale-args", SMOKE_PROJECTION_RUN="false", SMOKE_SCALE="off")
+        self.assertEqual("--bulk-rows 100000 --projection-sizes 1000,10000,100000\n", r.stdout)   # unchanged
+
+    def test_the_main_workflow_does_not_take_the_projection_inputs(self):
+        w = workflow_text()
+        for word in ("projection_sizes", "SMOKE_PROJECTION", "projection-args"):
+            self.assertNotIn(word, w)
+
+    def test_the_workflow_is_manual_only_on_the_same_environment_and_group(self):
+        text = open(PROJECTION_WORKFLOW).read()
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        self.assertEqual(["workflow_dispatch"], [l.strip().rstrip(":") for l in top_level_block(text, "on") if re.match(r"^  \S", l)])
+        for word in ("pull_request", "push:", "schedule", "workflow_run"):
+            self.assertNotIn(word, code)
+        self.assertRegex(text, r"(?m)^    environment: aws-smoke$")
+        self.assertRegex(text, r"(?m)^  group: aws-smoke$")
+        self.assertIn("secrets.AWS_SMOKE_ROLE_ARN", text)
+        for name in ("opensearch_version", "scale_rows", "projection_sizes", "engine_heap", "data_nodes"):
+            self.assertRegex(text, rf"(?m)^      {name}:$")
+        self.assertRegex(text, r'scale_rows:\n(?:        .*\n)*?        default: "1000000"')
+
+    def test_the_workflow_never_creates_or_deletes_a_domain(self):
+        text = open(PROJECTION_WORKFLOW).read()
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        for word in ("smoke.sh create", "smoke.sh domain-up", "smoke.sh domain-down", "teardown.sh", "delete-domain", "create-domain",
+                     "update-domain", "SMOKE_DOMAIN_CREATED"):
+            self.assertNotIn(word, code)
+        self.assertIn('SMOKE_USE_EXISTING_DOMAIN: "true"', code)
+        self.assertIn("smoke.sh attach", code)
+        self.assertIn("smoke.sh preflight", code)
+
+    def test_the_inputs_reach_the_scripts_through_the_environment_only(self):
+        text = open(PROJECTION_WORKFLOW).read()
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        for var, inp in (("SMOKE_PROJECTION_ROWS", "scale_rows"), ("SMOKE_PROJECTION_SIZES", "projection_sizes"),
+                         ("SMOKE_ENGINE_HEAP", "engine_heap")):
+            self.assertIn(f"{var}: ${{{{ github.event.inputs.{inp} }}}}", code)
+        # an input inside a run: script would be interpolated into the command line: only job env entries and the job name may name one
+        for line in code.splitlines():
+            if "github.event.inputs" in line:
+                self.assertRegex(line, r"^(      [A-Z_]+: |    name: )", line)
+
+    def test_the_workflow_renews_credentials_like_the_main_smoke(self):
+        code = "\n".join(l for l in open(PROJECTION_WORKFLOW).read().splitlines() if not l.lstrip().startswith("#"))
+        self.assertIn("SMOKE_CREDS_FILE: /tmp/smoke-engine-creds/current.json", code)
+        self.assertIn('--renew-every 15 --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh assume"', code)
+        self.assertNotIn("ENGINE_AWS_ACCESS_KEY_ID", code)
+        # the deployer signs in again before the steps that sign as the master user after the projections
+        after = code[code.index("--phase projection") if "--phase projection" in code else code.index("projection-args"):]
+        self.assertLess(after.index("aws-actions/configure-aws-credentials"), after.index("--pool-stage after"))
+
+    def test_it_runs_the_projection_phase_and_not_the_other_suites(self):
+        code = "\n".join(l for l in open(PROJECTION_WORKFLOW).read().splitlines() if not l.lstrip().startswith("#"))
+        self.assertIn("--phase pool --pool-stage before", code)
+        self.assertIn("--phase pool --pool-stage after", code)
+        self.assertIn("smoke.sh projection-args", code)
+        for word in ("--feature-checks", "--mcp-cmd", "--restart-cmd", "--rerun-after-bulk", "--phase minimize", "--phase refresh"):
+            self.assertNotIn(word, code)
+
+    def test_the_projection_phase_refuses_bad_sizes_and_the_helpers_parse_them(self):
+        sc = self.sc()
+        self.assertEqual([100000, 1000000], sc.parse_projection_sizes("100000,1000000", 1000000))
+        for bad, rows in (("", 1000000), ("1000001", 1000000), ("0", 10), ("a", 10), ("1,", 10), ("1000000", 0), (",".join(["1"] * 11), 10)):
+            self.assertEqual([], sc.parse_projection_sizes(bad, rows), bad)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            sc.main(["--phase", "projection", "--endpoint", "x", "--region", "us-east-2", "--bulk-rows", "1000", "--projection-sizes", "5000"])
+
+    def test_pool_snapshot_and_result_on_a_fake_domain(self):
+        sc = self.sc()
+
+        class Dom:
+            def __init__(self, w, s, cpu, heap):
+                self.w, self.s, self.cpu, self.heap = w, s, cpu, heap
+
+            def call(self, method, path, body=None):
+                if path == "/_nodes/stats/thread_pool":
+                    return 200, json.dumps({"nodes": {"a": {"thread_pool": {"write": {"rejected": self.w}, "search": {"rejected": self.s}}},
+                                                      "b": {"thread_pool": {"write": {"rejected": 1}, "search": {"rejected": 0}}}}})
+                if path == "/_nodes/stats/os,jvm":
+                    return 200, json.dumps({"nodes": {"a": {"os": {"cpu": {"percent": self.cpu}}, "jvm": {"mem": {"heap_used_percent": self.heap}}},
+                                                      "b": {"os": {"cpu": {"percent": 3}}, "jvm": {"mem": {"heap_used_percent": 20}}}}})
+                return 404, ""
+        before, after = sc.pool_snapshot(Dom(2, 5, 10, 30)), sc.pool_snapshot(Dom(9, 5, 80, 70))
+        self.assertEqual({"write_rejected": 3, "search_rejected": 5, "cpu_percent_max": 10, "heap_percent_max": 30}, before)
+        r = sc.pool_result(before, after)
+        self.assertEqual((7, 0, 10, 80, 30, 70), (r["write_rejected_during"], r["search_rejected_during"], r["cpu_percent_before_max"],
+                         r["cpu_percent_after_max"], r["heap_percent_before_max"], r["heap_percent_after_max"]))
+        self.assertIsNone(sc.pool_result(after, before)["write_rejected_during"])   # a counter that went down: a node restarted
+        self.assertIsNone(sc.pool_result(None, after)["write_rejected_during"])
+
+    def test_the_pool_phase_adds_projection_pool_to_the_results_file_and_keeps_the_rest(self):
+        sc = self.sc()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "results.json")
+        sc.new_results("projection", "m6g.large.search", 100, 1000000, "2.19", "2026-12-26", standing=True)
+        sc.results["projection"].append({"target_rows": 100000, "saved_rows": 100000})
+        sc.write_results(path)
+        sc.new_results(None, None, None, None, "2.19", "2026-12-26")
+        sc.results["projection_pool"] = {"write_rejected_during": 0, "search_rejected_during": 0, "cpu_percent_before_max": 5,
+                                         "cpu_percent_after_max": 40, "heap_percent_before_max": 30, "heap_percent_after_max": 60}
+        sc.write_results(path)
+        with open(path) as f:
+            out = json.load(f)
+        self.assertEqual("projection", out["scale"])
+        self.assertEqual([100000], [e["target_rows"] for e in out["projection"]])
+        self.assertEqual(40, out["projection_pool"]["cpu_percent_after_max"])

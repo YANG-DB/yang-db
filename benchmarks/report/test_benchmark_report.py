@@ -135,6 +135,29 @@ class BenchmarkReport(unittest.TestCase):
         labels = [l for _, l in br.run_order(br.load(d))]
         self.assertTrue(labels[0].startswith("Large, 1,000,000 rows, standing domain"), labels)
 
+    def test_the_dedicated_projection_run_renders_with_fewer_projection_sizes_and_its_pool_rows(self):
+        one = dict(FAKE, scale="projection", standing_domain=True, bulk_rows=1000000, latency_ms={}, concurrency=None,
+                   projection_pool={"write_rejected_during": 0, "search_rejected_during": 3, "cpu_percent_before_max": 5,
+                                    "cpu_percent_after_max": 61, "heap_percent_before_max": 30, "heap_percent_after_max": None})
+        page = br.render(br.load(self.data_dir(**{"projection-standing": one})))
+        text = body_text(page)
+        self.assertEqual("Projections (dedicated run), standing domain, m6g.large", self.blob_of(page)["runs"][0]["label"])
+        self.assertIn("Projection of about 100,000 rows: normal run", text)
+        self.assertNotIn("Projection of about 10,000,000 rows", text)   # only the sizes the run did
+        self.assertIn("Thread pool during the run: search rejections", text)
+        self.assertIn("5 / 61 %", text)
+        self.assertIn("30 / n/a %", text)
+        # no sizes at all (a run that failed before the first one): the row says not measured, nothing is invented
+        none = dict(one, projection=[])
+        text = body_text(br.render(br.load(self.data_dir(**{"projection-standing": none}))))
+        self.assertIn("Projection: write, read-back and aggregate", text)
+
+    def test_a_file_without_the_pool_section_has_no_pool_rows_and_projection_scale_must_match_its_name(self):
+        page = br.render(br.load(self.data_dir(medium=dict(FAKE))))
+        self.assertNotIn("Thread pool during the run", body_text(page))
+        with self.assertRaises(ValueError):
+            br.load(self.data_dir(**{"projection-standing": dict(FAKE, scale="medium", standing_domain=True)}))
+
     def test_a_file_that_looks_like_an_identifier_is_refused(self):
         for bad in ("123456789012", "arn:aws:iam::1:role/x", "search-x.es.amazonaws.com", "a@b.c", "yangdb-smoke-2-19", "10.1.2.3"):
             d = self.data_dir(medium=dict(FAKE, instance_type=bad))

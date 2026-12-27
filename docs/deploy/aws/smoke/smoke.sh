@@ -17,6 +17,8 @@
 #                       (SMOKE_ENGINE_CREDS_DIR/current.json); run again it renews them, and signs in as the deployer again first
 #   smoke.sh engine     start the engine image against the domain with opensearch.auth.type = sigv4
 #   smoke.sh scale-args print the --bulk-rows / --projection-sizes arguments of smoke_checks.py for $SMOKE_SCALE
+#   smoke.sh projection-args print the --phase projection arguments of smoke_checks.py for the dedicated projection smoke
+#                       (workflow aws-projection-smoke.yml; SMOKE_PROJECTION_RUN=true); validates its inputs first, no AWS call
 #   smoke.sh scale-meta print the --scale / --instance-type / --volume-gb arguments (they name the run in results.json)
 #   smoke.sh preflight  check SMOKE_DATA_NODES / SMOKE_ZONE_AWARE / SMOKE_DEDICATED_MASTERS against $SMOKE_SCALE; refuses an invalid
 #                       combination before anything is created (create runs it first; no AWS call)
@@ -52,6 +54,10 @@
 #                          use_existing_domain medium and large mean the load size only: nothing is created or resized, the instance
 #                          type and volume come from the domain
 #   SMOKE_BULK_ROWS        medium and large only: rows of the bulk load, default the scale's BULK_ROWS
+#   SMOKE_PROJECTION_RUN   true only in the dedicated projection smoke (aws-projection-smoke.yml): the standing domain only (preflight refuses
+#                          anything else, so it never creates or deletes a domain), load size SMOKE_PROJECTION_ROWS (default 1000000, at
+#                          least 100000), projection sizes SMOKE_PROJECTION_SIZES (comma-separated positive whole numbers, at most 10, each at most the
+#                          rows; default 100000 and the rows; checked by preflight before any AWS call). Results are named projection
 #   SMOKE_ENGINE_HEAP      optional, workflow input engine_heap, e.g. 2g or 1536m: passed to the engine as --heapSize. Unset = the image's default (1g). The runner has
 #                          limited RAM: raise it only for a run that needs it
 #   SMOKE_ENGINE_TASKS     1 (default, one engine as always), 2 or 3: that many engine containers on this runner behind
@@ -97,8 +103,12 @@ RENEW_CREDS_DIR="${SMOKE_CREDS_DIR:-/tmp/smoke-creds}"                  # the se
 # medium = one m6g.large.search data node, 50 GB gp3, 250,000 rows. Change the numbers here.
 # large  = one m6g.large.search data node (10 MiB request limit, gp3 10 GiB to 1 TiB per the AWS quotas page, so 100 GB is
 #          inside it), 100 GB gp3, 1,000,000 rows. Change the large numbers here.
-# medium and large take SMOKE_BULK_ROWS (at least BIGGER_PROJECTION_FIXED) and project BIGGER_PROJECTION_FIXED rows and the bulk rows.
+# medium and large take SMOKE_BULK_ROWS (at least BIGGER_PROJECTION_FIXED) and project only BIGGER_PROJECTION_FIXED rows: the large
+# projections (the bulk rows, up to 10,000,000) are the dedicated projection smoke's job (SMOKE_PROJECTION_RUN, aws-projection-smoke.yml),
+# so the other smoke runs stay short (a 10,000,000-row run spent about 50 minutes in them).
 SCALE="${SMOKE_SCALE:-off}"
+PROJECTION_RUN="${SMOKE_PROJECTION_RUN:-false}"
+[ "$PROJECTION_RUN" != true ] || SCALE=large   # the load size, the request size and the budget caps of large; preflight checks the rest
 SCALES="off medium large"
 OFF_REPORT_NAME=small
 OFF_INSTANCE_TYPE=t3.small.search
@@ -113,7 +123,7 @@ LARGE_REPORT_NAME=large
 LARGE_INSTANCE_TYPE=m6g.large.search
 LARGE_VOLUME_GB=100
 LARGE_BULK_ROWS=1000000
-BIGGER_PROJECTION_FIXED=100000   # the projection sizes of medium and large are this and the bulk rows
+BIGGER_PROJECTION_FIXED=100000   # the one projection size of medium and large
 # medium and large send the bulk load in requests of at most this many rows (smoke_checks.py --bulk-request-rows). The engine
 # holds a whole request in memory while it loads it (1 GB heap in the image): 500,000 rows in one request loaded on medium,
 # 750,000 in one request failed on large with no row stored (docs/benchmarks/BULK_LOAD_INVESTIGATION.md). Half the size that
@@ -136,7 +146,18 @@ else
         echo "SMOKE_BULK_ROWS must be a number of at least $BIGGER_PROJECTION_FIXED, not '$BULK_ROWS'" >&2
         exit 2
     fi
-    PROJECTION_SIZES="$BIGGER_PROJECTION_FIXED,$BULK_ROWS"
+    PROJECTION_SIZES="$BIGGER_PROJECTION_FIXED"
+fi
+if [ "$PROJECTION_RUN" = true ]; then
+    # the dedicated projection smoke: its own rows and sizes; the sizes are validated by preflight (only digits and commas get past it)
+    BULK_ROWS="${SMOKE_PROJECTION_ROWS:-$LARGE_BULK_ROWS}"
+    if ! [[ "$BULK_ROWS" =~ ^[0-9]+$ ]] || [ "$BULK_ROWS" -lt "$BIGGER_PROJECTION_FIXED" ]; then
+        echo "SMOKE_PROJECTION_ROWS must be a number of at least $BIGGER_PROJECTION_FIXED, not '$BULK_ROWS'" >&2
+        exit 2
+    fi
+    REPORT_NAME=projection
+    if [ "$BULK_ROWS" = "$BIGGER_PROJECTION_FIXED" ]; then PROJECTION_SIZES="$BIGGER_PROJECTION_FIXED"; else PROJECTION_SIZES="$BIGGER_PROJECTION_FIXED,$BULK_ROWS"; fi
+    PROJECTION_SIZES="${SMOKE_PROJECTION_SIZES:-$PROJECTION_SIZES}"
 fi
 
 # Domain topology: the defaults are the one data node of every earlier run. Rules checked by preflight, before anything is
@@ -183,6 +204,23 @@ preflight() {
     [[ "$USE_EXISTING" =~ ^(true|false)$ ]] || problem "SMOKE_USE_EXISTING_DOMAIN must be true or false, not '$USE_EXISTING'"
     [[ -z "${SMOKE_ENGINE_HEAP:-}" || "${SMOKE_ENGINE_HEAP:-}" =~ ^[1-9][0-9]*[mMgG]$ ]] || problem "SMOKE_ENGINE_HEAP must look like 2g or 1536m, not '${SMOKE_ENGINE_HEAP:-}'"
     [[ -z "$PUBLISHED_IMAGE" || "$PUBLISHED_IMAGE" =~ ^ghcr\.io/yang-db/yang\.db:[0-9]+\.[0-9]+\.[0-9]+$ ]] || problem "engine_image must be empty (build) or a published release tag like ghcr.io/yang-db/yang.db:0.18.0 (X.Y.Z, no v, not latest), not '$PUBLISHED_IMAGE'"
+    [[ "$PROJECTION_RUN" =~ ^(true|false)$ ]] || problem "SMOKE_PROJECTION_RUN must be true or false, not '$PROJECTION_RUN'"
+    if [ "$PROJECTION_RUN" = true ]; then
+        local sz sizes
+        [ "$USE_EXISTING" = true ] || problem "the projection smoke runs on the standing domain only (use_existing_domain): it never creates or deletes a domain"
+        if [[ ! "$PROJECTION_SIZES" =~ ^[1-9][0-9]*(,[1-9][0-9]*)*$ ]]; then
+            problem "projection_sizes must be comma-separated positive whole numbers like 100000,1000000 (no spaces), not '$PROJECTION_SIZES'"
+        else
+            IFS=, read -r -a sizes <<< "$PROJECTION_SIZES"
+            [ "${#sizes[@]}" -le 10 ] || problem "projection_sizes lists at most 10 sizes, not ${#sizes[@]}"
+            for sz in "${sizes[@]}"; do
+                # more than 12 digits is certainly more than the rows (and not safe to compare)
+                if [ "${#sz}" -gt 12 ] || [ "$sz" -gt "$BULK_ROWS" ]; then
+                    problem "projection_sizes: $sz is more than the rows of the load ($BULK_ROWS)"
+                fi
+            done
+        fi
+    fi
     if [ "$bad" = 0 ] && [ "$USE_EXISTING" = true ]; then
         # data_nodes, zone_aware and dedicated_masters DECLARE the standing domain's shape (attach compares them with describe-domain and
         # refuses a difference): this run never creates, resizes or changes it
@@ -727,6 +765,13 @@ cmd_scale_args() {
     echo "--bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES$extra"
 }
 
+# The dedicated projection smoke: init, bulk load, each projection size, nothing else (smoke_checks.py --phase projection)
+cmd_projection_args() {
+    [ "$PROJECTION_RUN" = true ] || { echo "projection-args needs SMOKE_PROJECTION_RUN=true" >&2; exit 2; }
+    preflight || exit 2
+    echo "--phase projection --bulk-rows $BULK_ROWS --bulk-request-rows $BULK_REQUEST_ROWS --projection-sizes $PROJECTION_SIZES"
+}
+
 cmd_scale_meta() {
     # a standing domain reports its own size (attach read it); otherwise the scale's table, as always
     if [ "$USE_EXISTING" = true ]; then
@@ -781,6 +826,7 @@ cmd_restart_cmd() {
 case "${1:-}" in
     scale-args) cmd_scale_args ;;
     scale-meta) cmd_scale_meta ;;
+    projection-args) cmd_projection_args ;;
     preflight) preflight ;;
     cluster-config) cluster_config ;;
     cluster-args) cmd_cluster_args ;;

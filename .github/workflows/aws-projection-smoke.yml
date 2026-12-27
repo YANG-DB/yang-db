@@ -1,0 +1,198 @@
+# Projection smoke test: the large projection runs (saving a query's result, up to millions of rows, and reading it back) against the
+# STANDING Amazon OpenSearch Service domain, on their own. The main smoke (aws-smoke.yml) keeps only the small 100,000-row projection
+# so that its runs stay short; this one runs init, the bulk load and each projection size, with the thread pool rejections, CPU and heap
+# read around them, and nothing else (no tutorial suite, knn, mcp, traversal budgets, restart, concurrency).
+# It NEVER creates, resizes or deletes a domain: it attaches to the standing one (the environment secret AWS_SMOKE_EXISTING_DOMAIN) and only
+# removes the smoke's own indices. It starts only by hand (Actions > "AWS projection smoke test" > Run workflow), never on a pull request or
+# a push, and its environment (aws-smoke, the same role and the same approval) makes a person approve each run.
+# Runbook, what it measures and what it does not: docs/deploy/aws/smoke/README.md, "The projection smoke".
+# tests: .github/scripts/test_aws_smoke.py checks that this file stays manual-only and never creates or deletes a domain.
+name: AWS projection smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      opensearch_version:
+        description: "OpenSearch version of the standing domain, e.g. 2.19 (the domain itself is never changed)"
+        required: true
+        default: "2.19"
+      scale_rows:
+        description: "Rows of the bulk load (at least 100000; the largest projection cannot be more than this)"
+        required: false
+        default: "1000000"
+      projection_sizes:
+        description: "Comma-separated row counts to project, e.g. 100000,1000000 (no spaces; positive whole numbers, at most 10, each at most scale_rows; checked before any AWS call). Empty = 100000 and scale_rows. Each size is a normal run, a projection write and a full read-back: the large ones take a long time"
+        required: false
+        default: ""
+      engine_heap:
+        description: "Empty (default): the image's own heap (1g). Or the JVM heap of the engine container, like 2g or 1536m (a bad value stops the run before any AWS call)"
+        required: false
+        type: string
+        default: ""
+      data_nodes:
+        description: "Data nodes of the standing domain: DECLARES its shape (checked against the real domain, never changed). 1, 2 or 3"
+        required: false
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+        default: "1"
+
+permissions:
+  id-token: write
+  contents: read
+
+# the same group as the other smoke workflows: one run at a time against the standing domain
+concurrency:
+  group: aws-smoke
+  cancel-in-progress: false
+
+jobs:
+  aws-projection-smoke:
+    name: Projection smoke test against OpenSearch ${{ github.event.inputs.opensearch_version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    environment: aws-smoke
+    env:
+      AWS_REGION: us-east-2
+      OPENSEARCH_VERSION: ${{ github.event.inputs.opensearch_version }}
+      # smoke.sh in projection mode: the standing domain only (preflight refuses anything else); every input below reaches the scripts through the
+      # environment, never inside a command line
+      SMOKE_PROJECTION_RUN: "true"
+      SMOKE_USE_EXISTING_DOMAIN: "true"
+      SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
+      SMOKE_PROJECTION_ROWS: ${{ github.event.inputs.scale_rows }}
+      SMOKE_PROJECTION_SIZES: ${{ github.event.inputs.projection_sizes }}
+      SMOKE_ENGINE_HEAP: ${{ github.event.inputs.engine_heap }}
+      SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '1' }}
+      DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+      MVN: mvn -B -ntp
+    steps:
+      # The role ARN holds the AWS account ID: mask it alone as well, so a string built from it is masked too.
+      - name: Mask the account ID
+        run: |
+          acct=$(printf '%s' "$DEPLOYER_ROLE_ARN" | cut -d: -f5)
+          [ -n "$acct" ] && echo "::add-mask::$acct"
+          exit 0
+      - uses: actions/checkout@v4
+
+      # First, before the build: an invalid scale_rows, projection_sizes, engine_heap or data_nodes stops here. No AWS call.
+      - name: Check the inputs (no AWS call)
+        run: bash docs/deploy/aws/smoke/smoke.sh preflight
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build the distribution (core + Dragons assembly)
+        run: bash .github/scripts/mvn_retry.sh install -DskipTests -P core,dragons-assembly
+
+      - name: Build the YANG-DB image
+        run: |
+          test -f distrib/dragon.tar
+          cp docker/Dockerfile distrib/
+          docker build -t yangdb/yang.db:Dragons distrib
+
+      - name: Install the tools (botocore for the signed calls)
+        run: pip install botocore==1.44.22
+
+      # After the build, so the credentials' hour starts when the AWS work does (v6.3.2, pinned by commit)
+      - name: Assume the deployer role (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      # No create step in this workflow. Reads the endpoint, requires Active and not Processing, and refuses a shape that differs from data_nodes.
+      # SMOKE_DOMAIN_CREATED is never set, and there is no delete step.
+      - name: Attach to the standing domain (nothing is created)
+        run: bash docs/deploy/aws/smoke/smoke.sh attach
+
+      - name: Remove the stale index template from the standing domain (as master user)
+        run: bash docs/deploy/aws/smoke/smoke.sh domain-template
+
+      - name: Create the FGAC role and map the engine role (as master user)
+        run: bash docs/deploy/aws/smoke/smoke.sh fgac
+
+      - name: Clean the smoke's indices on the standing domain (start)
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase cleanup --cleanup-stage start --standing-domain --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --summary "$GITHUB_STEP_SUMMARY"
+
+      # As the master user (the runner's AWS_* are the deployer role's): the thread pool rejections, CPU and heap before the projections
+      - name: Thread pools and CPU before (as master user)
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase pool --pool-stage before --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Assume the engine role
+        run: bash docs/deploy/aws/smoke/smoke.sh assume
+
+      - name: Start the engine (sigv4)
+        run: bash docs/deploy/aws/smoke/smoke.sh engine
+
+      - name: Init, bulk load and the projections as the engine role
+        env:
+          # the engine role's, written by the step above (smoke.sh assume) and renewed below; the script's own calls sign with it (AWS_* are the deployer's)
+          SMOKE_CREDS_FILE: /tmp/smoke-engine-creds/current.json
+        run: |
+          set -o pipefail
+          # --phase projection --bulk-rows N --bulk-request-rows R --projection-sizes ...: validated again by smoke.sh (no AWS call)
+          PROJECTION_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh projection-args)"
+          echo "projection smoke: $PROJECTION_ARGS"
+          # the run is named projection (results go to docs/benchmarks/aws/projection-standing.json), with the standing domain's own size
+          SCALE_META="$(bash docs/deploy/aws/smoke/smoke.sh scale-meta) $(bash docs/deploy/aws/smoke/smoke.sh standing-args) $(bash docs/deploy/aws/smoke/smoke.sh image-args)"
+          CLUSTER_ARGS="$(bash docs/deploy/aws/smoke/smoke.sh cluster-args)"
+          # --renew-every: the engine role's credentials last an hour and the projections can last longer. Every 15 minutes, so three
+          # renewals in a row can fail before anything expires
+          # shellcheck disable=SC2086
+          python3 docs/deploy/aws/smoke/smoke_checks.py --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" \
+            $PROJECTION_ARGS $SCALE_META $CLUSTER_ARGS --renew-every 15 --renew-cmd "bash docs/deploy/aws/smoke/smoke.sh assume" --results-json results.json --summary "$GITHUB_STEP_SUMMARY" | tee projection.log
+
+      # The deployer's session lasts an hour from the sign-in before the domain steps, and the projections can outlast it: a new one for the steps after
+      - name: Assume the deployer role again (fresh credentials for the readings after)
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Thread pools and CPU after (as master user)
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase pool --pool-stage after --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --results-json results.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean the smoke's indices on the standing domain (end)
+        if: ${{ !cancelled() && env.SMOKE_ENDPOINT != '' }}
+        run: |
+          python3 docs/deploy/aws/smoke/smoke_checks.py --phase cleanup --cleanup-stage end --standing-domain --endpoint "$SMOKE_ENDPOINT" \
+            --version "$OPENSEARCH_VERSION" --results-json results.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect the engine log
+        if: always()
+        run: docker logs yangdb-smoke > engine.log 2>&1 || true
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-projection-smoke-logs
+          path: |
+            projection.log
+            engine.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # The benchmark numbers (measured values only, no run id, endpoint, account or role). Never printed: this page is public.
+      # A person downloads it, checks it, and commits it as docs/benchmarks/aws/projection-standing.json (smoke/README.md).
+      - name: Upload the benchmark numbers (results.json)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-projection-smoke-results
+          path: results.json
+          retention-days: 14
+          if-no-files-found: ignore

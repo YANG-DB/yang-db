@@ -40,6 +40,12 @@ Production questions (every figure is measured in the run, no threshold is assum
                thread pool (`rejected`) in the probe phase and from the engine log
   --phase minimize  as the master user: take each permission of the engine role away, one at a time, rerun a small
                suite as the engine role, put the role back. Reports which removals broke the suite
+  --phase projection   the dedicated projection smoke (workflow aws-projection-smoke.yml), as the engine role: the engine's init calls, the
+               bulk load (--bulk-rows, --bulk-request-rows) and each --projection-sizes size (normal run, projection write, full read-back,
+               first page re-run against read, aggregate). Nothing else: no tutorial data, no feature checks, no latency, no restart
+  --phase pool   as the master user, around the projection phase: --pool-stage before keeps a snapshot of the write and search thread pool
+               rejections, the CPU and the heap of each data node; --pool-stage after reads them again and adds projection_pool to
+               results.json (rejections during the run, CPU and heap as one reading at each end: not a peak)
   --results-json PATH   writes the measured numbers (and only those) to a JSON file: see "results.json" below
   multi-task   with --tasks URL,URL[,URL] (each engine task's own /fuse) and --balancer URL (the balancer in front of them;
                smoke.sh task-args, workflow input engine_tasks). The other checks stay on --fuse (task 1): without
@@ -71,7 +77,8 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   2,000 characters of its `error`, masked) and write_failed_after_ms}], latency_ms {probe: {p50, p95, max, runs}},
   latency_ms_with_bulk_rows (the same after the bulk load), concurrency {workers, queries, right, queries_per_second,
   cursors_created, asked_again}, concurrency_with_bulk_rows, restart_healthy_seconds, probe {write_rejected, search_rejected,
-  projection_index_bytes}, storage (the Horse index the bulk load wrote, read in the probe phase as the master user: {index,
+  projection_index_bytes}, projection_pool (only the projection smoke: {write_rejected_during, search_rejected_during (counter after minus before; null if a node restarted),
+  cpu_percent_before_max, cpu_percent_after_max, heap_percent_before_max, heap_percent_after_max: the highest node reading at that moment, not a peak}), storage (the Horse index the bulk load wrote, read in the probe phase as the master user: {index,
   primary_store_bytes, total_store_bytes (with replicas), docs, bytes_per_row_primary (primary bytes / docs, null when docs is 0),
   replicas, shards}; null when not measured. Measured after a refresh and before any force-merge (the smoke never force-merges
   that index), so it includes unmerged segments and the deleted-doc overhead; it holds for the smoke's generated Horse rows and
@@ -201,6 +208,8 @@ def write_results(path):
             out["cleanup"] = mine["cleanup"]
         if (mine.get("cluster") or {}).get("status") is not None:   # the probe phase measured the cluster
             out["cluster"] = mine["cluster"]
+        if mine.get("projection_pool"):   # the pool phase (after stage) of the projection smoke
+            out["projection_pool"] = mine["projection_pool"]
         if mine.get("storage") is not None:   # the probe phase measured the bulk-loaded index
             out["storage"] = mine["storage"]
         out["probe"] = {k: (mine["probe"][k] if mine["probe"].get(k) is not None else out["probe"].get(k)) for k in mine["probe"]}
@@ -562,6 +571,58 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
             # an HTTPError body can be read once: the write's handler above already did
             add(f"projection, {label}", "-", entry.get("write_error", error_text(e))
                 + (f" after {entry['write_failed_after_ms']} ms" if "write_failed_after_ms" in entry else ""), False)
+
+
+def parse_projection_sizes(text, bulk_rows):
+    """The sizes of --projection-sizes as ints, or [] when the text is not 1 to 10 positive whole numbers each at most bulk_rows."""
+    if not re.fullmatch(r"[1-9][0-9]*(,[1-9][0-9]*)*", text or ""):
+        return []
+    sizes = [int(x) for x in text.split(",")]
+    return sizes if len(sizes) <= 10 and bulk_rows and all(x <= bulk_rows for x in sizes) else []
+
+
+def init_engine(fuse):
+    """The engine's init calls of load_tutorial.load (id generator, the Dragons ontology, the indices) without any tutorial CSV."""
+    try:   # not idempotent: HTTP 500 "already exists" once the id generator index is there
+        engine_http("GET", f"{fuse}/idgen/init?names=Entity,Relation,Evalue,Rvalue,workerId")
+    except urllib.error.HTTPError as e:
+        if "already exists" not in e.read()[:300].decode(errors="replace"):
+            raise
+    with open(load_tutorial.ONTOLOGY) as f:
+        onto = json.load(f)
+    engine_http("POST", f"{fuse}/catalog/ontology", onto)
+    engine_http("GET", f"{fuse}/load/ontology/Dragons/init")
+    add("engine init (id generator, Dragons ontology, indices)", "-", "done", True)
+
+
+def pool_snapshot(domain):
+    """As the master user: the write and search thread pool rejection counters (sum over the data nodes) and the highest CPU and heap
+    percent of any node, now. None for a figure the domain did not answer."""
+    snap = {"write_rejected": None, "search_rejected": None, "cpu_percent_max": None, "heap_percent_max": None}
+    status, text = domain.call("GET", "/_nodes/stats/thread_pool")
+    if status == 200:
+        nodes = json.loads(text or "{}").get("nodes", {})
+        for pool in ("write", "search"):
+            snap[pool + "_rejected"] = sum((n.get("thread_pool", {}).get(pool, {}) or {}).get("rejected", 0) for n in nodes.values())
+    status, text = domain.call("GET", "/_nodes/stats/os,jvm")
+    if status == 200:
+        nodes = json.loads(text or "{}").get("nodes", {}).values()
+        cpu = [(n.get("os", {}).get("cpu", {}) or {}).get("percent") for n in nodes]
+        heap = [(n.get("jvm", {}).get("mem", {}) or {}).get("heap_used_percent") for n in nodes]
+        snap["cpu_percent_max"] = max((c for c in cpu if isinstance(c, (int, float))), default=None)
+        snap["heap_percent_max"] = max((h for h in heap if isinstance(h, (int, float))), default=None)
+    return snap
+
+
+def pool_result(before, after):
+    """projection_pool of results.json from the two snapshots (before may be None: its figures are then null)."""
+    before = before or {}
+    def delta(k):
+        b, a_ = before.get(k), after.get(k)
+        return a_ - b if isinstance(a_, int) and isinstance(b, int) and a_ >= b else None   # a counter that went down: a node restarted
+    return {"write_rejected_during": delta("write_rejected"), "search_rejected_during": delta("search_rejected"),
+            "cpu_percent_before_max": before.get("cpu_percent_max"), "cpu_percent_after_max": after.get("cpu_percent_max"),
+            "heap_percent_before_max": before.get("heap_percent_max"), "heap_percent_after_max": after.get("heap_percent_max")}
 
 
 def restore_tutorial(fuse, domain):
@@ -1933,7 +1994,7 @@ def main(argv=None):
     p.add_argument("--region", default=os.environ.get("AWS_REGION"))
     p.add_argument("--version", default=os.environ.get("OPENSEARCH_VERSION", "2.19"))
     p.add_argument("--summary", help="file to append the result table to ($GITHUB_STEP_SUMMARY)")
-    p.add_argument("--phase", choices=["checks", "probe", "refresh", "minimize", "cleanup"], default="checks",
+    p.add_argument("--phase", choices=["checks", "probe", "refresh", "minimize", "cleanup", "projection", "pool"], default="checks",
                    help="checks: the main checks (default); probe: index settings the service accepts (as the master user); "
                         "refresh: queries across the expiry of renewable credentials; "
                         "cleanup: with --standing-domain, as the master user, delete only the indices the smoke itself creates (see --cleanup-stage); "
@@ -1949,8 +2010,8 @@ def main(argv=None):
     p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
     p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
-    p.add_argument("--renew-cmd", help="refresh phase, and checks phase with --renew-every: the command that writes renewed credentials")
-    p.add_argument("--renew-every", type=float, metavar="MINUTES", help="checks phase: run --renew-cmd this often while the checks run")
+    p.add_argument("--renew-cmd", help="refresh phase, and checks and projection phases with --renew-every: the command that writes renewed credentials")
+    p.add_argument("--renew-every", type=float, metavar="MINUTES", help="checks and projection phases: run --renew-cmd this often while the checks run")
     p.add_argument("--refresh-minutes", type=int, default=17)
     p.add_argument("--renew-at", type=int, default=5)
     p.add_argument("--results-json", metavar="PATH", help="write the measured numbers to this JSON file (no ids, endpoints or accounts); the probe phase adds to an existing file")
@@ -1975,6 +2036,8 @@ def main(argv=None):
     p.add_argument("--cleanup-stage", choices=["start", "end"], default="end", help="--phase cleanup: start (before the checks; its outcome is kept in "
                    "--cleanup-state) or end (adds both to results.json under cleanup)")
     p.add_argument("--cleanup-state", default="cleanup_start.json", help="--phase cleanup: where the start stage keeps its outcome for the end stage")
+    p.add_argument("--pool-stage", choices=["before", "after"], default="after", help="--phase pool: before (keeps the snapshot in --pool-state) or after (adds projection_pool to results.json)")
+    p.add_argument("--pool-state", default="pool_before.json", help="--phase pool: where the before stage keeps its snapshot")
     p.add_argument("--delete-wait", type=int, default=70, help="seconds to wait before the olderThan=1m delete")
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
@@ -1992,7 +2055,7 @@ def main(argv=None):
     mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID"), os.environ.get("SMOKE_DOMAIN"), os.environ.get("ENGINE_ROLE_NAME")]
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
-    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase == "checks" else None, a.version, standing=a.standing_domain, standing_template=a.standing_template, engine_image=a.engine_image, engine_heap=a.engine_heap,
+    new_results(a.scale, a.instance_type, a.volume_gb, a.bulk_rows if a.phase in ("checks", "projection") else None, a.version, standing=a.standing_domain, standing_template=a.standing_template, engine_image=a.engine_image, engine_heap=a.engine_heap,
                 engine_budget={k: int(v) for k, v in (kv.split("=") for kv in a.engine_budget.split(","))} if a.engine_budget else None)
     if (a.zone_aware and a.data_nodes < 2):
         p.error("--zone-aware needs --data-nodes 2 or 3")
@@ -2008,6 +2071,34 @@ def main(argv=None):
                     check_multi_node(domain, a.data_nodes, a.zone_aware, a.dedicated_masters)
                 except Exception as e:  # noqa: BLE001
                     add("check_multi_node", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+        elif a.phase == "projection":
+            sizes = parse_projection_sizes(a.projection_sizes, a.bulk_rows)
+            if not sizes:
+                p.error("--phase projection needs --bulk-rows and --projection-sizes (positive whole numbers, each at most --bulk-rows)")
+            load_tutorial.http = protect(domain)
+            finish_renewals = start_renewals(a.renew_cmd, a.renew_every) if a.renew_every else None   # the projections outlast the credentials' hour
+            for step in (lambda: init_engine(a.fuse), lambda: check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows),
+                         lambda: check_projection_scale(a.fuse, domain, a.bulk_rows, sizes)):
+                try:
+                    step()
+                except Exception as e:  # noqa: BLE001 - a failed init or load is a failed row; the run goes on to say so
+                    add("projection smoke step", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
+            if finish_renewals:
+                finish_renewals()
+        elif a.phase == "pool":
+            snap = pool_snapshot(domain)
+            if a.pool_stage == "before":   # results.json does not exist yet: the projection phase starts it
+                with open(a.pool_state, "w") as f:
+                    json.dump(snap, f)
+                a.results_json = None
+            else:
+                before = None
+                if os.path.exists(a.pool_state):
+                    with open(a.pool_state) as f:
+                        before = json.load(f)
+                results["projection_pool"] = pool_result(before, snap)
+                for k, v in results["projection_pool"].items():
+                    add(f"projection smoke, around the run: {k}", "-", v if v is not None else "not measured", None)
         elif a.phase == "cleanup":
             entry = cleanup_standing(domain, a.cleanup_stage)
             if a.cleanup_stage == "start":   # results.json does not exist yet: the checks phase starts it; keep this for the end stage
@@ -2031,6 +2122,8 @@ def main(argv=None):
             check_credential_renewal(a.fuse, domain, a.refresh_minutes, a.renew_at, a.renew_cmd)
         note, title = {"probe": ("Master user (the deployer role). Throw-away indices, deleted at the end. Every value was measured in this run.", "Service probe"),
                        "minimize": ("Master user changes the role, the engine role runs the suite; the role is restored at the end. Every value was measured in this run.", "Engine role, one permission at a time"),
+                       "projection": ("Engine role, `opensearch.auth.type = sigv4`: the engine's init, the bulk load and the projections, nothing else. Every value was measured in this run.", "Projection smoke"),
+                       "pool": ("Master user: the write and search thread pool rejections, CPU and heap of the data nodes, read before and after the projections. Every value was measured in this run.", "Projection smoke, thread pools"),
                        "cleanup": ("Master user, on the standing domain: only the smoke's own indices are deleted (an exact allow-list and smoke prefixes); every other index is left alone.", "Standing domain cleanup"),
                        "refresh": ("The engine reads renewable credentials (credential_process). Every value was measured in this run.", "Credential renewal")}[a.phase]
         write_summary(a.summary, a.version, note, title=title)
