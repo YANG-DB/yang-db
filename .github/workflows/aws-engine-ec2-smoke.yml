@@ -63,6 +63,11 @@ on:
         required: false
         type: boolean
         default: false
+      slice_test:
+        description: "Also measure, after the normal run, whether cutting one projection into 1, 2, 4 or 8 slices is faster (slice_test.py, no engine: an upper bound). scale_rows at most 10000000. Off: nothing changes"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -96,6 +101,7 @@ jobs:
       SMOKE_DATA_NODES: ${{ github.event.inputs.data_nodes || '1' }}
       SMOKE_EC2_INSTANCE_TYPE: ${{ github.event.inputs.instance_type }}
       SMOKE_EC2_LONG_RUN: ${{ github.event.inputs.long_run }}
+      SMOKE_SLICE_TEST: ${{ github.event.inputs.slice_test }}
       SMOKE_EC2_PROFILE: ${{ secrets.AWS_SMOKE_EC2_PROFILE }}
       SMOKE_EC2_SUBNET: ${{ secrets.AWS_SMOKE_EC2_SUBNET }}
       SMOKE_EC2_SG: ${{ secrets.AWS_SMOKE_EC2_SG }}
