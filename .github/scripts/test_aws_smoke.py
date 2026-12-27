@@ -2511,7 +2511,7 @@ esac
             for word in ("pull_request", "push:", "schedule", "workflow_run"):
                 self.assertNotIn(word, code)
             self.assertRegex(text, r"(?m)^    environment: aws-smoke$")
-            self.assertRegex(text, r"(?m)^  group: aws-smoke$")
+            self.assertRegex(text, r"(?m)^  group: " + ("aws-smoke" if path == UP_WORKFLOW else "aws-domain-down") + "$")
             self.assertIn("role-to-assume: ${{ secrets.AWS_SMOKE_ROLE_ARN }}", text)
             self.assertNotIn("upload-artifact", text)   # nothing is uploaded: the job summary is the only output
             self.assertNotIn("vars.", text)
@@ -2553,6 +2553,49 @@ esac
         self.assertLess(text.index("DOMAIN_DOWN_CONFIRM\" != delete"), text.index("actions/checkout"))
         self.assertIn("smoke.sh domain-down", steps[-1])
         self.assertNotIn("teardown.sh", text)   # one exact name, never a sweep
+
+    def test_down_workflow_delay_is_validated_first_and_only_through_env(self):
+        text = open(DOWN_WORKFLOW).read()
+        self.assertRegex(text, r'delay_minutes:\n(?:        .*\n)*?        default: "0"')
+        steps = steps_of(text)
+        self.assertIn("DOMAIN_DOWN_DELAY", steps[0])
+        self.assertIn("270", steps[0])
+        self.assertIn("0 to 270", steps[0])
+        self.assertEqual(1, text.count("github.event.inputs.delay_minutes"))
+        self.assertRegex(text, r"(?m)^      DOMAIN_DOWN_DELAY: \$\{\{ github\.event\.inputs\.delay_minutes \}\}$")
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        for l in code.splitlines():
+            for m in re.finditer(r"\$DOMAIN_DOWN_DELAY", l):
+                self.assertEqual(1, l[:m.start()].count('"') % 2, l)   # always inside double quotes
+
+    def test_down_workflow_sleeps_and_waits_before_any_aws_step(self):
+        text = open(DOWN_WORKFLOW).read()
+        steps = steps_of(text)
+        at = lambda s: next(i for i, st in enumerate(steps) if s in st)
+        i_wait, i_idle, i_oidc = at("Wait for the delay"), at("Wait until no other AWS workflow"), at("configure-aws-credentials@")
+        self.assertLess(i_wait, i_idle)
+        self.assertLess(i_idle, i_oidc)
+        self.assertLess(i_oidc, at("smoke.sh domain-down"))
+        for wf in ("aws-smoke", "aws-projection-smoke", "aws-engine-ec2-smoke", "aws-domain-up"):
+            self.assertIn(wf, steps[i_idle])
+        for st in ("in_progress", "queued", "waiting", "pending"):
+            self.assertIn(st, steps[i_idle])
+        self.assertIn("exit 1", steps[i_idle])   # the budget runs out: stop, delete nothing
+        # no AWS CLI call and no deletion before the OIDC step
+        before = text[:text.index("configure-aws-credentials@")]
+        code = "\n".join(l for l in before.splitlines() if not l.lstrip().startswith("#"))
+        self.assertNotRegex(code, r"(?m)^\s*(aws|bash .*domain-down)\b")
+        self.assertNotIn("delete-domain", code)
+        self.assertNotIn("smoke.sh domain-down", code)
+
+    def test_down_workflow_has_its_own_group_least_permissions_and_the_long_timeout(self):
+        text = open(DOWN_WORKFLOW).read()
+        perms = [l.strip() for l in top_level_block(text, "permissions") if l.strip()]
+        self.assertEqual(["id-token: write", "contents: read", "actions: read"], perms)
+        self.assertRegex(text, r"(?m)^  group: aws-domain-down\n  cancel-in-progress: false$")
+        self.assertNotRegex(text, r"(?m)^  group: aws-smoke$")
+        self.assertRegex(text, r"(?m)^    timeout-minutes: 360$")
+        self.assertRegex(text, r"(?m)^    environment: aws-smoke$")
 
     def test_the_smoke_workflow_still_never_deletes_the_standing_domain(self):
         text = workflow_text()

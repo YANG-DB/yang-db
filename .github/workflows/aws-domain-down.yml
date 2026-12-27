@@ -1,8 +1,14 @@
 # AWS standing domain: tear down. Deletes ONLY the domain named yangdb-smoke-<the environment secret AWS_SMOKE_EXISTING_DOMAIN> and waits
 # until it is gone. Run by the owner, by hand, with confirm = delete (anything else stops the job before any AWS call). It deletes that one
 # exact name, never a sweep of yangdb-smoke-* domains (the per-run smoke's domains have their own delete). The smoke workflow itself never
-# deletes the standing domain. Same environment (aws-smoke: reviewer approval, main only), role and concurrency group as the smoke and the
-# spin-up. Runbook and IAM permissions: docs/deploy/aws/smoke/README.md ("Spin up and tear down the standing domain").
+# deletes the standing domain. Same environment (aws-smoke: reviewer approval, main only) and role as the smoke and the spin-up.
+# APPROVE NOW, DELETE LATER: the optional input delay_minutes (a whole number 0..270, default 0) makes the job wait that long before it touches
+# AWS, so the owner can approve the run now (the reviewer click happens at dispatch) and have the domain deleted hands-free later. While it
+# sleeps the run holds NO aws-smoke lock (its own group aws-domain-down only keeps two tear-downs apart). After the delay it checks every 60 s
+# that no run of the smoke, the projection smoke, the engine-on-EC2 smoke or the spin-up is active, and if one still is after 40 minutes it
+# stops WITHOUT deleting anything. Only then does it assume the role (fresh OIDC credentials) and delete. A cancelled run deletes nothing.
+# Timeout 360 minutes (the hosted-job maximum) = 270 delay + 40 wait budget + 45 deletion (the delete waits at most 30) + setup margin.
+# Runbook and IAM permissions: docs/deploy/aws/smoke/README.md ("Spin up and tear down the standing domain").
 # tests: .github/scripts/test_aws_smoke.py (StandingDomainLifecycle).
 name: "AWS standing domain: tear down"
 
@@ -13,35 +19,46 @@ on:
         description: "Type delete to delete the standing domain (anything else stops the job before any AWS call)"
         required: true
         type: string
+      delay_minutes:
+        description: "Minutes to wait before touching AWS: a whole number 0 to 270 (default 0 = now). Approve now, delete later"
+        required: false
+        default: "0"
+        type: string
 
 permissions:
   id-token: write
   contents: read
+  actions: read
 
 concurrency:
-  group: aws-smoke
+  group: aws-domain-down
   cancel-in-progress: false
 
 jobs:
   domain-down:
     name: Tear down the standing domain
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 360
     environment: aws-smoke
     env:
       AWS_REGION: us-east-2
       DOMAIN_DOWN_CONFIRM: ${{ github.event.inputs.confirm }}
+      DOMAIN_DOWN_DELAY: ${{ github.event.inputs.delay_minutes }}
       SMOKE_USE_EXISTING_DOMAIN: "true"
       SMOKE_EXISTING_DOMAIN: ${{ secrets.AWS_SMOKE_EXISTING_DOMAIN }}
       DEPLOYER_ROLE_ARN: ${{ secrets.AWS_SMOKE_ROLE_ARN }}
     steps:
-      # first: nothing else runs, and no AWS call is made, unless the confirmation is exactly "delete"
-      - name: Check the confirmation
+      # first: nothing else runs, and no AWS call is made, unless the confirmation is exactly "delete" and the delay is a whole number 0..270
+      - name: Check the confirmation and the delay
         run: |
           if [ "$DOMAIN_DOWN_CONFIRM" != delete ]; then
             echo "Refused: confirm must be exactly 'delete'. Nothing was called." >&2
             exit 1
           fi
+          case "$DOMAIN_DOWN_DELAY" in
+            0|[1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-6][0-9]|270) ;;
+            *) echo "Refused: delay_minutes must be a whole number from 0 to 270. Nothing was called." >&2; exit 1 ;;
+          esac
 
       - name: Mask the account ID and the domain name
         run: |
@@ -54,6 +71,35 @@ jobs:
       # no AWS call: the secret holds a valid suffix
       - name: Check the settings (no AWS call)
         run: bash docs/deploy/aws/smoke/smoke.sh preflight
+
+      # no AWS call: the run holds no aws-smoke lock while it sleeps
+      - name: Wait for the delay (no AWS call)
+        run: |
+          echo "Waiting $DOMAIN_DOWN_DELAY minute(s) before the tear-down."
+          for _ in $(seq "$DOMAIN_DOWN_DELAY"); do sleep 60; done
+
+      # no AWS call: only the GitHub API; if another AWS run is still active after 40 minutes, stop and delete nothing
+      - name: Wait until no other AWS workflow is running
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          busy() {
+            for wf in aws-smoke aws-projection-smoke aws-engine-ec2-smoke aws-domain-up; do
+              for st in in_progress queued waiting pending; do
+                n=$(gh run list --workflow "$wf.yml" --status "$st" --json databaseId --jq length) || return 0
+                [ "$n" = 0 ] || return 0
+              done
+            done
+            return 1
+          }
+          for _ in $(seq 40); do
+            busy || { echo "No other AWS workflow is running."; exit 0; }
+            echo "Another AWS workflow is running; checking again in 60 s."
+            sleep 60
+          done
+          echo "Stopped: another AWS workflow was still running after 40 minutes. Nothing was deleted; run the tear-down again." >&2
+          exit 1
 
       - name: Assume the deployer role (OIDC)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e

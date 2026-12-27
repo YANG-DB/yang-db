@@ -645,8 +645,8 @@ What changes in the run:
 ## Spin up and tear down the standing domain (workflows `aws-domain-up.yml` and `aws-domain-down.yml`, built 2026-12-21, not yet run on AWS)
 
 Two workflows make and remove the standing domain, so nobody creates it by hand. Both are `workflow_dispatch` only, use the `aws-smoke`
-environment (reviewer approval, `main` only), the same OIDC role and the same concurrency group `aws-smoke` as the smoke, so spin-up, smoke and
-tear-down never overlap. The shared logic is `smoke.sh domain-up`, `domain-template` and `domain-down` (they reuse the create parameters, the access
+environment (reviewer approval, `main` only) and the same OIDC role. Spin-up shares the concurrency group `aws-smoke` with the smoke, so they never
+overlap; the tear-down has its own group `aws-domain-down` (see below). The shared logic is `smoke.sh domain-up`, `domain-template` and `domain-down` (they reuse the create parameters, the access
 policy, the wait loop and the masking of `smoke.sh create`).
 
 - **The name** is `yangdb-smoke-<AWS_SMOKE_EXISTING_DOMAIN>` (the secret is the suffix). Neither the suffix, the full name, the account, a role,
@@ -670,6 +670,14 @@ policy, the wait loop and the masking of `smoke.sh create`).
 - **Tear down** ("AWS standing domain: tear down", run by the owner): the input `confirm` must be exactly `delete`, checked in the first step before
   any AWS call (and again in `smoke.sh domain-down`). It deletes **only the exact name** `yangdb-smoke-<secret>` (never a sweep), waits until it is
   gone (at most 30 minutes) and fails if it is still there. A domain that does not exist is reported, not an error.
+- **Approve now, delete later.** The optional tear-down input `delay_minutes` (a whole number 0 to 270, default 0; anything else stops the job in the
+  first step, before any AWS call) makes the run wait before it touches AWS, so you can approve the reviewer click at dispatch and have the domain
+  deleted hands-free later. While it waits it holds **no `aws-smoke` lock** (its own group `aws-domain-down` only keeps two tear-downs apart), so a
+  smoke can run meanwhile. After the delay it checks every 60 seconds that no run of `aws-smoke.yml`, `aws-projection-smoke.yml`,
+  `aws-engine-ec2-smoke.yml` or `aws-domain-up.yml` is in progress, queued, waiting or pending (it needs `actions: read`), and if one is still active after
+  40 minutes it stops **without deleting anything** (no AWS call made; run the tear-down again). Only then does it assume the role (fresh OIDC
+  credentials) and delete. `confirm` is still checked first. A cancelled run deletes nothing. The job timeout is 360 minutes, the hosted-job
+  maximum: 270 delay + 40 wait + 45 deletion, with margin.
 - **The tag and the sweeps.** The prefix is shared with the per-run domains, so: `teardown.sh` without arguments skips a tagged domain, and so does
   a named one (it says to use the tear-down workflow); the smoke workflow's delete step passes the exact name `smoke.sh create` wrote (`SMOKE_DOMAIN`),
   not a sweep; `smoke.sh create`'s "one smoke domain at a time" check ignores a tagged domain. **If the tags cannot be read, they fail safe**: `create`
