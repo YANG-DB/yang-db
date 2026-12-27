@@ -1,6 +1,6 @@
 # F35: one projection saved by several engines (design note, 0.22.0)
 
-Status: **proposal, 2026-12-27. Nothing is built.** It follows [F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) (a projection can be taken over,
+Status: **proposal, 2026-12-27; owner decisions recorded 2026-12-27 (see the last section; row order is still open). Nothing is built.** It follows [F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) (a projection can be taken over,
 #593) and the split item of the [0.22.0 plan](RELEASE_0.22_PLAN.md). Code references are to `main` at `4f2aaebef`. Costs are
 **estimates, not measured**.
 
@@ -30,8 +30,8 @@ Status: **proposal, 2026-12-27. Nothing is built.** It follows [F35_PR_C_DESIGN]
 - **Writing is the slow side:** with one bulk in flight, a page took 74 ms to read and 343 ms to write.
 - No bulk was refused. Domain CPU and write queue: **not measured**.
 
-**Caveat: the domain's instance type for that run is unresolved.** The run recorded `r8g.large.search`; the owner recalls
-`r8g.2xlarge.search`. The write limit holds for the domain as recorded and may lie elsewhere on another one.
+**Caveat: the domain for that run was 3 data nodes of `r8g.large.search`** (the spin-up run's log shows the workflow default; the owner's recollection
+of `r8g.2xlarge.search` was wrong). The write-limit reading holds for that smaller domain and has not been repeated on `r8g.2xlarge.search`.
 
 **A real engine is slower than a script worker.** The [EC2 runs](../benchmarks/aws.html) saved 1,000,000 rows at about 33,200 rows/s and 10,000,000
 at about 22,000 (derived from `saved_rows` / `write_ms`; those runs recorded `r8g.2xlarge.search`). So the script's rates are a
@@ -232,11 +232,11 @@ unit used in PR C's note would give about 3. If run 1 favours one index with K s
 - the domain turns out to have been much larger or smaller than recorded, and run 1 on the real type shows no write limit on the shared index;
 - the first three build parts pass 8 units: ask the owner before going on.
 
-## Open questions for the owner
+## Owner decisions, 2026-12-27
 
-1. **May run 1 go first, before any code?** Recommended: yes. It can remove the need for several indices.
-2. **May engines pick up slices by themselves?** This changes PR C's client-driven rule, for split projections only. Recommended: yes.
-3. **Is one-scan enough for the first version?** Recommended: yes. Which large projections do you expect: whole types, or traversals?
-4. **Which instance type is the domain,** and which one should the result hold for?
-5. **Are 8 slices and 64 split indices the right caps?** Both are proposals without a measurement.
-6. **Is a different row order acceptable,** with gaps until `done`?
+1. **Run 1 goes first, before any code: yes.** The K-primary-shard AWS measurement comes first; the slice test gains a `range/shared-shards` case in a separate PR.
+2. **Engines may pick up slices by themselves, for split projections only: yes.**
+3. **The first version is one-scan only.**
+4. **The domain type is resolved:** 3 data nodes of `r8g.large.search` (see the caveat above).
+5. **The caps of 8 slices and 64 split indices are not fixed:** to be explored by experiment.
+6. **Row order: still open.** The owner asked for an explanation of whether a different row order, with gaps until `done`, is acceptable.
