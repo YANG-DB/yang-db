@@ -40,8 +40,10 @@ import org.opensearch.core.action.ActionResponse;
 import org.opensearch.transport.client.Client;
 import org.opensearch.transport.client.FilterClient;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -497,6 +499,23 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         cursor.withLease(new CursorLease(cursor.getLease().getSeqNo(), cursor.getLease().getPrimaryTerm(), 0, 0, 0));
         Assert.assertTrue(store.saveCursor(query, cursor));
         Assert.assertFalse("not made again", client.prepareGet(PersistentResourceStore.SYSTEM, "x3").get().isExists());
+    }
+
+    /** they write the one query document: a conflict there says nothing about who holds a cursor */
+    @Test
+    public void testCursorsOfOneQueryThatMoveItsExpiryAtOnceAreAllSaved() {
+        long posted = System.currentTimeMillis() - 50_000;
+        QueryMetadata query = new QueryMetadata(StorageType._volatile, "x5", "x5", false, posted, 100_000L);
+        cursorOfAnOldQuery(query);
+        List<CursorResource> cursors = new ArrayList<>();
+        for (int i = 2; i < 18; i++) {
+            CursorResource cursor = new CursorResource(i + "-ab", null, null, new CreatePathsCursorRequest(new CreatePageRequest(5)))
+                    .withPosition(CursorPosition.start("pit", posted));
+            Assert.assertTrue(store.addCursorResource("x5", cursor, query));
+            cursors.add(cursor);
+        }
+        Assert.assertTrue(cursors.parallelStream().allMatch(cursor -> store.saveCursor(query, cursor)));
+        Assert.assertTrue(expiresAt("x5") > posted + 100_000);
     }
 
     @Test

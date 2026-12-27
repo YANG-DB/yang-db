@@ -111,8 +111,8 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse_system` per page; the `index` permission covers it. After a restart, or on another task, the cursor is still
   listed and described with a `state`:
   - `done`: it returned its last page;
-  - `running_elsewhere`: another task served it a page, or still runs its projection, within
-    `fuse.resources.cursorLeaseMillis` (default 30000);
+  - `running_elsewhere`: another task served it a page within `fuse.resources.cursorLeaseMillis` (default 30000), or
+    still runs its projection on a Point in Time;
   - `failed` (0.21.0): its projection failed, so rows may be missing from the saved results;
   - `interrupted`: anything else.
 
@@ -551,7 +551,10 @@ A **projection** is run again from its first row instead, on the same snapshot, 
 The client restarts it by asking the same cursor for a page again: no task picks it up by itself. If the second run
 reads other rows, the projection ends `failed`. `GET .../projection/progress` is answered only by the task that runs it
 (`404` elsewhere), so without stickiness poll the cursor's `state`: `running_elsewhere` or `open` while it runs, then
-`done` or `failed`; `interrupted` means that its task is gone and a page request restarts it.
+`done` or `failed`; `interrupted` means that its task is gone and a page request restarts it. This holds on a Point in
+Time only: a projection on scroll paging shows `interrupted` on the other tasks 30 s after it started, although it
+runs. Rows that OpenSearch refused don't change the state: `done` says that every row was read, and only the progress
+record counts the refused ones (`errors`), so compare the number of saved rows when that matters.
 
 **What can then be removed.** The design keeps stickiness as an optimisation (a client usually stays on the task that
 holds its iterator, which avoids a replay), so removing it is a choice, not a requirement:

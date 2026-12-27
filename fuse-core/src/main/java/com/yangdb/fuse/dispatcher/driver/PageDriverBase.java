@@ -146,6 +146,12 @@ public abstract class PageDriverBase implements PageDriver {
             throw CursorInterruptedException.notResumable(queryId, saved.getCursorId(),
                     "a query was posted again with the id of its query");
         }
+        //its rows may not be found by a search yet, so the search for those of other projections would miss them
+        if (position.getFirstRow() != null && Stream.ofAll(query.getCursorResources())
+                .exists(other -> other.getCursor() != null && other.getCursor().isBusy())) {
+            throw CursorInterruptedException.notResumable(queryId, saved.getCursorId(),
+                    "another projection of its query is running, under the same row numbers");
+        }
     }
 
     /** F35.3b: the next page of a cursor this engine task holds, or takes over from one that is gone */
@@ -234,10 +240,14 @@ public abstract class PageDriverBase implements PageDriver {
     /**
      * this task drops the cursor's iterator, because another task holds the cursor or because the iterator is ahead of
      * the saved position. Asked again, this task takes the cursor over and reads on from that position, as any would.
+     * Not between a heartbeat's reads of the lease; and once only: this task may have opened the cursor again since.
      */
     private static void surrender(QueryResource query, CursorResource cursor) {
-        PointInTimes.forget(PointInTimes.cursorContext(query.getQueryMetadata().getId(), cursor.getCursorId()));
-        cursor.surrender();
+        synchronized (cursor) {
+            if (cursor.isRestored()) return;
+            PointInTimes.forget(PointInTimes.cursorContext(query.getQueryMetadata().getId(), cursor.getCursorId()));
+            cursor.surrender();
+        }
     }
 
     /**
@@ -410,7 +420,6 @@ public abstract class PageDriverBase implements PageDriver {
             //deleted meanwhile, its Point in Time with it; its ids may be another cursor's now (the query posted again)
             if (resourceStore.getCursorResource(queryId, cursorId).orElse(null) != cursor) return;
             cursor.setState(failure == null ? CursorResource.DONE : CursorResource.FAILED);
-            cursor.setDrained();
             if (moves) {
                 final boolean held;
                 try {
@@ -424,6 +433,8 @@ public abstract class PageDriverBase implements PageDriver {
             } else {
                 resourceStore.updateCursor(queryId, cursorId, cursor.getState());
             }
+            //not before its end is saved: the query expires sooner now, and its Point in Time with it
+            cursor.setDrained();
             PointInTimes.release(PointInTimes.cursorContext(queryId, cursorId));
         }
     }

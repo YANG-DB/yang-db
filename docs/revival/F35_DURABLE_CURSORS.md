@@ -108,8 +108,8 @@ row, on the same Point in Time, and overwrites the same documents. It needs no r
 - **Rows carry their own cursor's id.** Before, they carried the query's latest one, so two projections of one query
   could overwrite each other.
 - **The first row number is saved** (`firstRow`) before the first row is written, and the second run numbers its rows
-  from there. If another projection of the query has saved rows since, the takeover answers 409: the two would share
-  row numbers.
+  from there. If another projection of the query has saved rows since, or is running on the task that is asked, the
+  takeover answers 409: the two would share row numbers.
 - **The check.** The position (pages and digest) is saved before each page of rows is written. If the second run reads
   other rows, or ends before the first run's position, the projection ends `failed` and says why; never `done`.
 - **The client restarts it**, by asking the same cursor for a page again. It gets 409 with `Retry-After` while the lease

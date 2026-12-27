@@ -45,6 +45,7 @@ CASES = [("one-hop", "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *", "paths", 3
          ("count-filter", "MATCH (a:Person)-[k:Know]->(b:Person) WHERE count(k) > 15 RETURN *", "paths", 53),
          ("levels", "MATCH (a:Person)-[k:Know*1..2]->(b:Person) WHERE a.gender = 'FEMALE' RETURN *", "paths", 211)]
 NAME, INDEX, DOCS = "CursorHandover", "cursor-handover-docs", 25
+KILLED = 20_000  # rows of the projection whose engine is killed
 MANY = 10_500  # more than opensearch.scroll_size (10,000): a scan needs a second search
 ONTOLOGY = {"ont": NAME, "relationshipTypes": [], "enumeratedTypes": [], "compositeTypes": [],
             "entityTypes": [{"eType": "Probe", "name": "Probe", "metadata": ["id", "type"], "properties": ["name"]}],
@@ -174,10 +175,10 @@ def graph_sizes(fuse, opensearch, query_id, cursor, size):
     return sizes, states
 
 
-def load_many(opensearch):
-    bulk = "".join(f'{{"index":{{"_id":"{i}"}}}}\n{{"probeId":"p{i}","name":"probe {i}"}}\n' for i in range(MANY))
+def load_many(opensearch, rows=MANY):
+    bulk = "".join(f'{{"index":{{"_id":"{i}"}}}}\n{{"probeId":"p{i}","name":"probe {i}"}}\n' for i in range(rows))
     loaded = http("POST", f"{opensearch}/{INDEX}/_bulk?refresh=true", bulk.encode())
-    check(f"{MANY} rows to read", not loaded["errors"])
+    check(f"{rows} rows to read", not loaded["errors"])
 
 
 def start_projection(fuse, query_id, size, consistent=True):
@@ -189,7 +190,7 @@ def start_projection(fuse, query_id, size, consistent=True):
 
 def progress_of(fuse, query_id, until=lambda progress: False):
     """the projection's progress once it has ended, or ``until`` is true of it"""
-    end = time.time() + 180
+    end = time.time() + 400
     while True:
         progress = http("GET", f"{fuse}/query/{query_id}/projection/progress")["data"]
         if progress["state"] != "running" or until(progress) or time.time() > end:
@@ -243,17 +244,17 @@ def saved_rows(opensearch, query_id):
 
 def projection_takeover(one, two, opensearch, query, kill_cmd):
     """engine 1 is killed while it runs projections; it stays down"""
-    load_many(opensearch)
+    load_many(opensearch, KILLED)
     text, ttl = "MATCH (p:Probe) RETURN p", 45000
     posted = time.time()
     moved = query("projection-moved", text, NAME, ttl)
     changed, scroll, graph = (query(f"projection-{name}", text, NAME) for name in ("changed", "scroll", "graph"))
-    # pages of two rows: slow enough to be killed halfway
-    moved_cursor, changed_cursor = start_projection(one, moved, 2), start_projection(one, changed, 2)
+    # pages of one row: slow enough to be killed halfway
+    moved_cursor, changed_cursor = start_projection(one, moved, 1), start_projection(one, changed, 1)
     scroll_cursor, graph_cursor = start_projection(one, scroll, 1000, False), open_cursor(one, graph, "graph")
-    # the saved expiry moves after a third of a lease (10 s), so twice before the engine is gone
-    halfway = [progress_of(one, query_id, lambda p: p["rows"] >= 1000 and time.time() > posted + 22) for query_id in (moved, changed)]
-    check("both projections are running", all(p["state"] == "running" and 1000 <= p["rows"] < MANY for p in halfway),
+    # the saved expiry moves after a third of a lease (10 s), so once before the engine is gone
+    halfway = [progress_of(one, query_id, lambda p: p["rows"] >= 1000 and time.time() > posted + 13) for query_id in (moved, changed)]
+    check("both projections are running", all(p["state"] == "running" and 1000 <= p["rows"] < KILLED for p in halfway),
           " | ".join(told(p) for p in halfway))
     refused_for_now("engine 1 runs the projection, engine 2 is asked for a page", lambda: next_page(two, moved, moved_cursor, 2))
     subprocess.run(kill_cmd, shell=True, check=True)
@@ -261,10 +262,10 @@ def projection_takeover(one, two, opensearch, query, kill_cmd):
     for name, query_id, cursor in (("projection on a scroll", scroll, scroll_cursor), ("graph cursor", graph, graph_cursor)):
         refused_for_good(f"a {name}", lambda: next_page(two, query_id, cursor, 2), "Point in Time")
     first_run = saved_rows(opensearch, moved)
-    check("engine 1 saved some of the rows", 1000 <= len(first_run) < MANY, f"{len(first_run)}")
+    check("engine 1 saved some of the rows", 1000 <= len(first_run) < KILLED, f"{len(first_run)}")
     for i in range(100):
         http("DELETE", f"{opensearch}/{INDEX}/_doc/{i}")
-        http("PUT", f"{opensearch}/{INDEX}/_doc/{MANY + i}", {"probeId": f"p{MANY + i}", "name": "added later"})
+        http("PUT", f"{opensearch}/{INDEX}/_doc/{KILLED + i}", {"probeId": f"p{KILLED + i}", "name": "added later"})
     http("POST", f"{opensearch}/{INDEX}/_refresh")
     # a Point in Time never changes: give this cursor one of the changed index
     pit = http("POST", f"{opensearch}/{INDEX}/_search/point_in_time?keep_alive=10m")["pit_id"]
@@ -275,18 +276,18 @@ def projection_takeover(one, two, opensearch, query, kill_cmd):
     check("after the lease, and the ttl of its query, engine 2 runs the projection again", e is None and said == "0 rows", said)
     progress = progress_of(two, moved)
     state = saved_cursor(opensearch, moved, moved_cursor)["state"]
-    check("it ends done with every row", progress["state"] == state == "done" and progress["rows"] == MANY
+    check("it ends done with every row", progress["state"] == state == "done" and progress["rows"] == KILLED
           and progress["errors"] == 0, f"cursor {state}, {told(progress)}")
     rows = saved_rows(opensearch, moved)
-    check("each row once, numbered without gaps, all by one cursor", len(rows) == MANY
-          and sorted(row[0] for row in rows.values()) == list(range(MANY)) and {row[1] for row in rows.values()} == {moved_cursor},
+    check("each row once, numbered without gaps, all by one cursor", len(rows) == KILLED
+          and sorted(row[0] for row in rows.values()) == list(range(KILLED)) and {row[1] for row in rows.values()} == {moved_cursor},
           f"{len(rows)} documents")
     check("the rows of the first run are the same documents", all(rows.get(i) == row for i, row in first_run.items()), f"{len(first_run)} rows")
     probes = {json.loads(row[2])[0]["name"] for row in rows.values()}
-    check("rows written and deleted meanwhile don't show", probes == {f"probe {i}" for i in range(MANY)}, f"{len(probes)} names")
+    check("rows written and deleted meanwhile don't show", probes == {f"probe {i}" for i in range(KILLED)}, f"{len(probes)} names")
     e, said = refusal(lambda: next_page(two, moved, moved_cursor, 2))
     check("asked again, it answers an empty page and is not run again", e is None and said == "0 rows"
-          and progress_of(two, moved)["rows"] == MANY, said)
+          and progress_of(two, moved)["rows"] == KILLED, said)
 
     e, said = refusal(lambda: next_page(two, changed, changed_cursor, 2))
     check("a projection whose rows changed is accepted", e is None, said)
@@ -403,12 +404,11 @@ def main(argv=None):
     except Refused as e:
         check("no other refusal", False, str(e))
     finally:
-        for query_id in posted:
-            http("DELETE", f"{one}/query/{query_id}")
-        try:
-            http("DELETE", f"{a.opensearch}/{INDEX}")
-        except urllib.error.HTTPError:
-            pass  # the run failed before it made the index
+        for url in [f"{one}/query/{query_id}" for query_id in posted] + [f"{a.opensearch}/{INDEX}"]:
+            try:
+                http("DELETE", url)
+            except urllib.error.HTTPError:
+                pass  # the query expired, or the run failed before it made the index
 
     print("ALL PASS" if not failed else f"{failed} not passing")
     return 1 if failed else 0

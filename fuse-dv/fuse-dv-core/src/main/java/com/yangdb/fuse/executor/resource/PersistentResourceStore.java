@@ -769,9 +769,8 @@ public class PersistentResourceStore implements ResourceStore {
         final long now = System.currentTimeMillis();
         final Long expiresAt = pageExpiresAt(query, now);
         final boolean extend = expiresAt != null && now - cursor.getLease().getQueryExtended() >= cursorLeaseMillis / 3;
-        final long queryExtended = extend ? now : cursor.getLease().getQueryExtended();
         //before the cursor's: a cursor can't be found without its query
-        if (extend) extendQuery(query, expiresAt);
+        final long queryExtended = extend && extendQuery(query, expiresAt) ? now : cursor.getLease().getQueryExtended();
         doc.put(SystemResourceKind.EXPIRES_AT, expiresAt);
         doc.put(SystemResourceKind.ENGINE, engineId);
         doc.put(SystemResourceKind.HEARTBEAT, now);
@@ -808,15 +807,20 @@ public class PersistentResourceStore implements ResourceStore {
     /**
      * the query expires at {@code expiresAt}: one that is read for longer than its ttl is still found by another engine
      * task, as it is kept in memory by its use. Not a query posted since under the same id, which has its own ttl.
+     *
+     * @return false when it was not written: the cursor is still held, and its next write tries again
      */
-    private void extendQuery(QueryMetadata query, long expiresAt) {
-        final GetResponse saved = client.prepareGet(SYSTEM, query.getId()).setFetchSource(CREATION_TIME, null).get();
-        if (!saved.isExists() || !isSame(query.getCreationTime(), saved.getSource().get(CREATION_TIME))) return;
+    private boolean extendQuery(QueryMetadata query, long expiresAt) {
         try {
-            client.prepareUpdate(SYSTEM, query.getId()).setDoc(SystemResourceKind.EXPIRES_AT, expiresAt).get();
-        } catch (org.opensearch.OpenSearchException e) {
-            //deleted just now: its cursors go too, and the write of this one finds that out
-            if (e.status() != RestStatus.NOT_FOUND) throw e;
+            final GetResponse saved = client.prepareGet(SYSTEM, query.getId()).setFetchSource(CREATION_TIME, null).get();
+            if (saved.isExists() && isSame(query.getCreationTime(), saved.getSource().get(CREATION_TIME))) {
+                //another cursor of the query may move it at the same time
+                client.prepareUpdate(SYSTEM, query.getId()).setDoc(SystemResourceKind.EXPIRES_AT, expiresAt).setRetryOnConflict(3).get();
+            }
+            return true;
+        } catch (RuntimeException e) {
+            LOGGER.warn("expiry of query {} not moved: {}", query.getId(), e.toString());
+            return false;
         }
     }
 

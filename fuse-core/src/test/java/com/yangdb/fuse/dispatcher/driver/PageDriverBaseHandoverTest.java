@@ -254,6 +254,7 @@ public class PageDriverBaseHandoverTest {
         private final Rows rows = new Rows();
         private Drain drain;
         private boolean started;
+        private boolean ended;
         private int size;
         private long nextRow = -1;
 
@@ -287,10 +288,20 @@ public class PageDriverBaseHandoverTest {
             try {
                 while (step());
             } catch (RuntimeException e) {
-                drain.end(e);
+                end(e);
                 throw e;
             }
-            drain.end(null);
+            end(null);
+        }
+
+        private void end(RuntimeException failure) {
+            ended = true;
+            drain.end(failure);
+        }
+
+        @Override
+        public boolean isBusy() {
+            return started && !ended;
         }
 
         @Override
@@ -803,6 +814,63 @@ public class PageDriverBaseHandoverTest {
         b.page(cursor, 10);
         b.projection.run();
         assertEquals("so another engine runs it again", everyRowNumberedFrom(100), projected);
+    }
+
+    @Test
+    public void testProjectionWhoseEndIsNotSavedIsRunAgainOnAnotherEngineAndDoesNotShortenItsQuery() {
+        String cursor = projection();
+        a.pages.create("q", cursor, 10);
+        while (a.projection.step());
+        saveFailure = new IllegalStateException("no answer");
+        a.projection.end(null);
+        saveFailure = null;
+        assertFalse("a drained query expires sooner, and its Point in Time with it",
+                a.store.getCursorResource("q", cursor).get().isDrained());
+        assertEquals(0, pointsInTimeDeleted);
+        now += LEASE;
+        b.pages.create("q", cursor, 10);
+        b.projection.run();
+        assertEquals(CursorResource.DONE, savedState(cursor));
+        assertEquals(everyRowNumberedFrom(100), projected);
+    }
+
+    @Test
+    public void testOldDrainDoesNotTakeThePointInTimeOfTheRunThatFollowedOnItsEngine() {
+        String cursor = projection();
+        a.pages.create("q", cursor, 10);
+        a.projection.step();
+        Projection old = a.projection;
+        now += LEASE;
+        b.pages.create("q", cursor, 10);
+        assertEquals(CursorResource.RUNNING_ELSEWHERE, a.refusal(cursor).getState());
+        now += LEASE;
+        a.pages.create("q", cursor, 10);
+        String context = PointInTimes.cursorContext("q", cursor);
+        PointInTimes.register(context, new PointInTimes.Handle("pit", 1000, () -> pointsInTimeDeleted++));
+        try {
+            old.run();
+            fail("the old drain read on");
+        } catch (CursorInterruptedException expected) {
+            assertTrue("the new run reads it", PointInTimes.get(context).isPresent());
+        }
+        assertEquals(0, pointsInTimeDeleted);
+        a.projection.run();
+        assertEquals(CursorResource.DONE, savedState(cursor));
+        assertEquals(1, pointsInTimeDeleted);
+    }
+
+    @Test
+    public void testProjectionIsNotRunAgainWhileAnotherOfItsQueryRunsThere() {
+        String cursor = projection();
+        a.pages.create("q", cursor, 10);
+        a.projection.step();
+        now += LEASE;
+        String other = b.cursors.create("q", consistent(new ProjectionCursorRequest())).get().getResourceId();
+        b.pages.create("q", other, 10);
+        CursorInterruptedException refusal = b.refusal(cursor);
+        assertTrue(refusal.getMessage(), refusal.getMessage().contains("another projection of its query is running"));
+        assertNull("asking again does not help", refusal.getRetryAfterSeconds());
+        assertEquals("not taken", "a", cursorDocs.get("q/" + cursor).engine);
     }
 
     @Test
