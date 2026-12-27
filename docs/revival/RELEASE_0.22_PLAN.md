@@ -32,6 +32,7 @@ these items here; they had been proposed for "0.21.0" by the 0.20.0 plan.
   Needs a design note first: the slice field, how to cut (load-order ranges, not the PIT slice, which made reads dearer), the shared
   snapshot, row numbering and read-back across indices, takeover per slice ([F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) lists what PR C
   already keeps for it). Estimate: not measured. Not measured either: real engines, domain CPU, other sizes and settings.
+  Design note (proposal, nothing built): [F35_PROJECTION_SPLIT_DESIGN](F35_PROJECTION_SPLIT_DESIGN.md).
 - **Join-transfer follow-ups** from [JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md) (candidates, each needs a design
   note and the owner's approval): measurement plan, far-side filter, sorted chunk ids, routing, bitmap for integer ids.
 
