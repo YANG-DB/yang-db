@@ -1,0 +1,160 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "requests": 40,
+    "requests_answered": 40,
+    "rows_per_second": 22683,
+    "rows_stored": 10000000,
+    "seconds": 440.9
+  },
+  "bulk_rows": 10000000,
+  "checks": {
+    "failed": 17,
+    "failed_names": [
+      "count of Horse (bulk rows), in pages of 10000",
+      "first page of 10 Horses",
+      "check_latency (bulk rows loaded)",
+      "10 workers, 50 one-hop queries, each answers 83",
+      "check_concurrency (bulk rows loaded)",
+      "budget: no budget, every row and no truncated flag",
+      "budget: maxNodes=3 with onBreach fail is refused with 422 naming the budget and the hop",
+      "budget: maxNodes=3 on the cursor page route is refused with 422 naming the budget and the hop",
+      "budget: maxNodes=3 with onBreach truncate gives fewer rows and the truncated flag",
+      "a query with a cursor made just before the restart",
+      "fuse_system documents of kind query, before and after the restart",
+      "fuse_system documents of kind cursor, before and after the restart",
+      "fuse_system documents of kind page, before and after the restart",
+      "check_restart",
+      "cluster health: green with 3 data nodes",
+      "scratch index with 2 replicas turns green",
+      "shards per node"
+    ],
+    "failure_messages": {
+      "10 workers, 50 one-hop queries, each answers 83": "domain=CSV 83; engine=0 of 50 right, 60.5 queries/s; the others answered {'HTTPError: HTTP Error 500: Internal Server Error': 50}",
+      "a query with a cursor made just before the restart": "domain=-; engine=HTTP 500: {\"requestId\":\"FR924769832048721920\",\"elapsed\":\"00000129\",\"renderElapsed\":\"00000000\",\"totalElapsed\":\"00000129\",\"data\":{\"resourceUrl\":null,\"resourceId\":null,\"cursorStoreUrl\":null,\"explainPlanUrl\":\"null/plan\",\"v1QueryUrl\":\"null/v1\",\"asgUrl\":\"null/asg\",\"type\":\"concrete\",\"error",
+      "budget: maxNodes=3 on the cursor page route is refused with 422 naming the budget and the hop": "domain=HTTP 422; engine=HTTP 500: {\"message\":\"No serializer found for class java.io.ByteArrayInputStream and no properties discovered to create BeanSerializer (to avoid excep",
+      "budget: maxNodes=3 with onBreach fail is refused with 422 naming the budget and the hop": "domain=HTTP 422; engine=HTTP 500: {\"requestId\":\"FR924769830232588288\",\"elapsed\":\"00000131\",\"renderElapsed\":\"00000000\",\"totalElapsed\":\"00000131\",\"data\":{\"resourceUrl\":null,\"re",
+      "budget: maxNodes=3 with onBreach truncate gives fewer rows and the truncated flag": "domain=fewer than 0; engine=HTTP 500, 0 relationships, truncated []",
+      "budget: no budget, every row and no truncated flag": "domain=-; engine=0 relationships, truncated False",
+      "check_concurrency (bulk rows loaded)": "domain=-; engine=HTTPError: HTTP Error 500: Internal Server Error",
+      "check_latency (bulk rows loaded)": "domain=-; engine=HTTPError: HTTP Error 500: Internal Server Error",
+      "check_restart": "domain=-; engine=HTTPError: HTTP Error 500: Internal Server Error",
+      "cluster health: green with 3 data nodes": "domain=-; engine=HTTP 403",
+      "count of Horse (bulk rows), in pages of 10000": "domain=10000500; engine=HTTP 500: {\"requestId\":\"FR924769821177085952\",\"elapsed\":\"00000328\",\"renderElapsed\":\"00000002\",\"totalElapsed\":\"00000330\",\"data\":{\"resourceUrl\":null,\"resourceId\":null,\"cursorStoreUrl\":null,\"explainPlanUrl\":\"null/plan\",\"v1QueryUrl\":\"null/v1\",\"asgUrl\":\"null/asg\",\"type\":\"concrete\"",
+      "first page of 10 Horses": "domain=-; engine=HTTP 500: {\"requestId\":\"FR924769824352174080\",\"elapsed\":\"00000121\",\"renderElapsed\":\"00000000\",\"totalElapsed\":\"00000121\",\"data\":{\"errorCode\":\"Cursor Error\",\"errorDescription\":\"Unable to parse response body\"}}",
+      "fuse_system documents of kind cursor, before and after the restart": "domain=HTTP 403; engine=HTTP 403",
+      "fuse_system documents of kind page, before and after the restart": "domain=HTTP 403; engine=HTTP 403",
+      "fuse_system documents of kind query, before and after the restart": "domain=HTTP 403; engine=HTTP 403",
+      "scratch index with 2 replicas turns green": "domain=-; engine=HTTP 403: {\"message\":\"The security token included in the request is expired\"}",
+      "shards per node": "domain=-; engine=HTTP 403 for GET /_cat/shards/dragon,person,horse,kingdom,guild,memberof,own,know: {\"message\":\"The security token included in the request is expired\"}"
+    },
+    "info": 26,
+    "passed": 47
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 22,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 16,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": null,
+    "zone_aware": false
+  },
+  "concurrency": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 22.9,
+    "right": 50,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": {
+    "cursors_created": null,
+    "queries": 50,
+    "queries_per_second": 60.5,
+    "right": 0,
+    "workers": 10
+  },
+  "date": "2026-12-26",
+  "engine_budget": {
+    "maxNodes": 20000000,
+    "opensearch.default_search_size": 20000000,
+    "timeoutMs": 3400000
+  },
+  "engine_heap": "2g",
+  "engine_image": null,
+  "instance_type": "r8g.large.search",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 464,
+      "p50": 368,
+      "p95": 446,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 222,
+      "p50": 212,
+      "p95": 218,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 349,
+      "p50": 341,
+      "p95": 347,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": null,
+    "write_rejected": null
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 175,
+      "normal_run_ms": 9710,
+      "read_back_ms": 13382,
+      "read_back_pages": 101,
+      "read_first_page_p50_ms": 104,
+      "rerun_first_page_p50_ms": 498,
+      "saved_rows": 100010,
+      "target_rows": 100000,
+      "write_ms": 6467
+    },
+    {
+      "aggregate_p50_ms": 185,
+      "normal_run_ms": 433128,
+      "read_back_ms": 1942078,
+      "read_back_pages": 10001,
+      "read_first_page_p50_ms": 109,
+      "rerun_first_page_p50_ms": 289,
+      "saved_rows": 10000500,
+      "target_rows": 10000000,
+      "write_ms": 295362
+    }
+  ],
+  "restart_healthy_seconds": 6,
+  "scale": "large-10m-2",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": null,
+  "volume_gb": 100
+}
