@@ -2,7 +2,8 @@
 
 Creates a throw-away GKE cluster, runs OpenSearch and YANG-DB on it, runs the checks and deletes everything.
 
-**Status: rehearsed in CI on kind, not yet run on Google Cloud.**
+**Status: run once on Google Cloud** (2026-12-27), all checks passed: [results](../../../benchmarks/gcp/README.md). Also rehearsed in
+CI on kind. What it builds: [architecture](../architecture.md).
 
 ## What it checks
 
@@ -42,7 +43,7 @@ Step by step instead of `run`: `up`, `deploy`, `checks` (repeat as needed), `dow
 ## Cost and the Free Trial
 
 - The cluster is 3 x `n2-standard-2` (6 vCPUs) with 140 GB of balanced disk. The cost of a run is **not measured yet**:
-  after the first run, read it under Billing, Reports, and write it here.
+  read it under Billing, Reports, and write it here.
 - On the Free Trial nothing is charged beyond the credit; without an upgrade the account closes when the credit or the 90
   days run out ([Google's terms](https://docs.cloud.google.com/free/docs/free-cloud-features)).
 - A Free Trial account can't ask for more quota. When the quota check fails, use `MACHINE_TYPE=e2-standard-2` (counts

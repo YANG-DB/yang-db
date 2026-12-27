@@ -511,10 +511,11 @@ is now 0.17.0, showcase datasets 0.18.0). GraphRAG is about half the size (core 
 
 ### Multi-cloud proof (added 2026-12-27, owner's direction)
 The same checks and the same use cases on more than AWS, each cloud called supported only after a recorded run.
-- [ ] **Google Cloud first** ([guide](../deploy/gcp.md), [runbook](../deploy/gcp/smoke/README.md)): self-managed OpenSearch
-      on GKE, since Google has no OpenSearch service of its own. Built 2026-12-27: manifest, `gke.sh`, the AWS smoke checks and
-      the fraud showcase with a password sign-in, rehearsed in CI on kind. **Not yet run on Google Cloud.**
-- [ ] First GKE run at 1,000,000 rows, with its cost read from the billing report.
+- [x] **Google Cloud first** ([guide](../deploy/gcp/README.md), [architecture](../deploy/gcp/architecture.md),
+      [runbook](../deploy/gcp/smoke/README.md)): self-managed OpenSearch on GKE, since Google has no OpenSearch service of its own.
+- [x] First GKE run at 1,000,000 rows (2026-12-27): 78 checks passed, 0 failed ([results](../benchmarks/gcp/README.md)).
+- [ ] Its cost, from the billing report; a second run for the spread; and a restart time that is really measured (the clock
+      starts after the old pod is gone, so the run recorded 0 s).
 - [ ] Oracle Cloud (OCI Search with OpenSearch): the same checks against a managed service. Not started.
 - [ ] 10,000,000 rows, the traces and LDBC showcases on each cloud, and one page with the runs side by side. Not started.
 - [ ] **DataStax HCD (IBM), after Google Cloud** *(added 2026-12-27, owner's word; planned, nothing built or run)*: a use case and

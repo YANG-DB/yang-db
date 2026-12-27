@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-27T21:14:43Z",
+ "generated_at": "2026-12-27T21:54:33Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -6064,7 +6064,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 23318.8,
+    "age_min": 23358.6,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -6084,7 +6084,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 23323.3,
+    "age_min": 23363.2,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -6104,7 +6104,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 23323.7,
+    "age_min": 23363.5,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -6124,7 +6124,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 23349.4,
+    "age_min": 23389.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -6144,7 +6144,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 28724.7,
+    "age_min": 28764.5,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -6164,7 +6164,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 28924.0,
+    "age_min": 28963.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -6184,7 +6184,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 28925.5,
+    "age_min": 28965.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -6204,7 +6204,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 28984.4,
+    "age_min": 29024.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -6224,7 +6224,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 28989.8,
+    "age_min": 29029.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -6244,7 +6244,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 28990.3,
+    "age_min": 29030.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -6264,7 +6264,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 29063.6,
+    "age_min": 29103.4,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -6284,7 +6284,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 29086.3,
+    "age_min": 29126.1,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -6304,7 +6304,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 29910.2,
+    "age_min": 29950.0,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -6324,7 +6324,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 29921.5,
+    "age_min": 29961.3,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -6344,7 +6344,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 30216.8,
+    "age_min": 30256.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -6364,7 +6364,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 30232.2,
+    "age_min": 30272.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -6384,7 +6384,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 30238.5,
+    "age_min": 30278.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -6396,11 +6396,11 @@
     "task": "Additional clouds: GCP and Oracle benchmarks",
     "model": "\u2014",
     "cost": 0.0,
-    "active_min": 29,
+    "active_min": 55,
     "first": "2026-12-27T19:58:26Z",
-    "last": "2026-12-27T21:14:43Z",
+    "last": "2026-12-27T21:54:33Z",
     "last_write_min": 0.0,
-    "branch": "feat/gcp-gke-smoke",
+    "branch": "docs/gcp-folder",
     "writing": true
    },
    {
@@ -6412,9 +6412,9 @@
     "active_min": 0,
     "first": "2026-12-27T21:08:52Z",
     "last": "2026-12-27T21:09:21Z",
-    "last_write_min": 5.4,
+    "last_write_min": 45.2,
     "branch": "feat/gcp-gke-smoke",
-    "writing": true
+    "writing": false
    },
    {
     "session": "c165e904-c809-4c3e-bf78-0ae01402a802/agent-a17a00ae66e3662d0",
@@ -6425,9 +6425,9 @@
     "active_min": 1,
     "first": "2026-12-27T21:07:54Z",
     "last": "2026-12-27T21:08:44Z",
-    "last_write_min": 6.0,
+    "last_write_min": 45.8,
     "branch": "feat/gcp-gke-smoke",
-    "writing": true
+    "writing": false
    },
    {
     "session": "c165e904-c809-4c3e-bf78-0ae01402a802/agent-a4cceae1d391e253d",
@@ -6438,9 +6438,9 @@
     "active_min": 1,
     "first": "2026-12-27T21:07:54Z",
     "last": "2026-12-27T21:08:37Z",
-    "last_write_min": 6.1,
+    "last_write_min": 45.9,
     "branch": "feat/gcp-gke-smoke",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
@@ -6451,7 +6451,7 @@
     "active_min": 3465,
     "first": "2026-12-07T16:34:10Z",
     "last": "2026-12-27T21:01:51Z",
-    "last_write_min": 12.9,
+    "last_write_min": 52.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6464,7 +6464,7 @@
     "active_min": 14,
     "first": "2026-12-27T20:04:04Z",
     "last": "2026-12-27T21:01:38Z",
-    "last_write_min": 13.1,
+    "last_write_min": 52.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6477,7 +6477,7 @@
     "active_min": 1,
     "first": "2026-12-27T20:41:10Z",
     "last": "2026-12-27T20:41:40Z",
-    "last_write_min": 33.1,
+    "last_write_min": 72.9,
     "branch": "feat/gcp-gke-smoke",
     "writing": false
    },
@@ -6490,7 +6490,7 @@
     "active_min": 26,
     "first": "2026-12-27T19:41:50Z",
     "last": "2026-12-27T20:20:16Z",
-    "last_write_min": 54.5,
+    "last_write_min": 94.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6503,7 +6503,7 @@
     "active_min": 25,
     "first": "2026-12-27T19:42:21Z",
     "last": "2026-12-27T20:19:21Z",
-    "last_write_min": 55.4,
+    "last_write_min": 95.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6516,7 +6516,7 @@
     "active_min": 25,
     "first": "2026-12-27T16:56:30Z",
     "last": "2026-12-27T20:08:40Z",
-    "last_write_min": 66.0,
+    "last_write_min": 105.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6529,7 +6529,7 @@
     "active_min": 24,
     "first": "2026-12-27T16:56:30Z",
     "last": "2026-12-27T20:08:16Z",
-    "last_write_min": 66.4,
+    "last_write_min": 106.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6542,7 +6542,7 @@
     "active_min": 27,
     "first": "2026-12-27T16:52:56Z",
     "last": "2026-12-27T20:07:09Z",
-    "last_write_min": 67.6,
+    "last_write_min": 107.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6555,7 +6555,7 @@
     "active_min": 36,
     "first": "2026-12-27T16:54:25Z",
     "last": "2026-12-27T20:05:56Z",
-    "last_write_min": 68.8,
+    "last_write_min": 108.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6568,7 +6568,7 @@
     "active_min": 0,
     "first": "2026-12-27T19:59:34Z",
     "last": "2026-12-27T19:59:59Z",
-    "last_write_min": 74.7,
+    "last_write_min": 114.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6581,7 +6581,7 @@
     "active_min": 0,
     "first": "2026-12-27T19:59:34Z",
     "last": "2026-12-27T19:59:59Z",
-    "last_write_min": 74.7,
+    "last_write_min": 114.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6594,7 +6594,7 @@
     "active_min": 30,
     "first": "2026-12-27T16:54:25Z",
     "last": "2026-12-27T19:59:57Z",
-    "last_write_min": 74.8,
+    "last_write_min": 114.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6607,7 +6607,7 @@
     "active_min": 30,
     "first": "2026-12-27T16:54:25Z",
     "last": "2026-12-27T19:59:26Z",
-    "last_write_min": 75.3,
+    "last_write_min": 115.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6620,7 +6620,7 @@
     "active_min": 22,
     "first": "2026-12-27T07:22:42Z",
     "last": "2026-12-27T17:08:26Z",
-    "last_write_min": 246.3,
+    "last_write_min": 286.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6633,7 +6633,7 @@
     "active_min": 48,
     "first": "2026-12-26T23:13:17Z",
     "last": "2026-12-27T07:56:43Z",
-    "last_write_min": 798.0,
+    "last_write_min": 837.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6646,7 +6646,7 @@
     "active_min": 32,
     "first": "2026-12-27T07:22:42Z",
     "last": "2026-12-27T07:55:12Z",
-    "last_write_min": 799.5,
+    "last_write_min": 839.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6659,7 +6659,7 @@
     "active_min": 8,
     "first": "2026-12-27T07:22:42Z",
     "last": "2026-12-27T07:42:20Z",
-    "last_write_min": 812.4,
+    "last_write_min": 852.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6672,7 +6672,7 @@
     "active_min": 59,
     "first": "2026-12-27T03:35:39Z",
     "last": "2026-12-27T07:24:08Z",
-    "last_write_min": 830.6,
+    "last_write_min": 870.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6685,7 +6685,7 @@
     "active_min": 20,
     "first": "2026-12-27T06:11:02Z",
     "last": "2026-12-27T07:01:54Z",
-    "last_write_min": 852.8,
+    "last_write_min": 892.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6698,7 +6698,7 @@
     "active_min": 3,
     "first": "2026-12-27T06:53:14Z",
     "last": "2026-12-27T06:56:30Z",
-    "last_write_min": 858.2,
+    "last_write_min": 898.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6711,7 +6711,7 @@
     "active_min": 52,
     "first": "2026-12-27T03:17:10Z",
     "last": "2026-12-27T04:52:19Z",
-    "last_write_min": 982.4,
+    "last_write_min": 1022.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6724,7 +6724,7 @@
     "active_min": 10,
     "first": "2026-12-27T03:17:10Z",
     "last": "2026-12-27T04:29:13Z",
-    "last_write_min": 1005.5,
+    "last_write_min": 1045.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6737,7 +6737,7 @@
     "active_min": 28,
     "first": "2026-12-27T03:06:12Z",
     "last": "2026-12-27T03:45:16Z",
-    "last_write_min": 1049.5,
+    "last_write_min": 1089.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6750,7 +6750,7 @@
     "active_min": 15,
     "first": "2026-12-27T03:06:12Z",
     "last": "2026-12-27T03:44:10Z",
-    "last_write_min": 1050.5,
+    "last_write_min": 1090.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6763,7 +6763,7 @@
     "active_min": 48,
     "first": "2026-12-26T23:53:16Z",
     "last": "2026-12-27T01:47:24Z",
-    "last_write_min": 1167.3,
+    "last_write_min": 1207.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6776,7 +6776,7 @@
     "active_min": 18,
     "first": "2026-12-26T23:53:16Z",
     "last": "2026-12-27T01:30:16Z",
-    "last_write_min": 1184.4,
+    "last_write_min": 1224.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6789,7 +6789,7 @@
     "active_min": 27,
     "first": "2026-12-26T23:11:19Z",
     "last": "2026-12-26T23:53:08Z",
-    "last_write_min": 1281.6,
+    "last_write_min": 1321.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6802,7 +6802,7 @@
     "active_min": 7,
     "first": "2026-12-26T23:33:12Z",
     "last": "2026-12-26T23:39:42Z",
-    "last_write_min": 1295.0,
+    "last_write_min": 1334.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6815,7 +6815,7 @@
     "active_min": 26,
     "first": "2026-12-26T23:11:50Z",
     "last": "2026-12-26T23:38:04Z",
-    "last_write_min": 1296.6,
+    "last_write_min": 1336.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6828,7 +6828,7 @@
     "active_min": 2,
     "first": "2026-12-26T23:34:59Z",
     "last": "2026-12-26T23:36:58Z",
-    "last_write_min": 1297.7,
+    "last_write_min": 1337.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6841,7 +6841,7 @@
     "active_min": 13,
     "first": "2026-12-26T23:11:19Z",
     "last": "2026-12-26T23:24:07Z",
-    "last_write_min": 1310.6,
+    "last_write_min": 1350.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6854,7 +6854,7 @@
     "active_min": 10,
     "first": "2026-12-26T23:11:19Z",
     "last": "2026-12-26T23:21:46Z",
-    "last_write_min": 1313.0,
+    "last_write_min": 1352.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    }
@@ -6865,7 +6865,7 @@
   "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2026-12-27T21:14:43Z",
+ "snapshot_at": "2026-12-27T21:54:33Z",
  "merged_prs": [
   1,
   89,
@@ -7301,6 +7301,7 @@
   600,
   601,
   602,
+  603,
   604
  ]
 }
