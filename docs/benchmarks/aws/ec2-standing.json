@@ -1,0 +1,101 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "requests": 400,
+    "requests_answered": 400,
+    "rows_per_second": 30764,
+    "rows_stored": 100000000,
+    "seconds": 3250.6
+  },
+  "bulk_rows": 100000000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "failure_messages": {},
+    "info": 14,
+    "passed": 6
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 21,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 16,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": null,
+    "zone_aware": false
+  },
+  "concurrency": null,
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-27",
+  "engine_budget": {
+    "maxNodes": 200000000,
+    "opensearch.default_search_size": 200000000,
+    "timeoutMs": 34000000
+  },
+  "engine_heap": "8g",
+  "engine_host": "m7g.2xlarge",
+  "engine_image": "ghcr.io/yang-db/yang.db:0.20.0",
+  "instance_type": "r8g.2xlarge.search",
+  "latency_ms": {},
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": null,
+    "write_rejected": null
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 48,
+      "normal_run_ms": 7030,
+      "read_back_ms": 4159,
+      "read_back_pages": 100,
+      "read_first_page_p50_ms": 19,
+      "rerun_first_page_p50_ms": 379,
+      "saved_rows": 100000,
+      "target_rows": 100000,
+      "write_ms": 5587
+    },
+    {
+      "aggregate_p50_ms": 115,
+      "normal_run_ms": 543576,
+      "read_back_ms": 942693,
+      "read_back_pages": 10000,
+      "read_first_page_p50_ms": 16,
+      "rerun_first_page_p50_ms": 333,
+      "saved_rows": 10000000,
+      "target_rows": 10000000,
+      "write_ms": 455238
+    }
+  ],
+  "projection_pool": {
+    "cpu_percent_after_max": 2,
+    "cpu_percent_before_max": 1,
+    "heap_percent_after_max": 57,
+    "heap_percent_before_max": 32,
+    "search_rejected_during": 0,
+    "write_rejected_during": 0
+  },
+  "restart_healthy_seconds": null,
+  "scale": "ec2",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": null,
+  "volume_gb": 100
+}

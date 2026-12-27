@@ -106,7 +106,8 @@ class BenchmarkReport(unittest.TestCase):
         label = dict(br.run_order(results))["ec2-1m-standing"]
         self.assertTrue(label.startswith("Engine on AWS (EC2), 1,000,000 rows, first run, 2026-12-27"), label)
         page = br.render(results)
-        self.assertIn('<h3 id="ec2-standing">Engine on AWS (EC2): not run</h3>', page)
+        self.assertNotIn("Engine on AWS (EC2): not run", page)
+        self.assertEqual(100000000, results["ec2-standing"]["bulk_rows"])
 
     def test_a_result_renders_its_numbers_and_says_not_measured_for_the_nulls(self):
         d = self.data_dir(medium=FAKE)
@@ -174,13 +175,13 @@ class BenchmarkReport(unittest.TestCase):
 
     def test_the_engine_on_ec2_run_is_named_not_run_until_its_file_is_committed(self):
         page = br.render(br.load(self.data_dir(medium=dict(FAKE))))
-        self.assertIn('<h3 id="ec2-standing">Engine on AWS (EC2): not run</h3>\n<p class="muted">No run recorded yet.</p>', page)
+        self.assertIn('<h3 id="ec2-standing">' + br.EXTRA_TITLES["ec2"] + ': not run</h3>\n<p class="muted">No run recorded yet.</p>', page)
         self.assertEqual(["medium"], [r["key"] for r in self.blob_of(page)["runs"]])   # no numbers: nothing for the charts to pick
         run = dict(FAKE, scale="ec2", standing_domain=True, engine_host="m7g.2xlarge", engine_heap="8g")
         page = br.render(br.load(self.data_dir(**{"ec2-standing": run})))
         self.assertNotIn(": not run", page)
         self.assertEqual(1, page.count('id="ec2-standing"'))
-        self.assertEqual("Engine on AWS (EC2), standing domain, m6g.large, 8 GB engine heap", self.blob_of(page)["runs"][0]["label"])
+        self.assertEqual("Engine on AWS (EC2), 100,000,000 rows, partial projection, 2026-12-27, standing domain, m6g.large, 8 GB engine heap", self.blob_of(page)["runs"][0]["label"])
         self.assertIn("Engine on <b>EC2 m7g.2xlarge</b>", page)
         self.assertNotIn("Engine on <b>", br.render(br.load(self.data_dir(medium=dict(FAKE)))))
 
@@ -319,10 +320,10 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "ec2-1m-standing", "large-10m-2-standing", "large-10m-3-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][7]["label"])
-        self.assertTrue(blob["runs"][8]["label"].startswith("Medium, standing domain, r8g.large"))
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][9]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "ec2-1m-standing", "ec2-standing", "large-10m-2-standing", "large-10m-3-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][8]["label"])
+        self.assertTrue(blob["runs"][9]["label"].startswith("Medium, standing domain, r8g.large"))
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][10]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]

@@ -377,7 +377,7 @@ What this does **not** show: it is one run, from a GitHub runner that is not a p
 
 ## The engine on EC2 (workflow `aws-engine-ec2-smoke.yml`, built 2026-12-26, first run 2026-12-27)
 
-**Status: one run, 1,000,000 rows, passed (2026-12-27); see [the first run](#the-first-run-1000000-rows-2026-12-27) below.** The 100,000,000-row run has no numbers yet.
+**Status: one run, 1,000,000 rows, passed (2026-12-27); see [the first run](#the-first-run-1000000-rows-2026-12-27) below.** The 100,000,000-row run (2026-12-27, passed, partial projection) is in [its own subsection](#the-100000000-row-run-2026-12-27).
 
 In the other smokes the engine runs on the GitHub runner, outside AWS. Here **one EC2 instance** runs the engine container and the
 [projection smoke](#the-projection-smoke-workflow-aws-projection-smokeyml-built-2026-12-26-not-yet-run-on-aws)'s phase: init, the bulk load, and each
@@ -435,7 +435,7 @@ environment asks for each job): approve it within about 90 minutes. If nobody do
 another smoke may start on the same indices (only this workflow's `launch` looks for a live instance). While the approval is pending, no other smoke
 workflow starts, the domain's tear-down included.
 
-### 100,000,000 rows (estimates, not measurements)
+### 100,000,000 rows (estimates, not measurements; the measured run is [above](#the-100000000-row-run-2026-12-27))
 
 Scaled linearly from the 10,000,000-row run of 2026-12-26, whose engine ran on a GitHub runner (load 440.9 s, normal run 433 s, projection write 295 s, read-back 1,942 s):
 
@@ -501,13 +501,13 @@ Then do a first run with the defaults (1,000,000 rows) before a large one: it sh
 
 The artifact `aws-engine-ec2-smoke-results` holds the usual `results.json`, named `ec2`, with one more key: `engine_host`, the EC2 instance type (`null` in every other
 smoke: the GitHub runner). Without it a file could not say that its numbers come from another machine than the other runs' numbers. Commit it as
-`docs/benchmarks/aws/ec2-standing.json` ("The benchmark report" above); until then the page lists this run as not run. The logs artifact holds masked tails
+`docs/benchmarks/aws/ec2-standing.json` ("The benchmark report" above); it is committed (2026-12-27). The logs artifact holds masked tails
 (errors, warnings and the last 400 lines), not the whole logs. `results.json` is written at the end of the run: a run that was cut off leaves only the rows in `ec2-run.log`. What the projection smoke does not measure is not measured here either.
 
 ### The first run, 1,000,000 rows (2026-12-27)
 
 Committed as [ec2-1m-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/ec2-1m-standing.json) (its `scale` is `ec2-1m`; the
-100,000,000-row run will be `ec2-standing.json`, which the [benchmark page](https://yang-db.github.io/yang-db/benchmarks/aws.html) still lists as not run).
+100,000,000-row run is `ec2-standing.json`, below).
 6 checks passed, 0 failed (14 informational). Every number below is in that file; a ratio is marked *derived*.
 
 - **Setup:** the engine on one `m7g.2xlarge` instance, 8g heap, image `ghcr.io/yang-db/yang.db:0.20.0`; the standing domain was 3 data nodes of
@@ -527,6 +527,19 @@ Committed as [ec2-1m-standing.json](https://github.com/YANG-DB/yang-db/blob/main
   reported that the instance was terminated, but the termination is not shown in the log.
 - **Not measured by this workflow:** latency, concurrency, storage bytes per row, shards per node, the restart and the rejections probe (`null` in the file);
   the AWS cost. One run.
+
+### The 100,000,000-row run (2026-12-27)
+
+Committed as [ec2-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/ec2-standing.json) and shown on the
+[benchmark page](https://yang-db.github.io/yang-db/benchmarks/aws.html). 6 checks passed, 0 failed (14 informational). **The projection is partial:** projections of
+100,000 and 10,000,000 rows only, not of all 100,000,000. Every number below is in that file.
+
+- **Setup:** the engine on one `m7g.2xlarge` instance, 8g heap, image `ghcr.io/yang-db/yang.db:0.20.0`; the standing domain of 3 x `r8g.2xlarge.search`; OpenSearch 3.9.
+- **Bulk load:** 100,000,000 rows in 3,250.6 s, 30,764 rows/s, 0 failed rows, 400 requests of 250,000 rows.
+- **Projection of 100,000 rows:** normal run 7,030 ms, write 5,587 ms, read-back 4,159 ms over 100 pages; first page read back p50 19 ms against p50 379 ms for a rerun; aggregate p50 48 ms.
+- **Projection of 10,000,000 rows:** normal run 543,576 ms, write 455,238 ms, read-back 942,693 ms over 10,000 pages; first page p50 16 ms against 333 ms for a rerun; aggregate p50 115 ms.
+- **Domain pool readings:** CPU at most 1% before and 2% after; heap at most 32% before and 57% after; 0 search-rejected and 0 write-rejected during.
+- **Not measured by this workflow:** a projection of all 100,000,000 rows, storage bytes per row, latency, concurrency, the restart, shards per node; the AWS cost. One run.
 
 ## Run with a published image (`engine_image` input, built 2026-12-18, not yet run on AWS)
 
