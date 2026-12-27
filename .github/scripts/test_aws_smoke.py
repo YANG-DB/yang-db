@@ -4589,7 +4589,7 @@ class SliceTest(unittest.TestCase):
         self.assertEqual((java(settings, "DEFAULT_RETRIES"), java(settings, "DEFAULT_BACKOFF_MS")), (int(retries), round(float(backoff) * 1000)))
         with open(os.path.join(ROOT, "distribution", "resources", "assembly", "Dragons", "config", "application.test.engine3.m1.dfs.dragons.public.conf")) as f:
             self.assertEqual(re.search(r"(?m)^opensearch.scroll_size = (\d+)", f.read()).group(1), page)
-        for bad in (["--workers", "2,4"], ["--cases", "slice/shared"], ["--shards", "0"]):
+        for bad in (["--workers", "2,4"], ["--cases", "slice/shared"], ["--shards", "0"], ["--shards", "x"], ["--shards", "2,2"]):
             r = subprocess.run([sys.executable, os.path.join(SMOKE, "slice_test.py"), "--local-opensearch", self.url, *bad], capture_output=True, text=True)
             self.assertEqual(2, r.returncode)
 

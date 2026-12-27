@@ -21,7 +21,7 @@ Copied from the engine, so that the requests look like its own:
 Each case is <cut>/<target>, measured for every K, so two cases differ in one thing only:
   slice/own      PIT slice {id, max}, each worker writes to its own new index
   range/own      a contiguous range of _seq_no (the load order) instead of the PIT slice: shows what the slice filter itself costs
-  range/shared   the same ranges into ONE index, as a real projection would (projection_<ontology>, 1 primary shard)
+  range/shared   the same ranges into ONE index, as a real projection would (projection_<ontology>; the primary shards of --like, 1 on the measured domain)
   range/shared-shards  the same, but the one index has P primary shards (--shards, 2, 4 and 8), everything else of its settings equal: does the shared
                  index scale with K when it has more shards? Each P is measured for every K, P in the outer loop
 With K=1 nothing is cut, so the K=1 runs of the cases repeat one measurement: their spread is the noise.
@@ -243,7 +243,12 @@ def main(argv=None):
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
         p.error("give exactly one of --endpoint and --local-opensearch")
-    workers, cases, shards = [int(k) for k in a.workers.split(",")], a.cases.split(","), [int(s) for s in a.shards.split(",")]
+    try:
+        workers, cases, shards = [int(k) for k in a.workers.split(",")], a.cases.split(","), [int(s) for s in a.shards.split(",")]
+    except ValueError:
+        p.error("--workers and --shards are comma-separated whole numbers")
+    if len(set(shards)) < len(shards):
+        p.error("--shards: each count once")
     if workers[0] != 1 or min(workers) < 1 or min(shards) < 1 or not set(cases) <= set(CASES):
         p.error(f"--workers starts with 1 (the runs are compared with it); --cases are of {', '.join(CASES)}")
     domain = sc.Domain(a.endpoint, a.region, a.local_opensearch)
