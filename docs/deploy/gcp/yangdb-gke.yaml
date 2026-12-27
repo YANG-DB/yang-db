@@ -1,6 +1,6 @@
 # YANG-DB next to a self-managed OpenSearch on Kubernetes: one OpenSearch node, one engine, and a client pod that runs the
 # smoke checks inside the cluster. Applied by smoke/gke.sh, which fills in the double-underscore placeholders and creates the Secret
-# `opensearch-admin` (key `password`) first. Guide: docs/deploy/gcp.md.
+# `opensearch-admin` (key `password`) first. Guide: docs/deploy/gcp/README.md.
 #
 # A test setup, not a production one: a single OpenSearch node without replicas, plain HTTP inside the cluster (the password
 # crosses the pod network readable), and the engine signs in as OpenSearch's admin. Nothing is reachable from outside: every

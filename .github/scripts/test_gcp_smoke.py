@@ -160,6 +160,30 @@ class Manifest(unittest.TestCase):
         self.assertIn("/proc/sys/vm/max_map_count", self.text())
 
 
+class Results(unittest.TestCase):
+    FOLDER = os.path.join(ROOT, "docs", "benchmarks", "gcp")
+
+    def test_the_result_file_names_no_project_or_address(self):
+        with open(os.path.join(ROOT, "benchmarks", "report", "benchmark_report.py")) as f:
+            forbidden = re.findall(r'r"((?:[^"])+)"', re.search(r"^FORBIDDEN = (.*)$", f.read(), re.M).group(1))
+        self.assertTrue(forbidden)
+        for name in [n for n in os.listdir(self.FOLDER) if n.endswith(".json") and not n.startswith("._")]:
+            with open(os.path.join(self.FOLDER, name)) as f:
+                text = f.read()
+            for pattern in forbidden + ["yang-db-graph"]:
+                self.assertIsNone(re.search(pattern, text), f"{name}: {pattern}")
+
+    def test_the_page_shows_the_numbers_of_the_file(self):
+        with open(os.path.join(self.FOLDER, "gke-1m.json")) as f:
+            r = json.load(f)
+        with open(os.path.join(self.FOLDER, "README.md")) as f:
+            page = f.read()
+        self.assertEqual((0, 0), (r["checks"]["failed"], r["fraud"]["failed"]))
+        self.assertIn(f"{r['bulk_load']['rows_per_second']:,} rows per second", page)
+        for name, v in r["latency_ms_with_bulk_rows"].items():
+            self.assertIn(f"| {name} | {v['p50']:,} ms | {v['p95']:,} ms | {v['runs']} |", page)
+
+
 class Quota(unittest.TestCase):
     q = load("quota_check")
 
