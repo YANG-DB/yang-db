@@ -38,7 +38,7 @@ HANDOVER_DEADMAN_MINUTES=420      # from the handover: the second job's wait and
 POLL_SECONDS="${SMOKE_EC2_POLL_SECONDS:-60}"
 CHUNK=20000                       # characters per SSM answer (get-command-invocation returns at most 24,000)
 MAX_CHUNKS=20
-SLICE_TEST_MAX_ROWS=10000000      # its 13 runs each copy every row
+SLICE_TEST_MAX_ROWS=10000000      # its 25 runs each copy every row
 
 # An aws call whose failure prints the error code and the operation only: the whole message can name the account, a role or an instance.
 aws_call() {
@@ -112,7 +112,7 @@ cmd_preflight() {
     esac
     [[ "${SMOKE_SLICE_TEST:-false}" =~ ^(true|false)$ ]] || problem "slice_test must be true or false"
     if [ "${SMOKE_SLICE_TEST:-false}" = true ] && [[ "${SMOKE_PROJECTION_ROWS:-}" =~ ^[0-9]+$ ]] && [ "$SMOKE_PROJECTION_ROWS" -gt "$SLICE_TEST_MAX_ROWS" ]; then
-        problem "slice_test copies every row 13 times: scale_rows must be at most $SLICE_TEST_MAX_ROWS"
+        problem "slice_test copies every row 25 times: scale_rows must be at most $SLICE_TEST_MAX_ROWS"
     fi
     # the values are never printed, only the secret's name
     [[ "${SMOKE_EC2_PROFILE:-}" =~ ^[A-Za-z0-9+=,.@_-]+$ ]] || problem "the environment secret AWS_SMOKE_EC2_PROFILE is missing or is not an instance profile name (the name, not the ARN)"

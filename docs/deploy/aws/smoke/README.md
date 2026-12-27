@@ -469,8 +469,9 @@ K; real engines can gain more. On a laptop, [two small engines were 1.68 times a
 | `slice/own` | OpenSearch's own PIT `slice`, one new index per worker |
 | `range/own` | the same, cut by load order (`_seq_no` ranges) instead: what the slice filter costs |
 | `range/shared` | load-order ranges into one index with one primary shard, as a real projection writes: what sharing the target costs |
+| `range/shared-shards` | the same one shared index created with P = 2, 4 and 8 primary shards (everything else of its settings equal), each P with every K: does sharing scale once the index has more shards? |
 
-Each case runs with K = 1, 2, 4 and 8, then one K = 1 run waits for each bulk before it reads on, which times reading and writing apart. 13 runs in all.
+Each case runs with K = 1, 2, 4 and 8 (`range/shared-shards` once per P), then one K = 1 run waits for each bulk before it reads on, which times reading and writing apart. 25 runs in all (the first 13 as before); each run record has `shards`, the target's primary shards. Estimate, from the 5,000,000-row runs of 40 to 115 seconds: the 12 added runs take about 8 to 23 minutes more.
 
 **How to read the result** (key `slice_test` in `results.json`, a table in the summary):
 

@@ -4522,7 +4522,7 @@ class SliceTest(unittest.TestCase):
 
     def test_every_case_copies_each_row_once_into_an_index_like_the_engines(self):
         self.refuse = 1
-        code, result, said = self.run_it("--workers", "1,3", "--split-phases")
+        code, result, said = self.run_it("--workers", "1,3", "--split-phases", "--cases", "slice/own,range/own,range/shared")
         self.assertEqual(0, code, said)
         self.assertEqual([("slice/own", 1, 4), ("slice/own", 3, 4), ("range/own", 1, 4), ("range/own", 3, 4), ("range/shared", 1, 4), ("range/shared", 3, 4), ("slice/own", 1, 1)],
                          [(r["case"], r["workers"], r["bulks_in_flight"]) for r in result["runs"]])
@@ -4533,6 +4533,28 @@ class SliceTest(unittest.TestCase):
         self.assertEqual(1 + 3 + 1 + 3 + 1 + 1 + 1, len(self.settings))                    # one target per worker, or a shared one
         self.assertEqual({"mappings": {"properties": {"rowId": {"type": "long"}}}, "settings": {"index": {"number_of_shards": "1", "codec": "zstd"}}}, self.settings[0])
         self.assertEqual({"id": "h0", "type": "Horse", "tag": "h", "weight": "0"}, next(row for _, rows in self.bulks for row in rows if row["Horse"][0]["id"] == "h0")["Horse"][0])
+
+    def test_the_shared_index_with_several_shards_is_measured_for_each_shard_count_and_worker_count(self):
+        code, result, said = self.run_it("--workers", "1,2", "--cases", "range/shared,range/shared-shards", "--shards", "2,4")
+        self.assertEqual(0, code, said)
+        self.assertEqual([("range/shared", 1, 1), ("range/shared", 2, 1), ("range/shared-shards", 1, 2), ("range/shared-shards", 2, 2), ("range/shared-shards", 1, 4),
+                          ("range/shared-shards", 2, 4)], [(r["case"], r["workers"], r["shards"]) for r in result["runs"]])
+        self.assertEqual([(self.ROWS, None)] * 6, [(r["rows"], r["error"]) for r in result["runs"]])   # rows read, stored and the id checksum are checked as ever
+        shards = [s["settings"]["index"]["number_of_shards"] for s in self.settings]
+        self.assertEqual(["1", "1", "2", "2", "4", "4"], shards)                                        # one shared index per run, only the shard count differs
+        self.assertEqual([{"mappings": {"properties": {"rowId": {"type": "long"}}}, "settings": {"index": {"number_of_shards": n, "codec": "zstd"}}} for n in shards], self.settings)
+        self.assertEqual({"projection_slicetest_0"}, {index for index, _ in self.bulks})              # the name the cleanup pattern covers
+        with open(os.path.join(SMOKE, "slice_test.py")) as f, open(os.path.join(SMOKE, "smoke_checks.py")) as g:
+            self.assertIn('--shards", default="2,4,8"', f.read())
+            self.assertIn('("smoke_probe_", "projection_slicetest_")', g.read())                      # what the domain's cleanup deletes
+
+    def test_the_summary_table_shows_the_shard_count_of_each_run(self):
+        code, _, said = self.run_it("--workers", "1", "--cases", "range/shared-shards", "--shards", "2", "--summary", os.path.join(self.tmp, "summary.md"))
+        self.assertEqual(0, code, said)
+        with open(os.path.join(self.tmp, "summary.md")) as f:
+            rows = [l for l in f.read().splitlines() if l.startswith("| range/shared-shards")]
+        self.assertEqual(1, len(rows))
+        self.assertTrue(rows[0].startswith("| range/shared-shards | 2 | 1 | 4 | 25 |"), rows[0])   # case, shards, workers, bulks in flight, rows
 
     def test_a_row_that_no_slice_reads_fails_the_run_and_leaves_no_speed(self):
         self.lost = 7
@@ -4567,7 +4589,7 @@ class SliceTest(unittest.TestCase):
         self.assertEqual((java(settings, "DEFAULT_RETRIES"), java(settings, "DEFAULT_BACKOFF_MS")), (int(retries), round(float(backoff) * 1000)))
         with open(os.path.join(ROOT, "distribution", "resources", "assembly", "Dragons", "config", "application.test.engine3.m1.dfs.dragons.public.conf")) as f:
             self.assertEqual(re.search(r"(?m)^opensearch.scroll_size = (\d+)", f.read()).group(1), page)
-        for bad in (["--workers", "2,4"], ["--cases", "slice/shared"]):
+        for bad in (["--workers", "2,4"], ["--cases", "slice/shared"], ["--shards", "0"]):
             r = subprocess.run([sys.executable, os.path.join(SMOKE, "slice_test.py"), "--local-opensearch", self.url, *bad], capture_output=True, text=True)
             self.assertEqual(2, r.returncode)
 
