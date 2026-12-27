@@ -14,7 +14,7 @@ to it. Nothing is installed in OpenSearch: the engine sends it ordinary searches
 | [architecture.md](architecture.md) | The Kubernetes deployment: every object, the path of a query, what is reachable |
 | [yangdb-gke.yaml](yangdb-gke.yaml) | The manifest: OpenSearch, the engine, the client pod, the network policies |
 | [smoke/README.md](smoke/README.md) | Runbook of the smoke test: create a cluster, run the checks, delete everything |
-| [Benchmark](../../benchmarks/gcp/README.md) | The recorded runs and their numbers |
+| [Benchmark](../../benchmarks/gcp/README.md) | The recorded runs and their numbers, also as a [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html) |
 
 ## This is a test setup
 
