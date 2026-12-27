@@ -316,7 +316,7 @@ number below is in that file; a sum or ratio is marked *derived*.
   spread; the storage bytes per row (the `storage` block is `null`; the 73.2 bytes per row of the 1,000,000-row run is not a 10,000,000-row result);
   the AWS cost.
 - **Cause and fix:** the harness credentials lasted one hour (role chaining). The fix is in [PR #581](https://github.com/YANG-DB/yang-db/pull/581)
-  (in review when this was written). A rerun after it is needed for the missing measures.
+  (merged in #581). The 10,000,000-row run of 2026-12-26 below is the rerun this section asked for.
 
 ## The projection smoke (workflow `aws-projection-smoke.yml`, built 2026-12-26, not yet run on AWS)
 
@@ -353,6 +353,27 @@ Results: the same `results.json` shape (name `projection`, plus the optional `pr
 `aws-projection-smoke-results`. Commit it as `docs/benchmarks/aws/projection-standing.json` (see "The benchmark report"): the report
 renders it as its own section, "Projections (dedicated run)". The file records the sizes that actually ran (`projection[].target_rows`), so a
 run with fewer sizes shows only those; the other results files stay valid.
+
+### A passing run at 10,000,000 rows (2026-12-26)
+
+The rerun of the partial run above, after the credential-renewal fix of [PR #581](https://github.com/YANG-DB/yang-db/pull/581): the third 10,000,000-row run,
+committed as [large-10m-3-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/large-10m-3-standing.json) (its `scale` is
+`large-10m-3`) and shown on the [benchmark page](https://yang-db.github.io/yang-db/benchmarks/aws.html). 67 checks passed, 0 failed (39 informational).
+Every number below is in that file; a sum or ratio is marked *derived*.
+
+- **Setup:** OpenSearch 3.9; a standing domain of 3 data nodes (`r8g.large.search`), 100 GB of gp3 each; engine heap 2g.
+- **Bulk load:** 10,000,000 rows in 580.6 s, 17,224 rows/s, 0 failed rows. On this domain the rate was 28,563 rows/s at 1,000,000 rows, 22,683 at
+  10,000,000 (the partial run) and 17,224 here (*derived* comparison; the cause was not investigated).
+- **Storage:** 69.7 bytes per row of primary data (696,663,229 bytes, 1 shard, 0 replicas, the `horse` index).
+- **Projection of 100,000 rows:** normal run 8,648 ms, write 7,351 ms, read-back 21,021 ms over 101 pages.
+- **Projection of 10,000,000 rows:** normal run 551,173 ms, write 360,522 ms, read-back 2,864,739 ms over 10,001 pages; the first page read back took
+  p50 195 ms against p50 472 ms for a rerun of the query; aggregate p50 298 ms. The saved-results index took 1,253,470,719 bytes.
+- **Concurrency:** 50 of 50 queries right, 16.2 queries/s; with the bulk rows loaded 15.9 queries/s.
+- **Latency, p50:** count of Dragon 593 ms, first page of 10 Persons 349 ms, one hop `MemberOf` 563 ms; with the bulk rows loaded 539, 317 and 506 ms;
+  first page of 10 Horses 438 ms; count of the Horse rows over pages of 10,000 538,813 ms (2 runs).
+- **Domain:** 0 search-rejected and 0 write-rejected; shards per node 5, 2 and 1 (uneven); the engine was healthy again 6 s after its restart.
+
+What this does **not** show: it is one run, from a GitHub runner that is not a production client; the AWS cost was not measured.
 
 ## The engine on EC2 (workflow `aws-engine-ec2-smoke.yml`, built 2026-12-26, not yet run on AWS)
 

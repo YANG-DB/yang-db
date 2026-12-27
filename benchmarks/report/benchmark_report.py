@@ -26,6 +26,7 @@ NOT_MEASURED = None
 # Runs at a smaller row count than the scale's own run, kept beside it (the file large-1m-standing.json has "scale": "large-1m"): their page titles.
 EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
                 "large-10m-2": "Large, 10,000,000 rows, second run, 2026-12-26, partial (failed)",
+                "large-10m-3": "Large, 10,000,000 rows, third run, 2026-12-26, passed",
                 # the dedicated projection smoke (aws-projection-smoke.yml) runs on the standing domain: projection-standing.json, "scale": "projection"
                 "projection": "Projections (dedicated run)",
                 # the engine-on-EC2 smoke (aws-engine-ec2-smoke.yml), also on the standing domain: ec2-standing.json, "scale": "ec2"

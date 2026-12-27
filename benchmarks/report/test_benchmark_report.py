@@ -88,6 +88,15 @@ class BenchmarkReport(unittest.TestCase):
         self.assertIn("47 / 17 / 26", page)
         self.assertIn("partial run and it failed", page)
 
+    def test_the_committed_third_10m_run_passed_with_every_measure_taken(self):
+        results = br.load(br.DATA)
+        d = results["large-10m-3-standing"]
+        self.assertEqual((67, 0), (d["checks"]["passed"], d["checks"]["failed"]))
+        self.assertEqual(17224, d["bulk_load"]["rows_per_second"])
+        self.assertEqual(69.7, d["storage"]["bytes_per_row_primary"])
+        label = dict(br.run_order(results))["large-10m-3-standing"]
+        self.assertTrue(label.startswith("Large, 10,000,000 rows, third run, 2026-12-26, passed"), label)
+
     def test_a_result_renders_its_numbers_and_says_not_measured_for_the_nulls(self):
         d = self.data_dir(medium=FAKE)
         page = br.render(br.load(d))
@@ -299,10 +308,10 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "large-10m-2-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][5]["label"])
-        self.assertTrue(blob["runs"][6]["label"].startswith("Medium, standing domain, r8g.large"))
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][7]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "large-10m-2-standing", "large-10m-3-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][6]["label"])
+        self.assertTrue(blob["runs"][7]["label"].startswith("Medium, standing domain, r8g.large"))
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][8]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]
