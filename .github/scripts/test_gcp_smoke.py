@@ -136,6 +136,10 @@ class Manifest(unittest.TestCase):
     def test_nothing_is_reachable_from_outside(self):
         self.assertNotRegex(self.text(), r"LoadBalancer|NodePort|kind: Ingress\b|hostPort|hostNetwork")
 
+    def test_the_init_container_needs_no_sysctl_program(self):
+        self.assertNotRegex(self.text(), r"command: \[sysctl")
+        self.assertIn("/proc/sys/vm/max_map_count", self.text())
+
 
 class Quota(unittest.TestCase):
     q = load("quota_check")

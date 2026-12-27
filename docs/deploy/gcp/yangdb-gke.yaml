@@ -25,7 +25,8 @@ spec:
       initContainers:
         - name: max-map-count   # OpenSearch maps its index files; the default limit of a node is too low for it
           image: opensearchproject/opensearch:__OS_VERSION__
-          command: [sysctl, -w, vm.max_map_count=262144]
+          # the image has no sysctl program; a node that already allows more is left as it is
+          command: [bash, -c, 'f=/proc/sys/vm/max_map_count; [ "$(cat $f)" -ge 262144 ] || echo 262144 > $f']
           securityContext: {privileged: true, runAsUser: 0}
       containers:
         - name: opensearch
