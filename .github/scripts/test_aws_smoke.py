@@ -4432,6 +4432,7 @@ class SliceTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
         self.indices, self.bulks, self.pits, self.settings, self.lost, self.refuse, self.stats = {}, [], [], [], 0, 0, True
+        self.broken = None
         self.lock = threading.Lock()
         test = self
 
@@ -4457,6 +4458,10 @@ class SliceTest(unittest.TestCase):
 
     def answer(self, method, path, body):
         index = path.split("/")[1]
+        if (method, path) == self.broken and self.indices.get(index):   # a filled target that can't be deleted, once
+            self.broken = None
+            self.indices.pop(index)
+            return 500, {}
         if path == "/projection_dragons":
             return 200, {index: {"mappings": {"properties": {"rowId": {"type": "long"}}}, "settings": {"index": {"number_of_shards": "1", "codec": "zstd", "uuid": "u"}}}}
         if path == "/_nodes/stats/thread_pool,os":
@@ -4536,6 +4541,14 @@ class SliceTest(unittest.TestCase):
         self.assertIsNone(result["runs"][0]["error"])
         self.assertIn("wrong rows", result["runs"][1]["error"])
         self.assertIsNone(result["runs"][1]["rows_per_second"])
+
+    def test_a_failed_delete_is_said_and_loses_no_measurement(self):
+        self.broken = ("DELETE", "/projection_slicetest_0")
+        code, result, _ = self.run_it("--workers", "1,2", "--cases", "range/shared")
+        self.assertEqual(1, code)
+        self.assertIn("cleanup: RuntimeError: DELETE /projection_slicetest_0: HTTP 500", result["runs"][0]["error"])
+        self.assertGreater(result["runs"][0]["rows_per_second"], 0)
+        self.assertEqual((2, None), (result["runs"][1]["workers"], result["runs"][1]["error"]))
 
     def test_node_stats_the_role_may_not_read_are_null_and_nothing_else_changes(self):
         self.stats = False

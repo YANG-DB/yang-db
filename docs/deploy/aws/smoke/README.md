@@ -459,7 +459,10 @@ Would a projection be faster if several engines each saved a part of it? With `s
 [slice_test.py](slice_test.py) on the rows the run loaded: 1, 2, 4 and 8 worker processes copy them from one Point in Time into new indices with the mapping
 and settings of the engine's `projection_dragons`. The page size, the bulk size and the bulks in flight are the engine's (the script says where each comes from).
 
-**The numbers are an upper bound:** no engine takes part, so there is no row numbering across slices, digest, heartbeat, saved position or query plan.
+**The rows per second are an upper bound for as many engines:** no engine takes part, so there is no row numbering across slices, digest, heartbeat, saved
+position or query plan. **The speed-up of K over 1 is not a bound.** One worker asks more of the domain than one engine does, so the domain is full at a smaller
+K; real engines can gain more. On a laptop, [two small engines were 1.68 times as fast as one](../../../benchmarks/MULTI_ENGINE_DISJOINT.md). So compare the highest
+`rows_per_second` with what one engine wrote in the same run (`saved_rows` / `write_ms`): that is the room there is.
 
 | Case | What it isolates |
 |---|---|
@@ -473,24 +476,29 @@ Each case runs with K = 1, 2, 4 and 8, then one K = 1 run waits for each bulk be
 
 - compare K with the K = 1 runs. There are three with the same settings, and their spread is the noise; the first one can be slower (cold caches);
 - `rows_per_second` that stops growing while `bulk_ms` grows: the domain's write side is the limit. While `read_ms_per_page` grows: the read side is;
-- `client_cores` near the number of workers, or near the instance's vCPUs: the script is the limit, and the run says nothing about the domain;
+- `write_wait_ms_per_page` near 0, or `client_cores` near the instance's vCPUs: the workers' reading and row building are the limit, not the domain's writing;
+- each request opens a connection and signs again, unlike the engine's: that time is in `read_ms_per_page` and `bulk_ms`;
+- only K = 1 is repeated, and the order is fixed: a small difference between two larger K says nothing. Run the workflow twice before relying on one;
 - every run checks that each source row was stored once. One that fails has an `error` and no speed, and the workflow run fails;
 - `write_queue_max` and `cpu_percent_max` are `null` here: the engine role may not read node statistics. Refused bulks are counted by the script. For the domain's CPU
-  during the test, look at CloudWatch. **`projection_pool` then covers the slice test too**, not the projections alone.
+  during the test, look at CloudWatch. **`projection_pool` then covers the slice test too**, not the projections
+  alone, so don't commit the `results.json` of such a run as a benchmark file.
 
 **Measured on a laptop, not representative of AWS** (2026-12-27; OpenSearch 2.19.7 in Docker, one node, 1.5 GB heap, a VM with 4 vCPUs shared with other
 containers; the script outside the VM; rows/s of two rounds, 500,000 generated rows):
 
 | Case | K = 1 | K = 2 | K = 4 |
 |---|---|---|---|
-| `slice/own` | 63,325 (cold) and 104,889 | 113,070 and 120,351 | 114,958 and 126,602 |
-| `range/own` | 87,513 and 103,694 | 130,479 and 111,918 | 109,655 and 116,619 |
-| `range/shared` | 103,328 and 101,209 | 125,342 and 129,087 | 114,487 and 114,770 |
+| `slice/own` | 76,370 (cold) and 99,995 | 103,103 and 101,136 | 110,148 and 114,452 |
+| `range/own` | 83,390 and 98,800 | 134,541 and 129,297 | 129,087 and 120,772 |
+| `range/shared` | 101,442 and 97,488 | 92,252 and 100,587 | 90,257 and 100,536 |
 
-- **At most about 1.3 times as fast, and no more at K = 4 than at K = 2:** the one node's CPU was at 94 to 98% at K = 4. No row was refused.
-- **Read and write apart (K = 1, 1 bulk in flight):** 29 to 30 ms to read a page, 120 to 142 ms to write it. The write is the slow side.
-- **The PIT slice makes the read dearer:** at K = 4 a page took 189 to 234 ms, against 71 to 86 ms with ranges. With 2,000,000 rows it took 325 ms against 95 ms
-  (one round), and four slices were no faster than one worker (99,343 against 99,612 rows/s). So `slice/own` at 10,000,000 rows can be slow; not measured.
+- **Into one shared index, as a projection writes today: no gain** (0.92 to 1.02 times the median of the six K = 1 runs, 98,144 rows/s). With an index per worker and
+  load-order ranges, 1.23 to 1.37 times. The node's CPU was at 94 to 98% in those runs with K = 4, so this laptop says nothing about a domain with CPU to spare.
+- **Read and write apart (K = 1, 1 bulk in flight):** 29 to 30 ms to read a page, 149 to 158 ms to write it. The write is the slow side.
+- **The PIT slice makes the read dearer:** at K = 4 a page took 204 to 207 ms, against 89 to 91 ms with ranges into indices of their own. With 2,000,000 rows it took
+  322 ms against 90 ms (one round). So `slice/own` at 10,000,000 rows can be slow; not measured.
+- No row was refused.
 
 ### One-time setup
 

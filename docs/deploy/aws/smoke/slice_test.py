@@ -5,14 +5,17 @@
     python3 slice_test.py --local-opensearch http://localhost:9200
 
 K worker processes (1, 2, 4, 8), each standing in for one engine, copy the rows of an existing index into projection-shaped rows. All read one Point in
-Time (PIT), page with search_after and write in bulk. THE NUMBERS ARE AN UPPER BOUND for an engine: there is no row numbering across the slices, no
-digest, no heartbeat, no saved position, no query plan and no traversal, and a page is turned into rows by a few lines of Python.
+Time (PIT), page with search_after and write in bulk. THE ROWS PER SECOND ARE AN UPPER BOUND for as many engines: there is no row numbering across the
+slices, no digest, no heartbeat, no saved position, no query plan and no traversal, and a page is turned into rows by a few lines of Python.
+THE SPEED-UP OF K OVER 1 IS NOT A BOUND: a worker here asks more of the domain than an engine does, so the domain is full at a smaller K. Real engines, which
+are slower one by one, can gain more (docs/benchmarks/MULTI_ENGINE_DISJOINT.md: 1.68 times with 2 small engines on a laptop).
 
 Copied from the engine, so that the requests look like its own:
   10,000 rows per page and per bulk    opensearch.scroll_size of the image's application conf, and the smoke's projection page size
   4 bulks in flight at most            IndexProjectionCursor.DEFAULT_BULKS_IN_FLIGHT, counting the one built next (ParallelBulks.send)
-  a refused bulk is sent again         LoadSettings: 5 retries, 200 ms at first, doubling
+  refused rows are sent again          LoadSettings: 5 retries, 200 ms at first, doubling
   the sort _doc, _index, _id           SearchHitScrollIterable.fetchFromPointInTime
+  row ids like murmur3's               64 bits of a hash, not the source's ids (ProjectionTransformer.buildAssignment): ids in order are cheaper to index
   the target's mapping and settings    read from --like, the index the engine itself saved projections in
 
 Each case is <cut>/<target>, measured for every K, so two cases differ in one thing only:
@@ -21,18 +24,21 @@ Each case is <cut>/<target>, measured for every K, so two cases differ in one th
   range/shared   the same ranges into ONE index, as a real projection would (projection_<ontology>, 1 primary shard)
 With K=1 nothing is cut, so the K=1 runs of the cases repeat one measurement: their spread is the noise.
 
+Not like the engine: each request opens a connection and signs with credentials asked for again (sigv4_call.py); that time is in read_ms_per_page and
+bulk_ms. A refused bulk waits on its own thread, while the engine's reading waits with it.
+
 Check of each run: rows stored = rows of the source (a repeated row overwrites itself, or is one too many in another worker's index), and the
-checksum of the source ids read is that of the first complete K=1 run. A run that fails it is reported without a speed, and the script exits 1.
+checksum of the ids is that of the first complete K=1 run. A run that fails it is reported without a speed, and the script exits 1.
 
 --split-phases adds a K=1 run with 1 bulk in flight: read and write never overlap, so read_ms_per_page against bulk_ms shows which side is slower.
 
 results.json, key slice_test: {rows, page_rows, runs [{case, workers, bulks_in_flight, rows, seconds, rows_per_second, read_ms_per_page (search and
 JSON parsing), build_ms_per_page, write_wait_ms_per_page (reading stood still for the writes), bulk_ms (one bulk, sent to answered), client_cores
-(CPU seconds of the workers per second: near `workers`, the client is the limit), bulk_rejections (refused rows, whole refused bulks counted in full),
+(CPU seconds of the workers per second), bulk_rejections (refused rows, whole refused bulks counted in full),
 write_queue_max, cpu_percent_max (highest node reading, sampled once a second; null when the role may not read node stats, as the engine role on the
 domain), error}]}. The indices it creates (projection_slicetest_*) are deleted after each run.
 """
-import argparse, concurrent.futures as cf, json, multiprocessing, os, sys, threading, time, zlib
+import argparse, concurrent.futures as cf, hashlib, json, multiprocessing, os, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -119,8 +125,9 @@ def copy_part(domain, pit, cut, index, in_flight):
             if hits:
                 lines = []
                 for hit in hits:
-                    done["ids"] += zlib.crc32(hit["_id"].encode())
-                    lines += ['{"index":{"_id":%s}}' % json.dumps(hit["_id"]), json.dumps(row_of(hit, done["rows"]), separators=(",", ":"))]
+                    row = int.from_bytes(hashlib.blake2b(hit["_id"].encode(), digest_size=8).digest(), "big", signed=True)
+                    done["ids"] += row
+                    lines += ['{"index":{"_id":"%d"}}' % row, json.dumps(row_of(hit, done["rows"]), separators=(",", ":"))]
                     done["rows"] += 1
                 t2 = time.perf_counter()
                 pending.add(pool.submit(send_bulk, domain, index, lines))
@@ -183,25 +190,26 @@ def run_case(domain, source, new_index, case, k, in_flight, rows, seq_nos, ids_e
             stored += ask(domain, "GET", f"/{index}/_count")["count"]
         if not rows == total["rows"] == stored:
             raise RuntimeError(f"wrong rows: the source has {rows}, the workers read {total['rows']}, the targets hold {stored}")
-        if ids_expected not in (None, total["ids"]):
-            raise RuntimeError("wrong rows: the ids read are not those of the first K=1 run")
+        if total["ids"] != (ids_expected if ids_expected is not None or k > 1 else total["ids"]):
+            raise RuntimeError("wrong rows, or no complete K=1 run before this one: the ids are not those of a K=1 run")
         ids = total["ids"]
         entry.update(seconds=round(seconds, 2), rows_per_second=round(rows / seconds))
     except Exception as e:  # noqa: BLE001 - a failed run is a result; the next one goes on
         entry["error"] = sc.masked(f"{type(e).__name__}: {e}", sc.mask_extra)[:300]
     finally:
         stats.stop.set()
-        if pit:
-            domain.call("DELETE", "/_search/point_in_time", {"pit_id": [pit]})
-        for index in set(targets):
-            domain.call("DELETE", f"/{index}")
+        for path, body in ([("/_search/point_in_time", {"pit_id": [pit]})] if pit else []) + [(f"/{index}", None) for index in sorted(set(targets))]:
+            try:
+                ask(domain, "DELETE", path, body)
+            except Exception as e:  # noqa: BLE001 - the measurements so far must not be lost: the run says what is left
+                entry["error"] = sc.masked(f"{entry['error'] or ''} cleanup: {type(e).__name__}: {e}", sc.mask_extra)[:300]
     return entry, ids
 
 
 def table(result):
     head = ("case", "workers", "bulks_in_flight", "rows", "seconds", "rows_per_second", "read_ms_per_page", "build_ms_per_page", "write_wait_ms_per_page", "bulk_ms",
             "client_cores", "bulk_rejections", "write_queue_max", "cpu_percent_max", "error")
-    lines = ["", "### One projection in slices, without the engine (an upper bound)", "", f"{result['rows']} rows, {result['page_rows']} per page and per bulk.", "",
+    lines = ["", "### One projection in slices, without the engine (rows/s: an upper bound; the speed-up is not a bound)", "", f"{result['rows']} rows, {result['page_rows']} per page and per bulk.", "",
              "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     lines += ["| " + " | ".join("-" if r.get(h) is None else str(r[h]).replace("|", "/") for h in head) + " |" for r in result["runs"]]
     return "\n".join(lines) + "\n"

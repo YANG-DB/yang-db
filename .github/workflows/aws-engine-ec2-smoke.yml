@@ -64,7 +64,7 @@ on:
         type: boolean
         default: false
       slice_test:
-        description: "Also measure, after the normal run, whether cutting one projection into 1, 2, 4 or 8 slices is faster (slice_test.py, no engine: an upper bound). scale_rows at most 10000000. Off: nothing changes"
+        description: "Also measure, after the normal run, whether cutting one projection into 1, 2, 4 or 8 slices is faster (slice_test.py, without the engine). scale_rows at most 10000000. Off: nothing changes"
         required: false
         type: boolean
         default: false
