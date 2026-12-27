@@ -395,7 +395,7 @@ Standing domain only: it never creates, resizes or deletes a domain.
 | `engine_heap` | the image's 1g | leave memory to the load script, see below |
 | `instance_type` | `m7g.2xlarge` | `c7g`, `m7g` or `r7g`, each `.xlarge`, `.2xlarge` or `.4xlarge` (Graviton) |
 | `long_run` | false | the run may outlast one job, see below |
-| `slice_test` | false | also measure [one projection in slices](#one-projection-in-slices-slice_test-built-2026-12-27-not-yet-run-on-aws); `scale_rows` at most 10,000,000 |
+| `slice_test` | false | also measure [one projection in slices](#one-projection-in-slices-slice_test-built-2026-12-27-run-on-aws-at-5000000-rows); `scale_rows` at most 10,000,000 |
 
 ### How it works
 
@@ -453,7 +453,7 @@ Scaled linearly from the 10,000,000-row run of 2026-12-26, whose engine ran on a
 - A projection write that takes more than two hours fails the row (`PROJECTION_MAX_WAIT_SECONDS`); the estimate for 100,000,000 rows is 50 minutes.
 - AWS cost: not measured.
 
-### One projection in slices (`slice_test`, built 2026-12-27, not yet run on AWS)
+### One projection in slices (`slice_test`, built 2026-12-27, run on AWS at 5,000,000 rows)
 
 Would a projection be faster if several engines each saved a part of it? With `slice_test` on, and only after a normal run that passed, the instance runs
 [slice_test.py](slice_test.py) on the rows the run loaded: 1, 2, 4 and 8 worker processes copy them from one Point in Time into new indices with the mapping
@@ -483,6 +483,8 @@ Each case runs with K = 1, 2, 4 and 8, then one K = 1 run waits for each bulk be
 - `write_queue_max` and `cpu_percent_max` are `null` here: the engine role may not read node statistics. Refused bulks are counted by the script. For the domain's CPU
   during the test, look at CloudWatch. **`projection_pool` then covers the slice test too**, not the projections
   alone, so don't commit the `results.json` of such a run as a benchmark file.
+
+**Measured on AWS (2026-12-27, 5,000,000 rows, one round):** see [SLICING_5M](../../../benchmarks/SLICING_5M.md). Into one shared index, 1 to 8 workers gave 44,425 to 42,601 rows/s (no gain beyond 2); an index per worker with load-order ranges gave 46,557 to 133,626.
 
 **Measured on a laptop, not representative of AWS** (2026-12-27; OpenSearch 2.19.7 in Docker, one node, 1.5 GB heap, a VM with 4 vCPUs shared with other
 containers; the script outside the VM; rows/s of two rounds, 500,000 generated rows):

@@ -201,7 +201,7 @@ The projection has to be slow enough to be stopped halfway. Use a small page siz
 
 ## What the projection split needs from this
 
-Item 2 of the 0.21.0 plan (one projection as slices on several engines) stays research until its AWS runs. A slice would be one
+Item 2 of the 0.21.0 plan (one projection as slices on several engines) moved to 0.22.0 on 2026-12-27 as a redesign with a projection index per engine ([SLICING_5M](../benchmarks/SLICING_5M.md)). A slice would be one
 projection cursor with a lease of its own, so PR C is its base. To avoid building it twice:
 
 | The split needs | PR C should |
