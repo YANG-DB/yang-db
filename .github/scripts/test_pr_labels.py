@@ -165,8 +165,9 @@ class MainTest(unittest.TestCase):
         finally:
             pl.gh, pl.fetch = orig
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][:4], ("pr", "edit", "7", "--repo"))
-        self.assertEqual(calls[0][-1], "engine,fixing")
+        self.assertEqual(calls[0][:3], ("api", "-X", "POST"))
+        self.assertIn("repos/o/r/issues/7/labels", calls[0])
+        self.assertEqual(calls[0][-3:], ("labels[]=engine", "-f", "labels[]=fixing"))
 
 
 class FakeGh:
@@ -206,8 +207,7 @@ class BackfillTest(unittest.TestCase):
 
     def test_apply_edits_and_skips_labelled_open_and_missing(self):
         fake, _ = self.run_backfill(apply=True)
-        self.assertEqual([e[2] for e in fake.edits], ["1", "3"])   # 2 is labelled, 4 is open, 5-6 are no PRs
-        self.assertTrue(all(e[-2] == "--add-label" for e in fake.edits))
+        self.assertEqual([e[3] for e in fake.edits], ["repos/o/r/issues/1/labels", "repos/o/r/issues/3/labels"])   # 2 is labelled, 4 is open, 5-6 are no PRs
 
     def test_state_filter(self):
         _, counts = self.run_backfill(state="closed")
@@ -236,6 +236,33 @@ class RateLimitTest(unittest.TestCase):
         with mock.patch.object(pl.subprocess, "run", side_effect=results), mock.patch.object(pl, "SLEEP", [sleeps.append]):
             self.assertEqual(pl.gh("api", "x"), "ok")
         self.assertEqual(len(sleeps), 1)
+
+    def test_permission_403_fails_fast(self):
+        import subprocess as sp
+        from unittest import mock
+        sleeps = []
+        with mock.patch.object(pl.subprocess, "run", return_value=sp.CompletedProcess([], 1, "", "HTTP 403: Resource not accessible")), \
+                mock.patch.object(pl, "SLEEP", [sleeps.append]):
+            with self.assertRaises(sp.CalledProcessError):
+                pl.gh("api", "x")
+        self.assertEqual(sleeps, [])
+
+    def test_last_pr_done_is_printed_after_an_error(self):
+        import io, contextlib
+        fake = FakeGh({1: ("Fix a", [], [JAVA], "merged")})
+        def boom(repo, n):
+            if n == 2:
+                raise RuntimeError("x")
+            return fake.fetch(repo, n)
+        orig = (pl.gh, pl.fetch)
+        pl.gh, pl.fetch = fake.gh, boom
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), self.assertRaises(RuntimeError):
+                pl.backfill("o/r", 1, 5)
+        finally:
+            pl.gh, pl.fetch = orig
+        self.assertIn("last PR done: 1", out.getvalue())
 
     def test_other_errors_raise_without_waiting(self):
         import subprocess as sp

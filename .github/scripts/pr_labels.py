@@ -31,7 +31,7 @@ T_RELEASE = re.compile(r"^(release prep|post-release)|release date", re.I)
 T_RESEARCH = re.compile(r"research|design note|spike|^design\b", re.I)
 T_SITE = re.compile(r"^site\b", re.I)
 T_DOCS = re.compile(r"^docs?\b", re.I)
-T_FIX = re.compile(r"^(fix|q\d+)|no longer|fails loudly", re.I)
+T_FIX = re.compile(r"^(fix\b|fix\(|q\d+)|no longer|fails loudly", re.I)
 T_FIX_ANY = re.compile(r"\bfix(es|ed)?\b", re.I)   # mid-title, but not in a feature title ("F10a ... (fixes L5)")
 T_FEATURE = re.compile(r"^(f\d+|add|feat)", re.I)
 
@@ -86,7 +86,7 @@ def gh(*args):
         if r.returncode == 0:
             return r.stdout
         err = r.stderr + r.stdout
-        if attempt < 5 and re.search(r"rate limit|HTTP 429|HTTP 403", err, re.I):
+        if attempt < 5 and re.search(r"rate limit|HTTP 429", err, re.I):
             wait = min(900, 60 * (attempt + 1))
             try:
                 reset = int(subprocess.run(["gh", "api", "rate_limit", "--jq", ".resources.core.reset"], capture_output=True,
@@ -118,26 +118,29 @@ def fetch(repo, pr):
     return title, branch, [l for l in labels.split(",") if l], paths, [f for s, f in files if s == "added"], state
 
 
+def add_labels(repo, pr, labels):
+    gh("api", "-X", "POST", f"repos/{repo}/issues/{pr}/labels", *[x for l in labels for x in ("-f", f"labels[]={l}")])
+
+
 def backfill(repo, lo, hi, state="all", apply=False):
-    """Housekeeping over old PRs lo..hi: dry run by default; skips PRs that already carry a new label."""
-    counts, last = {}, None
-    for n in range(lo, hi + 1):
-        got = fetch(repo, n)
-        last = n
-        if got is None or got[5] == "open" or (state != "all" and got[5] != state):
-            continue
-        title, branch, existing, paths, added, _ = got
-        if NEW_LABELS & set(existing):
-            continue
-        todo = labels_for(title, paths, existing, added, branch)
-        if not todo:
-            continue
-        print(f"PR {n}: {title} -> {', '.join(todo)}", flush=True)
-        for l in todo:
-            counts[l] = counts.get(l, 0) + 1
-        if apply:
-            gh("pr", "edit", str(n), "--repo", repo, "--add-label", ",".join(todo))
-    print(("applied" if apply else "dry run, nothing written") + f"; last PR done: {last}; per label: {counts or 'none'}")
+    """Housekeeping over old PRs lo..hi: dry run by default; skips PRs that already carry a new label.
+    Always prints the last PR done (also after an error), so a run resumes with --from <last + 1>."""
+    counts, last = {}, lo - 1
+    try:
+        for n in range(lo, hi + 1):
+            got = fetch(repo, n)
+            if got is not None and got[5] != "open" and (state == "all" or got[5] == state):
+                title, branch, existing, paths, added, _ = got
+                todo = [] if NEW_LABELS & set(existing) else labels_for(title, paths, existing, added, branch)
+                if todo:
+                    print(f"PR {n}: {title} -> {', '.join(todo)}", flush=True)
+                    for l in todo:
+                        counts[l] = counts.get(l, 0) + 1
+                    if apply:
+                        add_labels(repo, n, todo)
+            last = n
+    finally:
+        print(("applied" if apply else "dry run, nothing written") + f"; last PR done: {last}; per label: {counts or 'none'}")
     return counts
 
 
@@ -166,7 +169,7 @@ def main(argv=None):
     todo = labels_for(title, paths, existing, added, branch)
     print(f"PR #{a.pr}: {len(paths)} files, existing {existing or 'none'}, adding {todo or 'nothing'}")
     if todo and not a.dry_run:
-        gh("pr", "edit", str(a.pr), "--repo", a.repo, "--add-label", ",".join(todo))
+        add_labels(a.repo, a.pr, todo)
     return 0
 
 
