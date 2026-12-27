@@ -21,7 +21,9 @@ Copied from the engine, so that the requests look like its own:
 Each case is <cut>/<target>, measured for every K, so two cases differ in one thing only:
   slice/own      PIT slice {id, max}, each worker writes to its own new index
   range/own      a contiguous range of _seq_no (the load order) instead of the PIT slice: shows what the slice filter itself costs
-  range/shared   the same ranges into ONE index, as a real projection would (projection_<ontology>, 1 primary shard)
+  range/shared   the same ranges into ONE index, as a real projection would (projection_<ontology>; the primary shards of --like, 1 on the measured domain)
+  range/shared-shards  the same, but the one index has P primary shards (--shards, 2, 4 and 8), everything else of its settings equal: does the shared
+                 index scale with K when it has more shards? Each P is measured for every K, P in the outer loop
 With K=1 nothing is cut, so the K=1 runs of the cases repeat one measurement: their spread is the noise.
 
 Not like the engine: each request opens a connection and signs with credentials asked for again (sigv4_call.py); that time is in read_ms_per_page and
@@ -32,7 +34,7 @@ checksum of the ids is that of the first complete K=1 run. A run that fails it i
 
 --split-phases adds a K=1 run with 1 bulk in flight: read and write never overlap, so read_ms_per_page against bulk_ms shows which side is slower.
 
-results.json, key slice_test: {rows, page_rows, runs [{case, workers, bulks_in_flight, rows, seconds, rows_per_second, read_ms_per_page (search and
+results.json, key slice_test: {rows, page_rows, runs [{case, shards (primary shards of the target index), workers, bulks_in_flight, rows, seconds, rows_per_second, read_ms_per_page (search and
 JSON parsing), build_ms_per_page, write_wait_ms_per_page (reading stood still for the writes), bulk_ms (one bulk, sent to answered), client_cores
 (CPU seconds of the workers per second), bulk_rejections (refused rows, whole refused bulks counted in full),
 write_queue_max, cpu_percent_max (highest node reading, sampled once a second; null when the role may not read node stats, as the engine role on the
@@ -45,7 +47,9 @@ sys.path.insert(0, HERE)
 import smoke_checks as sc  # noqa: E402
 
 PAGE_ROWS, BULKS_IN_FLIGHT, RETRIES, BACKOFF_SECONDS, KEEP_ALIVE = 10000, 4, 5, 0.2, "5m"
-CASES = ("slice/own", "range/own", "range/shared")
+CASES = ("slice/own", "range/own", "range/shared", "range/shared-shards")
+SHARDED = "range/shared-shards"   # the only case that takes --shards
+SHARED = ("range/shared", SHARDED)
 PREFIX = "projection_slicetest_"   # in smoke_checks.OWNED_PREFIXES: the domain's cleanup deletes what a killed run leaves
 LIKE_SETTINGS = ("number_of_shards", "number_of_replicas", "codec", "refresh_interval", "mapping")
 
@@ -55,6 +59,13 @@ def ask(domain, method, path, body=None):
     if status >= 300:
         raise RuntimeError(f"{method} {path.split('?')[0]}: HTTP {status}: {text[:200]}")
     return json.loads(text)
+
+
+def settings_with_shards(new_index, shards):
+    """The target's mapping and settings, equal but for the number of primary shards (None: the engine's own)."""
+    if shards is None:
+        return new_index
+    return {**new_index, "settings": {"index": {**new_index["settings"]["index"], "number_of_shards": str(shards)}}}
 
 
 def cut_filter(case, i, k, seq_nos):
@@ -163,10 +174,11 @@ class NodeStats(threading.Thread):
             self.cpu = max([self.cpu or 0] + [n["os"]["cpu"]["percent"] for n in nodes])
 
 
-def run_case(domain, source, new_index, case, k, in_flight, rows, seq_nos, ids_expected):
+def run_case(domain, source, new_index, case, k, in_flight, rows, seq_nos, ids_expected, shards=None):
     """One measured run as an entry of slice_test.runs, and the checksum of the ids it read (None after an error)."""
-    entry = {"case": case, "workers": k, "bulks_in_flight": in_flight, "rows": None, "seconds": None, "rows_per_second": None, "error": None}
-    targets = [f"{PREFIX}{0 if case.endswith('/shared') else i}" for i in range(k)]
+    new_index = settings_with_shards(new_index, shards)
+    entry = {"case": case, "shards": int(new_index["settings"]["index"].get("number_of_shards", 1)), "workers": k, "bulks_in_flight": in_flight, "rows": None, "seconds": None, "rows_per_second": None, "error": None}
+    targets = [f"{PREFIX}{0 if case in SHARED else i}" for i in range(k)]
     pit = ids = None
     stats = NodeStats(domain)
     try:
@@ -207,7 +219,7 @@ def run_case(domain, source, new_index, case, k, in_flight, rows, seq_nos, ids_e
 
 
 def table(result):
-    head = ("case", "workers", "bulks_in_flight", "rows", "seconds", "rows_per_second", "read_ms_per_page", "build_ms_per_page", "write_wait_ms_per_page", "bulk_ms",
+    head = ("case", "shards", "workers", "bulks_in_flight", "rows", "seconds", "rows_per_second", "read_ms_per_page", "build_ms_per_page", "write_wait_ms_per_page", "bulk_ms",
             "client_cores", "bulk_rejections", "write_queue_max", "cpu_percent_max", "error")
     lines = ["", "### One projection in slices, without the engine (rows/s: an upper bound; the speed-up is not a bound)", "", f"{result['rows']} rows, {result['page_rows']} per page and per bulk.", "",
              "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
@@ -224,14 +236,20 @@ def main(argv=None):
     p.add_argument("--like", default="projection_dragons", help="the engine's projection index, for its mapping and settings")
     p.add_argument("--workers", default="1,2,4,8", help="comma-separated, 1 first")
     p.add_argument("--cases", default=",".join(CASES))
+    p.add_argument("--shards", default="2,4,8", help=f"comma-separated primary shard counts of the target of {SHARDED}")
     p.add_argument("--split-phases", action="store_true", help="also K=1 with 1 bulk in flight")
     p.add_argument("--results-json", metavar="PATH", help="adds the key slice_test to this file")
     p.add_argument("--summary", help="file to append the table to")
     a = p.parse_args(argv)
     if bool(a.endpoint) == bool(a.local_opensearch):
         p.error("give exactly one of --endpoint and --local-opensearch")
-    workers, cases = [int(k) for k in a.workers.split(",")], a.cases.split(",")
-    if workers[0] != 1 or min(workers) < 1 or not set(cases) <= set(CASES):
+    try:
+        workers, cases, shards = [int(k) for k in a.workers.split(",")], a.cases.split(","), [int(s) for s in a.shards.split(",")]
+    except ValueError:
+        p.error("--workers and --shards are comma-separated whole numbers")
+    if len(set(shards)) < len(shards):
+        p.error("--shards: each count once")
+    if workers[0] != 1 or min(workers) < 1 or min(shards) < 1 or not set(cases) <= set(CASES):
         p.error(f"--workers starts with 1 (the runs are compared with it); --cases are of {', '.join(CASES)}")
     domain = sc.Domain(a.endpoint, a.region, a.local_opensearch)
     sc.mask_extra[:] = [a.endpoint]
@@ -243,9 +261,10 @@ def main(argv=None):
     if not last:
         p.error("the source index is empty")
     result, ids = {"rows": rows, "page_rows": PAGE_ROWS, "runs": []}, None
-    plan = [(case, k, BULKS_IN_FLIGHT) for case in cases for k in workers] + ([(cases[0], 1, 1)] if a.split_phases else [])
-    for case, k, in_flight in plan:
-        entry, seen = run_case(domain, a.source, new_index, case, k, in_flight, rows, last[0]["sort"][0] + 1, ids)
+    plan = [(case, k, BULKS_IN_FLIGHT, s) for case in cases for s in (shards if case == SHARDED else [None]) for k in workers]
+    plan += [(cases[0], 1, 1, None)] if a.split_phases else []
+    for case, k, in_flight, s in plan:
+        entry, seen = run_case(domain, a.source, new_index, case, k, in_flight, rows, last[0]["sort"][0] + 1, ids, s)
         ids = seen if ids is None and k == 1 else ids
         result["runs"].append(entry)
         print(json.dumps(entry), flush=True)
