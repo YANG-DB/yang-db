@@ -217,12 +217,12 @@ public class PersistentResourceStoreIT implements BaseITMarker {
 
                 @Override
                 protected CursorResource createResource(QueryResource queryResource, String cursorId, CreateCursorRequest cursorRequest) {
-                    return new CursorResource(cursorId, null, null, cursorRequest);
+                    return new CursorResource(cursorId, CURSOR, null, cursorRequest);
                 }
 
                 @Override
                 public CursorResource resume(QueryResource query, CursorResource saved) {
-                    return new CursorResource(saved.getCursorId(), null, null, saved.getCursorRequest());
+                    return new CursorResource(saved.getCursorId(), CURSOR, null, saved.getCursorRequest());
                 }
 
                 @Override
@@ -239,9 +239,13 @@ public class PersistentResourceStoreIT implements BaseITMarker {
                     new QueryMetadata(type, id, id, false, System.currentTimeMillis(), ttl), PlanWithCost.EMPTY_PLAN));
             //the id "1" is taken, as the cursor driver would take it
             store.getQueryResource(id).get().getNextCursorId();
-            store.addCursorResource(id, new CursorResource("1", null, null, new CreatePathsCursorRequest(new CreatePageRequest(5))));
+            store.addCursorResource(id, new CursorResource("1", CURSOR, null, new CreatePathsCursorRequest(new CreatePageRequest(5))));
         }
     }
+
+    /** its pages are made by the engine's page driver above; the end of a cursor is the interface's default */
+    private static final com.yangdb.fuse.dispatcher.cursor.Cursor<?> CURSOR = org.mockito.Mockito.mock(
+            com.yangdb.fuse.dispatcher.cursor.Cursor.class, org.mockito.Mockito.CALLS_REAL_METHODS);
 
     /** a restarted engine task: new stores over the same index; the lease has passed since the old task's last page */
     private static Engine restartedEngine() {

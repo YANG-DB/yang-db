@@ -167,7 +167,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             try {
                 progress.executor().submit(() -> drain(queryId, numResults, budget));
             } catch (RuntimeException e) { // the pool refused it (shut down)
-                drains.decrementAndGet();
+                drainEnded();
                 progress.failed(queryId, e);
             }
         } else {
@@ -181,6 +181,26 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     @Override
     public boolean isBusy() {
         return drains.get() > 0;
+    }
+
+    /** the answer has no rows, and an async one comes while the drain still reads: the drain tells the end */
+    @Override
+    public boolean isExhausted(int asked, int returned) {
+        return drained.isDone();
+    }
+
+    @Override
+    public void whenExhausted(Runnable then) {
+        // it may run on the pool thread, where nobody else would see it fail
+        drained.thenRun(then).exceptionally(e -> {
+            LOGGER.warn("the end of a projection cursor was not saved", e);
+            return null;
+        });
+    }
+
+    private void drainEnded() {
+        drains.decrementAndGet();
+        drained.complete(null);
     }
 
     private boolean async() {
@@ -197,7 +217,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
             failure = e;
         } finally {
             // idle before the record says it ended: whoever sees `done` or `failed` finds the cursor idle
-            drains.decrementAndGet();
+            drainEnded();
         }
         RuntimeException refused = takeRefusals();
         if (failure == null) {
@@ -322,5 +342,7 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
     private final Map<String, FuseError> refusals = new LinkedHashMap<>();
     // drains queued or running: counted, so one ending never clears another's (two calls racing past the running check)
     private final java.util.concurrent.atomic.AtomicInteger drains = new java.util.concurrent.atomic.AtomicInteger();
+    // this cursor's first drain read its last row or failed: its rows can't be read again
+    private final java.util.concurrent.CompletableFuture<Void> drained = new java.util.concurrent.CompletableFuture<>();
 
 }

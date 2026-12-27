@@ -85,7 +85,8 @@ python3 docker/e2e/plan_restart.py --restart-cmd "docker restart dragons-graph"
 `cursor_handover.py` needs a second engine on the same OpenSearch. It opens cursors on a Point in Time on the first and
 reads them on from the second: refused with 409 and a `Retry-After` while the first engine's lease runs, then continued
 with exactly the rows one engine returns alone; again after a restart of the first engine. It also checks that two
-engines never give the same cursor id. It waits out the lease (30 s by default) twice:
+engines never give the same cursor id, and that on one engine a graph cursor and an async projection keep their Point in
+Time until the last of 10,500 rows (Q96). It waits out the lease (30 s by default) twice:
 
 ```bash
 docker run -d --name dragons-graph-2 --network opensearch-graphdb-dragons-demo -p 8890:8888 yangdb/yang.db:Dragons

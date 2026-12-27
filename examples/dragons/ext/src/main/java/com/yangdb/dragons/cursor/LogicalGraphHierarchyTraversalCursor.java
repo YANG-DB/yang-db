@@ -59,6 +59,11 @@ public class LogicalGraphHierarchyTraversalCursor extends BaseCursor {
     }
 
     @Override
+    public boolean isExhausted(int asked, int returned) {
+        return innerCursor.isExhausted(asked, returned);
+    }
+
+    @Override
     public TraversalCursorContext getContext() {
         return innerCursor.getContext();
     }

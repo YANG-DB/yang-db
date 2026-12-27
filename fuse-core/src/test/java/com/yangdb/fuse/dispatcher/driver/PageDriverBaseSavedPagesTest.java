@@ -45,7 +45,7 @@ public class PageDriverBaseSavedPagesTest {
         QueryResource resource = new QueryResource(null, null, null, new QueryMetadata(
                 CreateQueryRequestMetadata.StorageType._volatile, id, id, false, System.currentTimeMillis(), 60000), null);
         store.addQueryResource(resource);
-        store.addCursorResource(id, new CursorResource("1", null, null, null));
+        store.addCursorResource(id, new CursorResource("1", new CursorDriverBaseTest.StubCursor(), null, null));
     }
 
     @Test
@@ -153,7 +153,7 @@ public class PageDriverBaseSavedPagesTest {
     @Test
     public void testEachPageRenewsTheCursorHeartbeatAndTheLastOneMarksItDone() {
         CursorDriverBaseTest.RestoredStore store = new CursorDriverBaseTest.RestoredStore("q", CursorResource.INTERRUPTED);
-        store.addCursorResource("q", new CursorResource("2", null, null, null));
+        store.addCursorResource("q", new CursorResource("2", new CursorDriverBaseTest.StubCursor(), null, null));
         PageDriverBase engine = driver(store);
         //the stub returns 2 rows: a page of 2 may have more, a page of 5 is the last
         engine.create("q", "2", 2);

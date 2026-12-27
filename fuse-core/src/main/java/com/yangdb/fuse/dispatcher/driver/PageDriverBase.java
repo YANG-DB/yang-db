@@ -248,12 +248,8 @@ public abstract class PageDriverBase implements PageDriver {
         requireHeld(query, cursor, pageId, () -> this.resourceStore.renewCursor(queryId, cursor));
         this.resourceStore.addPageResource(queryId, cursorId, pageResource);
         cursor.releaseOldPages(keptPageBytes);
-        final boolean last = pageResource.getActualSize() < pageSize;
-        if (last) {
-            cursor.setState(CursorResource.DONE);
-            //an empty page after the last rows: the client has seen the end, so the query may expire sooner
-            if (pageResource.getActualSize() == 0) cursor.setDrained();
-        }
+        final boolean last = cursor.getCursor().isExhausted(pageSize, pageResource.getActualSize());
+        if (last) markDone(cursor, pageResource);
         if (cursor.getLease() == null) {
             //F35.3a: the saved cursor's heartbeat and state, so another engine task can tell it running, done or interrupted
             this.resourceStore.updateCursor(queryId, cursorId, cursor.getState());
@@ -262,8 +258,17 @@ public abstract class PageDriverBase implements PageDriver {
             cursor.withPosition(cursor.getPosition().after(size, pageResource.getData()));
             requireHeld(query, cursor, pageId, () -> this.resourceStore.saveCursor(queryId, cursor));
         }
-        // a page shorter than asked for means the cursor is exhausted: its Point in Time, if any, isn't needed anymore
-        if (last) PointInTimes.release(PointInTimes.cursorContext(queryId, cursorId));
+        // an exhausted cursor doesn't need its Point in Time, if any, anymore
+        if (last) {
+            PointInTimes.release(PointInTimes.cursorContext(queryId, cursorId));
+        } else {
+            //Q96: an async projection reads on after this answer. Asked after the state above is saved, so `done` is saved last
+            cursor.getCursor().whenExhausted(() -> {
+                markDone(cursor, pageResource);
+                PointInTimes.release(PointInTimes.cursorContext(queryId, cursorId));
+                this.resourceStore.updateCursor(queryId, cursorId, cursor.getState());
+            });
+        }
 
         return new PageResourceInfo(
                 urlSupplier.resourceUrl(queryId, cursorId, pageId),
@@ -272,6 +277,12 @@ public abstract class PageDriverBase implements PageDriver {
                 pageResource.getActualSize(),
                 0,
                 true);
+    }
+
+    private static void markDone(CursorResource cursor, PageResource<QueryResultBase> lastPage) {
+        cursor.setState(CursorResource.DONE);
+        //an empty page after the last rows: the client has seen the end, so the query may expire sooner
+        if (lastPage.getActualSize() == 0) cursor.setDrained();
     }
 
     /** F35.3b: a page that was read is returned only if {@code write} finds that this engine task holds the cursor */

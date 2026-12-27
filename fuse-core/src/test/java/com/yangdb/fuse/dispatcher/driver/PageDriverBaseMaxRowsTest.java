@@ -47,7 +47,7 @@ public class PageDriverBaseMaxRowsTest {
         QueryResource resource = new QueryResource(null, null, null, new QueryMetadata(
                 CreateQueryRequestMetadata.StorageType._volatile, id, id, false, 0, 60000), null);
         if (maxRows >= 0) resource.withMaxRows(maxRows);
-        resource.addCursorResource("1", new CursorResource("1", null, null, null));
+        resource.addCursorResource("1", new CursorResource("1", new CursorDriverBaseTest.StubCursor(), null, null));
         store.addQueryResource(resource);
         return resource;
     }

@@ -77,8 +77,15 @@ public class GraphTraversalCursor extends BaseCursor {
 
         AssignmentsQueryResult newResult = (AssignmentsQueryResult) this.cursor.getNextResults(numResults);
         consolidateFullGraph(newResult);
+        this.rowsRead = newResult.getSize();
 
         return this.fullGraph;
+    }
+
+    /** the page is always one row, the graph so far: the rows read for it tell the end */
+    @Override
+    public boolean isExhausted(int asked, int returned) {
+        return this.rowsRead < asked;
     }
     //endregion
 
@@ -199,6 +206,7 @@ public class GraphTraversalCursor extends BaseCursor {
     //region Fields
     private Cursor<TraversalCursorContext> cursor;
     private AssignmentsQueryResult<Entity, Relationship> fullGraph;
+    private int rowsRead;
 
     private Set<String> entityIds;
     private Set<String> entityTags;

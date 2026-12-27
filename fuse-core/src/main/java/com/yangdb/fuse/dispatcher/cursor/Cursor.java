@@ -41,4 +41,23 @@ public interface Cursor<T> extends CursorRuntimeProvision {
         return false;
     }
 
+    /**
+     * True when no rows are left after the page just returned: the page driver then marks the cursor done and deletes
+     * its Point in Time. A cursor whose pages are not simply its next rows overrides it: a graph cursor's page is one
+     * row however many it read (Q96).
+     *
+     * @param asked    the page size the client asked for
+     * @param returned the size of the page returned
+     */
+    default boolean isExhausted(int asked, int returned) {
+        return returned < asked;
+    }
+
+    /**
+     * Runs {@code then} once a cursor that reads on after it answered ({@link #isBusy()}) has read its last row or
+     * failed; at once if it already has. Any other cursor never runs it: {@link #isExhausted} says when it ends.
+     */
+    default void whenExhausted(Runnable then) {
+    }
+
 }
