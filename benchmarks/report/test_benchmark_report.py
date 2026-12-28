@@ -141,6 +141,45 @@ class BenchmarkReport(unittest.TestCase):
         self.assertEqual(1, page.count("<table>"))
         self.assertEqual(3, body_text(page).count("No run recorded yet."))   # small, large and the planned engine-on-EC2 run
 
+    def test_load_streams_sweep_and_checkpoints_render_only_when_the_run_recorded_them(self):
+        old = br.measure_rows(FAKE)
+        self.assertFalse([l for l, _ in old if "stream" in l or "shards" in l or "sweep" in l.lower() or "checkpoint" in l])
+        d = dict(FAKE, bulk_load={"seconds": 12.5, "rows_per_second": 20000, "workers": 8, "shards": 6, "request_seconds_p50": 7.5, "request_seconds_p95": 9.25,
+                                  "checkpoints": [{"requests_answered": 4, "rows_answered": 1000, "rows_stored": 1000, "reconciled": True}]})
+        rows = dict(br.measure_rows(d))
+        self.assertEqual("8", rows["Bulk load, requests in flight at once (streams)"])
+        self.assertEqual("6", rows["Primary shards of the data index (latency is not comparable with a run on another count)"])
+        self.assertEqual("7.5 / 9.2 s", rows["Bulk load, seconds per request, p50 / p95"])
+        self.assertEqual("1,000 against 1,000, matched", rows["Bulk load checkpoint after 4 requests: domain count against rows stored"])
+
+    def test_the_load_sweep_renders_each_step_and_says_not_measured_for_the_engines_cpu_and_heap(self):
+        step = {"streams": 4, "rows": 10000000, "seconds": 80.5, "rows_per_second": 124223, "failed_rows": 0, "rows_stored": 10000000, "count_reconciled": True,
+                "request_seconds_p50": 3.5, "request_seconds_p95": 4.5, "domain_write_rejected_during": 0, "domain_cpu_percent_after": 40, "domain_heap_percent_after": 55,
+                "engine_cpu_percent": None, "engine_heap_percent": None}
+        failed = dict(step, streams=8, seconds=None, rows_per_second=None, count_reconciled=False, request_seconds_p50=None, domain_write_rejected_during=None,
+                      domain_cpu_percent_after=None)
+        d = dict(FAKE, projection=[], load_sweep={"rows_per_step": 10000000, "shards": 6, "go_rows_per_second": 90000, "go": True, "steps": [step, failed]})
+        rows = dict(br.measure_rows(d))
+        self.assertEqual("124,223 rows/s", rows["Load sweep, 4 stream(s): rows per second"])
+        self.assertEqual("80.5 s, 0 failed", rows["Load sweep, 4 stream(s): seconds, failed rows"])
+        self.assertEqual("10,000,000, matched", rows["Load sweep, 4 stream(s): domain count against rows stored"])
+        self.assertEqual("0; 40 % / 55 %", rows["Load sweep, 4 stream(s): domain write rejections, CPU / heap after (highest node)"])
+        self.assertIsNone(rows["Load sweep, 4 stream(s): engine CPU and heap"], "never sampled: not measured")
+        self.assertIsNone(rows["Load sweep, 8 stream(s): rows per second"])
+        self.assertEqual("10,000,000, DIFFERED", rows["Load sweep, 8 stream(s): domain count against rows stored"])
+        self.assertEqual("go", rows["Load sweep go / no-go (90,000 rows/s at 4 or 8 streams, 0 failed rows)"])
+        self.assertNotIn("Projection: write, read-back and aggregate", rows)
+        page = br.render(br.load(self.data_dir(medium=d)))
+        self.assertIn("124,223 rows/s", page)
+        d["load_sweep"]["go"] = None
+        self.assertFalse([l for l, _ in br.measure_rows(d) if "go / no-go" in l], "no go or no-go from nothing")
+
+    def test_a_part_way_file_says_it_was_cut_off(self):
+        rows = br.measure_rows(dict(FAKE, partial=True))
+        self.assertEqual("Results", rows[0][0])
+        self.assertIn("cut off", rows[0][1])
+        self.assertNotIn("Results", [l for l, _ in br.measure_rows(FAKE)])
+
     def test_a_result_with_every_measure_missing_is_all_not_measured(self):
         empty = {"scale": "large"}
         page = br.render(br.load(self.data_dir(large=empty)))

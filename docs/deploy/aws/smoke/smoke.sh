@@ -58,6 +58,11 @@
 #                          anything else, so it never creates or deletes a domain), load size SMOKE_PROJECTION_ROWS (default 1000000, at
 #                          least 100000), projection sizes SMOKE_PROJECTION_SIZES (comma-separated positive whole numbers, at most 10, each at most the
 #                          rows; default 100000 and the rows; checked by preflight before any AWS call). Results are named projection
+#   SMOKE_LOAD_STREAMS     1 (default) to 8: load requests in flight at once (smoke_checks.py --load-streams). 1 sends them one at a time, as always
+#   SMOKE_INDEX_SHARDS     empty (default: the image's own, 1) or 1 to 24: primary shards of every entity and relation index the engine creates
+#                          (opensearch.index.shards in the engine's config, set before the engine creates the indices; it cannot change later)
+#   SMOKE_LOAD_SWEEP       false (default) or true, with SMOKE_PROJECTION_RUN: load SMOKE_PROJECTION_ROWS rows at 1, 2, 4 and 8 streams in turn
+#                          (4 loads in all) instead of the load and the projections (smoke_checks.py --load-sweep)
 #   SMOKE_INSTANCE_PROFILE true only on the EC2 instance of the engine-on-EC2 smoke (set by ec2.sh, never by the workflow): `engine` takes the
 #                          endpoint from SMOKE_ENDPOINT (no AWS call) and the engine signs with the instance profile, which AWS renews
 #   SMOKE_ENGINE_HEAP      optional, workflow input engine_heap, e.g. 2g or 1536m: passed to the engine as --heapSize. Unset = the image's default (1g). The runner has
@@ -169,6 +174,13 @@ fi
 # created (AWS's own rules for zone awareness: the data node count is a multiple of the zone count; one node cannot be
 # zone aware). t3.small.search (scale off) is refused for more than one node and for dedicated masters: not verified
 # against AWS, the smoke test asks for m6g.large.search (scale medium or large), which is documented for both.
+LOAD_STREAMS="${SMOKE_LOAD_STREAMS:-1}"
+INDEX_SHARDS="${SMOKE_INDEX_SHARDS:-}"
+LOAD_SWEEP="${SMOKE_LOAD_SWEEP:-false}"
+SWEEP_STEPS=4                       # the stream counts of the sweep: 1, 2, 4, 8
+LOAD_TOTAL_ROWS=$BULK_ROWS          # the rows the run puts in the index: the budget caps below are sized to it
+[ "$LOAD_SWEEP" != true ] || LOAD_TOTAL_ROWS=$((BULK_ROWS * SWEEP_STEPS))
+MAX_SEARCH_SIZE=2147483647          # the engine casts opensearch.default_search_size to a 32-bit integer (KNOWN_ISSUES Q99)
 DATA_NODES="${SMOKE_DATA_NODES:-1}"
 ZONE_AWARE="${SMOKE_ZONE_AWARE:-false}"
 DEDICATED_MASTERS="${SMOKE_DEDICATED_MASTERS:-false}"
@@ -210,6 +222,13 @@ preflight() {
     [[ -z "${SMOKE_ENGINE_HEAP:-}" || "${SMOKE_ENGINE_HEAP:-}" =~ ^[1-9][0-9]*[mMgG]$ ]] || problem "SMOKE_ENGINE_HEAP must look like 2g or 1536m, not '${SMOKE_ENGINE_HEAP:-}'"
     [[ -z "$PUBLISHED_IMAGE" || "$PUBLISHED_IMAGE" =~ ^ghcr\.io/yang-db/yang\.db:[0-9]+\.[0-9]+\.[0-9]+$ ]] || problem "engine_image must be empty (build) or a published release tag like ghcr.io/yang-db/yang.db:0.18.0 (X.Y.Z, no v, not latest), not '$PUBLISHED_IMAGE'"
     [[ "$PROJECTION_RUN" =~ ^(true|false)$ ]] || problem "SMOKE_PROJECTION_RUN must be true or false, not '$PROJECTION_RUN'"
+    [[ "$LOAD_STREAMS" =~ ^[1-8]$ ]] || problem "load_streams must be a whole number from 1 to 8, not '$LOAD_STREAMS'"
+    [[ -z "$INDEX_SHARDS" || "$INDEX_SHARDS" =~ ^([1-9]|1[0-9]|2[0-4])$ ]] || problem "index_shards must be empty or a whole number from 1 to 24, not '$INDEX_SHARDS'"
+    [[ "$LOAD_SWEEP" =~ ^(true|false)$ ]] || problem "load_sweep must be true or false, not '$LOAD_SWEEP'"
+    if [ "$LOAD_SWEEP" = true ]; then
+        [ "$PROJECTION_RUN" = true ] || problem "load_sweep belongs to the projection smoke (SMOKE_PROJECTION_RUN)"
+        [ "$LOAD_STREAMS" = 1 ] || problem "load_sweep sets the streams itself (1, 2, 4, 8): leave load_streams at 1"
+    fi
     if [ "$PROJECTION_RUN" = true ]; then
         local sz sizes
         [ "$USE_EXISTING" = true ] || problem "the projection smoke runs on the standing domain only (use_existing_domain): it never creates or deletes a domain"
@@ -606,14 +625,19 @@ cmd_assume() {
 # 0.34 ms per row is three times that rate; NOT measured at this size, a starting value (never below the image's 600,000).
 # opensearch.default_search_size (not a budget key, written as is) is the most rows one unlimited search reads, and since
 # KNOWN_ISSUES Q69 a scan that reaches it with rows left answers 422 (scan limit reached); the image's is 10,000,000: twice
-# the bulk rows, never below that. opensearch.max_search_size (1,000,000,000 by default) only clamps a step's own limit, so
+# the bulk rows, never below that and never above 2,147,483,647. opensearch.max_search_size (1,000,000,000 by default) only clamps a step's own limit, so
 # it stays.
 budget_overrides() {
     [ "$SCALE" != off ] || return 0
-    local nodes=$((BULK_ROWS * 2)) ms=$((BULK_ROWS * 34 / 100)) scan=$((BULK_ROWS * 2))
+    local nodes=$((LOAD_TOTAL_ROWS * 2)) ms=$((LOAD_TOTAL_ROWS * 34 / 100)) scan=$((LOAD_TOTAL_ROWS * 2))
     [ "$nodes" -ge 5000000 ] || nodes=5000000
     [ "$ms" -ge 600000 ] || ms=600000
     [ "$scan" -ge 10000000 ] || scan=10000000
+    # Twice the rows overflows the engine's 32-bit integer above 1,073,741,823 rows (2.8 billion became -1,494,967,296 and every
+    # query without a limit failed with "[size] parameter cannot be negative"): never more than the largest 32-bit value.
+    [ "$scan" -le "$MAX_SEARCH_SIZE" ] || scan=$MAX_SEARCH_SIZE
+    [ "$nodes" -le "$MAX_SEARCH_SIZE" ] || nodes=$MAX_SEARCH_SIZE
+    [ "$ms" -le "$MAX_SEARCH_SIZE" ] || ms=$MAX_SEARCH_SIZE
     echo "maxNodes=$nodes timeoutMs=$ms opensearch.default_search_size=$scan"
 }
 
@@ -637,6 +661,8 @@ EOF
             *) echo "fuse.traversal.budget.${kv%%=*} = ${kv#*=}" ;;
         esac
     done
+    # primary shards of the indices the engine creates at init (the image's own is 1); a later line wins
+    [ -z "$INDEX_SHARDS" ] || echo "opensearch.index.shards = $INDEX_SHARDS"
 }
 
 cmd_engine() {
@@ -765,7 +791,11 @@ cmd_scale_args() {
 cmd_projection_args() {
     [ "$PROJECTION_RUN" = true ] || { echo "projection-args needs SMOKE_PROJECTION_RUN=true" >&2; exit 2; }
     preflight || exit 2
-    echo "--phase projection --bulk-rows $BULK_ROWS --bulk-request-rows $BULK_REQUEST_ROWS --projection-sizes $PROJECTION_SIZES"
+    local extra=""
+    [ "$LOAD_STREAMS" = 1 ] || extra=" --load-streams $LOAD_STREAMS"
+    [ -z "$INDEX_SHARDS" ] || extra="$extra --index-shards $INDEX_SHARDS"
+    [ "$LOAD_SWEEP" != true ] || extra="$extra --load-sweep"   # the rows of each step are --bulk-rows; the sizes are not used
+    echo "--phase projection --bulk-rows $BULK_ROWS --bulk-request-rows $BULK_REQUEST_ROWS --projection-sizes $PROJECTION_SIZES$extra"
 }
 
 cmd_scale_meta() {

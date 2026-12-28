@@ -799,7 +799,7 @@ in a container on EC2 with bridge networking, set the instance's metadata hop li
 `ssm:DescribeInstanceInformation` and `ssm:GetParameter`; the engine role needs `AmazonSSMManagedInstanceCore` and a trust statement for
 `ec2.amazonaws.com`. Policies, setup and how the instance is always ended:
 [the smoke README](aws/smoke/README.md#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-first-run-2026-12-27). Its opt-in `slice_test` input (not yet run on AWS) also measures whether one
-projection cut into slices would be faster. AWS cost: not measured.
+projection cut into slices would be faster. Its `load_streams` (1 to 8 parallel load requests), `index_shards` (primary shards of every index the engine creates, `opensearch.index.shards`) and `load_sweep` inputs (built 2026-12-28, not yet run on AWS) are described in [the smoke README](aws/smoke/README.md#parallel-load-streams-load_streams-index_shards-load_sweep); `opensearch.default_search_size` must stay at or below 2,147,483,647, because the engine casts it to a 32-bit integer ([Q99](../revival/KNOWN_ISSUES.md)). AWS cost: not measured.
 
 **Scaling out (more engine tasks).** The smoke test's `engine_tasks` input (2 or 3, built 2026-12-17, not yet run on AWS)
 runs that many engine containers behind nginx `least_conn`, the closest local match to the load balancer's "least

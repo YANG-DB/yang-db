@@ -63,6 +63,21 @@ on:
         required: false
         type: boolean
         default: false
+      load_streams:
+        description: "Load requests the script keeps in flight at once, 1 to 8. 1 (default): one at a time, as every earlier run. The ids of the requests never overlap"
+        required: false
+        type: string
+        default: "1"
+      index_shards:
+        description: "Primary shards of the data index (and of every index the engine creates), 1 to 24, set in the engine's config before the indices are created. Empty (default): the image's own, 1. A run with another count is not comparable on latency"
+        required: false
+        type: string
+        default: ""
+      load_sweep:
+        description: "Load sweep instead of the load and projections: scale_rows rows at 1, 2, 4 and 8 streams in turn (4 loads in all, one index), results under load_sweep. For 10,000,000 rows each, set scale_rows 10000000. Needs load_streams 1"
+        required: false
+        type: boolean
+        default: false
       slice_test:
         description: "Also measure, after the normal run, whether cutting one projection into 1, 2, 4 or 8 slices is faster (slice_test.py, without the engine). scale_rows at most 10000000. Off: nothing changes"
         required: false
@@ -102,6 +117,9 @@ jobs:
       SMOKE_EC2_INSTANCE_TYPE: ${{ github.event.inputs.instance_type }}
       SMOKE_EC2_LONG_RUN: ${{ github.event.inputs.long_run }}
       SMOKE_SLICE_TEST: ${{ github.event.inputs.slice_test }}
+      SMOKE_LOAD_STREAMS: ${{ github.event.inputs.load_streams || '1' }}
+      SMOKE_INDEX_SHARDS: ${{ github.event.inputs.index_shards }}
+      SMOKE_LOAD_SWEEP: ${{ github.event.inputs.load_sweep || 'false' }}
       SMOKE_EC2_PROFILE: ${{ secrets.AWS_SMOKE_EC2_PROFILE }}
       SMOKE_EC2_SUBNET: ${{ secrets.AWS_SMOKE_EC2_SUBNET }}
       SMOKE_EC2_SG: ${{ secrets.AWS_SMOKE_EC2_SG }}
