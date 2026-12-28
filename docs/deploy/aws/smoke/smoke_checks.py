@@ -83,7 +83,11 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   primary_store_bytes, total_store_bytes (with replicas), docs, bytes_per_row_primary (primary bytes / docs, null when docs is 0),
   replicas, shards}; null when not measured. Measured after a refresh and before any force-merge (the smoke never force-merges
   that index), so it includes unmerged segments and the deleted-doc overhead; it holds for the smoke's generated Horse rows and
-  is not a general figure for other data), multi_task (with --tasks: engine_tasks, balancer, saved_page_other_task, next_page_other_task
+  is not a general figure for other data. The projection phase also fills bytes_per_row_total (total bytes / rows loaded),
+  disk_used_percent_max and stages: a list, one per reading (after_bulk_load, then one after_projection per target_rows), of
+  {stage, target_rows, indices {horse, projection_dragons: each {primary_store_bytes, total_store_bytes, docs, rows, bytes_per_row_primary,
+  bytes_per_row_total, replicas, shards}}, node_disk [{disk_used_percent, disk_used_bytes, disk_total_bytes}], disk_used_percent_max,
+  not_measured [why a figure is null]), multi_task (with --tasks: engine_tasks, balancer, saved_page_other_task, next_page_other_task
   {next_page, new_page}, next_pages_through_balancer {asked, answered, refused_409, other}, balancer_spread [requests per
   engine, most first], throughput {one_task, balanced:
   {workers, queries, right, not_right, asked_again, queries_per_second, p50_ms, p95_ms}}, per_task [{task, queries, share, cursors_open_before,
@@ -142,6 +146,14 @@ class Domain:
         if status == 403:
             forbidden.append((f"{method} {path}", text[:300]))
         return status, text
+
+    def call_quiet(self, method, path, body=None):
+        """As call, but a 403 is not added to the list that fails the run: for the optional size readings, whose answer
+        "not allowed" is "not measured", never a failure."""
+        n = len(forbidden)
+        out = self.call(method, path, body)
+        del forbidden[n:]
+        return out
 
     def _plain(self, method, path, body):
         data = None if body is None else (body if isinstance(body, (bytes, str)) else json.dumps(body))
@@ -548,6 +560,7 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
             domain.call("POST", "/projection_dragons/_refresh")
             stored = domain.count("projection_dragons", {"query": {"term": {"queryId": qid}}})
             entry["saved_rows"] = stored if isinstance(stored, int) else None
+            record_storage(domain, "after_projection", target_rows=target)
             add(f"projection, {label}: rows saved against rows of the normal run", rows, stored, stored == rows and rows > 0)
             t = time.perf_counter()
             read_rows, pages = read_back_all(fuse, qid, page_size)
@@ -684,6 +697,8 @@ def check_bulk_load(fuse, domain, n, restore=False, request_rows=0):
     if entry["requests_answered"] == len(parts):   # a speed only for a load that was answered in full
         entry["seconds"], entry["rows_per_second"] = round(secs, 1), round(n / max(secs, 0.001))
         add("bulk load speed", "-", f"{secs:.0f} s, {n / max(secs, 0.001):.0f} rows/s", None)
+    if entry["requests_answered"] == len(parts):   # a load that stopped has no size worth reading
+        record_storage(domain, "after_bulk_load", rows_loaded=entry["rows_stored"])
     if restore:   # the CI rehearsal shares its OpenSearch with the steps after it: put the tutorial data back
         restore_tutorial(fuse, domain)
 
@@ -1216,7 +1231,7 @@ def check_multi_task(balancer, domain, tasks, workers=MULTI_TASK_WORKERS, querie
 
 
 DEFAULT_LOAD_ACTIONS = ('["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put",'
-                        '"indices:monitor/settings/get","indices:admin/mappings/get","indices:admin/refresh*"]')  # as smoke.sh
+                        '"indices:monitor/settings/get","indices:monitor/stats","indices:admin/mappings/get","indices:admin/refresh*"]')  # as smoke.sh
 CODECS = ["zstd", "zstd_no_dict", "best_compression", "default"]
 
 
@@ -1266,6 +1281,110 @@ def measure_storage(domain, index=STORAGE_INDEX):
             f"{st['shards']} shards, {st['replicas']} replicas", None)
         if st["shards"] is not None and index == STORAGE_INDEX:   # the engine's legacy template gives 1; a composable template over it gave 5
             add(f"bulk-loaded index {index} has the {EXPECTED_STORAGE_SHARDS} primary shard its legacy template sets", "-", f"{st['shards']} shards", st["shards"] == EXPECTED_STORAGE_SHARDS)
+
+
+STORAGE_STAGE_INDICES = (STORAGE_INDEX, "projection_dragons")   # the data index the bulk load writes, and the saved-results index
+
+
+def _ratio(num, den):
+    return round(num / den, 1) if isinstance(num, int) and isinstance(den, int) and den else None
+
+
+def index_storage(stats, conf, rows_loaded=None):
+    """One index's size figures from the answers of GET /<index>/_stats/store,docs and GET /<index>/_settings (parsed JSON, either may
+    be None). bytes per row = size / rows (rows_loaded when given, else the index's own docs count: the saved-results index counts
+    nested documents too). None for every figure that is not in the answers; never a number that was not read."""
+    a = (stats or {}).get("_all", {})
+    primary = _int_or_none(a.get("primaries", {}).get("store", {}).get("size_in_bytes"))
+    total = _int_or_none(a.get("total", {}).get("store", {}).get("size_in_bytes"))
+    docs = _int_or_none(a.get("primaries", {}).get("docs", {}).get("count"))
+    s = next(iter((conf or {}).values()), {}).get("settings", {}).get("index", {}) if conf else {}
+    rows = rows_loaded if isinstance(rows_loaded, int) and not isinstance(rows_loaded, bool) and rows_loaded > 0 else docs
+    return {"primary_store_bytes": primary, "total_store_bytes": total, "docs": docs, "rows": rows,
+            "bytes_per_row_primary": _ratio(primary, rows), "bytes_per_row_total": _ratio(total, rows),
+            "replicas": _int_or_none(s.get("number_of_replicas")), "shards": _int_or_none(s.get("number_of_shards"))}
+
+
+def node_disk(cat_allocation):
+    """Per data node disk figures from GET /_cat/allocation?format=json&bytes=b (parsed JSON list). No node name or address: the
+    file is committed. The UNASSIGNED row has no disk figures and is left out."""
+    out = []
+    for r in cat_allocation if isinstance(cat_allocation, list) else []:
+        pct = r.get("disk.percent")
+        pct = float(pct) if isinstance(pct, (int, float, str)) and str(pct).replace(".", "", 1).isdigit() else None
+        if pct is None:
+            continue
+        out.append({"disk_used_percent": pct, "disk_used_bytes": _int_or_none(r.get("disk.used")),
+                    "disk_total_bytes": _int_or_none(r.get("disk.total"))})
+    return out
+
+
+def storage_stage(domain, stage, rows_loaded=None, target_rows=None, indices=STORAGE_STAGE_INDICES):
+    """The size on disk now, as one entry of results["storage"]["stages"]: for each of the data index and the saved-results index
+    its primary and total store bytes, docs, replicas, shards, and bytes per row (primary and total; the data index's divided by
+    the rows the bulk load stored), and every node's disk used percent from _cat/allocation. A read that fails (the engine role may
+    lack the stats rights) leaves its figures None and says why in "not_measured"; it never fails the run."""
+    read = getattr(domain, "call_quiet", None) or domain.call
+    entry = {"stage": stage, "target_rows": target_rows, "indices": {}, "node_disk": [], "disk_used_percent_max": None,
+             "not_measured": []}
+    for index in indices:
+        try:
+            status, text = read("GET", f"/{index}/_stats/store,docs")
+            stats = json.loads(text or "{}") if status == 200 else None
+            conf = None
+            if stats is not None:
+                s2, t2 = read("GET", f"/{index}/_settings")
+                conf = json.loads(t2 or "{}") if s2 == 200 else None
+            figures = index_storage(stats, conf, rows_loaded if index == STORAGE_INDEX else None)
+            if stats is None or figures["primary_store_bytes"] is None:
+                entry["not_measured"].append(f"{index}: " + (f"HTTP {status}" if status != 200 else "unexpected answer"))
+            entry["indices"][index] = figures
+        except Exception as e:  # noqa: BLE001 - a bad answer must not fail the run
+            entry["indices"][index] = index_storage(None, None)
+            entry["not_measured"].append(f"{index}: {type(e).__name__}")
+    try:
+        status, text = read("GET", "/_cat/allocation?format=json&bytes=b&h=disk.percent,disk.used,disk.total")
+        if status == 200:
+            entry["node_disk"] = node_disk(json.loads(text or "[]"))
+            entry["disk_used_percent_max"] = max((n["disk_used_percent"] for n in entry["node_disk"]), default=None)
+        if not entry["node_disk"]:
+            entry["not_measured"].append("node disk: " + (f"HTTP {status}" if status != 200 else "no answer"))
+    except Exception as e:  # noqa: BLE001
+        entry["not_measured"].append(f"node disk: {type(e).__name__}")
+    return entry
+
+
+def record_storage(domain, stage, rows_loaded=None, target_rows=None):
+    """storage_stage into results["storage"]: the flat figures of the first stage that read the data index (after the bulk load) stay
+    at the top of the block, as the probe phase writes them, every stage is appended to "stages". An info row per stage."""
+    try:
+        entry = storage_stage(domain, stage, rows_loaded, target_rows)
+    except Exception as e:  # noqa: BLE001
+        add(f"size on disk, {stage}", "-", f"not measured ({type(e).__name__})", None)
+        return
+    st = results.get("storage")
+    horse = entry["indices"].get(STORAGE_INDEX) or {}
+    if not isinstance(st, dict):
+        st = results["storage"] = {"index": STORAGE_INDEX, "primary_store_bytes": None, "total_store_bytes": None, "docs": None,
+                                   "bytes_per_row_primary": None, "bytes_per_row_total": None, "replicas": None, "shards": None,
+                                   "disk_used_percent_max": None, "stages": []}
+    st.setdefault("stages", [])
+    if st.get("primary_store_bytes") is None and horse.get("primary_store_bytes") is not None:
+        for k in ("primary_store_bytes", "total_store_bytes", "docs", "bytes_per_row_primary", "bytes_per_row_total", "replicas", "shards"):
+            st[k] = horse.get(k)
+        st["disk_used_percent_max"] = entry["disk_used_percent_max"]
+    st["stages"].append(entry)
+    label = f"size on disk, {stage}" + (f" (about {target_rows} rows)" if target_rows else "")
+    parts = []
+    for index, f in entry["indices"].items():
+        if f.get("primary_store_bytes") is not None:
+            parts.append(f"{index}: primary {f['primary_store_bytes']} bytes, total {f['total_store_bytes']} bytes, {f['docs']} docs, "
+                         f"{f['bytes_per_row_primary']} bytes per row primary, {f['bytes_per_row_total']} total, {f['replicas']} replicas")
+    if entry["disk_used_percent_max"] is not None:
+        parts.append(f"disk used, highest node {entry['disk_used_percent_max']} %")
+    if entry["not_measured"]:
+        parts.append("not measured: " + "; ".join(entry["not_measured"]))
+    add(label, "-", "; ".join(parts) or "not measured", None)
 
 
 def probe_service(domain):

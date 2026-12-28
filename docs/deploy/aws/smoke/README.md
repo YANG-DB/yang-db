@@ -272,6 +272,34 @@ unmerged segments. It holds for the generated Horse rows of the smoke and is not
 fails the row says "not measured" and `storage` stays `null`; it never fails the run. `docs/benchmarks/SIZING_1TB.md` takes its bytes
 per row from here.
 
+#### Size at each stage (since 2026-12-28)
+
+The `storage` block was `null` on the EC2 runs (for example the 1,000,000-row run) because only the probe phase (`--phase probe`) read it, and the
+EC2 run is the projection phase (the engine role, no master user), which never did. The projection phase (and the checks phase's projections) now
+reads the size after the bulk load (`stage` `after_bulk_load`) and after each projection (`after_projection`, with `target_rows`), as the engine role
+through the same signed client, so there is no extra step. Each entry of `storage.stages` has, for the `horse` data index and the
+`projection_dragons` saved-results index: `primary_store_bytes`, `total_store_bytes`, `docs`, `replicas`, `shards`, `bytes_per_row_primary` and
+`bytes_per_row_total` (size divided by the rows the load stored; for the saved-results index by its own docs, nested ones included); and `node_disk`
+(each data node's `disk_used_percent`, `disk_used_bytes` and `disk_total_bytes` from `_cat/allocation`, no node names) with
+`disk_used_percent_max`. The flat fields of `storage` stay those of the stage after the load. The reads need `indices:monitor/stats` and
+`cluster:monitor/nodes/stats` on the engine role; both were added to `fgac-role.json` and `smoke.sh`'s role. A role without them gives "not measured"
+for that figure (an info row, `null`, and the reason in the stage's `not_measured`), and the 403 is not counted against the run. The load rate
+and behaviour are unchanged: the reads happen after the load's timer has stopped. The page shows these rows only for a run that has them.
+
+### Plan a data size (calibrate with a 20M-row run first)
+
+Bytes per row depends on the rows, so measure before you plan:
+
+1. Run about 20,000,000 rows (`bulk_rows`), with the replica count you will use. Read `storage.bytes_per_row_primary` and `replicas` of its results.json
+   (`null` means not measured: fix that before planning; no figure of a 20,000,000-row run exists yet).
+2. `python3 docs/deploy/aws/smoke/size_plan.py --target-gb 100 --from-results results.json --nodes 3 --volume-gb 100` prints the row count for a
+   target of 100 GB of primary data (`--total` makes the target primary plus replicas), the primary and total size, and 85% of nodes x
+   `volume_gb`. Exit code 1 when it does not fit. A GB is 1024^3 bytes. `--bytes-per-row N` takes a figure you read yourself.
+3. Primary plus replica copies must stay under the **low watermark: 85% of the raw disk (data nodes x volume_gb)**, or shards stop being
+   allocated. Leave room for merges (a force-merge or a large merge can need as much free space as the shard), the translog, the saved-results index
+   and the second copy while a node is replaced. The `after_projection` stages show the saved-results index growing: add it to the plan.
+4. The figure holds for the generated Horse rows of the smoke at that shard and codec setting; another row shape needs its own calibration.
+
 ### A measured run at 1,000,000 rows (2026-12-26)
 
 One run against a standing domain, committed as [large-1m-standing.json](https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/aws/large-1m-standing.json)

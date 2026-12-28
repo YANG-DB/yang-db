@@ -646,7 +646,8 @@ class BulkAndMinimalRole(unittest.TestCase):
         d = D()
         d.call = lambda m, p, b=None: (stored.__setitem__("horse", 520) or (200, "{}"))
         sc.check_bulk_load("f", d, 20)
-        self.assertEqual(["pass", "info"], [r[3] for r in sc.rows])
+        self.assertEqual(["pass", "info"], [r[3] for r in sc.rows if not r[0].startswith("size on disk")])
+        self.assertEqual(1, len([r for r in sc.rows if r[0] == "size on disk, after_bulk_load"]))   # a "not measured" info row, never a FAIL
         sc.rows.clear()
         stored["horse"] = 500
         d.call = lambda m, p, b=None: (stored.__setitem__("horse", 515) or (200, "{}"))
@@ -1068,6 +1069,89 @@ class BulkAndMinimalRole(unittest.TestCase):
         sc.new_results(None, None, None, None, "2.19")   # a probe whose storage read failed keeps what is there
         sc.write_results(path)
         self.assertEqual(5, json.load(open(path))["storage"]["primary_store_bytes"])
+
+    def stage_handler(self, horse=(1000, 2000, 10), proj=(300, 600, 30), alloc='[{"disk.percent": "40", "disk.used": "400", "disk.total": "1000"}, {"disk.percent": "55.5", "disk.used": "555", "disk.total": "1000"}, {"disk.percent": null}]'):
+        def stats(v):
+            return json.dumps({"_all": {"primaries": {"store": {"size_in_bytes": v[0]}, "docs": {"count": v[2]}}, "total": {"store": {"size_in_bytes": v[1]}}}})
+        def handler(m, p, b):
+            if "_cat/allocation" in p:
+                return alloc if isinstance(alloc, tuple) else (200, alloc)
+            for name, v in (("horse", horse), ("projection_dragons", proj)):
+                if p.startswith(f"/{name}/_stats"):
+                    return v if isinstance(v, tuple) and len(v) == 2 else (200, stats(v))
+                if p == f"/{name}/_settings":
+                    return 200, json.dumps({name: {"settings": {"index": {"number_of_shards": "1", "number_of_replicas": "1"}}}})
+            return 200, "{}"
+        return handler
+
+    def test_a_stage_records_both_indices_bytes_per_row_replicas_and_every_nodes_disk_percent(self):
+        sc = self.sc()
+        sc.new_results()
+        sc.record_storage(ProductionChecks.FakeDomain(self.stage_handler()), "after_bulk_load", rows_loaded=8)
+        st = sc.results["storage"]
+        h = st["stages"][0]["indices"]["horse"]
+        self.assertEqual((1000, 2000, 125.0, 250.0, 1), (h["primary_store_bytes"], h["total_store_bytes"], h["bytes_per_row_primary"], h["bytes_per_row_total"], h["replicas"]))
+        self.assertEqual(10.0, st["stages"][0]["indices"]["projection_dragons"]["bytes_per_row_primary"])   # its own docs, not the rows loaded
+        self.assertEqual([40.0, 55.5], [n["disk_used_percent"] for n in st["stages"][0]["node_disk"]])   # the UNASSIGNED row is left out
+        self.assertEqual((55.5, 125.0, 250.0, 1), (st["disk_used_percent_max"], st["bytes_per_row_primary"], st["bytes_per_row_total"], st["replicas"]))
+        self.assertEqual(["info"], [r[3] for r in sc.rows])
+
+    def test_each_projection_appends_a_stage_and_the_flat_figures_stay_those_of_the_load(self):
+        sc = self.sc()
+        sc.new_results()
+        d = ProductionChecks.FakeDomain(self.stage_handler())
+        sc.record_storage(d, "after_bulk_load", rows_loaded=8)
+        sc.record_storage(ProductionChecks.FakeDomain(self.stage_handler(horse=(5000, 10000, 80))), "after_projection", target_rows=1000)
+        st = sc.results["storage"]
+        self.assertEqual(["after_bulk_load", "after_projection"], [e["stage"] for e in st["stages"]])
+        self.assertEqual(1000, st["primary_store_bytes"])
+        self.assertEqual(1000, st["stages"][1]["target_rows"])
+        self.assertEqual(62.5, st["stages"][1]["indices"]["horse"]["bytes_per_row_primary"])
+
+    def test_a_stats_read_the_role_may_not_make_is_not_measured_with_no_403_recorded_and_no_failure(self):
+        sc = self.sc()
+        sc.new_results()
+        sc.forbidden[:] = []
+        class Denied:
+            def call(self, m, p, b=None):
+                sc.forbidden.append((p, "no"))
+                return 403, "forbidden"
+            call_quiet = sc.Domain.call_quiet
+        sc.record_storage(Denied(), "after_bulk_load", rows_loaded=8)
+        self.assertEqual([], sc.forbidden)
+        st = sc.results["storage"]
+        self.assertIsNone(st["primary_store_bytes"])
+        self.assertEqual(["info"], [r[3] for r in sc.rows])
+        self.assertIn("not measured", sc.rows[0][2])
+        self.assertEqual(3, len(st["stages"][0]["not_measured"]))
+
+    def test_a_raising_domain_never_fails_the_run_and_the_file_holds_no_identifier(self):
+        sc = self.sc()
+        sc.new_results()
+        def boom(m, p, b):
+            raise OSError("search-abc.us-east-2.es.amazonaws.com 123456789012")
+        sc.record_storage(ProductionChecks.FakeDomain(boom), "after_bulk_load", rows_loaded=8)
+        self.assertEqual(["info"], [r[3] for r in sc.rows])
+        path = os.path.join(tempfile.mkdtemp(), "r.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        sc.write_results(path)
+        text = open(path).read()
+        for pattern in sc.RESULTS_FORBIDDEN:
+            self.assertIsNone(re.search(pattern, text), pattern)
+        self.assertNotIn("amazonaws", text)
+
+    def test_the_bulk_load_and_each_projection_record_a_stage_in_the_projection_phase(self):
+        import inspect
+        src = inspect.getsource(self.sc().check_bulk_load) + inspect.getsource(self.sc().check_projection_scale)
+        self.assertIn('record_storage(domain, "after_bulk_load", rows_loaded=entry["rows_stored"])', src)
+        self.assertIn('record_storage(domain, "after_projection", target_rows=target)', src)
+
+    def test_the_engine_role_gets_the_stats_rights_the_stage_reads_need(self):
+        sc = self.sc()
+        self.assertIn("indices:monitor/stats", json.loads(sc.DEFAULT_LOAD_ACTIONS))
+        self.assertIn("indices:monitor/stats", open(os.path.join(SMOKE, "smoke.sh")).read())
+        role = json.load(open(os.path.join(ROOT, "docs", "deploy", "aws", "fgac-role.json")))
+        self.assertIn("cluster:monitor/nodes/stats", role["cluster_permissions"])
 
     def test_the_role_body_is_what_smoke_sh_builds(self):
         sc = self.sc()

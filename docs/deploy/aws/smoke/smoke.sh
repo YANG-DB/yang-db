@@ -197,7 +197,7 @@ DRAGONS_PATTERNS='["dragon","person","horse","kingdom","guild","idx_fire_*","idx
 # What loading through the engine needs on those indices, beyond fgac-role.json's read block (docs/deploy/aws.md
 # step 1, "to load data through the engine"). indices:admin/create is not in that list: the loader's init call
 # creates the indices, so it is needed; the first run confirms it, and README.md says how to fold it back.
-LOAD_ACTIONS='["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put","indices:monitor/settings/get","indices:admin/mappings/get","indices:admin/refresh*"]'
+LOAD_ACTIONS='["write","indices:admin/create","indices:admin/settings/update","indices:admin/mapping/put","indices:monitor/settings/get","indices:monitor/stats","indices:admin/mappings/get","indices:admin/refresh*"]'
 
 # Prints every problem of the topology settings on stderr and returns 2 if there is one. No AWS call.
 preflight() {

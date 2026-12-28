@@ -76,6 +76,23 @@ class BenchmarkReport(unittest.TestCase):
         label = dict(br.run_order(results))["large-10m-2-standing"]
         self.assertTrue(label.startswith("Large, 10,000,000 rows, second run, 2026-12-26, partial (failed)"), label)
 
+    def test_the_size_rows_show_only_when_the_run_recorded_stages_and_an_old_file_renders_the_same(self):
+        old = dict(FAKE, storage={"index": "horse", "primary_store_bytes": 100, "total_store_bytes": 100, "docs": 2, "bytes_per_row_primary": 50.0,
+                                  "replicas": 0, "shards": 1})
+        self.assertFalse([r for r in br.measure_rows(old) if "on disk after" in r[0] or "Bytes per row" in r[0]])
+        new = dict(old, storage=dict(old["storage"], bytes_per_row_total=100.0, replicas=1, disk_used_percent_max=41.5, stages=[
+            {"stage": "after_bulk_load", "disk_used_percent_max": 41.5, "indices": {}},
+            {"stage": "after_projection", "target_rows": 1000, "disk_used_percent_max": 42.0, "indices": {
+                "horse": {"primary_store_bytes": 100, "total_store_bytes": 200},
+                "projection_dragons": {"primary_store_bytes": 7, "total_store_bytes": 14}}}]))
+        rows = dict(br.measure_rows(new))
+        self.assertEqual("50.0 / 100.0", rows["Bytes per row after the load, primary / total"])
+        self.assertEqual("100 / 200 bytes", rows["After the projection of about 1,000 rows: data index on disk, primary / total"])
+        self.assertEqual("14 / 14 bytes".replace("14 / 14", "7 / 14"), rows["After the projection of about 1,000 rows: saved-results index on disk, primary / total"])
+        self.assertEqual("42.0 %", rows["After the projection of about 1,000 rows: disk used, highest node"])
+        nulls = dict(br.measure_rows(dict(old, storage=dict(old["storage"], stages=[{"stage": "after_projection", "target_rows": 5, "indices": {}}]))))
+        self.assertIsNone(nulls["After the projection of about 5 rows: data index on disk, primary / total"])
+
     def test_the_committed_second_10m_run_is_a_failed_run_shown_beside_the_first_with_no_storage_figure(self):
         results = br.load(br.DATA)
         d = results["large-10m-2-standing"]

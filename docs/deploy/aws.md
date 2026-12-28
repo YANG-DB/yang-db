@@ -146,6 +146,10 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   heartbeat is written only with `fuse.node_status_reporter = com.yangdb.fuse.executor.resource.PersistantNodeStatusResource`
   (the default keeps it in memory). If `fuse_node_info` was created by an engine before 0.20 and the log shows its heartbeat rejected
   (`data` mapped as a keyword, Q71), delete the index: the next heartbeats create it again. Nothing reads it yet (no load-aware router); the permissions are unchanged;
+- optional, to let the smoke test record the size on disk and each node's disk used percent (`_stats/store`, `_cat/allocation`) after the
+  bulk load and after each projection: `indices:monitor/stats` on the same indices and `cluster:monitor/nodes/stats` (the smoke's role
+  and `fgac-role.json` have both since 2026-12-28; the engine itself never needs them, and a refused read is recorded as "not measured",
+  never as a failure);
 - the cluster calls `_cluster/state`, multi-search, multi-get and bulk, and index templates (0.13 removes the
   `projection` template 0.12 wrote, once, before creating the first per-ontology index);
 - delete by query on `projection*`, to delete saved results (since 0.13; `indices_all` in `fgac-role.json` covers it);
@@ -769,6 +773,15 @@ How big a domain you need depends on your data and your queries, and this guide 
 medium (one `m6g.large.search` node, 50 GB) and large (the same node, 100 GB), each with the rows it loaded, the time to load them,
 saving results and reading them back, query latency, concurrent queries and an engine restart. Read it as one sample per size, taken
 in one region on one day, on a single node with one engine in front of it.
+
+**Plan a data size (calibrate first).** Bytes per row is a measurement of your rows, not a constant. The smoke records it after the bulk load
+and after each projection (`storage` in results.json: primary and total store bytes, bytes per row primary and total, replicas, each node's disk
+used percent) for its generated Horse rows only. To size a large load, run about 20,000,000 rows first, then turn the measured
+`bytes_per_row_primary` into a row count with `python3 docs/deploy/aws/smoke/size_plan.py --target-gb <GB> --from-results results.json --nodes <n> --volume-gb <gb>`.
+The plan must keep primary plus replica copies under the low disk watermark: OpenSearch stops allocating to a node at 85% disk used, so
+primary + replicas has to fit in 85% of data nodes x volume_gb (the tool says whether it does, in GB of 1024^3 bytes), and merges, the
+saved-results index and the translog need room on top. Steps and caveats: [the smoke README](aws/smoke/README.md#plan-a-data-size-calibrate-with-a-20m-row-run-first).
+No bytes-per-row figure from a 20,000,000-row run exists yet (not measured).
 
 **1 TB plan and its Terraform (written 2026-12-22, never applied).** [SIZING_1TB.md](../benchmarks/SIZING_1TB.md)
 sizes a 1 TiB run for a variable data-node count (worked example: 9 x `r8g.xlarge.search`, 250 GiB gp3, 3 dedicated
