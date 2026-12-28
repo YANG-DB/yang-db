@@ -4,7 +4,7 @@ and a fake kubectl on the PATH that write down every call.
 
     python3 -m unittest discover -s .github/scripts -p 'test_gcp_smoke.py'
 """
-import base64, http.server, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, unittest, urllib.request
+import base64, http.server, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest, urllib.request
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SMOKE = os.path.join(ROOT, "docs", "deploy", "gcp", "smoke")
@@ -34,7 +34,7 @@ class GkeScript(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
-        for tool in ("gcloud", "kubectl", "gke-gcloud-auth-plugin"):
+        for tool in ("gcloud", "kubectl", "gke-gcloud-auth-plugin", "nohup"):
             path = os.path.join(self.dir, tool)
             with open(path, "w") as f:
                 f.write(FAKE)
@@ -112,6 +112,48 @@ class GkeScript(unittest.TestCase):
         r, calls = self.run_script("run", GCP_PROJECT="trial-1", EXISTING="yangdb-smoke", LABEL="yangdb-smoke")
         self.assertNotEqual(0, r.returncode)
         self.assertFalse([c for c in calls if "create" in c or "delete" in c])
+
+    def test_the_script_has_valid_bash_syntax(self):
+        r = subprocess.run(["bash", "-n", GKE], capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+
+    def test_a_delay_outside_0_to_270_is_refused_before_any_call(self):
+        for bad in ("-1", "271", "1.5", "abc", "07", "9999"):
+            r, calls = self.run_script("down", GCP_PROJECT="trial-1", DELAY_MINUTES=bad)
+            self.assertEqual(2, r.returncode, bad)
+            self.assertIn("DELAY_MINUTES must be a whole number from 0 to 270", r.stderr, bad)
+            self.assertEqual([], calls, bad)
+
+    def test_the_delay_bounds_are_accepted(self):
+        for ok in ("0", "1", "99", "100", "269", "270"):
+            r, _ = self.run_script("down", GCP_PROJECT="trial-1", DELAY_MINUTES=ok)
+            self.assertNotIn("DELAY_MINUTES must", r.stderr, ok)
+
+    def test_down_with_a_delay_deletes_nothing_now_and_hands_over_to_a_detached_process(self):
+        r, calls = self.run_script("down", GCP_PROJECT="trial-1", EXISTING="yangdb-smoke", LABEL="yangdb-smoke", DELAY_MINUTES="30")
+        self.assertEqual(0, r.returncode, r.stderr)
+        for _ in range(50):  # the fake nohup is a background job: wait for its line
+            if calls:
+                break
+            time.sleep(0.1)
+            with open(os.path.join(self.dir, "calls")) as f:
+                calls = f.read().splitlines()
+        self.assertEqual(1, len(calls), calls)
+        self.assertTrue(calls[0].startswith("nohup bash -c"), calls)
+        self.assertIn(" bash 30 trial-1 us-central1-a yangdb-smoke ", calls[0])
+        self.assertFalse([c for c in calls if c.startswith("gcloud") or c.startswith("kubectl")])
+        self.assertIn("deleted in 30 minutes", r.stdout)
+
+    def test_down_with_a_delay_still_needs_the_project(self):
+        r, calls = self.run_script("down", DELAY_MINUTES="30")
+        self.assertNotEqual(0, r.returncode)
+        self.assertEqual([], calls)
+
+    def test_run_deletes_at_once_even_when_a_delay_is_set(self):
+        r, calls = self.run_script("run", GCP_PROJECT="trial-1", LABEL="yangdb-smoke", FAIL_ON="rollout status", DELAY_MINUTES="30")
+        self.assertIn("does not apply to run", r.stderr)
+        self.assertTrue([c for c in calls if "clusters delete yangdb-smoke" in c])
+        self.assertFalse([c for c in calls if c.startswith("nohup")])
 
     def test_with_a_kube_context_deploy_calls_no_gcloud(self):
         r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x")
