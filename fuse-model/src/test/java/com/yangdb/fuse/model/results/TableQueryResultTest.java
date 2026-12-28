@@ -23,6 +23,7 @@ package com.yangdb.fuse.model.results;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.model.budget.BudgetBreach;
+import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -51,6 +52,14 @@ public class TableQueryResultTest {
         assertEquals(TableQueryResult.class, read.getClass());
         assertEquals(2, read.getSize());
         assertNull(((TableQueryResult) read).getRows().get(1).get(0));
+    }
+
+    @Test
+    public void testTheDataOfAPageSaysItIsATable() throws Exception {
+        TableQueryResult table = new TableQueryResult(Collections.singletonList("n"), Collections.singletonList(Collections.singletonList(1L)));
+        String text = mapper.writeValueAsString(new PageResourceInfo("url", "1", 10, 1, 0, true, table));
+        assertEquals("table", mapper.readTree(text).get("data").get("resultType").asText());
+        assertEquals("the type is written once", text.indexOf("resultType"), text.lastIndexOf("resultType"));
     }
 
     @Test

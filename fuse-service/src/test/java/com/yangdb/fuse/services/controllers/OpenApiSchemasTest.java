@@ -316,6 +316,7 @@ public class OpenApiSchemasTest {
         pairs.put("OntologyValue", Value.class);
         pairs.put("OntologyCompositeType", CompositeType.class);
         pairs.put("AiContext", AiContext.class);
+        pairs.put("TableQueryResult", TableQueryResult.class);
         pairs.put("BudgetBreach", BudgetBreach.class);
         pairs.put("CsvElement", CreateCsvCursorRequest.CsvElement.class);
         for (Map.Entry<String, Class<?>> pair : pairs.entrySet()) {

@@ -20,6 +20,10 @@ package com.yangdb.fuse.model.results;
  * #L%
  */
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,6 +31,9 @@ import java.util.List;
  * F18: named columns and rows of plain values, the answer of a Cypher {@code RETURN} with an aggregate. A row is an
  * array in column order; a missing value is {@code null}.
  */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "resultType")
+@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonPropertyOrder({"resultType", "queryId", "cursorId", "timestamp", "truncated", "columns", "rows"})
 public class TableQueryResult extends QueryResultBase {
     public TableQueryResult() {
     }
@@ -34,6 +41,11 @@ public class TableQueryResult extends QueryResultBase {
     public TableQueryResult(List<String> columns, List<List<Object>> rows) {
         this.columns = columns;
         this.rows = rows;
+    }
+
+    /** a plain property, as in SubgraphQueryResult: a page's data is written as an Object, without the base class's type id */
+    public String getResultType() {
+        return "table";
     }
 
     public List<String> getColumns() {
