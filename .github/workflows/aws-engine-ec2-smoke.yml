@@ -73,6 +73,11 @@ on:
         required: false
         type: boolean
         default: false
+      agg_rows:
+        description: "With agg_bench: the rows its benchmark loads (empty: scale_rows, which is refused above 100,000,000). Its ids start above the load's last id, so it never meets a row the load stored. A whole number of at least 1"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   id-token: write
@@ -108,6 +113,7 @@ jobs:
       SMOKE_EC2_LONG_RUN: ${{ github.event.inputs.long_run }}
       SMOKE_SLICE_TEST: ${{ github.event.inputs.slice_test }}
       SMOKE_AGG_BENCH: ${{ github.event.inputs.agg_bench }}
+      SMOKE_AGG_ROWS: ${{ github.event.inputs.agg_rows }}
       SMOKE_EC2_PROFILE: ${{ secrets.AWS_SMOKE_EC2_PROFILE }}
       SMOKE_EC2_SUBNET: ${{ secrets.AWS_SMOKE_EC2_SUBNET }}
       SMOKE_EC2_SG: ${{ secrets.AWS_SMOKE_EC2_SG }}

@@ -420,6 +420,64 @@ class Main(unittest.TestCase):
                 ab.main(bad)
 
 
+class IdsAboveTheLoad(unittest.TestCase):
+    """The benchmark's ids never meet the ids of the normal load before it (10,000,000 .. 10,000,000 + rows - 1)."""
+
+    def test_the_first_id_is_the_next_billion_above_the_last_id_of_the_load_and_never_below_the_old_one(self):
+        self.assertEqual(1_000_000_000, ab.first_id_above(0))
+        self.assertEqual(1_000_000_000, ab.first_id_above(1_000_000), "every earlier run keeps its ids")
+        self.assertEqual(1_000_000_000, ab.first_id_above(100_000_000))
+        self.assertEqual(1_000_000_000, ab.first_id_above(990_000_000), "the load's last id is 999,999,999")
+        self.assertEqual(2_000_000_000, ab.first_id_above(990_000_001), "its last id is 1,000,000,000")
+        self.assertEqual(2_000_000_000, ab.first_id_above(1_400_000_000), "the 100 GB load ends at 1,409,999,999")
+        self.assertEqual(3_000_000_000, ab.first_id_above(2_000_000_000))
+        with self.assertRaises(ValueError):
+            ab.first_id_above(-1)
+
+    def test_no_id_of_any_load_size_is_inside_the_benchmarks_range(self):
+        for rows in (1, 999_999, 990_000_000, 990_000_001, 1_400_000_000, 5_600_000_000):
+            load_last = ab.LOAD_FIRST_ID + rows - 1
+            self.assertGreater(ab.first_id_above(rows), load_last, rows)
+
+    def test_the_generated_rows_and_edges_use_the_base_they_are_given(self):
+        base = 2_000_000_000
+        lines = ab.rows_csv(5, 3, base).decode().splitlines()
+        self.assertTrue(lines[1].startswith(f'"{base + 5}",'))
+        self.assertIn(f'"{base + 0}","Horse"', ab.own_csv(0, 1, base).decode())
+        self.assertIn(f'"{base + 0}","Horse"', ab.origin_csv(0, 1, base).decode())
+        self.assertTrue(ab.rows_csv(5, 3).decode().splitlines()[1].startswith(f'"{ab.FIRST_ID + 5}",'), "no base: the old ids")
+
+    def test_ensure_dataset_loads_every_kind_with_the_base_and_main_passes_it_on(self):
+        sent = []
+        with mock.patch.object(ab, "register"), mock.patch.object(ab, "calibrate", return_value=([], [])), \
+                mock.patch.object(ab, "load_chunks", side_effect=lambda engine, label, kind, make, n, edges=False: sent.append((label, make(0, 1).decode()))):
+            ab.ensure_dataset(None, FakeDomain([]), 1, True, 4_000_000_000)
+        self.assertEqual(["Horse", "Own", "OriginatedIn"], [l for l, _ in sent])
+        self.assertTrue(all('"4000000000"' in text for _, text in sent), sent)
+        seen = []
+        with mock.patch.object(ab, "ensure_dataset", side_effect=lambda engine, domain, n, edges, base=None: (seen.append(base), ({"keys": []}, []))[1]):
+            with contextlib.redirect_stdout(io.StringIO()):
+                ab.main(["--local-opensearch", "http://x", "--rows", "10", "--slices", "1", "--cases", "count/all", "--load-rows", "1400000000"],
+                        engine=FakeEngine(lambda q: ([[0]], None)), domain=FakeDomain(docs_of()))
+                ab.main(["--local-opensearch", "http://x", "--rows", "10", "--slices", "1", "--cases", "count/all"],
+                        engine=FakeEngine(lambda q: ([[0]], None)), domain=FakeDomain(docs_of()))
+        self.assertEqual([2_000_000_000, 1_000_000_000], seen)
+
+    def test_a_first_id_inside_the_loads_range_is_refused_and_the_results_record_the_first_id(self):
+        for bad in (["--load-rows", "1400000000", "--first-id", "1000000000"], ["--load-rows", "-1"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                ab.main(["--local-opensearch", "http://x", "--rows", "10", *bad])
+        d = tempfile.mkdtemp()
+        out = os.path.join(d, "results.json")
+        with open(out, "w") as f:
+            json.dump({"checks": {"passed": 1}}, f)
+        with mock.patch.object(ab, "ensure_dataset", return_value=({"keys": []}, [])), contextlib.redirect_stdout(io.StringIO()):
+            ab.main(["--local-opensearch", "http://x", "--rows", "10", "--slices", "1", "--cases", "count/all", "--load-rows", "1400000000", "--results-json", out],
+                    engine=FakeEngine(lambda q: ([[0]], None)), domain=FakeDomain(docs_of()))
+        with open(out) as f:
+            self.assertEqual(2_000_000_000, json.load(f)["agg_bench"]["first_id"])
+
+
 class Calibration(unittest.TestCase):
     def test_a_key_with_too_few_distinct_values_or_a_wrong_row_count_is_a_problem(self):
         keys, problems = ab.calibrate(FakeDomain(docs_of()), N)

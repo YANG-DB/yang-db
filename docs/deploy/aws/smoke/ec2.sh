@@ -21,6 +21,7 @@
 #   SMOKE_EC2_PROFILE, SMOKE_EC2_SUBNET, SMOKE_EC2_SG   the instance profile's name, the subnet and the security group (environment secrets)
 #   SMOKE_EC2_LONG_RUN        true: the run may outlast one job (wait first)
 #   SMOKE_SLICE_TEST          true: after a normal run that passed, slice_test.py on the same rows (at most SLICE_TEST_MAX_ROWS)
+#   SMOKE_AGG_ROWS            with SMOKE_AGG_BENCH: the rows agg_bench loads (empty: SMOKE_PROJECTION_ROWS, as before). Its ids start above the load's
 #   SMOKE_AGG_BENCH           true: after a normal run that passed (and the slice test, if on), agg_bench.py with SMOKE_PROJECTION_ROWS generated rows
 set -euo pipefail
 
@@ -40,6 +41,7 @@ POLL_SECONDS="${SMOKE_EC2_POLL_SECONDS:-60}"
 CHUNK=20000                       # characters per SSM answer (get-command-invocation returns at most 24,000)
 MAX_CHUNKS=20
 SLICE_TEST_MAX_ROWS=10000000      # its 25 runs each copy every row
+AGG_DEFAULT_MAX_ROWS=100000000      # agg_bench takes scale_rows as its own row count only up to this many; above, agg_rows must be set
 
 # An aws call whose failure prints the error code and the operation only: the whole message can name the account, a role or an instance.
 aws_call() {
@@ -116,6 +118,11 @@ cmd_preflight() {
         problem "slice_test copies every row 25 times: scale_rows must be at most $SLICE_TEST_MAX_ROWS"
     fi
     [[ "${SMOKE_AGG_BENCH:-false}" =~ ^(true|false)$ ]] || problem "agg_bench must be true or false"
+    [[ -z "${SMOKE_AGG_ROWS:-}" || "${SMOKE_AGG_ROWS:-}" =~ ^[1-9][0-9]{0,11}$ ]] || problem "agg_rows must be empty or a positive whole number, not '${SMOKE_AGG_ROWS:-}'"
+    if [ "${SMOKE_AGG_BENCH:-false}" = true ] && [ -z "${SMOKE_AGG_ROWS:-}" ] && [[ "${SMOKE_PROJECTION_ROWS:-}" =~ ^[0-9]+$ ]] && [ "${#SMOKE_PROJECTION_ROWS}" -le 12 ] \
+        && [ "$SMOKE_PROJECTION_ROWS" -gt "$AGG_DEFAULT_MAX_ROWS" ]; then
+        problem "agg_bench would load scale_rows ($SMOKE_PROJECTION_ROWS) more rows of its own, a second copy of the data: set agg_rows (at most $AGG_DEFAULT_MAX_ROWS is taken from scale_rows)"
+    fi
     if [ "${SMOKE_AGG_BENCH:-false}" = true ] && ! [[ "${SMOKE_PROJECTION_ROWS:-}" =~ ^[0-9]+$ ]]; then
         problem "agg_bench loads scale_rows generated rows of its own: scale_rows must be a whole number"
     fi
@@ -173,7 +180,7 @@ cmd_start() {
         settings="$settings $(printf -- '--setenv=%s=%q' "$name" "${!name}")"
     done
     [ "${SMOKE_SLICE_TEST:-false}" != true ] || settings="$settings --setenv=SMOKE_SLICE_TEST=true"
-    [ "${SMOKE_AGG_BENCH:-false}" != true ] || settings="$settings --setenv=SMOKE_AGG_BENCH=true"
+    [ "${SMOKE_AGG_BENCH:-false}" != true ] || settings="$settings --setenv=SMOKE_AGG_BENCH=true --setenv=SMOKE_AGG_ROWS=$(printf '%q' "${SMOKE_AGG_ROWS:-}")"
     # the repository is public: the scripts of exactly this commit, no credential. No timer, no run.
     on_instance "set -eu
 for i in \$(seq 1 60); do [ ! -e /run/systemd/shutdown/scheduled ] || break; sleep 1; done
@@ -276,6 +283,14 @@ cmd_terminate() {
     exit 1
 }
 
+# agg_bench's row count and where its ids start: its own count (agg_rows, default the load's), ids above every id of the load (a load sweep, built
+# separately, stores four times the rows: SMOKE_LOAD_SWEEP). No AWS call.
+cmd_agg_args() {
+    local load_rows="${SMOKE_PROJECTION_ROWS:?}"
+    [ "${SMOKE_LOAD_SWEEP:-false}" != true ] || load_rows=$((load_rows * 4))
+    echo "--rows ${SMOKE_AGG_ROWS:-$SMOKE_PROJECTION_ROWS} --load-rows $load_rows"
+}
+
 cmd_on_instance() {
     cd "$WORK"
     exec > run.log 2>&1
@@ -300,7 +315,8 @@ cmd_on_instance() {
     fi
     if [ "${SMOKE_AGG_BENCH:-false}" = true ]; then
         echo "running agg-bench" > state
-        venv/bin/python "$HERE/agg_bench.py" --endpoint "$SMOKE_ENDPOINT" --rows "$SMOKE_PROJECTION_ROWS" --results-json results.json --summary summary.md
+        # shellcheck disable=SC2046 # the arguments agg-args printed, one word each
+        venv/bin/python "$HERE/agg_bench.py" --endpoint "$SMOKE_ENDPOINT" $(cmd_agg_args) --results-json results.json --summary summary.md
     fi
 }
 
@@ -313,5 +329,6 @@ case "${1:-}" in
     collect) cmd_collect ;;
     terminate) cmd_terminate ;;
     on-instance) cmd_on_instance ;;
+    agg-args) cmd_agg_args ;;
     *) sed -n '2,17p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
