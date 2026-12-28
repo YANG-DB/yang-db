@@ -799,7 +799,8 @@ in a container on EC2 with bridge networking, set the instance's metadata hop li
 `ssm:DescribeInstanceInformation` and `ssm:GetParameter`; the engine role needs `AmazonSSMManagedInstanceCore` and a trust statement for
 `ec2.amazonaws.com`. Policies, setup and how the instance is always ended:
 [the smoke README](aws/smoke/README.md#the-engine-on-ec2-workflow-aws-engine-ec2-smokeyml-built-2026-12-26-first-run-2026-12-27). Its opt-in `slice_test` input (not yet run on AWS) also measures whether one
-projection cut into slices would be faster. AWS cost: not measured.
+projection cut into slices would be faster. Its opt-in `agg_bench` input (not yet run on AWS) times the Cypher aggregate functions at scale and checks each answer against OpenSearch
+([plan](../benchmarks/AGG_BENCHMARK_PLAN.md)). AWS cost: not measured.
 
 **Scaling out (more engine tasks).** The smoke test's `engine_tasks` input (2 or 3, built 2026-12-17, not yet run on AWS)
 runs that many engine containers behind nginx `least_conn`, the closest local match to the load balancer's "least
