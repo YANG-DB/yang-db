@@ -4,6 +4,9 @@ import com.typesafe.config.ConfigFactory;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.executor.cursor.discrete.GraphTraversalCursor;
+import com.yangdb.fuse.executor.cursor.discrete.GraphTraversalCursorTest;
+import com.yangdb.fuse.executor.cursor.discrete.NewGraphHierarchyTraversalCursorTest;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
@@ -269,5 +272,39 @@ public class StandardPageDriverBudgetTest {
         QueryResultBase page = driver(null).nextResults(SCAN, resource, 10);
         assertEquals(2, page.getSize());
         assertEquals(BudgetBreach.LIMIT_CAP, page.getTruncated().getBudget());
+    }
+
+    /** the budget each page is flagged with, when the engine lowered the query's limit before the first page */
+    private static List<String> flagsOfALoweredLimit(Cursor<?> cursor, int... pageSizes) {
+        CursorResource resource = new CursorResource("1", cursor, null, new CreateGraphCursorRequest());
+        resource.setBudgetScope(new BudgetScope(new TraversalBudget(), false));
+        resource.getBudgetScope().flag(BudgetBreach.LIMIT_CAP, 5, "A");
+        List<String> flags = new ArrayList<>();
+        for (int pageSize : pageSizes) {
+            QueryResultBase page = driver(null).nextResults(HOP, resource, pageSize);
+            assertEquals("a graph page is one row", 1, page.getSize());
+            flags.add(page.getTruncated() == null ? null : page.getTruncated().getBudget());
+        }
+        return flags;
+    }
+
+    private static AssignmentsQueryResult rows(int count) {
+        AssignmentsQueryResult.Builder page = AssignmentsQueryResult.Builder.instance();
+        IntStream.range(0, count).forEach(row -> page.withAssignment(Assignment.Builder.instance().build()));
+        return page.build();
+    }
+
+    @Test
+    public void testALoweredLimitFlagsOnlyTheLastPageOfAGraphCursor() {
+        // Q97: every page is one row, so shorter than asked for: the rows read for it tell the last one
+        Cursor<?> graph = new GraphTraversalCursor(GraphTraversalCursorTest.inner(rows(2), rows(2), rows(1)));
+        assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(graph, 2, 2, 2));
+    }
+
+    @Test
+    public void testALoweredLimitFlagsOnlyTheLastPageOfAGraphHierarchyCursor() {
+        // Q97: as above; a page's size counts the ids of the pages before it too
+        Cursor<?> hierarchy = NewGraphHierarchyTraversalCursorTest.cursor(5);
+        assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(hierarchy, 2, 4, 6));
     }
 }

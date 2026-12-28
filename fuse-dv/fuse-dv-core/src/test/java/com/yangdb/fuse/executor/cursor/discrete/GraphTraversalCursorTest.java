@@ -73,7 +73,7 @@ public class GraphTraversalCursorTest {
                 Assignment.Builder.instance().withEntities(entities).withRelationships(relationships).build()).build();
     }
 
-    private static BaseCursor inner(AssignmentsQueryResult... pages) {
+    public static BaseCursor inner(AssignmentsQueryResult... pages) {
         return inner(AsgQuery.Builder.start("q", "Dragons")
                 .next(typed(1, "Person", "p"))
                 .next(rel(2, "Own", Rel.Direction.R))

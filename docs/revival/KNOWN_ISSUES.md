@@ -458,8 +458,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - These cursors fill `cursorId` from `QueryResource.getCurrentCursorId()`, so with two cursors on one query a page of the first names the second. The rows and the page's own URLs are right.
 - **Fixed for projection (0.21)**, where it lost rows: the id is part of a saved row's document id, so a second projection of the query could overwrite the first one's rows. Test: `IndexProjectionCursorRunAgainTest`. The others are left as they are, since clients see the field; `TraversalCursorContext.getCursorId()` is the value to use.
 
-### Q97 — A `graph` page is flagged `truncated` before the last page when the engine lowered the query's `LIMIT` · **open** (found 2026-12-26 in the Q96 review by reading the code, not reproduced)
-- `StandardPageDriver.nextResults` adds the flag "on the last page only", and takes a page shorter than asked for as the last. A graph or graph hierarchy page is always one row, so every page qualifies. A client that stops at a truncated page (the Python client does) would miss rows. `Cursor.isExhausted` (Q96) is the check to use there.
+### Q97 — A `graph` page is flagged `truncated` before the last page when the engine lowered the query's `LIMIT` · **fixed** (0.22.0; found 2026-12-26 in the Q96 review by reading the code)
+- `StandardPageDriver.nextResults` added the flag "on the last page only", and took a page shorter than asked for as the last. A graph or graph hierarchy page is always one row, so every page qualified once the limit had left rows out. A client that stops at a truncated page (the Python client does) missed rows.
+- **Fix:** it asks `Cursor.isExhausted` (Q96), as the page driver does to end the cursor. Cursors that don't override it are flagged as before. Reproduced and tested in `StandardPageDriverBudgetTest` with the real graph cursors over stub rows, not in Docker.
+- **Left as is:** a `graph hierarchy` client that repeats one page size never reaches the end (Q96), so it no longer sees this flag, unless its first page is already the last.
 
 ### Q95 — A consistent (Point in Time) cursor answers 500 `invalid id: [null]` when none of its indices exist · **open** (found 2026-12-26 in #576, not fixed)
 - With `"consistent": true` or `opensearch.paging.mode = pit`, a missing index is skipped when the plan has others; when none exists (also a nested type alone) the answer is 500, where the other routes now answer 400 (Q87).
