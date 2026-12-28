@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-27T22:14:15Z",
+ "generated_at": "2026-12-28T17:36:06Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -340,24 +340,36 @@
   }
  },
  "next_release": {
-  "version": "0.21.0",
-  "theme": "Multi-engine",
-  "items_text": "F35.3b and the slicing research (see RELEASE_0.21_PLAN). Owner decision 2026-12-26: 0.21.0 is multi-engine only; the 0.20.1 patch was dropped by the owner and the engine fixes merged since 0.20.0 (Q60 read-back, Q86, Q87, Q89, Q92) ship with 0.21.0. Merged: F35.3b PR B (#579), PR C step 1 (#590) and step 2 (#593). Not in 0.21.0: the 8-check AWS verification (all \"not run\"; multi-engine is verified locally in Docker and by tests only, keep sticky sessions). Remaining: the tag, the release and the post-release PR. The projection split left 0.21.0 on 2026-12-27 (owner decision, see 0.22.0)",
+  "version": "0.22.0",
+  "theme": "Business entities and scale",
+  "items_text": "F48 (R2RML/RML import, RDF export), F49 (constraints the planner uses), F51.3 (materialized entities), Terraform part 2, the 1 TB run and OpenTelemetry step 1, plus F18 (Cypher count, sum and avg with grouping, pushed down) and the join-transfer follow-ups (JOIN_TRANSFER_RESEARCH). Added 2026-12-27 (owner): the projection split across engines, as a redesign with a projection index per engine, based on the AWS slicing measurement. Moved here from the 0.21.0 name clash by the owner on 2026-12-26 (stub: RELEASE_0.22_PLAN)",
   "ids": [
-   "F35.3",
-   "21.0",
-   "20.1",
-   "20.0",
-   "Q60",
-   "Q86",
-   "Q87",
-   "Q89",
-   "Q92",
-   "22.0"
+   "F48",
+   "R2",
+   "F49",
+   "F51.3",
+   "F18",
+   "21.0"
   ],
   "items": [
    {
-    "id": "F35.3",
+    "id": "F48",
+    "found": true,
+    "title": "Standard mappings in and out, and an RDF export",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "R2",
     "found": false,
     "title": "not found in ROADMAP",
     "done": 0,
@@ -366,6 +378,54 @@
     "model": "opus",
     "model_why": "default",
     "estimate": null
+   },
+   {
+    "id": "F49",
+    "found": true,
+    "title": "Constraints in mappings that the planner uses",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 5,
+     "usd": 27.5,
+     "rate": 5.5,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F51.3",
+    "found": true,
+    "title": "Aggregated entities and derived relationships, materialized",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 5,
+     "usd": 50.0,
+     "rate": 10.0,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F18",
+    "found": true,
+    "title": "Aggregations in graph queries",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
    },
    {
     "id": "21.0",
@@ -377,100 +437,417 @@
     "model": "opus",
     "model_why": "default",
     "estimate": null
-   },
-   {
-    "id": "20.1",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "20.0",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q60",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q86",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q87",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q89",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q92",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "22.0",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
    }
   ],
   "done": 0,
-  "total": 0
+  "total": 4
  },
  "releases": [
+  {
+   "version": "0.21.0",
+   "date": "2026-12-28T17:17:33Z",
+   "from": "2026-12-26T04:02:23Z",
+   "items": null,
+   "window": {
+    "cost": 27.02,
+    "by_model": {
+     "claude-sonnet-5-5": 26.94,
+     "claude-haiku-5-5": 0.08
+    },
+    "calls": 1030,
+    "active_h": 10.6,
+    "tokens": {
+     "input": 2390,
+     "output": 661612,
+     "cache_read": 92709315,
+     "cache_write": 4234763
+    }
+   },
+   "tasks": [
+    {
+     "pr": "606",
+     "title": "Google Cloud benchmark report page",
+     "branch": "docs/gcp-report",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "605",
+     "title": "Google Cloud: own docs and benchmarks folders, first GKE run, Kubernetes architecture",
+     "branch": "docs/gcp-folder",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "603",
+     "title": "GCP smoke test: OpenSearch and YANG-DB on GKE, rehearsed on kind",
+     "branch": "feat/gcp-gke-smoke",
+     "actual": {
+      "cost": 0.06,
+      "by_model": {
+       "claude-haiku-5-5": 0.06
+      },
+      "active_min": 2
+     },
+     "source": "calls on branch feat/gcp-gke-smoke",
+     "trace": null
+    },
+    {
+     "pr": "604",
+     "title": "0.21.0: release date 2026-12-28 and coverage",
+     "branch": "release-prep/0.21.0-date",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "602",
+     "title": "CI: label new pull requests from their files and title",
+     "branch": "ci/pr-labeler",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "601",
+     "title": "F35 projection split: slice test adds a shared index with several primary shards",
+     "branch": "feat/slice-test-shards",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "599",
+     "title": "Release prep 0.21.0: poms and MCP server version, release notes, releases page, timeline, site",
+     "branch": "release-prep/0.21.0",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "600",
+     "title": "Projection split: owner decisions, and the slicing run's domain type resolved",
+     "branch": "docs/split-decisions",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "598",
+     "title": "F35 projection split across engines: design note (0.22.0)",
+     "branch": "docs/split-design-note",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "597",
+     "title": "AWS benchmarks: slicing measurement (5M rows) and projection split moves to 0.22.0",
+     "branch": "docs/aws-slicing-results",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "596",
+     "title": "Docs batch 7: record #578-#595, 0.21.0 and 0.22.0 plans",
+     "branch": "docs/batch-7b",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "594",
+     "title": "F35.3b slicing spike: measure one projection cut into 1, 2, 4 and 8 slices",
+     "branch": "spike/projection-slices",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "595",
+     "title": "AWS engine-on-EC2: 100,000,000-row run, partial projection",
+     "branch": "docs/ec2-100m-results",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "593",
+     "title": "F35.3b PR C step 2: another engine task takes over an async projection",
+     "branch": "feat/f353b-pr-c-projection-takeover",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "592",
+     "title": "AWS tear-down: delay_minutes input, approve now and delete later",
+     "branch": "feat/domain-down-delay",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "591",
+     "title": "AWS engine-on-EC2: first run, 1,000,000 rows",
+     "branch": "docs/aws-ec2-1m",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "590",
+     "title": "Fix: a short page no longer ends a Point in Time cursor (graph and async projection)",
+     "branch": "fix/pit-short-page-ends-cursor",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "589",
+     "title": "F35.3b PR C: design note, which cursors move",
+     "branch": "docs/f353b-pr-c-design",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "588",
+     "title": "AWS smoke: passing 10,000,000-row run of 2026-12-26",
+     "branch": "docs/aws-10m-3",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "587",
+     "title": "AWS engine-on-EC2 smoke: one instance runs the engine and the 100M load",
+     "branch": "feat/aws-engine-on-ec2-smoke",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "582",
+     "title": "AWS projection smoke: a dedicated manual workflow for the large projections; main smoke keeps only 100,000 rows",
+     "branch": "feat/aws-projection-smoke-workflow",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "585",
+     "title": "Telemetry compaction research",
+     "branch": "docs/telemetry-compaction-research",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "583",
+     "title": "AWS smoke: partial, failed 10,000,000-row run of 2026-12-26",
+     "branch": "docs/aws-smoke-10m",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "586",
+     "title": "Docs batch 7 (start): 0.22.0 plan adds F18 and join-transfer follow-ups",
+     "branch": "docs/batch-7",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "584",
+     "title": "Research: how a hop's ids should travel between indices and nodes",
+     "branch": "docs/join-transfer-research",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "581",
+     "title": "AWS smoke: runs longer than an hour renew their credentials",
+     "branch": "fix/smoke-long-run-credentials",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "580",
+     "title": "Docs: AWS smoke run at 1,000,000 rows (2026-12-26)",
+     "branch": "docs/aws-smoke-1m",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "579",
+     "title": "F35.3b PR B: a cursor continues on another engine task",
+     "branch": "feat/f35-3b-pr-b",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "578",
+     "title": "gitignore: scripts/private/ for local-only scripts",
+     "branch": "chore/gitignore-scripts-private",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "577",
+     "title": "Docs batch 6: restart and failed-search fixes recorded, 0.21.0 multi-engine only, 0.22.0 stub",
+     "branch": "docs/batch-6",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "576",
+     "title": "Q87: a failed search is an error, not an empty 201",
+     "branch": "fix/q87-fail-loudly",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "573",
+     "title": "Site: roadmap as compact cards, details on hover or select",
+     "branch": "site/roadmap-cards",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "575",
+     "title": "Q60: the plan the engine chooses is saved and read back (aggregations and every other query)",
+     "branch": "fix/q60-agg-plan-readback",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "574",
+     "title": "Q92: an ontology's name can't lead out of its directory; a broken ontology file stops startup",
+     "branch": "fix/q92-ontology-provider-path",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "572",
+     "title": "Q89: a Filter entity no longer doubles the aggregations of queries starting at a Derived entity",
+     "branch": "fix/q89-filter-entity-sources",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "571",
+     "title": "Site: relative favicon links (project site lives under /yang-db/)",
+     "branch": "fix/site-favicon-relative",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "570",
+     "title": "Q86: a posted index provider survives a restart of the same container",
+     "branch": "fix/q86-persist-index-provider",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "569",
+     "title": "Docs batch 5: record merged work, Q85 fixed, Q89 to Q91, multi-engine results",
+     "branch": "docs/batch-5",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "566",
+     "title": "Site: add favicon.ico, favicon.svg, apple-touch-icon",
+     "branch": "fix/site-favicon",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "568",
+     "title": "Benchmark: disjoint slices and OR branches on several engines (local experiment)",
+     "branch": "docs/multi-engine-exp",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "567",
+     "title": "Tutorial: from a logical entity to OpenSearch queries",
+     "branch": "docs/tutorial-logical-entity",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "563",
+     "title": "Q85: a shortestPath() probe the validator refuses answers 400, not 500",
+     "branch": "fix/q85-shortestpath-400",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "562",
+     "title": "Small fixes: Q75 OpenAPI budget enum, Q84 loaders check failed rows, openapi_drift skips ._ files",
+     "branch": "fix/small-fixes-q75-q76-q84",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "565",
+     "title": "Site: trim the roadmap Done list to 0.20.0 items",
+     "branch": "docs/site-trim-done",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "564",
+     "title": "Fix blank 'Where the project is heading' section on docs home",
+     "branch": "fix/site-roadmap-reveal",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "560",
+     "title": "After 0.20.0: main to 0.21.0-SNAPSHOT, site, PROJECT.md and the AWS guide",
+     "branch": "post-release/0.20.0",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "561",
+     "title": "release_coverage.py: fix record --run (coverage.json path)",
+     "branch": "fix/release-coverage-record",
+     "actual": null,
+     "source": null,
+     "trace": null
+    }
+   ]
+  },
   {
    "version": "0.20.0",
    "date": "2026-12-26T04:02:23Z",
@@ -2730,13 +3107,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 70.59,
+      "cost": 71.9,
       "by_model": {
-       "claude-sonnet-5-5": 52.59,
+       "claude-sonnet-5-5": 53.9,
        "claude-opus-5-5": 17.91,
        "claude-haiku-5-5": 0.1
       },
-      "active_min": 811
+      "active_min": 821
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -6037,6 +6414,27 @@
    "cost_per_pr": 0.67,
    "cost_per_h": 2.94,
    "coverage": 64.6
+  },
+  {
+   "version": "0.21.0",
+   "date": "2026-12-28T17:17:33Z",
+   "cost": 27.02,
+   "by_model": {
+    "claude-sonnet-5-5": 26.94,
+    "claude-haiku-5-5": 0.08
+   },
+   "tokens": {
+    "input": 2390,
+    "output": 661612,
+    "cache_read": 92709315,
+    "cache_write": 4234763
+   },
+   "calls": 1030,
+   "prs": 47,
+   "active_h": 10.6,
+   "cost_per_pr": 0.57,
+   "cost_per_h": 2.55,
+   "coverage": 65.6
   }
  ],
  "units": {
@@ -6064,7 +6462,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 23378.3,
+    "age_min": 24540.2,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -6084,7 +6482,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 23382.9,
+    "age_min": 24544.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -6104,7 +6502,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 23383.2,
+    "age_min": 24545.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -6124,7 +6522,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 23409.0,
+    "age_min": 24570.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -6144,7 +6542,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 28784.2,
+    "age_min": 29946.0,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -6164,7 +6562,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 28983.6,
+    "age_min": 30145.4,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -6184,7 +6582,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 28985.0,
+    "age_min": 30146.8,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -6204,7 +6602,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 29044.0,
+    "age_min": 30205.8,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -6224,7 +6622,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 29049.3,
+    "age_min": 30211.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -6244,7 +6642,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 29049.8,
+    "age_min": 30211.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -6264,7 +6662,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 29123.1,
+    "age_min": 30285.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -6284,7 +6682,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 29145.8,
+    "age_min": 30307.6,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -6304,7 +6702,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 29969.7,
+    "age_min": 31131.5,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -6324,7 +6722,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 29981.0,
+    "age_min": 31142.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -6344,7 +6742,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 30276.3,
+    "age_min": 31438.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -6364,7 +6762,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 30291.7,
+    "age_min": 31453.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -6384,24 +6782,50 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 30298.0,
+    "age_min": 31459.8,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a64392bc8e62b33ec",
+    "kind": "subagent",
+    "task": "Post-release 0.21.0 PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.21,
+    "active_min": 1,
+    "first": "2026-12-28T17:34:50Z",
+    "last": "2026-12-28T17:36:05Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "model": "claude-sonnet-5-5",
+    "cost": 99.8,
+    "active_min": 3476,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2026-12-28T17:35:31Z",
+    "last_write_min": 0.6,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
     "session": "c165e904-c809-4c3e-bf78-0ae01402a802",
     "kind": "main",
     "task": "Additional clouds: GCP and Oracle benchmarks",
     "model": "\u2014",
     "cost": 0.0,
-    "active_min": 62,
+    "active_min": 63,
     "first": "2026-12-27T19:58:26Z",
-    "last": "2026-12-27T22:14:15Z",
-    "last_write_min": 0.0,
-    "branch": "docs/gcp-folder",
-    "writing": true
+    "last": "2026-12-27T22:35:35Z",
+    "last_write_min": 1140.5,
+    "branch": "docs/gcp-report",
+    "writing": false
    },
    {
     "session": "90aa6e3a-920a-4fa2-8189-f08a7d2e7e21",
@@ -6412,9 +6836,9 @@
     "active_min": 0,
     "first": "2026-12-27T22:12:11Z",
     "last": "2026-12-27T22:12:26Z",
-    "last_write_min": 1.8,
+    "last_write_min": 1163.7,
     "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "writing": false
    },
    {
     "session": "c165e904-c809-4c3e-bf78-0ae01402a802/agent-ac04e8605b45075c7",
@@ -6425,7 +6849,7 @@
     "active_min": 0,
     "first": "2026-12-27T21:08:52Z",
     "last": "2026-12-27T21:09:21Z",
-    "last_write_min": 64.9,
+    "last_write_min": 1226.7,
     "branch": "feat/gcp-gke-smoke",
     "writing": false
    },
@@ -6438,7 +6862,7 @@
     "active_min": 1,
     "first": "2026-12-27T21:07:54Z",
     "last": "2026-12-27T21:08:44Z",
-    "last_write_min": 65.5,
+    "last_write_min": 1227.4,
     "branch": "feat/gcp-gke-smoke",
     "writing": false
    },
@@ -6451,21 +6875,8 @@
     "active_min": 1,
     "first": "2026-12-27T21:07:54Z",
     "last": "2026-12-27T21:08:37Z",
-    "last_write_min": 65.6,
+    "last_write_min": 1227.5,
     "branch": "feat/gcp-gke-smoke",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 98.7,
-    "active_min": 3465,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-27T21:01:51Z",
-    "last_write_min": 72.4,
-    "branch": "fix/scroll-clear-failure",
     "writing": false
    },
    {
@@ -6477,7 +6888,7 @@
     "active_min": 14,
     "first": "2026-12-27T20:04:04Z",
     "last": "2026-12-27T21:01:38Z",
-    "last_write_min": 72.6,
+    "last_write_min": 1234.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6490,7 +6901,7 @@
     "active_min": 1,
     "first": "2026-12-27T20:41:10Z",
     "last": "2026-12-27T20:41:40Z",
-    "last_write_min": 92.6,
+    "last_write_min": 1254.4,
     "branch": "feat/gcp-gke-smoke",
     "writing": false
    },
@@ -6503,7 +6914,7 @@
     "active_min": 26,
     "first": "2026-12-27T19:41:50Z",
     "last": "2026-12-27T20:20:16Z",
-    "last_write_min": 114.0,
+    "last_write_min": 1275.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6516,7 +6927,7 @@
     "active_min": 25,
     "first": "2026-12-27T19:42:21Z",
     "last": "2026-12-27T20:19:21Z",
-    "last_write_min": 114.9,
+    "last_write_min": 1276.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6529,7 +6940,7 @@
     "active_min": 25,
     "first": "2026-12-27T16:56:30Z",
     "last": "2026-12-27T20:08:40Z",
-    "last_write_min": 125.6,
+    "last_write_min": 1287.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6542,7 +6953,7 @@
     "active_min": 24,
     "first": "2026-12-27T16:56:30Z",
     "last": "2026-12-27T20:08:16Z",
-    "last_write_min": 126.0,
+    "last_write_min": 1287.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6555,7 +6966,7 @@
     "active_min": 27,
     "first": "2026-12-27T16:52:56Z",
     "last": "2026-12-27T20:07:09Z",
-    "last_write_min": 127.1,
+    "last_write_min": 1288.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6568,7 +6979,7 @@
     "active_min": 36,
     "first": "2026-12-27T16:54:25Z",
     "last": "2026-12-27T20:05:56Z",
-    "last_write_min": 128.3,
+    "last_write_min": 1290.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6581,7 +6992,7 @@
     "active_min": 0,
     "first": "2026-12-27T19:59:34Z",
     "last": "2026-12-27T19:59:59Z",
-    "last_write_min": 134.3,
+    "last_write_min": 1296.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6594,7 +7005,7 @@
     "active_min": 0,
     "first": "2026-12-27T19:59:34Z",
     "last": "2026-12-27T19:59:59Z",
-    "last_write_min": 134.3,
+    "last_write_min": 1296.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6607,7 +7018,7 @@
     "active_min": 30,
     "first": "2026-12-27T16:54:25Z",
     "last": "2026-12-27T19:59:57Z",
-    "last_write_min": 134.3,
+    "last_write_min": 1296.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6620,254 +7031,7 @@
     "active_min": 30,
     "first": "2026-12-27T16:54:25Z",
     "last": "2026-12-27T19:59:26Z",
-    "last_write_min": 134.8,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a856fafa147473a68",
-    "kind": "subagent",
-    "task": "Docs batch 7 roadmap/site/status",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.61,
-    "active_min": 22,
-    "first": "2026-12-27T07:22:42Z",
-    "last": "2026-12-27T17:08:26Z",
-    "last_write_min": 305.8,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0d8f09f34b621b5c",
-    "kind": "subagent",
-    "task": "Add 10M partial AWS run to docs",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.35,
-    "active_min": 48,
-    "first": "2026-12-26T23:13:17Z",
-    "last": "2026-12-27T07:56:43Z",
-    "last_write_min": 857.5,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ab6a1e5307b54f3b6",
-    "kind": "subagent",
-    "task": "Projection slicing measurement spike",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 32,
-    "first": "2026-12-27T07:22:42Z",
-    "last": "2026-12-27T07:55:12Z",
-    "last_write_min": 859.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa6b6af49fef97f33",
-    "kind": "subagent",
-    "task": "Fresh-context audit of the PR diff",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 8,
-    "first": "2026-12-27T07:22:42Z",
-    "last": "2026-12-27T07:42:20Z",
-    "last_write_min": 871.9,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad42309020a061532",
-    "kind": "subagent",
-    "task": "F35.3b PR C step 2 projection takeover",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 59,
-    "first": "2026-12-27T03:35:39Z",
-    "last": "2026-12-27T07:24:08Z",
-    "last_write_min": 890.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac51dca27aade30a4",
-    "kind": "subagent",
-    "task": "Tear-down workflow delay input",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.29,
-    "active_min": 20,
-    "first": "2026-12-27T06:11:02Z",
-    "last": "2026-12-27T07:01:54Z",
-    "last_write_min": 912.4,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a07483a354eb0c329",
-    "kind": "subagent",
-    "task": "Fresh self-audit of diff",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 3,
-    "first": "2026-12-27T06:53:14Z",
-    "last": "2026-12-27T06:56:30Z",
-    "last_write_min": 917.7,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aa1bcc4e934316735",
-    "kind": "subagent",
-    "task": "Fix PIT short-page cursor end bug",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 52,
-    "first": "2026-12-27T03:17:10Z",
-    "last": "2026-12-27T04:52:19Z",
-    "last_write_min": 1041.9,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae414028a58d70ec3",
-    "kind": "subagent",
-    "task": "Fresh-context audit of diff",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 10,
-    "first": "2026-12-27T03:17:10Z",
-    "last": "2026-12-27T04:29:13Z",
-    "last_write_min": 1065.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a20c47102a182c320",
-    "kind": "subagent",
-    "task": "F35.3b PR C design note",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 28,
-    "first": "2026-12-27T03:06:12Z",
-    "last": "2026-12-27T03:45:16Z",
-    "last_write_min": 1109.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abc020c2880e4b078",
-    "kind": "subagent",
-    "task": "Self-audit the design note diff",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 15,
-    "first": "2026-12-27T03:06:12Z",
-    "last": "2026-12-27T03:44:10Z",
-    "last_write_min": 1110.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9aa0cfda2ea0e1d7",
-    "kind": "subagent",
-    "task": "Engine-on-EC2 smoke workflow",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 48,
-    "first": "2026-12-26T23:53:16Z",
-    "last": "2026-12-27T01:47:24Z",
-    "last_write_min": 1226.9,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a74672ed6aebe98f3",
-    "kind": "subagent",
-    "task": "Audit EC2 smoke PR diff",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 18,
-    "first": "2026-12-26T23:53:16Z",
-    "last": "2026-12-27T01:30:16Z",
-    "last_write_min": 1244.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae4a17247a0663458",
-    "kind": "subagent",
-    "task": "Smoke input: projection sizes",
-    "model": "claude-sonnet-5-5",
-    "cost": 1.82,
-    "active_min": 27,
-    "first": "2026-12-26T23:11:19Z",
-    "last": "2026-12-26T23:53:08Z",
-    "last_write_min": 1341.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a19478f1bc501138c",
-    "kind": "subagent",
-    "task": "Telemetry compaction research",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 7,
-    "first": "2026-12-26T23:33:12Z",
-    "last": "2026-12-26T23:39:42Z",
-    "last_write_min": 1354.5,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a79e8225f54419f60",
-    "kind": "subagent",
-    "task": "Research: join transfer and co-location",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 26,
-    "first": "2026-12-26T23:11:50Z",
-    "last": "2026-12-26T23:38:04Z",
-    "last_write_min": 1356.2,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9970bb4a70ca6c07",
-    "kind": "subagent",
-    "task": "Audit the research document diff",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 2,
-    "first": "2026-12-26T23:34:59Z",
-    "last": "2026-12-26T23:36:58Z",
-    "last_write_min": 1357.3,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1799e9341df6c49f",
-    "kind": "subagent",
-    "task": "Smoke harness survives 1h credentials",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 13,
-    "first": "2026-12-26T23:11:19Z",
-    "last": "2026-12-26T23:24:07Z",
-    "last_write_min": 1370.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6e6d9d3553033eee",
-    "kind": "subagent",
-    "task": "Self-audit of the diff",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 10,
-    "first": "2026-12-26T23:11:19Z",
-    "last": "2026-12-26T23:21:46Z",
-    "last_write_min": 1372.5,
+    "last_write_min": 1296.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    }
@@ -6875,10 +7039,75 @@
  },
  "next": {
   "agents": [],
-  "unassigned": []
+  "unassigned": [
+   {
+    "id": "F48",
+    "found": true,
+    "title": "Standard mappings in and out, and an RDF export",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F49",
+    "found": true,
+    "title": "Constraints in mappings that the planner uses",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 5,
+     "usd": 27.5,
+     "rate": 5.5,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F51.3",
+    "found": true,
+    "title": "Aggregated entities and derived relationships, materialized",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 5,
+     "usd": 50.0,
+     "rate": 10.0,
+     "size": "medium\u2013large"
+    }
+   },
+   {
+    "id": "F18",
+    "found": true,
+    "title": "Aggregations in graph queries",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   }
+  ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-27T22:14:15Z",
+ "snapshot_at": "2026-12-28T17:36:06Z",
  "merged_prs": [
   1,
   89,
@@ -7316,6 +7545,8 @@
   602,
   603,
   604,
-  605
+  605,
+  606,
+  607
  ]
 }
