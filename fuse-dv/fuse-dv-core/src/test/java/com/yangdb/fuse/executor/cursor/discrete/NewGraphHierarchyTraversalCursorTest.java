@@ -41,7 +41,7 @@ public class NewGraphHierarchyTraversalCursorTest {
     }
 
     /** a cursor over {@code horses} matches of {@code (h:Horse)} that counts the h's */
-    private static NewGraphHierarchyTraversalCursor cursor(int horses) {
+    public static NewGraphHierarchyTraversalCursor cursor(int horses) {
         TraversalCursorContext context = Mockito.mock(TraversalCursorContext.class, Mockito.RETURNS_DEEP_STUBS);
         when(context.getOntology()).thenReturn(Ontology.OntologyBuilder.anOntology()
                 .withProperties(Collections.singleton(new Property("type", "type", "string"))).build());
