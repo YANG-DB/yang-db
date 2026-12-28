@@ -70,7 +70,7 @@ public class ForwardOnlyPathsTraversalCursor extends PathsTraversalCursor {
                 .forEach(path -> builder.withAssignment(toAssignment(path)));
         return builder
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
-                .withCursorId(context.getQueryResource().getCurrentCursorId())
+                .withCursorId(context.getCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime())
                 .build();
     }

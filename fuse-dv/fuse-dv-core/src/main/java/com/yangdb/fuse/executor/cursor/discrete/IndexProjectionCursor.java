@@ -314,8 +314,6 @@ public class IndexProjectionCursor extends PathsTraversalCursor {
         AssignmentsQueryResult result;
         try {
             result = super.toQuery(numResults);
-            // the rows' own cursor, not the query's latest: a second run of it writes the same documents
-            result.setCursorId(this.context.getCursorId());
         } finally {
             if (profiled == null) {
                 scope.close();
