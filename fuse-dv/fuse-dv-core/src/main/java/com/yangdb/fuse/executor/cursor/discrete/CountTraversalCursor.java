@@ -89,7 +89,7 @@ public class CountTraversalCursor extends PathsTraversalCursor {
         }
         return builder.withAssignment(new AssignmentCount(labelsCount))
                 .withPattern(context.getQueryResource().getQuery())
-                .withCursorId(context.getQueryResource().getCurrentCursorId())
+                .withCursorId(context.getCursorId())
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime())
                 .build();

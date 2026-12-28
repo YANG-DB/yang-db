@@ -123,7 +123,7 @@ public class PathsTraversalCursor extends BaseCursor {
         final Query pattern = context.getQueryResource().getQuery();
         builder.withPattern(pattern)
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
-                .withCursorId(context.getQueryResource().getCurrentCursorId())
+                .withCursorId(context.getCursorId())
                 .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime());
 
         //build assignments: one row per distinct match, across pages (7.13)
