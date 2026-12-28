@@ -180,7 +180,7 @@ budget and `onBreach` combination: all 400.
   or cut short with `"truncated": {"budget": "scanLimit", ...}` (`truncate`); before 0.19.0 it stopped there with no
   flag (KNOWN_ISSUES Q69).
 - A `LIMIT` above `opensearch.max_search_size` (1,000,000,000 by default; with `ORDER BY search.score(n)` at most 10,000)
-  is lowered to it. When that leaves rows out, the cursor's last page (the one that read fewer rows than asked for) is flagged
+  is lowered to it. When that leaves rows out, the cursor's last page (the one that found fewer rows than asked for; a `graph` page is one row whatever it found) is flagged
   `"truncated": {"budget": "limitCap", ...}`, whatever `onBreach` says: it is never refused. Before 0.20.0 there was no flag (KNOWN_ISSUES Q73).
 - A `projection` cursor with `"async": true` saves its rows on a background thread under the same budget (since 0.20.0; before,
   no budget applied and a scan past `opensearch.default_search_size` always failed, KNOWN_ISSUES Q72). No call waits for it, so
