@@ -136,6 +136,7 @@ cmd_checks() {
 # survives closing the browser tab, but Cloud Shell may stop the machine (README.md, "Delete later"): then nothing is deleted.
 down_later() {
     local log="${TMPDIR:-/tmp}/yangdb-smoke-down-$CLUSTER.log"
+    # shellcheck disable=SC2016  # the single quotes are intended: the new shell expands $1..$5
     # the project and the names pass as arguments of the new shell; it deletes with DELAY_MINUTES=0
     nohup bash -c 'sleep "$(($1 * 60))"; DELAY_MINUTES=0 GCP_PROJECT="$2" ZONE="$3" CLUSTER="$4" bash "$5" down' \
         bash "$DELAY_MINUTES" "$GCP_PROJECT" "$ZONE" "$CLUSTER" "$HERE/gke.sh" > "$log" 2>&1 < /dev/null &
