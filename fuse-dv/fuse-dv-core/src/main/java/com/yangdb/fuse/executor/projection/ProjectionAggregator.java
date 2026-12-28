@@ -253,18 +253,23 @@ public class ProjectionAggregator {
     }
 
     /** the mapped type of {@code path.field} ("text", "keyword", "long", ...), or null if it isn't mapped */
-    @SuppressWarnings("unchecked")
     static String fieldType(Map<String, Object> mapping, String path, String field) {
+        Map<String, Object> mapped = field(mapping, path + "." + field);
+        Object type = mapped == null ? null : mapped.get("type");
+        return type == null ? null : type.toString();
+    }
+
+    /** the mapping of the field at a dotted path, or null if it isn't mapped */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> field(Map<String, Object> mapping, String path) {
         Object node = mapping;
-        for (String segment : (path + "." + field).split("\\.")) {
+        for (String segment : path.split("\\.")) {
             if (!(node instanceof Map)) return null;
             Object properties = ((Map<String, Object>) node).get("properties");
             if (!(properties instanceof Map)) return null;
             node = ((Map<String, Object>) properties).get(segment);
         }
-        if (!(node instanceof Map)) return null;
-        Object type = ((Map<String, Object>) node).get("type");
-        return type == null ? null : type.toString();
+        return node instanceof Map ? (Map<String, Object>) node : null;
     }
 
     private final Client client;

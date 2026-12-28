@@ -56,6 +56,7 @@ public class BudgetBreach {
 
     /** F18: the engine's cap on the groups of an aggregate */
     public static final String MAX_GROUPS = "maxGroups";
+    public static final String MAX_GROUPS_SETTING = "fuse.aggregate.maxGroups";
 
     /** F18: the matches a cursor can tell from repeats; an aggregate stops there, since it could count one twice */
     public static final String MAX_MATCHES = "maxMatches";
@@ -107,7 +108,7 @@ public class BudgetBreach {
             case LIMIT_CAP:
                 return "opensearch.max_search_size";
             case MAX_GROUPS:
-                return "fuse.aggregate.maxGroups";
+                return MAX_GROUPS_SETTING;
             case MAX_MATCHES:
                 return "fuse.cursor.distinctMatches.max (a JVM property of the engine)";
             case DERIVED_VALUES:
@@ -147,7 +148,7 @@ public class BudgetBreach {
                     + "LIMIT (opensearch.max_search_size)";
         }
         if (MAX_GROUPS.equals(budget)) {
-            return "too many groups: more than fuse.aggregate.maxGroups=" + limit + ". Raise it (an engine setting), add "
+            return "too many groups: more than " + MAX_GROUPS_SETTING + "=" + limit + ". Raise it (an engine setting), add "
                     + "a WHERE, or group by a property with fewer values. " + PARTIAL;
         }
         if (MAX_MATCHES.equals(budget)) {

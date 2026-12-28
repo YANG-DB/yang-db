@@ -217,6 +217,16 @@ public class StandardPageDriverBudgetTest {
     }
 
     @Test
+    public void testRowsOfACursorThatDoesNotAggregateAreRefused() {
+        try {
+            driver(new TraversalBudget()).nextResults(aggregate(), cursor(new StubCursor(1), null), 10);
+            fail("rows are not the answer of an aggregate");
+        } catch (com.yangdb.fuse.model.resourceInfo.FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().contains("does not compute an aggregate"));
+        }
+    }
+
+    @Test
     public void testOtherQueriesKeepTheEnginesOnBreach() {
         StubCursor stub = new StubCursor(1);
         driver(new TraversalBudget(3L, null, null, null, TraversalBudget.OnBreach.fail)).nextResults(HOP, cursor(stub, null), 10);

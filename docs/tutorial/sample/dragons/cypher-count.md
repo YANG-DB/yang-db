@@ -68,8 +68,9 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 
 - **Order.** Without `ORDER BY` the order of the groups is not defined.
 - **No matches.** A count without keys answers one row with 0. A count with keys answers no rows.
-- **Dates.** A date key is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. Plain rows
-  (`RETURN d.birthDate`) still show the stored text.
+- **Dates.** A date key is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from
+  the index's mapping; if the pattern's indices write the property in different formats, the key is the stored text. Plain rows
+  (`RETURN d.birthDate`) always show the stored text.
 - **Arrays.** A property that holds several values is one key, not one per value.
 - **Pages.** The first page computes all the groups; later pages read them from memory.
 - **Cursors.** The default, `paths` and `forwardPaths` cursors answer a count. Any other is refused with HTTP 400.
@@ -129,8 +130,8 @@ Always check for `truncated` before you use a count.
 | `budget` | Limit | Setting | What a partial answer holds |
 |---|---|---|---|
 | `maxGroups` | 10,000 groups | `fuse.aggregate.maxGroups`, at most 65,535 | the groups found first, each counted to the end |
-| `maxMatches` | 1,000,000 matches | `fuse.cursor.distinctMatches.max`, a JVM property | the matches read so far. Not checked for one node type in one index without `DISTINCT` |
-| `maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `timeoutMs` | [traversal budgets](traversal-budgets.md) | `fuse.traversal.budget.*` | the matches read so far |
+| `maxMatches` | 1,000,000 matches | `fuse.cursor.distinctMatches.max`, a JVM property | the matches read so far. Not checked for one node type in one index, read by document id, without `DISTINCT` |
+| `maxNodes`, `maxFrontier`, `maxEdgesPerNode`, `timeoutMs` | [traversal budgets](traversal-budgets.md) | `fuse.traversal.budget.*` | the matches read so far. `maxNodes` does not limit a count over one node type |
 | `scanLimit`, `limitCap` | rows one search reads | `opensearch.default_search_size`, `opensearch.max_search_size` | the matches read so far |
 | `derivedValues` | 10,000 values of an entity derived from a field | none | the matches of those values |
 

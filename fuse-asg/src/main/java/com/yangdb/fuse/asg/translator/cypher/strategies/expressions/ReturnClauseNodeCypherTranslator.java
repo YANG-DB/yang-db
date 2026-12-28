@@ -225,7 +225,8 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
     /** @param metadata metadata fields are accepted too; they are not fetched, so a group can't be computed from them */
     static void checkProperty(AsgEBase<EBase> element, String var, String prop, Ontology.Accessor ontology, boolean metadata) {
         if (ontology == null) return;
-        final Set<String> allowed = new HashSet<>(Arrays.asList(GlobalConstants.ID, GlobalConstants.TYPE));
+        final Set<String> allowed = new HashSet<>();
+        if (!metadata) allowed.addAll(Arrays.asList(GlobalConstants.ID, GlobalConstants.TYPE)); // every element has them
         final EBase base = element.geteBase();
         if (base instanceof Rel) {
             final Optional<? extends BaseElement> r = ontology.$relation(((Rel) base).getrType());

@@ -36,10 +36,9 @@ import java.util.stream.Collectors;
 
 /**
  * F18: the value of a property as a grouping key: values the index holds as one are one key, however the document
- * writes them ({@code "12"} and {@code 12} in a number, the three date formats). A date is ISO 8601 in UTC.
+ * writes them ({@code "12"} and {@code 12} in a number, the formats of a date field). A date is ISO 8601 in UTC.
  */
 final class AggregateValue {
-    private static final DateFormatter STORED_DATE = DateFormatter.forPattern(ElasticIndexProviderMappingFactory.DATE_FORMAT);
     /** always with milliseconds, so the text sorts as the dates do */
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSX").withZone(ZoneOffset.UTC);
 
@@ -49,19 +48,20 @@ final class AggregateValue {
     /**
      * @param stored a property's value in its document
      * @param type   its ontology type; a value that doesn't fit the type stays as stored
+     * @param dates  how the index writes the property's dates; null when that isn't known, and they stay as stored
      */
-    static Object of(Object stored, String type) {
+    static Object of(Object stored, String type, DateFormatter dates) {
         if (!(stored instanceof Collection) || OntologyPrimitiveType.GEO.name().equalsIgnoreCase(type)
                 || ElasticIndexProviderMappingFactory.isVectorType(type)) {
-            return stored == null ? null : single(stored, type);
+            return stored == null ? null : single(stored, type, dates);
         }
         // an array of one value, or of equal ones, is that value; any other is one key
-        List<Object> values = ((Collection<?>) stored).stream().filter(Objects::nonNull).map(value -> single(value, type))
+        List<Object> values = ((Collection<?>) stored).stream().filter(Objects::nonNull).map(value -> single(value, type, dates))
                 .collect(Collectors.toList());
         return values.isEmpty() ? null : new HashSet<>(values).size() == 1 ? values.get(0) : values;
     }
 
-    private static Object single(Object stored, String type) {
+    private static Object single(Object stored, String type, DateFormatter dates) {
         if (type == null || !(stored instanceof String || stored instanceof Number || stored instanceof Boolean)) {
             return stored;
         }
@@ -72,18 +72,18 @@ final class AggregateValue {
                     return stored.toString();
                 case "INT":
                 case "LONG":
-                    return new BigDecimal(stored.toString()).longValue();
+                    return new BigDecimal(stored.toString()).longValueExact(); // 1.2 in a field the ontology calls a whole number stays 1.2
                 case "FLOAT":
                     return new BigDecimal(stored.toString()).floatValue(); // as the index holds it
                 case "DOUBLE":
                     return new BigDecimal(stored.toString()).doubleValue();
                 case "DATE":
-                    return ISO.format(DateFormatters.from(STORED_DATE.parse(stored.toString())));
+                    return dates == null ? stored : ISO.format(DateFormatters.from(dates.parse(stored.toString())));
                 default:
                     return stored;
             }
-        } catch (IllegalArgumentException | java.time.DateTimeException e) {
-            return stored; // an index mapped as a graph may hold another format
+        } catch (IllegalArgumentException | ArithmeticException | java.time.DateTimeException e) {
+            return stored;
         }
     }
 

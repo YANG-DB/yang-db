@@ -116,6 +116,11 @@ public class StandardPageDriver extends PageDriverBase {
         if (results instanceof TableQueryResult) {
             return results; // F18: every page says itself what a limit left out of the numbers
         }
+        if (queryResource.getAsgQuery().getAggregation() != null) {
+            // F18: a cursor bound by another module or an extension: its rows are not the answer
+            String why = "this engine's " + cursorResource.getCursorRequest().getCursorType() + " cursor does not compute an aggregate";
+            throw new FuseError.FuseErrorException(why, new FuseError.Refusal("Unsupported Cypher RETURN", why));
+        }
         if (results != null && scope.getBreach() != null) {
             results.setTruncated(scope.getBreach());
         } else if (results != null && results.getTruncated() == null

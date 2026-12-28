@@ -341,9 +341,10 @@ Taken on 2026-12-28. Eight follow the recommendation; **number 4 does not**.
   request's own `createCursorRequest.budget.onBreach: "fail"`: 422 for every limit below. No engine-wide strict setting was added.
 - `maxGroups`: the groups found first are counted to the end, and the others are missing.
 - 1,000,000 matches (`maxMatches`): the count stops, because later matches could be repeats. It does not apply when the plan is one search
-  of one index and nothing is `DISTINCT`.
+  of one concrete index (an alias of several doesn't count) by document id, and nothing is `DISTINCT`.
 - 10,000 values of a derived entity (`derivedValues`): the matches of the values read are counted.
-- Traversal budgets, `scanLimit` and `limitCap`: the matches read so far are counted.
+- Traversal budgets, `scanLimit` and `limitCap`: the matches read so far are counted. `maxNodes` counts per 1,000 matches for one node
+  type, so it doesn't stop a plain count, as it doesn't stop paging the same rows (Q68).
 - **A failed shard or a timed-out search stays an error** in both modes. It is a fault, not a limit: there is no setting to raise, and
   trying again may work.
 

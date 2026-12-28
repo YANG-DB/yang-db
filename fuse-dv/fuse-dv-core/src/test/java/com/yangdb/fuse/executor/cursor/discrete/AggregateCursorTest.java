@@ -54,6 +54,10 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
 import org.junit.Test;
+import org.opensearch.action.admin.indices.mapping.get.GetMappingsResponse;
+import org.opensearch.cluster.metadata.MappingMetadata;
+import org.opensearch.common.time.DateFormatter;
+import org.opensearch.transport.client.Client;
 import org.mockito.Mockito;
 
 import java.util.ArrayList;
@@ -64,6 +68,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.rel;
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.typed;
@@ -96,7 +101,7 @@ public class AggregateCursorTest {
     }
 
     /** the matches of a query, {@code numResults} at a time, as the paths cursor returns them */
-    private static final class Matches implements Cursor<TraversalCursorContext> {
+    private static class Matches implements Cursor<TraversalCursorContext> {
         Matches(List<Assignment<Entity, Relationship>> matches) {
             this.matches = matches;
         }
@@ -158,7 +163,7 @@ public class AggregateCursorTest {
     }
 
     private static AggregateCursor cursor(AsgAggregation aggregation, Matches matches, long maxGroups, long maxMatches) {
-        return new AggregateCursor(context(aggregation), matches, maxGroups, maxMatches);
+        return new AggregateCursor(context(aggregation), matches, maxGroups, maxMatches, new HashMap<>());
     }
 
     private static BudgetScope scope(OnBreach onBreach) {
@@ -379,23 +384,107 @@ public class AggregateCursorTest {
 
     private static GraphElementSchemaProvider schema(String... indices) {
         GraphVertexSchema person = Mockito.mock(GraphVertexSchema.class);
+        Mockito.when(person.getIdField()).thenReturn(Optional.empty());
         Mockito.when(person.getIndexPartitions()).thenReturn(Optional.of(new StaticIndexPartitions(Arrays.asList(indices))));
         GraphElementSchemaProvider schema = Mockito.mock(GraphElementSchemaProvider.class);
         Mockito.when(schema.getVertexSchemas("Person")).thenReturn(Collections.singletonList(person));
+        Mockito.when(schema.getVertexSchemas()).thenReturn(Collections.singletonList(person));
         Mockito.when(schema.getEdgeSchemas(Mockito.anyString())).thenReturn(Collections.emptyList());
         return schema;
+    }
+
+    /** a client whose mappings hold these concrete indices, whatever name is asked */
+    private static Client client(String... indices) {
+        Map<String, MappingMetadata> mappings = new HashMap<>();
+        for (String index : indices) {
+            mappings.put(index, new MappingMetadata("_doc", new HashMap<>()));
+        }
+        Client client = Mockito.mock(Client.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(client.admin().indices().prepareGetMappings(Mockito.any()).setIndicesOptions(Mockito.any()).get())
+                .thenReturn(new GetMappingsResponse(mappings));
+        return client;
     }
 
     @Test
     public void testOnlyOneSearchOfOneIndexIsReadWithoutTheLimitOnMatches() {
         EntityOp person = new EntityOp(new AsgEBase<>(new ETyped(1, "p", "Person", 0)));
         Plan node = new Plan(person);
-        assertTrue(AggregateCursor.readsEachMatchOnce(node, schema("person")));
-        assertFalse("one id in two indices is one node", AggregateCursor.readsEachMatchOnce(node, schema("person-1", "person-2")));
-        assertFalse(AggregateCursor.readsEachMatchOnce(node, schema("person-*")));
-        assertFalse("a derived entity has no index", AggregateCursor.readsEachMatchOnce(node, schema()));
+        assertTrue(AggregateCursor.readsEachMatchOnce(node, schema("person"), client("person")));
+        assertFalse("one id in two indices is one node",
+                AggregateCursor.readsEachMatchOnce(node, schema("person-1", "person-2"), client("person-1", "person-2")));
+        assertFalse("an alias or a pattern of two indices",
+                AggregateCursor.readsEachMatchOnce(node, schema("people"), client("person-1", "person-2")));
+        assertFalse("a derived entity has no index", AggregateCursor.readsEachMatchOnce(node, schema(), client("other")));
+        GraphElementSchemaProvider byField = schema("person");
+        Mockito.when(byField.getVertexSchemas("Person").iterator().next().getIdField()).thenReturn(Optional.of("ssn"));
+        assertFalse("a field used as the id may repeat", AggregateCursor.readsEachMatchOnce(node, byField, client("person")));
         Plan hop = new Plan(person, new RelationOp(new AsgEBase<>(new Rel(2, "Own", Rel.Direction.R, null, 0))), person);
-        assertFalse(AggregateCursor.readsEachMatchOnce(hop, schema("person")));
+        assertFalse(AggregateCursor.readsEachMatchOnce(hop, schema("person"), client("person")));
+    }
+
+    private static MappingMetadata mapping(String field, String type, String format) {
+        Map<String, Object> definition = new HashMap<>();
+        definition.put("type", type);
+        if (format != null) {
+            definition.put("format", format);
+        }
+        return new MappingMetadata("_doc", Collections.singletonMap("properties", Collections.singletonMap(field, definition)));
+    }
+
+    @Test
+    public void testDatesAreReadInTheOneFormatTheIndicesAgreeOn() {
+        Set<String> born = Collections.singleton("born");
+        assertEquals("yyyy", AggregateCursor.dateFormats(born, Arrays.asList(mapping("born", "date", "yyyy"), mapping("other", "date", null)))
+                .get("born").pattern());
+        assertEquals("OpenSearch's default", "strict_date_optional_time||epoch_millis",
+                AggregateCursor.dateFormats(born, Arrays.asList(mapping("born", "date", null))).get("born").pattern());
+        assertTrue("two formats", AggregateCursor.dateFormats(born,
+                Arrays.asList(mapping("born", "date", "yyyy"), mapping("born", "date", null))).isEmpty());
+        assertTrue("not a date field", AggregateCursor.dateFormats(born, Arrays.asList(mapping("born", "long", null))).isEmpty());
+        assertTrue("not mapped", AggregateCursor.dateFormats(born, Collections.emptyList()).isEmpty());
+    }
+
+    @Test
+    public void testADateKeyUsesTheFormatOfItsIndex() {
+        AsgAggregation byColor = columns(Column.key("color", "d", "color"), COUNT);
+        TraversalCursorContext context = context(byColor);
+        Mockito.when(context.getOntology()).thenReturn(Ontology.OntologyBuilder.anOntology().withOnt("o").withProperties(
+                Collections.singleton(new com.yangdb.fuse.model.ontology.Property("color", "color", "date"))).build());
+        AggregateCursor cursor = new AggregateCursor(context, new Matches(Arrays.asList(match("p1", null, "d1", "2020"))), 10, 10,
+                Collections.singletonMap("color", DateFormatter.forPattern("yyyy")));
+        assertEquals("[[2020-01-01T00:00:00.000Z, 1]]", run(cursor, OnBreach.truncate, 10).getRows().toString());
+    }
+
+    @Test
+    public void testTheRelationshipsOfOneDocumentWithAnArrayOfIdsAreDifferent() {
+        Assignment<Entity, Relationship> first = match("o1", null, "d1", null);
+        Assignment<Entity, Relationship> second = match("o1", null, "d2", null);
+        for (Assignment<Entity, Relationship> match : Arrays.asList(first, second)) {
+            Relationship relationship = match.getRelationships().get(0);
+            relationship.setrID("Own:doc1");
+            relationship.seteID1("o1");
+            relationship.seteID2(match.getEntities().stream().filter(e -> e.geteTag().contains("d")).findFirst().get().geteID());
+        }
+        assertEquals("[[2]]", run(columns(new Column("n", Function.count, true, "o", null)), Arrays.asList(first, second, first))
+                .getRows().toString());
+    }
+
+    @Test
+    public void testAPlainScanMayCountMoreThanMaxNodesOverItsPages() {
+        // Q68: paging the same rows is not stopped by maxNodes either
+        List<Assignment<Entity, Relationship>> rows = Collections.nCopies(2500, OWNERS.get(0));
+        Matches scan = new Matches(rows) {
+            @Override
+            public AssignmentsQueryResult<Entity, Relationship> getNextResults(int numResults) {
+                AssignmentsQueryResult<Entity, Relationship> page = super.getNextResults(numResults);
+                BudgetScope.current().nodes("p", page.getAssignments().iterator()).forEachRemaining(node -> { });
+                return page;
+            }
+        };
+        BudgetScope scope = new BudgetScope(new TraversalBudget(1500L, null, null, null, OnBreach.truncate), true).forAggregate();
+        TableQueryResult table = scope.run(() -> cursor(columns(COUNT), scan, 10, 100_000).getNextResults(10));
+        assertEquals("[[2500]]", table.getRows().toString());
+        assertNull(table.getTruncated());
     }
     //endregion
 }

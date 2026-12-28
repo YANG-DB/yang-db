@@ -199,6 +199,11 @@ public class CsvTraversalCursor extends BaseCursor {
         return writer.getBuffer().toString();
     }
 
+    /** an entity bound to two variables (p1 and p2 the same person) is one entity with both tags (7.13) */
+    static Optional<Entity> entity(Assignment<Entity, Relationship> assignment, String tag) {
+        return assignment.getEntities().stream().filter(x -> x.geteTag() != null && x.geteTag().contains(tag)).findFirst();
+    }
+
     /** the column's value in a row: the element's id or type, or a property as stored; null when it has none */
     static Object value(Assignment<Entity, Relationship> assignment, SpecColumn column) {
         String id;
@@ -211,9 +216,7 @@ public class CsvTraversalCursor extends BaseCursor {
             type = r.get().getrType();
             properties = r.get().getProperties();
         } else {
-            // an entity bound to two variables (p1 and p2 the same person) is one entity with both tags (7.13)
-            Optional<Entity> e = assignment.getEntities().stream()
-                    .filter(x -> x.geteTag() != null && x.geteTag().contains(column.tag)).findFirst();
+            Optional<Entity> e = entity(assignment, column.tag);
             if (!e.isPresent()) return null;
             id = e.get().geteID();
             type = e.get().geteType();

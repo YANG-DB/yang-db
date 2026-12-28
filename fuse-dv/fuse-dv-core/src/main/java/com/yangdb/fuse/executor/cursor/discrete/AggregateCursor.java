@@ -27,6 +27,7 @@ import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
 import com.yangdb.fuse.dispatcher.utils.PlanUtil;
 import com.yangdb.fuse.executor.cursor.BaseCursor;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
+import com.yangdb.fuse.executor.projection.ProjectionAggregator;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation.Column;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation.Order;
@@ -51,16 +52,24 @@ import com.yangdb.fuse.model.results.Relationship;
 import com.yangdb.fuse.model.results.TableQueryResult;
 import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
+import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
+import org.opensearch.action.support.IndicesOptions;
+import org.opensearch.cluster.metadata.MappingMetadata;
+import org.opensearch.common.time.DateFormatter;
+import org.opensearch.transport.client.Client;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 /**
  * F18: answers a Cypher {@code RETURN} with an aggregate. It reads the query's matches as the {@code paths} cursor does,
@@ -73,10 +82,12 @@ import java.util.stream.Collectors;
  * {@link com.yangdb.fuse.executor.cursor.DistinctMatches} can tell from repeats, and {@value #MAX_GROUPS_CONFIG}.
  */
 public class AggregateCursor extends BaseCursor {
-    public static final String MAX_GROUPS_CONFIG = "fuse.aggregate.maxGroups";
+    public static final String MAX_GROUPS_CONFIG = BudgetBreach.MAX_GROUPS_SETTING;
     public static final long DEFAULT_MAX_GROUPS = 10_000;
-    /** the engine's ceiling on its own cap: OpenSearch's default limit on the buckets of one answer */
+    /** the ceiling of the setting: the groups are in the engine's memory. The number is OpenSearch's own default for buckets */
     public static final long MAX_GROUPS_CEILING = 65_535;
+    /** the formats of a date field whose mapping names none */
+    private static final String OPENSEARCH_DATE_FORMAT = "strict_date_optional_time||epoch_millis";
     /** matches read from the traversal per call */
     static final int TRAVERSAL_PAGE = 1000;
 
@@ -104,33 +115,87 @@ public class AggregateCursor extends BaseCursor {
             TraversalCursorContext everything = traversal.clone();
             everything.setCursorRequest(new CreatePathsCursorRequest());
             PathsTraversalCursor paths = new PathsTraversalCursor(everything);
+            Plan plan = traversal.getQueryResource().getExecutionPlan().getPlan();
             boolean unbounded = query.getAggregation().getColumns().stream().noneMatch(Column::isDistinct)
-                    && readsEachMatchOnce(traversal.getQueryResource().getExecutionPlan().getPlan(), traversal.getSchemaProvider());
+                    && readsEachMatchOnce(plan, traversal.getSchemaProvider(), traversal.getClient());
             return new AggregateCursor(traversal, paths, maxGroups,
-                    unbounded ? Long.MAX_VALUE : paths.distinctMatches().maxTracked());
+                    unbounded ? Long.MAX_VALUE : paths.distinctMatches().maxTracked(), dateFormats(traversal, plan));
         }
 
         private final CursorFactory matches;
         private final long maxGroups;
     }
 
-    /** the plan is one search of one index, so no match comes twice and none has to be remembered */
-    static boolean readsEachMatchOnce(Plan plan, GraphElementSchemaProvider schemaProvider) {
+    /**
+     * the plan is one search of one index by document id, so no match comes twice and none has to be remembered. The
+     * name may be an alias of several indices, and a field used as the id may repeat: neither is known to be safe
+     */
+    static boolean readsEachMatchOnce(Plan plan, GraphElementSchemaProvider schemaProvider, Client client) {
         List<PlanOp> ops = PlanUtil.<Plan>flat(plan).getOps();
         if (ops.stream().filter(op -> op instanceof EntityOp).count() != 1
                 || ops.stream().anyMatch(op -> op instanceof RelationOp || op instanceof UnionOp)) {
             return false;
         }
         Set<String> indices = StandardCursorDriver.planIndices(plan, schemaProvider);
-        return indices.size() == 1 && !indices.iterator().next().contains("*");
+        for (GraphVertexSchema schema : schemaProvider.getVertexSchemas()) {
+            boolean read = schema.getIndexPartitions().filter(partitions -> StreamSupport.stream(partitions.getIndices().spliterator(), false)
+                    .anyMatch(indices::contains)).isPresent();
+            if (read && schema.getIdField().isPresent()) {
+                return false;
+            }
+        }
+        return mappings(client, indices).size() == 1;
     }
 
-    /** @param maxMatches the matches read before the count stops, because later ones may be repeats */
-    AggregateCursor(TraversalCursorContext context, Cursor<TraversalCursorContext> matches, long maxGroups, long maxMatches) {
+    /**
+     * how each date property of the aggregation is written, from the mappings of the plan's indices: an index mapped as a
+     * graph has formats of its own. A property without one known format is left out, and its values stay as stored
+     */
+    private static Map<String, DateFormatter> dateFormats(TraversalCursorContext context, Plan plan) {
+        Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
+        Set<String> dates = context.getQueryResource().getAsgQuery().getAggregation().getColumns().stream()
+                .filter(column -> column.getProperty() != null)
+                .map(column -> ontology.property(column.getProperty()).orElse(null))
+                .filter(property -> property != null && "date".equalsIgnoreCase(property.getType()))
+                .map(Property::getpType).collect(Collectors.toSet());
+        return dates.isEmpty() ? new HashMap<>() : dateFormats(dates,
+                mappings(context.getClient(), StandardCursorDriver.planIndices(plan, context.getSchemaProvider())).values());
+    }
+
+    static Map<String, DateFormatter> dateFormats(Set<String> properties, Collection<MappingMetadata> mappings) {
+        Map<String, DateFormatter> formats = new HashMap<>();
+        for (String property : properties) {
+            Set<String> found = new HashSet<>();
+            for (MappingMetadata mapping : mappings) {
+                Map<String, Object> field = ProjectionAggregator.field(mapping.sourceAsMap(), property);
+                if (field != null) {
+                    found.add("date".equals(field.get("type")) ? (String) field.getOrDefault("format", OPENSEARCH_DATE_FORMAT) : "");
+                }
+            }
+            if (found.size() == 1 && !found.contains("")) {
+                formats.put(property, DateFormatter.forPattern(found.iterator().next()));
+            }
+        }
+        return formats;
+    }
+
+    /** by concrete index; without a name OpenSearch would answer every index */
+    private static Map<String, MappingMetadata> mappings(Client client, Set<String> indices) {
+        return indices.isEmpty() ? new HashMap<>() : client.admin().indices().prepareGetMappings(indices.toArray(new String[0]))
+                .setIndicesOptions(IndicesOptions.LENIENT_EXPAND_OPEN).get().mappings();
+    }
+
+    /**
+     * @param maxMatches  the matches read before the count stops, because later ones may be repeats
+     * @param dateFormats how the indices write each date property
+     */
+    AggregateCursor(TraversalCursorContext context, Cursor<TraversalCursorContext> matches, long maxGroups, long maxMatches,
+                    Map<String, DateFormatter> dateFormats) {
         super(context);
         this.matches = matches;
         this.maxGroups = maxGroups;
         this.maxMatches = maxMatches;
+        this.dateFormats = dateFormats;
         AsgQuery query = context.getQueryResource().getAsgQuery();
         this.aggregation = query.getAggregation();
         Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
@@ -190,7 +255,7 @@ public class AggregateCursor extends BaseCursor {
         BudgetScope scope = BudgetScope.current();
         boolean strict = scope.getBudget().getOnBreach() != TraversalBudget.OnBreach.truncate;
         List<Column> columns = aggregation.getColumns();
-        Map<List<Object>, Group> groups = new java.util.LinkedHashMap<>();
+        Map<List<Object>, Group> groups = new LinkedHashMap<>();
         if (columns.stream().noneMatch(Column::isKey)) {
             groups.put(new ArrayList<>(), new Group(columns.size())); // without keys, no match is one row of zeros
         }
@@ -198,6 +263,7 @@ public class AggregateCursor extends BaseCursor {
         long read = 0;
         boolean more = true;
         while (more) {
+            scope.newPage(); // Q68: a plain scan's nodes count per page, as when its rows are paged
             List<Assignment<Entity, Relationship>> page =
                     ((AssignmentsQueryResult<Entity, Relationship>) matches.getNextResults(TRAVERSAL_PAGE)).getAssignments();
             more = page.size() == TRAVERSAL_PAGE;
@@ -268,14 +334,20 @@ public class AggregateCursor extends BaseCursor {
     }
 
     private Object value(Assignment<Entity, Relationship> match, int column) {
-        return AggregateValue.of(CsvTraversalCursor.value(match, values.get(column)), types.get(aggregation.getColumns().get(column)));
+        CsvTraversalCursor.SpecColumn read = values.get(column);
+        return AggregateValue.of(CsvTraversalCursor.value(match, read), types.get(aggregation.getColumns().get(column)),
+                dateFormats.get(read.pType));
     }
 
-    /** ids are unique per type only (Q36): an element is its type and id */
+    /**
+     * ids are unique per type only (Q36): an element is its type and id. A document with an array of ids is one
+     * relationship per id, all with the document's id, so a relationship is its two ends too
+     */
     private static Object identity(Assignment<Entity, Relationship> match, String tag) {
-        return match.getRelationByTag(tag).map(r -> Arrays.asList(r.getrType(), r.getrID()))
-                .orElseGet(() -> match.getEntities().stream().filter(e -> e.geteTag().contains(tag)).findFirst()
-                        .map(e -> Arrays.asList(e.geteType(), e.geteID())).orElse(null));
+        return match.getRelationByTag(tag).map(r -> Arrays.<Object>asList(r.getrType(), r.getrID(),
+                        new HashSet<>(Arrays.asList(r.geteID1(), r.geteID2()))))
+                .orElseGet(() -> CsvTraversalCursor.entity(match, tag)
+                        .map(e -> Arrays.<Object>asList(e.geteType(), e.geteID())).orElse(null));
     }
     //endregion
 
@@ -326,6 +398,8 @@ public class AggregateCursor extends BaseCursor {
     private final List<CsvTraversalCursor.SpecColumn> values = new ArrayList<>();
     /** the ontology type of each column that reads a property */
     private final Map<Column, String> types = new HashMap<>();
+    /** by property, how its dates are written */
+    private final Map<String, DateFormatter> dateFormats;
     private List<List<Object>> rows;
     private int next;
     private BudgetBreach truncated;
