@@ -123,6 +123,25 @@ def measure_rows(d):
                f"{num(pool.get('cpu_percent_before_max')) or 'n/a'} / {num(pool.get('cpu_percent_after_max')) or 'n/a'} %"),
               ("Heap, highest node, before / after (one reading each)", None if pool.get("heap_percent_before_max") is None and pool.get("heap_percent_after_max") is None else
                f"{num(pool.get('heap_percent_before_max')) or 'n/a'} / {num(pool.get('heap_percent_after_max')) or 'n/a'} %")]
+    st = get(d, "storage")
+    if isinstance(st, dict) and ("stages" in st or "bytes_per_row_total" in st):   # only a run that recorded the size at each stage; older files render as before
+        r += [("Data index on disk after the load, primary / total", None if st.get("primary_store_bytes") is None else
+               f"{num(st['primary_store_bytes'])} / {num(st.get('total_store_bytes')) or 'n/a'} bytes"),
+              ("Bytes per row after the load, primary / total", None if st.get("bytes_per_row_primary") is None else
+               f"{num(st['bytes_per_row_primary'])} / {num(st.get('bytes_per_row_total')) or 'n/a'}"),
+              ("Replicas of the data index", num(st.get("replicas")))]
+        for e in st.get("stages") or []:
+            if e.get("stage") != "after_projection":
+                if e.get("disk_used_percent_max") is not None:
+                    r.append(("Disk used after the load, highest node", num(e["disk_used_percent_max"], "%")))
+                continue
+            t = f"After the projection of about {num(e.get('target_rows'))} rows: "
+            h, p = (e.get("indices") or {}).get("horse") or {}, (e.get("indices") or {}).get("projection_dragons") or {}
+            r += [(t + "data index on disk, primary / total", None if h.get("primary_store_bytes") is None else
+                   f"{num(h['primary_store_bytes'])} / {num(h.get('total_store_bytes')) or 'n/a'} bytes"),
+                  (t + "saved-results index on disk, primary / total", None if p.get("primary_store_bytes") is None else
+                   f"{num(p['primary_store_bytes'])} / {num(p.get('total_store_bytes')) or 'n/a'} bytes"),
+                  (t + "disk used, highest node", num(e.get("disk_used_percent_max"), "%"))]
     for key, probes, title in (("latency_ms", LATENCY_PROBES, "Latency"), ("latency_ms_with_bulk_rows", LATENCY_BULK_PROBES, "Latency with the bulk rows loaded")):
         have = get(d, key) or {}
         if not have and key.endswith("rows"):

@@ -2,6 +2,7 @@
   "cluster_permissions": [
     "cluster_composite_ops",
     "cluster:monitor/state",
+    "cluster:monitor/nodes/stats",
     "indices:admin/template/get",
     "indices:admin/template/put",
     "indices:admin/template/delete",
