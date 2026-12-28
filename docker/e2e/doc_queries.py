@@ -2113,22 +2113,23 @@ def hop_properties_check(fuse, os_url):
                               ("Dragon", "Own", "Person", ("name", "color"), ("firstName", "lastName"))):
         # an undirected hop too, and each end found first
         for hop in ((f"<-[r:{rel}]-",) if y == "Person" else (f"-[r:{rel}]->", f"-[r:{rel}]-")):
-            for wx, wy in (("", ""), (" {id: '1'}", ""), ("", " {id: '1'}")):
+            node = "10" if rel == "Fire" else "1"  # one with such relationships, both ways
+            for wx, wy in (("", ""), (f" {{id: '{node}'}}", ""), ("", f" {{id: '{node}'}}")):
                 q = f"MATCH (x:{x}{wx}){hop}(y:{y}{wy}) RETURN " + ", ".join([f"x.{p}" for p in px] + [f"y.{p}" for p in py])
                 status, body = post_cypher(fuse, q, page_size=50)
                 nodes, wrong = 0, []
                 if status == 201:
                     page = body["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
                     for e in (e for row in page.get("assignments") or [] for e in row["entities"]):
-                        node = stored[e["eType"]].get(e["id"])
-                        if node is None:
+                        doc = stored[e["eType"]].get(e["id"])
+                        if doc is None:
                             continue  # a relationship to a node the sample data does not have
                         nodes += 1
-                        want = {p: str(node[p]) for p in (px if e["eTag"] == ["x"] else py) if node.get(p) is not None}
+                        want = {p: str(doc[p]) for p in (px if e["eTag"] == ["x"] else py) if doc.get(p) is not None}
                         got = {p["pType"]: str(p.get("value")) for p in e.get("properties") or []}
                         if got != want:
                             wrong.append(f"{e['eTag'][0]} {e['id']}: {got}, stored {want}")
-                ok = status == 201 and not wrong and (nodes > 0 or bool(wx or wy))
+                ok = status == 201 and not wrong and nodes > 0
                 failed += not ok
                 print(f"  {'PASS' if ok else 'FAIL':5} {q}: {nodes} nodes" + ("" if ok else f", status {status}, {wrong[:1]}"))
     return failed
