@@ -4293,6 +4293,22 @@ else: sys.exit("unexpected call " + call)
             self.assertIn("slice_test", r.stderr)
         self.assertRegex(self.workflow(), r"(?m)^      slice_test:\n(?:        .*\n)*?        type: boolean\n        default: false$")
 
+    def test_the_agg_bench_is_off_unless_asked_for_and_needs_a_whole_number_of_rows(self):
+        self.put("instance", "running")
+        for off in ({}, {"SMOKE_AGG_BENCH": ""}, {"SMOKE_AGG_BENCH": "false"}):
+            self.assertEqual(0, self.ec2("preflight", **off).returncode)
+            self.assertEqual(0, self.ec2("start", **off).returncode)
+        self.assertNotIn("AGG_BENCH", self.get("instance.log"))
+        self.assertEqual(0, self.ec2("start", SMOKE_AGG_BENCH="true").returncode)
+        self.assertIn(" --setenv=SMOKE_AGG_BENCH=true ", self.get("instance.log"))
+        self.assertEqual(0, self.ec2("preflight", SMOKE_AGG_BENCH="true", SMOKE_PROJECTION_ROWS="100000000", SMOKE_PROJECTION_SIZES="100000").returncode)   # it caps nothing
+        for bad in ({"SMOKE_AGG_BENCH": "$(id)"}, {"SMOKE_AGG_BENCH": "true", "SMOKE_PROJECTION_ROWS": "many"}):
+            r = self.ec2("preflight", **bad)
+            self.assertEqual(2, r.returncode)
+            self.assertIn("agg_bench", r.stderr)
+        self.assertRegex(self.workflow(), r"(?m)^      agg_bench:\n(?:        .*\n)*?        type: boolean\n        default: false$")
+        self.assertIn("SMOKE_AGG_BENCH: ${{ github.event.inputs.agg_bench }}", self.workflow())
+
     def test_start_stops_when_one_part_of_the_arguments_is_missing(self):
         self.put("instance", "running")
         r = self.ec2("start", SMOKE_INSTANCE_TYPE="")   # attach did not read the domain's size
@@ -4426,6 +4442,16 @@ else: sys.exit("unexpected call " + call)
             self.put("checks.log", "")
             self.assertEqual(code, self.ec2("on-instance", script=d, SMOKE_SLICE_TEST=on, **env).returncode)
             self.assertEqual(ran, f"slice_test.py --endpoint {self.ENDPOINT} --split-phases --results-json results.json --summary summary.md" in self.get("checks.log"))
+        want = f"agg_bench.py --endpoint {self.ENDPOINT} --rows 100000 --results-json results.json --summary summary.md"
+        for slice_on, agg_on, code, ran_slice, ran_agg in (("false", "true", 0, False, True), ("true", "true", 0, True, True), ("false", "false", 0, False, False), ("false", "true", 3, False, False)):
+            self.put("checks", f'#!/usr/bin/env bash\necho "$*" >> "{self.tmp}/checks.log"\nexit {code}\n')
+            self.put("checks.log", "")
+            self.assertEqual(code, self.ec2("on-instance", script=d, SMOKE_SLICE_TEST=slice_on, SMOKE_AGG_BENCH=agg_on, SMOKE_PROJECTION_ROWS="100000", **env).returncode)
+            log = self.get("checks.log")
+            self.assertEqual(ran_agg, want in log)   # opt-in, and only after a run that passed
+            self.assertEqual(ran_slice, "slice_test.py" in log)
+            if ran_slice and ran_agg:
+                self.assertLess(log.index("slice_test.py"), log.index("agg_bench.py"))
         self.put("checks", f'#!/usr/bin/env bash\necho "$PYTHONUNBUFFERED" > "{self.tmp}/checks.log"\nkill -TERM $PPID\n')
         self.assertEqual(143, self.ec2("on-instance", script=d, **env).returncode)
         self.assertEqual(("done 143\n", "1\n"), (self.get("work/state"), self.get("checks.log")))   # stopped from outside: never "done 0"
