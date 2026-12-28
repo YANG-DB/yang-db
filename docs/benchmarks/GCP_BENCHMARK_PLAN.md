@@ -8,7 +8,7 @@ Status: **plan only.** Nothing in this page has run on Google Cloud. The one run
 | AWS test | On Google Cloud today | What is missing |
 |---|---|---|
 | Smoke at 1M rows ([smoke](../deploy/aws/smoke/README.md)) | Done: [gke-1m](gcp/README.md), 78 checks passed | nothing |
-| Smoke at 10M rows | Not run. `gke.sh` refuses `BULK_ROWS` above 2,000,000 | traversal budgets raised for the engine, as `budget_overrides` in the AWS `smoke.sh` does; a bigger data disk |
+| Smoke at 10M rows | Ready, not run: `gke.sh` takes `BULK_ROWS` up to 10,000,000 and raises the engine's budgets above 2,000,000, as `budget_overrides` in the AWS `smoke.sh` does ([how to run](../deploy/gcp/smoke/README.md#10-million-rows)) | the run itself; the data disk stays 50 GB (about 0.68 GiB of data, derived) |
 | Projections of 100K and 10M rows ([projection smoke](../deploy/aws/smoke/README.md)) | Only 1,000 and 100,000 (`PROJECTION_SIZES`); the 100,500-row projection is measured | the 10M projection (async write, polled progress) and its read-back; a way to run it apart from the checks |
 | 100M rows | Not possible on one OpenSearch pod | a self-managed 3-node OpenSearch, see below |
 | Slicing / shards ([slice_test](../deploy/aws/smoke/README.md), [AWS result](SLICING_5M.md)) | Not run | `slice_test.py` signs with SigV4; it needs a path that sends the OpenSearch password instead |
@@ -23,7 +23,7 @@ open. Disk sizes come from `size_plan.py` with a measured bytes per row, never a
 
 ## Order of runs
 
-1. **10M smoke:** `BULK_ROWS=10000000` with raised budgets, one OpenSearch pod, bigger disk.
+1. **10M smoke: ready.** `BULK_ROWS=10000000` with raised budgets (done in `gke.sh`), one OpenSearch pod, the same 50 GB disk, `MACHINE_TYPE=n2-standard-4` recommended.
 2. **Projections:** 100K and 10M, as in the AWS projection smoke.
 3. **3-node cluster, then 100M and slicing:** build the cluster, run the calibration, load, then the slicing test.
 4. **Multi-engine (2 pods), then the aggregation benchmark.**

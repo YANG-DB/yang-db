@@ -72,13 +72,44 @@ function that deletes the cluster). That is an option, **not built**, and it nee
 | `GCP_PROJECT` | none, required | `gcloud`'s default project is never used |
 | `ZONE` | `us-central1-a` | |
 | `MACHINE_TYPE` | `n2-standard-2` | |
-| `BULK_ROWS` | `1000000` | at most 2,000,000: more needs higher traversal budgets, not built here |
+| `BULK_ROWS` | `1000000` | 1 to 10,000,000. Above 2,000,000 the engine's traversal budgets are raised, see [10 million rows](#10-million-rows) |
 | `PROJECTION_SIZES` | `1000,100000` | sizes of the saved results |
 | `ENGINE_IMAGE` | `ghcr.io/yang-db/yang.db:0.20.0` | |
 | `ENGINE_HEAP`, `OS_HEAP` | `2g` | |
 | `OS_VERSION` | `3.10.1` | |
-| `CHECK_MINUTES` | `90` | how long to wait for the checks |
+| `CHECK_MINUTES` | `90`, or `180` when `BULK_ROWS` is above 2,000,000 | how long to wait for the checks (a limit, not a measured time) |
 | `DELAY_MINUTES` | `0` | `down` only: delete after this many minutes (0 to 270) |
+
+## 10 million rows
+
+```bash
+export GCP_PROJECT=your-project-id
+BULK_ROWS=10000000 MACHINE_TYPE=n2-standard-4 ./gke.sh run
+```
+
+**Budgets.** Up to 2,000,000 rows the image's own budgets hold and nothing is added. Above that, `gke.sh` appends three keys
+to the engine's config (they come last, so they win) with the formulas of `budget_overrides` in the
+[AWS smoke](../../aws/smoke/README.md) (the same code, a test compares them): `fuse.traversal.budget.maxNodes` = twice the rows
+(never below 5,000,000), `fuse.traversal.budget.timeoutMs` = 0.34 ms a row (never below 600,000; a starting value, **not
+measured** at this size) and `opensearch.default_search_size` = twice the rows (never below 10,000,000). At 10,000,000 rows:
+20,000,000, 3,400,000 and 20,000,000. They are recorded as `engine_budget` in `results.json`.
+
+**Disk (derived, not measured at this size).** The 1M run stored 73.2 bytes per row for the small generated rows: 10,000,000
+rows are about 732 MB (0.68 GiB) of primary data. OpenSearch stops allocating at 85% of the disk (42.5 GiB of the 50 GiB
+volume) and this setup has no replicas, so the data fits many times over; the 50 GiB default stays. Segment merges and the
+saved results need room beyond the primary data, which the run has not measured.
+
+**Machine type.** Recommended `n2-standard-4` (4 vCPUs, 16 GB): this is a judgement, **not a measurement**. The 8 GB of
+`n2-standard-2` holds the pods' memory limits (OpenSearch 5 GiB, engine 4 GiB, each on its own node), but 2 vCPUs are shared
+by the JVM, merging and the load, and a bigger node leaves more memory to the file cache. The heaps stay at 2g: the AWS
+10,000,000-row runs used an engine heap of 2g, and a bigger heap would also need the pods' memory limits in
+`yangdb-gke.yaml` raised. `n2-standard-2` is not ruled out; it was not tried. The quota: 3 x `n2-standard-4` is 12 vCPUs of
+`N2_CPUS` and `CPUS_ALL_REGIONS` (6 with `n2-standard-2`); `gke.sh preflight` checks it and `up` creates nothing when it is
+too small. A Free Trial account can't ask for more: use `e2-standard-4` (counts against `CPUS`) or another `ZONE`.
+
+**Time (estimate, not measured).** At the 1M run's 17,048 rows/s the load is about 10 minutes (10,000,000 / 17,048 = 587 s);
+the reads repeated afterwards and the other checks come on top, and the rate may fall at this size. `CHECK_MINUTES` waits 180
+minutes by default at this size; the run deletes the cluster when it ends either way.
 
 ## Rehearse without Google Cloud
 

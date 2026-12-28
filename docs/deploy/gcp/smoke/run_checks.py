@@ -27,6 +27,8 @@ def sign_in(os_url, user, password):
 def smoke_args(a, phase):
     args = ["--fuse", a.fuse, "--local-opensearch", a.opensearch, "--version", a.version, "--phase", phase,
             "--results-json", a.results, "--scale", a.scale, "--instance-type", a.machine_type, "--volume-gb", str(a.volume_gb)]
+    if a.engine_budget:
+        args += ["--engine-budget", a.engine_budget]
     if phase == "checks":
         args += ["--reset", "--feature-checks", "--engine-image", a.engine_image, "--engine-heap", a.engine_heap,
                  "--engine-host", a.machine_type, "--bulk-rows", str(a.bulk_rows), "--bulk-request-rows", str(a.bulk_request_rows),
@@ -63,6 +65,7 @@ def main(argv=None):
     p.add_argument("--bulk-rows", type=int, required=True)
     p.add_argument("--bulk-request-rows", type=int, default=250000)
     p.add_argument("--projection-sizes", required=True)
+    p.add_argument("--engine-budget", help="name=value,... the budgets gke.sh gave the engine for a load above 2,000,000 rows; recorded in results.json")
     p.add_argument("--results", default="results.json")
     a = p.parse_args(argv)
     sign_in(a.opensearch, a.user, os.environ["OPENSEARCH_PASSWORD"])
