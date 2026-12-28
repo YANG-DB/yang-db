@@ -7,6 +7,8 @@ the same run with charts: [report page](https://yang-db.github.io/yang-db/benchm
 To add a run: put its `results.json` here under a new name, give it a title in `RUNS` of `benchmarks/report/gcp_report.py`,
 and run `python3 benchmarks/report/gcp_report.py --write`.
 
+What is planned next: [the plan](../GCP_BENCHMARK_PLAN.md).
+
 Setup: three `n2-standard-2` machines (2 vCPU, 8 GB each) in `us-central1-a`, one each for OpenSearch, the engine and the client;
 2g heap for the engine and for OpenSearch, 50 GB disk, one shard, no replicas. [Architecture](../../deploy/gcp/architecture.md),
 [how to repeat it](../../deploy/gcp/smoke/README.md).

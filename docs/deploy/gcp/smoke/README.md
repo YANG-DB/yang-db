@@ -40,6 +40,22 @@ It must end with `nothing of the smoke test is left`.
 
 Step by step instead of `run`: `up`, `deploy`, `checks` (repeat as needed), `down`.
 
+## Delete later (`DELAY_MINUTES`)
+
+`DELAY_MINUTES=n ./gke.sh down` (a whole number, 0 to 270, default 0) deletes the cluster `n` minutes from now instead of now.
+Use it to keep a cluster for a look after the checks. It starts a detached `nohup` process that sleeps, then runs `down`;
+the output is in `$TMPDIR/yangdb-smoke-down-<cluster>.log` (`/tmp` by default). The script prints the process id; `kill` it to cancel.
+
+**Limits, plainly:** the process lives on the Cloud Shell machine. Closing the browser tab does not stop it, but Cloud Shell
+ends a session after a period without use and may recycle the machine, and then the process is gone and **nothing is
+deleted**. There is no guarantee. After the delay, open Cloud Shell and run `down` (without a delay) to be sure; it is safe to repeat.
+`run` ignores `DELAY_MINUTES` and deletes when it ends. Setting a delay does not make the cluster cheaper.
+
+A deletion that does not depend on a shell would be a scheduled job in the project (for example Cloud Scheduler calling a
+function that deletes the cluster). That is an option, **not built**, and it needs permissions the smoke test does not use.
+
+[Plan for larger runs](../../../benchmarks/GCP_BENCHMARK_PLAN.md).
+
 ## Cost and the Free Trial
 
 - The cluster is 3 x `n2-standard-2` (6 vCPUs) with 140 GB of balanced disk. The cost of a run is **not measured yet**:
@@ -62,6 +78,7 @@ Step by step instead of `run`: `up`, `deploy`, `checks` (repeat as needed), `dow
 | `ENGINE_HEAP`, `OS_HEAP` | `2g` | |
 | `OS_VERSION` | `3.10.1` | |
 | `CHECK_MINUTES` | `90` | how long to wait for the checks |
+| `DELAY_MINUTES` | `0` | `down` only: delete after this many minutes (0 to 270) |
 
 ## Rehearse without Google Cloud
 

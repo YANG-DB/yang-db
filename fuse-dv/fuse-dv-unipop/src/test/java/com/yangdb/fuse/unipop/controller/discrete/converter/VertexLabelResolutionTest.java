@@ -193,6 +193,51 @@ public class VertexLabelResolutionTest {
         Assert.assertTrue(convertOwn(schema, ownDocument("own2.out", "p1", "h7", "Horse")).isEmpty());
     }
 
+    /** the dragon of an Own document read with name, color and tags declared as copies on its side */
+    static List<Edge> convertOwnWithCopies(DataItem document) {
+        GraphEdgeSchema.End dragon = new GraphEdgeSchema.End.Impl(Collections.singletonList("entityB.id"), Optional.of("Dragon"),
+                Arrays.asList(new GraphRedundantPropertySchema.Impl("id", "entityB.id", "string"),
+                        new GraphRedundantPropertySchema.Impl("name", "entityB.name", "string"),
+                        new GraphRedundantPropertySchema.Impl("color", "entityB.color", "string"),
+                        new GraphRedundantPropertySchema.Impl("tags", "dragonTags", "string")));
+        GraphEdgeSchema own = new GraphEdgeSchema.Impl("Own", new GraphElementConstraint.Impl(__.has(T.label, "Own")),
+                own("Dragon").getEndA(), Optional.of(dragon), Direction.OUT, own("Dragon").getDirectionSchema(),
+                Optional.empty(), Optional.of(new StaticIndexPartitions("own")), Collections.emptyList());
+        return convertOwn(new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Person", "people"), loader("Dragon", "dragons")), Collections.singletonList(own)), document);
+    }
+
+    @Test
+    public void testTheFarNodeGetsThePropertiesItsRelationshipDocumentHolds() {
+        DataItem document = ownDocument("own3.out", "p1", "d1", "Dragon");
+        ((Map<String, Object>) document.properties().get("entityB")).put("name", "Vermithrax");
+        document.properties().put("dragonTags", Collections.singletonList("old"));
+
+        Vertex far = convertOwnWithCopies(document).get(0).inVertex();
+        Assert.assertEquals("Vermithrax", far.value("name"));
+        Assert.assertEquals("a flat field is returned as stored", Collections.singletonList("old"), far.value("tags"));
+        // color is not in the document, and the id is the node's id only
+        Assert.assertEquals(new HashSet<>(Arrays.asList("name", "tags")), far.keys());
+    }
+
+    @Test
+    public void testTheTargetsOfOneDocumentDoNotGetEachOthersProperties() {
+        DataItem document = ownDocument("own4.out", "p1", "d1", "Dragon");
+        List<Map<String, Object>> dragons = new ArrayList<>();
+        for (String id : Arrays.asList("d1", "d2")) {
+            Map<String, Object> dragon = new HashMap<>();
+            dragon.put("id", id);
+            dragon.put("type", "Dragon");
+            dragon.put("name", "name of " + id);
+            dragons.add(dragon);
+        }
+        document.properties().put("entityB", dragons);
+
+        List<Edge> edges = convertOwnWithCopies(document);
+        Assert.assertEquals(2, edges.size());
+        edges.forEach(edge -> Assert.assertTrue(edge.inVertex().keys().isEmpty()));
+    }
+
     // ---------------------------------------------------------------- F51.1: a Filter entity over the same documents
 
     static GraphVertexSchema cancelled() {

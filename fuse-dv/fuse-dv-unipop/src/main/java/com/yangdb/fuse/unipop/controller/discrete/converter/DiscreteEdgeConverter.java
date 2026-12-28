@@ -322,8 +322,18 @@ public class DiscreteEdgeConverter<E extends Element> implements ElementConverte
             }
         }
 
+        // a document with a list of targets (items: [{id, name}, ..]) does not say here which value is whose
+        boolean oneTarget = Stream.ofAll(endSchema.getIdFields())
+                .flatMap(idField -> MapHelper.values(properties, idField)).size() <= 1;
         for (GraphRedundantPropertySchema redundantPropertySchema : redundantPropertySchemas) {
-            Object propertyValue = properties.get(redundantPropertySchema.getPropertyRedundantName());
+            String field = redundantPropertySchema.getPropertyRedundantName();
+            Object propertyValue = properties.get(field);
+            // the loader's documents hold the side as an object (entityB: {name: ..}), the schema names the path
+            // (entityB.name); the id is the vertex's own, not one of its properties
+            if (propertyValue == null && oneTarget && !redundantPropertySchema.getName().equals(GlobalConstants.ID)) {
+                List<Object> values = MapHelper.values(properties, field);
+                propertyValue = values.size() > 1 ? values : values.isEmpty() ? null : values.get(0);
+            }
             if (propertyValue != null) {
                 vertexProperties.put(redundantPropertySchema.getName(), propertyValue);
             }
