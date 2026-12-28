@@ -1,0 +1,342 @@
+# F18: aggregations in Cypher (design note)
+
+Status: **proposal, 2026-12-28. Nothing is built.** For [ROADMAP](ROADMAP.md) F18 and the [0.22.0 plan](RELEASE_0.22_PLAN.md).
+Code references are to `main` at `4bb4b8600`. Units are **estimates** (small = 1, small-medium = 2, medium = 3).
+
+How each claim is known: **run** = the Cypher translator was run on the query on 2026-12-28 (no server, no OpenSearch);
+**read** = read in the code; **documented** = OpenSearch documentation, `latest`. No engine or OpenSearch was run for this note, and
+**no speed was measured**.
+
+Paths are shortened: `cypher/` is `fuse-asg/…/asg/translator/cypher/strategies/`, `cursor/` is
+`fuse-dv/fuse-dv-core/…/executor/cursor/`, `unipop/` is `fuse-dv/fuse-dv-unipop/…/unipop/`, `driver/` is
+`fuse-core/…/dispatcher/driver/`.
+
+## Recommendation
+
+1. **Two ways to compute, one answer.** The *fold* reads the matches in the engine and groups them, for any pattern. The
+   *pushdown* sends an OpenSearch aggregation instead, only when it is proven to give the same answer. Every pushdown
+   test also runs the fold and compares.
+2. **First slice: `count` with grouping, by the fold** (3 units). It answers one hop and many hops from the first day.
+3. **Then the pushdown for one node** (2 units), then `sum`, `avg`, `min` and `max` (2 units). Release the three together: the
+   fold alone refuses large scans (section 4.1).
+4. **Hops are not pushed down yet.** An aggregation over relationship documents can count matches the engine would drop
+   (section 4.4).
+5. **A new result type, `table`**, with columns and rows. The existing row shape holds entities and relationships, not values.
+
+## 1. Today
+
+Every aggregate in `RETURN` is refused with HTTP 400 (**run**; the status is **read**). The code and message are:
+
+| Query (after `MATCH …`) | Error code | Message starts with | Where |
+|---|---|---|---|
+| `RETURN count(*)`; the same for `count(d)`, `count(DISTINCT d)`, `sum`, `avg`, `min`, `max`, `collect` | `Unsupported Cypher RETURN` | `the expression 'count(*)' is not supported` | `cypher/expressions/ReturnClauseNodeCypherTranslator.java:117` |
+| `RETURN p.firstName, count(*)` | same | same: the key is accepted, the count refused | `:117` |
+| `RETURN count(d) AS n` | same | `the alias in 'n AS n' is not supported` | `:98` |
+| `RETURN DISTINCT p.firstName` | same | `RETURN DISTINCT is not supported (the result already has no duplicate rows)` | `:86` |
+| `… SKIP 5` | same | `SKIP is not supported (it would be ignored)` | `:136` |
+| `… LIMIT 5` | same | `LIMIT is not supported without ORDER BY search.score(n) DESC (it would be ignored)` | `:139` |
+| `… ORDER BY n DESC` | same | `this ORDER BY is not supported (it would be ignored)` | `:146` |
+| `WITH p, count(d) AS n WHERE n > 2 RETURN p` | `Unsupported Cypher clause` | `The WITH clause is not supported: only MATCH ... [WHERE ...] RETURN is translated` | `cypher/MatchCypherTranslatorStrategy.java:112,204` |
+
+The `RETURN` messages end with `Supported: RETURN *, whole pattern variables (RETURN p, o) and properties of pattern variables (RETURN d.name).`
+
+**What already aggregates** (**read**):
+
+| Existing | What it does | Use for F18 |
+|---|---|---|
+| `WHERE count(r) > 2` (`cypher/expressions/CountExpression.java:47`) | Non-standard: filters start nodes by their number of relationships | None. Refuse it together with aggregates |
+| `count` cursor (`cursor/discrete/CountTraversalCursor.java:66-96`) | Reads every match, counts elements per **type** | The model for reading to the end; its output isn't Cypher's |
+| Planner count (`unipop/controller/discrete/DiscreteElementReduceController.java:83-116`) | One search, `track_total_hits`, for one node or one node's relationships. `min`, `max`, `avg` throw "Please implement me" | Its search building (`:203-244`) |
+| `neighbourhood` cursor (`cursor/discrete/NeighbourhoodCursor.java:374-408`) | Traverses, then one `terms`, plus `stats` for a number, over the reached ids | The pattern: wraps the `paths` cursor, answers once |
+| Saved results (`fuse-dv/fuse-dv-core/…/executor/projection/ProjectionAggregator.java:87-175`) | `terms`, `stats`, `cardinality` over a projection | Its mapping lookup (`:245-268`). Today's workaround for agents |
+| `unipop/controller/search/AggregationBuilder.java` | Builder with `terms`, `stats`, `min`, `max`, `avg`, `cardinality`; no `sum`, no `composite` | Not needed: `stats` gives the sum |
+| `csv` cursor (`cursor/discrete/CsvTraversalCursor.java:111-165`) | Columns and values from the return spec | Reading a property's value out of a match |
+
+## 2. Grammar for v1
+
+```
+MATCH pattern [WHERE …]
+RETURN item [AS name], …            at least one item is an aggregate
+[ORDER BY column [ASC|DESC], …] [SKIP n] [LIMIT n]
+```
+
+| Form | v1 | Meaning |
+|---|---|---|
+| `count(*)` | yes | matches in the group |
+| `count(x)`, x a node or relationship | yes | the same as `count(*)`: without `OPTIONAL MATCH`, x is never null |
+| `count(x.p)` | yes | matches where the property has a value |
+| `count(DISTINCT x)`, `count(DISTINCT x.p)` | yes, exact, by the fold | different elements (type and id), or different values |
+| `sum(x.p)`, `avg(x.p)` | slice 3 | numeric properties only |
+| `min(x.p)`, `max(x.p)` | slice 3 | **They fit**: `stats` returns them with the sum. Numbers and dates; not strings (a metric aggregation can't take them) |
+| Keys `x.p` | yes | every item that isn't an aggregate is a grouping key, as in Cypher |
+| Key `x` (a whole node) | no, with a hint | the message says: group by `x.id, x.name` |
+| `AS name` | yes, with an aggregate | without `AS` the column is named by its text, such as `count(*)`. Two columns with one name are refused |
+| `ORDER BY` a column, by alias or by the same text | yes | nulls last ascending, first descending, as in Cypher |
+| `SKIP n`, `LIMIT n`, whole numbers | yes | applied to groups, after ordering |
+
+**Refused, each with its own message** under `Unsupported Cypher RETURN`:
+
+- `collect`, `percentileCont`, `percentileDisc`, `stDev`, and `sum(DISTINCT …)` or `avg(DISTINCT …)`;
+- arithmetic on or inside an aggregate (`count(*) + 1`, `sum(a.x * 2)`): F39;
+- `sum` or `avg` of a string, date, boolean, enum, geo or vector property;
+- `ORDER BY` something that isn't a returned column, and `ORDER BY search.score(…)`;
+- `RETURN *` beside an aggregate, and `RETURN DISTINCT` with one;
+- an aggregate with `shortestPath()`, a variable-length relationship, `WHERE count(r) > n` or the old `distinct(f)`: later, each needs its own check.
+
+**Filtering groups** (`HAVING` in SQL) is `WITH … WHERE` in Cypher, and stays refused until F40. The error should name the
+workaround: `ORDER BY n DESC LIMIT k`. Accepting one fixed `WITH` form now would create a second meaning to keep.
+
+**No groups.** With no keys, zero matches give one row: `count` 0, `sum` 0, `avg` / `min` / `max` null. With keys, zero matches
+give no rows.
+
+**Aliases without an aggregate** (`RETURN d.name AS n`) stay with F39. F39 can reuse the `table` result.
+
+## 3. Result and clients
+
+```json
+{"resultType": "table",
+ "columns": ["p.firstName", "n"],
+ "rows": [["Elinor", 12], [null, 3]]}
+```
+
+`queryId`, `cursorId` and `timestamp` come from `QueryResultBase`, as for other results. `truncated` is never set (4.1). Values keep their JSON type.
+Rows are arrays, so column order is kept and a null cell is visible.
+
+- **Which cursor.** `forwardPaths` (the default of `GET /fuse/query/cypher/run`) and `paths` answer with a table. No new cursor
+  type: the query decides. Every other cursor (`graph`, `count`, `projection`, `neighbourhood`, `csv`, …) is refused with 400, in
+  the place that already refuses cursors for variable-length patterns (`driver/CursorDriverBase.java:125-145`). `csv` is an easy
+  later addition.
+- **Compatibility.** These queries fail today, so no working query changes. But an **old client can misread the new answer**:
+
+| Client | Today's code, given a `table` | Change |
+|---|---|---|
+| Python | `_rows_of` knows assignments, nodes and hits, so it would return **no rows and no error** (`clients/python/src/yangdb/results.py:11-23`) | read `rows` as dicts by column; say the minimum client version in the release note |
+| Java `FuseClient` | `resultType` picks the class from a fixed list (`QueryResultBase.java:52-58`), so an older jar should fail to parse it (not tried) | comes with the new model class |
+| MCP server | passes the JSON through (`YangDbTools.runCypher`) | rewrite the guidance that says `count` is refused (`AgentGuidance.java:68-70,84,132`) |
+| OpenAPI, Swagger | no such type | add it, and an example |
+
+## 4. Computing it
+
+### 4.1 The fold: any pattern
+
+A new cursor wraps `PathsTraversalCursor`, as `NeighbourhoodCursor` does (`:127`). It reads matches 1,000 at a time and keeps
+one accumulator per group. It never holds all matches. Planning, join order, hops, `OR` and derived entities work as today,
+because the traversal is the same.
+
+- **Correct by construction.** `DistinctMatches` already gives one row per match and drops paths that use a relationship
+  twice (`cursor/DistinctMatches.java:76-94`). That is Cypher's row count.
+- **Fetch only what is needed.** Keys and aggregated properties go into the existing return spec, so OpenSearch sends only
+  those fields. **Trap:** an empty spec means "everything" (`AsgQuery.java:137-141`), so a bare `count(*)` would fetch every
+  property. The aggregation must say "nothing" explicitly.
+- **Cost.** It reads every match, so the time grows with matches, not groups. Not measured.
+- **Limits.** The shipped budgets apply: 5,000,000 nodes, 1,000,000 ids entering a hop, 100,000 relationships per node and 10 minutes
+  (`application….conf:100-105`). Past any of them the answer is 422.
+  That is why slice 2 must ship with slice 1.
+
+**Four cases must fail instead of answering a wrong number** (**read**):
+
+1. **`onBreach: truncate`.** A truncated list of rows is still useful; a truncated count is wrong. An aggregate always
+   uses `fail`. (The `count` cursor returns a lower count with a flag: [traversal budgets](../tutorial/sample/dragons/traversal-budgets.md).)
+2. **More than 1,000,000 matches.** `DistinctMatches` then stops remembering, logs a warning, and a repeated match is counted
+   twice (`:86-92`). Refuse past the limit, unless the plan can't repeat a match. One node, one search can't.
+3. **More than 10,000 values of a derived entity.** `DerivedVertexSearch` reads the first 10,000 and reports nothing (`:64,142`).
+   Refuse when OpenSearch reports values left over (`sum_other_doc_count`).
+
+4. **A shard that failed or a search that timed out.** OpenSearch can answer with the shards that worked. The engine's searches
+   don't check for that (only `StandardCursorDriver.java:166` refuses partial results). Every search of an aggregate must
+   refuse them, in both ways.
+
+Cases 2, 3 and 4 can already affect the `count` cursor today. They are flagged at the end, not fixed here.
+
+### 4.2 The pushdown: one node
+
+`MATCH (d:Dragon) WHERE d.power > 50 RETURN d.color, count(*)` becomes one search with `size: 0`, on the same query the
+planner's count sends:
+
+| Cypher | OpenSearch |
+|---|---|
+| no keys, `count(*)` | hit total, `track_total_hits: true` |
+| keys | `composite`, one `terms` source per key, `missing_bucket: true` |
+| `count(*)` in a group | the bucket's `doc_count` |
+| `count(x.p)` | `filter` + `exists`, not `value_count`, which counts each value of an array (documented) |
+| `sum`, `avg`, `min`, `max` | one `stats` per property |
+
+**Why `composite`, not `terms`.** A `terms` aggregation on several shards returns approximate counts and may miss groups
+(documented). `composite` pages through all groups with `after_key`. It can't sort by a count, so:
+
+- `ORDER BY` on keys, or none: `composite` returns groups in key order, so `LIMIT` can stop early. Cypher's null order needs
+  `missing_order`.
+- `ORDER BY` on an aggregate: read all groups, sort in the engine. A top-k from `terms` would be faster but can be wrong.
+
+**When it is used.** All of these must hold, else the fold runs:
+
+1. The plan is one node with its filter: no hop, no union from an `OR` (close to `StandardPageDriver.isPlainScan`; share it).
+2. The type has documents of its own (not a derived entity). A Filter entity's own query must be in the search (test it).
+3. The type is stored in one schema and one index. A class with subtypes (F47) folds in v1. So does a type spread over several
+   indices: the fold counts a node with the same type and id in two of them once, an aggregation twice.
+4. There is no `knn` or search-score condition: `knn` picks its hits per shard.
+5. The key and value fields pass the checks in 4.3.
+
+The profile and the plan print must say which way ran, and why the pushdown was refused. Otherwise a slow count can't be explained.
+
+### 4.3 Where OpenSearch and Cypher differ
+
+| Topic | Difference | Rule |
+|---|---|---|
+| **Missing or null** | `composite` drops documents without the key by default (documented); Cypher has a null group | `missing_bucket: true` |
+| **Arrays** | A document with two values lands in two buckets. The ontology and the mapping don't say a field holds arrays | In the first search, compare `value_count` with the documents that have the field. If they differ, fold. In the fold an array of one value, or of equal values, is that value, because the check can't see it; any other array is one key, and `sum`, `avg`, `min` and `max` over it are refused |
+| **Text** | Groups need the exact sub-field, `name.keyword`, as in `NeighbourhoodCursor.java:236-239` | No exact sub-field: fold |
+| **`ignore_above`** | Our own mappings don't set it (`ElasticIndexProviderMappingFactory.java:654-698`), but an existing index mapped as a graph may. Longer values would be counted as null | Read the mapping; if it is set, fold |
+| **`normalizer`, `null_value`** | On an existing index these change the indexed value, so groups differ from the rows | Read the mapping; if one is set, fold |
+| **Numbers stored as text** | `"12"` and `12` in a numeric field are one bucket, but two values in the JSON | The fold converts to the property's type first |
+| **`_doc_count`** | A document with this field (rollups write it) counts as many in a bucket (the field type is in the 3.10.1 jar; behaviour not tested) | If any document has it, fold |
+| **Whole-number sums** | OpenSearch adds in floating point (`SumAggregator`, checked in the 3.10.1 jar): exact only up to 2^53. `min` and `max` of larger numbers are rounded too | From `stats`: if `count × max(abs(min), abs(max))` is 2^53 or more, fold, also for `min` and `max` alone. The fold adds with an overflow check and refuses past the 64-bit range |
+| **`float` fields** | OpenSearch adds the stored 32-bit value; the fold reads the JSON text. `0.1` differs from the 8th digit | The fold rounds to 32 bits first, for keys, `min` and `max` too. Tests allow a small relative difference for `avg` and decimal `sum` |
+| **`avg` of whole numbers** | Both return a decimal | None |
+| **`sum` type** | `stats` always returns a decimal | Return a whole number for `int` and `long` |
+| **Dates as keys** | Buckets hold milliseconds; rows show the stored text, in one of three formats | One function turns both into one form (question 5) |
+| **`DISTINCT`** | `cardinality` is approximate (documented) | Never use it for Cypher. Fold; later, `composite` with the value as an extra source is exact |
+| **Nested fields** | An aggregation on a nested field counts nested documents, not nodes | Fold in v1 |
+
+Without `_doc_count`, `doc_count` counts root documents, and one document is one node, so it equals the number of matches. The engine has no
+parent-child (`join`) mapping to consider.
+
+### 4.4 Why hops wait
+
+For `(p:Person)-[:Own]->(d:Dragon) RETURN p.name, count(*)`, one aggregation over the `own` index is tempting. A relationship with its
+own index is stored twice, so `direction = out` gives one document per relationship. It would still differ from the matches:
+
+- **Missing ends.** The engine looks every far node up by id and type, and drops the relationship if the node is missing
+  (`DiscreteVertexFilterController.java`, `filterVertices`). An aggregation would count it.
+- **Filters and keys on the nodes** only work if the relationship document has copies of those fields (redundant fields),
+  and copies can be missing. The tutorial's CSV files don't fill them.
+- **Repeated relationships.** Two hops over one type need "no relationship twice", which an aggregation can't check.
+
+Two later cases are exact:
+
+1. **Derived ends** (event data, such as flights to airports). The far node has no documents, so there is nothing to look
+   up. `RETURN a.id, count(*)` is one aggregation on the event index. This suits telemetry best.
+2. **Declared foreign keys** (F49). A mapping that promises both ends exist removes the first problem.
+
+Both are 3 units or more. **Join order** doesn't change in v1: the planner picks the start with the fewest nodes, and the
+result is the same from any start. [JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md)'s far-side filter would speed up the fold too.
+
+### 4.5 Limits and paging
+
+- **Groups.** A new limit, `maxGroups`, default 10,000, at most 65,535 (OpenSearch's default limit on buckets in one answer). Past
+  it: 422, naming the limit. Not a silent cut. With `LIMIT` and no
+  ordering by an aggregate, the pushdown may stop early, so it can answer where the fold answers 422. That is a difference in
+  reach, not in the answer.
+- **Pages.** The first page computes all groups; later pages read them from memory. A page shorter than asked ends the
+  cursor, as for rows (`Cursor.isExhausted`). Reading `composite` pages on demand would save memory, but not in v1.
+
+## 5. Snapshots and several engines
+
+- **Point in Time.** With `"consistent": true`, the fold gets the snapshot for free. The pushdown must send the Point in Time
+  itself: today's planner count doesn't, it names indices.
+- **More than one `composite` page** without a snapshot can mix two states of the index. Recommended: open a Point in Time before
+  the first page of any aggregate with keys, and close it when the groups are read.
+- **Another engine task.** The groups are in one engine's memory, so a later page asked elsewhere gets 409, as `count` does today.
+  The aggregate must be kept out of `CONTINUING_CURSORS` (`CursorDriverBase.java:152-154`), which goes by request class: `paths` is
+  on that list, so the check has to look at the query too. Replay on a snapshot is possible later (1 unit).
+- **Mixed versions.** The saved query is JSON that ignores unknown fields (`AsgQuery.java:75`). An older engine that reads a saved
+  aggregate would answer with **plain rows**. During a rolling upgrade, finish the upgrade before using aggregates. The release
+  note and the [AWS guide](../deploy/aws.md) must say so.
+
+## 6. Where each change goes
+
+No new dependency between modules; the [layer table](../tutorial/architecture/modules.md#the-layers-are-a-contract) stays as it is.
+
+| Layer | Module | Change | Reuses |
+|---|---|---|---|
+| L0 | `fuse-model` | `AsgAggregation` (keys, aggregates, order, skip, limit) as a field of `AsgQuery`; `TableQueryResult` | the way `returnSpec` and `variableLength` are carried |
+| L2 | `fuse-core` | refuse other cursors; keep aggregates from continuing elsewhere | `variableLengthRefusal`, `mayContinue` |
+| L3 | `fuse-asg` | translate and refuse in `ReturnClauseNodeCypherTranslator`; the selection strategies fetch nothing for `count(*)` | `checkProperty`, `element`, the return spec |
+| L3 | `fuse-dv-unipop` | slice 2: one class that builds and reads the aggregation. Move `buildVertexQuery` out of `DiscreteElementReduceController` so both use it | the search appenders |
+| L4 | `fuse-dv-core` | `AggregateCursor` (the fold), the choice between the two ways, `maxGroups` | `PathsTraversalCursor`, the budgets, `ProjectionAggregator.fieldType` |
+| L6 | `fuse-dv-epb` | keep the new field when a query is split (`AsgUnionSplitQueryTransformer.java:56-75`); the same in `AsgQueryUtil.java:841-845` | |
+| L7 and outside | `fuse-service`, `fuse-mcp`, `clients/python` | OpenAPI, guidance, `table` rows | |
+
+`unipop-core` stays untouched. Its `ReduceQuery` controller returns a single `long`, so it can't carry groups.
+
+**New public contracts:** `resultType: "table"` and its `rows` in the Python client; the `maxGroups` setting and its 422 budget name;
+the 400 for other cursors; the way used, in the profile and plan print; the new field in saved queries.
+
+## 7. Options and plan
+
+| Option | Units | For | Against |
+|---|--:|---|---|
+| **A. Full `count` / `sum` / `avg` / `min` / `max` at once** | 7 | one release note | one large engine PR; the riskiest parts are reviewed together |
+| **B. Slices, fold first (recommended)** | 3 + 2 + 2 | hops work at once; the fold checks the pushdown | slice 1 alone refuses large scans |
+| **C. Pushdown first, one node only** | about 4 | fast on large indices | no hops, which is what a graph query is for; nothing to check it against |
+| **D. Only improve the projection route** | 1 to 2 | no engine risk | not Cypher; writes every row first |
+
+| Slice | Content | Units |
+|---|---|--:|
+| **1** | grammar, `table`, fold: `count` (also `DISTINCT`), keys, aliases, `ORDER BY` / `SKIP` / `LIMIT`, clients and docs | 3 |
+| **2** | pushdown of `count` for one node, with or without keys | 2 |
+| **3** | `sum`, `avg`, `min`, `max`, both ways | 2 |
+| Later | hops with derived ends (3), whole nodes as keys (1), `csv` (1), continuing on another engine (1), groups filtered with `WITH` (F40) | |
+
+Total 7 units, against 5 in the 0.22.0 plan: the difference is having both ways. At the plan's rate of about $10 a unit, slice 1 is about $30
+(the plan says $25 to $35 for a count-only slice) and all three about $70. Opus for the engine, Sonnet for clients and docs.
+
+**Risks**
+
+| Risk | Answer |
+|---|---|
+| A pushdown that is wrong without an error | the checks in 4.3, and every pushdown test compared with the fold |
+| Users expect all counts to be fast | the plan print names the way used; the docs say what is pushed down |
+| `RETURN p.name, count(*)` merges two people with one name | correct Cypher, but surprising: put `p.id` in the docs' examples |
+| A new query copy loses the aggregation, and rows come back | a test for each place that copies `AsgQuery` |
+
+### Tests
+
+| Use case | Test |
+|---|---|
+| Each accepted and refused form | `CypherReturnTranslatorTest`: code and message; its `count(d)` and alias refusals change |
+| The field survives copies and saving | `AsgUnionSplitQueryTransformer`, `AsgQueryUtil`, `PlanCodecTest`-style JSON round trip |
+| Fold | unit: nulls, zero matches with and without keys, `DISTINCT`, order with nulls, `SKIP` past the end, paging, `maxGroups`, 64-bit overflow, arrays |
+| The four refusals in 4.1 | one test each, with low limits |
+| Pushdown body | `QueryDslAssert`: `composite`, `missing_bucket`, `size: 0`, filter entity query |
+| Pushdown equals fold | embedded OpenSearch, 3 shards: missing keys, arrays, `ignore_above`, sums and `max` past 2^53, `float`, dates, `normalizer`, `null_value`, `_doc_count`, numbers stored as text, more groups than one `composite` page. With `LIMIT` and no `ORDER BY` the two may pick different groups, so compare those with an order |
+| Hops | 1 and 2 hops, undirected, one type twice, `OR`, derived entity, a relationship whose far node is missing |
+| Snapshot and engines | write between `composite` pages; a later page on another engine gives 409 |
+| End to end | `docker/e2e/doc_queries.py`: expected counts computed from the tutorial's CSV files |
+| Coverage lists | `docs/spec/cypher-coverage.yml` and the TCK run: how many of the refused scenarios now pass |
+| Clients | Python recorded answers; `AgentGuidanceTest` |
+
+### What to measure
+
+Nothing here has numbers yet. In slice 2, on the LDBC data and one large single index:
+
+1. Fold against pushdown for one node, with 10, 1,000 and 10,000 groups: time, OpenSearch time, bytes read.
+2. The fold on 1 and 2 hops against reading the same rows with `paths`, and against `projection` + aggregate.
+3. Engine memory at 1,000,000 matches and 10,000 groups.
+4. The cost of the array check, which adds two aggregations per field to the first search.
+5. How far a `terms` top-k is from the exact answer. Only this could justify offering it.
+
+## 8. Open questions for the owner
+
+1. **Slices or all at once?** Recommended: option B, three PRs, released together in 0.22.0.
+2. **Is 7 units acceptable, against 5 in the plan?** Recommended: yes. To stay at 5, drop slice 3 (`sum`, `avg`, `min`, `max`), not the fold.
+3. **`table` as a new result type?** Recommended: yes. Old Python clients would show no rows, so the release note must name the
+   minimum version.
+4. **Should an aggregate ever return a partial number, flagged?** Recommended: no, always 422, also when the caller asks for `truncate`.
+5. **How should a date key look?** Recommended: ISO 8601 in UTC, both ways. Plain rows keep the stored text, so the two can differ.
+6. **Whole nodes as keys (`RETURN p, count(*)`)?** Recommended: refuse in v1 with a hint to use `p.id`. It is common Cypher, so take it next.
+7. **An approximate `count(DISTINCT)` for very large data?** Recommended: not in Cypher's `count`. If needed, a separately named function.
+8. **`maxGroups` of 10,000?** Recommended: yes, as a setting. It is the same default as the neighbourhood cursor's `maxIds`; not measured.
+9. **What comes after slice 3?** Recommended: pushdown for hops with derived ends, since it serves the telemetry work. Then F39, which can
+   reuse the table.
+
+## Found on the way (flagged, not fixed)
+
+- The alias refusal prints the alias twice (`'n AS n'` for `count(d) AS n`): `ReturnClauseNodeCypherTranslator.java:98` (**run**).
+- The `count` cursor can count a repeated match again after 1,000,000 matches, with only a log warning: `DistinctMatches.java:86-92` (**read**;
+  the limit is described in ROADMAP 7.13).
+- A search that starts at a derived entity with more than 10,000 values silently drops the rest: `DerivedVertexSearch.java:64,142`
+  (**read**; the limit is known, the silence isn't in KNOWN_ISSUES).
+- A search with failed shards or a timeout is not checked in the engine's code, so rows and counts could be short without an error
+  (**read**; not reproduced).
+- `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**).
