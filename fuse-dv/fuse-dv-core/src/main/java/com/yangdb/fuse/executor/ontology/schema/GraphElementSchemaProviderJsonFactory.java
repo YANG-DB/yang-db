@@ -435,11 +435,13 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
 
     /**
      * an end of a relationship document: its label is the vertex type; a Filter entity's documents store its base's
-     * type (F51.1). At the far end (B) a Filter entity is its base: the far-end check makes it the Filter entity
+     * type (F51.1). At the far end (B) a Filter entity is its base: the far-end check makes it the Filter entity.
+     * {@code side} is the side its redundant fields are declared for; a document stores the near end under entityA, the far
+     * one under entityB, so in the {@code in} copy the fields declared for entityA are found under entityB
      */
     private GraphEdgeSchema.End edgeEnd(String idField, String type, boolean near, String side, Relation r) {
         String base = baseOf(type);
-        List<GraphRedundantPropertySchema> redundant = getGraphRedundantPropertySchemas(side, base, r);
+        List<GraphRedundantPropertySchema> redundant = getGraphRedundantPropertySchemas(side, near ? ENTITY_A : ENTITY_B, base, r);
         if (base.equals(type)) {
             return new GraphEdgeSchema.End.Impl(Collections.singletonList(idField), Optional.of(type), redundant);
         }
@@ -514,7 +516,7 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
     }
 
 
-    private List<GraphRedundantPropertySchema> getGraphRedundantPropertySchemas(String entitySide, String entityType, Relation rel) {
+    private List<GraphRedundantPropertySchema> getGraphRedundantPropertySchemas(String entitySide, String storedSide, String entityType, Relation rel) {
         List<GraphRedundantPropertySchema> redundantPropertySchemas = new ArrayList<>();
         //verify ontology
         accessor.$element(entityType)
@@ -525,14 +527,14 @@ public class GraphElementSchemaProviderJsonFactory implements GraphElementSchema
                         throw new FuseError.FuseErrorException(new FuseError("Schema generation exception", " Element " + entityType + " not containing " + ID + " metadata property "));
         });
         validateRedundant(entityType, entitySide, rel.getRedundant());
-        redundantPropertySchemas.add(new GraphRedundantPropertySchema.Impl(ID, String.format("%s.%s", entitySide, ID), "string"));
+        redundantPropertySchemas.add(new GraphRedundantPropertySchema.Impl(ID, String.format("%s.%s", storedSide, ID), "string"));
         //add all RedundantProperty according to schema
         validateRedundant(entityType, entitySide, rel.getRedundant());
         rel.getRedundant()
                 .stream()
                 .filter(r -> r.getSide().contains(entitySide))
                 .forEach(r -> {
-                    redundantPropertySchemas.add(new GraphRedundantPropertySchema.Impl(r.getName(), String.format("%s.%s", entitySide, r.getName()), r.getType()));
+                    redundantPropertySchemas.add(new GraphRedundantPropertySchema.Impl(r.getName(), String.format("%s.%s", storedSide, r.getName()), r.getType()));
                 });
         return redundantPropertySchemas;
     }

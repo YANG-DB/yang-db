@@ -193,6 +193,26 @@ public class VertexLabelResolutionTest {
         Assert.assertTrue(convertOwn(schema, ownDocument("own2.out", "p1", "h7", "Horse")).isEmpty());
     }
 
+    @Test
+    public void testTheFarNodeGetsThePropertiesItsRelationshipDocumentHolds() {
+        GraphEdgeSchema.End dragon = new GraphEdgeSchema.End.Impl(Collections.singletonList("entityB.id"), Optional.of("Dragon"),
+                Arrays.asList(new GraphRedundantPropertySchema.Impl("id", "entityB.id", "string"),
+                        new GraphRedundantPropertySchema.Impl("name", "entityB.name", "string"),
+                        new GraphRedundantPropertySchema.Impl("color", "entityB.color", "string")));
+        GraphEdgeSchema own = new GraphEdgeSchema.Impl("Own", new GraphElementConstraint.Impl(__.has(T.label, "Own")),
+                own("Dragon").getEndA(), Optional.of(dragon), Direction.OUT, own("Dragon").getDirectionSchema(),
+                Optional.empty(), Optional.of(new StaticIndexPartitions("own")), Collections.emptyList());
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(loader("Person", "people"), loader("Dragon", "dragons")), Collections.singletonList(own));
+        DataItem document = ownDocument("own3.out", "p1", "d1", "Dragon");
+        ((Map<String, Object>) document.properties().get("entityB")).put("name", "Vermithrax");
+
+        Vertex far = convertOwn(schema, document).get(0).inVertex();
+        Assert.assertEquals("Vermithrax", far.value("name"));
+        // not in the document, and the id is the node's id only
+        Assert.assertEquals(Collections.singleton("name"), far.keys());
+    }
+
     // ---------------------------------------------------------------- F51.1: a Filter entity over the same documents
 
     static GraphVertexSchema cancelled() {

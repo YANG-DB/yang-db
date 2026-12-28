@@ -454,6 +454,12 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Checked** in Docker (OpenSearch 2.19.7, one engine, 30,500 rows, pages of 4,000): before, `graph` failed on page 3 and the projection after 10,000 rows; after, both return all 30,500, and no Point in Time is left open. Tests: `PageDriverBaseCursorEndTest`, `IndexProjectionCursorBusyTest`, `GraphTraversalCursorTest`, `NewGraphHierarchyTraversalCursorTest`, `docker/e2e/cursor_handover.py` (10,500 rows, in CI).
 - **Left as is:** a `graph hierarchy` page size counts the ids of the earlier pages too, so a client that repeats one size never reaches the end; its Point in Time now stays open until the cursor or query is deleted or expires.
 
+### Q99 — A hop returned a node without the properties its relationship holds a copy of · **fixed** (0.22.0; found 2026-12-28 by the F18 Docker e2e)
+- **Seen:** `MATCH (a:Dragon)-[f:Fire]->(b:Dragon) RETURN a, b` gave the node found second (here `a`) without `name` and `color`, with no error; `RETURN a.name` gave a node with no properties, and a count grouped by `a.name` one group with no name. Only properties the index provider declares redundant on the relationship (Dragons: `Fire`, `Freeze`, `Own`), only on the end found second, and not for a node of several types on a backward or undirected hop (F47).
+- **Causes**, all in reading a returned property from the relationship's document instead of the node's: the planner chose the document's side by the node's type (with one type on both sides always the wrong one; the same mistake as Q23, fixed then for filters only); the reader looked `entityB.name` up as one key, but the document holds `entityB: {name: ..}`; and the schema of the `in` copy named its fields after the other side.
+- **Fix:** the planner uses the side Q23's fix computes (`RedundantFilterPlanExtensionStrategy.targetEnd`), `DiscreteEdgeConverter` reads the nested field, and `GraphElementSchemaProviderJsonFactory` names the fields as each copy stores them. Tests: `RedundantSelectionFilterPlanExtensionStrategyTest`, `VertexLabelResolutionTest`, `GraphElementSchemaProviderJsonFactoryTest`, and `hop_properties_check` in the Docker e2e, which compares both nodes with their own documents.
+- **Relationships loaded before Q32's fix** hold no copies, so the property is still missing for them: load the relationships again.
+
 ### Q98 — A page's `cursorId` names the query's latest cursor, not its own · **fixed** (projection in 0.21; `paths`, `count`, `forwardPaths` and promise cursors in 0.22.0; found 2026-12-26 in F35.3b PR C step 2 by reading the code)
 - These cursors filled `cursorId` from `QueryResource.getCurrentCursorId()`, so with two cursors on one query a page of the first named the second (`subgraph` and `neighbourhood`, which copy the id of the paths page they read, and the GraphQL cursor too). The rows and the page's own URLs were right.
 - **Fixed for projection (0.21)**, where it lost rows: the id is part of a saved row's document id, so a second projection of the query could overwrite the first one's rows. Test: `IndexProjectionCursorRunAgainTest`.
@@ -470,7 +476,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
 
-### Q79 — A typed target on a backward hop, such as `(d:Dragon)<-[:Own]-(p:Person)`, may read redundant properties from the wrong end · **open, unverified** (flagged 2026-12-24)
+### Q79 — A typed target on a backward hop, such as `(d:Dragon)<-[:Own]-(p:Person)`, may read redundant properties from the wrong end · **fixed with Q99** (flagged 2026-12-24)
 - **Reported** by the F47 work (#548, class hierarchies); not reproduced and not investigated. The F47 note says properties on a
   backward or undirected hop are read from the node, so this may already be covered; no test is known for the typed-target case.
 

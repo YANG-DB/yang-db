@@ -323,9 +323,11 @@ public class DiscreteEdgeConverter<E extends Element> implements ElementConverte
         }
 
         for (GraphRedundantPropertySchema redundantPropertySchema : redundantPropertySchemas) {
-            Object propertyValue = properties.get(redundantPropertySchema.getPropertyRedundantName());
-            if (propertyValue != null) {
-                vertexProperties.put(redundantPropertySchema.getName(), propertyValue);
+            // the document holds the side as an object (entityB: {name: ..}), the schema names the path (entityB.name)
+            List<Object> values = MapHelper.values(properties, redundantPropertySchema.getPropertyRedundantName());
+            // the id is the vertex's own, not one of its properties
+            if (!values.isEmpty() && !redundantPropertySchema.getName().equals(GlobalConstants.ID)) {
+                vertexProperties.put(redundantPropertySchema.getName(), values.size() == 1 ? values.get(0) : values);
             }
         }
 
