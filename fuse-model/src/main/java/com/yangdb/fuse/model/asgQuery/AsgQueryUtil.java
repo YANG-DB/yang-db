@@ -842,7 +842,7 @@ public class AsgQueryUtil {
         AsgQuery clonedMainQuery = AsgQuery.AsgQueryBuilder.anAsgQuery().withStart(clonedStart)
                 .withOrigin(query.getOrigin())
                 .withName(query.getName()).withOnt(query.getOnt()).withElements(elements)
-                .withReturnSpec(query.getReturnSpec()).build();
+                .withReturnSpec(query.getReturnSpec()).withAggregation(query.getAggregation()).build();
         OptionalStrippedQuery.Builder builder = OptionalStrippedQuery.Builder.get();
         builder.withMainQuery(clonedMainQuery);
         for (AsgEBase<OptionalComp> optionalElement : optionals) {

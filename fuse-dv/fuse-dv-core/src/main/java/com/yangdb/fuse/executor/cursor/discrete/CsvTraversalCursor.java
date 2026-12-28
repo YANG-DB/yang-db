@@ -26,6 +26,7 @@ import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
 import com.yangdb.fuse.executor.cursor.BaseCursor;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.cursor.ReturnProjection;
+import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
@@ -191,32 +192,37 @@ public class CsvTraversalCursor extends BaseCursor {
         CSVWriter csvWriter = new CSVWriter(writer, separator, quotechar, "");
         List<String> values = new ArrayList<>();
         for (SpecColumn column : specColumns) {
-            String id = null;
-            Collection<Property> properties = Collections.emptyList();
-            if (column.rel) {
-                Optional<Relationship> r = assignment.getRelationByTag(column.tag);
-                if (r.isPresent()) {
-                    id = r.get().getrID();
-                    properties = r.get().getProperties();
-                }
-            } else {
-                // an entity bound to two variables (p1 and p2 the same person) is one entity with both tags (7.13)
-                Optional<Entity> e = assignment.getEntities().stream()
-                        .filter(x -> x.geteTag() != null && x.geteTag().contains(column.tag)).findFirst();
-                if (e.isPresent()) {
-                    id = e.get().geteID();
-                    properties = e.get().getProperties();
-                }
-            }
-            if (column.pType == null || ID.equals(column.pType)) {
-                values.add(id == null ? "" : id);
-            } else {
-                values.add(properties.stream().filter(p -> p.getpType().equals(column.pType)).findFirst()
-                        .map(p -> String.valueOf(p.getValue())).orElse(""));
-            }
+            Object value = value(assignment, column);
+            values.add(value == null ? "" : String.valueOf(value));
         }
         csvWriter.writeNext(values.toArray(new String[0]));
         return writer.getBuffer().toString();
+    }
+
+    /** the column's value in a row: the element's id or type, or a property as stored; null when it has none */
+    static Object value(Assignment<Entity, Relationship> assignment, SpecColumn column) {
+        String id;
+        String type;
+        Collection<Property> properties;
+        if (column.rel) {
+            Optional<Relationship> r = assignment.getRelationByTag(column.tag);
+            if (!r.isPresent()) return null;
+            id = r.get().getrID();
+            type = r.get().getrType();
+            properties = r.get().getProperties();
+        } else {
+            // an entity bound to two variables (p1 and p2 the same person) is one entity with both tags (7.13)
+            Optional<Entity> e = assignment.getEntities().stream()
+                    .filter(x -> x.geteTag() != null && x.geteTag().contains(column.tag)).findFirst();
+            if (!e.isPresent()) return null;
+            id = e.get().geteID();
+            type = e.get().geteType();
+            properties = e.get().getProperties();
+        }
+        if (column.pType == null || ID.equals(column.pType)) return id;
+        if (GlobalConstants.TYPE.equals(column.pType)) return type;
+        return properties.stream().filter(p -> p.getpType().equals(column.pType)).findFirst()
+                .map(Property::getValue).orElse(null);
     }
     //endregion
 

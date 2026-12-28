@@ -175,6 +175,17 @@ public class DefaultSelectionAsgStrategyTest {
     }
 
     @Test
+    public void testABareCountFetchesNoPropertyThoughItListsNone() {
+        AsgQuery query = personOwnsHorse();
+        query.setAggregation(new com.yangdb.fuse.model.asgQuery.AsgAggregation());
+
+        new DefaultSelectionAsgStrategy(provider()).apply(query, new AsgStrategyContext(new Ontology.Accessor(ontology)));
+
+        Assert.assertEquals(Collections.emptySet(), projected(query, 10));
+        Assert.assertEquals(Collections.emptySet(), projected(query, 12));
+    }
+
+    @Test
     public void testReturnedWholeVariableGetsEveryProperty() {
         AsgQuery query = personOwnsHorse();
         String personTag = tagOf(query, 1);

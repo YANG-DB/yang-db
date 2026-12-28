@@ -42,6 +42,7 @@ import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.results.QueryResultBase;
+import com.yangdb.fuse.model.results.TableQueryResult;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
@@ -86,10 +87,18 @@ public class StandardPageDriver extends PageDriverBase {
         BudgetScope scope = cursorResource.getBudgetScope();
         if (scope == null) {
             CreateCursorRequest request = cursorResource.getCursorRequest();
-            TraversalBudget budget = budgets.effective(request == null ? null : request.getBudget());
+            TraversalBudget asked = request == null ? null : request.getBudget();
+            TraversalBudget budget = budgets.effective(asked);
             // Q68: a graph cursor's page is the whole graph read so far, so its nodes add up over the pages
             scope = new BudgetScope(budget,
                     isPlainScan(queryResource.getAsgQuery()) && !(request instanceof CreateGraphCursorRequest));
+            if (queryResource.getAsgQuery().getAggregation() != null) {
+                // F18: an aggregate cut short is partial and says so, unless its request asks for fail
+                if (asked == null || asked.getOnBreach() == null) {
+                    budget.setOnBreach(TraversalBudget.OnBreach.truncate);
+                }
+                scope.forAggregate();
+            }
             cursorResource.setBudgetScope(scope);
         }
         QueryResultBase results;
@@ -103,6 +112,9 @@ public class StandardPageDriver extends PageDriverBase {
             }
             FuseError.Refusal refusal = ontologies.missingIndex(queryResource.getAsgQuery().getOnt(), missing.getIndex().getName());
             throw new FuseError.FuseErrorException(refusal.getErrorDescription(), e, refusal);
+        }
+        if (results instanceof TableQueryResult) {
+            return results; // F18: every page says itself what a limit left out of the numbers
         }
         if (results != null && scope.getBreach() != null) {
             results.setTruncated(scope.getBreach());

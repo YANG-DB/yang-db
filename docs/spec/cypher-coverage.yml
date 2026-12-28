@@ -57,10 +57,10 @@ rows:
   - id: return-alias
     feature: "RETURN ... AS alias"
     group: clause
-    status: refused
-    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    status: partial
+    evidence: test:CypherAggregateTranslatorTest#testOrderByTakesAnAliasOrTheSameTextAndSkipAndLimitAreKept
     tck: "clauses/return"
-    note: ""
+    note: "F18: only in a RETURN with count"
   - id: return-expr
     feature: "RETURN expressions (functions, arithmetic)"
     group: clause
@@ -92,10 +92,10 @@ rows:
   - id: order-by
     feature: "ORDER BY"
     group: clause
-    status: refused
-    evidence: test:CypherScoreOrderTest#otherOrderingsAreRefused
+    status: partial
+    evidence: test:CypherAggregateTranslatorTest#testOrderByTakesAnAliasOrTheSameTextAndSkipAndLimitAreKept
     tck: "clauses/return-orderby, clauses/with-orderBy"
-    note: "Q34; only ORDER BY search.score(n) DESC is accepted"
+    note: "F18: on the columns of a RETURN with count; else only search.score(n) DESC (Q34)"
   - id: order-score
     feature: "ORDER BY search.score(n) DESC"
     group: clause
@@ -105,17 +105,17 @@ rows:
   - id: skip
     feature: "SKIP"
     group: clause
-    status: refused
-    evidence: test:CypherScoreOrderTest#skipAndPlainLimitAreRefused
+    status: partial
+    evidence: test:CypherAggregateTranslatorTest#testOrderByTakesAnAliasOrTheSameTextAndSkipAndLimitAreKept
     tck: "clauses/return-skip-limit"
-    note: "Q34"
+    note: "F18: only in a RETURN with count (Q34)"
   - id: limit
     feature: "LIMIT"
     group: clause
     status: partial
     evidence: test:CypherScoreOrderTest#acceptedFormWithAndWithoutLimit
     tck: "clauses/return-skip-limit"
-    note: "only together with the score ORDER BY (Q34)"
+    note: "only together with the score ORDER BY (Q34), or in a RETURN with count (F18)"
   - id: create
     feature: "CREATE"
     group: clause
@@ -306,11 +306,18 @@ rows:
     evidence: test:CypherCountFilterTranslatorTest
     tck: "expressions/aggregation"
     note: "count filter only, not a general aggregate"
+  - id: fn-agg-count
+    feature: "count in RETURN, with grouping keys"
+    group: function
+    status: supported
+    evidence: test:CypherAggregateTranslatorTest#testTheFormsOfCount
+    tck: "expressions/aggregation"
+    note: "F18: count(*), count(x), count(x.p), count(DISTINCT ...); keys are properties, not whole nodes"
   - id: fn-agg
-    feature: "count/sum/min/max/avg/collect in RETURN"
+    feature: "sum/min/max/avg/collect in RETURN"
     group: function
     status: refused
-    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    evidence: test:CypherAggregateTranslatorTest#testOtherAggregatesAreRefusedByName
     tck: "expressions/aggregation"
     note: ""
   - id: fn-search

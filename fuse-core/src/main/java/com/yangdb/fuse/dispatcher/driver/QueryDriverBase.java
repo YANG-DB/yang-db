@@ -502,10 +502,10 @@ public abstract class QueryDriverBase implements QueryDriver {
             QueryInfo<String> queryInfo = new QueryInfo<>(request.getQuery(), request.getName(), request.getType(), request.getOntology())
                     .parameters(request.getParameters());
             AsgQuery asgQuery = transform(queryInfo);
-            Optional<FuseError> variableLength = CursorDriverBase.variableLengthRefusal(asgQuery, request.getCreateCursorRequest());
-            if (variableLength.isPresent()) {
-                // F2.2: refused before anything is stored; only the paths-based cursors read a path's levels
-                throw new FuseError.FuseErrorException("Unsupported Cypher pattern", variableLength.get());
+            Optional<FuseError> refusal = CursorDriverBase.cursorRefusal(asgQuery, request.getCreateCursorRequest());
+            if (refusal.isPresent()) {
+                // F2.2, F18: refused before anything is stored
+                throw new FuseError.FuseErrorException(refusal.get().getErrorCode(), refusal.get());
             }
             // F2.1: a shortestPath query runs as its first rung (fixed length k) that returns a row, capped at one row
             final boolean shortestPath = asgQuery.getShortestPath() != null;

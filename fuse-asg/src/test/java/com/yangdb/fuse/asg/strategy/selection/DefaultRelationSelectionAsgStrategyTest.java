@@ -175,6 +175,14 @@ public class DefaultRelationSelectionAsgStrategyTest {
     }
 
     @Test
+    public void testABareCountFetchesNoRelationshipProperty() {
+        AsgQuery query = personOwnsHorse();
+        query.setAggregation(new com.yangdb.fuse.model.asgQuery.AsgAggregation());
+        apply(query);
+        Assert.assertTrue(projected(query).isEmpty());
+    }
+
+    @Test
     public void testWholeRelationshipAndNoSpecFetchEveryProperty() {
         AsgQuery whole = personOwnsHorse();
         whole.getReturnSpec().put(relTag(whole), new java.util.ArrayList<>());

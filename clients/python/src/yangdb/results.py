@@ -11,6 +11,8 @@ from typing import Any
 def _rows_of(data: Any) -> list:
     if not isinstance(data, dict):
         return []
+    if data.get("resultType") == "table":  # a Cypher aggregate: arrays in column order
+        return [dict(zip(data.get("columns") or [], row)) for row in data.get("rows") or []]
     if isinstance(data.get("results"), dict):  # the projection read-back
         data = data["results"]
     if data.get("assignments"):
@@ -24,7 +26,8 @@ def _rows_of(data: Any) -> list:
 
 @dataclass
 class Page:
-    """One page: ``rows`` (assignments; nodes then edges; or neighbourhood hits), ``truncated`` (a budget cut it short, with
+    """One page: ``rows`` (assignments; nodes then edges; neighbourhood hits; or, for a Cypher aggregate, a dict
+    per group by column name), ``truncated`` (a budget cut it short, with
     ``onBreach: truncate``; the engine sends ``data["truncated"]`` as an object naming the ``budget``, ``limit`` and
     ``hop``, and a truncated page can have no rows), the profile when asked for (``nextPageData?profile=true`` sends
     it beside ``data``), ``data`` (the page's data as sent; a subgraph page's ``data["rows"]`` is a count, not the
@@ -45,6 +48,12 @@ class Page:
     def from_envelope(cls, body: dict) -> Page:
         """A page from the answer of ``nextPageData``."""
         return cls.from_data(body.get("data"), body, body.get("profile"))
+
+    @property
+    def ends_paging(self) -> bool:
+        """A truncated page is the last one, except a table's: an aggregate cut short says so on every page, and its
+        groups go on until a page without rows."""
+        return self.truncated and not (self.data.get("resultType") == "table" and self.rows)
 
 
 def first_cursor(body: dict) -> dict:
@@ -78,7 +87,7 @@ class _ResultBase:
         self.first: Page | None = first_page_of(raw)
 
     def _more(self) -> bool:
-        return self.cursor_id is not None and not (self.first is not None and self.first.truncated)
+        return self.cursor_id is not None and not (self.first is not None and self.first.ends_paging)
 
 
 class Result(_ResultBase):

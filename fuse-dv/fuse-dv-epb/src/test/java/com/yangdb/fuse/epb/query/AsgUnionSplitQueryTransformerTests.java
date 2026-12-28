@@ -324,6 +324,20 @@ public class AsgUnionSplitQueryTransformerTests {
         }
     }
 
+    /** F18: a split without it would be planned, and could be answered, as plain rows */
+    @Test
+    public void testEachSplitKeepsTheAggregation() {
+        AsgQuery query = start("q1", "ont").next(typed(1, "1")).next(quant1(2, some)).in(typed(3, "1"), typed(4, "1")).build();
+        query.setAggregation(new com.yangdb.fuse.model.asgQuery.AsgAggregation());
+
+        List<AsgQuery> queries = Stream.ofAll(new AsgUnionSplitQueryTransformer(q -> q).transform(query)).toJavaList();
+
+        Assert.assertEquals(2, queries.size());
+        for (AsgQuery split : queries) {
+            Assert.assertSame(query.getAggregation(), split.getAggregation());
+        }
+    }
+
     @Test
     public void testEachSplitKeepsTheProjectedFields() {
         // found in F2.2 PR 4: the split rebuilt each query without them. Only the plan description reads them from a

@@ -35,6 +35,7 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
 import com.yangdb.fuse.dispatcher.cursor.CreateCursorRequestDeserializer;
 import com.yangdb.fuse.dispatcher.cursor.CursorFactory;
+import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.ontology.AiContext;
 import com.yangdb.fuse.model.ontology.CompositeType;
 import com.yangdb.fuse.model.ontology.DirectiveType;
@@ -51,6 +52,7 @@ import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.resourceInfo.PageResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.QueryResourceInfo;
 import com.yangdb.fuse.model.resourceInfo.StoreResourceInfo;
+import com.yangdb.fuse.model.results.TableQueryResult;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata;
 import com.yangdb.fuse.model.transport.Status;
@@ -253,6 +255,18 @@ public class OpenApiSchemasTest {
     }
 
     @Test
+    public void testATableMatchesItsSchemaWholeAndTruncated() {
+        TableQueryResult table = new TableQueryResult(Arrays.asList("d.color", "n"),
+                Arrays.asList(Arrays.asList("GRAY", 137L), Arrays.asList(null, 1L)));
+        table.setQueryId("q1");
+        table.setCursorId("1");
+        assertValid("TableQueryResult", table);
+        table.setTruncated(new BudgetBreach(BudgetBreach.MAX_GROUPS, 2, null).explained("groups are missing", Arrays.asList("raise it")));
+        JsonNode json = assertValid("TableQueryResult", table);
+        Assert.assertEquals("[\"raise it\"]", json.path("truncated").path("alternatives").toString());
+    }
+
+    @Test
     public void testCatalogAnswersMatchTheOntologySchemas() throws IOException {
         List<Ontology> ontologies = new ArrayList<>();
         for (String dir : Arrays.asList("distribution/resources/assembly/Dragons/ontology", "fuse-model/src/test/resources/OntologyJsons",
@@ -302,6 +316,7 @@ public class OpenApiSchemasTest {
         pairs.put("OntologyValue", Value.class);
         pairs.put("OntologyCompositeType", CompositeType.class);
         pairs.put("AiContext", AiContext.class);
+        pairs.put("BudgetBreach", BudgetBreach.class);
         pairs.put("CsvElement", CreateCsvCursorRequest.CsvElement.class);
         for (Map.Entry<String, Class<?>> pair : pairs.entrySet()) {
             Assert.assertEquals(pair.getKey() + " vs " + pair.getValue().getSimpleName(), written(pair.getValue()), documented(pair.getKey()));

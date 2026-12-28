@@ -387,4 +387,31 @@ public class CursorDriverBaseTest {
         assertEquals(null, driver.create("vl", request()).get().getError());
         assertEquals(null, driver.create("vl", new com.yangdb.fuse.model.transport.cursor.CountCursorRequest()).get().getError());
     }
+
+    private void aggregateQuery(String id) {
+        com.yangdb.fuse.model.asgQuery.AsgQuery asg = com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.start(id, "Dragons").build();
+        asg.setAggregation(new com.yangdb.fuse.model.asgQuery.AsgAggregation());
+        store.addQueryResource(new QueryResource(null, null, asg, new QueryMetadata(
+                CreateQueryRequestMetadata.StorageType._volatile, id, id, false, System.currentTimeMillis(), 60000), null));
+    }
+
+    /** F18: another cursor would answer the matches, or their number per type, instead of the groups */
+    @Test
+    public void testOnlyThePathsCursorsAnswerAnAggregate() {
+        aggregateQuery("agg");
+        for (CreateCursorRequest other : new CreateCursorRequest[]{
+                new com.yangdb.fuse.model.transport.cursor.ProjectionCursorRequest(),
+                new com.yangdb.fuse.model.transport.cursor.CountCursorRequest(),
+                new com.yangdb.fuse.model.transport.cursor.CreateCsvCursorRequest(),
+                new com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest()}) {
+            FuseError refused = driver.create("agg", other).get().getError();
+            assertTrue("HTTP 400", refused instanceof FuseError.Refusal);
+            assertEquals("Unsupported Cypher RETURN", refused.getErrorCode());
+            assertEquals("the " + other.getCursorType() + " cursor is not supported with an aggregate in RETURN: use the "
+                    + "paths or forwardPaths cursor", refused.getErrorDescription());
+        }
+        assertEquals(null, driver.create("agg", new com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest()).get().getError());
+        assertEquals(null, driver.create("agg", new com.yangdb.fuse.model.transport.cursor
+                .CreateForwardOnlyPathTraversalCursorRequest()).get().getError());
+    }
 }

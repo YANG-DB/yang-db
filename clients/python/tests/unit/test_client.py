@@ -221,6 +221,35 @@ def test_result_stops_after_a_truncated_first_page(kind):
     assert [p.truncated for p in finish(res.pages())] == [True] and not eng.calls(NEXT)
 
 
+def table(rows, truncated=None):
+    data = {"resultType": "table", "columns": ["p.id", "n"], "rows": rows}
+    return {**data, "truncated": truncated} if truncated else data
+
+
+def table_run(data):
+    return jresp(201, envelope({"resourceId": "q1", "cursorResourceInfos": [
+        {"resourceId": "7", "pageResourceInfos": [{"resourceId": "1", "data": data}]}]}))
+
+
+def test_the_rows_of_a_cypher_aggregate_are_dicts_by_column(kind):
+    eng = Engine({"POST /fuse/query/cypher": table_run(table([["69", 3], [None, 1]])),
+                  NEXT: [jresp(200, envelope(table([["7", 1]]))), jresp(200, envelope(table([])))]})
+    res = run(make(kind, eng), "cypher", "x", ontology="O")
+    assert res.first.rows == [{"p.id": "69", "n": 3}, {"p.id": None, "n": 1}]
+    assert finish(res.rows()) == [{"p.id": "69", "n": 3}, {"p.id": None, "n": 1}, {"p.id": "7", "n": 1}]
+
+
+def test_a_truncated_aggregate_is_read_to_its_end(kind):
+    flag = {"budget": "maxGroups", "limit": 2, "effect": "e", "alternatives": ["a"]}
+    eng = Engine({"POST /fuse/query/cypher": table_run(table([["69", 3]], flag)),
+                  NEXT: [jresp(200, envelope(table([["7", 1]], flag))), jresp(200, envelope(table([], flag)))]})
+    res = run(make(kind, eng), "cypher", "x", ontology="O")
+    pages = finish(res.pages())
+    assert [p.rows for p in pages] == [[{"p.id": "69", "n": 3}], [{"p.id": "7", "n": 1}], []]
+    assert all(p.truncated for p in pages) and pages[0].data["truncated"]["effect"] == "e"
+    assert len(eng.calls(NEXT)) == 2
+
+
 # ---- projection, aggregate ----
 
 PROJ = "GET /fuse/query/q1/projection"

@@ -1,6 +1,7 @@
 # F18: aggregations in Cypher (design note)
 
-Status: **proposal, 2026-12-28. Nothing is built.** For [ROADMAP](ROADMAP.md) F18 and the [0.22.0 plan](RELEASE_0.22_PLAN.md).
+Status: **accepted, 2026-12-28. Slice 1 (the fold, `count`) is built;** slices 2 and 3 are not. Sections 1 to 7 are the proposal
+as written; where the owner decided otherwise or the code differs, [section 8](#8-the-owners-decisions) says so and wins. For [ROADMAP](ROADMAP.md) F18 and the [0.22.0 plan](RELEASE_0.22_PLAN.md).
 Code references are to `main` at `4bb4b8600`. Units are **estimates** (small = 1, small-medium = 2, medium = 3).
 
 How each claim is known: **run** = the Cypher translator was run on the query on 2026-12-28 (no server, no OpenSearch);
@@ -316,23 +317,44 @@ Nothing here has numbers yet. In slice 2, on the LDBC data and one large single 
 4. The cost of the array check, which adds two aggregations per field to the first search.
 5. How far a `terms` top-k is from the exact answer. Only this could justify offering it.
 
-## 8. Open questions for the owner
+## 8. The owner's decisions
 
-1. **Slices or all at once?** Recommended: option B, three PRs, released together in 0.22.0.
-2. **Is 7 units acceptable, against 5 in the plan?** Recommended: yes. To stay at 5, drop slice 3 (`sum`, `avg`, `min`, `max`), not the fold.
-3. **`table` as a new result type?** Recommended: yes. Old Python clients would show no rows, so the release note must name the
-   minimum version.
-4. **Should an aggregate ever return a partial number, flagged?** Recommended: no, always 422, also when the caller asks for `truncate`.
-5. **How should a date key look?** Recommended: ISO 8601 in UTC, both ways. Plain rows keep the stored text, so the two can differ.
-6. **Whole nodes as keys (`RETURN p, count(*)`)?** Recommended: refuse in v1 with a hint to use `p.id`. It is common Cypher, so take it next.
-7. **An approximate `count(DISTINCT)` for very large data?** Recommended: not in Cypher's `count`. If needed, a separately named function.
-8. **`maxGroups` of 10,000?** Recommended: yes, as a setting. It is the same default as the neighbourhood cursor's `maxIds`; not measured.
-9. **What comes after slice 3?** Recommended: pushdown for hops with derived ends, since it serves the telemetry work. Then F39, which can
-   reuse the table.
+Taken on 2026-12-28. Eight follow the recommendation; **number 4 does not**.
+
+1. **Slices:** option B, three PRs, one release.
+2. **Size:** 7 units accepted.
+3. **`table`** accepted as a new result type. An old Python client shows no rows and no error for it, so the release note must
+   name the minimum client version: the one released with engine **0.22**.
+4. **Partial numbers: allowed, but never silent** (the note proposed always 422). This replaces the 422 of sections 4.1 and 4.5, and
+   "`truncated` is never set" in section 3. When a limit is hit, the answer holds the numbers so far, and `truncated` on every page
+   says what was cut (`budget`, `limit`, `hop`), what that does to the numbers (`effect`), and how to get the full answer, with
+   the name of the setting (`alternatives`).
+5. **Date keys:** ISO 8601 in UTC.
+6. **Whole nodes as keys:** refused in v1, with a hint to use `p.id`.
+7. **`count(DISTINCT)`:** exact only.
+8. **`maxGroups`:** 10,000 by default, the setting `fuse.aggregate.maxGroups`, at most 65,535.
+9. **After slice 3:** pushdown for hops with derived ends, then F39.
+
+**How slice 1 does number 4:**
+
+- The flagged partial is the default, also when the engine's `fuse.traversal.budget.onBreach` is `fail`. The strict mode is the
+  request's own `createCursorRequest.budget.onBreach: "fail"`: 422 for every limit below. No engine-wide strict setting was added.
+- `maxGroups`: the groups found first are counted to the end, and the others are missing.
+- 1,000,000 matches (`maxMatches`): the count stops, because later matches could be repeats. It does not apply when the plan is one search
+  of one index and nothing is `DISTINCT`.
+- 10,000 values of a derived entity (`derivedValues`): the matches of the values read are counted.
+- Traversal budgets, `scanLimit` and `limitCap`: the matches read so far are counted.
+- **A failed shard or a timed-out search stays an error** in both modes. It is a fault, not a limit: there is no setting to raise, and
+  trying again may work.
+
+**Left for later in slice 1:** an aggregate with `shortestPath()`, a variable-length relationship or `WHERE count(r) > n` (each needs its own
+check), `csv` output, and continuing on another engine task (409 today). The fold was tested with unit tests and the Docker end-to-end
+check; **its speed was not measured**.
 
 ## Found on the way (flagged, not fixed)
 
-- The alias refusal prints the alias twice (`'n AS n'` for `count(d) AS n`): `ReturnClauseNodeCypherTranslator.java:98` (**run**).
+- The alias refusal prints the alias twice (`'n AS n'` for `count(d) AS n`): `ReturnClauseNodeCypherTranslator.java:98` (**run**). Fixed with
+  slice 1.
 - The `count` cursor can count a repeated match again after 1,000,000 matches, with only a log warning: `DistinctMatches.java:86-92` (**read**;
   the limit is described in ROADMAP 7.13).
 - A search that starts at a derived entity with more than 10,000 values silently drops the rest: `DerivedVertexSearch.java:64,142`

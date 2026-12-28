@@ -84,10 +84,10 @@ public abstract class CursorDriverBase implements CursorDriver {
                     new FuseError.Conflict(Query.class.getSimpleName(), "the plan of query " + queryId
                             + " is not available after a restart or on another engine task; post the query again to run it")));
         }
-        Optional<FuseError> variableLength = variableLengthRefusal(queryResource.get().getAsgQuery(), cursorRequest);
-        if (variableLength.isPresent()) {
+        Optional<FuseError> refusal = cursorRefusal(queryResource.get().getAsgQuery(), cursorRequest);
+        if (refusal.isPresent()) {
             //F2.2: also when the cursor is asked for after the query is stored
-            return Optional.of(new CursorResourceInfo().error(variableLength.get()));
+            return Optional.of(new CursorResourceInfo().error(refusal.get()));
         }
         final boolean continues = !outerCursorId.isPresent() && continues(queryResource.get(), cursorRequest);
         //outer query cursor id
@@ -134,8 +134,22 @@ public abstract class CursorDriverBase implements CursorDriver {
     public static final String CURSOR_WITH_VARIABLE_LENGTH = " cursor is not supported with variable-length "
             + "relationships [:T*n..m]: use the paths, forwardPaths, graph, csv or count cursor.";
 
+    /** F18: the cursors that answer an aggregate with its table; another one would return the matches or count them */
+    private static final java.util.Set<Class<?>> AGGREGATE_CURSORS = new java.util.HashSet<>(java.util.Arrays.asList(
+            CreatePathsCursorRequest.class, CreateForwardOnlyPathTraversalCursorRequest.class));
+
+    /** a refusal (400) when the cursor can't answer the query: see the two sets of cursors above */
+    public static Optional<FuseError> cursorRefusal(AsgQuery query, CreateCursorRequest cursorRequest) {
+        if (query != null && query.getAggregation() != null && cursorRequest != null
+                && !AGGREGATE_CURSORS.contains(cursorRequest.getClass())) {
+            return Optional.of(new FuseError.Refusal("Unsupported Cypher RETURN", "the " + cursorRequest.getCursorType()
+                    + " cursor is not supported with an aggregate in RETURN: use the paths or forwardPaths cursor"));
+        }
+        return variableLengthRefusal(query, cursorRequest);
+    }
+
     /** F2.2: a refusal (400) when the query has a variable-length relationship and the cursor can't read its levels */
-    public static Optional<FuseError> variableLengthRefusal(AsgQuery query, CreateCursorRequest cursorRequest) {
+    private static Optional<FuseError> variableLengthRefusal(AsgQuery query, CreateCursorRequest cursorRequest) {
         if (query == null || query.getVariableLength() == null || cursorRequest == null
                 || VARIABLE_LENGTH_CURSORS.contains(cursorRequest.getClass())) {
             return Optional.empty();
@@ -155,7 +169,9 @@ public abstract class CursorDriverBase implements CursorDriver {
 
     /** F35.3b: another engine task can go on with the cursor: it reads one Point in Time, of a query saved whole */
     private boolean continues(QueryResource query, CreateCursorRequest cursorRequest) {
+        //F18: the groups of an aggregate are in this task's memory
         return isConsistent(cursorRequest) && mayContinue(cursorRequest)
+                && (query.getAsgQuery() == null || query.getAsgQuery().getAggregation() == null)
                 && !query.getInnerQueryResources().iterator().hasNext();
     }
 
