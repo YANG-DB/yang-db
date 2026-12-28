@@ -44,13 +44,13 @@ The `RETURN` messages end with `Supported: RETURN *, whole pattern variables (RE
 
 | Existing | What it does | Use for F18 |
 |---|---|---|
-| `WHERE count(r) > 2` (`cypher/expressions/CountExpression.java:47`) | Non-standard: keeps start nodes with enough relationships | None. Refuse it together with aggregates |
+| `WHERE count(r) > 2` (`cypher/expressions/CountExpression.java:47`) | Non-standard: filters start nodes by their number of relationships | None. Refuse it together with aggregates |
 | `count` cursor (`cursor/discrete/CountTraversalCursor.java:66-96`) | Reads every match, counts elements per **type** | The model for reading to the end; its output isn't Cypher's |
 | Planner count (`unipop/controller/discrete/DiscreteElementReduceController.java:83-116`) | One search, `track_total_hits`, for one node or one node's relationships. `min`, `max`, `avg` throw "Please implement me" | Its search building (`:203-244`) |
-| `neighbourhood` cursor (`cursor/discrete/NeighbourhoodCursor.java:374-408`) | Traverses, then one `terms` or `stats` over the reached ids | The pattern: wraps the `paths` cursor, answers once |
+| `neighbourhood` cursor (`cursor/discrete/NeighbourhoodCursor.java:374-408`) | Traverses, then one `terms`, plus `stats` for a number, over the reached ids | The pattern: wraps the `paths` cursor, answers once |
 | Saved results (`fuse-dv/fuse-dv-core/…/executor/projection/ProjectionAggregator.java:87-175`) | `terms`, `stats`, `cardinality` over a projection | Its mapping lookup (`:245-268`). Today's workaround for agents |
 | `unipop/controller/search/AggregationBuilder.java` | Builder with `terms`, `stats`, `min`, `max`, `avg`, `cardinality`; no `sum`, no `composite` | Not needed: `stats` gives the sum |
-| V1 `Agg` elements (`fuse-model/…/query/aggregation/`) | Parsed, then refused by the validator ([KNOWN_ISSUES](KNOWN_ISSUES.md)) | None |
+| `csv` cursor (`cursor/discrete/CsvTraversalCursor.java:111-165`) | Columns and values from the return spec | Reading a property's value out of a match |
 
 ## 2. Grammar for v1
 
@@ -99,7 +99,7 @@ give no rows.
  "rows": [["Elinor", 12], [null, 3]]}
 ```
 
-`queryId`, `cursorId`, `timestamp` and `truncated` come from `QueryResultBase`, as for other results. Values keep their JSON type.
+`queryId`, `cursorId` and `timestamp` come from `QueryResultBase`, as for other results. `truncated` is never set (4.1). Values keep their JSON type.
 Rows are arrays, so column order is kept and a null cell is visible.
 
 - **Which cursor.** `forwardPaths` (the default of `GET /fuse/query/cypher/run`) and `paths` answer with a table. No new cursor
@@ -129,10 +129,11 @@ because the traversal is the same.
   those fields. **Trap:** an empty spec means "everything" (`AsgQuery.java:137-141`), so a bare `count(*)` would fetch every
   property. The aggregation must say "nothing" explicitly.
 - **Cost.** It reads every match, so the time grows with matches, not groups. Not measured.
-- **Limits.** The shipped budgets apply: 5,000,000 nodes and 10 minutes (`application….conf:100-105`). A larger scan answers 422.
+- **Limits.** The shipped budgets apply: 5,000,000 nodes, 1,000,000 ids entering a hop, 100,000 relationships per node and 10 minutes
+  (`application….conf:100-105`). Past any of them the answer is 422.
   That is why slice 2 must ship with slice 1.
 
-**Three cases must fail instead of answering a wrong number** (**read**):
+**Four cases must fail instead of answering a wrong number** (**read**):
 
 1. **`onBreach: truncate`.** A truncated list of rows is still useful; a truncated count is wrong. An aggregate always
    uses `fail`. (The `count` cursor returns a lower count with a flag: [traversal budgets](../tutorial/sample/dragons/traversal-budgets.md).)
@@ -141,7 +142,11 @@ because the traversal is the same.
 3. **More than 10,000 values of a derived entity.** `DerivedVertexSearch` reads the first 10,000 and reports nothing (`:64,142`).
    Refuse when OpenSearch reports values left over (`sum_other_doc_count`).
 
-Cases 2 and 3 already affect the `count` cursor today. They are flagged at the end, not fixed here.
+4. **A shard that failed or a search that timed out.** OpenSearch can answer with the shards that worked. The engine's searches
+   don't check for that (only `StandardCursorDriver.java:166` refuses partial results). Every search of an aggregate must
+   refuse them, in both ways.
+
+Cases 2, 3 and 4 can already affect the `count` cursor today. They are flagged at the end, not fixed here.
 
 ### 4.2 The pushdown: one node
 
@@ -165,9 +170,10 @@ planner's count sends:
 
 **When it is used.** All of these must hold, else the fold runs:
 
-1. The plan is one node with its filter: no hop, no union from an `OR`.
+1. The plan is one node with its filter: no hop, no union from an `OR` (close to `StandardPageDriver.isPlainScan`; share it).
 2. The type has documents of its own (not a derived entity). A Filter entity's own query must be in the search (test it).
-3. The type is stored in one schema. A class with subtypes (F47) folds in v1.
+3. The type is stored in one schema and one index. A class with subtypes (F47) folds in v1. So does a type spread over several
+   indices: the fold counts a node with the same type and id in two of them once, an aggregation twice.
 4. There is no `knn` or search-score condition: `knn` picks its hits per shard.
 5. The key and value fields pass the checks in 4.3.
 
@@ -178,24 +184,27 @@ The profile and the plan print must say which way ran, and why the pushdown was 
 | Topic | Difference | Rule |
 |---|---|---|
 | **Missing or null** | `composite` drops documents without the key by default (documented); Cypher has a null group | `missing_bucket: true` |
-| **Arrays** | A document with two values lands in two buckets. The ontology and the mapping don't say a field holds arrays | In the first search, compare `value_count` with the documents that have the field. If they differ, fold. In the fold an array is one key; `sum`, `avg`, `min` and `max` over it are refused |
+| **Arrays** | A document with two values lands in two buckets. The ontology and the mapping don't say a field holds arrays | In the first search, compare `value_count` with the documents that have the field. If they differ, fold. In the fold an array of one value, or of equal values, is that value, because the check can't see it; any other array is one key, and `sum`, `avg`, `min` and `max` over it are refused |
 | **Text** | Groups need the exact sub-field, `name.keyword`, as in `NeighbourhoodCursor.java:236-239` | No exact sub-field: fold |
 | **`ignore_above`** | Our own mappings don't set it (`ElasticIndexProviderMappingFactory.java:654-698`), but an existing index mapped as a graph may. Longer values would be counted as null | Read the mapping; if it is set, fold |
-| **Whole-number sums** | OpenSearch adds in floating point (`SumAggregator`, checked in the 3.10.1 jar): exact only up to 2^53 | From `stats`: if `count × max(abs(min), abs(max))` is over 2^53, fold. The fold adds with an overflow check and refuses past the 64-bit range |
-| **`float` fields** | OpenSearch adds the stored 32-bit value; the fold reads the JSON text. `0.1` differs from the 8th digit | The fold rounds to 32 bits first. Tests allow a small relative difference for `avg` and decimal `sum` |
+| **`normalizer`, `null_value`** | On an existing index these change the indexed value, so groups differ from the rows | Read the mapping; if one is set, fold |
+| **Numbers stored as text** | `"12"` and `12` in a numeric field are one bucket, but two values in the JSON | The fold converts to the property's type first |
+| **`_doc_count`** | A document with this field (rollups write it) counts as many in a bucket (the field type is in the 3.10.1 jar; behaviour not tested) | If any document has it, fold |
+| **Whole-number sums** | OpenSearch adds in floating point (`SumAggregator`, checked in the 3.10.1 jar): exact only up to 2^53. `min` and `max` of larger numbers are rounded too | From `stats`: if `count × max(abs(min), abs(max))` is 2^53 or more, fold, also for `min` and `max` alone. The fold adds with an overflow check and refuses past the 64-bit range |
+| **`float` fields** | OpenSearch adds the stored 32-bit value; the fold reads the JSON text. `0.1` differs from the 8th digit | The fold rounds to 32 bits first, for keys, `min` and `max` too. Tests allow a small relative difference for `avg` and decimal `sum` |
 | **`avg` of whole numbers** | Both return a decimal | None |
 | **`sum` type** | `stats` always returns a decimal | Return a whole number for `int` and `long` |
 | **Dates as keys** | Buckets hold milliseconds; rows show the stored text, in one of three formats | One function turns both into one form (question 5) |
 | **`DISTINCT`** | `cardinality` is approximate (documented) | Never use it for Cypher. Fold; later, `composite` with the value as an extra source is exact |
 | **Nested fields** | An aggregation on a nested field counts nested documents, not nodes | Fold in v1 |
 
-`doc_count` counts root documents, and one document is one node, so it equals the number of matches. The engine has no
+Without `_doc_count`, `doc_count` counts root documents, and one document is one node, so it equals the number of matches. The engine has no
 parent-child (`join`) mapping to consider.
 
 ### 4.4 Why hops wait
 
-For `(p:Person)-[:Own]->(d:Dragon) RETURN p.name, count(*)`, one aggregation over the `own` index is tempting. Each relationship is
-stored twice, so `direction = out` gives one document per relationship. It would still differ from the matches:
+For `(p:Person)-[:Own]->(d:Dragon) RETURN p.name, count(*)`, one aggregation over the `own` index is tempting. A relationship with its
+own index is stored twice, so `direction = out` gives one document per relationship. It would still differ from the matches:
 
 - **Missing ends.** The engine looks every far node up by id and type, and drops the relationship if the node is missing
   (`DiscreteVertexFilterController.java`, `filterVertices`). An aggregation would count it.
@@ -215,7 +224,9 @@ result is the same from any start. [JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEAR
 ### 4.5 Limits and paging
 
 - **Groups.** A new limit, `maxGroups`, default 10,000, at most 65,535 (OpenSearch's default limit on buckets in one answer). Past
-  it: 422, naming the limit. Not a silent cut. With `LIMIT` and no ordering by an aggregate, the pushdown may stop early.
+  it: 422, naming the limit. Not a silent cut. With `LIMIT` and no
+  ordering by an aggregate, the pushdown may stop early, so it can answer where the fold answers 422. That is a difference in
+  reach, not in the answer.
 - **Pages.** The first page computes all groups; later pages read them from memory. A page shorter than asked ends the
   cursor, as for rows (`Cursor.isExhausted`). Reading `composite` pages on demand would save memory, but not in v1.
 
@@ -223,8 +234,8 @@ result is the same from any start. [JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEAR
 
 - **Point in Time.** With `"consistent": true`, the fold gets the snapshot for free. The pushdown must send the Point in Time
   itself: today's planner count doesn't, it names indices.
-- **More than one `composite` page** without a snapshot can mix two states of the index. Recommended: open a Point in Time for
-  the length of the call when a second page is needed.
+- **More than one `composite` page** without a snapshot can mix two states of the index. Recommended: open a Point in Time before
+  the first page of any aggregate with keys, and close it when the groups are read.
 - **Another engine task.** The groups are in one engine's memory, so a later page asked elsewhere gets 409, as `count` does today.
   The aggregate must be kept out of `CONTINUING_CURSORS` (`CursorDriverBase.java:152-154`), which goes by request class: `paths` is
   on that list, so the check has to look at the query too. Replay on a snapshot is possible later (1 unit).
@@ -248,7 +259,8 @@ No new dependency between modules; the [layer table](../tutorial/architecture/mo
 
 `unipop-core` stays untouched. Its `ReduceQuery` controller returns a single `long`, so it can't carry groups.
 
-**New public contracts:** `resultType: "table"`, the `maxGroups` setting and the new field in saved queries.
+**New public contracts:** `resultType: "table"` and its `rows` in the Python client; the `maxGroups` setting and its 422 budget name;
+the 400 for other cursors; the way used, in the profile and plan print; the new field in saved queries.
 
 ## 7. Options and plan
 
@@ -285,9 +297,9 @@ Total 7 units, against 5 in the 0.22.0 plan: the difference is having both ways.
 | Each accepted and refused form | `CypherReturnTranslatorTest`: code and message; its `count(d)` and alias refusals change |
 | The field survives copies and saving | `AsgUnionSplitQueryTransformer`, `AsgQueryUtil`, `PlanCodecTest`-style JSON round trip |
 | Fold | unit: nulls, zero matches with and without keys, `DISTINCT`, order with nulls, `SKIP` past the end, paging, `maxGroups`, 64-bit overflow, arrays |
-| The three refusals in 4.1 | one test each, with low limits |
+| The four refusals in 4.1 | one test each, with low limits |
 | Pushdown body | `QueryDslAssert`: `composite`, `missing_bucket`, `size: 0`, filter entity query |
-| Pushdown equals fold | embedded OpenSearch, 3 shards: missing keys, arrays, `ignore_above`, sums past 2^53, `float`, dates, more groups than one `composite` page |
+| Pushdown equals fold | embedded OpenSearch, 3 shards: missing keys, arrays, `ignore_above`, sums and `max` past 2^53, `float`, dates, `normalizer`, `null_value`, `_doc_count`, numbers stored as text, more groups than one `composite` page. With `LIMIT` and no `ORDER BY` the two may pick different groups, so compare those with an order |
 | Hops | 1 and 2 hops, undirected, one type twice, `OR`, derived entity, a relationship whose far node is missing |
 | Snapshot and engines | write between `composite` pages; a later page on another engine gives 409 |
 | End to end | `docker/e2e/doc_queries.py`: expected counts computed from the tutorial's CSV files |
@@ -325,4 +337,6 @@ Nothing here has numbers yet. In slice 2, on the LDBC data and one large single 
   the limit is described in ROADMAP 7.13).
 - A search that starts at a derived entity with more than 10,000 values silently drops the rest: `DerivedVertexSearch.java:64,142`
   (**read**; the limit is known, the silence isn't in KNOWN_ISSUES).
+- A search with failed shards or a timeout is not checked in the engine's code, so rows and counts could be short without an error
+  (**read**; not reproduced).
 - `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**).
