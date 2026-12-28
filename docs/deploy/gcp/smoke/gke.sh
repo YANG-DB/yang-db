@@ -28,13 +28,18 @@ ENGINE_IMAGE="${ENGINE_IMAGE:-ghcr.io/yang-db/yang.db:0.20.0}"
 ENGINE_HEAP="${ENGINE_HEAP:-2g}"
 BULK_ROWS="${BULK_ROWS:-1000000}"
 PROJECTION_SIZES="${PROJECTION_SIZES:-1000,100000}"
-CHECK_MINUTES="${CHECK_MINUTES:-90}"
 OUT="${OUT:-$PWD/gcp-smoke-results}"
 KUBE_CONTEXT="${KUBE_CONTEXT:-}"
 DELAY_MINUTES="${DELAY_MINUTES:-0}"   # only `down` honours it; `run` always deletes when it ends
 
-# Above this the engine's traversal budgets must be raised, as smoke.sh budget_overrides does on AWS: not built here yet.
-[ "$BULK_ROWS" -le 2000000 ] || { echo "BULK_ROWS is at most 2000000 here" >&2; exit 2; }
+# Up to 2,000,000 rows the image's own traversal budgets hold (the 1M run passed under them); above that, up to 10,000,000, the
+# budgets are raised as smoke.sh budget_overrides does on AWS (same formulas, see budget_overrides below).
+case "$BULK_ROWS" in
+    '' | *[!0-9]* | 0*) echo "BULK_ROWS must be a whole number from 1 to 10000000" >&2; exit 2 ;;
+esac
+{ [ "${#BULK_ROWS}" -le 8 ] && [ "$BULK_ROWS" -le 10000000 ]; } || { echo "BULK_ROWS is at most 10000000 here" >&2; exit 2; }
+# the checks of a bigger load take longer: more time to wait unless CHECK_MINUTES is set (an upper bound, not a measured time)
+if [ "$BULK_ROWS" -gt 2000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-180}"; else CHECK_MINUTES="${CHECK_MINUTES:-90}"; fi
 
 case "$DELAY_MINUTES" in
     0 | [1-9] | [1-9][0-9] | 1[0-9][0-9] | 2[0-6][0-9] | 270) ;;
@@ -43,6 +48,23 @@ esac
 
 project() { : "${GCP_PROJECT:?set GCP_PROJECT to the project id to use (gcloud projects list)}"; }
 gc() { gcloud --project "$GCP_PROJECT" --quiet "$@"; }
+# The engine's traversal budgets for a bulk load, one name=value per word; nothing up to 2,000,000 rows (the image's caps stay).
+# The formulas and the reasons are those of budget_overrides in docs/deploy/aws/smoke/smoke.sh: maxNodes twice the rows (never
+# below the image's 5,000,000), timeoutMs 0.34 ms a row (never below 600,000; a starting value, NOT measured at this size) and
+# opensearch.default_search_size twice the rows (never below the image's 10,000,000: a scan that reaches it answers 422).
+budget_overrides() {
+    [ "$BULK_ROWS" -gt 2000000 ] || return 0
+    local nodes=$((BULK_ROWS * 2)) ms=$((BULK_ROWS * 34 / 100)) scan=$((BULK_ROWS * 2))
+    [ "$nodes" -ge 5000000 ] || nodes=5000000
+    [ "$ms" -ge 600000 ] || ms=600000
+    [ "$scan" -ge 10000000 ] || scan=10000000
+    echo "maxNodes=$nodes timeoutMs=$ms opensearch.default_search_size=$scan"
+}
+
+# the manifest's budget lines: the config key and value, or nothing (an empty line) up to 2,000,000 rows
+budget_value() { local kv; for kv in $(budget_overrides); do [ "${kv%%=*}" != "$1" ] || echo "${kv#*=}"; done; }
+budget_line() { local v; v="$(budget_value "$2")"; [ -z "$v" ] || echo "$1 = $v"; }
+
 kc() { kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} -n "$NAMESPACE" "$@"; }
 
 credentials() {
@@ -85,7 +107,10 @@ cmd_deploy() {
             "$(openssl rand -hex 20)" | kc create -f -
     fi
     sed -e "s|__OS_VERSION__|$OS_VERSION|g" -e "s|__OS_HEAP__|$OS_HEAP|g" -e "s|__VOLUME_GB__|$VOLUME_GB|g" \
-        -e "s|__ENGINE_IMAGE__|$ENGINE_IMAGE|g" -e "s|__ENGINE_HEAP__|$ENGINE_HEAP|g" "$HERE/../yangdb-gke.yaml" | kc apply -f -
+        -e "s|__ENGINE_IMAGE__|$ENGINE_IMAGE|g" -e "s|__ENGINE_HEAP__|$ENGINE_HEAP|g" \
+        -e "s|__MAX_NODES_LINE__|$(budget_line fuse.traversal.budget.maxNodes maxNodes)|g" \
+        -e "s|__TIMEOUT_MS_LINE__|$(budget_line fuse.traversal.budget.timeoutMs timeoutMs)|g" \
+        -e "s|__SCAN_LIMIT_LINE__|$(budget_line opensearch.default_search_size opensearch.default_search_size)|g" "$HERE/../yangdb-gke.yaml" | kc apply -f -
     local what
     for what in statefulset/opensearch deployment/yangdb deployment/smoke-client; do
         kc rollout status "$what" --timeout=10m || { diagnose; return 1; }
@@ -105,7 +130,8 @@ diagnose() {
 cmd_checks() {
     credentials
     mkdir -p "$OUT"
-    local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" i code=""
+    local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" i code="" budget=""
+    [ -z "$(budget_overrides)" ] || budget=" --engine-budget $(budget_overrides | tr ' ' ',')"
     [ -z "$KUBE_CONTEXT" ] || { provider=kind; service="rehearsal on kind"; zone=none; }
     client="$(kc get pod -l app=smoke-client -o jsonpath='{.items[0].metadata.name}')"
     (cd "$REPO" && git ls-files -z docker/e2e docs/deploy docs/examples/fraud examples/fraud examples/flights \
@@ -116,7 +142,7 @@ cmd_checks() {
     kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > exit" > checks.log 2>&1 &' sh \
         "python3 -u docs/deploy/gcp/smoke/run_checks.py --version $OS_VERSION --engine-image $ENGINE_IMAGE --engine-heap $ENGINE_HEAP \
 --provider $provider --service '$service' --zone $zone --machine-type $MACHINE_TYPE --nodes $NODES --volume-gb $VOLUME_GB \
---scale gke --bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES"
+--scale gke --bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES$budget"
     for i in $(seq 1 $((CHECK_MINUTES * 4))); do
         sleep 15
         code="$(kc exec "$client" -- cat /work/exit 2>/dev/null || true)"
