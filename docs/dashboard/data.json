@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-28T22:27:31Z",
+ "generated_at": "2026-12-28T22:49:25Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -285,10 +285,6 @@
     {
      "id": "Q94",
      "title": "POST /fuse/mapping/register says \"registered\" when the ontology was refused or not written"
-    },
-    {
-     "id": "Q97",
-     "title": "A graph page is flagged truncated before the last page when the engine lowered the query's LIMIT"
     },
     {
      "id": "Q95",
@@ -3103,13 +3099,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 76.79,
+      "cost": 78.25,
       "by_model": {
-       "claude-sonnet-5-5": 58.79,
+       "claude-sonnet-5-5": 60.25,
        "claude-opus-5-5": 17.91,
        "claude-haiku-5-5": 0.1
       },
-      "active_min": 881
+      "active_min": 903
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -6458,7 +6454,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 24831.6,
+    "age_min": 24853.5,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -6478,7 +6474,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 24836.2,
+    "age_min": 24858.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -6498,7 +6494,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 24836.5,
+    "age_min": 24858.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -6518,7 +6514,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 24862.2,
+    "age_min": 24884.1,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -6538,7 +6534,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 30237.5,
+    "age_min": 30259.4,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -6558,7 +6554,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 30436.8,
+    "age_min": 30458.7,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -6578,7 +6574,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 30438.3,
+    "age_min": 30460.2,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -6598,7 +6594,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 30497.2,
+    "age_min": 30519.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -6618,7 +6614,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 30502.6,
+    "age_min": 30524.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -6638,7 +6634,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 30503.1,
+    "age_min": 30525.0,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -6658,7 +6654,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 30576.4,
+    "age_min": 30598.3,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -6678,7 +6674,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 30599.1,
+    "age_min": 30621.0,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -6698,7 +6694,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 31423.0,
+    "age_min": 31444.9,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -6718,7 +6714,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 31434.3,
+    "age_min": 31456.2,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -6738,7 +6734,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 31729.6,
+    "age_min": 31751.5,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -6758,7 +6754,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 31745.0,
+    "age_min": 31766.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -6778,7 +6774,7 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 31751.3,
+    "age_min": 31773.2,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
@@ -6789,11 +6785,37 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 101.45,
-    "active_min": 3546,
+    "cost": 102.23,
+    "active_min": 3567,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-28T22:27:31Z",
+    "last": "2026-12-28T22:49:24Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ab6e1a6499003a991",
+    "kind": "subagent",
+    "task": "Plan parallel loaders for 100 GB test",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 18,
+    "first": "2026-12-28T22:31:27Z",
+    "last": "2026-12-28T22:49:27Z",
     "last_write_min": -0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad1064d509fcb3395",
+    "kind": "subagent",
+    "task": "GCP 10M smoke: lift BULK_ROWS cap with budgets",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.63,
+    "active_min": 35,
+    "first": "2026-12-28T22:13:38Z",
+    "last": "2026-12-28T22:49:01Z",
+    "last_write_min": 0.4,
     "branch": "fix/scroll-clear-failure",
     "writing": true
    },
@@ -6803,38 +6825,38 @@
     "task": "F18 slice 1: Cypher count with grouping",
     "model": "\u2014",
     "cost": 0.0,
-    "active_min": 48,
+    "active_min": 70,
     "first": "2026-12-28T21:39:21Z",
-    "last": "2026-12-28T22:27:32Z",
-    "last_write_min": -0.0,
+    "last": "2026-12-28T22:48:53Z",
+    "last_write_min": 0.5,
     "branch": "fix/scroll-clear-failure",
     "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a65bdcfd9ae25dce7",
+    "kind": "subagent",
+    "task": "Self-audit of the PR diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 4,
+    "first": "2026-12-28T22:33:38Z",
+    "last": "2026-12-28T22:37:29Z",
+    "last_write_min": 11.9,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6b9ceab7af4d6dc4",
     "kind": "subagent",
     "task": "Harness for F18 aggregation benchmark",
     "model": "claude-sonnet-5-5",
-    "cost": 1.94,
+    "cost": 2.04,
     "active_min": 46,
     "first": "2026-12-28T21:41:47Z",
-    "last": "2026-12-28T22:27:26Z",
-    "last_write_min": 0.1,
+    "last": "2026-12-28T22:28:10Z",
+    "last_write_min": 21.2,
     "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad1064d509fcb3395",
-    "kind": "subagent",
-    "task": "GCP 10M smoke: lift BULK_ROWS cap with budgets",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.05,
-    "active_min": 13,
-    "first": "2026-12-28T22:13:38Z",
-    "last": "2026-12-28T22:26:57Z",
-    "last_write_min": 0.6,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a143c5ac7e3bdf403",
@@ -6845,9 +6867,9 @@
     "active_min": 30,
     "first": "2026-12-28T21:49:45Z",
     "last": "2026-12-28T22:19:26Z",
-    "last_write_min": 8.1,
+    "last_write_min": 30.0,
     "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a028a28f19178b078",
@@ -6858,7 +6880,7 @@
     "active_min": 21,
     "first": "2026-12-28T20:58:16Z",
     "last": "2026-12-28T21:59:40Z",
-    "last_write_min": 27.8,
+    "last_write_min": 49.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6871,7 +6893,7 @@
     "active_min": 20,
     "first": "2026-12-28T20:58:16Z",
     "last": "2026-12-28T21:58:44Z",
-    "last_write_min": 28.8,
+    "last_write_min": 50.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6884,7 +6906,7 @@
     "active_min": 24,
     "first": "2026-12-28T20:47:37Z",
     "last": "2026-12-28T21:52:39Z",
-    "last_write_min": 34.9,
+    "last_write_min": 56.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6897,7 +6919,7 @@
     "active_min": 24,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-28T21:44:14Z",
-    "last_write_min": 43.3,
+    "last_write_min": 65.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6910,7 +6932,7 @@
     "active_min": 24,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-28T21:37:07Z",
-    "last_write_min": 50.4,
+    "last_write_min": 72.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6923,7 +6945,7 @@
     "active_min": 17,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-28T21:02:24Z",
-    "last_write_min": 85.1,
+    "last_write_min": 107.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6936,21 +6958,8 @@
     "active_min": 2,
     "first": "2026-12-28T17:34:50Z",
     "last": "2026-12-28T17:36:52Z",
-    "last_write_min": 290.6,
+    "last_write_min": 312.5,
     "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "c165e904-c809-4c3e-bf78-0ae01402a802",
-    "kind": "main",
-    "task": "Additional clouds: GCP and Oracle benchmarks",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 63,
-    "first": "2026-12-27T19:58:26Z",
-    "last": "2026-12-27T22:35:35Z",
-    "last_write_min": 1431.9,
-    "branch": "docs/gcp-report",
     "writing": false
    }
   ]
@@ -7025,7 +7034,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-28T22:27:31Z",
+ "snapshot_at": "2026-12-28T22:49:25Z",
  "merged_prs": [
   1,
   89,
@@ -7470,6 +7479,7 @@
   609,
   610,
   611,
-  612
+  612,
+  613
  ]
 }

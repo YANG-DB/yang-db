@@ -6,7 +6,7 @@
 #   gke.sh up          create the cluster (this costs credit until `down`)
 #   gke.sh deploy      OpenSearch, the engine and the client pod
 #   gke.sh checks      run the checks in the client pod; results.json and checks.log land in OUT
-#   gke.sh down        delete the cluster and its disks, then list what is left
+#   gke.sh down        delete the cluster and its disks, then list what is left; DELAY_MINUTES=n (0 to 270) does it n minutes later
 #
 # GCP_PROJECT is always required and passed to every gcloud call: gcloud's own default project is never used. The kubeconfig
 # is a file of this script, so your own is not touched. With KUBE_CONTEXT set (the CI rehearsal on kind), deploy and checks
@@ -31,9 +31,15 @@ PROJECTION_SIZES="${PROJECTION_SIZES:-1000,100000}"
 CHECK_MINUTES="${CHECK_MINUTES:-90}"
 OUT="${OUT:-$PWD/gcp-smoke-results}"
 KUBE_CONTEXT="${KUBE_CONTEXT:-}"
+DELAY_MINUTES="${DELAY_MINUTES:-0}"   # only `down` honours it; `run` always deletes when it ends
 
 # Above this the engine's traversal budgets must be raised, as smoke.sh budget_overrides does on AWS: not built here yet.
 [ "$BULK_ROWS" -le 2000000 ] || { echo "BULK_ROWS is at most 2000000 here" >&2; exit 2; }
+
+case "$DELAY_MINUTES" in
+    0 | [1-9] | [1-9][0-9] | 1[0-9][0-9] | 2[0-6][0-9] | 270) ;;
+    *) echo "DELAY_MINUTES must be a whole number from 0 to 270" >&2; exit 2 ;;
+esac
 
 project() { : "${GCP_PROJECT:?set GCP_PROJECT to the project id to use (gcloud projects list)}"; }
 gc() { gcloud --project "$GCP_PROJECT" --quiet "$@"; }
@@ -126,8 +132,21 @@ cmd_checks() {
     return "$code"
 }
 
+# With DELAY_MINUTES above 0 the deletion is handed to a detached process that sleeps first: nothing is deleted now. It
+# survives closing the browser tab, but Cloud Shell may stop the machine (README.md, "Delete later"): then nothing is deleted.
+down_later() {
+    local log="${TMPDIR:-/tmp}/yangdb-smoke-down-$CLUSTER.log"
+    # shellcheck disable=SC2016  # the single quotes are intended: the new shell expands $1..$5
+    # the project and the names pass as arguments of the new shell; it deletes with DELAY_MINUTES=0
+    nohup bash -c 'sleep "$(($1 * 60))"; DELAY_MINUTES=0 GCP_PROJECT="$2" ZONE="$3" CLUSTER="$4" bash "$5" down' \
+        bash "$DELAY_MINUTES" "$GCP_PROJECT" "$ZONE" "$CLUSTER" "$HERE/gke.sh" > "$log" 2>&1 < /dev/null &
+    echo "pid $!: the cluster $CLUSTER is deleted in $DELAY_MINUTES minutes if this Cloud Shell machine is still running then."
+    echo "Its output: $log. To cancel: kill $!. Check later with: $0 down (safe to repeat)."
+}
+
 cmd_down() {
     project
+    if [ "$DELAY_MINUTES" -gt 0 ]; then down_later; return 0; fi
     local label left
     label="$(gc container clusters list --filter="name=$CLUSTER AND location=$ZONE" --format='value(resourceLabels.purpose)')"
     if [ -n "$label" ] || gc container clusters describe "$CLUSTER" --zone "$ZONE" >/dev/null 2>&1; then
@@ -155,8 +174,9 @@ cmd_run() {
         echo "the cluster $CLUSTER already exists: use deploy and checks, or down first" >&2; exit 1
     fi
     # through bash: the cleanup must not depend on this file's executable bit
-    trap 'code=$?; trap - EXIT; bash "$HERE/gke.sh" down || code=1; exit $code' EXIT
+    trap 'code=$?; trap - EXIT; DELAY_MINUTES=0 bash "$HERE/gke.sh" down || code=1; exit $code' EXIT
     trap 'exit 130' INT TERM HUP
+    [ "$DELAY_MINUTES" -eq 0 ] || echo "DELAY_MINUTES does not apply to run: it deletes the cluster as soon as it ends" >&2
     cmd_up
     cmd_deploy
     cmd_checks
@@ -164,5 +184,5 @@ cmd_run() {
 
 case "${1:-}" in
     preflight | up | deploy | checks | down | run) "cmd_$1" ;;
-    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

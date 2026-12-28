@@ -106,8 +106,9 @@ public class StandardPageDriver extends PageDriverBase {
         }
         if (results != null && scope.getBreach() != null) {
             results.setTruncated(scope.getBreach());
-        } else if (results != null && results.getTruncated() == null && results.getSize() < pageSize) {
-            // Q73: on the last page only (shorter than asked for): a client may stop at a page flagged truncated
+        } else if (results != null && results.getTruncated() == null
+                && cursorResource.getCursor().isExhausted(pageSize, results.getSize())) {
+            // Q73: on the last page only: a client may stop at a page flagged truncated
             results.setTruncated(scope.getFlagged());
         }
         return results;
