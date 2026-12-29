@@ -90,3 +90,7 @@ Saved results (projections; rows saved are the rows of the normal run, both chec
   different moments; **the difference was not investigated and no cause is asserted.**
 - **Not measured:** the cost of the run, the 10M projection, the 3-node cluster, slicing and multi-engine (steps 2 to 4 of the plan were not run),
   and a production setup. One run is one sample; it does not rank the clouds.
+
+## 100,000,000 rows: failed run (2026-12-28/29)
+
+Incomplete, no results file. On 3 x `n2-standard-4` with one OpenSearch pod (OpenSearch 3.10.1), the load of 100,000,500 documents finished in about 74 minutes (about 22,500 rows/s; checkpoints at 10M and 50M matched between the domain and the engine, no FAIL lines). The checks (count-all-rows read-backs) did not finish within the harness limit of 360 minutes and the run exited 1. No checks log was written, so there is no pass or fail list and no latency figure. Cost not measured. Cause not known; details and follow-up in [the plan](../GCP_BENCHMARK_PLAN.md#100m-run-failed-2026-12-2829).
