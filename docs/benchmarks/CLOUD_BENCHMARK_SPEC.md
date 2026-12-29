@@ -1,6 +1,6 @@
 # Cloud benchmark spec
 
-One spec every cloud follows, so that numbers compare. Status 2026-12-29: written from the repo as it is; **nothing in it starts a run**.
+One spec every cloud follows, so that numbers compare. Status 2026-12-29: written from the repo as it is; **nothing in it starts a run**. The AWS 40,000,000-row sweep (S) and the AWS 100 GB load (L100 at 1.4 billion rows) have results below.
 Read with [AWS results](aws.html), [Google Cloud results](gcp.html), the [Google Cloud plan](GCP_BENCHMARK_PLAN.md), the
 [100 GB load plan](LOAD_100GB_PLAN.md) and the [aggregation plan](AGG_BENCHMARK_PLAN.md).
 
@@ -45,15 +45,15 @@ Cell: **done** (link to the result), **harness ready** (built, not run, or run w
 | L1 | done: [ec2-1m](aws/ec2-1m-standing.json) (29,366 rows/s), [large-1m](aws/large-1m-standing.json) (28,563) | done: [gke-1m](gcp/gke-1m.json) (17,048) | not run |
 | L10 | done: [large-10m-3](aws/large-10m-3-standing.json) (17,224; engine on a runner; an earlier run, [large-10m-2](aws/large-10m-2-standing.json), failed 17 checks on expired credentials and is kept as a partial) | done: [gke-10m](gcp/gke-10m.json) (22,870) | not run |
 | L20 | done: [ec2-20m](aws/ec2-20m-standing.json) (30,935) | gap: `gke.sh` refuses `BULK_ROWS` above 10,000,000 | not run |
-| L100 | done: [ec2-standing](aws/ec2-standing.json) (100,000,000 rows, 30,764) | gap: one OpenSearch pod only; needs the 3-node cluster, plan step 3 | not run |
-| S | harness ready: `load_streams`, `index_shards`, `load_sweep` in the EC2 workflow; no sweep result is committed | gap: `run_checks.py` passes no `--load-streams`, `--index-shards` or `--load-sweep`; one OpenSearch node | not run |
+| L100 | done: [ec2-standing](aws/ec2-standing.json) (100,000,000 rows, 30,764); and at 100 GB: [ec2-100gb](aws/ec2-100gb-standing.json) (1,400,000,000 rows, 8 streams, 6 shards, 263,691 rows/s, 0 failed, 1.5 h) | gap: one OpenSearch pod only; needs the 3-node cluster, plan step 3 | not run |
+| S | done: [ec2-sweep-40m](aws/ec2-sweep-40m-standing.json) (10,000,000 rows per step, 6 shards: 49,438, 90,907, 171,727 and 259,939 rows/s at 1, 2, 4 and 8 streams; go; engine CPU and heap not measured) | gap: `run_checks.py` passes no `--load-streams`, `--index-shards` or `--load-sweep`; one OpenSearch node | not run |
 | SL | done: [SLICING_5M](SLICING_5M.md), [ec2-shards](aws/ec2-shards-standing.json) (1, 2 and 8 shards) | gap: `slice_test.py` signs with SigV4 | not run |
 | P100K | done: [ec2-20m](aws/ec2-20m-standing.json) and others | done: [gke-10m](gcp/gke-10m.json) (target 100,000, 100,010 rows saved) | not run |
-| P10M | done: [ec2-standing](aws/ec2-standing.json) (10,000,000 saved, write 455,238 ms), [large-10m-3](aws/large-10m-3-standing.json) | gap: `PROJECTION_SIZES` reaches 100,000 only in the runs; the 10M async write and its read-back are untried | not run |
+| P10M | done: [ec2-standing](aws/ec2-standing.json) (10,000,000 saved, write 455,238 ms), [large-10m-3](aws/large-10m-3-standing.json); at 1.4 billion rows: [ec2-100gb](aws/ec2-100gb-standing.json) (11,200,000 saved, write 405,237 ms, read-back 1,311,061 ms) | gap: `PROJECTION_SIZES` reaches 100,000 only in the runs; the 10M async write and its read-back are untried | not run |
 | AGG | harness ready: `agg_bench` ([PR 614](https://github.com/YANG-DB/yang-db/pull/614)); never run | gap: not built; `agg_bench.py` reads OpenSearch through SigV4 | not run |
 | CNT | done at 10M: [large-10m-3](aws/large-10m-3-standing.json) (median 538,813 ms, 2 runs). Gap on the EC2 path: its result files hold no latency block (`latency_ms` empty), so L20 and L100 have no CNT figure | done at 1M and 10M: [gke-1m](gcp/gke-1m.json) (54,111 ms), [gke-10m](gcp/gke-10m.json) (484,800 ms) | not run |
 | ME | partial: 3 engines behind a balancer on one runner at small scale only ([small-multi-task](aws/small-multi-task.json)); the 2-engine disjoint split ran on a laptop only | gap: one engine pod | not run |
-| DISK | done: [ec2-20m](aws/ec2-20m-standing.json) (71.6 bytes per row); also 73.2 at 1M and 69.7 at 10M in the managed-domain runs | done at 1M and 10M: [gke-10m](gcp/gke-10m.json) (69.7 at the end of the run; 86.1 right after the load, in the [run page](gcp/README.md#second-run-10000000-rows-2026-12-29)); the difference from AWS is not investigated | not run |
+| DISK | done: [ec2-20m](aws/ec2-20m-standing.json) (71.6 bytes per row); also 73.2 at 1M and 69.7 at 10M in the managed-domain runs; [ec2-100gb](aws/ec2-100gb-standing.json): 95.5 right after the 1.4-billion-row load with 6 shards, 76.8 at the later reading (not investigated) | done at 1M and 10M: [gke-10m](gcp/gke-10m.json) (69.7 at the end of the run; 86.1 right after the load, in the [run page](gcp/README.md#second-run-10000000-rows-2026-12-29)); the difference from AWS is not investigated | not run |
 | Cost | not measured | not measured | not run |
 
 ### Self-managed on Kubernetes (fourth column)
@@ -67,7 +67,7 @@ The same OpenSearch and engine manifests on a managed Kubernetes service: GKE to
 
 Nothing in this table is a measurement; the EKS and OKE cells say only that the port does not exist.
 
-Unverified here: that the AWS 40,000,000-row sweep (S) has a result, since none is committed on `main` when this was written; the sweep was dispatched by the owner. The managed-domain run of [SLICING_5M](SLICING_5M.md) names `r8g.large` data nodes and its own result file is not among those committed; the committed [ec2-shards](aws/ec2-shards-standing.json) file names `r8g.2xlarge`. The two should be reconciled when the page is next edited.
+The AWS 40,000,000-row sweep (S) is now committed. The managed-domain run of [SLICING_5M](SLICING_5M.md) names `r8g.large` data nodes and its own result file is not among those committed; the committed [ec2-shards](aws/ec2-shards-standing.json) file names `r8g.2xlarge`. The two should be reconciled when the page is next edited.
 
 ## 4. Common result format
 
@@ -138,8 +138,8 @@ State these next to every result, in the results file's `cloud` object and in th
 | Engine heap | 2g or 8g | 2g | heap in the row; the load rate was measured only at the heaps shown |
 | Disk | gp3, 100 to 250 GB per node | balanced persistent disk (GKE default), 50 GB | disk type and size; no IOPS figure was measured on either |
 | Client position | engine on a GitHub runner (SigV4 over the internet) or on EC2 in the same cloud | client and engine inside the cluster | say where the client ran |
-| Shards and replicas | 1 shard, 0 replicas in the load runs; 6 shards planned for the sweep | 1 shard, 0 replicas | latency on another shard count is not comparable |
-| Bytes per row | 71.6 at 20M | 86.1 right after the 10M load, 69.7 at its end | state the moment of the reading; the difference is not investigated |
+| Shards and replicas | 1 shard, 0 replicas in the single-stream load runs; 6 shards, 0 replicas in the sweep and the 100 GB load | 1 shard, 0 replicas | latency on another shard count is not comparable |
+| Bytes per row | 71.6 at 20M (1 shard); 95.5 right after the 1.4-billion-row load (6 shards) | 86.1 right after the 10M load, 69.7 at its end | state the moment of the reading and the shard count; the differences are not investigated |
 | Budgets | raised above 2,000,000 rows by formula, as the smoke does | same formulas (`gke.sh`) | record `engine_budget` |
 
 Rule of thumb: when two rows differ in more than one of these, the comparison is a description, not a ranking.

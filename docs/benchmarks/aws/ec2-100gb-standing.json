@@ -1,0 +1,214 @@
+{
+  "bulk_load": {
+    "checkpoints": [
+      {
+        "reconciled": true,
+        "requests_answered": 560,
+        "rows_answered": 140000000,
+        "rows_stored": 140000000,
+        "seconds": 492.7
+      },
+      {
+        "reconciled": true,
+        "requests_answered": 2800,
+        "rows_answered": 700000000,
+        "rows_stored": 700000000,
+        "seconds": 2564.9
+      }
+    ],
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "request_seconds_p50": 6.7,
+    "request_seconds_p95": 9.6,
+    "requests": 5600,
+    "requests_answered": 5600,
+    "rows_per_second": 263691,
+    "rows_stored": 1400000000,
+    "seconds": 5309.2,
+    "shards": 6,
+    "workers": 8
+  },
+  "bulk_rows": 1400000000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "failure_messages": {},
+    "info": 13,
+    "passed": 7
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 21,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 16,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": null,
+    "zone_aware": false
+  },
+  "concurrency": null,
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-29",
+  "engine_budget": {
+    "maxNodes": 2147483647,
+    "opensearch.default_search_size": 2147483647,
+    "timeoutMs": 476000000
+  },
+  "engine_heap": "8g",
+  "engine_host": "m7g.2xlarge",
+  "engine_image": "ghcr.io/yang-db/yang.db:0.20.0",
+  "instance_type": "r8g.2xlarge.search",
+  "latency_ms": {},
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": null,
+    "write_rejected": null
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 156,
+      "normal_run_ms": 622427,
+      "read_back_ms": 1311061,
+      "read_back_pages": 11200,
+      "read_first_page_p50_ms": 62,
+      "rerun_first_page_p50_ms": 188,
+      "saved_rows": 11200000,
+      "target_rows": 10000000,
+      "write_ms": 405237
+    }
+  ],
+  "projection_pool": {
+    "cpu_percent_after_max": 1,
+    "cpu_percent_before_max": 2,
+    "heap_percent_after_max": 47,
+    "heap_percent_before_max": 55,
+    "search_rejected_during": 0,
+    "write_rejected_during": 0
+  },
+  "restart_healthy_seconds": null,
+  "scale": "ec2-100gb",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": {
+    "bytes_per_row_primary": 95.5,
+    "bytes_per_row_total": 95.5,
+    "disk_used_percent_max": 17.0,
+    "docs": 1400000000,
+    "index": "horse",
+    "primary_store_bytes": 133741405895,
+    "replicas": 0,
+    "shards": 6,
+    "stages": [
+      {
+        "disk_used_percent_max": 17.0,
+        "indices": {
+          "horse": {
+            "bytes_per_row_primary": 95.5,
+            "bytes_per_row_total": 95.5,
+            "docs": 1400000000,
+            "primary_store_bytes": 133741405895,
+            "replicas": 0,
+            "rows": 1400000000,
+            "shards": 6,
+            "total_store_bytes": 133741405895
+          },
+          "projection_dragons": {
+            "bytes_per_row_primary": null,
+            "bytes_per_row_total": null,
+            "docs": null,
+            "primary_store_bytes": null,
+            "replicas": null,
+            "rows": null,
+            "shards": null,
+            "total_store_bytes": null
+          }
+        },
+        "node_disk": [
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 47179862016,
+            "disk_used_percent": 17.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 41592807424,
+            "disk_used_percent": 15.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 47434477568,
+            "disk_used_percent": 17.0
+          }
+        ],
+        "not_measured": [
+          "projection_dragons: HTTP 404"
+        ],
+        "stage": "after_bulk_load",
+        "target_rows": null
+      },
+      {
+        "disk_used_percent_max": 14.0,
+        "indices": {
+          "horse": {
+            "bytes_per_row_primary": 76.8,
+            "bytes_per_row_total": 76.8,
+            "docs": 1400000000,
+            "primary_store_bytes": 107452971411,
+            "replicas": 0,
+            "rows": 1400000000,
+            "shards": 6,
+            "total_store_bytes": 107452971411
+          },
+          "projection_dragons": {
+            "bytes_per_row_primary": 63.0,
+            "bytes_per_row_total": 63.0,
+            "docs": 22400000,
+            "primary_store_bytes": 1412128853,
+            "replicas": 0,
+            "rows": 22400000,
+            "shards": 1,
+            "total_store_bytes": 1412128853
+          }
+        },
+        "node_disk": [
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 37430644736,
+            "disk_used_percent": 14.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 35857444864,
+            "disk_used_percent": 13.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 35853459456,
+            "disk_used_percent": 13.0
+          }
+        ],
+        "not_measured": [],
+        "stage": "after_projection",
+        "target_rows": 10000000
+      }
+    ],
+    "total_store_bytes": 133741405895
+  },
+  "volume_gb": 250
+}

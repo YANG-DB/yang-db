@@ -497,7 +497,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   before, and bulks that failed as a whole are listed by their number in the file. An interrupted load waits for the bulks in flight, starts no other and
   reports the rows it didn't send. As before, a retry that is interrupted on its way counts as failed, though its rows may be stored.
 - **The gain is not measured.** The AWS sweep with parallel load streams measures several requests, not this setting; a comparison of 1 against
-  more bulks in flight in one request needs a later run. Tested with a stub client only (`LoadBulksInFlightTest`).
+  more bulks in flight in one request needs a later run. The harness's workaround did run on 2026-12-29: 8 parallel requests loaded
+  10,000,000 rows at 259,939 rows/s against 49,438 with 1 (6 shards), and 1,400,000,000 rows at 263,691 rows/s ([results](../benchmarks/LOAD_100GB_PLAN.md#results-2026-12-29)). Tested with a stub client only (`LoadBulksInFlightTest`).
 
 ### Q102 — A refusal thrown while a page is read answered HTTP 500 `Cursor Error`, not its own 400 or 422 · **fixed** (0.22.0; found 2026-12-28 by the audit of F18 slice 3)
 - **How found:** reading the code. `LoggingCursor`, around every cursor, let only a budget's refusal through (Q53) and wrapped any other. The text survived, the status and code didn't. Slice 3's refusals (a sum out of range, a value that isn't a number) are thrown there.

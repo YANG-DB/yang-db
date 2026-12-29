@@ -34,7 +34,10 @@ EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
                 "ec2-1m": "Engine on AWS (EC2), 1,000,000 rows, first run, 2026-12-27",
                 # the shard-count slicing run and the 20,000,000-row calibration, both engine-on-EC2 on a standing domain, 2026-12-28
                 "ec2-shards": "Engine on AWS (EC2), 5,000,000 rows, slicing with 1 to 8 primary shards, 2026-12-28",
-                "ec2-20m": "Engine on AWS (EC2), 20,000,000 rows, size calibration, 2026-12-28"}
+                "ec2-20m": "Engine on AWS (EC2), 20,000,000 rows, size calibration, 2026-12-28",
+                # the 40,000,000-row load sweep (1, 2, 4, 8 streams, 6 shards) and the 100 GB load (1,400,000,000 rows), 2026-12-29
+                "ec2-sweep-40m": "Engine on AWS (EC2), 40,000,000 rows, load sweep with 1 to 8 streams, 6 primary shards, 2026-12-29",
+                "ec2-100gb": "Engine on AWS (EC2), 1,400,000,000 rows (100 GB), 8 load streams, 6 primary shards, 2026-12-29"}
 # Runs of EXTRA_TITLES that are built but have no numbers yet: the page names each as not run until its file is committed.
 PLANNED = ["ec2-standing"]
 # A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
