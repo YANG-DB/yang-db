@@ -523,6 +523,19 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Open:** the pages of a `graph` cursor kept in memory are one object, so an earlier page read again by its id shows the graph, and a `truncated` flag, as they are now (from the code, not run).
 - Tests: `GraphTraversalCursorTest`, `StandardPageDriverBudgetTest`, `clients/python/tests/unit/test_client.py` and `tests/e2e/test_graph_pages.py`, `docker/e2e/cursor_handover.py`.
 
+### Q105 — The `graphHierarchy` cursor still merged two entities of different types that share an id · **fixed** (0.22.0; found 2026-12-28 by reading the code, in the review of #628)
+- **Seen:** a match with a Person 0 and a Dragon 0 gave one entity: the first one's type and the tags of both; the other's properties were lost, or added to it when the two had a different number of properties. The pair counted as one towards the page size. Q36 fixed this for `graph` in 0.16.0, but for `graphHierarchy` only in a class that no cursor type uses. Reproduced with the real cursor over stub rows, not in Docker. The Dragons extension's logical graph cursor wraps the same class.
+- **Fix:** `NewGraphHierarchyTraversalCursor` keys elements by type and id, with the `graph` cursor's `GraphTraversalCursor.key`, in the graph and in the count.
+- **What clients see** (changes answers):
+  - Such a pair is two entities, each with its own type, tags and properties, and counts as two, so a page can end earlier and a query can take more pages. The end of the cursor and the `truncated` flag follow the same count.
+  - Relationships are keyed the same way; no change is expected, because relationship ids already start with the type.
+  - With a `RETURN` that leaves out an end of a returned relationship, that end is now there as an id-only entity when a returned entity of another type on the page has its id (it was missing). Its type is the one the query matched: for a Filter entity (F51.1) its own, not its base's. In an undirected pattern its tag is the one it matched.
+  - One stored entity matched under two types, as a Filter entity and as its base, is two entities and counts as two, as in `graph`. So an unreturned Filter entity can appear as an id-only entity beside its returned base.
+  - The DOT output names nodes by id alone, so there the two still share one node, as in `graph`.
+- Tests: `NewGraphHierarchyTraversalCursorTest`.
+- **Left as is:** `GraphHierarchyTraversalCursor`, the class no cursor type uses, could be deleted with its two tests.
+- **Found, not fixed** (by reading the code, not reproduced): `ProjectionTransformer` looks up a row's relationships and their target by id alone, so in a projection of Person 0 owning Dragon 0 the dragon's node would also get the `Own` edge, and the edge's target type could be the wrong one. `HierarchyFlattenCursor` keys by id alone and its rows are ids only, so a parent and child of two types with one id look like a cycle and are refused. (`NeighbourhoodCursor` keys by id too, but within one type.) A relationship in any graph answer names its ends by id and tag, not by type.
+
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
 
@@ -1177,10 +1190,12 @@ Found by 7.13 (2026-12-04, CI diagnostics) on QG, `match (p1:Person)-[own1:Own]-
   a person bound to both `p1` and `p2` once, while `count` counts each variable; the check is fixed.
 - ~~**Graph cursor merges by id only:**~~ **fixed for 0.16.0 (changes answers).** Confirmed: an id used by two types
   (the tutorial data has a Person 0 and a Dragon 0) became one entity in the `graph` and `graphHierarchy` cursors,
-  with the first type and both elements' properties and tags; relationships the same. Both cursors now key an
-  element by type and id (`GraphTraversalCursor.key`), so such a query returns two elements where it returned one;
-  `graphHierarchy` also counts them as two towards its page size. An entity matched by two tags is still one element
-  with both tags. Tests: `GraphTraversalCursorTest`. The 7.11b e2e graph check still skips ids shared by two types.
+  with the first type and both elements' properties and tags; relationships the same. The `graph` cursor now keys an
+  element by type and id (`GraphTraversalCursor.key`), so such a query returns two elements where it returned one. An
+  entity matched by two tags is still one element with both tags. Tests: `GraphTraversalCursorTest`. The 7.11b e2e
+  graph check still skips ids shared by two types. **Correction (2026-12-28):** 0.16.0 did not fix `graphHierarchy`,
+  though this entry and the v0.16.0 notes said so: the change went into `GraphHierarchyTraversalCursor`, which no
+  cursor type uses. The one in use was fixed in Q105.
 - **Graph cursor tag filter:** does not change answers, left as is. It compares a `Set` with a `String`, but the set
   it reads (`entityTags`) is never filled, so the filter passes everything whatever the types; it only limits which
   tags get calculated fields, and every page needs them. Dead code, not a wrong answer.

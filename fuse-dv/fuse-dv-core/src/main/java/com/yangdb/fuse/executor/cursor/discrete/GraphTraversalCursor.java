@@ -31,6 +31,7 @@ import com.yangdb.fuse.model.query.properties.projection.CalculatedFieldProjecti
 import com.yangdb.fuse.model.results.*;
 import javaslang.Tuple2;
 import javaslang.collection.Stream;
+import org.apache.tinkerpop.gremlin.structure.Element;
 
 import java.util.*;
 
@@ -210,6 +211,10 @@ public class GraphTraversalCursor extends BaseCursor {
 
     static String key(Relationship relationship) {
         return relationship.getrType() + ":" + relationship.getrID();
+    }
+
+    static String key(Element element) {
+        return element.label() + ":" + element.id();
     }
 
 //endregion
