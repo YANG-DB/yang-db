@@ -192,6 +192,16 @@ def test_pages_stop_at_the_empty_page(kind):
     assert len(eng.calls(NEXT)) == 3
 
 
+def test_pages_of_a_graph_cursor_end_and_the_last_is_the_whole_graph(kind):
+    """Q104: each page is the graph so far; the engine repeats the whole graph once, then answers no row"""
+    one, two = {"entities": [{"id": "1"}]}, {"entities": [{"id": "1"}, {"id": "2"}]}
+    eng = Engine({"POST /fuse/query/cypher": run_response([one]),
+                  NEXT: [page_response([two]), page_response([two]), page_response([])]})
+    res = run(make(kind, eng), "cypher", "x", ontology="O", cursor=yangdb.Cursor({"cursorType": "graph"}))
+    assert [p.rows for p in finish(res.pages(page_size=1))] == [[one], [two], [two]]
+    assert len(eng.calls(NEXT)) == 3
+
+
 def test_pages_delete_page_default_and_truncated_end(kind):
     eng = Engine({NEXT: [page_response([1], truncated={"budget": "maxNodes", "limit": 3, "hop": "A"}), page_response([9])]})
     pages = run(make(kind, eng), "pages", "q1", "7")

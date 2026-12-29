@@ -70,19 +70,30 @@ public class GraphTraversalCursor extends BaseCursor {
     //endregion
 
     //region Cursor Implementation
+    /**
+     * a page is one row, the graph so far. After the first page, the first one that reads no row repeats the graph, for
+     * clients that read until it stops growing; the next has no row, as a paths cursor's page after its last rows (Q104)
+     */
     @Override
     public AssignmentsQueryResult getNextResults(int numResults) {
         final Query pattern = getContext().getQueryResource().getQuery();
         this.fullGraph.setPattern(pattern);
 
         AssignmentsQueryResult newResult = (AssignmentsQueryResult) this.cursor.getNextResults(numResults);
-        consolidateFullGraph(newResult);
         this.rowsRead = newResult.getSize();
+        if (this.rowsRead == 0 && this.pageReturned) {
+            if (this.graphRepeated) {
+                return newResult;
+            }
+            this.graphRepeated = true;
+        }
+        this.pageReturned = true;
+        consolidateFullGraph(newResult);
 
         return this.fullGraph;
     }
 
-    /** the page is always one row, the graph so far: the rows read for it tell the end */
+    /** the page has at most one row, the graph so far: the rows read for it tell the end */
     @Override
     public boolean isExhausted(int asked, int returned) {
         return this.rowsRead < asked;
@@ -207,6 +218,8 @@ public class GraphTraversalCursor extends BaseCursor {
     private Cursor<TraversalCursorContext> cursor;
     private AssignmentsQueryResult<Entity, Relationship> fullGraph;
     private int rowsRead;
+    private boolean pageReturned;
+    private boolean graphRepeated;
 
     private Set<String> entityIds;
     private Set<String> entityTags;
