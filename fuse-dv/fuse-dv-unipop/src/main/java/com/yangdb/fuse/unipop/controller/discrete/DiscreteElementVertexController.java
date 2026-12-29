@@ -146,19 +146,6 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
                             searchQuery.getLimit()),
                     null);
 
-        CompositeSearchAppender<CompositeControllerContext> searchAppender =
-                new CompositeSearchAppender<>(CompositeSearchAppender.Mode.all,
-                        wrap(new ElementIndexSearchAppender()),
-                        wrap(new SizeSearchAppender(this.configuration)),
-                        wrap(new ConstraintSearchAppender()),
-                        wrap(new FilterSourceSearchAppender()),
-                        wrap(new FilterSourceRoutingSearchAppender()),
-                        wrap(new ElementRoutingSearchAppender()),
-                        wrap(new MustFetchSourceSearchAppender(GlobalConstants.TYPE)),
-                        wrap(new SchemaFieldsSourceSearchAppender()),
-                        wrap(new NormalizeRoutingSearchAppender(50)),
-                        wrap(new NormalizeIndexSearchAppender(100)));
-
         // F34.4: the top matches by relevance score
         Optional<Long> scoreOrder = Stream.ofAll(searchQuery.getPredicates().getPredicates())
                 .filter(hasContainer -> hasContainer.getKey().equals(GlobalConstants.HasKeys.SCORE_ORDER))
@@ -167,7 +154,9 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
 
         SearchBuilder searchBuilder = new SearchBuilder();
         searchBuilder.setScoring(scoreOrder.isPresent());
-        searchAppender.append(searchBuilder, context);
+        DiscreteElementReduceController.appendVertexSearch(searchBuilder, context);
+        wrap(new SizeSearchAppender(this.configuration)).append(searchBuilder, context);
+        wrap(new SchemaFieldsSourceSearchAppender()).append(searchBuilder, context);
 
         SearchRequestBuilder searchRequest = searchBuilder.build(client, GlobalConstants.INCLUDE_AGGREGATION);
         if (scoreOrder.isPresent()) {

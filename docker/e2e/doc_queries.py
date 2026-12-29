@@ -1417,6 +1417,11 @@ def cypher_count_page_check(fuse):
     for q, mention in refused.items():
         err = str(run(fuse, q).get("error"))
         report(err.startswith("HTTP 400") and mention in err, q, err)
+    for q, sent in ((by_color, "count"), ("MATCH (d:Dragon) RETURN d.color, count(DISTINCT d.name) AS names", "search")):
+        profile = http("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(
+            {"cypher": q, "ontology": "Dragons", "pageSize": "1000", "profile": "true"}))["profile"]
+        requests = profile["steps"][0]["requests"]
+        report(set(requests) == {sent}, f"counted by {'OpenSearch' if sent == 'count' else 'the engine'}: {q}", requests)
     err = str(run(fuse, by_color, "csv").get("error"))
     report(err.startswith("HTTP 400") and "the csv cursor is not supported" in err, "refused: the csv cursor", err)
 

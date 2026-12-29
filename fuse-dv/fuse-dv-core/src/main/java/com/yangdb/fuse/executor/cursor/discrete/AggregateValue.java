@@ -28,11 +28,13 @@ import org.opensearch.common.time.DateFormatters;
 import java.math.BigDecimal;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * F18: the value of a property as a grouping key: values the index holds as one are one key, however the document
@@ -42,26 +44,45 @@ final class AggregateValue {
     /** always with milliseconds, so the text sorts as the dates do */
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSX").withZone(ZoneOffset.UTC);
 
+    /**
+     * how the indices hold a property
+     *
+     * @param dates how they write its dates; null when it is no date, or not known
+     * @param whole they hold whole numbers only, so a fraction in a document is cut off
+     */
+    record Stored(DateFormatter dates, boolean whole) {
+    }
+
     private AggregateValue() {
     }
 
     /**
      * @param stored a property's value in its document
      * @param type   its ontology type; a value that doesn't fit the type stays as stored
-     * @param dates  how the index writes the property's dates; null when that isn't known, and they stay as stored
+     * @param index  how the indices hold the property; null when that isn't known: dates and fractions stay as stored
      */
-    static Object of(Object stored, String type, DateFormatter dates) {
+    static Object of(Object stored, String type, Stored index) {
         if (!(stored instanceof Collection) || OntologyPrimitiveType.GEO.name().equalsIgnoreCase(type)
                 || ElasticIndexProviderMappingFactory.isVectorType(type)) {
-            return stored == null ? null : single(stored, type, dates);
+            return stored == null ? null : single(stored, type, index);
         }
         // an array of one value, or of equal ones, is that value; any other is one key
-        List<Object> values = ((Collection<?>) stored).stream().filter(Objects::nonNull).map(value -> single(value, type, dates))
-                .collect(Collectors.toList());
+        List<Object> values = flat(stored).map(value -> single(value, type, index))
+                .filter(Objects::nonNull).collect(Collectors.toList());
         return values.isEmpty() ? null : new HashSet<>(values).size() == 1 ? values.get(0) : values;
     }
 
-    private static Object single(Object stored, String type, DateFormatter dates) {
+    /** the values of an array, those of an array in it too, as OpenSearch indexes them */
+    private static Stream<?> flat(Object stored) {
+        return stored instanceof Collection ? ((Collection<?>) stored).stream().flatMap(AggregateValue::flat) : Stream.ofNullable(stored);
+    }
+
+    /** a date as a key */
+    static String date(TemporalAccessor instant) {
+        return ISO.format(instant);
+    }
+
+    private static Object single(Object stored, String type, Stored index) {
         if (type == null || !(stored instanceof String || stored instanceof Number || stored instanceof Boolean)) {
             return stored;
         }
@@ -72,18 +93,36 @@ final class AggregateValue {
                     return stored.toString();
                 case "INT":
                 case "LONG":
-                    return new BigDecimal(stored.toString()).longValueExact(); // 1.2 in a field the ontology calls a whole number stays 1.2
+                    if ("".equals(stored)) {
+                        return null;
+                    }
+                    // 1.2 in a field the ontology calls a whole number stays 1.2, unless the index cuts it to 1
+                    BigDecimal number = number(stored);
+                    if (number.precision() - (long) number.scale() > 19) {
+                        return stored; // no long: 1e50000000 would take seconds to write out
+                    }
+                    return (index != null && index.whole() ? new BigDecimal(number.toBigInteger()) : number).longValueExact();
                 case "FLOAT":
-                    return new BigDecimal(stored.toString()).floatValue(); // as the index holds it
+                    return "".equals(stored) ? null : (Object) number(stored).floatValue(); // as the index holds it
                 case "DOUBLE":
-                    return new BigDecimal(stored.toString()).doubleValue();
+                    return "".equals(stored) ? null : (Object) number(stored).doubleValue();
                 case "DATE":
-                    return dates == null ? stored : ISO.format(DateFormatters.from(dates.parse(stored.toString())));
+                    return index == null || index.dates() == null ? stored : date(DateFormatters.from(index.dates().parse(
+                            stored instanceof Number ? new BigDecimal(stored.toString()).toPlainString() : stored.toString())));
                 default:
                     return stored;
             }
         } catch (IllegalArgumentException | ArithmeticException | java.time.DateTimeException e) {
             return stored;
+        }
+    }
+
+    /** a number as OpenSearch reads it: an empty text is none (the callers' check), and " 12 " is 12 */
+    private static BigDecimal number(Object stored) {
+        try {
+            return new BigDecimal(stored.toString());
+        } catch (NumberFormatException e) {
+            return BigDecimal.valueOf(Double.parseDouble(stored.toString()));
         }
     }
 

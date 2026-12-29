@@ -54,10 +54,8 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
 import org.junit.Test;
-import org.opensearch.action.admin.indices.mapping.get.GetMappingsResponse;
 import org.opensearch.cluster.metadata.MappingMetadata;
 import org.opensearch.common.time.DateFormatter;
-import org.opensearch.transport.client.Client;
 import org.mockito.Mockito;
 
 import java.util.ArrayList;
@@ -163,7 +161,7 @@ public class AggregateCursorTest {
     }
 
     private static AggregateCursor cursor(AsgAggregation aggregation, Matches matches, long maxGroups, long maxMatches) {
-        return new AggregateCursor(context(aggregation), matches, maxGroups, maxMatches, new HashMap<>());
+        return new AggregateCursor(context(aggregation), matches, maxGroups, maxMatches, new HashMap<>(), null);
     }
 
     private static BudgetScope scope(OnBreach onBreach) {
@@ -196,7 +194,7 @@ public class AggregateCursorTest {
 
     @Test
     public void testTheColumnsKeepTheOrderOfTheReturn() {
-        assertEquals("[[2, Ann, red], [1, Bob, red], [1, null, null], [1, Ann, null]]",
+        assertEquals("[[2, Ann, red], [1, Ann, null], [1, Bob, red], [1, null, null]]",
                 rows(columns(COUNT, NAME, Column.key("color", "d", "color"))));
     }
 
@@ -240,6 +238,15 @@ public class AggregateCursorTest {
         assertEquals("the second item orders equal counts", "[[null, 1], [Bob, 1], [Ann, 3]]",
                 rows(aggregation(Arrays.asList(new Order(1, false), new Order(0, true)), 0, null, NAME, COUNT)));
         assertEquals("[[Ann, 3], [Bob, 1], [null, 1]]", rows(aggregation(Collections.singletonList(new Order(1, true)), 0, null, NAME, COUNT)));
+    }
+
+    @Test
+    public void testGroupsTheOrderLeavesEqualAreOrderedByTheirKeys() {
+        List<Assignment<Entity, Relationship>> found = Arrays.asList(match("p1", null, "d1", null), match("p2", "Bob", "d1", null),
+                match("p3", "Ann", "d1", null));
+        assertEquals("without ORDER BY", "[[Ann, 1], [Bob, 1], [null, 1]]", run(columns(NAME, COUNT), found).getRows().toString());
+        assertEquals("LIMIT takes the same groups whichever way they were counted", "[[Ann, 1]]", run(
+                aggregation(Collections.singletonList(new Order(1, true)), 0, 1L, NAME, COUNT), found).getRows().toString());
     }
 
     @Test
@@ -393,33 +400,26 @@ public class AggregateCursorTest {
         return schema;
     }
 
-    /** a client whose mappings hold these concrete indices, whatever name is asked */
-    private static Client client(String... indices) {
-        Map<String, MappingMetadata> mappings = new HashMap<>();
-        for (String index : indices) {
-            mappings.put(index, new MappingMetadata("_doc", new HashMap<>()));
-        }
-        Client client = Mockito.mock(Client.class, Mockito.RETURNS_DEEP_STUBS);
-        Mockito.when(client.admin().indices().prepareGetMappings(Mockito.any()).setIndicesOptions(Mockito.any()).get())
-                .thenReturn(new GetMappingsResponse(mappings));
-        return client;
+    /** the mappings of this many concrete indices */
+    private static List<MappingMetadata> mappings(int indices) {
+        return Collections.nCopies(indices, new MappingMetadata("_doc", new HashMap<>()));
     }
 
     @Test
     public void testOnlyOneSearchOfOneIndexIsReadWithoutTheLimitOnMatches() {
         EntityOp person = new EntityOp(new AsgEBase<>(new ETyped(1, "p", "Person", 0)));
         Plan node = new Plan(person);
-        assertTrue(AggregateCursor.readsEachMatchOnce(node, schema("person"), client("person")));
+        assertTrue(AggregateCursor.readsEachMatchOnce(node, schema("person"), mappings(1)));
         assertFalse("one id in two indices is one node",
-                AggregateCursor.readsEachMatchOnce(node, schema("person-1", "person-2"), client("person-1", "person-2")));
+                AggregateCursor.readsEachMatchOnce(node, schema("person-1", "person-2"), mappings(2)));
         assertFalse("an alias or a pattern of two indices",
-                AggregateCursor.readsEachMatchOnce(node, schema("people"), client("person-1", "person-2")));
-        assertFalse("a derived entity has no index", AggregateCursor.readsEachMatchOnce(node, schema(), client("other")));
+                AggregateCursor.readsEachMatchOnce(node, schema("people"), mappings(2)));
+        assertFalse("a derived entity has no index", AggregateCursor.readsEachMatchOnce(node, schema(), mappings(0)));
         GraphElementSchemaProvider byField = schema("person");
         Mockito.when(byField.getVertexSchemas("Person").iterator().next().getIdField()).thenReturn(Optional.of("ssn"));
-        assertFalse("a field used as the id may repeat", AggregateCursor.readsEachMatchOnce(node, byField, client("person")));
+        assertFalse("a field used as the id may repeat", AggregateCursor.readsEachMatchOnce(node, byField, mappings(1)));
         Plan hop = new Plan(person, new RelationOp(new AsgEBase<>(new Rel(2, "Own", Rel.Direction.R, null, 0))), person);
-        assertFalse(AggregateCursor.readsEachMatchOnce(hop, schema("person"), client("person")));
+        assertFalse(AggregateCursor.readsEachMatchOnce(hop, schema("person"), mappings(1)));
     }
 
     private static MappingMetadata mapping(String field, String type, String format) {
@@ -434,14 +434,23 @@ public class AggregateCursorTest {
     @Test
     public void testDatesAreReadInTheOneFormatTheIndicesAgreeOn() {
         Set<String> born = Collections.singleton("born");
-        assertEquals("yyyy", AggregateCursor.dateFormats(born, Arrays.asList(mapping("born", "date", "yyyy"), mapping("other", "date", null)))
-                .get("born").pattern());
+        assertEquals("yyyy", AggregateCursor.stored(born, Arrays.asList(mapping("born", "date", "yyyy"), mapping("other", "date", null)))
+                .get("born").dates().pattern());
         assertEquals("OpenSearch's default", "strict_date_optional_time||epoch_millis",
-                AggregateCursor.dateFormats(born, Arrays.asList(mapping("born", "date", null))).get("born").pattern());
-        assertTrue("two formats", AggregateCursor.dateFormats(born,
+                AggregateCursor.stored(born, Arrays.asList(mapping("born", "date", null))).get("born").dates().pattern());
+        assertTrue("two formats", AggregateCursor.stored(born,
                 Arrays.asList(mapping("born", "date", "yyyy"), mapping("born", "date", null))).isEmpty());
-        assertTrue("not a date field", AggregateCursor.dateFormats(born, Arrays.asList(mapping("born", "long", null))).isEmpty());
-        assertTrue("not mapped", AggregateCursor.dateFormats(born, Collections.emptyList()).isEmpty());
+        assertTrue("not a date field", AggregateCursor.stored(born, Arrays.asList(mapping("born", "keyword", null))).isEmpty());
+        assertTrue("not mapped", AggregateCursor.stored(born, Collections.emptyList()).isEmpty());
+    }
+
+    @Test
+    public void testAFieldOfWholeNumbersInEveryIndexIsKnown() {
+        Set<String> power = Collections.singleton("power");
+        assertTrue(AggregateCursor.stored(power, Arrays.asList(mapping("power", "integer", null), mapping("power", "long", null)))
+                .get("power").whole());
+        assertTrue("one index holds fractions", AggregateCursor.stored(power,
+                Arrays.asList(mapping("power", "integer", null), mapping("power", "double", null))).isEmpty());
     }
 
     @Test
@@ -451,7 +460,7 @@ public class AggregateCursorTest {
         Mockito.when(context.getOntology()).thenReturn(Ontology.OntologyBuilder.anOntology().withOnt("o").withProperties(
                 Collections.singleton(new com.yangdb.fuse.model.ontology.Property("color", "color", "date"))).build());
         AggregateCursor cursor = new AggregateCursor(context, new Matches(Arrays.asList(match("p1", null, "d1", "2020"))), 10, 10,
-                Collections.singletonMap("color", DateFormatter.forPattern("yyyy")));
+                Collections.singletonMap("color", new AggregateValue.Stored(DateFormatter.forPattern("yyyy"), false)), null);
         assertEquals("[[2020-01-01T00:00:00.000Z, 1]]", run(cursor, OnBreach.truncate, 10).getRows().toString());
     }
 

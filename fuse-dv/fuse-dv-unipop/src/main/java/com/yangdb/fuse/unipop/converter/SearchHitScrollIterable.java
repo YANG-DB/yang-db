@@ -129,6 +129,29 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
     //endregion
 
 
+    /**
+     * makes a search read a cursor's Point in Time. Such a request names no indices, so those it named become an
+     * {@code _index} filter
+     */
+    public static void readPointInTime(SearchRequestBuilder builder, PointInTimes.Handle pit) {
+        String[] indices = builder.request().indices();
+        builder.request().indices(new String[0]);
+        builder.request().routing((String) null);
+        if (indices != null && indices.length > 0) {
+            BoolQueryBuilder inIndices = QueryBuilders.boolQuery().minimumShouldMatch(1);
+            for (String index : indices) {
+                inIndices.should(index.contains("*") || index.contains("?")
+                        ? QueryBuilders.wildcardQuery("_index", index)
+                        : QueryBuilders.termQuery("_index", index));
+            }
+            SearchSourceBuilder source = builder.request().source();
+            QueryBuilder query = source != null && source.query() != null ? source.query() : QueryBuilders.matchAllQuery();
+            builder.setQuery(QueryBuilders.boolQuery().filter(query).filter(inIndices));
+        }
+        builder.request().source().pointInTimeBuilder(
+                new PointInTimeBuilder(pit.getId()).setKeepAlive(TimeValue.timeValueMillis(pit.getKeepAliveMillis())));
+    }
+
     //region Iterator
     /**
      * Reads the hits of one search, cheapest way first (Phase 7.3, docs/benchmark.md):
@@ -281,23 +304,8 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
             if (!this.started) {
                 this.started = true;
                 prepare();
-                String[] indices = builder.request().indices();
-                builder.request().indices(new String[0]);
-                builder.request().routing((String) null);
-                if (indices != null && indices.length > 0) {
-                    BoolQueryBuilder inIndices = QueryBuilders.boolQuery().minimumShouldMatch(1);
-                    for (String index : indices) {
-                        inIndices.should(index.contains("*") || index.contains("?")
-                                ? QueryBuilders.wildcardQuery("_index", index)
-                                : QueryBuilders.termQuery("_index", index));
-                    }
-                    SearchSourceBuilder source = builder.request().source();
-                    QueryBuilder query = source != null && source.query() != null ? source.query() : QueryBuilders.matchAllQuery();
-                    builder.setQuery(QueryBuilders.boolQuery().filter(query).filter(inIndices));
-                }
+                readPointInTime(builder, pit);
                 builder.addSort("_doc", SortOrder.ASC).addSort("_index", SortOrder.ASC).addSort("_id", SortOrder.ASC);
-                builder.request().source().pointInTimeBuilder(
-                        new PointInTimeBuilder(pit.getId()).setKeepAlive(TimeValue.timeValueMillis(pit.getKeepAliveMillis())));
             } else {
                 builder.request().source().searchAfter(this.searchAfter);
             }
