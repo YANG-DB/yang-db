@@ -8,6 +8,8 @@ How fast, and how right, are the new Cypher aggregate functions ([F18](../reviva
 node) and slice 3 (`sum`, `avg`, `min`, `max`) come later. **The case list is a table in the script**: a case the engine refuses is recorded as
 `skipped: not supported by this engine version` with the engine's message, so building a slice needs no change to the harness.
 
+Where this test sits among the cloud tests, and its status per cloud: [cloud benchmark spec](CLOUD_BENCHMARK_SPEC.md).
+
 ## What is measured, and why
 
 | Measure | Why |

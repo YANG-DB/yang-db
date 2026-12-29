@@ -7,6 +7,8 @@ Would a projection save faster if several engines each saved a part of it? This 
 **Short answer: with today's single shared projection index, more than 2 writers gain nothing.** The gain needs a separate
 projection index per engine, which is a layout change, not a setting. This is the reading of one round of numbers, not a proof.
 
+Status per cloud and the Google Cloud gap for this test: [cloud benchmark spec](CLOUD_BENCHMARK_SPEC.md).
+
 ## Setup
 
 - **Run:** the engine-on-EC2 workflow with `slice_test` on, 2026-12-27. One round per case.

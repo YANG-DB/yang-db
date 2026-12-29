@@ -8,6 +8,8 @@ likely limit. Load with 8 parallel streams through one engine into an index with
 about 3 hours instead of 12.5 (estimate). First prove it with a 40,000,000-row sweep. Two harness limits must be fixed before any run above
 1,073,741,823 rows ([below](#what-breaks-above-1-billion-rows)).
 
+Test ids, result keys and the status on each cloud: [cloud benchmark spec](CLOUD_BENCHMARK_SPEC.md).
+
 ## The starting point
 
 The size per row is the figure measured on 2026-12-28 (20,000,000 rows, 1,432,676,465 bytes in the primary store; results on [the benchmark page](aws.html#ec2-20m-standing)), not an assumption. The 100 GB figures below are **estimates** from it: another row shape, codec or OpenSearch version changes them (a Google Cloud run stored [86.1 bytes per row](gcp/README.md) for the smoke's generated rows; that difference is not investigated).
