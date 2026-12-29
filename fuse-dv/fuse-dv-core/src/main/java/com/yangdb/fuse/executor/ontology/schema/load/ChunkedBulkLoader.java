@@ -33,6 +33,8 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.function.IntFunction;
 
 /**
@@ -103,7 +105,8 @@ public class ChunkedBulkLoader {
      */
     public final class Chunks {
         private final Response upload;
-        private final List<IntFunction<FuseError>> failedChunks = new ArrayList<>();
+        /** by bulk number: several in flight are answered in any order, the report lists them in the order of the file */
+        private final SortedMap<Integer, IntFunction<FuseError>> failedChunks = new TreeMap<>();
         private List<IndexRequest> current = new ArrayList<>();
         private long bytes;
         private int sent;
@@ -129,7 +132,7 @@ public class ChunkedBulkLoader {
                 flush();
             if (bulks != null)
                 orAbandon(bulks::finish);
-            failedChunks.forEach(failure -> upload.failure(failure.apply(sent)));
+            failedChunks.values().forEach(failure -> upload.failure(failure.apply(sent)));
         }
 
         private void flush() {
@@ -140,7 +143,7 @@ public class ChunkedBulkLoader {
             if (bulks == null) {
                 sendChunk(chunk, number, sender, settings.retries(), upload, failedChunks);
             } else if (Thread.currentThread().isInterrupted()) {
-                failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: not sent, the load was interrupted",
+                failedChunks.put(number, total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: not sent, the load was interrupted",
                         number, total, chunk.size())));
             } else {
                 orAbandon(() -> bulks.send(bulk(chunk), (answer, retries) -> sendChunk(chunk, number, answer, retries, upload, failedChunks)));
@@ -164,7 +167,7 @@ public class ChunkedBulkLoader {
     }
 
     private void sendChunk(List<IndexRequest> chunk, int number, BulkSender sender, int retries, Response upload,
-                           List<IntFunction<FuseError>> failedChunks) {
+                           SortedMap<Integer, IntFunction<FuseError>> failedChunks) {
         List<IndexRequest> pending = chunk;
         long wait = settings.backoffMs();
         for (int attempt = 0; ; attempt++) {
@@ -188,7 +191,7 @@ public class ChunkedBulkLoader {
             } catch (Exception err) {
                 if (!isRejection(err) || attempt >= retries) {
                     int rows = pending.size();
-                    failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: %s",
+                    failedChunks.put(number, total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: %s",
                             number, total, rows, err)));
                     logger.error("bulk {} failed: {}", number, err.toString());
                     return;
@@ -199,7 +202,7 @@ public class ChunkedBulkLoader {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d interrupted while waiting to retry", number, total)));
+                failedChunks.put(number, total -> new FuseError("commit failed", String.format("bulk %d of %d interrupted while waiting to retry", number, total)));
                 return;
             }
             wait = Math.min(wait * 2, 30_000);
