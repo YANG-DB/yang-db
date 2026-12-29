@@ -523,6 +523,72 @@ class ProductionChecks(unittest.TestCase):
         self.assertTrue(sizes and max(sizes) <= 10, sizes)
         self.assertEqual("pass", self.verdicts(sc)["count of Horse (bulk rows), in pages of 10000"])
 
+    def test_scale_reads_skip_the_full_count_above_the_cap_and_say_so_and_still_run_the_other_reads(self):
+        sc = self.sc()
+        for n in ("engine_run", "engine_run_paged", "check_latency", "check_concurrency", "check_budgets"):
+            self.addCleanup(setattr, sc, n, getattr(sc, n))
+        paged = []
+        sc.engine_run = lambda *a, **k: ({}, 0, {})
+        sc.engine_run_paged = lambda *a, **k: (paged.append(1), ({"Horse": 7}, 1))[1]
+        for n in ("check_latency", "check_concurrency", "check_budgets"):
+            setattr(sc, n, lambda *a, **k: None)
+        self.assertEqual(10_000_000, sc.READ_BACK_CAP)
+        sc.check_scale_reads("f", self.FakeDomain(counts={"horse": 7}), runs=1, cap=6)
+        self.assertEqual([], paged, "no page of the full count was read")
+        row = [r for r in sc.rows if r[0] == "count of Horse (bulk rows), in pages of 10000"][0]
+        self.assertEqual("info", row[3])
+        self.assertIn("not measured: skipped above 6 rows", row[2])
+        self.assertIn("first page of 10 Horses", " ".join(r[0] for r in sc.rows))
+        sc.rows.clear()
+        sc.check_scale_reads("f", self.FakeDomain(counts={"horse": 9}), runs=1, cap=7, bulk_rows=7)   # the index holds more than the rows loaded: at the cap, counted
+        self.assertEqual("FAIL", self.verdicts(sc)["count of Horse (bulk rows), in pages of 10000"])   # (the fake answers 7 of 9)
+        sc.rows.clear()
+        paged.clear()
+        sc.check_scale_reads("f", self.FakeDomain(counts={"horse": 7}), runs=1, cap=7)   # at the cap: counted
+        self.assertEqual(sc.SCALE_COUNT_RUNS, len(paged))
+        self.assertEqual("pass", self.verdicts(sc)["count of Horse (bulk rows), in pages of 10000"])
+
+    def test_every_check_writes_the_results_so_far_and_a_kill_leaves_them(self):
+        sc = self.sc()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "results.json")
+        sc.partial["path"] = path
+        self.addCleanup(sc.partial.update, path=None, written=False)
+        sc.add("first", "-", "x", True)
+        with open(path) as f:
+            one = json.load(f)
+        sc.add("second", "-", "y", False)
+        with open(path) as f:
+            two = json.load(f)
+        self.assertEqual((True, 1, 0), (one["partial"], one["checks"]["passed"], one["checks"]["failed"]))
+        self.assertEqual((1, 1, ["second"]), (two["checks"]["passed"], two["checks"]["failed"], two["checks"]["failed_names"]))
+        self.assertFalse(os.path.exists(path + ".part"))
+
+    def test_the_second_phase_never_replaces_the_first_phases_results(self):
+        sc = self.sc()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "results.json")
+        self.addCleanup(sc.partial.update, path=None, written=False)
+        sc.partial.update(path=path, written=True)   # the checks phase wrote part-way
+        sc.add("checks one", "-", "x", True)
+        sc.finish_results(types.SimpleNamespace(results_json=path))
+        sc.rows.clear()
+        sc.partial.update(path=path, written=False)   # what main does at the start of the probe phase
+        sc.add("probe one", "-", "y", True)
+        with open(path) as f:
+            r = json.load(f)
+        self.assertNotIn("partial", r)
+        self.assertEqual(1, r["checks"]["passed"], "the checks phase's file, untouched by the probe's first check")
+
+    def test_a_part_way_write_that_cannot_be_made_does_not_fail_the_check(self):
+        sc = self.sc()
+        self.addCleanup(sc.partial.update, path=None, written=False)
+        sc.partial["path"] = "/nonexistent-dir/results.json"
+        sc.add("a check", "-", "x", True)
+        self.assertEqual("pass", self.verdicts(sc)["a check"])
+
     def test_scale_reads_count_that_differs_or_fails_is_a_fail_row_with_the_engine_answer(self):
         sc = self.sc()
         for n in ("engine_run", "engine_run_paged", "check_latency", "check_concurrency", "check_budgets"):

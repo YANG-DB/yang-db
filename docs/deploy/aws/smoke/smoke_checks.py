@@ -272,7 +272,11 @@ def failure_message(row):
 def add(check, domain, engine, ok):
     verdict = "info" if ok is None else "pass" if ok else "FAIL"
     rows.append((check, domain, engine, verdict))
-    print(f"  {verdict.upper():4} {check}: domain={domain} engine={engine}")
+    print(f"  {verdict.upper():4} {check}: domain={domain} engine={engine}", flush=True)
+    try:
+        _save_partial()   # after every check: a run that is cut off or killed keeps the numbers so far
+    except Exception:  # noqa: BLE001
+        pass   # the copy is best effort: a full disk must not fail a check
 
 
 def answer_error(resp):
@@ -726,6 +730,10 @@ def segment_bounds(n_parts, n_rows, percents):
 
 
 def save_partial():
+    _save_partial()
+
+
+def _save_partial():
     """Writes what is measured so far to results.json (marked "partial": true), so a run that is cut off keeps its numbers. The
     final write replaces it. Never overwrites a file this run did not start: another phase's results are not ours to replace."""
     path = partial["path"]
@@ -985,12 +993,15 @@ def latency_row(label, ms):
         f"p50 {percentile(ms, 50):.0f} ms, p95 {percentile(ms, 95):.0f} ms, max {max(ms):.0f} ms", None)
 
 
-def check_scale_reads(fuse, domain, runs=10):
+READ_BACK_CAP = 10_000_000   # the full count of every Horse is skipped above this many rows (--read-back-cap): at 100M it did not finish
+
+
+def check_scale_reads(fuse, domain, runs=10, cap=READ_BACK_CAP, bulk_rows=None):
     """--rerun-after-bulk: the read checks again with the bulk-loaded Horse rows in the domain, and the latency of reading them."""
     global results_ctx
     results_ctx = "_with_bulk_rows"
     try:
-        _scale_reads(fuse, domain, runs)
+        _scale_reads(fuse, domain, runs, cap=cap, bulk_rows=bulk_rows)
     finally:
         results_ctx = ""
 
@@ -1067,19 +1078,23 @@ def asked_again_text(asked_again):
 SCALE_COUNT_RUNS = 2   # the paged count of every Horse at scale: each run reads all the rows (about 35 s at 500,500)
 
 
-def _scale_reads(fuse, domain, runs, count_runs=SCALE_COUNT_RUNS):
+def _scale_reads(fuse, domain, runs, count_runs=SCALE_COUNT_RUNS, cap=READ_BACK_CAP, bulk_rows=None):
     want = domain.count("horse")
     add("reads with the bulk rows loaded", "-", f"horse documents in the domain: {want}", None)
-    # the count reads every Horse in pages of RUN_PAGE_SIZE: one page of all of them answered 500 at 500,500 rows
-    try:
-        counted = []
-        ms = timed(lambda: counted.append(engine_run_paged(fuse, "MATCH (a:Horse) RETURN *")), count_runs)
-        (ents, pages) = counted[-1]
-        add(f"count of Horse (bulk rows), in pages of {RUN_PAGE_SIZE}", want, f"{ents.get('Horse')} in {pages} pages",
-            all(c[0].get("Horse") == want for c in counted))
-        latency_row(f"count of Horse (bulk rows, pages of {RUN_PAGE_SIZE})", ms)
-    except Exception as e:  # noqa: BLE001
-        add(f"count of Horse (bulk rows), in pages of {RUN_PAGE_SIZE}", want, error_text(e), False)
+    count_name = f"count of Horse (bulk rows), in pages of {RUN_PAGE_SIZE}"
+    if (bulk_rows or want) > cap:   # the rows loaded, not the index (it also holds the tutorial rows)
+        # engine_run_paged keeps every distinct id in memory (walk_entities): the cost grows with the rows, not with the page size
+        add(count_name, "-", f"not measured: skipped above {cap} rows ({want} in the domain); the load checkpoints reconciled the counts", None)
+    else:
+        # the count reads every Horse in pages of RUN_PAGE_SIZE: one page of all of them answered 500 at 500,500 rows
+        try:
+            counted = []
+            ms = timed(lambda: counted.append(engine_run_paged(fuse, "MATCH (a:Horse) RETURN *")), count_runs)
+            (ents, pages) = counted[-1]
+            add(count_name, want, f"{ents.get('Horse')} in {pages} pages", all(c[0].get("Horse") == want for c in counted))
+            latency_row(f"count of Horse (bulk rows, pages of {RUN_PAGE_SIZE})", ms)
+        except Exception as e:  # noqa: BLE001
+            add(count_name, want, error_text(e), False)
     try:
         latency_row("first page of 10 Horses", timed(lambda: engine_run(fuse, "MATCH (a:Horse) RETURN *", page_size=10), runs))
     except Exception as e:  # noqa: BLE001
@@ -2392,6 +2407,7 @@ def main(argv=None):
     p.add_argument("--load-sweep", action="store_true", help="--phase projection: instead of the load and the projections, load --bulk-rows rows at 1, 2, 4 and 8 streams in turn (the plan's sweep) into one index and record load_sweep in results.json")
     p.add_argument("--load-checkpoints", default=",".join(str(x) for x in CHECKPOINT_PERCENTS), help="with a load of %d rows or more: the percents of its requests after which the load pauses, refreshes, reconciles the domain's count and writes results.json" % CHECKPOINT_MIN_ROWS)
     p.add_argument("--projection-sizes", default="", help="checks phase, with --bulk-rows: comma-separated target row counts for the projection write/read test")
+    p.add_argument("--read-back-cap", type=int, default=READ_BACK_CAP, help="with --rerun-after-bulk: the full count of every bulk Horse is skipped (an info row says so) when the domain holds more than this many (default %(default)s)")
     p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
     p.add_argument("--restart-cmd", help="a command that restarts the engine (adds the restart checks), e.g. 'docker restart yangdb-smoke'")
@@ -2448,6 +2464,7 @@ def main(argv=None):
         p.error("--load-sweep needs --phase projection and --bulk-rows (the rows of each step)")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
     partial["path"] = a.results_json
+    partial["written"] = False   # run_checks.py runs two phases in one process: the second must not replace the first one's file
     mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID"), os.environ.get("SMOKE_DOMAIN"), os.environ.get("ENGINE_ROLE_NAME")]
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
@@ -2565,7 +2582,7 @@ def main(argv=None):
             check_projection_scale(a.fuse, domain, a.bulk_rows, [int(x) for x in a.projection_sizes.split(",")])
         if a.rerun_after_bulk:   # the data is large now: latency, concurrency and the traversal budgets once more
             try:
-                check_scale_reads(a.fuse, domain)
+                check_scale_reads(a.fuse, domain, cap=a.read_back_cap, bulk_rows=a.bulk_rows)
             except Exception as e:  # noqa: BLE001
                 add("check_scale_reads", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
         if a.restore_after_bulk:

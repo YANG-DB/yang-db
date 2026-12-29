@@ -78,6 +78,7 @@ function that deletes the cluster). That is an option, **not built**, and it nee
 | `ENGINE_HEAP`, `OS_HEAP` | `2g` | |
 | `OS_VERSION` | `3.10.1` | |
 | `CHECK_MINUTES` | `90`; `180` above 2,000,000 rows; `360` above 10,000,000 | how long to wait for the checks (a limit, not a measured time) |
+| `READ_BACK_CAP` | `10000000` | above this many loaded rows the full count of every bulk row is skipped, with an info row "not measured: skipped above N rows" (the 100M run did not finish it) |
 | `VOLUME_GB` | `50` | the OpenSearch data disk; `preflight` refuses a size that cannot hold the planned data ([disk](#100-million-rows)) |
 | `DELAY_MINUTES` | `0` | `down` only: delete after this many minutes (0 to 270) |
 
@@ -133,15 +134,17 @@ volume, 42.5 GiB of the 50 GiB default, so the plan fits with 18.2 GiB to spare 
 `VOLUME_GB` is too small. The volume is billed for as long as the cluster lives; a larger one is not needed.
 
 **Time (ESTIMATES: linear scaling of the 10M run, not measured at this size).** Load: 100,000,000 / 22,870 = 4,373 s, about 73
-minutes, if the rate stays flat. The count of all rows reads about 10,000 pages (ten times the 10M run's 1,002): 10 x 485 s = 4,850 s, about 81 minutes a pass, and the
-checks make two passes: about 162 minutes (if the 485 s is the median of the two passes). Together about 235 minutes, plus the other
-checks (not timed at 10M rows). `CHECK_MINUTES` waits 360 minutes by default, about 50% above that, to leave room for a slower rate
+minutes, if the rate stays flat. The linear estimate of the count of all rows (about 10,000 pages, two passes of about 81 minutes) did not hold: the 100M run did not
+finish it, so `READ_BACK_CAP` now skips that count above 10,000,000 rows (the load checkpoints reconcile the counts). The estimate
+for the rest: load about 73 minutes, plus the other checks (not timed at 10M rows). `CHECK_MINUTES` waits 360 minutes by default, about 50% above that, to leave room for a slower rate
 and for those checks; set it higher if a run is cut off with the results so far. The cluster, its creation and deletion are outside
 this wait. The run deletes the cluster however it ends: a failure, the wait running out, or an interrupt.
 
-**Results that survive.** The checks write `results.json` in the client pod after each step (marked `"partial": true` until the final
-write replaces it), and `gke.sh` copies it with `checks.log` and `engine.log` before the cluster is deleted, also when the wait runs out. A
-run cut off in the count keeps the load rate and the bytes per row.
+**Results that survive.** The checks write `results.json` in the client pod after every check (marked `"partial": true` until the final
+write replaces it). `gke.sh` copies it and `checks.log` to `OUT` every minute and again at the end, with `engine.log`, before the cluster is deleted,
+also when the wait runs out; then it prints the last 40 lines of the log (addresses, e-mails and 12-digit numbers masked). Two minutes
+in which the client pod has no `checks.log` (the container was restarted, which empties `/work`) end the wait early with the pod's restart
+count and last state. A run cut off keeps the numbers so far.
 
 **A run of 6 hours is a long Cloud Shell session.** Cloud Shell can recycle the machine, and then neither the cleanup of `run` nor a
 `DELAY_MINUTES` timer runs. Start it inside `tmux` (Cloud Shell has it), and after it ends run `GCP_PROJECT=... ./gke.sh down`, which

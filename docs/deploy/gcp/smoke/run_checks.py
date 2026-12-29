@@ -32,7 +32,7 @@ def smoke_args(a, phase):
     if phase == "checks":
         args += ["--reset", "--feature-checks", "--engine-image", a.engine_image, "--engine-heap", a.engine_heap,
                  "--engine-host", a.machine_type, "--bulk-rows", str(a.bulk_rows), "--bulk-request-rows", str(a.bulk_request_rows),
-                 "--projection-sizes", a.projection_sizes, "--rerun-after-bulk",
+                 "--projection-sizes", a.projection_sizes, "--rerun-after-bulk", "--read-back-cap", str(a.read_back_cap),
                  "--restart-cmd", f"{sys.executable} {os.path.join(HERE, 'restart_engine.py')}"]
     return args
 
@@ -66,6 +66,7 @@ def main(argv=None):
     p.add_argument("--bulk-request-rows", type=int, default=250000)
     p.add_argument("--projection-sizes", required=True)
     p.add_argument("--engine-budget", help="name=value,... the budgets gke.sh gave the engine for a load above 2,000,000 rows; recorded in results.json")
+    p.add_argument("--read-back-cap", type=int, default=10000000, help="the full count of all bulk rows is skipped above this many rows (gke.sh READ_BACK_CAP)")
     p.add_argument("--results", default="results.json")
     a = p.parse_args(argv)
     sign_in(a.opensearch, a.user, os.environ["OPENSEARCH_PASSWORD"])

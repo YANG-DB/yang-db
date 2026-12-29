@@ -46,6 +46,9 @@ esac
 if [ "$BULK_ROWS" -gt 10000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-360}"
 elif [ "$BULK_ROWS" -gt 2000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-180}"
 else CHECK_MINUTES="${CHECK_MINUTES:-90}"; fi
+# Above this many rows the full count of every bulk row is skipped (an info row says "not measured"): it keeps every id in memory.
+READ_BACK_CAP="${READ_BACK_CAP:-10000000}"
+case "$READ_BACK_CAP" in '' | *[!0-9]*) echo "READ_BACK_CAP must be a whole number of rows" >&2; exit 2 ;; esac
 # Disk: the primary bytes of a row measured at 10M rows (86.1) rounded up, times 3 for the merges and the translog, must stay under
 # 85% of the volume of the one OpenSearch pod (size_plan.py, the AWS smoke's; checked in preflight). Not measured at 100M rows.
 BYTES_PER_ROW=87
@@ -147,10 +150,22 @@ diagnose() {
     kc logs deployment/yangdb --tail=40 || true
 }
 
+# Masks 12-digit numbers, e-mail addresses and IPv4 addresses, then cuts each line at 300 characters.
+redact() { sed -E 's/[0-9]{12}/[removed]/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[removed]/g; s/[0-9]{1,3}(\.[0-9]{1,3}){3}/[removed]/g' | cut -c1-300; }
+
+# Copies the checks log and the results file of the client pod to OUT; a copy that fails leaves the earlier one.
+fetch_progress() {
+    local f
+    for f in checks.log results.json; do
+        if kc exec "$1" -- cat "/work/$f" > "$OUT/$f.new" 2>/dev/null; then mv "$OUT/$f.new" "$OUT/$f"; else rm -f "$OUT/$f.new"; fi
+    done
+}
+
 # The checks run detached in the client pod and are polled: a dropped connection does not end them.
 cmd_checks() {
     credentials
     mkdir -p "$OUT"
+    rm -f "$OUT/checks.log" "$OUT/results.json" "$OUT/checks.log.new" "$OUT/results.json.new"   # nothing of an earlier run is reported as this one's
     local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" i code="" budget=""
     [ -z "$(budget_overrides)" ] || budget=" --engine-budget $(budget_overrides | tr ' ' ',')"
     [ -z "$KUBE_CONTEXT" ] || { provider=kind; service="rehearsal on kind"; zone=none; }
@@ -163,18 +178,38 @@ cmd_checks() {
     kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > exit" > checks.log 2>&1 &' sh \
         "python3 -u docs/deploy/gcp/smoke/run_checks.py --version $OS_VERSION --engine-image $ENGINE_IMAGE --engine-heap $ENGINE_HEAP \
 --provider $provider --service '$service' --zone $zone --machine-type $MACHINE_TYPE --nodes $NODES --volume-gb $VOLUME_GB \
---scale gke --bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES$budget"
+--scale gke --bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES --read-back-cap $READ_BACK_CAP$budget"
+    local lost=0 miss=0
     for i in $(seq 1 $((CHECK_MINUTES * 4))); do
         sleep 15
         code="$(kc exec "$client" -- cat /work/exit 2>/dev/null || true)"
         [ -z "$code" ] || break
-        [ $((i % 4)) -ne 0 ] || echo "$((i / 4)) min: $(kc exec "$client" -- tail -n 1 /work/checks.log 2>/dev/null | cut -c1-150 || true)"
+        [ $((i % 4)) -ne 0 ] || {
+            echo "$((i / 4)) min: $(kc exec "$client" -- tail -n 1 /work/checks.log 2>/dev/null | redact | cut -c1-150 || true)"
+            fetch_progress "$client"   # a copy every minute: a pod that is lost takes its files with it
+            # the 100M run's pod lost /work and the wait went on for 4 hours: two minutes without the log end the wait
+            # only the pod's own "no" counts: a failed exec (API server, connection) says nothing about the files
+            case "$(kc exec "$client" -- sh -c 'test -f /work/checks.log && echo yes || echo no' 2>/dev/null || true)" in
+                no) miss=$((miss + 1)) ;;
+                yes) miss=0 ;;
+            esac
+            [ "$miss" -lt 2 ] || { lost=1; break; }
+        }
     done
-    kc exec "$client" -- cat /work/checks.log > "$OUT/checks.log" || true
-    kc exec "$client" -- cat /work/results.json > "$OUT/results.json" || true
+    fetch_progress "$client"
     kc logs deployment/yangdb > "$OUT/engine.log" 2>&1 || true
+    if [ -z "$code" ]; then
+        # cut off: what the checks wrote so far, before the caller deletes the cluster
+        if [ "$lost" -eq 1 ]; then
+            echo "the client pod lost /work (restarts and last state: $(kc get pod "$client" -o jsonpath='{.status.containerStatuses[0].restartCount} {.status.containerStatuses[0].lastState.terminated.reason}' 2>/dev/null || true))" >&2
+        fi
+        echo "last lines of checks.log (saved in $OUT):"
+        tail -n 40 "$OUT/checks.log" 2>/dev/null | redact || true
+        [ -f "$OUT/results.json" ] && echo "partial results: $OUT/results.json"
+        if [ "$lost" -eq 1 ]; then echo "the checks stopped: the client pod lost its files (see above)" >&2; else echo "the checks did not finish in $CHECK_MINUTES minutes" >&2; fi
+        return 1
+    fi
     cat "$OUT/checks.log"
-    [ -n "$code" ] || { echo "the checks did not finish in $CHECK_MINUTES minutes" >&2; return 1; }
     echo "results: $OUT"
     return "$code"
 }
