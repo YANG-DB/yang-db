@@ -539,10 +539,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q107 — Load requests in parallel fail when their rows hold dates · **open** (found 2026-12-29 while testing the aggregation benchmark locally)
 - **Seen:** two CSV loads of `Own` edges at once (250,000 rows each, with `startDate` and `endDate`) stopped with `load stopped: java.lang.NumberFormatException: For input string: ""`, in 3 of 5 tries, against a local engine and OpenSearch 2.19.7. One at a time, the same files load.
-- **Cause:** the loaders share one static `SimpleDateFormat` (`LoadUtils`, and `IndexProviderBasedGraphLoader` for graph loads) between requests, and that class is not safe for several threads. The trace ends in `SimpleDateFormat.parse`, called from `DataLoaderUtils.validateValue`.
+- **Cause:** every request shares one static `SimpleDateFormat`, `DataTransformer.Utils.sdf`, which `CSVTransformer` (CSV loads) and `EntityTransformer` (graph loads) use without a lock, and that class is not safe for several threads. Graph loads were not tried. The trace ends in `SimpleDateFormat.parse`, called from `DataLoaderUtils.validateValue`.
 - **Could also happen, not seen:** a wrong date stored without an error, which is a known effect of sharing this class. Nobody has compared the dates after a parallel load.
 - **Not affected:** rows without dates, such as the AWS smoke's Horse rows (`load_streams`), and `load.bulk.inFlight`, which parses on one thread.
-- **Workaround:** send loads that hold dates one at a time. **Fix to make:** a `DateTimeFormatter`, or a format per request, in both classes.
+- **Workaround:** send loads that hold dates one at a time. **Fix to make:** a `DateTimeFormatter`, or a format per request, in place of the shared one.
 
 ### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)
 - **Seen:** a paged read of one type was refused (422), or cut with `onBreach: truncate`, once its pages held more than `maxNodes` nodes together (5,000,000 in the image), though every page was below it. Any other cursor but `graph` counts a plain scan per page (Q68). The Dragons extension's `LogicalGraphCursorRequest` did the same.
