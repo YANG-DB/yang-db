@@ -9,6 +9,8 @@ import base64, shlex, http.server, importlib.util, json, os, re, shutil, subproc
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SMOKE = os.path.join(ROOT, "docs", "deploy", "gcp", "smoke")
 GKE = os.path.join(SMOKE, "gke.sh")
+MAX_ROWS = 100000000   # the most BULK_ROWS gke.sh takes
+SIZE_PLAN = os.path.join(ROOT, "docs", "deploy", "aws", "smoke", "size_plan.py")
 
 FAKE = r'''#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$CALLS"
@@ -108,6 +110,9 @@ class GkeScript(unittest.TestCase):
     def test_run_cleans_up_without_the_executable_bit(self):
         copy = os.path.join(self.dir, "docs", "deploy", "gcp", "smoke")
         shutil.copytree(SMOKE, copy, ignore=shutil.ignore_patterns("__pycache__", "._*"))
+        aws = os.path.join(self.dir, "docs", "deploy", "aws", "smoke")   # preflight's disk check runs the AWS smoke's size_plan.py
+        os.makedirs(aws)
+        shutil.copy(SIZE_PLAN, aws)
         os.chmod(os.path.join(copy, "gke.sh"), 0o644)
         r, calls = self.run_script("run", script=os.path.join(copy, "gke.sh"), GCP_PROJECT="trial-1", LABEL="yangdb-smoke",
                                    FAIL_ON="create namespace")
@@ -174,7 +179,8 @@ class GkeScript(unittest.TestCase):
             self.assertEqual([], [c for c in self.applied(calls) if re.search(r"maxNodes|timeoutMs|default_search_size", c)], rows)
 
     def test_above_2000000_rows_the_budgets_are_raised_as_on_aws(self):
-        for rows, want in (("2000001", (5000000, 680000, 10000000)), ("10000000", (20000000, 3400000, 20000000))):
+        for rows, want in (("2000001", (5000000, 680000, 10000000)), ("10000000", (20000000, 3400000, 20000000)),
+                           ("100000000", (200000000, 34000000, 200000000))):
             r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", BULK_ROWS=rows)
             self.assertEqual(0, r.returncode, r.stderr)
             conf = "\n".join(self.applied(calls))
@@ -184,27 +190,95 @@ class GkeScript(unittest.TestCase):
             self.assertNotIn("__", conf.replace("__NODE", ""))
 
     def test_the_formulas_are_those_of_the_aws_smoke(self):
-        aws = subprocess.run(["bash", "-c", "SCALE=large BULK_ROWS=10000000 LOAD_TOTAL_ROWS=10000000 MAX_SEARCH_SIZE=2147483647; eval \"$(sed -n '/^budget_overrides() {/,/^}/p' "
-                              + shlex.quote(os.path.join(ROOT, "docs/deploy/aws/smoke/smoke.sh")) + ")\"; budget_overrides"],
-                             capture_output=True, text=True).stdout.strip()
-        gcp = subprocess.run(["bash", "-c", "BULK_ROWS=10000000; eval \"$(sed -n '/^budget_overrides() {/,/^}/p' " + shlex.quote(GKE) + ")\"; budget_overrides"],
-                             capture_output=True, text=True).stdout.strip()
-        self.assertEqual("maxNodes=20000000 timeoutMs=3400000 opensearch.default_search_size=20000000", aws)
-        self.assertEqual(aws, gcp)
+        for rows, want in (("10000000", "maxNodes=20000000 timeoutMs=3400000 opensearch.default_search_size=20000000"),
+                           ("100000000", "maxNodes=200000000 timeoutMs=34000000 opensearch.default_search_size=200000000")):
+            aws = subprocess.run(["bash", "-c", f"SCALE=large BULK_ROWS={rows} LOAD_TOTAL_ROWS={rows} MAX_SEARCH_SIZE=2147483647; eval \"$(sed -n '/^budget_overrides() {{/,/^}}/p' "
+                                  + shlex.quote(os.path.join(ROOT, "docs/deploy/aws/smoke/smoke.sh")) + ")\"; budget_overrides"],
+                                 capture_output=True, text=True).stdout.strip()
+            gcp = subprocess.run(["bash", "-c", f"BULK_ROWS={rows}; eval \"$(sed -n '/^budget_overrides() {{/,/^}}/p' " + shlex.quote(GKE) + ")\"; budget_overrides"],
+                                 capture_output=True, text=True).stdout.strip()
+            self.assertEqual(want, aws, rows)
+            self.assertEqual(aws, gcp, rows)
 
-    def test_more_than_10000000_rows_or_a_bad_number_is_refused_before_any_call(self):
-        for rows in ("10000001", "100000000", "abc", "0", "-5", "1e7"):
+    def test_at_the_most_rows_every_budget_stays_under_the_engines_32_bit_cap(self):
+        """The engine casts opensearch.default_search_size to 32 bits (KNOWN_ISSUES Q100): a bigger value wraps around."""
+        r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", BULK_ROWS=str(MAX_ROWS))
+        self.assertEqual(0, r.returncode, r.stderr)
+        values = [int(m) for m in re.findall(r"(?:maxNodes|timeoutMs|default_search_size) = (\d+)", "\n".join(self.applied(calls)))]
+        self.assertEqual(3, len(values))
+        self.assertTrue(all(0 < v < 2147483647 for v in values), values)
+        with open(GKE) as f:   # the cap in the script is the one these tests use
+            self.assertIn(f"MAX_BULK_ROWS={MAX_ROWS}", f.read())
+
+    def script_settings(self, rows, **env):
+        """CHECK_MINUTES after the script's own defaults, read from its header (no call is made)."""
+        r = subprocess.run(["bash", "-c", f"BULK_ROWS={rows}; eval \"$(sed -n '/^MAX_BULK_ROWS=/,/^DISK_MARGIN=/p' {shlex.quote(GKE)})\"; echo $CHECK_MINUTES"],
+                           capture_output=True, text=True, env={**os.environ, **env})
+        self.assertEqual(0, r.returncode, r.stderr)
+        return int(r.stdout.strip())
+
+    def test_check_minutes_grow_with_the_rows_and_a_set_value_wins(self):
+        self.assertEqual([90, 90, 180, 180, 360, 360], [self.script_settings(n) for n in (1, 2000000, 2000001, 10000000, 10000001, MAX_ROWS)])
+        self.assertEqual(45, self.script_settings(MAX_ROWS, CHECK_MINUTES="45"))
+
+    def test_the_default_wait_at_the_most_rows_covers_the_estimated_load_and_counts_with_margin(self):
+        """From the measured 10M run, scaled linearly (an estimate): load 437 s and two counts of all rows of 485 s each."""
+        estimate_min = (437 + 2 * 485) * (MAX_ROWS // 10000000) / 60
+        self.assertGreaterEqual(self.script_settings(MAX_ROWS), estimate_min * 1.4)
+
+    def test_preflight_checks_the_disk_for_the_most_rows_and_the_default_volume_fits(self):
+        r, calls = self.run_script("preflight", GCP_PROJECT="trial-1", BULK_ROWS=str(MAX_ROWS), MACHINE_TYPE="n2-standard-4", N2="12")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("fits", r.stdout)
+        self.assertTrue([c for c in calls if "describe" in c])   # the quota check still follows the disk check
+
+    def test_a_volume_too_small_for_the_data_stops_preflight_and_up_before_any_cloud_call(self):
+        for command in ("preflight", "up"):
+            r, calls = self.run_script(command, GCP_PROJECT="trial-1", BULK_ROWS=str(MAX_ROWS), VOLUME_GB="20")
+            self.assertNotEqual(0, r.returncode, command)
+            self.assertIn("DOES NOT FIT", r.stdout, command)
+            self.assertEqual([], calls, command)
+
+    def test_the_disk_plan_covers_the_measured_bytes_per_row_with_the_merge_margin(self):
+        with open(GKE) as f:
+            text = f.read()
+        bpr, margin = (int(re.search(rf"^{k}=(\d+)", text, re.M).group(1)) for k in ("BYTES_PER_ROW", "DISK_MARGIN"))
+        self.assertGreaterEqual(bpr, 86.1)   # measured at 10,000,000 rows: 86.1 bytes of primary data per row
+        self.assertGreaterEqual(margin, 2)
+        # the default 50 GB volume holds the most rows: 85% of it is the limit of the planned size
+        self.assertLessEqual(MAX_ROWS * bpr * margin, 0.85 * 50 * 1024 ** 3)
+
+    def test_a_volume_size_that_is_not_a_whole_number_is_refused_before_any_call(self):
+        for vol in ("0", "abc", "50.5"):
+            r, calls = self.run_script("up", GCP_PROJECT="trial-1", VOLUME_GB=vol)
+            self.assertNotEqual(0, r.returncode, vol)
+            self.assertEqual([], calls, vol)
+
+    def test_run_at_the_most_rows_still_deletes_the_cluster_when_a_step_fails(self):
+        r, calls = self.run_script("run", GCP_PROJECT="trial-1", LABEL="yangdb-smoke", FAIL_ON="rollout status",
+                                   BULK_ROWS=str(MAX_ROWS), MACHINE_TYPE="n2-standard-4", N2="12")
+        self.assertNotEqual(0, r.returncode)
+        self.assertTrue([c for c in calls if "clusters create" in c])
+        self.assertTrue([c for c in calls if "clusters delete yangdb-smoke" in c])
+
+    def test_the_most_rows_are_accepted_and_more_or_a_bad_number_is_refused_before_any_call(self):
+        r, _ = self.run_script("deploy", KUBE_CONTEXT="kind-x", BULK_ROWS=str(MAX_ROWS))
+        self.assertEqual(0, r.returncode, r.stderr)
+        for rows in ("100000001", "1000000000", "999999999999", "abc", "0", "-5", "1e7"):
             r, calls = self.run_script("deploy", GCP_PROJECT="trial-1", BULK_ROWS=rows)
             self.assertEqual(2, r.returncode, rows)
             self.assertIn("BULK_ROWS", r.stderr)
             self.assertEqual([], calls, rows)
 
     def test_checks_pass_the_budgets_to_the_client_only_above_2000000_rows(self):
-        for rows, expect in (("2000000", False), ("10000000", True)):
+        for rows, expect in (("2000000", None), ("10000000", "maxNodes=20000000,timeoutMs=3400000,opensearch.default_search_size=20000000"),
+                             ("100000000", "maxNodes=200000000,timeoutMs=34000000,opensearch.default_search_size=200000000")):
             r, calls = self.run_script("checks", KUBE_CONTEXT="kind-x", BULK_ROWS=rows, OUT=os.path.join(self.dir, "out"), CHECK_MINUTES="0")
             run = [c for c in calls if "run_checks.py" in c]
             self.assertTrue(run, rows)
-            self.assertEqual(expect, "--engine-budget maxNodes=20000000,timeoutMs=3400000,opensearch.default_search_size=20000000" in run[0], rows)
+            self.assertEqual(expect is not None, "--engine-budget" in run[0], rows)
+            if expect:
+                self.assertIn(f"--engine-budget {expect}", run[0], rows)
             self.assertIn(f"--bulk-rows {rows}", run[0])
 
     def applied(self, calls):

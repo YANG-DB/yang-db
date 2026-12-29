@@ -12,7 +12,7 @@ The tests, inputs, result format and per-cloud status of every cloud are in the 
 | Smoke at 1M rows ([smoke](../deploy/aws/smoke/README.md)) | Done: [gke-1m](gcp/README.md), 78 checks passed | nothing |
 | Smoke at 10M rows | **Done 2026-12-29:** [gke-10m](gcp/README.md#second-run-10000000-rows-2026-12-29), SMOKE PASS, 10,000,000 rows in 437 s (22,870 rows/s), 0 failed; `gke.sh` raises the engine's budgets above 2,000,000 ([how to run](../deploy/gcp/smoke/README.md#10-million-rows)) | nothing; the 50 GB disk held about 0.86 GB of data (86.1 bytes per row right after the load, measured) |
 | Projections of 100K and 10M rows ([projection smoke](../deploy/aws/smoke/README.md)) | Only 1,000 and 100,000 (`PROJECTION_SIZES`); the 100,500-row projection is measured | the 10M projection (async write, polled progress) and its read-back; a way to run it apart from the checks |
-| 100M rows | Not possible on one OpenSearch pod | a self-managed 3-node OpenSearch, see below |
+| 100M rows | Step 3 **partial**, ready, not run: `gke.sh` takes `BULK_ROWS` up to 100,000,000 on the same cluster of 3 nodes with one OpenSearch pod ([how to run](../deploy/gcp/smoke/README.md#100-million-rows)). It covers the load, the count of all rows and the other checks at that size, not slicing or more data nodes. Disk: 8.0 GiB of data derived from 86.1 bytes per row, planned at 24.3 GiB with a factor of 3 for merges, 42.5 GiB allowed on the 50 GB volume | the run itself; a self-managed OpenSearch of 3 data nodes, see below |
 | Slicing / shards ([slice_test](../deploy/aws/smoke/README.md), [AWS result](SLICING_5M.md)) | Not run | `slice_test.py` signs with SigV4; it needs a path that sends the OpenSearch password instead |
 | Disk-size calibration (`size_plan.py`) | Two measures: the 1M run stored **73.2 bytes per row** for small generated rows, the 10M run **86.1** right after the load (69.7 at the end of the run); neither is the AWS data, and the AWS 20M run stored [71.6](aws.html#ec2-20m-standing) | a calibration run at a size near the target; `size_plan.py` takes it with `--from-results` |
 | Multi-engine, 2 engines ([MULTI_ENGINE_DISJOINT](MULTI_ENGINE_DISJOINT.md)) | One engine pod | a second engine pod, and a client that splits the work |
@@ -27,7 +27,7 @@ open. Disk sizes come from `size_plan.py` with a measured bytes per row, never a
 
 1. **10M smoke: done (2026-12-29).** `BULK_ROWS=10000000` with raised budgets, one OpenSearch pod, the same 50 GB disk, `n2-standard-4`: [results](gcp/README.md#second-run-10000000-rows-2026-12-29). 2. to 4. below were **not run**.
 2. **Projections:** 100K and 10M, as in the AWS projection smoke.
-3. **3-node cluster, then 100M and slicing:** build the cluster, run the calibration, load, then the slicing test.
+3. **3-node cluster, then 100M and slicing.** *Partial, ready:* `BULK_ROWS=100000000` on the same 3-node GKE cluster (one OpenSearch pod), no slicing. **Estimates for it (linear scaling of the 10M run, not measured):** load about 73 minutes, two counts of all rows about 162 minutes, so `CHECK_MINUTES` waits 360. Still open: OpenSearch on 3 data nodes, then the slicing test.
 4. **Multi-engine (2 pods), then the aggregation benchmark.**
 
 Each step needs the one before it to pass. Disk calibration comes before any size that is chosen from it.
@@ -41,7 +41,7 @@ you approve its deletion (limits in the runbook).
 
 ## Cost and time
 
-**Not measured.** The bills of the 1M and the 10M runs were never recorded. After the next run read Billing, Reports, and write the figure in the
+**Not measured**, for the 100M run too (its time above is an estimate). The bills of the 1M and the 10M runs were never recorded. After the next run read Billing, Reports, and write the figure in the
 runbook and in [the results page](gcp/README.md). Times for runs 1 to 4 are likewise not known; the AWS durations do not
 carry over.
 
