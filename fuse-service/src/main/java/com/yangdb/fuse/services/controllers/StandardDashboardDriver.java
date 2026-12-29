@@ -213,6 +213,8 @@ public class StandardDashboardDriver implements DashboardDriver {
         builder.setQuery(boolQuery()
                 .should(termQuery(TYPE, ENTITY.toString().toLowerCase()))
                 .should(termQuery(TYPE, RELATION.toString().toLowerCase())));
+        //every index of the cluster, also ones the engine doesn't own: one whose creation time can't be aggregated is left out
+        builder.setAllowPartialSearchResults(true);
         final DateHistogramAggregationBuilder aggregation = new DateHistogramAggregationBuilder("graphElementCreatedOverTime");
         aggregation.field(CREATION_TIME);
         aggregation.interval(1000 * 60 * 60 * 24);
