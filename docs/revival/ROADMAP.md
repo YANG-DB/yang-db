@@ -518,7 +518,8 @@ The same checks and the same use cases on more than AWS, each cloud called suppo
 - [ ] Its cost, from the billing report; a second run for the spread; and a restart time that is really measured (the clock
       starts after the old pod is gone, so the run recorded 0 s).
 - [ ] Oracle Cloud (OCI Search with OpenSearch): the same checks against a managed service. Not started.
-- [ ] *(idea, 2026-12-29)* **Shared cloud benchmark spec; Oracle Cloud column**: one [spec](../benchmarks/CLOUD_BENCHMARK_SPEC.md) of tests, inputs, result keys and per-cloud status for AWS, Google Cloud and Oracle Cloud; the Google Cloud parity gaps are listed there as follow-ups, none built. Nothing run on Oracle Cloud.
+- [ ] *(idea, 2026-12-29)* **Shared cloud benchmark spec; Oracle Cloud column**: one [spec](../benchmarks/CLOUD_BENCHMARK_SPEC.md) of tests, inputs, result keys and per-cloud status for AWS, Google Cloud and Oracle Cloud; the Google Cloud parity gaps are listed there as follow-ups, none built, plus an EKS port (G10, not tried) for a like-for-like self-managed comparison. Nothing run on Oracle Cloud.
+- [ ] *(idea, 2026-12-29)* **Helm chart / operator for the engine**: package the engine for Kubernetes; a Helm chart is the cheaper first step. Not started; no estimate.
 - [ ] 10,000,000 rows, the traces and LDBC showcases on each cloud, and one page with the runs side by side. Not started.
 - [ ] **DataStax HCD (IBM), after Google Cloud** *(added 2026-12-27, owner's word; planned, nothing built or run)*: a use case and
       partner route, not another cloud. HCD 2.0.8 (2026-10-16) copies Cassandra table rows into an OpenSearch cluster the customer
