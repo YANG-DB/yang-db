@@ -52,3 +52,38 @@ engine. Today a projection writes one index, so that is a redesign, planned for 
 - **Repeats:** one round per case, the order fixed; a small difference between two cells says nothing.
 - **Other sizes:** other row counts, node types, shard counts and bulk settings; 10,000,000 rows with `slice/own`.
 - **Cost of the run:** not measured.
+
+## Second run: more shards, on `r8g.2xlarge.search` (2026-12-28)
+
+The reading above left one question open: is the limit the one shared index, or the **one primary shard** of that index? This run
+repeats the three cases on a bigger domain and adds a shared index with 2, 4 and 8 primary shards. Numbers:
+[the benchmark page](aws.html#ec2-shards-standing) (`ec2-shards-standing.json`).
+
+- **Run:** the engine-on-EC2 workflow with `slice_test` on, 2026-12-28, one round per case, no engine overhead (the same limits as above).
+- **Domain:** 3 data nodes of `r8g.2xlarge.search`, 100 GB volumes, OpenSearch 3.9, standing domain. Engine host `m7g.2xlarge`, 8g heap.
+- **Data:** 5,000,000 rows, bulk-loaded at 31,253 rows/s, 0 failed. Pages of 10,000 rows, 4 bulks in flight (1 in the last row).
+
+Rows per second, measured:
+
+| Case | Primary shards of the target | 1 worker | 2 workers | 4 workers | 8 workers |
+|---|--:|---|---|---|---|
+| `slice/own` (PIT slice, an index per worker) | 1 each | 54,219 | 51,431 | 104,866 | 195,189 |
+| `range/own` (load-order ranges, an index per worker) | 1 each | 55,759 | 112,090 | 222,432 | 300,829 |
+| `range/shared` (one shared index, as projections write today) | 1 | 56,186 | 105,939 | 144,909 | 150,406 |
+| `range/shared` | 2 | 58,249 | 114,519 | 221,281 | 303,116 |
+| `range/shared` | 4 | 56,208 | 113,328 | 224,064 | 235,127 |
+| `range/shared` | 8 | 57,031 | 113,591 | 224,451 | 304,174 |
+
+One more case: `slice/own`, 1 worker, **1 bulk in flight**: 19,948 rows/s (54,219 with 4 in flight).
+
+- **A shared index with 2 or more primary shards scales like an index per worker:** 303,116 rows/s with 8 workers on 2 shards, against 300,829
+  for `range/own`. With 1 shard the shared index stopped near 150,000 rows/s (8 workers).
+- **The 4-shard row dips at 8 workers (235,127 against about 304,000 for 2 and 8 shards). Not explained**, and one round per case does not say whether it repeats.
+- **The domain size matters:** on `r8g.large` the shared index stopped near 50,000 rows/s; here, on one shard, it reached 150,406. The first run's reading
+  ("the domain's write side limits one shared index") holds for the smaller domain only.
+- **Where a bulk waited (the shared index, 8 workers):** the bulk took 1,861 ms on 1 shard, 752 ms on 2, 294 ms on 4 and 227 ms on 8; write wait per page
+  352, 74, 3 and 2 ms. No bulk was rejected in any of the 25 runs.
+- **Not measured:** domain CPU and write queue (`null` in the file), real engines, repeats, other sizes, the cost of the run.
+
+**Reading, not proof:** a projection index with K primary shards, instead of an index per engine, should be enough for the split to gain. That is the
+measurement the [split design](../revival/F35_PROJECTION_SPLIT_DESIGN.md) waited for.

@@ -10,10 +10,14 @@ about 3 hours instead of 12.5 (estimate). First prove it with a 40,000,000-row s
 
 ## The starting point
 
+The size per row is the figure measured on 2026-12-28 (20,000,000 rows, 1,432,676,465 bytes in the primary store; results on [the benchmark page](aws.html#ec2-20m-standing)), not an assumption. The 100 GB figures below are **estimates** from it: another row shape, codec or OpenSearch version changes them (a Google Cloud run stored [86.1 bytes per row](gcp/README.md) for the smoke's generated rows; that difference is not investigated).
+
 | Fact | Value | Kind |
 |---|---|---|
 | Load, 20,000,000 rows, 3 x `r8g.2xlarge.search`, engine on `m7g.2xlarge`, 8g heap | 646.5 s, 30,935 rows/s, 80 requests of 250,000, 0 failed | measured |
 | Size on disk, 1 shard, 0 replicas, default codec | 71.6 bytes per row (71.9 after a 100,000-row projection) | measured |
+| Projection index, 100,000-row projection (200,000 documents) | 9.8 bytes per row | measured |
+| Disk of the 3 data nodes after the load and projection | about 2 GB used of 264 GB on the node holding the shard; the other two about 20 MB | measured |
 | 100 GB (10^9) / 100 GiB (`size_plan.py`'s unit) | 1.40 / 1.50 billion rows | derived |
 | One stream at 30,935 rows/s | 12.5 / 13.5 hours | derived |
 | CSV sent | 47 bytes per row, about 11.9 MB a request | derived |

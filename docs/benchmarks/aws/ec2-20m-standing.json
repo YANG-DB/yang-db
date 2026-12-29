@@ -1,0 +1,194 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "requests": 80,
+    "requests_answered": 80,
+    "rows_per_second": 30935,
+    "rows_stored": 20000000,
+    "seconds": 646.5
+  },
+  "bulk_rows": 20000000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "failure_messages": {},
+    "info": 13,
+    "passed": 4
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 21,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 12,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": null,
+    "zone_aware": false
+  },
+  "concurrency": null,
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-28",
+  "engine_budget": {
+    "maxNodes": 40000000,
+    "opensearch.default_search_size": 40000000,
+    "timeoutMs": 6800000
+  },
+  "engine_heap": "8g",
+  "engine_host": "m7g.2xlarge",
+  "engine_image": "ghcr.io/yang-db/yang.db:0.20.0",
+  "instance_type": "r8g.2xlarge.search",
+  "latency_ms": {},
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": null,
+    "write_rejected": null
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 102,
+      "normal_run_ms": 7206,
+      "read_back_ms": 5330,
+      "read_back_pages": 100,
+      "read_first_page_p50_ms": 29,
+      "rerun_first_page_p50_ms": 369,
+      "saved_rows": 100000,
+      "target_rows": 100000,
+      "write_ms": 5588
+    }
+  ],
+  "projection_pool": {
+    "cpu_percent_after_max": 6,
+    "cpu_percent_before_max": 2,
+    "heap_percent_after_max": 39,
+    "heap_percent_before_max": 10,
+    "search_rejected_during": 0,
+    "write_rejected_during": 0
+  },
+  "restart_healthy_seconds": null,
+  "scale": "ec2-20m",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": {
+    "bytes_per_row_primary": 71.6,
+    "bytes_per_row_total": 71.6,
+    "disk_used_percent_max": 0.0,
+    "docs": 20000000,
+    "index": "horse",
+    "primary_store_bytes": 1432676465,
+    "replicas": 0,
+    "shards": 1,
+    "stages": [
+      {
+        "disk_used_percent_max": 0.0,
+        "indices": {
+          "horse": {
+            "bytes_per_row_primary": 71.6,
+            "bytes_per_row_total": 71.6,
+            "docs": 20000000,
+            "primary_store_bytes": 1432676465,
+            "replicas": 0,
+            "rows": 20000000,
+            "shards": 1,
+            "total_store_bytes": 1432676465
+          },
+          "projection_dragons": {
+            "bytes_per_row_primary": null,
+            "bytes_per_row_total": null,
+            "docs": null,
+            "primary_store_bytes": null,
+            "replicas": null,
+            "rows": null,
+            "shards": null,
+            "total_store_bytes": null
+          }
+        },
+        "node_disk": [
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 1961357312,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 20328448,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 20025344,
+            "disk_used_percent": 0.0
+          }
+        ],
+        "not_measured": [
+          "projection_dragons: HTTP 404"
+        ],
+        "stage": "after_bulk_load",
+        "target_rows": null
+      },
+      {
+        "disk_used_percent_max": 0.0,
+        "indices": {
+          "horse": {
+            "bytes_per_row_primary": 71.9,
+            "bytes_per_row_total": 71.9,
+            "docs": 20000000,
+            "primary_store_bytes": 1438413129,
+            "replicas": 0,
+            "rows": 20000000,
+            "shards": 1,
+            "total_store_bytes": 1438413129
+          },
+          "projection_dragons": {
+            "bytes_per_row_primary": 9.8,
+            "bytes_per_row_total": 9.8,
+            "docs": 200000,
+            "primary_store_bytes": 1950799,
+            "replicas": 0,
+            "rows": 200000,
+            "shards": 1,
+            "total_store_bytes": 1950799
+          }
+        },
+        "node_disk": [
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 2004762624,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 20422656,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 20393984,
+            "disk_used_percent": 0.0
+          }
+        ],
+        "not_measured": [],
+        "stage": "after_projection",
+        "target_rows": 100000
+      }
+    ],
+    "total_store_bytes": 1432676465
+  },
+  "volume_gb": 250
+}

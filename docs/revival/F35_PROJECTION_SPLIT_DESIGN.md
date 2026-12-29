@@ -14,6 +14,7 @@ Status: **proposal, 2026-12-27; owner decisions recorded 2026-12-27 (see the las
    slices themselves, because sticky sessions keep a client on one engine.
 4. **Measure one thing before building:** one projection index with K primary shards. Every "shared index" number we have is for **one**
    primary shard. If K shards do as well as K indices, the changes to aggregating, listing and deleting are not needed.
+   **Measured 2026-12-28:** from 2 shards on, one shared index scaled like an index per worker (below).
 
 ## What was measured
 
@@ -29,6 +30,21 @@ Status: **proposal, 2026-12-27; owner decisions recorded 2026-12-27 (see the las
 - **The PIT `slice` is held back by reading:** 91 ms a page (1 worker) to 1,248 ms (8).
 - **Writing is the slow side:** with one bulk in flight, a page took 74 ms to read and 343 ms to write.
 - No bulk was refused. Domain CPU and write queue: **not measured**.
+
+**The measurement this design waited for (2026-12-28, [SLICING_5M](../benchmarks/SLICING_5M.md#second-run-more-shards-on-r8g2xlargesearch-2026-12-28)):**
+same script, AWS, 3 data nodes of `r8g.2xlarge.search`, 5,000,000 rows, one round per case, no engine. Rows per second with 1, 2, 4 and 8 workers:
+
+| Cut and target | 1 worker | 2 | 4 | 8 |
+|---|---|---|---|---|
+| PIT `slice`, index per worker | 54,219 | 51,431 | 104,866 | 195,189 |
+| Load-order range, index per worker | 55,759 | 112,090 | 222,432 | 300,829 |
+| Range, one shared index, **1 primary shard** | 56,186 | 105,939 | 144,909 | 150,406 |
+| Range, one shared index, **2 primary shards** | 58,249 | 114,519 | 221,281 | 303,116 |
+| Range, one shared index, **4 primary shards** | 56,208 | 113,328 | 224,064 | 235,127 |
+| Range, one shared index, **8 primary shards** | 57,031 | 113,591 | 224,451 | 304,174 |
+
+- **One shared index with 2 or more primary shards scales like an index per worker.** The 4-shard dip at 8 workers is unexplained (one round per case).
+- Domain CPU and write queue: **not measured**. Real engines: **not measured** (these are workers without the engine's row numbering, digest or heartbeat).
 
 **Caveat: the domain for that run was 3 data nodes of `r8g.large.search`** (the spin-up run's log shows the workflow default; the owner's recollection
 of `r8g.2xlarge.search` was wrong). The write-limit reading holds for that smaller domain and has not been repeated on `r8g.2xlarge.search`.
@@ -68,7 +84,7 @@ element, but its row count is not known in advance (section 3), and slicing one 
 | Index per **engine** | Matches what was measured | A takeover by another engine writes the slice into a second index: every row twice | No |
 | **Index per slice, per projection** | A takeover overwrites; delete drops the indices; projections don't disturb each other | K indices for each split projection | **Yes** |
 | Index per slice, shared by the ontology's projections | At most K indices per ontology | Delete stays a delete by query; two split projections compete again | Fallback, if index count hurts |
-| **One index, K primary shards** | Reading, aggregating, listing and deleting stay as they are | **Not measured**; each bulk goes to all shards; the existing `projection_<ontology>` index keeps its one shard, so it needs a new index anyway | **Measure first** |
+| **One index, K primary shards** | Reading, aggregating, listing and deleting stay as they are | **Measured 2026-12-28: from 2 shards on it scales like K indices** (see "What was measured"); each bulk goes to all shards; the existing `projection_<ontology>` index keeps its one shard, so it needs a new index anyway | **The measurement is in; the owner decides** |
 
 - **Name:** `projection_<ontology>.<hash of query id, its creation time and cursor id>.<slice>`. An ontology's name never puts a dot in an index name
   (`ProjectionIndex.name`), and two projections of one query get different indices. The `projection*` pattern covers it for reads and in the
@@ -192,7 +208,7 @@ Each run needs the owner's word and an approval click. Record the instance type 
 
 | Run | When | What | Decides |
 |---|---|---|---|
-| **1** | **Before building** | `slice_test` at 5,000,000 rows, K = 1, 2, 4: index per worker, one shared index with 1 shard, and **one shared index with K shards** (new case). Three rounds, order rotated | Section 2's target, and whether the first result repeats |
+| **1** | **Before building** | `slice_test` at 5,000,000 rows, K = 1, 2, 4: index per worker, one shared index with 1 shard, and **one shared index with K shards** (new case). Three rounds, order rotated. **Run 2026-12-28 with K = 1, 2, 4, 8, one round, not repeated** ("What was measured") | Section 2's target, and whether the first result repeats |
 | **2** | After building | Real engines, N = 1, 2, 3 on 10,000,000 rows, 3 rounds, unsplit as the base; then one kill during N = 2. Rows checked for number and gaps | Whether it ships |
 
 Measure rows/s, read and write wait per page, refused bulks, seconds from the kill to the takeover, and read-back time against an unsplit projection. **Domain CPU and

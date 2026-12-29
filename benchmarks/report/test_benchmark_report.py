@@ -397,10 +397,10 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "ec2-1m-standing", "ec2-standing", "large-10m-2-standing", "large-10m-3-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][8]["label"])
-        self.assertTrue(blob["runs"][9]["label"].startswith("Medium, standing domain, r8g.large"))
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][10]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "ec2-1m-standing", "ec2-20m-standing", "ec2-shards-standing", "ec2-standing", "large-10m-2-standing", "large-10m-3-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][10]["label"])
+        self.assertTrue(blob["runs"][11]["label"].startswith("Medium, standing domain, r8g.large"))
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][12]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]
@@ -412,6 +412,27 @@ class BenchmarkReport(unittest.TestCase):
         self.assertIn("unexplained", page)   # the page says why the null per-task counts are not guessed
         self.assertIn("What 409 means", page)
         self.assertIn("sticky sessions", page)
+
+    def test_the_shard_slicing_run_shows_every_case_and_says_cpu_and_queue_were_not_measured(self):
+        results = br.load()
+        t = results["ec2-shards-standing"]["slice_test"]
+        self.assertEqual(25, len(t["runs"]))
+        rows = dict(br.slice_test_rows(t))
+        label = "Slice test, range/shared-shards, 2 primary shard(s), 8 worker(s), 4 bulk(s) in flight each"
+        self.assertTrue(rows[label].startswith("303,116 rows/s"))
+        self.assertIn("19,948 rows/s", rows["Slice test, slice/own, 1 primary shard(s), 1 worker(s), 1 bulk(s) in flight each"])
+        self.assertIsNone(rows["Slice test: domain CPU and write queue"])
+        self.assertEqual(1 + 25 + 1, len(rows))
+        self.assertEqual([], br.slice_test_rows(None))
+        self.assertEqual([], br.slice_test_rows({"runs": []}))
+        self.assertIn("303,116 rows/s", self.committed())
+        self.assertNotIn("Slice test", dict(br.measure_rows(results["ec2-20m-standing"])).__repr__())
+
+    def test_the_calibration_run_records_bytes_per_row_and_no_failed_row(self):
+        d = br.load()["ec2-20m-standing"]
+        self.assertEqual((20000000, 0, 30935), (d["bulk_load"]["rows_stored"], d["bulk_load"]["failed_rows"], d["bulk_load"]["rows_per_second"]))
+        self.assertEqual((71.6, 1432676465, 1, 0), (d["storage"]["bytes_per_row_primary"], d["storage"]["primary_store_bytes"], d["storage"]["shards"], d["storage"]["replicas"]))
+        self.assertIn("1,432,676,465", self.committed())
 
     def test_the_page_names_what_was_not_measured(self):
         page = self.committed()
