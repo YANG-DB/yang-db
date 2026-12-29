@@ -79,7 +79,7 @@ three times that with the edges. The run's "4,048 rows/s" divided the Horse rows
 an edge is stored as two documents, so 50,000,000 documents went in, about 20,200 a second (derived). The smoke's 45,162 rows/s in the same run is Horse rows only. The edges cost
 the most: in a local run of 500,000 rows (laptop, OpenSearch 2.19.7, one run) Horse took 9.6 s, `Own` 51.4 s and `OriginatedIn` 25.5 s. The engine also reads each edge's
 two ends back to copy their fields. The request size (250,000 rows) is the smoke's, so it is not the cause. `load_parts` in the results now has each part's own seconds.
-By rows alone (not measured), 1M rows would take about 4 minutes; 100M loads no edges. Parallel load requests are not used: the engine fails on them when rows hold dates, as the edges do
+By rows alone (not measured), 1M rows would take about 4 minutes; 100M loads no edges. Parallel load requests are not used: engines up to 0.22.0 fail on them, or store wrong dates, when rows hold dates, as the edges do
 ([KNOWN_ISSUES](../revival/KNOWN_ISSUES.md) Q107).
 
 The cases then run 4 times each, and the grouped

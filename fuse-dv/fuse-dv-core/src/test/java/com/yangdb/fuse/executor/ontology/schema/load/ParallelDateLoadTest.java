@@ -1,7 +1,7 @@
 package com.yangdb.fuse.executor.ontology.schema.load;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.logical.LogicalGraphModel;
 import com.yangdb.fuse.model.logical.LogicalNode;
 import com.yangdb.fuse.model.ontology.Ontology;
@@ -16,12 +16,14 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Load requests in parallel store the dates they were sent (KNOWN_ISSUES Q107). Every request has its own transformer,
@@ -34,35 +36,60 @@ public class ParallelDateLoadTest {
     private static final int REQUESTS = 25;
     private static final int ROWS = 20;
 
-    private static final DateTimeFormatter STORED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
+    private static final DateTimeFormatter STORED = DateTimeFormatter.ofPattern(GlobalConstants.DEFAULT_DATE_FORMAT);
     private static final Function<LocalDateTime, String> EPOCH_MILLIS = date -> String.valueOf(date.toInstant(ZoneOffset.UTC).toEpochMilli());
     // read by DateParser, the fallback for what the default format refuses
     private static final Function<LocalDateTime, String> ISO = date -> date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS"));
 
-    /** translates the rows of one request, row i holding the date texts.get(i) */
+    /** translates the rows of one request, row i holding the date texts.get(i), and returns the date each document stores (null: none) */
     private interface Request {
-        List<DocumentBuilder> translate(List<String> texts) throws Exception;
+        List<String> translate(List<String> texts) throws Exception;
     }
 
-    private static List<DocumentBuilder> csvRequest(List<String> texts) throws Exception {
+    private static List<String> dates(List<DocumentBuilder> documents, String field) {
+        return documents.stream().map(document -> document.getNode().get(field)).map(date -> date == null ? null : date.asText())
+                .collect(Collectors.toList());
+    }
+
+    private static List<String> csvRequest(List<String> texts) throws Exception {
         StringBuilder csv = new StringBuilder("id,firstName,birthDate\n");
         for (int i = 0; i < texts.size(); i++)
             csv.append(i).append(",name,").append(texts.get(i)).append('\n');
-        return CsvLoadStreamingTest.horseTransformer(null)
+        return dates(CsvLoadStreamingTest.horseTransformer(null)
                 .transform(CsvLoadStreamingTest.csv("Person", new StringReader(csv.toString())), GraphDataLoader.Directive.INSERT)
-                .getEntities();
+                .getEntities(), "birthDate");
     }
 
-    private static List<DocumentBuilder> graphRequest(List<String> texts) throws Exception {
+    /** a relation is stored in two documents, and its date also chooses their index: a date that differs in one of them is returned */
+    private static List<String> relationRequest(List<String> texts) throws Exception {
+        StringBuilder csv = new StringBuilder("id,entityA.id,entityA.type,entityB.id,entityB.type,entityA.name,entityA.color,entityB.name,entityB.color,date\n");
+        for (int i = 0; i < texts.size(); i++)
+            csv.append(i).append(",1,Dragon,2,Dragon,a,RED,b,RED,").append(texts.get(i)).append('\n');
+        List<DocumentBuilder> documents = CsvLoadStreamingTest.horseTransformer(null)
+                .transform(CsvLoadStreamingTest.csv("Fire", new StringReader(csv.toString())), GraphDataLoader.Directive.INSERT)
+                .getRelations();
+        Assert.assertEquals(2 * texts.size(), documents.size());
+        Map<String, List<DocumentBuilder>> byRow = documents.stream().collect(Collectors.groupingBy(document -> document.getId().split("[.]")[0]));
+        List<String> stored = new ArrayList<>();
+        for (int i = 0; i < texts.size(); i++) {
+            List<DocumentBuilder> pair = byRow.get(String.valueOf(i));
+            List<String> dates = dates(pair, "date");
+            pair.forEach(document -> dates.add(document.getPartitionField().get()._2));
+            stored.add(dates.stream().filter(date -> !dates.get(0).equals(date)).findFirst().orElse(dates.get(0)));
+        }
+        return stored;
+    }
+
+    private static List<String> graphRequest(List<String> texts) throws Exception {
         LogicalGraphModel graph = new LogicalGraphModel();
         for (int i = 0; i < texts.size(); i++)
             graph.with(new LogicalNode(String.valueOf(i), "Person").withProperty("birthDate", texts.get(i)));
         ObjectMapper mapper = new ObjectMapper();
         try (InputStream provider = ParallelDateLoadTest.class.getClassLoader().getResourceAsStream("schema/DragonsIndexProviderNested.conf");
              InputStream ontology = ParallelDateLoadTest.class.getClassLoader().getResourceAsStream("schema/Dragons.json")) {
-            return new EntityTransformer(new Ontology.Accessor(mapper.readValue(ontology, Ontology.class)),
+            return dates(new EntityTransformer(new Ontology.Accessor(mapper.readValue(ontology, Ontology.class)),
                     mapper.readValue(provider, IndexProvider.class), CsvLoadStreamingTest.horseSchema(), null, null)
-                    .transform(graph, GraphDataLoader.Directive.INSERT).getEntities();
+                    .transform(graph, GraphDataLoader.Directive.INSERT).getEntities(), "birthDate");
         }
     }
 
@@ -92,9 +119,9 @@ public class ParallelDateLoadTest {
                             List<String> texts = new ArrayList<>();
                             for (int row = 0; row < ROWS; row++)
                                 texts.add(format.apply(date(thread, request, row)));
-                            List<DocumentBuilder> documents;
+                            List<String> dates;
                             try {
-                                documents = loader.translate(texts);
+                                dates = loader.translate(texts);
                             } catch (RuntimeException e) {
                                 if (errors.getAndIncrement() == 0)
                                     note(examples, texts.get(0) + " .. -> " + e);
@@ -102,11 +129,11 @@ public class ParallelDateLoadTest {
                             }
                             for (int row = 0; row < ROWS; row++) {
                                 String expected = stored.apply(date(thread, request, row));
-                                JsonNode date = documents.get(row).getNode().get("birthDate");
+                                String date = dates.get(row);
                                 if (date == null)
                                     missing.incrementAndGet();
-                                else if (!expected.equals(date.asText()) && wrong.getAndIncrement() < 3)
-                                    note(examples, texts.get(row) + " -> " + date.asText());
+                                else if (!expected.equals(date) && wrong.getAndIncrement() < 3)
+                                    note(examples, texts.get(row) + " -> " + date);
                             }
                         }
                         return null;
@@ -144,6 +171,11 @@ public class ParallelDateLoadTest {
     @Test
     public void testParallelCsvLoadsKeepIsoDates() throws Exception {
         assertDatesKept(ISO, DataLoaderUtilsTest::localAsStored, ParallelDateLoadTest::csvRequest);
+    }
+
+    @Test
+    public void testParallelCsvLoadsKeepTheDatesOfTimePartitionedRelations() throws Exception {
+        assertDatesKept(STORED::format, STORED::format, ParallelDateLoadTest::relationRequest);
     }
 
     @Test
