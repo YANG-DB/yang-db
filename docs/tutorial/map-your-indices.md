@@ -8,6 +8,8 @@ reshaping it. YANG-DB needs two documents for that:
 The **mapping assistant** writes both from your indices, checks them against your data, and registers them. This
 guide walks through it, then through five worked cases.
 
+If you will group, count or sum fields, read [Map for aggregation](#map-for-aggregation) before you register.
+
 Requires YANG-DB 0.12 or later. The assistant only reads your indices: their mappings, counts and a few
 aggregations. It never changes them.
 
@@ -203,6 +205,122 @@ From the indices alone it rebuilds the tutorial's whole graph:
 - **Time partitions:** Fire and Freeze, as `idx_fire_500` … `idx_fire_2000`.
 
 `Own` returns the same rows as the tutorial's mapping.
+
+## Map for aggregation
+
+Will anyone group, count, sum or average a field? You know that, and the engine can't: it sees the mapping, not the questions.
+Decide it while you map, because a mapping change later needs the old documents indexed again.
+
+**Status.** `count` with grouping is on `main` but not in a release yet ([counting in Cypher](sample/dragons/cypher-count.md)).
+OpenSearch counting it for one node (the pushdown) is in PR #622, not released. `sum`, `avg`, `min` and `max` arrive with F18 slice 3,
+not in a release yet; what is said about them below is the
+[design](../revival/F18_AGGREGATIONS_DESIGN.md), not behaviour you can run. Nothing here is a speed measurement: none was taken.
+
+**Two ways, one answer.** A count over one node is sent to OpenSearch as one `composite` aggregation, only when the engine can prove the
+answer is the one it would get by reading the matches (the *fold*). If it can't, the fold counts: same table, slower, and the
+engine's log says why. So a mapping that goes against the rules below doesn't give a wrong answer; it gives a slow one, or, for
+documents the index can't show, a different one (marked below). The profile shows which way ran: with
+[`profile=true`](../info/profile.md) the node's step has one `count` request and no `search` when OpenSearch counted.
+
+### Best way to map it
+
+| Field kind | Map it as | What goes wrong otherwise | How to check |
+|---|---|---|---|
+| A label to group by (color, country, status, code) | `keyword` (ontology `string`), or `text` with a `.keyword` sub-field | Plain `text` can't be a group key. Dynamic mapping gives `text` + `.keyword`: the engine groups on the sub-field | `GET <index>/_mapping`: the field or its `fields.keyword` is `keyword` |
+| A long label | `keyword` with `ignore_above` above the longest value, or none | A value longer than `ignore_above` is not indexed in the keyword field: OpenSearch finds no value, so the document drops out of grouping (and out of a `WHERE` on it). Dynamic mapping sets 256 on the `.keyword` sub-field (OpenSearch documentation) | `exists` on the text field `must_not exists` on its `.keyword`: the documents left out |
+| A sub-field added later | Add it in the template before the first document | Documents indexed before have no value in it until you reindex. OpenSearch and a `WHERE` see them as having none; the pushdown sends the count to the fold when it finds such a document | the same `exists` / `must_not exists` count |
+| A whole number (count, quantity, level) | `integer`, or `long` past 2^31; ontology `int` or `long` | In a whole-number field `1.9` is stored as `1` (the index keeps the truncated value, the document keeps `1.9`), and the key is `1`, as in a `WHERE`. | `_mapping` type; `GET <index>/_search?size=1` against `_source` |
+| A decimal (price, weight) | `double`; `scaled_float` only if you know the scale | The engine groups a `double` property from a `double` field. `scaled_float` and `half_float` are read as `double` and `float` by the assistant, but a count on them is made by the fold. A `float` key is always folded: the stored 32-bit value is not the JSON text | `_mapping` |
+| A number that is an id or code (zip, SKU) | `keyword`, ontology `string` | Mapped as a number, `007` is `7`. Mapped as `keyword`, no arithmetic: that is the point | the id keeps its leading zeros in a result |
+| A number stored as a string | Map the number type and let OpenSearch coerce (`coerce` is on by default): `"12"` is indexed as `12` | A `keyword` field behind an ontology `int` is counted by the fold. A text key that looks like a decimal number (`1.10`, `1e5`) goes to the fold too: the engine reads the document's value as the number `1.1`, the index holds the text | `_mapping` type matches the ontology `type` |
+| A date (created, seen, born) | `date`, with the format your documents use | Group keys come back as ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. A text date field (`keyword`) groups as text. A format that reads decimals, such as `yyyy.MM`, can't be turned into the key the same way, so the count goes to the fold. `date_nanos` is folded too | `_mapping` `format`; run one group-by and read the keys |
+| A date without a zone | Store it with an offset, or know that it is UTC | OpenSearch reads a date text without an offset as UTC (documentation), and the key is always UTC: a local time written without its offset lands on the wrong instant, and nothing says so | compare one key with its document |
+| A field you may sort or aggregate on | keep `doc_values` on (the default for `keyword`, numbers, dates) | `"doc_values": false` can't be aggregated or sorted on. The assistant warns for an id or Derived field it finds so. A count over such a field is folded | `_mapping`: no `"doc_values": false` |
+| A field you will only filter on | `"index": false` is allowed if it will never be searched by | `"index": false` keeps doc_values, so aggregation still works (it does not block it), but the field is not searchable through the index: a `WHERE` on it errors or runs slowly, by type and OpenSearch version. Use it only for a field nobody filters on | `_mapping` |
+| A list of values (tags) | One value per document for a key; an array only if the list is the data | In the fold an array of several values is **one key**; OpenSearch would count the document in every value's bucket, so the pushdown checks that every group adds up to the hit total and folds when not | count with and without a key: `RETURN count(*)` against the sum of the groups |
+| Objects inside objects | Flat fields (`address.city` as its own field), or `nested` only when you must match the fields of one list item together | A `nested` field is aggregated per nested document, not per node: the count goes to the fold, and the assistant notes nested objects but doesn't map them | `_mapping` has no `"type": "nested"` on a grouped field |
+| A field that is often missing | Nothing; but know it | A missing value is one group with key `null`; `count(x.p)` counts only the matches that have a value | `RETURN count(*), count(d.p)` |
+
+**Whole nodes can't be keys.** `RETURN p, count(*)` is refused in v1; group by `p.id` and the properties you need. `p.id` and `p.type` as
+keys are counted by the fold in slice 2.
+
+### What changes the way, not the answer
+
+These send a count to the fold. It is correct, and as slow as reading the matches:
+
+- a property that is **renamed** (the ontology name differs from the field), or a type with its **own `idField`**, subtypes or several indices;
+- a mapping that changes `_source`, `_routing` or `_field_names`, uses `copy_to`, or sets a field option the engine doesn't know to be harmless
+  (`normalizer` and `null_value` change the indexed value, so they are not on the list);
+- a document with its own routing value, or a malformed value kept by `ignore_malformed` (`_ignored`);
+- `count(DISTINCT ...)`: exact in YANG-DB, never pushed down, so it reads every match. OpenSearch's own `cardinality` aggregation is
+  approximate, and YANG-DB doesn't use it for Cypher;
+- any pattern with a relationship.
+
+**Shards and replicas** don't change a result: `composite` pages through every group, unlike `terms`, which can be approximate over
+several shards (OpenSearch documentation). They change speed, which is not measured here. A shard that fails or a search that times out is
+an error, not a short count. A **default search pipeline** that changes which hits a search returns changes the counts, and the engine
+can't see it.
+
+### How many groups
+
+A group key with many values makes a big table. The engine returns at most `fuse.aggregate.maxGroups` groups (default 10,000, at most 65,535).
+Past it the answer is **partial and flagged** (`truncated`, `budget: maxGroups`), never silent. OpenSearch's own cluster limit is
+`search.max_buckets`; a cluster set below `maxGroups` + 1 sends the count to the fold. So a key of 1,000,000 distinct values (an id, an
+email) is a lookup, not a grouping. Map it, but don't group by it. Check `cardinality` of the field on a sample first: the assistant's
+"values per Derived entity" figure and its 10,000-value warning are the same count.
+
+### Worked example: the Horse in the aggregation benchmark
+
+The benchmark's ontology `DragonsAggBench` gives Horse six `int` properties, made for grouping and measuring:
+[AGG_BENCHMARK_PLAN](../benchmarks/AGG_BENCHMARK_PLAN.md) says `k10`, `k1k`, `k10k`, `k1m` have 10, 1,000, 10,000 and 1,000,000 values,
+`kskew` has 1,000 with value 0 on about 10% of the rows, and `v` has 10,007 values and is the measure.
+
+| Property | Role | Map it as | Why |
+|---|---|---|---|
+| `k10`, `k1k`, `k10k` | group keys | `integer` | whole-number key, from OpenSearch in one search; 10, 1,000 and 10,000 groups fit under `maxGroups` |
+| `kskew` | group key, skewed | `integer` | one group holds about a tenth of the rows: the counts are right; the groups are uneven, so `ORDER BY n DESC LIMIT k` is the useful read |
+| `k1m` | group key, 1,000,000 values | `integer`, **don't group by it** | at 1,000,000 rows it is one group per row; the answer is the flagged partial (`maxGroups`), which is the benchmark's check, not a result to use |
+| `v` | measure | `integer` | slice 3: `sum` of an `integer` stays whole, `avg` is a decimal; the sum is exact up to 2^53 in OpenSearch, and the fold refuses past the 64-bit range (design) |
+| `name` | label to show, not group by | `text` with `.keyword` | `.keyword` makes it exact for `WHERE h.name = '...'` and for a key |
+
+```json
+{"properties": {
+  "name": {"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}},
+  "k10": {"type": "integer"}, "k1k": {"type": "integer"}, "k10k": {"type": "integer"},
+  "k1m": {"type": "integer"}, "kskew": {"type": "integer"}, "v": {"type": "integer"}}}
+```
+
+```cypher
+MATCH (h:Horse) WHERE h.k1k < 10 RETURN h.k10 AS k, count(*) AS n ORDER BY k
+```
+
+That query has one node, a whole-number key and no hop, so OpenSearch counts it. Run it with `profile=true` to see. I did not run the
+benchmark's mapping against an engine: whether its CSV load indexes the six properties as `integer` is the benchmark's own open point
+(its calibration step reads the distinct counts back). Read your own `_mapping`.
+
+### Pre-flight checklist
+
+Before you register, for every property someone will group, count or sum:
+
+1. Name the question: group by it, count it, sum or average it, or only show it?
+2. Group key: `keyword` (or a `text` with a `.keyword`), a whole number, a `double`, or a `date`, with `doc_values` on.
+3. Longest value against `ignore_above`; the count of documents that have the text but not the `.keyword` (zero is right).
+4. Measure: a number type, not a string; whole numbers in `integer` or `long`, and the largest sum under 2^53.
+5. Date: the `format` your documents use, a zone or UTC, no `yyyy.MM`-style decimal format on a field you group by.
+6. Distinct values of every key: under 10,000, or accept the flagged partial answer.
+7. Ids: use `p.id` as the key, never the node.
+8. Names: leave the ontology name equal to the field name on fields you group by, or accept the fold.
+9. After any mapping change: reindex the old documents. OpenSearch doesn't find a value stored before its field was mapped, or while
+   `ignore_above` was lower; they count as having no value.
+
+### What the assistant checks, and what it doesn't
+
+`suggest` types each property from its field (`integer`, `short` and `byte` become `int`; `long`; `double` and `scaled_float` `double`;
+`float` and `half_float` `float`; `date` and `date_nanos` `date`; `text`; anything else `string`) and recognises a field it can aggregate (a
+keyword, number, date, boolean or `ip` field with `doc_values`, outside a nested object). `validate` recommends `doc_values` on a field a Derived
+entity is read from, a `.keyword` for a text id, and warns past 10,000 values of a Derived entity. It does **not** yet look at
+`ignore_above`, the documents a late sub-field leaves out, date formats, or which properties you will aggregate. The pre-flight
+checklist is therefore yours to answer; the assistant's evidence (the mapping, the counts, the sampled values) is where to read each answer.
 
 ## When the suggestion is wrong
 

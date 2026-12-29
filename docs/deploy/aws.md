@@ -254,7 +254,8 @@ review, with the reason for each element, and changes nothing. `POST /fuse/mappi
 `POST /fuse/mapping/register` checks it, then registers it. From a shell, `tools/map_index.py` does the same against your
 engine's URL; the [guide](../tutorial/map-your-indices.md) walks through it. Neither needs a permission beyond those of the role
 below (`read` and `indices:admin/mappings/get` on the indices you point it at). See the
-[spec](../spec/mapping/SPEC.md).
+[spec](../spec/mapping/SPEC.md). Fields you will group, count or sum need a mapping chosen for it (keyword, `ignore_above`, number types,
+`doc_values`): [Map for aggregation](../tutorial/map-your-indices.md#map-for-aggregation).
 
 ## Step 3. Build the engine image
 
