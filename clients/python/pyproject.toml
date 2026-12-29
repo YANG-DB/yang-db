@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "yangdb"
-version = "0.18.0.dev0"
+version = "0.22.0"
 description = "Python client for the YANG-DB graph query engine"
 readme = "README.md"
 requires-python = ">=3.11"

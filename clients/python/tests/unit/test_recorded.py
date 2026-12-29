@@ -32,7 +32,9 @@ def test_health_and_version(kind):
     assert run(db, "version") == "0.18.0-SNAPSHOT"
 
 
-def test_version_check_accepts_the_recorded_snapshot_version(kind):
+def test_version_check_accepts_the_recorded_snapshot_version(kind, monkeypatch):
+    # the recording is of an 0.18.0-SNAPSHOT engine: compare it with a client of the same major.minor
+    monkeypatch.setattr("yangdb._common.__version__", "0.18.0")
     eng = engine("version", "catalog_ontologies")
     with warnings.catch_warnings():
         warnings.simplefilter("error")
