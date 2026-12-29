@@ -468,7 +468,14 @@ var PLANNED = [
    {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"R2RML and RML mappings imported; the mapped graph exported as N-Triples or Turtle.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.22.0", date:"2026-12-29", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+ {v:"0.22.1", date:"2026-12-29", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+  title:"A patch for Q107: parallel loads could store wrong dates",
+  img:"ghcr.io/yang-db/yang.db:0.22.1",
+  f:[
+   {c:"fix", id:"Q107", t:"Loads in parallel no longer share a date format", d:"Loads running at the same time that held date properties shared one date format between requests, so a load that reported success could store wrong dates. Every release up to 0.22.0 is affected. Reload dates loaded in parallel from the source, one request at a time. A patch for earlier release lines (0.21.x and older) is possible: tell us which version you run.",
+    l:[["Release notes", NOTES("0.22.1")],["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]}
+  ]},
+ {v:"0.22.0", date:"2026-12-29", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
   title:"Cypher aggregations, partial answers that fail loudly and the benchmark harnesses",
   img:"ghcr.io/yang-db/yang.db:0.22.0",
   f:[
