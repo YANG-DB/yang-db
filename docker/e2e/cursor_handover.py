@@ -14,6 +14,7 @@ Two engines on one OpenSearch, without a load balancer: the script says which en
 - a cursor continues after engine 1 restarted, on both engines; a page asked for with a different size works;
 - on one engine (Q96), a graph cursor and an async projection read more rows than one search returns, as many on a Point
   in Time as on a scroll, and their Point in Time is deleted once they have read the last row, not before;
+- so does a graph hierarchy cursor asked for one page size again and again (Q96b), up to a page without rows;
 - a cursor without a Point in Time, or whose Point in Time is gone, is refused with 409 and no Retry-After;
 - an async projection whose engine is killed halfway is refused by engine 2 while the lease runs, then run again there:
   it ends done with the documents and row numbers of the first run, the rows of its snapshot, none twice or missing, also
@@ -85,8 +86,8 @@ def post_query(fuse, name, query, ontology="Dragons", ttl=3600000):
     return query_id
 
 
-def open_cursor(fuse, query_id, cursor_type="paths", consistent=True):
-    data = http("POST", f"{fuse}/query/{query_id}/cursor", {"cursorType": cursor_type, "consistent": consistent})["data"]
+def open_cursor(fuse, query_id, cursor_type="paths", consistent=True, **options):
+    data = http("POST", f"{fuse}/query/{query_id}/cursor", {"cursorType": cursor_type, "consistent": consistent, **options})["data"]
     return data["resourceId"]
 
 
@@ -175,6 +176,16 @@ def graph_sizes(fuse, opensearch, query_id, cursor, size):
     return sizes, states
 
 
+def hierarchy_pages(fuse, opensearch, query_id, cursor, size, most=6):
+    """the entity ids in each page, up to the page without rows a client stops at, and the cursor's state after each"""
+    pages, states = [], []
+    while len(pages) < most and (not pages or pages[-1]):
+        rows = [json.loads(row) for row in next_page(fuse, query_id, cursor, size, "nextPageData")]
+        pages.append([entity.get("id") or entity.get("eID") for row in rows for entity in row["entities"]])
+        states.append(saved_cursor(opensearch, query_id, cursor)["state"])
+    return pages, states
+
+
 def load_many(opensearch, rows=MANY):
     bulk = "".join(f'{{"index":{{"_id":"{i}"}}}}\n{{"probeId":"p{i}","name":"probe {i}"}}\n' for i in range(rows))
     loaded = http("POST", f"{opensearch}/{INDEX}/_bulk?refresh=true", bulk.encode())
@@ -203,7 +214,7 @@ def told(progress):
 
 
 def reads_to_the_end(fuse, opensearch, query):
-    """Q96: the page of a graph cursor or an async projection is shorter than asked, whatever rows are left"""
+    """Q96, Q96b: the page of a graph, graph hierarchy or async projection cursor is shorter than asked, whatever rows are left"""
     load_many(opensearch)
     before = open_points_in_time(opensearch)
     for paging, consistent in (("Point in Time", True), ("scroll", False)):
@@ -212,6 +223,13 @@ def reads_to_the_end(fuse, opensearch, query):
         sizes, states = graph_sizes(fuse, opensearch, query_id, open_cursor(fuse, query_id, "graph", consistent), 4000)
         check(f"graph on a {paging}: every page answers, done with the last row", sizes == expected
               and states == ["open"] * (len(sizes) - 2) + ["done"] * 2, f"{sizes} {states}")
+
+        query_id = query(f"end-hierarchy-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
+        cursor = open_cursor(fuse, query_id, "graphHierarchy", consistent, countTags=["p"])
+        pages, states = hierarchy_pages(fuse, opensearch, query_id, cursor, 4000)
+        sizes = [len(page) for page in pages]
+        check(f"graph hierarchy on a {paging}: one page size reaches the end, every row once", sizes == [4000, 4000, MANY - 8000, 0]
+              and len({i for page in pages for i in page}) == MANY and states == ["open"] * 2 + ["done"] * 2, f"{sizes} {states}")
 
         query_id = query(f"end-projection-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
         cursor = start_projection(fuse, query_id, 1000, consistent)

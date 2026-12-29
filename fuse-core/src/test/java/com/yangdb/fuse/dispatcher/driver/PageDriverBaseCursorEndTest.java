@@ -1,6 +1,7 @@
 package com.yangdb.fuse.dispatcher.driver;
 
 import com.codahale.metrics.MetricRegistry;
+import com.yangdb.fuse.client.export.GraphWriterStrategy;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.cursor.Drain;
 import com.yangdb.fuse.dispatcher.cursor.LoggingCursor;
@@ -14,6 +15,8 @@ import com.yangdb.fuse.dispatcher.urlSupplier.DefaultAppUrlSupplier;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata;
+import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest.GraphFormat;
+import com.yangdb.fuse.model.transport.cursor.CreateGraphHierarchyCursorRequest;
 import org.junit.After;
 import org.junit.Test;
 import org.slf4j.LoggerFactory;
@@ -48,7 +51,7 @@ public class PageDriverBaseCursorEndTest {
             return true;
         }
     };
-    private final PageDriverBase driver = new PageDriverBase(store, new DefaultAppUrlSupplier("/fuse"), null) {
+    private final PageDriverBase driver = new PageDriverBase(store, new DefaultAppUrlSupplier("/fuse"), new GraphWriterStrategy()) {
         @Override
         protected PageResource<QueryResultBase> createResource(QueryResource query, CursorResource cursor, String pageId, int size) {
             QueryResultBase rows = cursor.getCursor().getNextResults(size);
@@ -272,5 +275,15 @@ public class PageDriverBaseCursorEndTest {
         assertTrue(PointInTimes.get(CONTEXT).isPresent());
         assertEquals("the new cursor's Point in Time is kept", 1, pointsInTimeDeleted);
         assertEquals(Collections.singletonList(CursorResource.OPEN), saved);
+    }
+
+    @Test
+    public void testAGraphPageWithoutRowsIsWrittenAsAnEmptyGraph() {
+        cursor(new Pages(0), false);
+        resource = new CursorResource("1", resource.getCursor(), null, new CreateGraphHierarchyCursorRequest());
+        store.addCursorResource("q", resource);
+        String pageId = driver.create("q", "1", 10).get().getResourceId();
+        String graph = (String) driver.format("q", "1", pageId, GraphFormat.XML).get();
+        assertTrue(graph, graph.contains("<graphml") && !graph.contains("<node"));
     }
 }

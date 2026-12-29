@@ -109,15 +109,18 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
     //endregion
 
     //region Cursor Implementation
+    /** a page reads on until it has {@code numResults} counted ids that no earlier page had; one asked for after the last match has no row */
     @Override
     public QueryResultBase getNextResults(int numResults) {
+        final int countedBefore = this.distinctIds.size();
+        boolean matched = false;
         Map<String, Map<Vertex, Set<String>>> idVertexEtagsMap = new HashMap<>();
         Map<String, Tuple2<Edge, String>> idEdgeEtagMap = new HashMap<>();
         final Query pattern = getContext().getQueryResource().getQuery();
         final Assignment.Builder builder = Assignment.Builder.instance();
 
         try {
-            while(this.distinctIds.size() < numResults) {
+            while(this.distinctIds.size() - countedBefore < numResults) {
                 List<Path> paths = context.next();
                 if(paths.isEmpty()) {
                     break;
@@ -127,6 +130,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                 if (!distinctMatches.firstTime(path)) {
                     continue; // a repeat, or a path using one relationship twice: not a match (7.13)
                 }
+                matched = true;
                 List<Object> pathObjects = path.objects();
                 List<Set<String>> pathLabels = path.labels();
                 for (int objectIndex = 0; objectIndex < path.objects().size(); objectIndex++) {
@@ -154,6 +158,11 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
         } catch (NoSuchElementException ex) {
             //
         }
+        this.countedInPage = this.distinctIds.size() - countedBefore;
+        if (!matched && this.pageReturned) {
+            return pageOf(pattern).build();
+        }
+        this.pageReturned = true;
 
         for(Map.Entry<String, Map<Vertex, Set<String>>> idVertexEtagsEntry : idVertexEtagsMap.entrySet()) {
             Vertex mergedVertex = mergeVertices(Stream.ofAll(idVertexEtagsEntry.getValue().keySet()).toJavaList());
@@ -172,13 +181,13 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
 
         addRelationshipEndStubs(idVertexEtagsMap, idEdgeEtagMap, builder);
 
-        return returnResults(pattern, builder);
+        return pageOf(pattern).withAssignment(builder.build()).build();
     }
 
-    /** the page is always one row; reading stops short of the counted ids asked for only when no rows are left */
+    /** the page is one row whatever it read; reading stops short of the counted ids asked for only when no rows are left */
     @Override
     public boolean isExhausted(int asked, int returned) {
-        return this.distinctIds.size() < asked;
+        return this.countedInPage < asked;
     }
 
     /**
@@ -209,12 +218,11 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
         }
     }
 
-    private AssignmentsQueryResult returnResults(Query pattern, Assignment.Builder builder) {
+    private AssignmentsQueryResult.Builder pageOf(Query pattern) {
         return AssignmentsQueryResult.Builder.instance()
                 .withPattern(pattern)
                 .withQueryId(context.getQueryResource().getQueryMetadata().getId())
-                .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime())
-                .withAssignment(builder.build()).build();
+                .withTimestamp(context.getQueryResource().getQueryMetadata().getCreationTime());
     }
     //endregion
 
@@ -294,6 +302,9 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
     //region Fields
     private Set<String> countTags;
     private Set<String> distinctIds;
+    /** the ids the last page counted that no page before it had */
+    private int countedInPage;
+    private boolean pageReturned;
     private final com.yangdb.fuse.executor.cursor.DistinctMatches distinctMatches = new com.yangdb.fuse.executor.cursor.DistinctMatches();
     private Ontology.Accessor ont;
 
