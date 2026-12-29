@@ -30,7 +30,11 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public class AggregateValueTest {
-    private static final DateFormatter DATES = DateFormatter.forPattern(ElasticIndexProviderMappingFactory.DATE_FORMAT);
+    private static final AggregateValue.Stored DATES = dates(ElasticIndexProviderMappingFactory.DATE_FORMAT);
+
+    private static AggregateValue.Stored dates(String format) {
+        return new AggregateValue.Stored(DateFormatter.forPattern(format), false);
+    }
 
     @Test
     public void testTheThreeStoredFormsOfADateAreOneIsoValueInUtc() {
@@ -44,9 +48,9 @@ public class AggregateValueTest {
 
     @Test
     public void testADateIsReadInTheFormatOfItsIndexAndStaysAsStoredWithoutOne() {
-        assertEquals("2020-01-01T00:00:00.000Z", AggregateValue.of("2020", "date", DateFormatter.forPattern("yyyy")));
-        assertEquals("2020-01-31T00:00:00.000Z", AggregateValue.of("20200131", "date", DateFormatter.forPattern("yyyyMMdd")));
-        assertEquals("1970-01-02T00:00:00.000Z", AggregateValue.of(86400, "date", DateFormatter.forPattern("epoch_second")));
+        assertEquals("2020-01-01T00:00:00.000Z", AggregateValue.of("2020", "date", dates("yyyy")));
+        assertEquals("2020-01-31T00:00:00.000Z", AggregateValue.of("20200131", "date", dates("yyyyMMdd")));
+        assertEquals("1970-01-02T00:00:00.000Z", AggregateValue.of(86400, "date", dates("epoch_second")));
         assertEquals("2020", AggregateValue.of("2020", "date", null));
     }
 
@@ -55,6 +59,20 @@ public class AggregateValueTest {
         assertEquals(1.2, AggregateValue.of(1.2, "int", null));
         assertEquals("9223372036854775808", AggregateValue.of("9223372036854775808", "long", null));
         assertEquals("a whole number written as a decimal", 3L, AggregateValue.of(3.0, "int", null));
+    }
+
+    @Test
+    public void testANumberIsReadAsItsIndexReadsIt() {
+        AggregateValue.Stored whole = new AggregateValue.Stored(null, true);
+        assertEquals("the index holds whole numbers only", 1L, AggregateValue.of(1.9, "int", whole));
+        assertEquals(-1L, AggregateValue.of("-1.9", "long", whole));
+        assertNull("an empty text is no number", AggregateValue.of("", "int", null));
+        assertNull(AggregateValue.of(Arrays.asList("", null), "double", null));
+        assertNull(AggregateValue.of("", "float", null));
+        assertEquals("", AggregateValue.of("", "string", null));
+        assertEquals(12L, AggregateValue.of(" 12 ", "int", null));
+        assertEquals("a date in milliseconds, written as a decimal", "2009-02-13T23:31:30.000Z",
+                AggregateValue.of(1.23456789E12, "date", DATES));
     }
 
     @Test

@@ -67,6 +67,8 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -75,6 +77,8 @@ import java.util.stream.StreamSupport;
  * F18: answers a Cypher {@code RETURN} with an aggregate. It reads the query's matches as the {@code paths} cursor does,
  * keeps one counter per group and not the matches, then orders the groups and returns them as a table. The first page
  * computes every group; later pages read them from memory.
+ * <p>
+ * OpenSearch counts the groups instead when that is proven to give the same table ({@link CountPushdown}).
  * <p>
  * A limit that runs out leaves the numbers incomplete. The answer is then flagged {@code truncated} on every page, with
  * what the cut does to the numbers and how to get the full answer; with {@code onBreach: fail} in the request the call
@@ -88,6 +92,9 @@ public class AggregateCursor extends BaseCursor {
     public static final long MAX_GROUPS_CEILING = 65_535;
     /** the formats of a date field whose mapping names none */
     private static final String OPENSEARCH_DATE_FORMAT = "strict_date_optional_time||epoch_millis";
+    /** the types of a field that holds whole numbers only */
+    static final Set<String> WHOLE_NUMBERS = Set.of("long", "integer", "short", "byte");
+    private static final String WHOLE = "whole";
     /** matches read from the traversal per call */
     static final int TRAVERSAL_PAGE = 1000;
 
@@ -116,10 +123,13 @@ public class AggregateCursor extends BaseCursor {
             everything.setCursorRequest(new CreatePathsCursorRequest());
             PathsTraversalCursor paths = new PathsTraversalCursor(everything);
             Plan plan = traversal.getQueryResource().getExecutionPlan().getPlan();
+            Collection<MappingMetadata> mappings = mappings(traversal.getClient(),
+                    StandardCursorDriver.planIndices(plan, traversal.getSchemaProvider())).values();
             boolean unbounded = query.getAggregation().getColumns().stream().noneMatch(Column::isDistinct)
-                    && readsEachMatchOnce(plan, traversal.getSchemaProvider(), traversal.getClient());
+                    && readsEachMatchOnce(plan, traversal.getSchemaProvider(), mappings);
             return new AggregateCursor(traversal, paths, maxGroups,
-                    unbounded ? Long.MAX_VALUE : paths.distinctMatches().maxTracked(), dateFormats(traversal, plan));
+                    unbounded ? Long.MAX_VALUE : paths.distinctMatches().maxTracked(), stored(traversal, mappings),
+                    unbounded ? CountPushdown.of(traversal, mappings.iterator().next()) : null);
         }
 
         private final CursorFactory matches;
@@ -130,7 +140,7 @@ public class AggregateCursor extends BaseCursor {
      * the plan is one search of one index by document id, so no match comes twice and none has to be remembered. The
      * name may be an alias of several indices, and a field used as the id may repeat: neither is known to be safe
      */
-    static boolean readsEachMatchOnce(Plan plan, GraphElementSchemaProvider schemaProvider, Client client) {
+    static boolean readsEachMatchOnce(Plan plan, GraphElementSchemaProvider schemaProvider, Collection<MappingMetadata> mappings) {
         List<PlanOp> ops = PlanUtil.<Plan>flat(plan).getOps();
         if (ops.stream().filter(op -> op instanceof EntityOp).count() != 1
                 || ops.stream().anyMatch(op -> op instanceof RelationOp || op instanceof UnionOp)) {
@@ -144,39 +154,40 @@ public class AggregateCursor extends BaseCursor {
                 return false;
             }
         }
-        return mappings(client, indices).size() == 1;
+        return mappings.size() == 1;
     }
 
     /**
-     * how each date property of the aggregation is written, from the mappings of the plan's indices: an index mapped as a
-     * graph has formats of its own. A property without one known format is left out, and its values stay as stored
+     * how the plan's indices hold each property of the aggregation, from their mappings: an index mapped as a graph has
+     * types and formats of its own. A property they hold in several ways is left out, and its values stay as stored
      */
-    private static Map<String, DateFormatter> dateFormats(TraversalCursorContext context, Plan plan) {
+    private static Map<String, AggregateValue.Stored> stored(TraversalCursorContext context, Collection<MappingMetadata> mappings) {
         Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
-        Set<String> dates = context.getQueryResource().getAsgQuery().getAggregation().getColumns().stream()
+        return stored(context.getQueryResource().getAsgQuery().getAggregation().getColumns().stream()
                 .filter(column -> column.getProperty() != null)
                 .map(column -> ontology.property(column.getProperty()).orElse(null))
-                .filter(property -> property != null && "date".equalsIgnoreCase(property.getType()))
-                .map(Property::getpType).collect(Collectors.toSet());
-        return dates.isEmpty() ? new HashMap<>() : dateFormats(dates,
-                mappings(context.getClient(), StandardCursorDriver.planIndices(plan, context.getSchemaProvider())).values());
+                .filter(Objects::nonNull)
+                .map(Property::getpType).collect(Collectors.toSet()), mappings);
     }
 
-    static Map<String, DateFormatter> dateFormats(Set<String> properties, Collection<MappingMetadata> mappings) {
-        Map<String, DateFormatter> formats = new HashMap<>();
+    static Map<String, AggregateValue.Stored> stored(Set<String> properties, Collection<MappingMetadata> mappings) {
+        Map<String, AggregateValue.Stored> all = new HashMap<>();
         for (String property : properties) {
             Set<String> found = new HashSet<>();
             for (MappingMetadata mapping : mappings) {
                 Map<String, Object> field = ProjectionAggregator.field(mapping.sourceAsMap(), property);
                 if (field != null) {
-                    found.add("date".equals(field.get("type")) ? (String) field.getOrDefault("format", OPENSEARCH_DATE_FORMAT) : "");
+                    found.add("date".equals(field.get("type")) ? (String) field.getOrDefault("format", OPENSEARCH_DATE_FORMAT)
+                            : WHOLE_NUMBERS.contains(field.get("type")) ? WHOLE : "");
                 }
             }
             if (found.size() == 1 && !found.contains("")) {
-                formats.put(property, DateFormatter.forPattern(found.iterator().next()));
+                String how = found.iterator().next();
+                all.put(property, WHOLE.equals(how) ? new AggregateValue.Stored(null, true)
+                        : new AggregateValue.Stored(DateFormatter.forPattern(how), false));
             }
         }
-        return formats;
+        return all;
     }
 
     /** by concrete index; without a name OpenSearch would answer every index */
@@ -187,15 +198,17 @@ public class AggregateCursor extends BaseCursor {
 
     /**
      * @param maxMatches  the matches read before the count stops, because later ones may be repeats
-     * @param dateFormats how the indices write each date property
+     * @param stored      by property, how the indices hold it
+     * @param pushdown    asked for the groups first; null when only the fold can count the query
      */
     AggregateCursor(TraversalCursorContext context, Cursor<TraversalCursorContext> matches, long maxGroups, long maxMatches,
-                    Map<String, DateFormatter> dateFormats) {
+                    Map<String, AggregateValue.Stored> stored, CountPushdown pushdown) {
         super(context);
         this.matches = matches;
         this.maxGroups = maxGroups;
         this.maxMatches = maxMatches;
-        this.dateFormats = dateFormats;
+        this.stored = stored;
+        this.pushdown = pushdown;
         AsgQuery query = context.getQueryResource().getAsgQuery();
         this.aggregation = query.getAggregation();
         Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
@@ -219,7 +232,8 @@ public class AggregateCursor extends BaseCursor {
         }
         if (rows == null) {
             try {
-                rows = ordered(groups());
+                Optional<List<List<Object>>> counted = pushdown == null ? Optional.empty() : pushdown.groups(maxGroups);
+                rows = ordered(counted.isPresent() ? counted.get() : groups());
             } catch (RuntimeException e) {
                 failure = e;
                 throw e;
@@ -336,7 +350,7 @@ public class AggregateCursor extends BaseCursor {
     private Object value(Assignment<Entity, Relationship> match, int column) {
         CsvTraversalCursor.SpecColumn read = values.get(column);
         return AggregateValue.of(CsvTraversalCursor.value(match, read), types.get(aggregation.getColumns().get(column)),
-                dateFormats.get(read.pType));
+                stored.get(read.pType));
     }
 
     /**
@@ -351,10 +365,19 @@ public class AggregateCursor extends BaseCursor {
     }
     //endregion
 
-    /** ORDER BY (stable, nulls as the largest value, as in Cypher), then SKIP and LIMIT */
+    /**
+     * ORDER BY (nulls as the largest value, as in Cypher), then the keys in the RETURN's order, so equal groups have one
+     * order whichever way they were counted, then SKIP and LIMIT
+     */
     private List<List<Object>> ordered(List<List<Object>> rows) {
+        List<Order> all = new ArrayList<>(aggregation.getOrderBy());
+        for (int i = 0; i < aggregation.getColumns().size(); i++) {
+            if (aggregation.getColumns().get(i).isKey()) {
+                all.add(new Order(i, false));
+            }
+        }
         Comparator<List<Object>> order = (a, b) -> 0;
-        for (Order by : aggregation.getOrderBy()) {
+        for (Order by : all) {
             Comparator<List<Object>> column = Comparator.comparing(row -> row.get(by.getColumn()),
                     Comparator.nullsLast(AggregateValue::compare));
             order = order.thenComparing(by.isDescending() ? column.reversed() : column);
@@ -398,8 +421,9 @@ public class AggregateCursor extends BaseCursor {
     private final List<CsvTraversalCursor.SpecColumn> values = new ArrayList<>();
     /** the ontology type of each column that reads a property */
     private final Map<Column, String> types = new HashMap<>();
-    /** by property, how its dates are written */
-    private final Map<String, DateFormatter> dateFormats;
+    /** by property, how the indices hold it */
+    private final Map<String, AggregateValue.Stored> stored;
+    private final CountPushdown pushdown;
     private List<List<Object>> rows;
     private int next;
     private BudgetBreach truncated;

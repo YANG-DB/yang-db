@@ -1,6 +1,6 @@
 # F18: aggregations in Cypher (design note)
 
-Status: **accepted, 2026-12-28. Slice 1 (the fold, `count`) is built;** slices 2 and 3 are not. Sections 1 to 7 are the proposal
+Status: **accepted, 2026-12-28. Slices 1 (the fold, `count`) and 2 (its pushdown for one node) are built;** slice 3 is not. Sections 1 to 7 are the proposal
 as written; where the owner decided otherwise or the code differs, [section 8](#8-the-owners-decisions) says so and wins. For [ROADMAP](ROADMAP.md) F18 and the [0.22.0 plan](RELEASE_0.22_PLAN.md).
 Code references are to `main` at `4bb4b8600`. Units are **estimates** (small = 1, small-medium = 2, medium = 3).
 
@@ -352,6 +352,37 @@ Taken on 2026-12-28. Eight follow the recommendation; **number 4 does not**.
 check), `csv` output, and continuing on another engine task (409 today). The fold was tested with unit tests and the Docker end-to-end
 check; **its speed was not measured**.
 
+**How slice 2 pushes down.** `CountPushdown` (`fuse-dv-core`) decides and `VertexGroups` (`fuse-dv-unipop`) sends the search. If
+anything isn't certain, the fold counts, and the engine's log says why (`the count reads the matches, OpenSearch doesn't count them: …`).
+
+- **One search, one page.** The `composite` page holds `maxGroups` + 1 groups, so every group is of one state of the index. No extra
+  Point in Time is opened (section 5 proposed one). A consistent cursor's own snapshot is read. Reading a second page wasn't needed.
+- **More groups than `maxGroups`:** the fold counts them, so the flagged partial answer is the same as in slice 1, and as slow.
+- **Arrays and `_doc_count`:** one check covers both. The groups must add up to the hit total: a document in two groups, or one that
+  counts as several, makes the sum larger. This replaces the `value_count` of section 4.3.
+- **`_ignored` and `_routing`:** a matching document with a malformed value may lack an indexed value. One with a routing value may exist
+  twice under one id, which the fold counts once. Either sends the count to the fold.
+- **Mapping:** the field's settings are checked against a list of harmless ones, so an unknown setting means the fold. So do `copy_to` and
+  a `_source` rule anywhere in the mapping.
+- **Values:** the fold also counts when a key may be written in the documents in a way the index doesn't show: a text such as `1.10`
+  (the number 1.10 is read as 1.1), a whole number of 2^53 or more, and -0.0.
+- **Always the fold in this slice:** `DISTINCT`; `float`, enum, geo and vector keys; `x.id` and `x.type`; renamed properties; a type
+  with its own `idField`, subtypes or several indices.
+- **The scan limits don't apply to a pushed count**, because no document is read. So it can answer in full where the fold flags a partial
+  answer (`scanLimit`, `timeoutMs`, and a `maxNodes` below 1,000). That is the purpose of the slice.
+- **Which way ran:** in the profile, the node's step has one `count` request and no `search`. The plan print doesn't say it, since the
+  choice is made when the cursor runs.
+
+**What slice 2 changed in the fold**, so that both ways give one table:
+
+- Groups that `ORDER BY` leaves equal, or all groups without one, are ordered by their keys. Before, the order was that of the search,
+  so `LIMIT` could take other groups each time.
+- In a field that holds whole numbers only, `1.9` is the key `1`, as in the index and in a `WHERE`. It stays `1.9` if an index of the
+  pattern holds fractions.
+- An empty text in a number property is null, and `" 12 "` is 12, as OpenSearch reads them.
+
+**Slice 2's speed was not measured.** The list under "What to measure" is open.
+
 ## Found on the way (flagged, not fixed)
 
 - The alias refusal prints the alias twice (`'n AS n'` for `count(d) AS n`): `ReturnClauseNodeCypherTranslator.java:98` (**run**). Fixed with
@@ -362,4 +393,5 @@ check; **its speed was not measured**.
   (**read**; the limit is known, the silence isn't in KNOWN_ISSUES).
 - A search with failed shards or a timeout is not checked in the engine's code, so rows and counts could be short without an error
   (**read**; not reproduced).
-- `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**).
+- `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**). Fixed with
+  slice 2.

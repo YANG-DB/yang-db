@@ -1,0 +1,472 @@
+package com.yangdb.fuse.executor.cursor.discrete;
+
+/*-
+ * #%L
+ * fuse-dv-core
+ * %%
+ * Copyright (C) 2016 - 2026 The YangDb Graph Database Project
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import com.codahale.metrics.MetricRegistry;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
+import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
+import com.yangdb.fuse.executor.ontology.discrete.M1ElasticUniGraphProvider;
+import com.yangdb.fuse.executor.opensearch.CountingClient;
+import com.yangdb.fuse.executor.opensearch.ProfilingClient;
+import com.yangdb.fuse.model.asgQuery.AsgAggregation;
+import com.yangdb.fuse.model.asgQuery.AsgAggregation.Column;
+import com.yangdb.fuse.model.asgQuery.AsgAggregation.Function;
+import com.yangdb.fuse.model.asgQuery.AsgAggregation.Order;
+import com.yangdb.fuse.model.asgQuery.AsgEBase;
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.budget.BudgetBreach;
+import com.yangdb.fuse.model.budget.BudgetExceededException;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.model.budget.TraversalBudget;
+import com.yangdb.fuse.model.budget.TraversalBudget.OnBreach;
+import com.yangdb.fuse.model.execution.plan.PlanWithCost;
+import com.yangdb.fuse.model.execution.plan.composite.Plan;
+import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
+import com.yangdb.fuse.model.ontology.EntityType;
+import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.ontology.Property;
+import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.model.profile.QueryProfile;
+import com.yangdb.fuse.model.query.QueryMetadata;
+import com.yangdb.fuse.model.query.entity.ETyped;
+import com.yangdb.fuse.model.results.TableQueryResult;
+import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata;
+import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
+import com.yangdb.fuse.opensearch.client.ClientFactory;
+import com.yangdb.fuse.test.framework.index.ElasticEmbeddedNode;
+import com.yangdb.fuse.unipop.controller.OpensearchGraphConfiguration;
+import com.yangdb.fuse.unipop.controller.search.SearchOrderProvider;
+import com.yangdb.fuse.unipop.predicates.SelectP;
+import com.yangdb.fuse.unipop.process.traversal.dsl.graph.__;
+import com.yangdb.fuse.unipop.promise.Constraint;
+import com.yangdb.fuse.unipop.schemaProviders.FilterVertexSchema;
+import com.yangdb.fuse.unipop.schemaProviders.GraphElementConstraint;
+import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
+import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
+import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
+import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
+import com.yangdb.test.BaseITMarker;
+import org.apache.tinkerpop.gremlin.process.traversal.P;
+import org.apache.tinkerpop.gremlin.process.traversal.Path;
+import org.apache.tinkerpop.gremlin.process.traversal.Traversal;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
+import org.apache.tinkerpop.gremlin.structure.T;
+import org.junit.After;
+import org.junit.AfterClass;
+import org.junit.Before;
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.opensearch.action.admin.indices.delete.DeleteIndexRequest;
+import org.opensearch.action.bulk.BulkRequestBuilder;
+import org.opensearch.action.bulk.BulkResponse;
+import org.opensearch.action.index.IndexRequestBuilder;
+import org.opensearch.action.search.CreatePitAction;
+import org.opensearch.action.search.CreatePitRequest;
+import org.opensearch.action.search.DeletePitAction;
+import org.opensearch.action.search.DeletePitRequest;
+import org.opensearch.action.search.SearchRequest;
+import org.opensearch.action.search.SearchType;
+import org.opensearch.action.support.WriteRequest;
+import org.opensearch.common.settings.Settings;
+import org.opensearch.common.unit.TimeValue;
+import org.opensearch.common.xcontent.XContentType;
+import org.opensearch.index.query.QueryBuilders;
+import org.opensearch.transport.client.Client;
+import org.unipop.configuration.UniGraphConfiguration;
+import org.unipop.process.predicate.Text;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+import static com.yangdb.fuse.dispatcher.driver.CursorDriverBase.CONTEXT;
+import static com.yangdb.fuse.executor.TestSuiteIndexProviderSuite.client;
+import static com.yangdb.fuse.model.GlobalConstants.HasKeys.CONSTRAINT;
+import static org.junit.Assert.*;
+
+/**
+ * F18: OpenSearch's groups against the fold's, on the same documents of a real node with three shards. Every case counts
+ * both ways and compares the tables; {@code pushed} and {@code folded} also say which way the cursor took.
+ */
+public class CountPushdownIT implements BaseITMarker {
+    private static final String INDEX = "count_pushdown_it";
+    private static final Column COUNT = new Column("n", Function.count, false, null, null);
+    private static final List<String[]> PROPERTIES = Arrays.asList(new String[]{"name", "string"}, new String[]{"color", "text"},
+            new String[]{"power", "int"}, new String[]{"serial", "long"}, new String[]{"weight", "double"},
+            new String[]{"height", "float"}, new String[]{"born", "date"}, new String[]{"gender", "Gender"});
+    private static final String FIELDS = "'type':{'type':'keyword'},'color':{'type':'text','fields':{'keyword':{'type':'keyword'}}},"
+            + "'power':{'type':'integer'},'serial':{'type':'long'},'weight':{'type':'double'},'height':{'type':'float'},"
+            + "'born':{'type':'date','format':'yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||epoch_millis'},'gender':{'type':'integer'}";
+    private static final String NAME = ",'name':{'type':'keyword'}";
+
+    /** the engine's own client, over HTTP: its answers are parsed from JSON */
+    private static Client rest;
+    private CountingClient counting;
+    private long maxGroups;
+    private String label;
+    private Traversal<?, ?> condition;
+
+    @BeforeClass
+    public static void connect() {
+        rest = ClientFactory.remote(new String[]{"localhost"}, ElasticEmbeddedNode.HTTP_PORT, Settings.EMPTY);
+    }
+
+    @AfterClass
+    public static void disconnect() {
+        rest.close();
+    }
+
+    @Before
+    public void setUp() {
+        counting = new CountingClient(rest);
+        maxGroups = 1000;
+        label = "Dragon";
+        condition = null;
+    }
+
+    @After
+    public void tearDown() {
+        PointInTimes.releaseQuery("countQuery");
+        client.admin().indices().delete(new DeleteIndexRequest(INDEX)).actionGet();
+    }
+
+    //region Both ways
+    private static void index(String fields, String... documents) {
+        client.admin().indices().prepareCreate(INDEX).setSettings(Settings.builder().put("number_of_shards", 3)
+                .put("number_of_replicas", 0).build()).setMapping(("{'properties':{" + fields + "}}").replace('\'', '"')).get();
+        add(0, documents);
+    }
+
+    private static void add(int firstId, String... documents) {
+        if (documents.length == 0) {
+            return;
+        }
+        BulkRequestBuilder bulk = client.prepareBulk().setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE);
+        for (int i = 0; i < documents.length; i++) {
+            bulk.add(document(String.valueOf(firstId + i), documents[i]));
+        }
+        BulkResponse response = bulk.get();
+        assertFalse(response.buildFailureMessage(), response.hasFailures());
+    }
+
+    private static IndexRequestBuilder document(String id, String fields) {
+        return client.prepareIndex(INDEX).setId(id).setSource(("{'type':'Dragon'" + (fields.isEmpty() ? "" : "," + fields) + "}")
+                .replace('\'', '"'), XContentType.JSON);
+    }
+
+    private static Column key(String property) {
+        return Column.key("d." + property, "d", property);
+    }
+
+    private static Column having(String property) {
+        return new Column("having " + property, Function.count, false, "d", property);
+    }
+
+    private static AsgAggregation columns(Column... columns) {
+        return new AsgAggregation(Arrays.asList(columns), Collections.emptyList(), 0, null);
+    }
+
+    private static Ontology ontology() {
+        List<Property> properties = new ArrayList<>(Arrays.asList(new Property("id", "id", "string"), new Property("type", "type", "string")));
+        PROPERTIES.forEach(p -> properties.add(new Property(p[0], p[0], p[1])));
+        List<EntityType> types = new ArrayList<>();
+        for (String type : Arrays.asList("Dragon", "Strong")) {
+            EntityType entity = new EntityType();
+            entity.seteType(type);
+            entity.setName(type);
+            PROPERTIES.forEach(p -> entity.getProperties().add(p[0]));
+            types.add(entity);
+        }
+        return Ontology.OntologyBuilder.anOntology().withOnt("o").withEntityTypes(types).withProperties(new HashSet<>(properties)).build();
+    }
+
+    private static GraphElementSchemaProvider schema() {
+        List<GraphElementPropertySchema> properties = new ArrayList<>();
+        PROPERTIES.forEach(p -> properties.add(new GraphElementPropertySchema.Impl(p[0], p[1])));
+        StaticIndexPartitions index = new StaticIndexPartitions(INDEX);
+        return new GraphElementSchemaProvider.Impl(Arrays.asList(
+                new GraphVertexSchema.Impl("Dragon", index, properties),
+                // a Filter entity (F51.1): the dragons with a power of 50 or more
+                new FilterVertexSchema("Strong", "Dragon", QueryBuilders.rangeQuery("power").gte(50),
+                        new GraphElementConstraint.Impl(__.start().and(__.start().has(T.label, "Dragon"), __.start().has("power", P.gte(50)))),
+                        Optional.empty(), Optional.of(index), properties, Optional.empty())), Collections.emptyList());
+    }
+
+    private TraversalCursorContext context(AsgAggregation aggregation) throws Exception {
+        Ontology ontology = ontology();
+        GraphElementSchemaProvider schema = schema();
+        OpensearchGraphConfiguration configuration = new OpensearchGraphConfiguration();
+        configuration.setElasticGraphDefaultSearchSize(100_000);
+        configuration.setElasticGraphMaxSearchSize(100_000);
+        configuration.setElasticGraphScrollSize(1000);
+        configuration.setElasticGraphScrollTime(60_000);
+        UniGraphConfiguration bulks = new UniGraphConfiguration();
+        bulks.setBulkMax(1000);
+        bulks.setBulkStart(1000);
+        ProfilingClient profiling = new ProfilingClient(counting);
+        GraphTraversal<?, ?> node = new M1ElasticUniGraphProvider(profiling, configuration, bulks, o -> schema,
+                c -> SearchOrderProvider.of(SearchOrderProvider.EMPTY, SearchType.DEFAULT), new MetricRegistry())
+                .getGraph(ontology).traversal().V().as("d").has(CONSTRAINT, Constraint.by(condition == null
+                        ? __.start().has(T.label, label) : __.start().and(__.start().has(T.label, label), condition)));
+        for (String[] property : PROPERTIES) {
+            node.has(property[0], SelectP.raw(property[0]));
+        }
+        node.asAdmin().getSideEffects().register(CONTEXT, () -> PointInTimes.cursorContext("countQuery", "1"), null);
+        AsgQuery query = AsgQuery.Builder.start("q", "o").next(AsgQuery.Builder.typed(1, label, "d")).build();
+        query.setAggregation(aggregation);
+        QueryResource resource = new QueryResource(null, null, query, new QueryMetadata(
+                CreateQueryRequestMetadata.StorageType._volatile, "countQuery", "q", false, 1L, 60_000),
+                new PlanWithCost<>(new Plan(new EntityOp(new AsgEBase<>(new ETyped(1, "d", label, 0)))), null));
+        return new TraversalCursorContext(profiling, schema, null, ontology, resource, new CreatePathsCursorRequest(), "1", null,
+                (Traversal<?, Path>) (Traversal<?, ?>) node.path());
+    }
+
+    private static TableQueryResult read(com.yangdb.fuse.dispatcher.cursor.Cursor<?> cursor, OnBreach onBreach) {
+        return (TableQueryResult) new BudgetScope(new TraversalBudget(null, null, null, null, onBreach)).forAggregate()
+                .run(() -> cursor.getNextResults(100_000));
+    }
+
+    private AggregateCursor cursor(AsgAggregation aggregation) throws Exception {
+        return (AggregateCursor) new AggregateCursor.Factory(null, maxGroups).createCursor(context(aggregation));
+    }
+
+    /** the cursor's table, checked against that of the fold alone; {@code byOpenSearch}: no document was read for it */
+    private TableQueryResult both(AsgAggregation aggregation, boolean byOpenSearch) throws Exception {
+        TraversalCursorContext context = context(aggregation);
+        TableQueryResult fold = read(new AggregateCursor(context, new PathsTraversalCursor(context), maxGroups, Long.MAX_VALUE,
+                AggregateCursor.stored(new HashSet<>(Arrays.asList("name", "color", "power", "serial", "weight", "height", "born")),
+                        client.admin().indices().prepareGetMappings(INDEX).get().mappings().values()), null), OnBreach.truncate);
+        AggregateCursor cursor = cursor(aggregation);
+        counting.requests.clear();
+        TableQueryResult table = read(cursor, OnBreach.truncate);
+        assertEquals("the fold's table", fold.getRows(), table.getRows());
+        assertEquals(fold.getColumns(), table.getColumns());
+        assertEquals(fold.getTruncated() == null, table.getTruncated() == null);
+        boolean readDocuments = counting.requests.stream().anyMatch(r -> !(r instanceof SearchRequest)
+                || ((SearchRequest) r).source().size() != 0);
+        assertEquals("counted by OpenSearch", byOpenSearch, !readDocuments);
+        return table;
+    }
+
+    private String pushed(Column... columns) throws Exception {
+        return both(columns(columns), true).getRows().toString();
+    }
+
+    private String folded(Column... columns) throws Exception {
+        return both(columns(columns), false).getRows().toString();
+    }
+    //endregion
+
+    //region Counted by OpenSearch
+    @Test
+    public void testWithoutKeysTheNodesAreOneRowAlsoWhenThereAreNone() throws Exception {
+        index(FIELDS + NAME);
+        assertEquals("[[0, 0]]", pushed(COUNT, having("power")));
+        assertEquals("[]", pushed(key("color"), COUNT));
+        add(0, "'power':1", "", "'power':null", "'power':[]", "'power':[3,4]");
+        assertEquals("a value or an array of values", "[[5, 2]]", pushed(COUNT, having("power")));
+        assertEquals("count(d) is count(*)", "[[5]]", pushed(new Column("n", Function.count, false, "d", null)));
+    }
+
+    @Test
+    public void testEveryKeyTypeAndTheGroupWithoutAValue() throws Exception {
+        index(FIELDS + NAME, "'name':'a','color':'Red Hot','power':3,'serial':10,'weight':0.1,'born':'2020-01-02'",
+                "'name':'a','color':'Red Hot','power':'3','serial':10.0,'weight':'0.1','born':'2020-01-02 00:00:00'",
+                "'name':'','color':'red','power':-1,'serial':'11','weight':2,'born':1577923200000", "", "'name':null,'height':0.1");
+        assertEquals("[[, 1], [a, 2], [null, 2]]", pushed(key("name"), COUNT));
+        assertEquals("[[Red Hot, 2], [red, 1], [null, 2]]", pushed(key("color"), COUNT));
+        assertEquals("[[-1, 1], [3, 2], [null, 2]]", pushed(key("power"), COUNT));
+        assertEquals("[[10, 2], [11, 1], [null, 2]]", pushed(key("serial"), COUNT));
+        assertEquals("[[0.1, 2], [2.0, 1], [null, 2]]", pushed(key("weight"), COUNT));
+        assertEquals("[[2020-01-02T00:00:00.000Z, 3], [null, 2]]", pushed(key("born"), COUNT));
+        assertEquals("columns in the RETURN's order, several keys and counts", "[[1, -1, 0, ], [2, 3, 0, a], [2, null, 1, null]]",
+                pushed(COUNT, key("power"), having("height"), key("name")));
+    }
+
+    @Test
+    public void testNumbersAsTheIndexCutsOrReadsThem() throws Exception {
+        index(FIELDS + NAME, "'power':1.9", "'power':1", "'power':'1.2'", "'power':''", "'power':' 1 '", "'weight':'','power':[1,null]");
+        assertEquals("[[1, 5], [null, 1]]", pushed(key("power"), COUNT));
+        assertEquals("[[null, 6]]", pushed(key("weight"), COUNT));
+    }
+
+    @Test
+    public void testOrderSkipAndLimitTakeTheSameGroups() throws Exception {
+        index(FIELDS + NAME, "'name':'b'", "'name':'a'", "'name':'c'", "'name':'c'", "", "'name':'B'");
+        for (Object[] c : new Object[][]{
+                {Collections.emptyList(), "[[a, 1], [b, 1]]"},
+                {Collections.singletonList(new Order(0, false)), "[[a, 1], [b, 1]]"},
+                {Collections.singletonList(new Order(0, true)), "[[c, 2], [b, 1]]"},
+                {Collections.singletonList(new Order(1, true)), "[[B, 1], [a, 1]]"},
+                {Arrays.asList(new Order(1, false), new Order(0, true)), "[[c, 2]]"}}) {
+            long skip = c[1].equals("[[c, 2]]") ? 4 : 1;
+            assertEquals(c[1], both(new AsgAggregation(Arrays.asList(key("name"), COUNT), (List<Order>) c[0], skip, 2L), true)
+                    .getRows().toString());
+        }
+    }
+
+    @Test
+    public void testTheConditionsAndAFilterEntitysQueryAreInTheSearch() throws Exception {
+        index(FIELDS + NAME, "'name':'a','power':10", "'name':'a','power':60", "'name':'b','power':70", "'name':'c','power':50");
+        condition = __.start().has("power", P.lt(65));
+        assertEquals("[[a, 2], [c, 1]]", pushed(key("name"), COUNT));
+        label = "Strong";
+        condition = null;
+        assertEquals("[[a, 1], [b, 1], [c, 1]]", pushed(key("name"), COUNT));
+        condition = __.start().has("name", Text.prefix("a"));
+        assertEquals("[[1]]", pushed(COUNT));
+    }
+
+    @Test
+    public void testMoreGroupsThanAnOpenSearchPageOfHitsAreAllThere() throws Exception {
+        String[] documents = new String[3000];
+        for (int i = 0; i < documents.length; i++) {
+            documents[i] = "'serial':" + i % 1500 + ",'power':" + i % 2;
+        }
+        index(FIELDS + NAME, documents);
+        maxGroups = 1500;
+        assertEquals("exactly maxGroups groups", 1500, both(columns(key("serial"), key("power"), COUNT), true).getSize());
+        assertEquals("[[0, 1500], [1, 1500]]", pushed(key("power"), COUNT));
+    }
+
+    @Test
+    public void testAConsistentCursorCountsItsPointInTime() throws Exception {
+        index(FIELDS + NAME, "'name':'a'", "'name':'b'");
+        String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
+                .actionGet().getId();
+        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000,
+                () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
+        add(2, "'name':'a'");
+        assertEquals("[[a, 1], [b, 1]]", pushed(key("name"), COUNT));
+        PointInTimes.releaseQuery("countQuery");
+        assertEquals("[[a, 2], [b, 1]]", pushed(key("name"), COUNT));
+    }
+
+    @Test
+    public void testTheProfileShowsOneCountOnTheNodesStep() throws Exception {
+        index(FIELDS + NAME, "'name':'a'", "'name':'b'");
+        AggregateCursor cursor = cursor(columns(key("name"), COUNT));
+        ProfileScope profile = ProfileScope.open(ProfileScope.PAGE);
+        try {
+            read(cursor, OnBreach.truncate);
+        } finally {
+            profile.close();
+        }
+        profile.attach("q", "1", "1", new PlanWithCost<>(new Plan(new EntityOp(new AsgEBase<>(new ETyped(1, "d", "Dragon", 0)))), null));
+        QueryProfile.Step step = profile.toProfile().getSteps().get(0);
+        assertEquals(Collections.singletonMap(ProfilingClient.COUNT, 1), step.getRequests());
+        assertEquals(2, step.getTotalHits());
+    }
+    //endregion
+
+    //region Left to the fold
+    @Test
+    public void testAnArrayOfSeveralValuesIsOneKeySoTheFoldCounts() throws Exception {
+        index(FIELDS + NAME, "'name':['a','b']", "'name':'a'", "'name':['a','a']");
+        assertEquals("[[a, 2], [[a, b], 1]]", folded(key("name"), COUNT));
+        assertEquals("not a key", "[[3]]", pushed(having("name")));
+    }
+
+    @Test
+    public void testADocCountAMalformedValueOrARoutingValueIsLeftToTheFold() throws Exception {
+        index(FIELDS + NAME + ",'nick':{'type':'integer','ignore_malformed':true}", "'name':'a'", "'name':'a','_doc_count':5");
+        assertEquals("[[a, 2]]", folded(key("name"), COUNT));
+        add(1, "'name':'a'");
+        assertEquals("[[a, 2]]", pushed(key("name"), COUNT));
+        add(1, "'name':'a','nick':'x'");
+        assertEquals("[[a, 2]]", folded(key("name"), COUNT));
+        add(1, "'name':'a'");
+        // one id on two shards: the engine's matches hold the node once
+        for (String routing : Arrays.asList("1", "2", "3", "4", "5")) {
+            document("twice", "'name':'z'").setRouting(routing).setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE).get();
+        }
+        assertEquals("[[a, 2], [z, 1]]", folded(key("name"), COUNT));
+    }
+
+    @Test
+    public void testAFieldThatIsIndexedAsAnotherValueIsLeftToTheFold() throws Exception {
+        for (String name : Arrays.asList("'type':'keyword','ignore_above':3", "'type':'keyword','null_value':'none'",
+                "'type':'keyword','normalizer':'lowercase'", "'type':'text'", "'type':'keyword','doc_values':false", "'type':'boolean'")) {
+            boolean text = !name.contains("boolean");
+            index(FIELDS + ",'name':{" + name + "}", text ? "'name':'Long name'" : "'name':'true'", "'name':null", "");
+            assertEquals(name, text ? "[[Long name, 1], [null, 2]]" : "[[true, 1], [null, 2]]", folded(key("name"), COUNT));
+            assertEquals(name, "[[1]]", folded(having("name")));
+            client.admin().indices().delete(new DeleteIndexRequest(INDEX)).actionGet();
+        }
+        index(FIELDS + NAME.replace("}", ",'copy_to':'color'}"), "'name':'a'");
+        assertEquals("a copy is not in the document", "[[null, 1]]", folded(key("color"), COUNT));
+    }
+
+    @Test
+    public void testAValueTheDocumentsMayWriteInAnotherWayIsLeftToTheFold() throws Exception {
+        index(FIELDS + NAME, "'name':1.10", "'name':'1.1'", "'name':12", "'name':'12'", "'serial':9007199254740993,'weight':-0.0",
+                "'serial':9007199254740992,'weight':0.0");
+        assertEquals("[[1.1, 2], [12, 2], [null, 2]]", folded(key("name"), COUNT));
+        assertEquals("[[9007199254740992, 1], [9007199254740993, 1], [null, 4]]", folded(key("serial"), COUNT));
+        assertEquals("[[0.0, 2], [null, 4]]", folded(key("weight"), COUNT));
+        condition = __.start().has("name", "12");
+        assertEquals("[[12, 2]]", pushed(key("name"), COUNT));
+    }
+
+    @Test
+    public void testTypesWithoutAProofIdsAndDistinctAreLeftToTheFold() throws Exception {
+        index(FIELDS + NAME, "'height':0.1,'gender':1,'name':'a'", "'height':0.1,'gender':1,'name':'a'");
+        assertEquals("[[0.1, 2]]", folded(key("height"), COUNT));
+        assertEquals("[[1, 2]]", folded(key("gender"), COUNT));
+        assertEquals("[[0, 1], [1, 1]]", folded(key("id"), COUNT));
+        assertEquals("[[1]]", folded(new Column("n", Function.count, true, "d", "name")));
+    }
+
+    @Test
+    public void testPastMaxGroupsTheFoldAnswersInPartOrRefuses() throws Exception {
+        index(FIELDS + NAME, "'name':'a'", "'name':'b'", "'name':'c'", "'name':'a'");
+        maxGroups = 2;
+        TableQueryResult table = both(columns(key("name"), COUNT), false);
+        assertEquals(2, table.getSize());
+        assertEquals(BudgetBreach.MAX_GROUPS, table.getTruncated().getBudget());
+        try {
+            read(cursor(columns(key("name"), COUNT)), OnBreach.fail);
+            fail("expected a refusal");
+        } catch (BudgetExceededException e) {
+            assertEquals(BudgetBreach.MAX_GROUPS, e.getBreach().getBudget());
+        }
+    }
+
+    @Test
+    public void testAnAggregationOpenSearchRefusesIsLeftToTheFold() throws Exception {
+        index(FIELDS + NAME, "'name':'a'", "'name':'b'");
+        limitBuckets("10");
+        try {
+            assertEquals("[[a, 1], [b, 1]]", folded(key("name"), COUNT));
+        } finally {
+            limitBuckets(null);
+        }
+    }
+
+    private static void limitBuckets(String most) {
+        client.admin().cluster().prepareUpdateSettings().setTransientSettings(Settings.builder().put("search.max_buckets", most).build()).get();
+    }
+    //endregion
+}

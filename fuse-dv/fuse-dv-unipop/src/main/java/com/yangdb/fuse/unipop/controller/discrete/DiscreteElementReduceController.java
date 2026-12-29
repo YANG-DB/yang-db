@@ -218,20 +218,22 @@ public class DiscreteElementReduceController implements ReduceQuery.SearchContro
                 Optional.empty() :
                 Optional.of((TraversalConstraint) constraintHasContainers.get(0).getValue());
 
-        CompositeControllerContext context = new CompositeControllerContext.Impl(
-                new DiscreteElementControllerContext(this.graph,
-                        reduceQuery.getStepDescriptor(),
-                        ElementType.vertex,
-                        this.schemaProvider,
-                        constraint,
-                        selectPHasContainers,
-                        0),
-                null);
+        appendVertexCount(searchBuilder, new DiscreteElementControllerContext(this.graph,
+                reduceQuery.getStepDescriptor(),
+                ElementType.vertex,
+                this.schemaProvider,
+                constraint,
+                selectPHasContainers,
+                0));
+    }
+
+    /** the search that counts the documents of one node: its indices, its routing and its query, without hits */
+    static void appendVertexCount(SearchBuilder searchBuilder, DiscreteElementControllerContext node) {
+        CompositeControllerContext context = new CompositeControllerContext.Impl(node, null);
 
         CompositeSearchAppender<CompositeControllerContext> searchAppender =
                 new CompositeSearchAppender<>(CompositeSearchAppender.Mode.all,
                         wrap(new ElementIndexSearchAppender()),
-                        wrap(new SizeSearchAppender(this.configuration)),
                         wrap(new ConstraintSearchAppender()),
                         wrap(new FilterSourceSearchAppender()),
                         wrap(new FilterSourceRoutingSearchAppender()),
