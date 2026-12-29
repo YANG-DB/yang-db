@@ -1048,6 +1048,14 @@ ideas below should give it up.
 - [x] F17 **Relevance-scored results**: keep `_score` from text matches and order paths by it. *(small–medium)* Done 2026-12-03 for the scoped form (a single node, `ORDER BY search.score(n) DESC [LIMIT k]`, 0.14.0), see F34.4. Open: ordering multi-hop paths by a node's score (F34.4b, 7.11e).
 - [ ] F18 **Aggregations in graph queries**: Cypher `count` / `sum` / `avg` with grouping, pushed down as OpenSearch
       aggregations. *(medium)*
+- [ ] F56 **Approximate aggregates with sketches (opt-in)** *(idea, 2026-12-28; after F18 slice 3)*: use Apache DataSketches
+      (`datasketches-java`, Apache 2.0) inside the engine's own fold path, for results the owner asks to be approximate:
+      an `approx_count_distinct` with a stated error bound, top-k groups in bounded memory for `ORDER BY count DESC LIMIT k`
+      when there are more groups than `maxGroups`, percentiles, and an up-front estimate of the number of groups so the planner
+      can say a result will be partial. Sketches merge, so they also fit slices, multi-engine and split projections. F18's
+      `count(DISTINCT)`, `sum`, `avg`, `min`, `max` and `count` stay exact; an approximate result is always a new, named
+      function and always flagged, never silent. Needs a stated reason for the new dependency and a check of its Java
+      level against our build. Design note first. *(medium)*
 - [ ] F19 **Cross-cluster graphs**: entities in different clusters, through cross-cluster search. *(medium)*
 - [x] F20 **Ontology import from existing indices** (delivered by F32, below, 2026-11-30, released in **[v0.12.0](https://github.com/YANG-DB/yang-db/releases/tag/v0.12.0)**): infer a draft
       ontology from live mappings and fields that look like foreign keys, next to the OWL and SQL-DDL importers.
