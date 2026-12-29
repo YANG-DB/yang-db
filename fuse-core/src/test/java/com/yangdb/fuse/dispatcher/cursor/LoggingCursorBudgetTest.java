@@ -38,7 +38,7 @@ import static org.junit.Assert.fail;
 /**
  * KNOWN_ISSUES Q53: the logging cursor wrapped a cursor's failure in a {@code FuseErrorException} without its cause, so a
  * refused traversal budget reached the routes as a plain error and was answered 500 on a live engine. It now lets the
- * budget refusal go up as it is; other failures are still wrapped.
+ * budget refusal go up as it is, and any other refusal (F18: a sum out of range); other failures are still wrapped.
  */
 public class LoggingCursorBudgetTest {
     private static LoggingCursor failingWith(RuntimeException e) {
@@ -68,6 +68,19 @@ public class LoggingCursorBudgetTest {
             fail("the refusal is thrown");
         } catch (BudgetExceededException e) {
             assertSame(refused, e);
+        }
+    }
+
+    @Test
+    public void testAnyOtherRefusalGoesUpUnwrappedToKeepItsStatus() {
+        for (FuseError error : new FuseError[]{new FuseError.Unprocessable("code", "text"), new FuseError.Refusal("code", "text")}) {
+            FuseError.FuseErrorException refused = new FuseError.FuseErrorException("text", error);
+            try {
+                failingWith(refused).getNextResults(10);
+                fail("the refusal is thrown");
+            } catch (FuseError.FuseErrorException e) {
+                assertSame(refused, e);
+            }
         }
     }
 

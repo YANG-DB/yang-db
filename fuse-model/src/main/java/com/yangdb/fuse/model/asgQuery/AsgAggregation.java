@@ -33,7 +33,7 @@ import java.util.List;
  */
 public class AsgAggregation {
     public enum Function {
-        count
+        count, sum, avg, min, max
     }
 
     public AsgAggregation() {

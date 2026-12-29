@@ -25,6 +25,7 @@ import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.projection.ProjectionAggregator;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation.Column;
+import com.yangdb.fuse.model.asgQuery.AsgAggregation.Function;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.Property;
 import com.yangdb.fuse.model.profile.ProfileScope;
@@ -46,14 +47,17 @@ import org.apache.tinkerpop.gremlin.structure.T;
 import org.opensearch.ExceptionsHelper;
 import org.opensearch.OpenSearchException;
 import org.opensearch.cluster.metadata.MappingMetadata;
+import org.opensearch.search.aggregations.metrics.Stats;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.unipop.process.predicate.Text;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,31 +66,40 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * F18: the groups of a count over one node, counted by OpenSearch ({@link VertexGroups}) and not from the matches. The
+ * F18: the groups of an aggregate over one node, computed by OpenSearch ({@link VertexGroups}) and not from the matches. The
  * table must be the one the fold ({@link AggregateCursor}) makes, which reads the documents. So a query, a mapping, a
  * document or a value for which that isn't certain is left to the fold, and the log says why. The rules are in
  * docs/revival/F18_AGGREGATIONS_DESIGN.md, 4.3.
  */
-final class CountPushdown {
-    private static final Logger logger = LoggerFactory.getLogger(CountPushdown.class);
+final class AggregatePushdown {
+    private static final Logger logger = LoggerFactory.getLogger(AggregatePushdown.class);
     /** the settings of a field that don't make its indexed value another than the document's */
     private static final Set<String> HARMLESS = Set.of("type", "format", "index", "store", "doc_values", "fields", "norms",
             "index_options", "similarity", "eager_global_ordinals", "split_queries_on_whitespace", "coerce", "ignore_malformed",
             "boost", "meta");
     private static final String MAX_BUCKETS = "search.max_buckets";
     /** from here on a double, which is how a document's decimals are read, can't hold every whole number */
-    private static final long EXACT_IN_A_DOUBLE = 1L << 53;
+    static final long EXACT_IN_A_DOUBLE = 1L << 53;
     private static final Pattern DECIMAL = Pattern.compile("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?");
     private static final Pattern WHOLE = Pattern.compile("0|-?[1-9]\\d*");
 
+    /**
+     * a column with a sum, avg, min or max
+     *
+     * @param field its place in {@link #measured}
+     * @param type  its ontology type
+     */
+    private record Measured(int field, String type) {
+    }
+
     /** @param mapping the one index the query's node is read from */
-    static CountPushdown of(TraversalCursorContext context, MappingMetadata mapping) {
-        CountPushdown pushdown = new CountPushdown(context);
+    static AggregatePushdown of(TraversalCursorContext context, MappingMetadata mapping) {
+        AggregatePushdown pushdown = new AggregatePushdown(context);
         pushdown.why = pushdown.resolve(mapping);
         return pushdown;
     }
 
-    private CountPushdown(TraversalCursorContext context) {
+    private AggregatePushdown(TraversalCursorContext context) {
         this.context = context;
         this.columns = context.getQueryResource().getAsgQuery().getAggregation().getColumns();
     }
@@ -95,7 +108,7 @@ final class CountPushdown {
     Optional<List<List<Object>>> groups(long maxGroups) {
         List<List<Object>> rows = why == null ? count(maxGroups) : null;
         if (rows == null) {
-            logger.info("query {}: the count reads the matches, OpenSearch doesn't count them: {}",
+            logger.info("query {}: the aggregate reads the matches, OpenSearch doesn't compute it: {}",
                     context.getQueryResource().getQueryMetadata().getId(), why);
         }
         return Optional.ofNullable(rows);
@@ -142,23 +155,36 @@ final class CountPushdown {
             }
             Property property = ontology.property(column.getProperty()).orElse(null);
             String field = property == null || !property.getName().equals(property.getpType()) || renamed.contains(property.getName())
-                    ? null : field(fields, property, column.isKey());
+                    ? null : field(fields, property, column.getFunction() != Function.count);
             if (field == null) {
                 return "the indexed values of '" + column.getProperty() + "' may not be those of the documents";
             }
             if (column.isKey()) {
                 keys.add(field);
                 types.add(property.getType().toUpperCase());
-            } else {
+            } else if (column.getFunction() == Function.count) {
                 counted.add(field);
+            } else {
+                String type = property.getType().toUpperCase();
+                if (type.equals("DOUBLE") && (column.getFunction() == Function.sum || column.getFunction() == Function.avg)) {
+                    return "OpenSearch rounds each time it adds a decimal";
+                }
+                if (!measured.contains(field)) {
+                    measured.add(field);
+                }
+                measures.put(column, new Measured(measured.indexOf(field), type));
             }
         }
         return null;
     }
 
-    /** the field whose indexed value is the property's value in the document, or null */
+    /**
+     * the field whose indexed value is the property's value in the document, or null
+     *
+     * @param value the value itself is read, not only whether there is one
+     */
     @SuppressWarnings("unchecked")
-    private static String field(Map<String, Object> mapping, Property property, boolean key) {
+    private static String field(Map<String, Object> mapping, Property property, boolean value) {
         String name = property.getName();
         Map<String, Object> field = ProjectionAggregator.field(mapping, name);
         if (field == null || property.getType() == null || name.contains(".")
@@ -187,7 +213,7 @@ final class CountPushdown {
             case "DOUBLE":
                 return "double".equals(type) ? name : null;
             case "FLOAT": // a value near the middle of two floats may round another way in the document's reader
-                return "float".equals(type) && !key ? name : null;
+                return "float".equals(type) && !value ? name : null;
             case "DATE":
                 return "date".equals(type) && !readsDecimals(String.valueOf(field.get("format"))) ? name : null;
             default:
@@ -210,7 +236,7 @@ final class CountPushdown {
         int size = (int) Math.min(maxGroups, AggregateCursor.MAX_GROUPS_CEILING - 1) + 1;
         Supplier<VertexGroups.Answer> search = () -> VertexGroups.count(context.getClient(), context.getSchemaProvider(), node,
                 PointInTimes.get(PointInTimes.cursorContext(context.getQueryResource().getQueryMetadata().getId(), context.getCursorId())),
-                keys, counted, size);
+                keys, counted, measured, size);
         ProfileScope profile = ProfileScope.current();
         VertexGroups.Answer answer;
         try {
@@ -236,6 +262,13 @@ final class CountPushdown {
             for (int i = 0; i < types.size(); i++) {
                 if (!sameInDocument(group.key().get(i), types.get(i))) {
                     why = "the documents may write the key " + group.key().get(i) + " in another way";
+                    return null;
+                }
+            }
+            for (Map.Entry<Column, Measured> measure : measures.entrySet()) {
+                if (!measure.getValue().type().equals("DOUBLE")
+                        && !exact(group.measures().get(measure.getValue().field()).stats(), measure.getKey().getFunction())) {
+                    why = "OpenSearch may round a number of '" + measure.getKey().getName() + "', it reaches 2^53";
                     return null;
                 }
             }
@@ -270,6 +303,32 @@ final class CountPushdown {
         }
     }
 
+    /**
+     * no whole number was rounded: OpenSearch computes in doubles. Numbers of one sign never add up to more than their
+     * sum on the way to it; for others the bound is that all are as large as the largest
+     */
+    static boolean exact(Stats stats, Function function) {
+        if (stats.getCount() == 0) {
+            return true;
+        }
+        double largest = Math.max(Math.abs(stats.getMin()), Math.abs(stats.getMax()));
+        if (function == Function.sum || function == Function.avg) {
+            largest = stats.getMin() >= 0 || stats.getMax() <= 0 ? Math.abs(stats.getSum()) : largest * stats.getCount();
+        }
+        return largest < EXACT_IN_A_DOUBLE;
+    }
+
+    private Object measure(Column column, Measured measure, Stats stats) {
+        switch (column.getFunction()) {
+            case sum:
+            case avg:
+                return AggregateMeasure.total(column, BigDecimal.valueOf(stats.getSum()), stats.getCount(), true);
+            default:
+                return stats.getCount() == 0 ? null
+                        : value(column.getFunction() == Function.min ? stats.getMin() : stats.getMax(), measure.type());
+        }
+    }
+
     private List<Object> row(VertexGroups.Group group) {
         List<Object> row = new ArrayList<>();
         int key = 0;
@@ -277,6 +336,9 @@ final class CountPushdown {
         for (Column column : columns) {
             if (column.isKey()) {
                 row.add(value(group.key().get(key), types.get(key++)));
+            } else if (measures.containsKey(column)) {
+                Measured measure = measures.get(column);
+                row.add(measure(column, measure, group.measures().get(measure.field()).stats()));
             } else {
                 row.add(column.getProperty() == null ? group.nodes() : group.having()[property++]);
             }
@@ -303,6 +365,9 @@ final class CountPushdown {
     private final List<String> types = new ArrayList<>();
     /** the field of each counted property */
     private final List<String> counted = new ArrayList<>();
+    /** the fields with a sum, avg, min or max, each once */
+    private final List<String> measured = new ArrayList<>();
+    private final Map<Column, Measured> measures = new HashMap<>();
     /** why the fold must count; null as long as OpenSearch may */
     private String why;
     //endregion

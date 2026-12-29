@@ -41,6 +41,7 @@ import org.opensearch.search.aggregations.bucket.composite.CompositeAggregation;
 import org.opensearch.search.aggregations.bucket.composite.CompositeValuesSourceBuilder;
 import org.opensearch.search.aggregations.bucket.composite.TermsValuesSourceBuilder;
 import org.opensearch.search.aggregations.bucket.filter.Filter;
+import org.opensearch.search.aggregations.metrics.Stats;
 import org.opensearch.transport.client.Client;
 
 import java.util.ArrayList;
@@ -50,7 +51,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * F18: the nodes of one search counted per group by OpenSearch, in a {@code composite} aggregation, which returns every
+ * F18: the nodes of one search counted and measured per group by OpenSearch, in a {@code composite} aggregation, which returns every
  * group with its exact count ({@code terms} can miss groups on several shards). It is one search of one page, so all
  * the groups are of one state of the index. The query is the one the planner counts with, so a Filter entity's own
  * query is in it. The answer says when a group's count may not be its number of nodes ({@link Answer#unproven()}).
@@ -58,16 +59,25 @@ import java.util.stream.Stream;
 public final class VertexGroups {
     private static final String GROUPS = "groups";
     private static final String UNPROVEN = "unproven";
+    private static final String STATS = "stats";
 
     /**
      * @param key    a value per key, null for the nodes without one; a date is in milliseconds
      * @param nodes  the nodes of the group
      * @param having per counted field, the nodes of the group that have a value there
+     * @param measures per measured field, its values
      */
-    public record Group(List<Object> key, long nodes, long[] having) {
+    public record Group(List<Object> key, long nodes, long[] having, List<Measure> measures) {
     }
 
-    /** @param unproven why the groups may not be right; null when each node is in one group and counted once */
+    /**
+     * @param nodes the nodes of the group that have a value in the field
+     * @param stats the count, sum, min and max of the values; a date is in milliseconds
+     */
+    public record Measure(long nodes, Stats stats) {
+    }
+
+    /** @param unproven why the groups may not be right; null when each node is in one group and counted once, with one value or none of each measured field */
     public record Answer(List<Group> groups, String unproven) {
     }
 
@@ -77,10 +87,12 @@ public final class VertexGroups {
     /**
      * @param keys    the fields to group by, name.keyword for a sub-field; without keys, all the nodes are one group
      * @param counted the fields {@link Group#having()} counts
+     * @param measured the fields of {@link Group#measures()}: numbers and dates
      * @param size    the most groups to return: with as many, more may exist
      */
     public static Answer count(Client client, GraphElementSchemaProvider schemaProvider, TraversalConstraint node,
-                               Optional<PointInTimes.Handle> pointInTime, List<String> keys, List<String> counted, int size) {
+                               Optional<PointInTimes.Handle> pointInTime, List<String> keys, List<String> counted,
+                               List<String> measured, int size) {
         SearchBuilder searchBuilder = new SearchBuilder();
         DiscreteElementReduceController.appendVertexSearch(searchBuilder, new CompositeControllerContext.Impl(
                 new DiscreteElementControllerContext(null, null, ElementType.vertex, schemaProvider, Optional.of(node),
@@ -92,13 +104,13 @@ public final class VertexGroups {
                 unproven.should(QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(field))
                         .filter(QueryBuilders.existsQuery(field.substring(0, field.lastIndexOf('.'))))));
         SearchRequestBuilder search = searchBuilder.build(client, false).setTrackTotalHits(true)
-                .addAggregation(groups(keys, counted, size))
+                .addAggregation(groups(keys, counted, measured, size))
                 .addAggregation(AggregationBuilders.filter(UNPROVEN, unproven));
         pointInTime.ifPresent(pit -> SearchHitScrollIterable.readPointInTime(search, pit));
-        return read(BudgetedSearch.whole(search.get()), keys.size(), counted.size());
+        return read(BudgetedSearch.whole(search.get()), keys.size(), counted.size(), measured.size());
     }
 
-    private static AggregationBuilder groups(List<String> keys, List<String> counted, int size) {
+    private static AggregationBuilder groups(List<String> keys, List<String> counted, List<String> measured, int size) {
         AggregationBuilder groups;
         if (keys.isEmpty()) {
             groups = AggregationBuilders.filter(GROUPS, QueryBuilders.matchAllQuery());
@@ -113,10 +125,15 @@ public final class VertexGroups {
             // not value_count: it counts each value of an array
             groups.subAggregation(AggregationBuilders.filter("c" + i, QueryBuilders.existsQuery(counted.get(i))));
         }
+        for (int i = 0; i < measured.size(); i++) {
+            // the filter counts the nodes with a value, the stats their values: more of them are an array
+            groups.subAggregation(AggregationBuilders.filter("m" + i, QueryBuilders.existsQuery(measured.get(i)))
+                    .subAggregation(AggregationBuilders.stats(STATS).field(measured.get(i))));
+        }
         return groups;
     }
 
-    private static Answer read(SearchResponse response, int keys, int counted) {
+    private static Answer read(SearchResponse response, int keys, int counted, int measured) {
         Aggregations aggregations = response.getAggregations();
         if (((Filter) aggregations.get(UNPROVEN)).getDocCount() > 0) {
             return new Answer(Collections.emptyList(), "a document has a malformed value, a routing value of its own, or no value in a sub-field added later");
@@ -124,26 +141,34 @@ public final class VertexGroups {
         List<Group> groups = new ArrayList<>();
         if (keys == 0) {
             Filter all = aggregations.get(GROUPS);
-            groups.add(new Group(Collections.emptyList(), all.getDocCount(), having(all.getAggregations(), counted)));
+            groups.add(group(Collections.emptyList(), all.getDocCount(), all.getAggregations(), counted, measured));
         } else {
             for (MultiBucketsAggregation.Bucket bucket : ((CompositeAggregation) aggregations.get(GROUPS)).getBuckets()) {
                 List<Object> key = new ArrayList<>();
                 for (int i = 0; i < keys; i++) {
                     key.add(((CompositeAggregation.Bucket) bucket).getKey().get("k" + i));
                 }
-                groups.add(new Group(key, bucket.getDocCount(), having(bucket.getAggregations(), counted)));
+                groups.add(group(key, bucket.getDocCount(), bucket.getAggregations(), counted, measured));
             }
         }
         // a document with two values of a key is in two groups, one with a _doc_count counts as several: both only add
         boolean once = groups.stream().mapToLong(Group::nodes).sum() == response.getHits().getTotalHits().value();
-        return new Answer(groups, once ? null : "a document holds several values of a key, or a _doc_count");
+        boolean single = groups.stream().flatMap(group -> group.measures().stream())
+                .allMatch(measure -> measure.nodes() == measure.stats().getCount());
+        return new Answer(groups, !once ? "a document holds several values of a key, or a _doc_count"
+                : !single ? "a document holds several values of a measured property" : null);
     }
 
-    private static long[] having(Aggregations aggregations, int counted) {
+    private static Group group(List<Object> key, long nodes, Aggregations aggregations, int counted, int measured) {
         long[] having = new long[counted];
         for (int i = 0; i < counted; i++) {
             having[i] = ((Filter) aggregations.get("c" + i)).getDocCount();
         }
-        return having;
+        List<Measure> measures = new ArrayList<>();
+        for (int i = 0; i < measured; i++) {
+            Filter withValue = aggregations.get("m" + i);
+            measures.add(new Measure(withValue.getDocCount(), withValue.getAggregations().get(STATS)));
+        }
+        return new Group(key, nodes, having, measures);
     }
 }

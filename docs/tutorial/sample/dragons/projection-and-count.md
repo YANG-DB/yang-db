@@ -2,7 +2,7 @@
 
 In this tutorial we will review different type of cursors that enable us to materialize queries and count results
 
-To count or group in the query itself (`RETURN d.color, count(*)`), see [Counting in Cypher](cypher-count.md).
+To count, add up or group in the query itself (`RETURN d.color, count(*), avg(d.power)`), see [Counting and aggregating in Cypher](cypher-count.md).
 
 ### Count
 The purpose of this cursor is to supply a way to exactly count the amount of labels a given query is returning without actually fetching the entire documents into memory:

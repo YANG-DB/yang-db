@@ -10432,7 +10432,7 @@
             "format": "int32"
           },
           "data": {
-            "description": "the page's rows, when they were fetched with the page (`fetch`, or a `/run` route); their shape depends on the cursor type. A Cypher `RETURN` with `count` answers a `TableQueryResult`"
+            "description": "the page's rows, when they were fetched with the page (`fetch`, or a `/run` route); their shape depends on the cursor type. A Cypher `RETURN` with an aggregate answers a `TableQueryResult`"
           },
           "available": {
             "type": "boolean"
@@ -11164,7 +11164,7 @@
       },
       "TableQueryResult": {
         "type": "object",
-        "description": "F18: the page data of a Cypher `RETURN` with `count`: named columns and rows of plain values",
+        "description": "F18: the page data of a Cypher `RETURN` with `count`, `sum`, `avg`, `min` or `max`: named columns and rows of plain values",
         "required": [
           "resultType",
           "columns",

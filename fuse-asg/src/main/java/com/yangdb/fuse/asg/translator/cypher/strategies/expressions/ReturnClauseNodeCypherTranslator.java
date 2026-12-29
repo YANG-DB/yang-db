@@ -63,7 +63,8 @@ import static scala.collection.JavaConverters.seqAsJavaListConverter;
 public class ReturnClauseNodeCypherTranslator implements CypherElementTranslatorStrategy<Return> {
     public static final String UNSUPPORTED = "Unsupported Cypher RETURN";
     private static final String SUPPORTED = "Supported: RETURN *, whole pattern variables (RETURN p, o), "
-            + "properties of pattern variables (RETURN d.name) and counts (RETURN p.id, count(*) AS n).";
+            + "properties of pattern variables (RETURN d.name), counts, sums, averages, minimums and maximums "
+            + "(RETURN p.id, count(*) AS n).";
 
     public ReturnClauseNodeCypherTranslator(Iterable<ExpressionStrategies> strategies) {
         this(strategies, null);

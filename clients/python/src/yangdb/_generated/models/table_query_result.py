@@ -25,7 +25,8 @@ T = TypeVar("T", bound="TableQueryResult")
 
 @_attrs_define
 class TableQueryResult:
-    """ F18: the page data of a Cypher `RETURN` with `count`: named columns and rows of plain values
+    """ F18: the page data of a Cypher `RETURN` with `count`, `sum`, `avg`, `min` or `max`: named columns and rows of plain
+    values
 
         Example:
             {'resultType': 'table', 'columns': ['d.color', 'dragons'], 'rows': [['GRAY', 137], ['BLUE', 136]]}

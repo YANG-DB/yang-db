@@ -174,7 +174,7 @@ budget and `onBreach` combination: all 400.
 
 ## A count in Cypher
 
-A [`RETURN` with `count`](cypher-count.md#when-a-limit-is-hit-a-partial-answer) reads all its matches in the first page call, so the
+A [`RETURN` with an aggregate](cypher-count.md#when-a-limit-is-hit-a-partial-answer) reads all its matches in the first page call, so the
 budgets apply to that one call (`maxNodes` still counts per page of 1,000 matches for a plain scan of one type). Without `onBreach` in the request it answers a partial, flagged count, even when the
 engine's `fuse.traversal.budget.onBreach` is `fail`; its `truncated` also has `effect` and `alternatives`. With
 `onBreach: fail` in the request it is refused with 422, like the others.

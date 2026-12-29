@@ -30,7 +30,7 @@ class PageResourceInfo:
             requested_page_size (int | Unset):
             actual_page_size (int | Unset):
             data (Any | Unset): the page's rows, when they were fetched with the page (`fetch`, or a `/run` route); their
-                shape depends on the cursor type. A Cypher `RETURN` with `count` answers a `TableQueryResult`
+                shape depends on the cursor type. A Cypher `RETURN` with an aggregate answers a `TableQueryResult`
             available (bool | Unset):
      """
 

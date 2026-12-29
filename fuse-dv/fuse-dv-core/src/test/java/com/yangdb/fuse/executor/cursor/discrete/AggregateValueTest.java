@@ -117,4 +117,14 @@ public class AggregateValueTest {
         assertTrue(AggregateValue.compare("1", 100L) > 0);
         assertEquals(0, AggregateValue.compare("a", "a"));
     }
+
+    @Test
+    public void testDatesCompareAsMoments() {
+        String[] dates = {"-0002-01-01T00:00:00.000Z", "-0001-01-01T00:00:00.000Z", "2020-01-01T00:00:00.000Z", "+10000-01-01T00:00:00.000Z"};
+        for (int i = 1; i < dates.length; i++) {
+            assertTrue(dates[i], AggregateValue.compare(AggregateValue.moment(dates[i - 1]), AggregateValue.moment(dates[i])) < 0);
+        }
+        assertEquals("a date that stays as stored", "1 March 1990", AggregateValue.moment("1 March 1990"));
+        assertNull(AggregateValue.moment(null));
+    }
 }

@@ -63,17 +63,18 @@ public final class AgentGuidance {
             + "- Variable-length paths (-[:T*1..3]->, all paths, one row per path, a relationship used once per path): one relationship "
             + "type, an upper bound (at most the server's limit, default 5; * and *2.. are refused), and a label and a filter on a "
             + "node of the pattern. The bound is refused above maxHops, and a deep or wide pattern can be stopped by the server's maxPaths, maxFrontier, maxNodes or timeout budget.\n"
-            + "- Counting and grouping: RETURN with count(*), count(x), count(x.p) or count(DISTINCT x.p). Every other item is a "
+            + "- Counting, adding up and grouping: RETURN with count(*), count(x), count(x.p), count(DISTINCT x.p), sum(x.p), avg(x.p), "
+            + "min(x.p) or max(x.p); x.p is a number, or also a date in min and max. Every other item is a "
             + "property (p.id) and is a grouping key. AS, ORDER BY, SKIP and LIMIT work here, and only here. The answer is a "
             + "table: \"columns\" and \"rows\". If it has \"truncated\", its numbers are incomplete: tell the user, with "
             + "truncated.effect and truncated.alternatives.\n"
             + "- ORDER BY search.score(n) DESC [LIMIT k], only on a single node with a search predicate in WHERE.\n\n"
             + "## Refused (the engine answers with an explicit error, never a silently different result)\n"
             + "- A second MATCH, OPTIONAL MATCH, WITH, UNWIND, UNION, CALL: put every pattern in one MATCH, comma separated.\n"
-            + "- RETURN DISTINCT, expressions and functions (sum, avg, min, max, collect, labels, arithmetic): return the "
+            + "- RETURN DISTINCT, expressions and functions (collect, labels, arithmetic): return the "
             + "variables or properties and do the arithmetic yourself.\n"
-            + "- Without a count: aliases (AS), SKIP, LIMIT and ORDER BY (other than the score form): ask for a smaller pageSize and page through the result.\n"
-            + "- With a count: a whole node as a grouping key (use p.id), a variable-length path, shortestPath, and resultFormat 'projection'.\n"
+            + "- Without an aggregate: aliases (AS), SKIP, LIMIT and ORDER BY (other than the score form): ask for a smaller pageSize and page through the result.\n"
+            + "- With an aggregate: a whole node as a grouping key (use p.id), a variable-length path, shortestPath, and resultFormat 'projection'.\n"
             + "- Variable-length paths without an upper bound (-[:T*]->), without a label and a filter on a node, with a type union "
             + "or no type, and with the projection, subgraph or neighbourhood cursors: add the bound, or write the hops out, for "
             + "example (a)-[:R]->(b)-[:R]->(c).\n"
@@ -87,7 +88,7 @@ public final class AgentGuidance {
             + "Filter on a relationship property:\n    " + EXAMPLES.get(3) + "\n"
             + "Full text inside a pattern:\n    " + EXAMPLES.get(4) + "\n"
             + "Count per group, the ten people with the most dragons:\n    " + EXAMPLES.get(7) + "\n"
-            + "Statistics of a numeric property (min, max, average), or the most frequent values of one: run\n    " + EXAMPLES.get(5) + "\n"
+            + "Statistics of a numeric property (min, max, average) or its most frequent values, over rows saved once and read often: run\n    " + EXAMPLES.get(5) + "\n"
             + "with resultFormat 'projection', then aggregate_projection with the returned query id and 'field'.\n"
             + "Subgraph (the nodes and edges around a match): the subgraph cursor is not offered by these tools yet; use "
             + "resultFormat 'paths' on\n    " + EXAMPLES.get(6) + "\n"
@@ -129,17 +130,18 @@ public final class AgentGuidance {
             return "Drop one relationship of the cycle, or start the pattern from the node it closes on.";
         }
         if (m.contains("unsupported cypher return")) {
-            if (m.contains("aggregate") || m.contains("grouping")) {
-                return "Return count(*), count(x), count(x.p) or count(DISTINCT x.p) with properties as grouping keys: MATCH "
-                        + "(p:A)-[:R]->(b:B) RETURN p.id, count(*) AS n ORDER BY n DESC LIMIT 10, with resultFormat rows. For min, "
-                        + "max or average use resultFormat 'projection' then aggregate_projection.";
+            if (m.contains("aggregate") || m.contains("grouping") || m.contains("needs a number") || m.contains("only count takes distinct")) {
+                return "Return count(*), count(x), count(x.p), count(DISTINCT x.p), or sum, avg, min or max of a number property (min and "
+                        + "max also of a date), with properties as grouping keys: MATCH (p:A)-[:R]->(b:B) RETURN p.id, count(*) AS n, "
+                        + "avg(b.size) AS size ORDER BY n DESC LIMIT 10, with resultFormat rows. For the most frequent values of a "
+                        + "property, resultFormat 'projection' then aggregate_projection works too.";
             }
             if (m.contains("order by") || m.contains("skip") || m.contains("limit")) {
                 return "Drop ORDER BY, SKIP and LIMIT and use run_cypher's pageSize; the only ordering is ORDER BY search.score(n) DESC "
                         + "[LIMIT k] on a single node with a search predicate.";
             }
             return "RETURN only * , whole variables (RETURN d) or properties (RETURN d.name), without DISTINCT, AS or functions; or "
-                    + "count, with keys and aliases: RETURN d.color, count(*) AS n. For statistics of a property use resultFormat "
+                    + "count, sum, avg, min or max, with keys and aliases: RETURN d.color, count(*) AS n. For statistics of a property use resultFormat "
                     + "'projection' then aggregate_projection.";
         }
         if (m.contains("unsupported cypher condition")) {
