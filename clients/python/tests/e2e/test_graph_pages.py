@@ -1,4 +1,4 @@
-"""Q103: ``pages()`` of a ``graph`` cursor ends, and its last page is the whole graph."""
+"""Q104: ``pages()`` of a ``graph`` cursor ends, and its last page is the whole graph."""
 
 from __future__ import annotations
 

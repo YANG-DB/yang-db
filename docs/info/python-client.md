@@ -110,7 +110,7 @@ it is.
 
 A page of a `graph` cursor is one row, the whole graph so far, so keep only the last page `pages()` yields: the whole graph,
 or what was found when it is `truncated`. `rows()` yields every such graph. This needs an engine from 0.22: on an older one `pages()` never ends for a `graph` cursor, unless a page is
-`truncated` (KNOWN_ISSUES Q103). Any client version works.
+`truncated` (KNOWN_ISSUES Q104). Any client version works.
 
 The async client is the same with `await` and `async for`:
 

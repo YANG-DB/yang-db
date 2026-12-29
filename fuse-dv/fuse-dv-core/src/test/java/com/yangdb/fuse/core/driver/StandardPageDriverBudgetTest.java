@@ -361,7 +361,7 @@ public class StandardPageDriverBudgetTest {
 
     @Test
     public void testALoweredLimitFlagsTheRepeatedGraphAfterAFullLastPage() {
-        // Q103: the rows ended with a full page, so the page that repeats the graph is the first to know the end
+        // Q104: the rows ended with a full page, so the page that repeats the graph is the first to know the end
         Cursor<?> graph = new GraphTraversalCursor(GraphTraversalCursorTest.inner(rows(2), rows(2), rows(0)));
         assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(graph, 2, 2, 2));
     }

@@ -69,7 +69,7 @@ pages put together. A page can therefore have rows but few or no new nodes. Page
   brings that end as a node with its id and type only, so no edge has a dangling end.
 - The `graph` cursor also returns a graph, but in the row format (one assignment with every entity and
   relationship), without hops, and each page repeats everything found so far. After its last rows it repeats the whole graph once, then
-  answers a page without rows (since 0.22, KNOWN_ISSUES Q103). Use `subgraph` for new clients.
+  answers a page without rows (since 0.22, KNOWN_ISSUES Q104). Use `subgraph` for new clients.
 - Traversal budgets (F26) are counted below the cursor, so they apply to it as to any other cursor type.
 - MCP clients (ROADMAP F28) receive this shape as is.
 - To order the nodes by how strongly they connect to the start nodes, add `rank` to the cursor request:

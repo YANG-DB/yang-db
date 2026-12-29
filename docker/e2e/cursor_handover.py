@@ -14,7 +14,7 @@ Two engines on one OpenSearch, without a load balancer: the script says which en
 - a cursor continues after engine 1 restarted, on both engines; a page asked for with a different size works;
 - on one engine (Q96), a graph cursor and an async projection read more rows than one search returns, as many on a Point
   in Time as on a scroll, and their Point in Time is deleted once they have read the last row, not before; the graph
-  cursor then repeats its graph once and answers a page without rows (Q103);
+  cursor then repeats its graph once and answers a page without rows (Q104);
 - so does a graph hierarchy cursor asked for one page size again and again (Q96b), up to a page without rows;
 - a cursor without a Point in Time, or whose Point in Time is gone, is refused with 409 and no Retry-After;
 - an async projection whose engine is killed halfway is refused by engine 2 while the lease runs, then run again there:

@@ -72,7 +72,7 @@ public class GraphTraversalCursor extends BaseCursor {
     //region Cursor Implementation
     /**
      * a page is one row, the graph so far. After the first page, the first one that reads no row repeats the graph, for
-     * clients that read until it stops growing; the next has no row, as a paths cursor's page after its last rows (Q103)
+     * clients that read until it stops growing; the next has no row, as a paths cursor's page after its last rows (Q104)
      */
     @Override
     public AssignmentsQueryResult getNextResults(int numResults) {

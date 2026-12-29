@@ -87,7 +87,7 @@ reads them on from the second: refused with 409 and a `Retry-After` while the fi
 with exactly the rows one engine returns alone; again after a restart of the first engine. It also checks that two
 engines never give the same cursor id, and that on one engine a graph cursor and an async projection keep their Point in
 Time until the last of 10,500 rows (Q96), as does a graph hierarchy cursor asked for one page size until a page without
-rows (Q96b); the graph cursor ends with one too, after it repeated its graph once (Q103). Then it kills the first engine while it runs an async projection: the second engine refuses it while the lease runs,
+rows (Q96b); the graph cursor ends with one too, after it repeated its graph once (Q104). Then it kills the first engine while it runs an async projection: the second engine refuses it while the lease runs,
 then runs it again to `done`, with the documents one engine alone writes. A projection whose snapshot changed ends
 `failed`. It waits out the lease (30 s by default) several times, and restarts the engine it killed:
 

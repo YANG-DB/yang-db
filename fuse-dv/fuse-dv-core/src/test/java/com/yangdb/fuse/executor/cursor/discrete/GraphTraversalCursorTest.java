@@ -185,7 +185,7 @@ public class GraphTraversalCursorTest {
         throw new AssertionError("no page without rows: " + graphs);
     }
 
-    /** Q103: the graph is repeated once, for a client that reads until it stops growing */
+    /** Q104: the graph is repeated once, for a client that reads until it stops growing */
     @Test
     public void testGraphEndsWithAPageWithoutRowsAfterRepeatingTheGraphOnce() {
         GraphTraversalCursor cursor = new GraphTraversalCursor(inner(

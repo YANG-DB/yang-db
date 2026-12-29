@@ -193,7 +193,7 @@ def test_pages_stop_at_the_empty_page(kind):
 
 
 def test_pages_of_a_graph_cursor_end_and_the_last_is_the_whole_graph(kind):
-    """Q103: each page is the graph so far; the engine repeats the whole graph once, then answers no row"""
+    """Q104: each page is the graph so far; the engine repeats the whole graph once, then answers no row"""
     one, two = {"entities": [{"id": "1"}]}, {"entities": [{"id": "1"}, {"id": "2"}]}
     eng = Engine({"POST /fuse/query/cypher": run_response([one]),
                   NEXT: [page_response([two]), page_response([two]), page_response([])]})
