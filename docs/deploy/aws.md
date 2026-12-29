@@ -729,7 +729,7 @@ On an older engine, treat `maxFrontier` as a silent cap, not a refusal.
 
 `maxNodes` adds up over all the pages of one cursor for a traversal. For a plain scan (one type, no relationship) it counts
 per page since 0.20.0, so a paged read or a projection of a type of any size no longer answers 422 at the 5,000,001st node
-(KNOWN_ISSUES Q68), and `maxNodes` need not be raised for it. It still bounds a `graph` cursor, whose page is the whole graph so
+(KNOWN_ISSUES Q68), and `maxNodes` need not be raised for it; a `graphHierarchy` cursor counts it per page too since 0.22.0 (Q106). It still bounds a `graph` cursor, whose page is the whole graph so
 far, and a count that has to read every row in one call.
 Before 0.20.0, raise it for a domain that holds more rows than that and is read whole. The smoke test raises `maxNodes`,
 `timeoutMs` and `opensearch.default_search_size` for a bulk load, see [the smoke README](aws/smoke/README.md).

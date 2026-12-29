@@ -27,6 +27,7 @@ import com.yangdb.fuse.executor.cursor.BaseCursor;
 import com.yangdb.fuse.executor.cursor.ReturnProjection;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.utils.ConversionUtil;
+import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
@@ -110,7 +111,10 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
      */
     @Override
     public QueryResultBase getNextResults(int numResults) {
-        final int countedBefore = this.distinctKeys.size();
+        this.countedInPage = 0;
+        // Q106: a plain scan, whose every distinct match is another element: no id is kept, as nothing would bound them
+        final BudgetScope budget = BudgetScope.current();
+        final boolean plainScan = budget != null && budget.isNodesPerPage();
         boolean matched = false;
         Map<String, Map<Vertex, Set<String>>> keyVertexEtagsMap = new HashMap<>();
         Map<String, Tuple2<Edge, String>> keyEdgeEtagMap = new HashMap<>();
@@ -119,7 +123,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
         final Assignment.Builder builder = Assignment.Builder.instance();
 
         try {
-            while(this.distinctKeys.size() - countedBefore < numResults) {
+            while(this.countedInPage < numResults) {
                 List<Path> paths = context.next();
                 if(paths.isEmpty()) {
                     break;
@@ -137,8 +141,8 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                     String pathLabel = pathLabels.get(objectIndex).iterator().next();
                     String key = GraphTraversalCursor.key(element);
 
-                    if (this.countTags.contains(pathLabel)) {
-                        this.distinctKeys.add(key);
+                    if (this.countTags.contains(pathLabel) && (plainScan || this.distinctKeys.add(key))) {
+                        this.countedInPage++;
                     }
 
                     if (Vertex.class.isAssignableFrom(element.getClass())) {
@@ -160,7 +164,6 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
         } catch (NoSuchElementException ex) {
             //
         }
-        this.countedInPage = this.distinctKeys.size() - countedBefore;
         if (!matched && this.pageReturned) {
             return pageOf(pattern).build();
         }
@@ -272,7 +275,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
 
     //region Fields
     private Set<String> countTags;
-    /** the type and id of every counted element, of all pages */
+    /** the type and id of every counted element, of all pages; empty for a plain scan (Q106) */
     private Set<String> distinctKeys;
     /** the elements the last page counted that no page before it had */
     private int countedInPage;

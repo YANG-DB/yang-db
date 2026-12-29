@@ -116,6 +116,11 @@ public final class BudgetScope {
         }
     }
 
+    /** Q68: {@code maxNodes} counts per page: the cursor reads a plain scan */
+    public boolean isNodesPerPage() {
+        return nodesPerPage;
+    }
+
     public TraversalBudget getBudget() {
         return budget;
     }

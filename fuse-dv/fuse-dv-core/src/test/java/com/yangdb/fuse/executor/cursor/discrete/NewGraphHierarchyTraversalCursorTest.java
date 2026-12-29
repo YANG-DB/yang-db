@@ -1,9 +1,12 @@
 package com.yangdb.fuse.executor.cursor.discrete;
 
+import com.yangdb.fuse.executor.cursor.DistinctMatches;
 import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.utils.ConversionUtil;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.model.budget.TraversalBudget;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
@@ -35,6 +38,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -120,9 +124,15 @@ public class NewGraphHierarchyTraversalCursorTest {
         when(context.getQueryResource().getAsgQuery()).thenReturn(query);
         when(context.getQueryResource().getQueryMetadata()).thenReturn(new QueryMetadata(null, "q", "q", false, 0L, 0L));
         when(context.getQueryResource().getExecutionPlan().getPlan()).thenReturn(plan);
-        Iterator<Path> paths = matches.iterator();
-        // as TraversalCursorContext.next(): one path, or none at the end
-        when(context.next()).thenAnswer(call -> paths.hasNext() ? Collections.singletonList(paths.next()) : Collections.emptyList());
+        AtomicReference<Iterator<Path>> paths = new AtomicReference<>();
+        // as TraversalCursorContext.next(): one path, or none at the end, counted by the budget of the first page call as a controller does
+        when(context.next()).thenAnswer(call -> {
+            if (paths.get() == null) {
+                BudgetScope scope = BudgetScope.current();
+                paths.set(scope == null ? matches.iterator() : scope.nodes("h", matches.iterator()));
+            }
+            return paths.get().hasNext() ? Collections.singletonList(paths.get().next()) : Collections.emptyList();
+        });
         return new NewGraphHierarchyTraversalCursor(context, countTags);
     }
 
@@ -210,6 +220,23 @@ public class NewGraphHierarchyTraversalCursorTest {
         Assert.assertEquals("h1 and h0 again, in a new match", 2, entities(cursor, 2));
         Assert.assertTrue(cursor.isExhausted(2, 1));
         assertNoRow(cursor, 2);
+    }
+
+    /** Q106: no budget bounds the ids of a plain scan over its pages, so none are kept: past the matches remembered, a repeat counts again */
+    @Test
+    public void testAPlainScanKeepsNoIdsOfItsPages() {
+        System.setProperty(DistinctMatches.MAX_TRACKED_PROPERTY, "0");
+        try {
+            NewGraphHierarchyTraversalCursor cursor = cursor(Collections.singletonList("h"), IntStream.of(0, 0, 1).mapToObj(i ->
+                    (Path) ImmutablePath.make().extend(horse(i), Collections.singleton("h"))).collect(Collectors.toList()));
+            BudgetScope plainScan = new BudgetScope(new TraversalBudget(), true);
+            Assert.assertEquals("h0 twice", 1, (int) plainScan.run(() -> entities(cursor, 2)));
+            Assert.assertFalse(cursor.isExhausted(2, 1));
+            Assert.assertEquals("h1", 1, (int) plainScan.run(() -> entities(cursor, 2)));
+            Assert.assertTrue(cursor.isExhausted(2, 1));
+        } finally {
+            System.clearProperty(DistinctMatches.MAX_TRACKED_PROPERTY);
+        }
     }
 
     /** a query's row cap can lower the size a page is read with: the end is told from the size asked for */

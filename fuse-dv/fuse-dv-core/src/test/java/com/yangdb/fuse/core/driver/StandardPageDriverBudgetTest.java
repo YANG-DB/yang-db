@@ -16,9 +16,13 @@ import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.quant.QuantType;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.AssignmentsQueryResult;
+import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.QueryResultBase;
+import com.yangdb.fuse.model.results.Relationship;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.CreateGraphHierarchyCursorRequest;
+import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCursorRequest;
 import org.junit.Test;
 
@@ -28,6 +32,7 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static com.yangdb.fuse.model.asgQuery.AsgQuery.Builder.*;
@@ -382,5 +387,85 @@ public class StandardPageDriverBudgetTest {
         QueryResultBase end = driver(null).nextResults(HOP, resource, 2);
         assertEquals(0, end.getSize());
         assertEquals(BudgetBreach.LIMIT_CAP, end.getTruncated().getBudget());
+    }
+
+    /** a graph hierarchy cursor over a plain scan of {@code horses} rows, which reads them under the budget */
+    private static CursorResource hierarchy(int horses, CreateCursorRequest request, TraversalBudget budget) {
+        request.setBudget(budget);
+        return new CursorResource("1", NewGraphHierarchyTraversalCursorTest.cursor(horses), null, request);
+    }
+
+    private static CursorResource hierarchy(int horses, long maxNodes, TraversalBudget.OnBreach onBreach) {
+        return hierarchy(horses, new CreateGraphHierarchyCursorRequest(), new TraversalBudget(maxNodes, null, null, null, onBreach));
+    }
+
+    /** the ids in each page, up to the page without rows a client stops at; no page may be flagged */
+    @SuppressWarnings("unchecked")
+    private static List<List<String>> pagesOf(CursorResource resource, int pageSize) {
+        List<List<String>> pages = new ArrayList<>();
+        while (true) {
+            AssignmentsQueryResult<Entity, Relationship> page =
+                    (AssignmentsQueryResult<Entity, Relationship>) driver(null).nextResults(SCAN, resource, pageSize);
+            assertNull(page.getTruncated());
+            if (page.getSize() == 0) {
+                return pages;
+            }
+            pages.add(page.getAssignments().get(0).getEntities().stream().map(Entity::geteID).sorted().collect(Collectors.toList()));
+        }
+    }
+
+    private static void assertRefused(QueryResource query, CursorResource resource, int pageSize) {
+        try {
+            driver(null).nextResults(query, resource, pageSize);
+            fail("expected the budget to be exceeded");
+        } catch (BudgetExceededException e) {
+            assertEquals(TraversalBudget.MAX_NODES, e.getBreach().getBudget());
+        }
+    }
+
+    @Test
+    public void testAGraphHierarchyCursorOfAPlainScanCountsItsNodesPerPage() {
+        // Q106: 7 rows under maxNodes 3; its page is the graph of its own matches, not the whole graph so far
+        List<List<String>> pages = Arrays.asList(Arrays.asList("h0", "h1", "h2"), Arrays.asList("h3", "h4", "h5"),
+                Collections.singletonList("h6"));
+        for (CreateCursorRequest request : Arrays.asList(new CreateGraphHierarchyCursorRequest(), new LogicalGraphCursorRequest())) {
+            assertEquals(request.getCursorType(), pages,
+                    pagesOf(hierarchy(7, request, new TraversalBudget(3L, null, null, null, null)), 3));
+        }
+    }
+
+    @Test
+    public void testAGraphHierarchyCursorOfAPlainScanReadsTheSameRowsPagedOrNot() {
+        List<String> all = Arrays.asList("h0", "h1", "h2", "h3", "h4", "h5", "h6");
+        assertEquals("one page, maxNodes is exactly its rows", Collections.singletonList(all), pagesOf(hierarchy(7, 7, null), 10));
+        assertEquals("maxNodes above all rows", all, pagesOf(hierarchy(7, 100, null), 2).stream().flatMap(List::stream).collect(Collectors.toList()));
+        assertEquals("maxNodes below all rows", all, pagesOf(hierarchy(7, 2, null), 2).stream().flatMap(List::stream).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testAGraphHierarchyPageOverMaxNodesIsRefusedAndStaysRefused() {
+        CursorResource resource = hierarchy(7, 3, null);
+        assertEquals("pages under the budget first", 1, driver(null).nextResults(SCAN, resource, 2).getSize());
+        assertRefused(SCAN, resource, 10);
+        assertRefused(SCAN, resource, 2); // the row that passed the budget was read: going on would skip it
+    }
+
+    @Test
+    public void testATruncatedGraphHierarchyPageIsFlaggedAndEndsTheCursor() {
+        CursorResource resource = hierarchy(7, 3, truncate);
+        assertNull(driver(null).nextResults(SCAN, resource, 2).getTruncated());
+        QueryResultBase cut = driver(null).nextResults(SCAN, resource, 10);
+        assertEquals(3, ((AssignmentsQueryResult<?, ?>) cut).getAssignments().get(0).getEntities().size());
+        assertEquals(TraversalBudget.MAX_NODES, cut.getTruncated().getBudget());
+        QueryResultBase after = driver(null).nextResults(SCAN, resource, 10);
+        assertEquals(0, after.getSize());
+        assertEquals(TraversalBudget.MAX_NODES, after.getTruncated().getBudget());
+    }
+
+    @Test
+    public void testAGraphHierarchyCursorOfAHopStillAddsUpItsNodes() {
+        CursorResource resource = hierarchy(7, 3, null);
+        driver(null).nextResults(HOP, resource, 2);
+        assertRefused(HOP, resource, 2);
     }
 }
