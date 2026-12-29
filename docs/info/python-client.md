@@ -82,7 +82,7 @@ routes do not profile. `db.delete_query(query_id)` deletes a stored query; from 
 ## Cursors and pages
 
 A `Page` has `rows`, `truncated`, `profile`, `data` (the page's data as sent) and `raw` (the whole envelope). `rows` is
-what the cursor type produces: assignments for `paths`, nodes then edges for `subgraph`, hits for `neighbourhood`. A Cypher [`count`](../tutorial/sample/dragons/cypher-count.md) gives one dict per group, by column name
+what the cursor type produces: assignments for `paths`, nodes then edges for `subgraph`, hits for `neighbourhood`. A Cypher [`count`, `sum`, `avg`, `min` or `max`](../tutorial/sample/dragons/cypher-count.md) gives one dict per group, by column name
 (from client 0.22; an older client shows no rows for it, and no error). For a
 `subgraph` page `data["rows"]` is a count, not the rows.
 

@@ -209,6 +209,34 @@ public class AggregateCursorTest {
                         new Column("rels", Function.count, true, "o", null))));
     }
 
+    private static Column of(Function function, String property) {
+        return new Column(function.name(), function, false, "d", property);
+    }
+
+    @Test
+    public void testTheMeasuresOfAGroupLeaveOutTheMatchesWithoutAValue() {
+        List<Assignment<Entity, Relationship>> owners = Arrays.asList(match("p1", "Ann", "d1", 5), match("p1", "Ann", "d2", "7"),
+                match("p2", "Bob", "d1", 5), match("p3", null, "d3", null), match("p4", "Ann", "d3", null));
+        AsgAggregation measures = columns(NAME, of(Function.sum, "color"), of(Function.avg, "color"), of(Function.min, "color"),
+                of(Function.max, "color"), COUNT);
+        assertEquals("one dragon counts for each of its owners", "[[Ann, 12, 6.0, 5, 7, 3], [Bob, 5, 5.0, 5, 5, 1], [null, 0, null, null, null, 1]]",
+                run(cursorOf("int", measures, owners), OnBreach.truncate, 10).getRows().toString());
+        AsgAggregation byAvg = aggregation(Collections.singletonList(new Order(1, true)), 1, 1L, NAME, of(Function.avg, "color"));
+        assertEquals("null first, so SKIP takes it", "[[Ann, 6.0]]",
+                run(cursorOf("int", byAvg, owners), OnBreach.truncate, 10).getRows().toString());
+        assertEquals("[[0, null]]", run(cursorOf("int", columns(of(Function.sum, "color"), of(Function.max, "color")), Collections.emptyList()),
+                OnBreach.truncate, 10).getRows().toString());
+    }
+
+    /** a cursor for which the dragons' color is of this type */
+    private static AggregateCursor cursorOf(String type, AsgAggregation aggregation, List<Assignment<Entity, Relationship>> matches) {
+        TraversalCursorContext context = context(aggregation);
+        Mockito.when(context.getOntology()).thenReturn(Ontology.OntologyBuilder.anOntology().withOnt("o").withProperties(new HashSet<>(Arrays.asList(
+                new com.yangdb.fuse.model.ontology.Property("firstName", "firstName", "string"),
+                new com.yangdb.fuse.model.ontology.Property("color", "color", type)))).build());
+        return new AggregateCursor(context, new Matches(matches), 100, 100, new HashMap<>(), null);
+    }
+
     @Test
     public void testElementsOfTwoTypesWithOneIdAreTwoElements() {
         Assignment<Entity, Relationship> person = Assignment.Builder.instance().withEntity(entity("p", "Person", "22", "x", null)).build();
@@ -306,7 +334,7 @@ public class AggregateCursorTest {
         TableQueryResult table = run(cursor(columns(COUNT), new Matches(OWNERS), 100, 4), OnBreach.truncate, 10);
         assertEquals("[[4]]", table.getRows().toString());
         assertEquals(BudgetBreach.MAX_MATCHES, table.getTruncated().getBudget());
-        assertTrue(table.getTruncated().getEffect().contains("each count can be too low"));
+        assertTrue(table.getTruncated().getEffect().contains("each count can be too low, each sum, avg, min or max can be wrong"));
         assertTrue(table.getTruncated().getAlternatives().get(0).contains("fuse.cursor.distinctMatches.max"));
         assertNull(run(cursor(columns(COUNT), new Matches(OWNERS), 100, 5), OnBreach.truncate, 10).getTruncated());
     }

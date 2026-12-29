@@ -25,6 +25,7 @@ import com.yangdb.fuse.asg.translator.cypher.strategies.CypherStrategyContext;
 import com.yangdb.fuse.asg.translator.cypher.strategies.CypherUtils;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation;
+import com.yangdb.fuse.model.asgQuery.AsgAggregation.Function;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.ontology.Ontology;
 import org.opencypher.v9_0.ast.DescSortItem;
@@ -41,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static com.yangdb.fuse.asg.translator.cypher.strategies.expressions.ReturnClauseNodeCypherTranslator.checkProperty;
@@ -56,10 +58,9 @@ import static scala.collection.JavaConverters.seqAsJavaListConverter;
  * A form that isn't supported is refused with its own message, as the rest of {@code RETURN} is.
  */
 final class AggregateReturn {
-    private static final String COUNT = "count";
-    /** Cypher's aggregating functions */
-    private static final Set<String> AGGREGATES = new HashSet<>(Arrays.asList(COUNT, "sum", "avg", "min", "max", "collect",
-            "stdev", "stdevp", "percentilecont", "percentiledisc"));
+    /** Cypher's aggregating functions that are not supported; the others are {@link AsgAggregation.Function} */
+    private static final Set<String> UNSUPPORTED = Set.of("collect", "stdev", "stdevp", "percentilecont", "percentiledisc");
+    private static final Set<String> NUMBERS = Set.of("INT", "LONG", "FLOAT", "DOUBLE");
 
     static boolean isAggregate(Return aReturn) {
         return items(aReturn).stream().anyMatch(item -> item.expression().containsAggregate());
@@ -129,28 +130,54 @@ final class AggregateReturn {
     private AsgAggregation.Column aggregate(ReturnItem item) {
         final Expression e = item.expression();
         if (e instanceof CountStar) {
-            return new AsgAggregation.Column(item.name(), AsgAggregation.Function.count, false, null, null);
+            return new AsgAggregation.Column(item.name(), Function.count, false, null, null);
         }
-        final String function = e instanceof FunctionInvocation ? ((FunctionInvocation) e).functionName().name().toLowerCase() : "";
-        if (!AGGREGATES.contains(function)) {
+        final String name = e instanceof FunctionInvocation ? ((FunctionInvocation) e).functionName().name().toLowerCase() : "";
+        if (UNSUPPORTED.contains(name)) {
+            throw unsupported("the aggregate '" + text(item) + "' is not supported: only count, sum, avg, min and max are");
+        }
+        final Optional<Function> function = Arrays.stream(Function.values()).filter(f -> f.name().equals(name)).findFirst();
+        if (!function.isPresent()) {
             throw unsupported("an expression on an aggregate, '" + text(item) + "', is not supported: return the aggregate "
                     + "and compute the rest yourself");
         }
-        if (!COUNT.equals(function)) {
-            throw unsupported("the aggregate '" + text(item) + "' is not supported: only count is, as count(*), count(x), "
-                    + "count(x.p) or count(DISTINCT x.p)");
+        final FunctionInvocation call = (FunctionInvocation) e;
+        final Expression argument = call.args().size() == 1 ? call.args().head() : null;
+        if (function.get() != Function.count) {
+            return measure(item, function.get(), argument, call.distinct());
         }
-        final FunctionInvocation count = (FunctionInvocation) e;
-        final Expression counted = count.args().size() == 1 ? count.args().head() : null;
-        if (counted instanceof Variable) {
-            final String name = ((Variable) counted).name();
-            element(name, query, pathVariables);
-            return new AsgAggregation.Column(item.name(), AsgAggregation.Function.count, count.distinct(), name, null);
+        if (argument instanceof Variable) {
+            final String variable = ((Variable) argument).name();
+            element(variable, query, pathVariables);
+            return new AsgAggregation.Column(item.name(), Function.count, call.distinct(), variable, null);
         }
-        if (!isProperty(counted)) {
+        if (!isProperty(argument)) {
             throw unsupported("'" + text(item) + "' is not supported: count a pattern variable or a property of one");
         }
-        return new AsgAggregation.Column(item.name(), AsgAggregation.Function.count, count.distinct(), tag(counted), property(counted));
+        return new AsgAggregation.Column(item.name(), Function.count, call.distinct(), tag(argument), property(argument));
+    }
+
+    /** sum and avg of a number, min and max of a number or a date */
+    private AsgAggregation.Column measure(ReturnItem item, Function function, Expression argument, boolean distinct) {
+        if (!isProperty(argument)) {
+            throw unsupported("'" + text(item) + "' is not supported: " + function + " takes a property of a pattern variable, "
+                    + "such as " + function + "(p.age)");
+        }
+        final boolean adds = function == Function.sum || function == Function.avg;
+        if (distinct && adds) {
+            throw unsupported("'" + function + "(DISTINCT " + argument.asCanonicalStringVal() + ")' is not supported: only count takes DISTINCT");
+        }
+        final String tag = tag(argument);
+        if (ontology != null) {
+            // an id that is not among the ontology's properties is a string
+            final String type = ontology.property(property(argument)).map(p -> String.valueOf(p.getType())).orElse("string");
+            if (!NUMBERS.contains(type.toUpperCase()) && (adds || !type.equalsIgnoreCase("DATE"))) {
+                throw unsupported("'" + text(item) + "' is not supported: " + function + " needs a number" + (adds ? "" : " or a date")
+                        + ", and the type of '" + property(argument) + "' is " + type);
+            }
+        }
+        // the smallest of the different values is the smallest value, so a DISTINCT in min or max says nothing
+        return new AsgAggregation.Column(item.name(), function, false, tag, property(argument));
     }
 
     /** each item names a returned column: its alias, or the same expression */

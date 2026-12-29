@@ -15,7 +15,7 @@ to the check. Run them from the playground (`http://localhost:8888/dragons/swagg
 
 ## What `RETURN` supports
 
-Three forms, and any mix of them. To count and group, see [Counting in Cypher](cypher-count.md). The example pattern: person 69 owns dragon 1.
+Three forms, and any mix of them. To count, add up and group, see [Counting and aggregating in Cypher](cypher-count.md). The example pattern: person 69 owns dragon 1.
 
 **`RETURN *`**: every element of the pattern, with all its properties (as before).
 
@@ -62,8 +62,8 @@ One row: `p` with every property, `d` with `name` only, no `o`.
 A query with a `RETURN` item or a clause the engine can't run fails with an error instead of being answered with the
 item or clause ignored, as 0.13 did silently (KNOWN_ISSUES Q34, Q35). The error code is `Unsupported Cypher RETURN`
 or `Unsupported Cypher clause`, and the description says what and ends with what is supported (`Supported: RETURN *,
-whole pattern variables (RETURN p, o), properties of pattern variables (RETURN d.name) and counts (RETURN p.id, count(*) AS
-n).`). Over HTTP the status is 400.
+whole pattern variables (RETURN p, o), properties of pattern variables (RETURN d.name), counts, sums, averages, minimums and
+maximums (RETURN p.id, count(*) AS n).`). Over HTTP the status is 400.
 
 | Query | Error description (start) |
 |---|---|
@@ -79,7 +79,7 @@ n).`). Over HTTP the status is 400.
 | `WITH`, `OPTIONAL MATCH`, `UNWIND`, `UNION` | The WITH clause is not supported: only MATCH ... [WHERE ...] RETURN is translated |
 
 Also refused: path variables (`MATCH x = (...) RETURN x`) and `RETURN *` combined with other items. To list several
-patterns, separate them with commas inside one `MATCH`. With a [count](cypher-count.md) in the `RETURN`, `AS`, `ORDER BY`, `SKIP` and
+patterns, separate them with commas inside one `MATCH`. With a [count, sum, avg, min or max](cypher-count.md) in the `RETURN`, `AS`, `ORDER BY`, `SKIP` and
 `LIMIT` are accepted.
 
 ```cypher

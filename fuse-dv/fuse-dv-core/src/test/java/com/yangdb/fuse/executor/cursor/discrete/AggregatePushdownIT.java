@@ -48,6 +48,7 @@ import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.model.profile.QueryProfile;
 import com.yangdb.fuse.model.query.QueryMetadata;
 import com.yangdb.fuse.model.query.entity.ETyped;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.results.TableQueryResult;
 import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata;
 import com.yangdb.fuse.model.transport.cursor.CreatePathsCursorRequest;
@@ -107,10 +108,10 @@ import static com.yangdb.fuse.model.GlobalConstants.HasKeys.CONSTRAINT;
 import static org.junit.Assert.*;
 
 /**
- * F18: OpenSearch's groups against the fold's, on the same documents of a real node with three shards. Every case counts
+ * F18: OpenSearch's groups against the fold's, on the same documents of a real node with three shards. Every case computes
  * both ways and compares the tables; {@code pushed} and {@code folded} also say which way the cursor took.
  */
-public class CountPushdownIT implements BaseITMarker {
+public class AggregatePushdownIT implements BaseITMarker {
     private static final String INDEX = "count_pushdown_it";
     private static final Column COUNT = new Column("n", Function.count, false, null, null);
     private static final List<String[]> PROPERTIES = Arrays.asList(new String[]{"name", "string"}, new String[]{"color", "text"},
@@ -184,6 +185,20 @@ public class CountPushdownIT implements BaseITMarker {
         return new Column("having " + property, Function.count, false, "d", property);
     }
 
+    /** {@code function(d.property)}, named as such */
+    private static Column of(Function function, String property) {
+        return new Column(function + "(d." + property + ")", function, false, "d", property);
+    }
+
+    /** the sum, avg, min and max of a property */
+    private static Column[] all(String property, Column... before) {
+        List<Column> columns = new ArrayList<>(Arrays.asList(before));
+        for (Function function : Arrays.asList(Function.sum, Function.avg, Function.min, Function.max)) {
+            columns.add(of(function, property));
+        }
+        return columns.toArray(new Column[0]);
+    }
+
     private static AsgAggregation columns(Column... columns) {
         return new AsgAggregation(Arrays.asList(columns), Collections.emptyList(), 0, null);
     }
@@ -252,12 +267,16 @@ public class CountPushdownIT implements BaseITMarker {
         return (AggregateCursor) new AggregateCursor.Factory(null, maxGroups).createCursor(context(aggregation));
     }
 
+    private AggregateCursor foldOf(AsgAggregation aggregation) throws Exception {
+        TraversalCursorContext context = context(aggregation);
+        return new AggregateCursor(context, new PathsTraversalCursor(context), maxGroups, Long.MAX_VALUE,
+                AggregateCursor.stored(new HashSet<>(Arrays.asList("name", "color", "power", "serial", "weight", "height", "born")),
+                        client.admin().indices().prepareGetMappings(INDEX).get().mappings().values()), null);
+    }
+
     /** the cursor's table, checked against that of the fold alone; {@code byOpenSearch}: no document was read for it */
     private TableQueryResult both(AsgAggregation aggregation, boolean byOpenSearch) throws Exception {
-        TraversalCursorContext context = context(aggregation);
-        TableQueryResult fold = read(new AggregateCursor(context, new PathsTraversalCursor(context), maxGroups, Long.MAX_VALUE,
-                AggregateCursor.stored(new HashSet<>(Arrays.asList("name", "color", "power", "serial", "weight", "height", "born")),
-                        client.admin().indices().prepareGetMappings(INDEX).get().mappings().values()), null), OnBreach.truncate);
+        TableQueryResult fold = read(foldOf(aggregation), OnBreach.truncate);
         AggregateCursor cursor = cursor(aggregation);
         counting.requests.clear();
         TableQueryResult table = read(cursor, OnBreach.truncate);
@@ -381,7 +400,139 @@ public class CountPushdownIT implements BaseITMarker {
     }
     //endregion
 
+    //region Measured by OpenSearch
+    @Test
+    public void testASumAvgMinAndMaxOfWholeNumbersPerGroup() throws Exception {
+        index(FIELDS + NAME, "'name':'a','power':3", "'name':'a','power':4", "'name':'a'", "'name':'b','power':null", "'power':-5");
+        assertEquals("a sum is a whole number, an avg a decimal; of no value they are 0 and null",
+                "[[a, 7, 3.5, 3, 4], [b, 0, null, null, null], [null, -5, -5.0, -5, -5]]", pushed(all("power", key("name"))));
+        assertEquals("[[2, 0.6666666666666666, -5, 4]]", pushed(all("power")));
+        assertEquals("a property in several columns, beside counts and in the RETURN's order", "[[4, 3, a, 2, 7], [null, 1, b, 0, 0], [-5, 1, null, 1, -5]]",
+                pushed(of(Function.max, "power"), COUNT, key("name"), having("power"), of(Function.sum, "power")));
+    }
+
+    @Test
+    public void testOfNoNodesASumIsZeroAndTheOthersAreNull() throws Exception {
+        index(FIELDS + NAME);
+        assertEquals("[[0, null, null, null]]", pushed(all("serial")));
+        assertEquals("[[null, null, null, null]]", pushed(of(Function.min, "weight"), of(Function.max, "weight"), of(Function.min, "born"),
+                of(Function.max, "born")));
+        assertEquals("[[0.0, null, null, null]]", folded(all("weight")));
+        assertEquals("[]", pushed(all("power", key("name"))));
+    }
+
+    @Test
+    public void testNumbersAreMeasuredAsTheIndexHoldsThem() throws Exception {
+        index(FIELDS + NAME, "'power':1.9,'weight':'0.5'", "'power':'2','weight':-0.0", "'power':' 3 ','weight':1e2", "'power':'','weight':''",
+                "'power':[4,null],'weight':[[7]]", "'power':-1.9");
+        assertEquals("[[9, 1.8, -1, 4]]", pushed(all("power")));
+        assertEquals("[[0.0, 100.0]]", pushed(of(Function.min, "weight"), of(Function.max, "weight")));
+    }
+
+    @Test
+    public void testTheEarliestAndTheLatestDateAreIso8601InUtc() throws Exception {
+        index(FIELDS + NAME, "'name':'a','born':'2020-01-02'", "'name':'a','born':'1969-12-31 23:59:59'", "'name':'a','born':1577923200001",
+                "'name':'b'", "'name':'c','born':253402300800000", "'name':'c','born':'9999-12-31'");
+        assertEquals("[[a, 1969-12-31T23:59:59.000Z, 2020-01-02T00:00:00.001Z], [b, null, null], "
+                        + "[c, 9999-12-31T00:00:00.000Z, +10000-01-01T00:00:00.000Z]]",
+                pushed(key("name"), of(Function.min, "born"), of(Function.max, "born")));
+    }
+
+    @Test
+    public void testMeasuredGroupsAreOrderedByTheirNumbersWithSkipAndLimit() throws Exception {
+        index(FIELDS + NAME, "'name':'a','power':10", "'name':'b','power':9", "'name':'c'", "'name':'d','power':9", "'name':'e','power':100");
+        for (Object[] c : new Object[][]{{false, 0L, 2L, "[[b, 9.0], [d, 9.0]]"}, {true, 0L, 2L, "[[c, null], [e, 100.0]]"},
+                {false, 3L, null, "[[e, 100.0], [c, null]]"}}) {
+            assertEquals(c[3], both(new AsgAggregation(Arrays.asList(key("name"), of(Function.avg, "power")),
+                    Collections.singletonList(new Order(1, (Boolean) c[0])), (Long) c[1], (Long) c[2]), true).getRows().toString());
+        }
+    }
+
+    @Test
+    public void testTheConditionsAndTheSnapshotApplyToMeasures() throws Exception {
+        index(FIELDS + NAME, "'name':'a','power':10", "'name':'a','power':60", "'name':'b','power':70");
+        condition = __.start().has("power", P.lt(65));
+        assertEquals("[[a, 70, 35.0, 10, 60]]", pushed(all("power", key("name"))));
+        label = "Strong";
+        assertEquals("a Filter entity's own query", "[[60, 60.0, 60, 60]]", pushed(all("power")));
+    }
+
+    @Test
+    public void testEveryMeasureOfManyDocumentsEqualsTheFold() throws Exception {
+        java.util.Random random = new java.util.Random(18);
+        String[] documents = new String[2500];
+        for (int i = 0; i < documents.length; i++) {
+            documents[i] = "'name':'n" + random.nextInt(40) + "'"
+                    + (random.nextInt(5) == 0 ? "" : ",'power':" + (random.nextInt() >> random.nextInt(31)))
+                    + (random.nextInt(5) == 0 ? "" : ",'serial':" + random.nextLong() / (1L << 24))
+                    + (random.nextInt(5) == 0 ? "" : ",'weight':" + random.nextGaussian() * Math.pow(10, random.nextInt(30) - 15))
+                    + (random.nextInt(5) == 0 ? "" : ",'born':" + random.nextInt() * 1000L);
+        }
+        index(FIELDS + NAME, documents);
+        for (Column[] keys : new Column[][]{{}, {key("name")}, {key("name"), key("power")}}) {
+            maxGroups = 5000;
+            pushed(all("power", keys));
+            pushed(all("serial", keys));
+            for (String property : Arrays.asList("weight", "born")) {
+                List<Column> columns = new ArrayList<>(Arrays.asList(keys));
+                columns.addAll(Arrays.asList(of(Function.min, property), of(Function.max, property), having(property)));
+                pushed(columns.toArray(new Column[0]));
+            }
+        }
+    }
+    //endregion
+
     //region Left to the fold
+    @Test
+    public void testASumOrAvgOfDecimalsIsLeftToTheFoldWhichRoundsOnce() throws Exception {
+        index(FIELDS + NAME, "'weight':1e100,'height':0.1", "'weight':1,'height':0.1", "'weight':-1e100,'height':0.1");
+        assertEquals("[[1.0]]", folded(of(Function.sum, "weight")));
+        assertEquals("[[0.3333333333333333]]", folded(of(Function.avg, "weight")));
+        assertEquals("a float is added as the 32 bits the index holds", "[[" + (0.1f * 3d) + ", " + (double) 0.1f + ", 0.1, 0.1]]", folded(all("height")));
+        assertEquals("not read as a number", "[[3]]", pushed(having("weight")));
+    }
+
+    @Test
+    public void testWholeNumbersThatADoubleMayRoundAreLeftToTheFold() throws Exception {
+        long limit = AggregatePushdown.EXACT_IN_A_DOUBLE;
+        index(FIELDS + NAME, "'name':'a','serial':" + limit, "'name':'a','serial':1");
+        assertEquals("[[" + (limit + 1) + "]]", folded(of(Function.sum, "serial")));
+        assertEquals("[[1]]", folded(of(Function.min, "serial")));
+        add(0, "'name':'a','serial':" + (limit - 2));
+        assertEquals("one below the limit", "[[" + (limit - 1) + ", " + (limit - 1) / 2.0 + ", 1, " + (limit - 2) + "]]", pushed(all("serial")));
+        add(2, "'name':'a','serial':-1");
+        assertEquals("with both signs it may have passed the limit on the way", "[[" + (limit - 2) + "]]", folded(of(Function.sum, "serial")));
+        assertEquals("[[-1, " + (limit - 2) + "]]", pushed(of(Function.min, "serial"), of(Function.max, "serial")));
+        add(0, "'name':'a','serial':" + Long.MAX_VALUE);
+        assertEquals("a sum passes the 64 bits on the way only", "[[" + Long.MAX_VALUE + "]]", folded(of(Function.sum, "serial")));
+        add(2, "'name':'a'");
+        assertRefusedBothWays("sum(d.serial): the sum is outside the range of a 64-bit whole number", of(Function.sum, "serial"));
+        assertEquals("[[4.611686018427388E18]]", folded(of(Function.avg, "serial")));
+    }
+
+    @Test
+    public void testAnArrayOfSeveralValuesOrAMalformedOneHasNoMeasure() throws Exception {
+        index(FIELDS.replace("'power':{'type':'integer'", "'power':{'type':'integer','ignore_malformed':true") + NAME,
+                "'name':'a','power':[3,3],'weight':[1,2],'born':['2020-01-02','2020-01-03']", "'name':'a','power':1");
+        assertEquals("equal values are one value, which the index doesn't show", "[[4, 2.0, 1, 3]]", folded(all("power")));
+        assertRefusedBothWays("max(d.weight): a document holds several values", of(Function.max, "weight"));
+        assertRefusedBothWays("min(d.born): a document holds several values", of(Function.min, "born"));
+        add(1, "'name':'a','power':'many'");
+        assertRefusedBothWays("avg(d.power): a document holds 'many', and it needs a number", of(Function.avg, "power"));
+    }
+
+    private void assertRefusedBothWays(String message, Column column) throws Exception {
+        for (AggregateCursor cursor : Arrays.asList(cursor(columns(column)), foldOf(columns(column)))) {
+            try {
+                read(cursor, OnBreach.truncate);
+                fail("expected a refusal");
+            } catch (FuseError.FuseErrorException e) {
+                assertTrue("HTTP 422", e.getError() instanceof FuseError.Unprocessable);
+                assertTrue(e.getMessage(), e.getMessage().startsWith(message));
+            }
+        }
+    }
+
     @Test
     public void testAnArrayOfSeveralValuesIsOneKeySoTheFoldCounts() throws Exception {
         index(FIELDS + NAME, "'name':['a','b']", "'name':'a'", "'name':['a','a']");
@@ -441,7 +592,7 @@ public class CountPushdownIT implements BaseITMarker {
     public void testAKnnConditionIsLeftToTheFold() throws Exception {
         index(FIELDS + NAME, "'name':'a'");
         condition = __.start().has("name", Text.knn("{}"));
-        CountPushdown pushdown = CountPushdown.of(context(columns(COUNT)),
+        AggregatePushdown pushdown = AggregatePushdown.of(context(columns(COUNT)),
                 client.admin().indices().prepareGetMappings(INDEX).get().mappings().get(INDEX));
         assertFalse(pushdown.groups(10).isPresent());
     }

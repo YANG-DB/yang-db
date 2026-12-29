@@ -30,6 +30,7 @@ import com.yangdb.fuse.executor.cursor.TraversalCursorContext;
 import com.yangdb.fuse.executor.projection.ProjectionAggregator;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation.Column;
+import com.yangdb.fuse.model.asgQuery.AsgAggregation.Function;
 import com.yangdb.fuse.model.asgQuery.AsgAggregation.Order;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
@@ -75,10 +76,10 @@ import java.util.stream.StreamSupport;
 
 /**
  * F18: answers a Cypher {@code RETURN} with an aggregate. It reads the query's matches as the {@code paths} cursor does,
- * keeps one counter per group and not the matches, then orders the groups and returns them as a table. The first page
+ * keeps the numbers of each group and not the matches, then orders the groups and returns them as a table. The first page
  * computes every group; later pages read them from memory.
  * <p>
- * OpenSearch counts the groups instead when that is proven to give the same table ({@link CountPushdown}).
+ * OpenSearch computes the groups instead when that is proven to give the same table ({@link AggregatePushdown}).
  * <p>
  * A limit that runs out leaves the numbers incomplete. The answer is then flagged {@code truncated} on every page, with
  * what the cut does to the numbers and how to get the full answer; with {@code onBreach: fail} in the request the call
@@ -129,7 +130,7 @@ public class AggregateCursor extends BaseCursor {
                     && readsEachMatchOnce(plan, traversal.getSchemaProvider(), mappings);
             return new AggregateCursor(traversal, paths, maxGroups,
                     unbounded ? Long.MAX_VALUE : paths.distinctMatches().maxTracked(), stored(traversal, mappings),
-                    unbounded ? CountPushdown.of(traversal, mappings.iterator().next()) : null);
+                    unbounded ? AggregatePushdown.of(traversal, mappings.iterator().next()) : null);
         }
 
         private final CursorFactory matches;
@@ -199,10 +200,10 @@ public class AggregateCursor extends BaseCursor {
     /**
      * @param maxMatches  the matches read before the count stops, because later ones may be repeats
      * @param stored      by property, how the indices hold it
-     * @param pushdown    asked for the groups first; null when only the fold can count the query
+     * @param pushdown    asked for the groups first; null when only the fold can compute the query
      */
     AggregateCursor(TraversalCursorContext context, Cursor<TraversalCursorContext> matches, long maxGroups, long maxMatches,
-                    Map<String, AggregateValue.Stored> stored, CountPushdown pushdown) {
+                    Map<String, AggregateValue.Stored> stored, AggregatePushdown pushdown) {
         super(context);
         this.matches = matches;
         this.maxGroups = maxGroups;
@@ -252,15 +253,17 @@ public class AggregateCursor extends BaseCursor {
     }
 
     //region Groups
-    /** the counters of one group: per column, the matches counted or, with DISTINCT, the different values */
+    /** the numbers of one group: per column, the matches counted, with DISTINCT the different values, or the sum, avg, min or max */
     private static final class Group {
         Group(int columns) {
             this.counts = new long[columns];
             this.distinct = new HashMap<>();
+            this.measures = new HashMap<>();
         }
 
         final long[] counts;
         final Map<Integer, Set<Object>> distinct;
+        final Map<Integer, AggregateMeasure> measures;
     }
 
     /** reads every match, in the budget scope of the page call, and returns one row per group in the order found */
@@ -321,7 +324,9 @@ public class AggregateCursor extends BaseCursor {
             if (column.isKey()) {
                 continue;
             }
-            if (column.isDistinct()) {
+            if (column.getFunction() != Function.count) {
+                group.measures.computeIfAbsent(i, c -> measure(column)).add(value(match, i));
+            } else if (column.isDistinct()) {
                 Object value = column.getProperty() == null ? identity(match, column.getTag()) : value(match, i);
                 Set<Object> seen = group.distinct.computeIfAbsent(i, c -> new HashSet<>());
                 if (value != null) {
@@ -340,11 +345,17 @@ public class AggregateCursor extends BaseCursor {
             Column column = aggregation.getColumns().get(i);
             if (column.isKey()) {
                 row.add(key.get(keys++));
+            } else if (column.getFunction() != Function.count) {
+                row.add(group.measures.getOrDefault(i, measure(column)).result());
             } else {
                 row.add(column.isDistinct() ? (long) group.distinct.getOrDefault(i, Set.of()).size() : group.counts[i]);
             }
         }
         return row;
+    }
+
+    private AggregateMeasure measure(Column column) {
+        return new AggregateMeasure(column, types.get(column));
     }
 
     private Object value(Assignment<Entity, Relationship> match, int column) {
@@ -394,7 +405,7 @@ public class AggregateCursor extends BaseCursor {
         List<String> effects = new ArrayList<>();
         List<String> alternatives = new ArrayList<>();
         if (incomplete != null) {
-            effects.add("not every match was read: each count can be too low, and groups can be missing");
+            effects.add("not every match was read: each count can be too low, each sum, avg, min or max can be wrong, and groups can be missing");
             alternatives.add(incomplete.setting() == null ? "this limit is not a setting" : "raise " + incomplete.setting());
         }
         if (tooManyGroups != null) {
@@ -423,7 +434,7 @@ public class AggregateCursor extends BaseCursor {
     private final Map<Column, String> types = new HashMap<>();
     /** by property, how the indices hold it */
     private final Map<String, AggregateValue.Stored> stored;
-    private final CountPushdown pushdown;
+    private final AggregatePushdown pushdown;
     private List<List<Object>> rows;
     private int next;
     private BudgetBreach truncated;

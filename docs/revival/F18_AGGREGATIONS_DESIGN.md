@@ -1,6 +1,6 @@
 # F18: aggregations in Cypher (design note)
 
-Status: **accepted, 2026-12-28. Slices 1 (the fold, `count`) and 2 (its pushdown for one node) are built;** slice 3 is not. Sections 1 to 7 are the proposal
+Status: **accepted, 2026-12-28. Slices 1 (the fold, `count`), 2 (its pushdown for one node) and 3 (`sum`, `avg`, `min`, `max`) are built.** Sections 1 to 7 are the proposal
 as written; where the owner decided otherwise or the code differs, [section 8](#8-the-owners-decisions) says so and wins. For [ROADMAP](ROADMAP.md) F18 and the [0.22.0 plan](RELEASE_0.22_PLAN.md).
 Code references are to `main` at `4bb4b8600`. Units are **estimates** (small = 1, small-medium = 2, medium = 3).
 
@@ -352,8 +352,8 @@ Taken on 2026-12-28. Eight follow the recommendation; **number 4 does not**.
 check), `csv` output, and continuing on another engine task (409 today). The fold was tested with unit tests and the Docker end-to-end
 check; **its speed was not measured**.
 
-**How slice 2 pushes down.** `CountPushdown` (`fuse-dv-core`) decides and `VertexGroups` (`fuse-dv-unipop`) sends the search. If
-anything isn't certain, the fold counts, and the engine's log says why (`the count reads the matches, OpenSearch doesn't count them: …`).
+**How slice 2 pushes down.** `AggregatePushdown` (`fuse-dv-core`) decides and `VertexGroups` (`fuse-dv-unipop`) sends the search. If
+anything isn't certain, the fold counts, and the engine's log says why (`the aggregate reads the matches, OpenSearch doesn't compute it: …`).
 
 - **One search, one page.** The `composite` page holds `maxGroups` + 1 groups, so every group is of one state of the index. No extra
   Point in Time is opened (section 5 proposed one). A consistent cursor's own snapshot is read. Reading a second page wasn't needed.
@@ -389,6 +389,36 @@ anything isn't certain, the fold counts, and the engine's log says why (`the cou
 - An empty text in a number property is null, and `" 12 "` is 12, as OpenSearch reads them.
 
 **Slice 2's speed was not measured.** The list under "What to measure" is open.
+
+**How slice 3 measures.** `AggregateMeasure` (`fuse-dv-core`) is the fold's `sum`, `avg`, `min` or `max` of one group. `VertexGroups` sends one
+`stats` per property, and `AggregatePushdown` (slice 2's `CountPushdown`, renamed) decides as before, with these rules added:
+
+| Property | `sum`, `avg` | `min`, `max` | Why |
+|---|---|---|---|
+| `int`, `long` | pushed below 2^53 | pushed below 2^53 | every whole number below 2^53 is exact in a double |
+| `double` | fold | pushed | OpenSearch rounds at each addition, in the order of the documents, so the last digits can't be proven equal |
+| `float` | fold | fold | the document's text may round to another 32-bit value, as for a `float` key |
+| `date` | refused | pushed | milliseconds, exact in a double |
+
+- **Decimal sums differ from section 4.3**, which pushed them and let the tests allow a small difference. The rule for slice 3 was: not proven
+  equal means the fold. The cost is that `avg(x.price)` over a large type reads its documents. Pushing it, with the difference stated in the docs, is
+  a possible later choice **for the owner**.
+- **The 2^53 check for a sum:** if all numbers have one sign, no partial sum is larger than the final one, so the final one is checked. Otherwise
+  `count × max(abs(min), abs(max))` is.
+- **Arrays:** if a property has more values than the nodes that have one, the fold runs. It reads equal values as one, and refuses others.
+- **The fold adds exactly** (`BigDecimal`) and rounds once, so its result doesn't depend on the order of the matches. `sum` past 64 bits, or past a
+  double, is refused; `avg` isn't.
+- **`avg` of whole numbers** is divided in the engine by one function for both ways, from OpenSearch's sum and count.
+- **No value at all:** `sum` is 0 (`0.0` for a decimal property), the others null, as in openCypher.
+- **A value that can't be measured** (several different values, a text in a number, an unreadable date, one property with two date formats in the
+  pattern's indices) is HTTP **422**, not 400: the query is valid, the data has no answer. It is never skipped silently.
+- **`min(DISTINCT x.p)`** is accepted as `min(x.p)`, and the same for `max`: the result is the same. `sum` and `avg` with `DISTINCT` stay refused.
+- **`count(DISTINCT ...)` stays with the fold.** `cardinality` is approximate, so it is never used. The exact way, the value as one more `composite`
+  source, makes a bucket for every pair of group and value, so it would pass `maxGroups` where the fold doesn't. It also needs one page per
+  65,535 pairs, and so a snapshot. Not built.
+- **A partial answer** (decision 4) also says that a `sum`, `avg`, `min` or `max` can be wrong: unlike a count, not only too low.
+
+**Slice 3's speed was not measured.** The benchmark's cases for it are in [AGG_BENCHMARK_PLAN](../benchmarks/AGG_BENCHMARK_PLAN.md).
 
 ## Found on the way (flagged, not fixed)
 

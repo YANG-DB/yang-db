@@ -121,11 +121,11 @@ public class AgentGuidanceTest {
 
     @Test
     public void testAggregatesAreTaughtByTheCheatSheetAndTheHints() {
-        Assert.assertTrue(AgentGuidance.CHEAT_SHEET.contains("count(DISTINCT x.p)"));
+        Assert.assertTrue(AgentGuidance.CHEAT_SHEET.contains("count(DISTINCT x.p), sum(x.p), avg(x.p), min(x.p) or max(x.p)"));
         Assert.assertTrue(AgentGuidance.CHEAT_SHEET.contains("truncated.alternatives"));
         String supported = ". Supported: RETURN *, whole pattern variables (RETURN p, o), properties of pattern variables "
-                + "(RETURN d.name) and counts (RETURN p.id, count(*) AS n).";
-        taught("Unsupported Cypher RETURN: the aggregate 'sum(d.power)' is not supported: only count is" + supported, "aggregate_projection");
+                + "(RETURN d.name), counts, sums, averages, minimums and maximums (RETURN p.id, count(*) AS n).";
+        taught("Unsupported Cypher RETURN: the aggregate 'collect(d.name)' is not supported: only count, sum, avg, min and max are" + supported, "avg(b.size)");
         taught("Unsupported Cypher RETURN: grouping by the whole element 'p' is not supported" + supported, "RETURN p.id, count(*)");
         taught("Unsupported Cypher RETURN: ORDER BY 'x' is not a returned column: with an aggregate, order by an alias" + supported, "ORDER BY n DESC");
         taught("Unsupported Cypher RETURN: LIMIT is not supported without ORDER BY search.score(n) DESC" + supported, "pageSize");

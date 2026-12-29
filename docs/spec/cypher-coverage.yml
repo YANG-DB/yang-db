@@ -314,7 +314,14 @@ rows:
     tck: "expressions/aggregation"
     note: "F18: count(*), count(x), count(x.p), count(DISTINCT ...); keys are properties, not whole nodes"
   - id: fn-agg
-    feature: "sum/min/max/avg/collect in RETURN"
+    feature: "sum/avg/min/max in RETURN, with grouping keys"
+    group: function
+    status: supported
+    evidence: test:CypherAggregateTranslatorTest#testSumAvgMinAndMaxTakeAPropertyAndFetchIt
+    tck: "expressions/aggregation"
+    note: "F18: number properties, dates in min and max; min and max of a string and sum/avg(DISTINCT ...) are refused"
+  - id: fn-agg-other
+    feature: "collect, stDev, percentileCont/Disc in RETURN"
     group: function
     status: refused
     evidence: test:CypherAggregateTranslatorTest#testOtherAggregatesAreRefusedByName

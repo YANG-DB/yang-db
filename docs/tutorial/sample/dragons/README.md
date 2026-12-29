@@ -16,7 +16,7 @@ interactively: the schema, the indices, the queries (run on your engine once it 
 | 2 | Load the Dragons ontology and data | [create-ontology.md](create-ontology.md), [load-data.md](load-data.md) |
 | 3 | Ask graph questions in Cypher | [query-the-data.md](query-the-data.md), [queries/Queries.md](queries/Queries.md) |
 | 3b | See what `RETURN` returns and what is refused | [cypher-return.md](cypher-return.md) |
-| 3c | Count and group in Cypher | [cypher-count.md](cypher-count.md) |
+| 3c | Count, sum, average and group in Cypher | [cypher-count.md](cypher-count.md) |
 | 4 | Count and materialize results with cursors | [projection-and-count.md](projection-and-count.md) |
 | 5 | Run a long query once, keep its results in the engine | [long-running-queries.md](long-running-queries.md) |
 | 5b | Get the distinct nodes and edges a query matched (LLM context, graph views) | [subgraph-cursor.md](subgraph-cursor.md) |

@@ -31,18 +31,18 @@ server gives it what it needs to write a good one.
 
 | Resource | What it holds |
 |---|---|
-| `yangdb://guide/cypher` | A cheat sheet: the Cypher the engine accepts and the forms it refuses (a second `MATCH`, `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`, `RETURN DISTINCT`, aggregates other than `count`, aliases and `ORDER BY` / `SKIP` / `LIMIT` in a `RETURN` without a count, variable-length paths with no upper bound, no label and filter, or a type union, and the `projection`, `subgraph` and `neighbourhood` cursors on them, type unions, path variables, cyclic patterns), with worked examples: one hop, two hops, a filter, text search, a [count per group](../tutorial/sample/dragons/cypher-count.md), statistics through `projection` and `aggregate_projection`, and a subgraph through `paths`. It also says that `[:T*n..m]` runs (all paths, one row per path, an upper bound, a label and a filter on a node) and that the bound is refused above `maxHops` and the traversal budgets (`maxPaths` and others) can stop a deep or wide pattern. |
+| `yangdb://guide/cypher` | A cheat sheet: the Cypher the engine accepts and the forms it refuses (a second `MATCH`, `OPTIONAL MATCH`, `WITH`, `UNWIND`, `UNION`, `RETURN DISTINCT`, aggregates other than `count`, `sum`, `avg`, `min` and `max`, aliases and `ORDER BY` / `SKIP` / `LIMIT` in a `RETURN` without an aggregate, variable-length paths with no upper bound, no label and filter, or a type union, and the `projection`, `subgraph` and `neighbourhood` cursors on them, type unions, path variables, cyclic patterns), with worked examples: one hop, two hops, a filter, text search, a [count per group](../tutorial/sample/dragons/cypher-count.md), statistics through `projection` and `aggregate_projection`, and a subgraph through `paths`. It also says that `[:T*n..m]` runs (all paths, one row per path, an upper bound, a label and a filter on a node) and that the bound is refused above `maxHops` and the traversal budgets (`maxPaths` and others) can stop a deep or wide pattern. |
 | `yangdb://ontologies` | The same data as `list_ontologies`. |
 | `yangdb://ontology/{ontology}` | A resource template: the same data as `get_ontology` for one ontology. |
 
 The resources call the same code as the tools, so the two views cannot drift. The cheat sheet states only what the
-engine's refusal tests show; when the engine accepts more (`WITH` and other aggregates are on the
+engine's refusal tests show; when the engine accepts more (`WITH` and `collect` are on the
 roadmap), it is updated with them.
 
 **Refusals that teach.** When the guard or the service refuses a query in `run_cypher` or `explain_cypher`, the tool
 error keeps the original text and adds a line `Hint: ...` with what is unsupported and the nearest form that works
-(for example, for a `WITH` clause: use one `MATCH ... RETURN`; for `avg(d.power)`: use `resultFormat: projection` and
-`aggregate_projection`). An error without known advice is passed on unchanged. A `knn` example is not in the
+(for example, for a `WITH` clause: use one `MATCH ... RETURN`; for `collect(d.name)`: the aggregates that
+work). An error without known advice is passed on unchanged. A `knn` example is not in the
 cheat sheet: use `search_by_text`, or see [query vectors](query-vectors.md).
 
 **Query vectors.** `run_cypher` has no `parameters` argument. To search by meaning, use `search_by_text` (below); the
@@ -80,7 +80,7 @@ engine's configured caps apply. A call may ask for a limit higher or lower than 
 (`fuse.traversal.budget.*`) stay the ceiling: the engine runs with the lower of its cap and the value asked, so a value
 above a cap runs at the cap, without a warning. A zero, negative, fractional or unknown limit is refused before
 anything is sent. With `onBreach: fail` a run over the budget is a tool error carrying the engine's HTTP 422 answer
-(the budget, its limit and the hop); with `truncate` the page holds what was found, flagged `truncated`. A query with a [count](../tutorial/sample/dragons/cypher-count.md) is
+(the budget, its limit and the hop); with `truncate` the page holds what was found, flagged `truncated`. A query with a [count or another aggregate](../tutorial/sample/dragons/cypher-count.md) is
 flagged by default; ask for `onBreach: fail` to have an incomplete count refused. A call with a
 budget is sent as `POST /fuse/query/cypher` with a cursor request (the `GET .../cypher/run` route takes no budget), so
 the answer has the same shape and the query is kept, as with the run route. `timeoutMs` above the server's own HTTP

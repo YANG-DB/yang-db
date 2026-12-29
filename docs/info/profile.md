@@ -77,7 +77,7 @@ The shape of one step, with the types in place of values (the full example, with
   "estimate": "<number>", "actual": 195, "ratio": "<number or null>" }
 ```
 
-A [count over one node](../tutorial/sample/dragons/cypher-count.md#who-counts-opensearch-or-the-engine) that OpenSearch computes is one `count`
+A [count, sum, avg, min or max over one node](../tutorial/sample/dragons/cypher-count.md#who-counts-opensearch-or-the-engine) that OpenSearch computes is one `count`
 request on the node's step: `totalHits` is the nodes counted, and `hits` and `actual` are 0 because no document is read.
 
 ### What is `unattributed` today

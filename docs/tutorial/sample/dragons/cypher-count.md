@@ -1,10 +1,10 @@
-# Counting in Cypher: `RETURN` with `count`
+# Counting and aggregating in Cypher: `count`, `sum`, `avg`, `min`, `max`
 
-From 0.22.0 a `RETURN` can count and group what the pattern matched. The answer is a table of plain values, not the
+From 0.22.0 a `RETURN` can count, add up and group what the pattern matched. The answer is a table of plain values, not the
 matched nodes. It works for any pattern of fixed length: one node, one hop or many.
 
 The end-to-end check (`cypher_count_page_check` in `docker/e2e/doc_queries.py`) runs every query of this page on the Dragons
-tutorial data. It compares the answers with counts made from the tutorial's CSV files.
+tutorial data. It compares the answers with numbers computed from the tutorial's CSV files.
 
 ## Count
 
@@ -20,7 +20,7 @@ MATCH (d:Dragon) RETURN count(*) AS dragons
 
 ## Count per group
 
-Every item that isn't a count is a **grouping key**. How many dragons of each color, the most common first:
+Every item that isn't an aggregate is a **grouping key**. How many dragons of each color, the most common first:
 
 ```cypher
 MATCH (d:Dragon) RETURN d.color, count(*) AS dragons ORDER BY dragons DESC, d.color
@@ -49,6 +49,42 @@ Two hops, the guilds whose members own the most dragons:
 MATCH (g:Guild)<-[m:MemberOf]-(p:Person)-[o:Own]->(d:Dragon) RETURN g.id, g.name, count(DISTINCT d) AS dragons ORDER BY dragons DESC, g.id LIMIT 3
 ```
 
+## Sum, average, smallest and largest
+
+`sum`, `avg`, `min` and `max` take a number property, and `min` and `max` also a date. The three colors with the strongest dragons
+on average:
+
+```cypher
+MATCH (d:Dragon) RETURN d.color, avg(d.power) AS average, min(d.power) AS weakest, max(d.power) AS strongest ORDER BY average DESC LIMIT 3
+```
+
+| d.color | average | weakest | strongest |
+|---|--:|--:|--:|
+| GRAY | 54.43065693430657 | 10 | 95 |
+| GREEN | 53.203252032520325 | 10 | 93 |
+| BLACK | 52.66942148760331 | 10 | 91 |
+
+Without a key, the whole pattern is one row. A date is answered in ISO 8601 in UTC:
+
+```cypher
+MATCH (p:Person) RETURN sum(p.height) AS height, min(p.birthDate) AS first, max(p.birthDate) AS last
+```
+
+The property can be one of a relationship. The three dragons that fired most often, and how hot:
+
+```cypher
+MATCH (a:Dragon)-[f:Fire]->(b:Dragon) RETURN a.id, a.name, count(*) AS fires, avg(f.temperature) AS average, max(f.temperature) AS hottest ORDER BY fires DESC LIMIT 3
+```
+
+| a.id | a.name | fires | average | hottest |
+|---|---|--:|--:|--:|
+| 10 | Declan Valryon | 276 | 373.15942028985506 | 694 |
+| 2 | Duane Ghiscar | 262 | 393.58396946564886 | 700 |
+| 9 | Lexie Caraxes | 196 | 392.0255102040816 | 700 |
+
+**A node that is in several matches is added several times.** In this pattern `sum(b.power)` adds a dragon once for each time it was fired at, as
+Cypher says. `sum(DISTINCT b.power)` would drop equal *values*, not equal nodes, and is refused.
+
 ## What you can write
 
 | Form | Meaning |
@@ -56,7 +92,10 @@ MATCH (g:Guild)<-[m:MemberOf]-(p:Person)-[o:Own]->(d:Dragon) RETURN g.id, g.name
 | `count(*)` | the matches in the group |
 | `count(x)`, a node or relationship of the pattern | the same as `count(*)` |
 | `count(x.p)` | the matches where the property has a value |
-| `count(DISTINCT x)`, `count(DISTINCT x.p)` | the different elements, or the different values; exact |
+| `count(DISTINCT x)`, `count(DISTINCT x.p)` | the different elements, or the different values; always exact |
+| `sum(x.p)` | the sum: a whole number for `int` and `long`, else a decimal. 0 when no match has a value |
+| `avg(x.p)` | the average of the matches that have a value, always a decimal. `null` when none has |
+| `min(x.p)`, `max(x.p)` | the smallest or largest number or date. `null` when no match has a value. `min(DISTINCT x.p)` is the same |
 | `x.p` | a grouping key. Elements without the property are one group, with the key `null` |
 | `AS name` | the column's name. Without it, the column is named by its text, such as `count(*)` |
 | `ORDER BY` | one or more returned columns, by name or written as in the `RETURN`; `null` comes last, or first with `DESC` |
@@ -67,21 +106,28 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 ```
 
 - **Order.** Groups that `ORDER BY` leaves equal come in the order of their keys, and so do all groups without an `ORDER BY`.
-- **No matches.** A count without keys answers one row with 0. A count with keys answers no rows.
-- **Dates.** A date key is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from
-  the index's mapping; if the pattern's indices write the property in different formats, the key is the stored text. Plain rows
+- **No matches.** Without keys the answer is one row: 0 for `count` and `sum`, `null` for the others. With keys it has no rows.
+- **Missing values.** A match without the property is left out of `count(x.p)`, `sum`, `avg`, `min` and `max`. It doesn't count as 0.
+- **Large sums.** A sum of whole numbers outside the 64-bit range answers HTTP 422, as does a decimal sum outside the range of a double. `avg` still
+  answers.
+- **Decimals.** Values are added exactly and rounded once, at the end, so a sum is the same each time. A `float` is added as the 32 bits the index
+  holds: ten times `0.1` is `1.0000000149011612`. Use `double` to avoid that.
+- **Values that aren't one number.** `sum`, `avg`, `min` and `max` answer HTTP 422 if a matched document holds several different values in the
+  property, a text that isn't a number, or a date that can't be read. The message shows the value. They never skip it silently.
+- **Dates.** A date key, `min` or `max` is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from
+  the index's mapping; if the pattern's indices write the property in different formats, the key is the stored text, and `min` and `max` answer HTTP 422. Plain rows
   (`RETURN d.birthDate`) always show the stored text.
 - **Numbers.** A number is the key the index holds: `1.9` in a field of whole numbers is `1`, and an empty text is `null`.
 - **Arrays.** A property that holds several values is one key, not one per value.
 - **Pages.** The first page computes all the groups; later pages read them from memory.
-- **Cursors.** The default, `paths` and `forwardPaths` cursors answer a count. Any other is refused with HTTP 400.
+- **Cursors.** The default, `paths` and `forwardPaths` cursors answer an aggregate. Any other is refused with HTTP 400.
 
 ## Who counts: OpenSearch or the engine
 
-For **one node**, OpenSearch counts the groups in one search and the engine reads no documents. This is the case for
+For **one node**, OpenSearch computes the groups in one search and the engine reads no documents. This is the case for
 `MATCH (d:Dragon) WHERE d.power > 50 RETURN d.color, count(*)`. The traversal budgets and scan limits below don't apply then.
 
-The engine reads the matches and counts them itself, with the same result, when:
+The engine reads the matches and computes the numbers itself, with the same result, when:
 
 - the pattern has a relationship, or there is a `count(DISTINCT ...)`;
 - a key is `d.id` or `d.type`, a `float`, an enum, a point or a vector;
@@ -90,10 +136,13 @@ The engine reads the matches and counts them itself, with the same result, when:
   malformed values, or a text without a `keyword` sub-field;
 - a document has its own routing value;
 - a key is a text like `1.10` or `1e5`, or a whole number of 2^53 or more;
-- there are more groups than `fuse.aggregate.maxGroups`.
+- there are more groups than `fuse.aggregate.maxGroups`;
+- there is a `sum` or `avg` of a `float` or `double`, or a `min` or `max` of a `float`: OpenSearch rounds each time it adds, so its last digits can
+  differ. `sum` and `avg` of whole numbers, and `min` and `max` of whole numbers, `double`s and dates, are computed by OpenSearch;
+- a sum of whole numbers, or one of the numbers, reaches 2^53 (about 9 × 10^15), from where a double can't hold every whole number.
 
-To see which way a count took, run it with [`profile=true`](../../../info/profile.md): the node's step has one `count` request and no
-`search` when OpenSearch counted. If it could have but didn't, the engine's log says why.
+To see which way an aggregate took, run it with [`profile=true`](../../../info/profile.md): the node's step has one `count` request and no
+`search` when OpenSearch computed it. If it could have but didn't, the engine's log says why.
 
 **After a mapping change, index the old documents again.** OpenSearch doesn't find a value that was stored before its field was mapped, or while
 `ignore_above` was lower. Such documents count as having no value, as they do in a `WHERE`.
@@ -104,17 +153,27 @@ These answer HTTP 400 with the code `Unsupported Cypher RETURN`:
 
 | Query (after the `MATCH`) | Do this instead |
 |---|---|
-| `RETURN avg(d.power)`, and `sum`, `min`, `max`, `collect` | [save the matches and aggregate them](projection-and-count.md) |
+| `RETURN collect(d.name)`, and `stDev`, `percentileCont` | return the property itself and page the rows |
+| `RETURN sum(d.name)`: a string, or a date in `sum` or `avg` | `count(d.name)`, or `min` and `max` for a date |
+| `RETURN sum(DISTINCT d.power)`, `avg(DISTINCT ...)` | group by the property and add its keys |
 | `RETURN d, count(*)` | group by `d.id` and the properties you need |
 | `RETURN count(*) + 1` | compute it yourself |
 | `RETURN d.color, count(*) ORDER BY d.power` | order by a returned column |
 | `RETURN DISTINCT d.color, count(*)` | leave out `DISTINCT`: each group is one row already |
 
-Also refused: `RETURN *` with a count, and a count with `shortestPath()`, with a variable-length relationship or with
+Also refused: `RETURN *` with an aggregate, and an aggregate with `shortestPath()`, with a variable-length relationship or with
 `count(...)` in the `WHERE`.
 
 ```cypher
-MATCH (d:Dragon) RETURN avg(d.power)
+MATCH (d:Dragon) RETURN collect(d.name)
+```
+
+```cypher
+MATCH (d:Dragon) RETURN sum(d.name)
+```
+
+```cypher
+MATCH (d:Dragon) RETURN sum(DISTINCT d.power)
 ```
 
 ```cypher
@@ -135,7 +194,7 @@ MATCH (d:Dragon) RETURN DISTINCT d.color, count(*)
 
 ## When a limit is hit: a partial answer
 
-When the engine reads the matches to count them, the time grows with the matches, not with the groups. When a limit stops it, you get the
+When the engine reads the matches, the time grows with the matches, not with the groups. When a limit stops it, you get the
 numbers so far **and a flag on every page**. The flag says what was cut, what that does to the numbers, and how to get the
 full answer:
 
@@ -148,7 +207,8 @@ full answer:
  "columns": ["a.id", "n"], "rows": [ ... ]}
 ```
 
-Always check for `truncated` before you use a count.
+Always check for `truncated` before you use a number. When matches are missing, a count is too low, and a `sum`, `avg`, `min` or `max`
+can be wrong in either direction.
 
 | `budget` | Limit | Setting | What a partial answer holds |
 |---|---|---|---|

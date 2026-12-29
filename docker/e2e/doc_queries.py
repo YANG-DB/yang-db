@@ -13,6 +13,7 @@ open issue are the exception (XFAIL), see text_filter_check. Python 3 standard l
 """
 import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 
 import load_tutorial
 from load_tutorial import http
@@ -1352,7 +1353,7 @@ def cypher_return_page_check(fuse):
 def cypher_count_page_check(fuse):
     """F18: every ```cypher block of docs/tutorial/sample/dragons/cypher-count.md. The groups and counts are computed here
     from the tutorial's CSV files, so nothing is compared with the engine's own answer; a refused query names the reason.
-    Also: a partial count is flagged with its effect and alternatives, refused with onBreach fail, and paged.
+    Also: which way ran, from the profile; a partial count is flagged with its effect and alternatives, refused with onBreach fail, and paged.
     Returns the number of failed checks."""
     import csv
     dragons_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "tutorial", "sample", "dragons")
@@ -1367,11 +1368,20 @@ def cypher_count_page_check(fuse):
     dragons, guilds = ({r["id"]: r for r in rows_of(name)} for name in ("Dragons", "Guilds"))
     people = {r["id"] for r in rows_of("Person")}
     colors = Counter(d["color"] for d in dragons.values())
-    fires, targets = Counter(), defaultdict(set)
+    powers = defaultdict(list)
+    for d in dragons.values():
+        powers[d["color"]].append(int(d["power"]))
+    heights, births = ([int(r[name]) for r in rows_of("Person")] for name in ("height", "birthDate"))
+
+    def iso(millis):
+        return (datetime(1970, 1, 1) + timedelta(milliseconds=millis)).isoformat(timespec="milliseconds") + "Z"
+
+    fires, targets, heat = Counter(), defaultdict(set), defaultdict(list)
     for r in rows_of("Fire"):
         if r["entityA.id"] in dragons and r["entityB.id"] in dragons:
             fires[r["entityA.id"]] += 1
             targets[r["entityA.id"]].add(r["entityB.id"])
+            heat[r["entityA.id"]].append(int(r["temperature"]))
     owned, guild_dragons = defaultdict(set), defaultdict(set)
     for r in rows_of("OwnsDragon"):
         if r["entityA.id"] in people and r["entityB.id"] in dragons:
@@ -1381,6 +1391,8 @@ def cypher_count_page_check(fuse):
             guild_dragons[r["entityB.id"]] |= owned[r["entityA.id"]]
 
     by_color = "MATCH (d:Dragon) RETURN d.color, count(*) AS dragons ORDER BY dragons DESC, d.color"
+    by_average = ("MATCH (d:Dragon) RETURN d.color, avg(d.power) AS average, min(d.power) AS weakest, max(d.power) AS strongest "
+                  "ORDER BY average DESC LIMIT 3")
     fire = "MATCH (a:Dragon)-[f:Fire]->(b:Dragon) RETURN a.id, "
     tables = {  # query -> (columns, rows in order)
         "MATCH (d:Dragon) RETURN count(*) AS dragons": (["dragons"], [[len(dragons)]]),
@@ -1392,9 +1404,18 @@ def cypher_count_page_check(fuse):
             [i, guilds[i]["name"], len(ds)] for i, ds in sorted(guild_dragons.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:3]]),
         "MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color SKIP 2 LIMIT 3": (
             ["color", "named"], [[c, colors[c]] for c in sorted(colors)[2:5]]),
+        by_average: (["d.color", "average", "weakest", "strongest"], sorted(
+            ([c, sum(v) / len(v), min(v), max(v)] for c, v in powers.items()), key=lambda r: -r[1])[:3]),
+        "MATCH (p:Person) RETURN sum(p.height) AS height, min(p.birthDate) AS first, max(p.birthDate) AS last": (
+            ["height", "first", "last"], [[sum(heights), iso(min(births)), iso(max(births))]]),
+        fire + "a.name, count(*) AS fires, avg(f.temperature) AS average, max(f.temperature) AS hottest ORDER BY fires DESC LIMIT 3": (
+            ["a.id", "a.name", "fires", "average", "hottest"],
+            [[i, dragons[i]["name"], n, sum(heat[i]) / n, max(heat[i])] for i, n in fires.most_common(3)]),
     }
     refused = {  # query -> text the error holds
-        "MATCH (d:Dragon) RETURN avg(d.power)": "only count is",
+        "MATCH (d:Dragon) RETURN collect(d.name)": "only count, sum, avg, min and max are",
+        "MATCH (d:Dragon) RETURN sum(d.name)": "sum needs a number",
+        "MATCH (d:Dragon) RETURN sum(DISTINCT d.power)": "only count takes DISTINCT",
         "MATCH (d:Dragon) RETURN d, count(*)": "grouping by the whole element 'd'",
         "MATCH (d:Dragon) RETURN count(*) + 1": "an expression on an aggregate",
         "MATCH (d:Dragon) RETURN d.color, count(*) ORDER BY d.power": "is not a returned column",
@@ -1417,11 +1438,11 @@ def cypher_count_page_check(fuse):
     for q, mention in refused.items():
         err = str(run(fuse, q).get("error"))
         report(err.startswith("HTTP 400") and mention in err, q, err)
-    for q, sent in ((by_color, "count"), ("MATCH (d:Dragon) RETURN d.color, count(DISTINCT d.name) AS names", "search")):
+    for q, sent in ((by_color, "count"), (by_average, "count"), ("MATCH (d:Dragon) RETURN d.color, count(DISTINCT d.name) AS names", "search")):
         profile = http("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(
             {"cypher": q, "ontology": "Dragons", "pageSize": "1000", "profile": "true"}))["profile"]
         requests = profile["steps"][0]["requests"]
-        report(set(requests) == {sent}, f"counted by {'OpenSearch' if sent == 'count' else 'the engine'}: {q}", requests)
+        report(set(requests) == {sent}, f"computed by {'OpenSearch' if sent == 'count' else 'the engine'}: {q}", requests)
     err = str(run(fuse, by_color, "csv").get("error"))
     report(err.startswith("HTTP 400") and "the csv cursor is not supported" in err, "refused: the csv cursor", err)
 

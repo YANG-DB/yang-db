@@ -158,10 +158,38 @@ public class CypherAggregateTranslatorTest {
     }
 
     @Test
+    public void testSumAvgMinAndMaxTakeAPropertyAndFetchIt() {
+        AsgQuery query = translate(PATTERN + "RETURN p.id, sum(p.height) AS total, AVG(p.height), min(p.birthDate) AS oldest, max(DISTINCT p.height) AS top "
+                + "ORDER BY avg(p.height) DESC");
+        List<Column> columns = query.getAggregation().getColumns();
+        assertColumn(columns.get(1), "total", Function.sum, false, "p", "height");
+        assertColumn(columns.get(2), "AVG(p.height)", Function.avg, false, "p", "height");
+        assertColumn(columns.get(3), "oldest", Function.min, false, "p", "birthDate");
+        assertColumn(columns.get(4), "top", Function.max, false, "p", "height");
+        assertEquals("2 desc", order(query.getAggregation()));
+        assertEquals("each property once", Arrays.asList("id", "height", "birthDate"), query.getReturnSpec().get("p"));
+    }
+
+    @Test
+    public void testAPropertyThatCanNotBeAddedOrComparedIsRefusedWithItsType() {
+        assertReturnRefused("RETURN sum(d.name)", "'sum(d.name)' is not supported: sum needs a number", "'name' is string");
+        assertReturnRefused("RETURN avg(p.birthDate)", "avg needs a number, and the type of 'birthDate' is date");
+        assertReturnRefused("RETURN min(p.firstName)", "min needs a number or a date, and the type of 'firstName' is string");
+        assertReturnRefused("RETURN max(p.gender)", "max needs a number or a date");
+        assertReturnRefused("RETURN sum(d.id)", "'id' is string");
+        assertReturnRefused("RETURN max(r.startDate), sum(r.startDate)", "'sum(r.startDate)' is not supported: sum needs a number, and");
+        assertReturnRefused("RETURN sum(d.nonsense)", "no property 'nonsense'");
+        assertReturnRefused("RETURN sum(d)", "sum takes a property of a pattern variable, such as sum(p.age)");
+        assertReturnRefused("RETURN max(p.height * 2)", "max takes a property");
+        assertReturnRefused("RETURN sum(DISTINCT p.height)", "'sum(DISTINCT p.height)' is not supported: only count takes DISTINCT");
+        assertReturnRefused("RETURN avg(DISTINCT p.height)", "'avg(DISTINCT p.height)' is not supported");
+    }
+
+    @Test
     public void testOtherAggregatesAreRefusedByName() {
-        for (String aggregate : new String[]{"sum(d.power)", "avg(d.power)", "min(d.power)", "max(d.power)", "collect(d.name)",
-                "stDev(d.power)", "percentileCont(d.power, 0.5)"}) {
-            assertReturnRefused("RETURN p.id, " + aggregate, "the aggregate '", aggregate.substring(0, aggregate.indexOf('(')), "only count is");
+        for (String aggregate : new String[]{"collect(d.name)", "stDev(d.power)", "percentileCont(d.power, 0.5)"}) {
+            assertReturnRefused("RETURN p.id, " + aggregate, "the aggregate '", aggregate.substring(0, aggregate.indexOf('(')),
+                    "only count, sum, avg, min and max are");
         }
     }
 
