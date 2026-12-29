@@ -495,7 +495,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **How found:** reading the code. `LoggingCursor`, around every cursor, let only a budget's refusal through (Q53) and wrapped any other. The text survived, the status and code didn't. Slice 3's refusals (a sum out of range, a value that isn't a number) are thrown there.
 - **Fix:** every `FuseError.Refusal` goes up as it is. Tested in `LoggingCursorBudgetTest`, not over HTTP.
 
-### Q103 — The `graphHierarchy` cursor still merged two entities of different types that share an id · **fixed** (0.22.0; found 2026-12-28 by reading the code, in the review of #628)
+### Q105 — The `graphHierarchy` cursor still merged two entities of different types that share an id · **fixed** (0.22.0; found 2026-12-28 by reading the code, in the review of #628)
 - **Seen:** a match with a Person 0 and a Dragon 0 gave one entity: the first one's type and the tags of both; the other's properties were lost, or added to it when the two had a different number of properties. The pair counted as one towards the page size. Q36 fixed this for `graph` in 0.16.0, but for `graphHierarchy` only in a class that no cursor type uses. Reproduced with the real cursor over stub rows, not in Docker. The Dragons extension's logical graph cursor wraps the same class.
 - **Fix:** `NewGraphHierarchyTraversalCursor` keys elements by type and id, with the `graph` cursor's `GraphTraversalCursor.key`, in the graph and in the count.
 - **What clients see** (changes answers):
@@ -1167,7 +1167,7 @@ Found by 7.13 (2026-12-04, CI diagnostics) on QG, `match (p1:Person)-[own1:Own]-
   entity matched by two tags is still one element with both tags. Tests: `GraphTraversalCursorTest`. The 7.11b e2e
   graph check still skips ids shared by two types. **Correction (2026-12-28):** 0.16.0 did not fix `graphHierarchy`,
   though this entry and the v0.16.0 notes said so: the change went into `GraphHierarchyTraversalCursor`, which no
-  cursor type uses. The one in use was fixed in Q103.
+  cursor type uses. The one in use was fixed in Q105.
 - **Graph cursor tag filter:** does not change answers, left as is. It compares a `Set` with a `String`, but the set
   it reads (`entityTags`) is never filled, so the filter passes everything whatever the types; it only limits which
   tags get calculated fields, and every page needs them. Dead code, not a wrong answer.

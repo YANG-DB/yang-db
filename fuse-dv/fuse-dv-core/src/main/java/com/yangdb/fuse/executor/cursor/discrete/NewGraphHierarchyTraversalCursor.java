@@ -105,7 +105,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
     //region Cursor Implementation
     /**
      * a page is one row, read on until it has {@code numResults} counted elements (an element is its type and id: a
-     * Person 0 and a Dragon 0 are two, Q103) that no earlier page had. After the first page, one that finds no match
+     * Person 0 and a Dragon 0 are two, Q105) that no earlier page had. After the first page, one that finds no match
      * has no row
      */
     @Override

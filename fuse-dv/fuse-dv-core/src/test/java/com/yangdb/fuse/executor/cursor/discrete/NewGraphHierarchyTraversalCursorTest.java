@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * a graph hierarchy cursor's page is one row, the graph of the elements it counted: a repeated page size reaches the end
- * (Q96, Q96b). An element is its type and id: a Person 0 and a Dragon 0 are two (Q36, Q103)
+ * (Q96, Q96b). An element is its type and id: a Person 0 and a Dragon 0 are two (Q36, Q105)
  */
 public class NewGraphHierarchyTraversalCursorTest {
 
