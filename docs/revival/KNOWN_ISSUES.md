@@ -539,7 +539,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q107 — Load requests in parallel fail when their rows hold dates · **open** (found 2026-12-29 while testing the aggregation benchmark locally)
 - **Seen:** two CSV loads of `Own` edges at once (250,000 rows each, with `startDate` and `endDate`) stopped with `load stopped: java.lang.NumberFormatException: For input string: ""`, in 3 of 5 tries, against a local engine and OpenSearch 2.19.7. One at a time, the same files load.
-- **Cause:** every request shares one static `SimpleDateFormat`, `DataTransformer.Utils.sdf`, which `CSVTransformer` (CSV loads) and `EntityTransformer` (graph loads) use without a lock, and that class is not safe for several threads. Graph loads were not tried. The trace ends in `SimpleDateFormat.parse`, called from `DataLoaderUtils.validateValue`.
+- **Cause:** every request shares one static `SimpleDateFormat`, `DataTransformer.Utils.sdf`, which `CSVTransformer` (CSV loads) and `EntityTransformer` (graph loads) use without a lock (`ProjectionTransformer` uses it too), and that class is not safe for several threads. Graph loads were not tried. The trace ends in `SimpleDateFormat.parse`, called from `DataLoaderUtils.validateValue`.
 - **Could also happen, not seen:** a wrong date stored without an error, which is a known effect of sharing this class. Nobody has compared the dates after a parallel load.
 - **Not affected:** rows without dates, such as the AWS smoke's Horse rows (`load_streams`), and `load.bulk.inFlight`, which parses on one thread.
 - **Workaround:** send loads that hold dates one at a time. **Fix to make:** a `DateTimeFormatter`, or a format per request, in place of the shared one.

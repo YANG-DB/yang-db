@@ -229,6 +229,8 @@ def agg_bench_rows(a):
          ("Aggregation benchmark: runs per case", f"{num(a.get('cold_runs')) or 'n/a'} cold, {num(a.get('warm_runs')) or 'n/a'} warm"),
          ("Aggregation benchmark: max groups", num(a.get("max_groups"))),
          ("Aggregation benchmark: engine heap peak, GC, bytes OpenSearch read", None)]   # the script does not read them
+    if a.get("partial"):
+        r.insert(0, ("Aggregation benchmark: INCOMPLETE", f"the run was cut off after {len(a['cases'])} cases; the others did not run"))
     for c in a["cases"]:
         w, label = c.get("wall_ms") or {}, f"Aggregation: {c.get('title') or c.get('id')}"
         if c.get("status") == "ok":

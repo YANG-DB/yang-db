@@ -589,14 +589,21 @@ def ensure_dataset(engine, domain, n, edges, base=None):
         parts = [("Horse", "vertex", rows_csv, 1)] + ([("Own", "edge", own_csv, 2), ("OriginatedIn", "edge", origin_csv, 2)] if edges else [])
         for label, kind, make, copies in parts:
             t = time.time()
-            load_chunks(engine, label, kind, lambda first, count, make=make: make(first, count, base), n)
+            try:
+                load_chunks(engine, label, kind, lambda first, count, make=make: make(first, count, base), n)
+            except Exception as e:  # noqa: BLE001 - the parts loaded before it keep their seconds
+                return out, [sc.masked(f"{type(e).__name__}: {e}", sc.mask_extra)[:400]]
             out["load_parts"].append({"label": label, "rows": n, "documents": n * copies, "seconds": round(time.time() - t, 1)})
             print(json.dumps(out["load_parts"][-1]), flush=True)
         seconds = [p["seconds"] for p in out["load_parts"]]
         out.update(load_seconds=round(sum(seconds), 1), load_rows_per_second=round(n / max(seconds[0], 0.1)), edges_loaded=edges)
         os_json(domain, "/horse,person,kingdom,own,originatedin/_refresh")
     else:
-        out["edges_loaded"] = edges and "resumed: edges assumed loaded with the rows"
+        for index in ("own", "originatedin") if edges else ():   # an earlier run may have loaded the rows alone, or stopped in its edges
+            stored = os_json(domain, f"/{index}/_count", {"query": {"match_all": {}}})["count"]
+            if stored < 2 * n:
+                return out, [f"the rows are loaded but {index} holds {stored} documents, the edges of {n} rows are {2 * n}: delete the benchmark's rows and edges and load again"]
+        out["edges_loaded"] = edges
     out["keys"], problems = calibrate(domain, n)
     return out, problems
 

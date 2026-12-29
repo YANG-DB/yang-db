@@ -95,7 +95,7 @@ Reproduced with 20,000 rows on a local OpenSearch 2.19.7 and engine, where the s
 |---|---|---|
 | The keys were `text`: OpenSearch answered the aggregation HTTP 400, and the harness turned that into `None` | the calibration failed after the load | keys mapped before the load; every refused read is reported with its status |
 | No Person and no Kingdom in the index (the EC2 run loads no tutorial rows) | all 6 hop cases would have failed | the harness loads them when missing |
-| The engine's `maxNodes`, `maxFrontier` and `maxEdgesPerNode` were sized to `scale_rows`, not to the benchmark's rows | the hop cases would have been cut short or refused | `smoke.sh` sizes them to both |
+| The engine's `maxNodes` was sized to `scale_rows` only, and `maxFrontier` and `maxEdgesPerNode` were the image's own (1,000,000 and 100,000) | the hop cases would have been cut short or refused | `smoke.sh` sizes them to the benchmark's rows too |
 | Saved rows were counted in `projection_dragons`, but the engine writes this ontology's to `projection_dragonsaggbench`; the count was also never passed to the check | both projection cases would have failed | the right index and count; the cleanup deletes that index |
 
 After the fixes all 37 cases of slices 1 to 3 passed locally at 20,000 rows, with the budgets in the same proportion to the rows as on AWS. **Not covered by that:** the run's own scale, OpenSearch 3.9,
@@ -105,5 +105,5 @@ signed calls and the role's permissions.
 
 1. After slice 1 merges: run `count` at **1M**, then **10M** (the whole slice-1 table; slices 2 and 3 show as skipped).
 2. After slices 2 and 3: the full matrix at 1M and 10M, then 100M for the cases that fit (no hops).
-3. **Each AWS run only on the owner's explicit word.** Nothing here has been run on AWS.
+3. **Each AWS run only on the owner's explicit word.** Two were started on 2026-12-29; no case has run on AWS yet.
 4. A person checks the `agg_bench` key, commits the result file, and fills the "measured" column of this page.

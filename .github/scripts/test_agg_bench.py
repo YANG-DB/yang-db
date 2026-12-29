@@ -452,6 +452,34 @@ class LoadToCalibration(unittest.TestCase):
         self.assertEqual('"id","name"\n"0","Agg end 0"\n"1","Agg end 1"\n', ab.ends_csv(0, 2).decode())
         self.assertEqual([("Horse", N), ("Own", 2 * N), ("OriginatedIn", 2 * N)], [(p["label"], p["documents"]) for p in out["load_parts"]])
 
+    def test_a_rerun_whose_edges_are_missing_or_cut_short_says_so_and_a_complete_one_goes_on(self):
+        for own, origin, bad in ((2 * N, 2 * N, None), (0, 2 * N, "own holds 0"), (2 * N, N, f"originatedin holds {N}")):
+            domain = FakeDomain(docs_of())
+            real, counts = domain.call, {"/own/_count": own, "/originatedin/_count": origin}
+            with mock.patch.object(domain, "call", side_effect=lambda m, p, b=None: (200, json.dumps({"count": counts[p]})) if p in counts else real(m, p, b)), \
+                    mock.patch.object(ab, "register"):
+                out, problems = ab.ensure_dataset(None, domain, N, True)
+            self.assertEqual(bad is None, out["edges_loaded"])
+            self.assertEqual([], problems) if bad is None else self.assertIn(bad, problems[0])
+
+    def test_a_load_that_fails_in_its_edges_keeps_the_seconds_of_the_rows(self):
+        domain = LoadingDomain(persons=8)
+        load = domain.load
+
+        def stop_at_own(engine, label, kind, make, n):
+            if label == "Own":
+                raise RuntimeError("load of Own: HTTP 500")
+            load(engine, label, kind, make, n)
+        domain.load = stop_at_own
+        out, problems = self.dataset(domain, edges=True)
+        self.assertEqual(["RuntimeError: load of Own: HTTP 500"], problems)
+        self.assertEqual(["Horse"], [p["label"] for p in out["load_parts"]])
+
+    def test_the_names_and_limits_the_smoke_scripts_repeat_are_the_benchmarks(self):
+        self.assertTrue(ab.sc.smoke_owned_index(ab.PROJECTION_INDEX))
+        with open(os.path.join(ROOT, "docs", "deploy", "aws", "smoke", "smoke.sh")) as f:
+            self.assertIn(f'"$AGG_ROWS" -le {ab.HOP_MAX_ROWS} ]', f.read())
+
     def test_the_load_speed_is_the_horse_rows_alone_and_the_edges_have_their_own_seconds(self):
         clock = iter([0, 10, 10, 60, 60, 90])   # Horse 10 s, Own 50 s, OriginatedIn 30 s
         with mock.patch.object(ab.time, "time", lambda: next(clock)):
