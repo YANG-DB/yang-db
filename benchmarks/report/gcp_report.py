@@ -17,7 +17,7 @@ OUT = os.path.join(base.ROOT, "docs", "benchmarks", "gcp.html")
 # What a run's file does not hold: its title, and how many checks the fraud showcase has (counted in the run's checks.log).
 RUNS = {"gke-1m": {"title": "GKE, 1,000,000 rows", "fraud_checks": 19},
         "gke-10m": {"title": "GKE, 10,000,000 rows", "fraud_checks": 19},
-        "gke-100m": {"title": "GKE, 100,000,000 rows", "fraud_checks": 19}}
+        "gke-100m": {"title": "GKE, 100,000,000 rows", "fraud_checks": None}}  # no checks.log count for this run: not invented
 # The rows of the AWS table that need another name here.
 LABELS = {"AWS cost of the run": "Cost of the run",
           "Domain write thread pool: requests rejected": "OpenSearch write thread pool: requests rejected",
@@ -81,7 +81,8 @@ def table_rows(d):
 def run_section(name, d):
     info, get, num = RUNS[name], base.get, base.num
     failed = (get(d, "checks", "failed") or 0) + (get(d, "fraud", "failed") or 0)
-    total = get(d, "checks", "passed") + get(d, "checks", "failed") + info["fraud_checks"]
+    fraud_n = info["fraud_checks"]
+    total = get(d, "checks", "passed") + get(d, "checks", "failed") + (fraud_n or 0)
     lat = d.get("latency_ms_with_bulk_rows") or {}
     conc = d.get("concurrency_with_bulk_rows") or {}
     load_ = d.get("bulk_load") or {}
@@ -93,7 +94,8 @@ def run_section(name, d):
     out = [f'<section id="{name}"><div class="wrap"><div class="eyebrow">Run of {esc(d.get("date") or "")}{" (" + esc(d["date_timezone"]) + ")" if d.get("date_timezone") else ""}</div><h2>{esc(info["title"])}</h2>',
            '<div class="fact">' + "".join(f"<span>{esc(k)} <b>{base.cell(v)}</b></span>" for k, v in facts) + "</div>",
            '<div class="tiles">',
-           tile("Checks passed", f"{total - failed} of {total}", "smoke test and fraud showcase"),
+           tile("Checks passed", f"{total - failed} of {total}", "smoke test and fraud showcase") if fraud_n else
+           tile("Smoke checks passed", f"{get(d, 'checks', 'passed')}, {get(d, 'checks', 'failed')} failed", "fraud phase: " + ("pass" if not get(d, "fraud", "failed") else "fail") + " (as the harness printed; its checks are not counted here)"),
            tile("Loading", num(load_.get("rows_per_second")), f"rows per second, {num(load_.get('rows_stored'))} rows in {num(load_.get('seconds'), 's')}"),
            tile("One hop", num(get(lat, "one hop MemberOf", "p50"), "ms"), f"median, with {num(d.get('bulk_rows'))} rows loaded"),
            tile("At once", num(conc.get("queries_per_second")), f"queries per second, {conc.get('workers')} workers, {conc.get('right')} of {conc.get('queries')} right"),

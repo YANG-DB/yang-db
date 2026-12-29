@@ -59,7 +59,7 @@ on a GitHub runner. The numbers show that it works and what to expect here. **Th
 
 ### Rerun passed (2026-12-29)
 
-Results: [gke-100m.json](gcp/gke-100m.json), numbers and notes in [the results page](gcp/README.md#third-run-100000000-rows-2026-12-29), charts in the [report](gcp.html#gke-100m). Same cluster (3 x `n2-standard-4`, one OpenSearch pod, OpenSearch 3.10.1), engine image as the file records it. The rerun ran after #645 (partial logs, `READ_BACK_CAP`). **SMOKE PASS and FRAUD PASS; the cluster was deleted afterwards.** Cost and the total wall time of the run: not measured. The full count of every loaded row is **not measured: skipped above 10,000,000 rows**; the load checkpoints (10M and 50M) reconciled.
+Results: [gke-100m.json](gcp/gke-100m.json), numbers and notes in [the results page](gcp/README.md#third-run-100000000-rows-2026-12-29), charts in the [report](gcp.html#gke-100m). Same cluster (3 x `n2-standard-4`, one OpenSearch pod, OpenSearch 3.10.1), engine image as the file records it: **0.20.0, so this run says nothing about the 0.22.0 engine** (it used the #645 harness). The rerun ran after #645 (partial logs, `READ_BACK_CAP`). **SMOKE PASS and FRAUD PASS; the cluster was deleted afterwards (from the harness output, not in the results file).** Cost and the total wall time of the run: not measured. The full count of every loaded row is **not measured: skipped above 10,000,000 rows**; the load checkpoints (10M and 50M) reconciled.
 
 The cause of the first failure was probably the client pod running out of memory in that read-back, but this is **not established**; the rerun skips the read-back, so it does not show whether the read-back would finish.
 

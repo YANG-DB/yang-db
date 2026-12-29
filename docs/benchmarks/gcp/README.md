@@ -93,9 +93,9 @@ Saved results (projections; rows saved are the rows of the normal run, both chec
 
 ## Third run: 100,000,000 rows (2026-12-29)
 
-The 100M rerun (step 3 of [the plan](../GCP_BENCHMARK_PLAN.md), one OpenSearch pod): **SMOKE PASS and FRAUD PASS, no failed check** (60 checks of the smoke test passed, 0 failed; the fraud showcase 0 failed). It ran after #645, which made the harness write partial logs and skip the full count of every loaded row above 10,000,000 rows. The numbers are from [gke-100m.json](gke-100m.json); the same run with charts: the [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html#gke-100m). The first attempt failed and stays recorded below.
+The 100M rerun (step 3 of [the plan](../GCP_BENCHMARK_PLAN.md), one OpenSearch pod): **SMOKE PASS and FRAUD PASS, no failed check** (60 smoke checks passed, 0 failed; the fraud phase printed pass, and its number of checks is not counted here). It ran after #645, which made the harness write partial logs and skip the full count of every loaded row above 10,000,000 rows. The numbers are from [gke-100m.json](gke-100m.json); the same run with charts: the [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html#gke-100m). The first attempt failed and stays recorded below.
 
-Setup: three `n2-standard-4` machines in `us-central1-a`, one each for OpenSearch, the engine and the client; OpenSearch 3.10.1 (self-managed, one node), engine image `ghcr.io/yang-db/yang.db:0.20.0` as the results file records it, 2g engine heap, 50 GB disk, one shard, no replicas. The engine's budgets were raised by `gke.sh`, as in [the runbook](../../deploy/gcp/smoke/README.md#100-million-rows).
+Setup: three `n2-standard-4` machines in `us-central1-a`, one each for OpenSearch, the engine and the client; OpenSearch 3.10.1 (self-managed, one node), engine image `ghcr.io/yang-db/yang.db:0.20.0` as the results file records it (**this run used the 0.20.0 engine image with the #645 harness, so it says nothing about the 0.22.0 engine**), 2g engine heap, 50 GB disk, one shard, no replicas. The engine's budgets were raised by `gke.sh`, as in [the runbook](../../deploy/gcp/smoke/README.md#100-million-rows).
 
 | Measure | Result |
 |---|---|
@@ -105,7 +105,7 @@ Setup: three `n2-standard-4` machines in `us-central1-a`, one each for OpenSearc
 | Size on disk | 9,041,433,370 bytes primary for 100,000,500 documents = 90.4 bytes per row, 1 shard, 0 replicas |
 | Count of all Horses | **not measured: skipped above 10,000,000 rows** (`READ_BACK_CAP`) |
 | Write and search thread-pool rejections | 0 and 0 |
-| Cluster | deleted afterwards |
+| Cluster | deleted afterwards (from the harness output; not in the results file) |
 
 Saved results (projections):
 

@@ -38,7 +38,8 @@ class GcpReport(unittest.TestCase):
         d = self.runs["gke-100m"]
         self.assertEqual((100000000, 0, 25714, 400), (d["bulk_load"]["rows_stored"], d["bulk_load"]["failed_rows"], d["bulk_load"]["rows_per_second"], d["bulk_load"]["requests"]))
         self.assertEqual((0, 60), (d["checks"]["failed"], d["checks"]["passed"]))
-        for want in ("GKE, 100,000,000 rows", "25,714", "54,668 ms", "79 of 79"):
+        for want in ("GKE, 100,000,000 rows", "25,714", "54,668 ms", "fraud phase: pass")
+        self.assertNotIn("79 of 79", self.page):
             self.assertIn(want, self.page)
 
     def test_the_headline_counts_both_suites(self):
