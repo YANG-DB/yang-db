@@ -126,7 +126,7 @@ public class CsvLoadStreamingTest {
         Assert.assertEquals(ROWS, response[0].getResponses().get(1).getSuccesses().size());
         Assert.assertTrue(response[0].getResponses().get(1).getFailures().isEmpty());
     }
-    private static CSVTransformer.CsvElement csv(String label, Reader content) {
+    static CSVTransformer.CsvElement csv(String label, Reader content) {
         return new CSVTransformer.CsvElement() {
             @Override
             public String label() {

@@ -157,7 +157,7 @@ public class ProjectionTransformer implements DataTransformer<DataTransformerCon
             element.put(pType, geoPoint(value));
             return;
         }
-        Object result = parseValue(type, value, sdf);
+        Object result = parseValue(type, value, sdf.get());
         //all primitive non string types
         element.put(pType, result.toString());
     }

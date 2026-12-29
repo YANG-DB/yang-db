@@ -32,13 +32,13 @@ public interface DataTransformer<T,G> {
     class Utils {
         public static final String INDEX = "Index";
         public static final String TYPE = "type";
-        public static SimpleDateFormat sdf;
-
-        static {
-            //todo load the pattern from the application.conf ${assembly}.storage_dateFormat
-            sdf = new SimpleDateFormat(GlobalConstants.DEFAULT_DATE_FORMAT);
-            sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-        }
+        /** one per thread: a format shared by requests in parallel gives wrong dates (KNOWN_ISSUES Q107) */
+        //todo load the pattern from the application.conf ${assembly}.storage_dateFormat
+        public static final ThreadLocal<SimpleDateFormat> sdf = ThreadLocal.withInitial(() -> {
+            SimpleDateFormat format = new SimpleDateFormat(GlobalConstants.DEFAULT_DATE_FORMAT);
+            format.setTimeZone(TimeZone.getTimeZone("UTC"));
+            return format;
+        });
 
 
     }

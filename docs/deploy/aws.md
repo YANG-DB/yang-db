@@ -516,6 +516,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   The engine retries a rejected chunk, so a few 429s slow a load down but don't fail it; many 429s in the domain's
   metrics mean fewer parallel loads or a smaller `maxMb`. The 512 MB heap of the Docker quickstart (a 51 MB limit)
   is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`benchmarks/engine/load_profile.py`).
+- **Rows with dates: one load request at a time up to 0.22.0.** Those engines can store wrong dates without an error when
+  two loads run at once ([KNOWN_ISSUES](../revival/KNOWN_ISSUES.md) Q107, which also says what to do with data already loaded so).
 - **Several bulks in flight in one load** (`load.bulk.inFlight`, 1 by default, at most 8). With 1 a load waits for each
   bulk before it reads on. With more, one load asks for up to that many bulks of indexing pressure on the domain and
   holds as many in the engine's heap (5 MB of source text each by default; the heap they take is more, not measured). The engine opens at most 10 connections to
