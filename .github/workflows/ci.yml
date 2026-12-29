@@ -443,7 +443,8 @@ jobs:
 
       # Rehearsal of the AWS smoke test's checks (docs/deploy/aws/smoke): the same loads, counts, hops and fuse_system
       # calls on this plain OpenSearch, so a flaw in a check shows here and not in a paid run on a real domain. It
-      # reloads the same tutorial data (--reset), so the steps after it see what they did before. Takes about 90 s,
+      # reloads the same tutorial data (--reset), so the steps after it see what they did before. The bulk load runs in 4 requests, 2 at a
+      # time (--load-streams), and the projection of 10 rows is the second-field filter of projection_query (distance < 1 alone picks 20). Takes about 90 s,
       # of which 70 are the wait that makes the saved projection old enough for DELETE /fuse/projection?olderThan=1m; it also
       # runs the production rows (latency, concurrency, a restart of the engine) and the index-settings probe.
       - name: AWS smoke checks, rehearsal (no AWS)
@@ -453,7 +454,7 @@ jobs:
           MCP_JAR="$(ls "$PWD"/fuse-mcp/target/fuse-mcp-*-jar-with-dependencies.jar | head -1)"
           test -f "$MCP_JAR"
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --reset \
-            --feature-checks --mcp-cmd "java -jar $MCP_JAR" --bulk-rows 20000 --projection-sizes 1000,10000 --restore-after-bulk --restart-cmd "docker restart dragons-graph" --summary "$GITHUB_STEP_SUMMARY" | tee smoke-rehearsal.log
+            --feature-checks --mcp-cmd "java -jar $MCP_JAR" --bulk-rows 20000 --bulk-request-rows 5000 --load-streams 2 --projection-sizes 10,1000,10000 --restore-after-bulk --restart-cmd "docker restart dragons-graph" --summary "$GITHUB_STEP_SUMMARY" | tee smoke-rehearsal.log
           python3 docs/deploy/aws/smoke/smoke_checks.py --local-opensearch http://localhost:9200 --phase probe \
             --summary "$GITHUB_STEP_SUMMARY" | tee -a smoke-rehearsal.log
 

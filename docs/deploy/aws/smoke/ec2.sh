@@ -20,6 +20,7 @@
 #   SMOKE_EC2_INSTANCE_TYPE   one of INSTANCE_TYPES
 #   SMOKE_EC2_PROFILE, SMOKE_EC2_SUBNET, SMOKE_EC2_SG   the instance profile's name, the subnet and the security group (environment secrets)
 #   SMOKE_EC2_LONG_RUN        true: the run may outlast one job (wait first)
+#   SMOKE_LOAD_STREAMS, SMOKE_INDEX_SHARDS, SMOKE_LOAD_SWEEP   parallel load streams, primary shards, the load sweep (smoke.sh; checked by its preflight)
 #   SMOKE_SLICE_TEST          true: after a normal run that passed, slice_test.py on the same rows (at most SLICE_TEST_MAX_ROWS)
 #   SMOKE_AGG_ROWS            with SMOKE_AGG_BENCH: the rows agg_bench loads (empty: SMOKE_PROJECTION_ROWS, as before). Its ids start above the load's
 #   SMOKE_AGG_BENCH           true: after a normal run that passed (and the slice test, if on), agg_bench.py with SMOKE_PROJECTION_ROWS generated rows
@@ -176,8 +177,8 @@ cmd_start() {
     args="$args--scale ec2 --engine-host $SMOKE_EC2_INSTANCE_TYPE"
     export SMOKE_CHECK_ARGS="$args" SMOKE_INSTANCE_PROFILE=true
     for name in AWS_REGION OPENSEARCH_VERSION SMOKE_ENDPOINT SMOKE_ENGINE_IMAGE SMOKE_ENGINE_HEAP SMOKE_PROJECTION_RUN SMOKE_PROJECTION_ROWS \
-        SMOKE_USE_EXISTING_DOMAIN SMOKE_INSTANCE_PROFILE SMOKE_CHECK_ARGS; do
-        settings="$settings $(printf -- '--setenv=%s=%q' "$name" "${!name}")"
+        SMOKE_USE_EXISTING_DOMAIN SMOKE_INSTANCE_PROFILE SMOKE_CHECK_ARGS SMOKE_LOAD_STREAMS SMOKE_INDEX_SHARDS SMOKE_LOAD_SWEEP; do
+        settings="$settings $(printf -- '--setenv=%s=%q' "$name" "${!name:-}")"
     done
     [ "${SMOKE_SLICE_TEST:-false}" != true ] || settings="$settings --setenv=SMOKE_SLICE_TEST=true"
     [ "${SMOKE_AGG_BENCH:-false}" != true ] || settings="$settings --setenv=SMOKE_AGG_BENCH=true --setenv=SMOKE_AGG_ROWS=$(printf '%q' "${SMOKE_AGG_ROWS:-}")"

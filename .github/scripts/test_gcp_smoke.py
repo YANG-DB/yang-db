@@ -184,7 +184,7 @@ class GkeScript(unittest.TestCase):
             self.assertNotIn("__", conf.replace("__NODE", ""))
 
     def test_the_formulas_are_those_of_the_aws_smoke(self):
-        aws = subprocess.run(["bash", "-c", "SCALE=large BULK_ROWS=10000000; eval \"$(sed -n '/^budget_overrides() {/,/^}/p' "
+        aws = subprocess.run(["bash", "-c", "SCALE=large BULK_ROWS=10000000 LOAD_TOTAL_ROWS=10000000 MAX_SEARCH_SIZE=2147483647; eval \"$(sed -n '/^budget_overrides() {/,/^}/p' "
                               + shlex.quote(os.path.join(ROOT, "docs/deploy/aws/smoke/smoke.sh")) + ")\"; budget_overrides"],
                              capture_output=True, text=True).stdout.strip()
         gcp = subprocess.run(["bash", "-c", "BULK_ROWS=10000000; eval \"$(sed -n '/^budget_overrides() {/,/^}/p' " + shlex.quote(GKE) + ")\"; budget_overrides"],
