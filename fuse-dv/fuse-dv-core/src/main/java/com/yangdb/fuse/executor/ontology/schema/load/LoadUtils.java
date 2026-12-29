@@ -107,7 +107,7 @@ public class LoadUtils {
      */
     public static Response loadChunked(PartitionResolver schema, Client client, IndexRequest.OpType opType, LoadSettings settings,
                                        Consumer<Consumer<DataTransformerContext<Object>>> source) {
-        return loadChunked(schema, opType, new ChunkedBulkLoader(settings, request -> client.bulk(request).actionGet()),
+        return loadChunked(schema, opType, new ChunkedBulkLoader(settings, client),
                 new LoadProfile(new ClientIndexOps(client), settings), source);
     }
 
