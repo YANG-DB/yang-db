@@ -126,6 +126,8 @@ public class AgentGuidanceTest {
         String supported = ". Supported: RETURN *, whole pattern variables (RETURN p, o), properties of pattern variables "
                 + "(RETURN d.name), counts, sums, averages, minimums and maximums (RETURN p.id, count(*) AS n).";
         taught("Unsupported Cypher RETURN: the aggregate 'collect(d.name)' is not supported: only count, sum, avg, min and max are" + supported, "avg(b.size)");
+        taught("Unsupported Cypher RETURN: 'sum(d.name)' is not supported: sum needs a number, and the type of 'name' is string" + supported, "avg(b.size)");
+        taught("Unsupported Cypher RETURN: 'sum(DISTINCT d.power)' is not supported: only count takes DISTINCT" + supported, "avg(b.size)");
         taught("Unsupported Cypher RETURN: grouping by the whole element 'p' is not supported" + supported, "RETURN p.id, count(*)");
         taught("Unsupported Cypher RETURN: ORDER BY 'x' is not a returned column: with an aggregate, order by an alias" + supported, "ORDER BY n DESC");
         taught("Unsupported Cypher RETURN: LIMIT is not supported without ORDER BY search.score(n) DESC" + supported, "pageSize");

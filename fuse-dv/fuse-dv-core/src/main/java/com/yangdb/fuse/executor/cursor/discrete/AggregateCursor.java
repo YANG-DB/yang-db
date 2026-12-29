@@ -389,7 +389,9 @@ public class AggregateCursor extends BaseCursor {
         }
         Comparator<List<Object>> order = (a, b) -> 0;
         for (Order by : all) {
-            Comparator<List<Object>> column = Comparator.comparing(row -> row.get(by.getColumn()),
+            boolean date = "DATE".equalsIgnoreCase(types.get(aggregation.getColumns().get(by.getColumn())));
+            Comparator<List<Object>> column = Comparator.comparing(
+                    row -> date ? AggregateValue.moment(row.get(by.getColumn())) : row.get(by.getColumn()),
                     Comparator.nullsLast(AggregateValue::compare));
             order = order.thenComparing(by.isDescending() ? column.reversed() : column);
         }

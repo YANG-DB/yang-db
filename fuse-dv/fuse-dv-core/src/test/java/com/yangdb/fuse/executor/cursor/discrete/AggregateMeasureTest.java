@@ -84,6 +84,8 @@ public class AggregateMeasureTest {
                 Function.sum, "long", Long.MAX_VALUE, 1L);
         assertRefused("the sum is outside the range of a double: narrow the pattern with a WHERE, or use avg",
                 Function.sum, "double", Double.MAX_VALUE, Double.MAX_VALUE);
+        assertRefused("the sum is outside the range of a 64-bit whole number: narrow the pattern with a WHERE, or use avg",
+                Function.sum, "long", new java.math.BigInteger("18446744073709551615"));
         assertEquals(9.223372036854775807E18, of(Function.avg, "long", Long.MAX_VALUE, Long.MAX_VALUE));
         assertEquals(Double.MAX_VALUE, of(Function.avg, "double", Double.MAX_VALUE, Double.MAX_VALUE));
     }
@@ -108,7 +110,9 @@ public class AggregateMeasureTest {
         assertRefused("a document holds 'Infinity', and it needs a number", Function.max, "float", Float.POSITIVE_INFINITY);
         assertRefused("a document holds several values of the property, and it needs one", Function.avg, "int", Arrays.asList(1L, 2L));
         assertRefused("a document holds several values of the property, and it needs one", Function.min, "date", Collections.nCopies(2, "x"));
-        assertRefused("a document holds '1 March 1990', and it needs a date in the format of the index, and one format if the pattern reads "
+        assertRefused("a document holds '1 March 1990', and it needs a date in milliseconds, in the format of the index, and one format if the pattern reads "
                 + "several indices", Function.min, "date", "1 March 1990");
+        assertRefused("a document holds '2020-01-01T00:00:00.000000001Z', and it needs a date in milliseconds, in the format of the index, and "
+                + "one format if the pattern reads several indices", Function.max, "date", "2020-01-01T00:00:00.000000001Z");
     }
 }

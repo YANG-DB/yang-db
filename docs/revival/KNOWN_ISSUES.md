@@ -483,6 +483,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Effect:** loading 100 GB (1.4 billion rows) through one request stream takes about 12.5 hours (derived). The harness now works around it with up to 8 parallel load requests (`load_streams`), which does not help a user who sends one request.
 - **Not fixed.** The change is in the engine (several bulks in flight inside one load request, with the REST client's 10 connections per host as the limit) and needs a release; no estimate of the gain exists beyond the analogy above until the load sweep has run.
 
+### Q102 — A refusal thrown while a page is read answered HTTP 500 `Cursor Error`, not its own 400 or 422 · **fixed** (0.22.0; found 2026-12-28 by the audit of F18 slice 3)
+- **How found:** reading the code. `LoggingCursor`, around every cursor, let only a budget's refusal through (Q53) and wrapped any other. The text survived, the status and code didn't. Slice 3's refusals (a sum out of range, a value that isn't a number) are thrown there.
+- **Fix:** every `FuseError.Refusal` goes up as it is. Tested in `LoggingCursorBudgetTest`, not over HTTP.
+
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
 

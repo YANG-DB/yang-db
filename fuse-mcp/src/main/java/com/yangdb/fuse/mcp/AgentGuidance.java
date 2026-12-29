@@ -130,7 +130,7 @@ public final class AgentGuidance {
             return "Drop one relationship of the cycle, or start the pattern from the node it closes on.";
         }
         if (m.contains("unsupported cypher return")) {
-            if (m.contains("aggregate") || m.contains("grouping")) {
+            if (m.contains("aggregate") || m.contains("grouping") || m.contains("needs a number") || m.contains("only count takes distinct")) {
                 return "Return count(*), count(x), count(x.p), count(DISTINCT x.p), or sum, avg, min or max of a number property (min and "
                         + "max also of a date), with properties as grouping keys: MATCH (p:A)-[:R]->(b:B) RETURN p.id, count(*) AS n, "
                         + "avg(b.size) AS size ORDER BY n DESC LIMIT 10, with resultFormat rows. For the most frequent values of a "
@@ -141,7 +141,7 @@ public final class AgentGuidance {
                         + "[LIMIT k] on a single node with a search predicate.";
             }
             return "RETURN only * , whole variables (RETURN d) or properties (RETURN d.name), without DISTINCT, AS or functions; or "
-                    + "count, with keys and aliases: RETURN d.color, count(*) AS n. For statistics of a property use resultFormat "
+                    + "count, sum, avg, min or max, with keys and aliases: RETURN d.color, count(*) AS n. For statistics of a property use resultFormat "
                     + "'projection' then aggregate_projection.";
         }
         if (m.contains("unsupported cypher condition")) {

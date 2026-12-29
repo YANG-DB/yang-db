@@ -436,6 +436,9 @@ public class AggregatePushdownIT implements BaseITMarker {
         assertEquals("[[a, 1969-12-31T23:59:59.000Z, 2020-01-02T00:00:00.001Z], [b, null, null], "
                         + "[c, 9999-12-31T00:00:00.000Z, +10000-01-01T00:00:00.000Z]]",
                 pushed(key("name"), of(Function.min, "born"), of(Function.max, "born")));
+        assertEquals("ordered as dates, not as text", "[[c, +10000-01-01T00:00:00.000Z], [a, 2020-01-02T00:00:00.001Z]]",
+                both(new AsgAggregation(Arrays.asList(key("name"), of(Function.max, "born")), Collections.singletonList(new Order(1, true)), 1, 2L), true)
+                        .getRows().toString());
     }
 
     @Test

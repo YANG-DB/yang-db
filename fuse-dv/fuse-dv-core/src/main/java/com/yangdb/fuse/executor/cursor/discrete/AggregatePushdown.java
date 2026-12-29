@@ -155,7 +155,7 @@ final class AggregatePushdown {
             }
             Property property = ontology.property(column.getProperty()).orElse(null);
             String field = property == null || !property.getName().equals(property.getpType()) || renamed.contains(property.getName())
-                    ? null : field(fields, property, column.isDistinct() || column.getFunction() != Function.count);
+                    ? null : field(fields, property, column.getFunction() != Function.count);
             if (field == null) {
                 return "the indexed values of '" + column.getProperty() + "' may not be those of the documents";
             }

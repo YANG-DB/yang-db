@@ -26,8 +26,10 @@ import org.opensearch.common.time.DateFormatter;
 import org.opensearch.common.time.DateFormatters;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAccessor;
 import java.util.Collection;
 import java.util.HashSet;
@@ -82,6 +84,15 @@ final class AggregateValue {
         return ISO.format(instant);
     }
 
+    /** the moment a date's text names, because the texts of years before 0 or after 9999 don't sort as the dates do; any other value as it is */
+    static Object moment(Object value) {
+        try {
+            return value instanceof String ? Instant.parse((String) value) : value;
+        } catch (DateTimeParseException e) {
+            return value;
+        }
+    }
+
     private static Object single(Object stored, String type, Stored index) {
         if (type == null || !(stored instanceof String || stored instanceof Number || stored instanceof Boolean)) {
             return stored;
@@ -126,10 +137,13 @@ final class AggregateValue {
         }
     }
 
-    /** an order over the values of a column: numbers by value, others within their class */
+    /** an order over the values of a column: numbers and moments by value, others within their class */
     static int compare(Object a, Object b) {
         if (a instanceof Number && b instanceof Number) {
             return new BigDecimal(a.toString()).compareTo(new BigDecimal(b.toString()));
+        }
+        if (a instanceof Instant && b instanceof Instant) {
+            return ((Instant) a).compareTo((Instant) b);
         }
         int byClass = kind(a).compareTo(kind(b));
         return byClass != 0 ? byClass : a.toString().compareTo(b.toString());

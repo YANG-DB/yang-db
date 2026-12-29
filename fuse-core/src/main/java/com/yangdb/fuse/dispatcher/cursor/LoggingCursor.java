@@ -68,6 +68,10 @@ public class LoggingCursor implements Cursor {
             if (refused != null) {
                 throw refused;
             }
+            //F18: so does any other refusal, for its status (400 or 422) and text
+            if (ex instanceof FuseError.FuseErrorException && ((FuseError.FuseErrorException) ex).getError() instanceof FuseError.Refusal) {
+                throw ex;
+            }
             //Q87: with its message and cause, so the page driver can tell a missing index from another failure
             throw new FuseError.FuseErrorException(ex.getMessage(), ex, new FuseError("Cursor Error",ex));
         } finally {

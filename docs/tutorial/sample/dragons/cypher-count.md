@@ -110,10 +110,10 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 - **Missing values.** A match without the property is left out of `count(x.p)`, `sum`, `avg`, `min` and `max`. It doesn't count as 0.
 - **Large sums.** A sum of whole numbers outside the 64-bit range answers HTTP 422, as does a decimal sum outside the range of a double. `avg` still
   answers.
-- **Decimals.** Values are added exactly and rounded once, at the end, so a sum is the same each time. A `float` is added as the 32 bits the index
-  holds: ten times `0.1` is `1.0000000149011612`. Use `double` to avoid that.
+- **Decimals.** Values are added exactly and rounded once, at the end, so a sum is the same each time. A property of the ontology type
+  `float` is added as 32 bits: ten times `0.1` is `1.0000000149011612`. Use `double` to avoid that.
 - **Values that aren't one number.** `sum`, `avg`, `min` and `max` answer HTTP 422 if a matched document holds several different values in the
-  property, a text that isn't a number, or a date that can't be read. The message shows the value. They never skip it silently.
+  property, a text that isn't a number, or a date that can't be read. This includes most dates of a `date_nanos` field. The message shows the value. They never skip it silently.
 - **Dates.** A date key, `min` or `max` is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from
   the index's mapping; if the pattern's indices write the property in different formats, the key is the stored text, and `min` and `max` answer HTTP 422. Plain rows
   (`RETURN d.birthDate`) always show the stored text.
@@ -145,7 +145,8 @@ To see which way an aggregate took, run it with [`profile=true`](../../../info/p
 `search` when OpenSearch computed it. If it could have but didn't, the engine's log says why.
 
 **After a mapping change, index the old documents again.** OpenSearch doesn't find a value that was stored before its field was mapped, or while
-`ignore_above` was lower. Such documents count as having no value, as they do in a `WHERE`.
+`ignore_above` was lower. When OpenSearch computes, such documents count as having no value, as they do in a `WHERE`. When the engine reads the
+documents, it does see the value, so until you index them again the same number can differ between a query over one node and one over a relationship.
 
 ## What is refused
 

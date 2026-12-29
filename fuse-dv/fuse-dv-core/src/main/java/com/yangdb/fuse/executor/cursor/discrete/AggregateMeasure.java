@@ -26,7 +26,6 @@ import com.yangdb.fuse.model.resourceInfo.FuseError;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.Collection;
 
 /**
@@ -63,9 +62,10 @@ final class AggregateMeasure {
             throw refused(value, "a number");
         }
         if (column.getFunction() == Function.sum || column.getFunction() == Function.avg) {
-            whole &= value instanceof Long;
-            // a float or a double as the exact number it holds, which is what OpenSearch adds
-            sum = sum.add(value instanceof Long ? BigDecimal.valueOf((Long) value) : new BigDecimal(((Number) value).doubleValue()));
+            boolean decimal = value instanceof Double || value instanceof Float;
+            whole &= !decimal;
+            // a decimal as the exact number it holds, which is what OpenSearch adds
+            sum = sum.add(decimal ? new BigDecimal(((Number) value).doubleValue()) : new BigDecimal(value.toString()));
         } else if (best == null || better(AggregateValue.compare(value, best))) {
             best = value;
         }
@@ -105,11 +105,12 @@ final class AggregateMeasure {
     }
 
     private Instant instant(Object value) {
-        try {
-            return Instant.parse(value.toString());
-        } catch (DateTimeParseException e) {
-            throw refused(value, "a date in the format of the index, and one format if the pattern reads several indices");
+        Object moment = AggregateValue.moment(value);
+        // a date_nanos field holds more than the answer shows
+        if (!(moment instanceof Instant) || ((Instant) moment).getNano() % 1_000_000 != 0) {
+            throw refused(value, "a date in milliseconds, in the format of the index, and one format if the pattern reads several indices");
         }
+        return (Instant) moment;
     }
 
     private FuseError.FuseErrorException refused(Object value, String needed) {

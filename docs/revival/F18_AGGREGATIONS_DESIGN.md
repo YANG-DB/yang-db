@@ -412,6 +412,9 @@ anything isn't certain, the fold counts, and the engine's log says why (`the agg
 - **No value at all:** `sum` is 0 (`0.0` for a decimal property), the others null, as in openCypher.
 - **A value that can't be measured** (several different values, a text in a number, an unreadable date, one property with two date formats in the
   pattern's indices) is HTTP **422**, not 400: the query is valid, the data has no answer. It is never skipped silently.
+  The cursor's log wrapper (`LoggingCursor`) made a 500 of every refusal but a budget's; it now lets all of them through.
+- **`date_nanos`:** `min` and `max` answer in milliseconds, so a value with more digits is refused. Slice 1 leaves such a field's keys as stored text.
+- **Dates are ordered as dates**, also as keys: the text of a year after 9999 sorts before 2020.
 - **`min(DISTINCT x.p)`** is accepted as `min(x.p)`, and the same for `max`: the result is the same. `sum` and `avg` with `DISTINCT` stay refused.
 - **`count(DISTINCT ...)` stays with the fold.** `cardinality` is approximate, so it is never used. The exact way, the value as one more `composite`
   source, makes a bucket for every pair of group and value, so it would pass `maxGroups` where the fold doesn't. It also needs one page per
@@ -432,3 +435,5 @@ anything isn't certain, the fold counts, and the engine's log says why (`the agg
   (**read**; not reproduced).
 - `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**). Fixed with
   slice 2.
+- The fold rounds a property to 32 bits when the **ontology** calls it a `float`, also when a hand-written mapping stores it as a `double`
+  (`AggregateValue.single`, slice 1). A `sum` then differs from the index's from the 8th digit. The tutorial says so (**read**).
