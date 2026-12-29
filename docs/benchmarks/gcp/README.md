@@ -55,7 +55,7 @@ Setup: three `n2-standard-2` machines (2 vCPU, 8 GB each) in `us-central1-a`, on
 
 ## Second run: 10,000,000 rows (2026-12-29)
 
-The 10M smoke, step 1 of [the plan](../GCP_BENCHMARK_PLAN.md): **SMOKE PASS and FRAUD PASS, no failed check** (59 checks of the smoke
+The 10M smoke (it started on 2026-12-28 local time and ended on 2026-12-29 UTC; dates here are UTC), step 1 of [the plan](../GCP_BENCHMARK_PLAN.md): **SMOKE PASS and FRAUD PASS, no failed check** (59 checks of the smoke
 test and the fraud showcase's 19; 0 failed). The numbers are from [gke-10m.json](gke-10m.json); the same run with charts: the
 [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html).
 

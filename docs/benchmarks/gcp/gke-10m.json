@@ -43,6 +43,7 @@
     "workers": 10
   },
   "date": "2026-12-29",
+  "date_timezone": "UTC",
   "engine_budget": {
     "maxNodes": 20000000,
     "opensearch.default_search_size": 20000000,
