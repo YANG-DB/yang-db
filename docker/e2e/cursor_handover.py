@@ -13,7 +13,8 @@ Two engines on one OpenSearch, without a load balancer: the script says which en
 - rows written or deleted after the cursor was opened don't show on the other engine;
 - a cursor continues after engine 1 restarted, on both engines; a page asked for with a different size works;
 - on one engine (Q96), a graph cursor and an async projection read more rows than one search returns, as many on a Point
-  in Time as on a scroll, and their Point in Time is deleted once they have read the last row, not before;
+  in Time as on a scroll, and their Point in Time is deleted once they have read the last row, not before; the graph
+  cursor then repeats its graph once and answers a page without rows (Q103);
 - so does a graph hierarchy cursor asked for one page size again and again (Q96b), up to a page without rows;
 - a cursor without a Point in Time, or whose Point in Time is gone, is refused with 409 and no Retry-After;
 - an async projection whose engine is killed halfway is refused by engine 2 while the lease runs, then run again there:
@@ -220,9 +221,12 @@ def reads_to_the_end(fuse, opensearch, query):
     for paging, consistent in (("Point in Time", True), ("scroll", False)):
         query_id = query(f"end-graph-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
         expected = [*range(4000, MANY, 4000), MANY, MANY]
-        sizes, states = graph_sizes(fuse, opensearch, query_id, open_cursor(fuse, query_id, "graph", consistent), 4000)
+        cursor = open_cursor(fuse, query_id, "graph", consistent)
+        sizes, states = graph_sizes(fuse, opensearch, query_id, cursor, 4000)
         check(f"graph on a {paging}: every page answers, done with the last row", sizes == expected
               and states == ["open"] * (len(sizes) - 2) + ["done"] * 2, f"{sizes} {states}")
+        after = next_page(fuse, query_id, cursor, 4000, "nextPageData")
+        check(f"graph on a {paging}: a page without rows after the one that added nothing", after == [], f"{len(after)} rows")
 
         query_id = query(f"end-hierarchy-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
         cursor = open_cursor(fuse, query_id, "graphHierarchy", consistent, countTags=["p"])

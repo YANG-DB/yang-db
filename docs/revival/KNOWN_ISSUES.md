@@ -460,7 +460,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix:** a page's size counts only the ids no earlier page counted. The page that finds fewer is the last: the cursor is then `done`, its Point in Time is deleted, and a lowered `LIMIT` is flagged there (Q97).
 - **What clients see:** the first page is as before. A later page has up to its full size of new ids, so a client that raised the size on each page gets the same matches in fewer, larger pages. An id matched by two counted tags still counts once; one counted on an earlier page is returned again when a new match has it, and is not counted again. After the first page, a page that finds no match has no row (no `assignments`; it was one empty graph), and once a client has read it the query may expire sooner, as with other cursors; a query without matches still answers one empty graph first. A page reads on until it has enough new ids, so with few distinct counted ids and many matches a later page can be large, as the first one always could; the traversal budgets bound it. The same holds for the Dragons example's logical graph cursor, which wraps this one.
 - Tests: `NewGraphHierarchyTraversalCursorTest`, `StandardPageDriverBudgetTest`, `PageDriverBaseCursorEndTest`, and `docker/e2e/cursor_handover.py` (10,500 rows in pages of 4,000, on a Point in Time and on a scroll).
-- **Left as is:** a `graph` cursor's page is the whole graph so far, so it is never without rows: a client that reads until a page without rows (the Python client's `pages()`) does not stop on it.
+- **Left as is then, fixed since (Q103):** a `graph` cursor never answered a page without rows.
 
 ### Q99 — A hop returned a node without the properties its relationship holds a copy of · **fixed** (0.22.0; found 2026-12-28 by the F18 Docker e2e)
 - **Seen:** `MATCH (a:Dragon)-[f:Fire]->(b:Dragon) RETURN a, b` gave the node found second (here `a`) without `name` and `color`, with no error; `RETURN a.name` gave a node with no properties, and a count grouped by `a.name` one group with no name. Only properties the index provider declares redundant on the relationship (Dragons: `Fire`, `Freeze`, `Own`), only on the end found second, and not for a node of several types on a backward or undirected hop (F47).
@@ -494,6 +494,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q102 — A refusal thrown while a page is read answered HTTP 500 `Cursor Error`, not its own 400 or 422 · **fixed** (0.22.0; found 2026-12-28 by the audit of F18 slice 3)
 - **How found:** reading the code. `LoggingCursor`, around every cursor, let only a budget's refusal through (Q53) and wrapped any other. The text survived, the status and code didn't. Slice 3's refusals (a sum out of range, a value that isn't a number) are thrown there.
 - **Fix:** every `FuseError.Refusal` goes up as it is. Tested in `LoggingCursorBudgetTest`, not over HTTP.
+
+### Q103 — A `graph` cursor never answered a page without rows, so the Python client's `pages()` did not end on it · **fixed** (0.22.0; found 2026-12-28 in the Q96b review)
+- **Seen:** `pages()` (and any client that reads until a page without rows, the end [the API](../info/api.md) describes) asked a `graph` cursor for pages for ever, unless one was `truncated`. The engine knew the end: the cursor was `done` and its Point in Time deleted (Q96), but no page said so.
+- **Cause:** a page is the whole graph so far, always one row, also when it read nothing.
+- **Fix:** in the engine. After the first page, the first page that reads no row repeats the graph once more, as before; the next, and every later one, has no row. The repeat is for clients that read until the graph stops growing, the only way to page to the end until now (our e2e scripts do).
+- **What clients see:** every page up to that repeat is as before. A client that asks for more pages after it now gets no `assignments`, so it must not take that page as the graph. `pages()` yields the whole graph twice at the end; its last page is the whole graph. Once a client has read the page without rows, the query may expire sooner (`fuse.cursor.doneTtlMillis`), as with other cursors. No client release is needed; against an older engine `pages()` still does not end.
+- **Not chosen:** no repeat (simpler, but a client that reads until the graph stops growing gets an empty page as its last); a new "last page" field (a new contract, and released clients would go on looping); a client that stops at a page that adds nothing (rows can add nothing before the end, so it would lose matches).
+- **Also fixed:** a `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages, as a `graph` cursor does (Q68), though its page is not the whole graph so far. It counts per page now, so a long read is no longer refused, or cut, past the cap.
+- **Open:** the pages of a `graph` cursor kept in memory are one object, so an earlier page read again by its id shows the graph as it is now (from the code, not run).
+- Tests: `GraphTraversalCursorTest`, `StandardPageDriverBudgetTest`, `clients/python/tests/unit/test_client.py` and `tests/e2e/test_graph_pages.py`, `docker/e2e/cursor_handover.py`.
 
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
@@ -666,7 +676,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   more nodes than `maxNodes` is still refused, and once refused the cursor stays refused (the node that passed the limit was
   read, so reading on would skip a row).
 - **Unchanged:** any pattern with a relationship, a node without a type and a `UNION` add up over the cursor; so does a graph-type
-  cursor, whose page is the whole graph so far. A count cursor that has to read rows does so in one page call, so `maxNodes`
+  cursor, whose page is the whole graph so far (`graphHierarchy` no longer, Q103). A count cursor that has to read rows does so in one page call, so `maxNodes`
   still caps it. `timeoutMs` is per page call as before, so a long blocking projection still needs it raised.
 - **Not re-run on AWS.** The smoke still raises `maxNodes` (twice the bulk rows, at least the image's) and `timeoutMs` for a bulk
   load and records the caps in `results.json` (`engine_budget`).
