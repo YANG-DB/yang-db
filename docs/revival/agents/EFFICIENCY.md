@@ -79,11 +79,17 @@ Prices in USD per million tokens (input / output / cache read). The Agent tool t
 
 | Model | Price | Use it for | Examples here |
 |---|---|---|---|
-| **Opus 5.5** (default) | $4 / $20 / $0.20 | Design, root-cause debugging, the planner, translators, executors, anything that changes query answers; reviewing such changes | F2 paths, Q33 `NOT`, F21 mappings, F35 restartable cursors |
-| **Sonnet 5.5** | $2 / $10 / $0.10 | Work with a clear spec or an existing pattern to follow | release prep (poms, notes, site, timeline), docs and tutorials, example pages, e2e cases from a list, tests to a spec, dependency bumps |
+| **Opus 5.6** (default; 5.5 is priced the same) | $4 / $20 / $0.20 | Design, root-cause debugging, the planner, translators, executors, anything that changes query answers; reviewing such changes | F2 paths, Q33 `NOT`, F21 mappings, F35 restartable cursors |
+| **Sonnet 5.6** (5.5 is priced the same) | $2 / $10 / $0.10 | Work with a clear spec or an existing pattern to follow | release prep (poms, notes, site, timeline), docs and tutorials, example pages, e2e cases from a list, tests to a spec, dependency bumps |
 | **Haiku 5.5** | $0.10 / $0.50 / $0.01 | Reading and watching, no judgement | file and symbol searches, inventories, log scraping, CI and link checks, summarising long output |
 | **Fable 5.2** | $8 / $40 / $0.20 | Only when Opus has failed at a hard design problem, and only after asking the user | a planner design that Opus got wrong twice |
 
+- **Source (2026-12-29):** the prices and specs are from Anthropic's published pricing and models pages. Opus 5.6 and
+  Sonnet 5.6: 1M-token context at standard price (no long-context surcharge), 128K max output, adaptive thinking only,
+  knowledge cutoff Oct 2026; cache reads are 0.05x the input price, 5-minute writes 1.25x, 1-hour writes 2x. Opus 5.6 is
+  for long-running agentic coding and knowledge work; Sonnet 5.6 for the best mix of speed and intelligence. Haiku 5.5 is
+  $0.10 / $0.50 up to 100k prompt tokens and $0.50 / $2.50 above that, so a long watch costs more than the table says.
+  Batch is half price; Opus fast mode is $8 / $40. Check the pages before relying on these.
 - **Effort:** `low` or `medium` for mechanical and reading work; `high` for design and debugging. Raise it only when
   the result shows it's needed.
 - **One model per session.** A cache belongs to one model: switching models mid-session re-pays for the whole
