@@ -27,6 +27,8 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static com.yangdb.fuse.executor.ontology.schema.load.LoadTestSupport.*;
+import static com.yangdb.fuse.executor.ontology.schema.load.ParallelBulksTest.awaitState;
+import static com.yangdb.fuse.executor.ontology.schema.load.ParallelBulksTest.inBackground;
 
 /** load.bulk.inFlight (KNOWN_ISSUES Q101): one load with several bulks on their way counts every row exactly once */
 public class LoadBulksInFlightTest {
@@ -67,13 +69,6 @@ public class LoadBulksInFlightTest {
         Held bulk = held.poll(10, TimeUnit.SECONDS);
         Assert.assertNotNull("no bulk was sent", bulk);
         return bulk;
-    }
-
-    private static Thread inBackground(Runnable run) {
-        Thread thread = new Thread(run);
-        thread.setDaemon(true);
-        thread.start();
-        return thread;
     }
 
     /** the second of three bulks fails as a whole, the third has a refused row and one that can't be mapped */
@@ -217,10 +212,8 @@ public class LoadBulksInFlightTest {
         });
         Held first = next(held);
         Held second = next(held);
+        awaitState(loading, Thread.State.WAITING);
         loading.interrupt();
-        // nothing is answered before the wait has been interrupted
-        loading.join(100);
-        Assert.assertTrue("the bulks in flight have no answer yet", loading.isAlive());
         first.store();
         second.listener.onFailure(rejection());
         loading.join(10_000);
@@ -234,5 +227,27 @@ public class LoadBulksInFlightTest {
         Assert.assertTrue(errors.get(0), errors.get(0).startsWith("bulk 2 of 4 (2 rows) failed: "));
         Assert.assertEquals("bulk 3 of 4 (2 rows) failed: not sent, the load was interrupted", errors.get(1));
         Assert.assertEquals("bulk 4 of 4 (1 rows) failed: not sent, the load was interrupted", errors.get(2));
+    }
+
+    @Test
+    public void testALoadInterruptedWhileARefusedBulkWaitsToBeSentAgainSendsNoOther() throws Exception {
+        BlockingQueue<Held> held = new LinkedBlockingQueue<>();
+        BulkClient client = new BulkClient((request, listener) -> held.add(new Held(request, listener)));
+        Response[] upload = new Response[1];
+        LoadSettings longBackoff = new LoadSettings(1, Long.MAX_VALUE, 5, 60_000, false, false, 2);
+        Thread loading = inBackground(() -> upload[0] = load(client, longBackoff, 3));
+        Held first = next(held);
+        Held second = next(held);
+        first.listener.onFailure(rejection());
+        awaitState(loading, Thread.State.TIMED_WAITING);
+        loading.interrupt();
+        second.store();
+        loading.join(10_000);
+
+        Assert.assertFalse(loading.isAlive());
+        Assert.assertEquals("no retry and no other bulk", 2, client.sent.size());
+        Assert.assertEquals(Collections.singletonList("e1"), upload[0].getSuccesses());
+        Assert.assertEquals(Arrays.asList("bulk 1 of 3 interrupted while waiting to retry",
+                "bulk 3 of 3 (1 rows) failed: not sent, the load was interrupted"), errors(upload[0]));
     }
 }

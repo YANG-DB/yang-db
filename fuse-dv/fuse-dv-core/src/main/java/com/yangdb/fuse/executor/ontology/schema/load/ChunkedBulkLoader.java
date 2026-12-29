@@ -91,7 +91,7 @@ public class ChunkedBulkLoader {
         chunks.close();
     }
 
-    /** a load whose rows are added one by one: only the chunk being filled is held */
+    /** a load whose rows are added one by one: only the chunk being filled and those in flight are held */
     public Chunks open(Response upload) {
         return new Chunks(upload);
     }
@@ -109,7 +109,6 @@ public class ChunkedBulkLoader {
         private int sent;
         /** null: each chunk is answered before {@link #add} returns */
         private final ParallelBulks bulks;
-        private boolean interrupted;
 
         private Chunks(Response upload) {
             this.upload = upload;
@@ -140,7 +139,7 @@ public class ChunkedBulkLoader {
             bytes = 0;
             if (bulks == null) {
                 sendChunk(chunk, number, sender, settings.retries(), upload, failedChunks);
-            } else if (interrupted) {
+            } else if (Thread.currentThread().isInterrupted()) {
                 failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: not sent, the load was interrupted",
                         number, total, chunk.size())));
             } else {
@@ -148,12 +147,11 @@ public class ChunkedBulkLoader {
             }
         }
 
-        /** an interrupted wait: the bulks in flight are still counted, no other is sent, and the load goes on to report its rows */
+        /** an interrupted wait: the bulks in flight are still counted, and {@link #flush} sends no other but reports its rows */
         private void orAbandon(Runnable wait) {
             try {
                 wait.run();
             } catch (IllegalStateException e) {
-                interrupted = true;
                 bulks.abandon();
             }
         }

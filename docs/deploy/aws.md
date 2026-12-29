@@ -518,7 +518,7 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`benchmarks/engine/load_profile.py`).
 - **Several bulks in flight in one load** (`load.bulk.inFlight`, 1 by default, at most 8). With 1 a load waits for each
   bulk before it reads on. With more, one load asks for up to that many bulks of indexing pressure on the domain and
-  holds as many in the engine's heap (5 MB each by default, plus overhead). The engine opens at most 10 connections to
+  holds as many in the engine's heap (5 MB of source text each by default; the heap they take is more, not measured). The engine opens at most 10 connections to
   one endpoint, and all loads, projections and queries share them, so with several loads at once keep the sum below
   that. Rows are then not stored in the file's order: keep 1 when a file repeats an id and the last row must win. Go
   back down when `ThreadpoolWriteRejected` rises. The effect on load time is **not measured**. No new permission is

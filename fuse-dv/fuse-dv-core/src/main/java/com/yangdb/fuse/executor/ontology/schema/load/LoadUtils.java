@@ -101,7 +101,7 @@ public class LoadUtils {
 
     /**
      * Loads documents that arrive in batches (a CSV read a few rows at a time): each batch is turned into index requests
-     * and sent as above, so a load holds one batch and one chunk, not the whole file.
+     * and sent as above, so a load holds one batch and at most {@link LoadSettings#inFlight()} chunks, not the whole file.
      *
      * @param source hands each batch to the consumer it is given, in order
      */

@@ -29,7 +29,7 @@ import com.typesafe.config.Config;
  * load.bulk.maxMb         megabytes of source per request   (default 5)
  * load.bulk.retries       retries of a 429 / rejected_execution_exception (default 5)
  * load.bulk.backoffMs     first wait; doubles each retry    (default 200)
- * load.bulk.inFlight      bulks one load has in flight, 1 to 8 (default 1: each is answered before the next row is read)
+ * load.bulk.inFlight      bulks one load has in flight, 1 to 8 (default 1: each is answered before the next is filled)
  * load.profile.enabled    refresh off + no replicas during a load, restored after (default true)
  * load.profile.forceMerge force merge the loaded indices to one segment after a load (default false)
  * </pre>
