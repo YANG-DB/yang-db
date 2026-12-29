@@ -1,6 +1,6 @@
 # Loading 100 GB faster than one stream: plan
 
-Status: **plan only (2026-12-28). Nothing here is built and nothing has run at 100 GB.** Each figure is marked **measured** (a run's
+Status: **both runs of this plan ran on 2026-12-29: the 40,000,000-row sweep and the 100 GB load. Results: [below](#results-2026-12-29).** The plan text after that section is as written on 2026-12-28, before the runs. Each figure is marked **measured** (a run's
 results file), **derived** (arithmetic on measured figures), **read in the code**, or **estimate**. A run starts only on the owner's word.
 
 **Short answer:** the loader has one request, and so one bulk of 10,000 rows, in flight at a time. That wait, not the domain's size, is the
@@ -9,6 +9,39 @@ about 3 hours instead of 12.5 (estimate). First prove it with a 40,000,000-row s
 1,073,741,823 rows ([below](#what-breaks-above-1-billion-rows)).
 
 Test ids, result keys and the status on each cloud: [cloud benchmark spec](CLOUD_BENCHMARK_SPEC.md).
+
+## Results (2026-12-29)
+
+Setup of both runs: OpenSearch 3.9, 3 data nodes of `r8g.2xlarge.search` with 250 GB volumes, no dedicated masters, engine image 0.20.0 with 8g heap on one `m7g.2xlarge`, 6 primary shards, requests of 250,000 rows, one standing domain. Result files: [ec2-sweep-40m-standing.json](aws/ec2-sweep-40m-standing.json) and [ec2-100gb-standing.json](aws/ec2-100gb-standing.json); page: [aws.html](aws.html#ec2-sweep-40m-standing). One run each, so one sample each.
+
+**The sweep** (10,000,000 rows per step into one index):
+
+| Streams | Rows/s | Seconds | Domain CPU / heap after | Failed rows | Count matched | Write rejections |
+|--:|--:|--:|--:|--:|:-:|--:|
+| 1 | 49,438 | 202.3 | 7% / 54% | 0 | yes | 0 |
+| 2 | 90,907 | 110.0 | 14% / 41% | 0 | yes | 0 |
+| 4 | 171,727 | 58.2 | 29% / 47% | 0 | yes | 0 |
+| 8 | 259,939 | 38.5 | 45% / 48% | 0 | yes | 0 |
+
+- **Go.** The rule was 90,000 rows/s or more at 4 or 8 streams with 0 failed rows and a matching count; 4 streams gave 171,727 and 8 gave 259,939. Rows/s grew with the streams (8 streams: 5.3 times 1 stream, derived), so the wait for one bulk at a time was the limit, as section 1 expected.
+- 1 stream with 6 shards loaded 49,438 rows/s, against about 31,000 with 1 shard in the 1M to 100M runs. Not a controlled comparison (another day, another index); the effect of the shard count alone is not separated.
+- **Not measured:** engine CPU and heap (the harness does not sample them), so how close the engine host was to full is unknown. The domain's CPU and heap are one reading after each step, not during the load. Cost: not measured.
+
+**The 100 GB load** (1,400,000,000 rows, 8 streams, 0 replicas):
+
+| Measure | Result |
+|---|---|
+| Load | 5,309.2 s (1.5 h), 263,691 rows/s; 5,600 requests of 250,000, all answered, 0 failed rows |
+| Against the plan | planning figure 3.1 h (124,000 rows/s, half of linear); best case 1.6 h. The 8 streams held the sweep's 259,939 rows/s over 140 times as many rows (263,691 is 1.4% higher) |
+| Seconds per request | p50 6.7, p95 9.6 |
+| Checkpoints | the count matched the rows answered at 140,000,000 rows (492.7 s) and at 700,000,000 (2,564.9 s) |
+| Size | primary store 133,741,405,895 bytes (133.7 GB), **95.5 bytes per row** right after the load. The same index at the later reading, after the projection stage: 107,452,971,411 bytes, 76.8 per row (the change is not investigated) |
+| Disk | busiest node 17% used right after the load (15% and 17% on the others), 14% after the projection stage |
+| Projection | the filter picked 11,200,000 rows (the plan derived this); write 405 s, normal run 622 s, read-back of 11,200 pages 1,311 s; first page p50 62 ms; aggregate p50 156 ms; 0 write or search rejections |
+| Checks | 7 passed, 0 failed, 13 info |
+
+- **Bytes per row:** 95.5 here, against 71.6 on AWS at 20,000,000 rows with 1 shard and 86.1 on Google Cloud at 10,000,000 rows. The shape differs (6 shards, 1.4 billion rows) and the readings are not at one moment; **the cause is not investigated.** The plan's disk estimate (about 33 GB per node) was low: 47 GB on the busiest node.
+- **Not measured:** engine CPU and heap, latency under load, the aggregation benchmark (not run), cost (billing not read), replicas, repeats.
 
 ## The starting point
 

@@ -1,0 +1,183 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": null,
+    "request_rows": null,
+    "requests": null,
+    "requests_answered": null,
+    "rows_per_second": null,
+    "rows_stored": null,
+    "seconds": null
+  },
+  "bulk_rows": 40000000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "failure_messages": {},
+    "info": 12,
+    "passed": 5
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 20,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 12,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": null,
+    "zone_aware": false
+  },
+  "concurrency": null,
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-29",
+  "engine_budget": {
+    "maxNodes": 80000000,
+    "opensearch.default_search_size": 80000000,
+    "timeoutMs": 13600000
+  },
+  "engine_heap": "8g",
+  "engine_host": "m7g.2xlarge",
+  "engine_image": "ghcr.io/yang-db/yang.db:0.20.0",
+  "instance_type": "r8g.2xlarge.search",
+  "latency_ms": {},
+  "latency_ms_with_bulk_rows": {},
+  "load_sweep": {
+    "go": true,
+    "go_rows_per_second": 90000,
+    "request_rows": 250000,
+    "rows_per_step": 10000000,
+    "shards": 6,
+    "steps": [
+      {
+        "count_reconciled": true,
+        "domain_cpu_percent_after": 7,
+        "domain_heap_percent_after": 54,
+        "domain_write_rejected_during": 0,
+        "engine_cpu_percent": null,
+        "engine_heap_percent": null,
+        "error": null,
+        "failed_rows": 0,
+        "loader_cpu_seconds": 12.7,
+        "not_measured": [
+          "engine_cpu_percent",
+          "engine_heap_percent"
+        ],
+        "request_seconds_p50": 4.5,
+        "request_seconds_p95": 5.8,
+        "requests": 40,
+        "requests_answered": 40,
+        "rows": 10000000,
+        "rows_per_second": 49438,
+        "rows_stored": 10000000,
+        "seconds": 202.3,
+        "streams": 1
+      },
+      {
+        "count_reconciled": true,
+        "domain_cpu_percent_after": 14,
+        "domain_heap_percent_after": 41,
+        "domain_write_rejected_during": 0,
+        "engine_cpu_percent": null,
+        "engine_heap_percent": null,
+        "error": null,
+        "failed_rows": 0,
+        "loader_cpu_seconds": 12.7,
+        "not_measured": [
+          "engine_cpu_percent",
+          "engine_heap_percent"
+        ],
+        "request_seconds_p50": 4.8,
+        "request_seconds_p95": 6.3,
+        "requests": 40,
+        "requests_answered": 40,
+        "rows": 10000000,
+        "rows_per_second": 90907,
+        "rows_stored": 10000000,
+        "seconds": 110.0,
+        "streams": 2
+      },
+      {
+        "count_reconciled": true,
+        "domain_cpu_percent_after": 29,
+        "domain_heap_percent_after": 47,
+        "domain_write_rejected_during": 0,
+        "engine_cpu_percent": null,
+        "engine_heap_percent": null,
+        "error": null,
+        "failed_rows": 0,
+        "loader_cpu_seconds": 12.8,
+        "not_measured": [
+          "engine_cpu_percent",
+          "engine_heap_percent"
+        ],
+        "request_seconds_p50": 5.2,
+        "request_seconds_p95": 6.0,
+        "requests": 40,
+        "requests_answered": 40,
+        "rows": 10000000,
+        "rows_per_second": 171727,
+        "rows_stored": 10000000,
+        "seconds": 58.2,
+        "streams": 4
+      },
+      {
+        "count_reconciled": true,
+        "domain_cpu_percent_after": 45,
+        "domain_heap_percent_after": 48,
+        "domain_write_rejected_during": 0,
+        "engine_cpu_percent": null,
+        "engine_heap_percent": null,
+        "error": null,
+        "failed_rows": 0,
+        "loader_cpu_seconds": 12.9,
+        "not_measured": [
+          "engine_cpu_percent",
+          "engine_heap_percent"
+        ],
+        "request_seconds_p50": 6.1,
+        "request_seconds_p95": 7.2,
+        "requests": 40,
+        "requests_answered": 40,
+        "rows": 10000000,
+        "rows_per_second": 259939,
+        "rows_stored": 10000000,
+        "seconds": 38.5,
+        "streams": 8
+      }
+    ]
+  },
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": null,
+    "write_rejected": null
+  },
+  "projection": [],
+  "projection_pool": {
+    "cpu_percent_after_max": 1,
+    "cpu_percent_before_max": 2,
+    "heap_percent_after_max": 52,
+    "heap_percent_before_max": 29,
+    "search_rejected_during": 0,
+    "write_rejected_during": 0
+  },
+  "restart_healthy_seconds": null,
+  "scale": "ec2-sweep-40m",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": null,
+  "volume_gb": 250
+}
