@@ -494,7 +494,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   holds at most that many bulks, counting the one it fills. The default, 1, sends and answers as before.
 - **Above 1:** rows are stored, and their ids listed in the answer, in the order the bulks are answered, not the file's order. When one file has
   an id twice, which row is stored isn't fixed (with 1, an insert keeps the first and an upsert the last). Rows and failures are counted as
-  before. An interrupted load waits for the bulks in flight, starts no other and
+  before, and bulks that failed as a whole are listed by their number in the file. An interrupted load waits for the bulks in flight, starts no other and
   reports the rows it didn't send. As before, a retry that is interrupted on its way counts as failed, though its rows may be stored.
 - **The gain is not measured.** The AWS sweep with parallel load streams measures several requests, not this setting; a comparison of 1 against
   more bulks in flight in one request needs a later run. Tested with a stub client only (`LoadBulksInFlightTest`).
