@@ -674,7 +674,7 @@ def bulk_requests(n, request_rows):
 LOAD_FIRST_ID = 10_000_000          # the first id of the generated Horse rows; the tutorial's own ids are far below
 MAX_LOAD_STREAMS = 8                # most parallel load requests one run starts (the REST client of the engine keeps 10 connections per host)
 MAX_INDEX_SHARDS = 24
-MAX_SEARCH_SIZE = 2_147_483_647     # the engine casts opensearch.default_search_size to a 32-bit integer (KNOWN_ISSUES Q99)
+MAX_SEARCH_SIZE = 2_147_483_647     # the engine casts opensearch.default_search_size to a 32-bit integer (KNOWN_ISSUES Q100)
 SWEEP_STREAMS = (1, 2, 4, 8)
 SWEEP_GO_ROWS_PER_SECOND = 90_000   # go / no-go of docs/benchmarks/LOAD_100GB_PLAN.md: 4 or 8 streams at least this fast, 0 failed rows
 CHECKPOINT_PERCENTS = (10, 50, 100)

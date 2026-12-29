@@ -451,7 +451,7 @@ image's 1 shard, no sweep) send exactly the requests of every earlier run.
   `engine_cpu_percent` / `engine_heap_percent`, which are **not measured**: the harness does not sample the engine. `load_sweep.go` is `true` when the 4- or
   8-stream step reached 90,000 rows/s with 0 failed rows and a matching count, `false` when neither did, `null` when neither has a speed. A step with a
   failed row or a lost row ends the sweep. The caps (`maxNodes`, `timeoutMs`, `default_search_size`) are sized to all four loads. Needs `load_streams` 1.
-- **Never over 2,147,483,647.** `default_search_size` is twice the rows, but the engine casts it to a 32-bit integer ([Q99](../../../revival/KNOWN_ISSUES.md)): above
+- **Never over 2,147,483,647.** `default_search_size` is twice the rows, but the engine casts it to a 32-bit integer ([Q100](../../../revival/KNOWN_ISSUES.md)): above
   1,073,741,823 rows the doubled figure overflowed. `smoke.sh budget_overrides` now caps it, `maxNodes` and `timeoutMs` at 2,147,483,647.
 - **The projection at 1.4 billion rows.** The filter `h.distance < k` keeps at least 0.1% of the rows, so "100,000" would pick 1,400,000. When the load is more than
   1,000 times the target the query gets `LIMIT <target>` as well. (A filter on `id` was not used: [Q90](../../../revival/KNOWN_ISSUES.md).) The `LIMIT` path runs

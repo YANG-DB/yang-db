@@ -180,7 +180,7 @@ LOAD_SWEEP="${SMOKE_LOAD_SWEEP:-false}"
 SWEEP_STEPS=4                       # the stream counts of the sweep: 1, 2, 4, 8
 LOAD_TOTAL_ROWS=$BULK_ROWS          # the rows the run puts in the index: the budget caps below are sized to it
 [ "$LOAD_SWEEP" != true ] || LOAD_TOTAL_ROWS=$((BULK_ROWS * SWEEP_STEPS))
-MAX_SEARCH_SIZE=2147483647          # the engine casts opensearch.default_search_size to a 32-bit integer (KNOWN_ISSUES Q99)
+MAX_SEARCH_SIZE=2147483647          # the engine casts opensearch.default_search_size to a 32-bit integer (KNOWN_ISSUES Q100)
 DATA_NODES="${SMOKE_DATA_NODES:-1}"
 ZONE_AWARE="${SMOKE_ZONE_AWARE:-false}"
 DEDICATED_MASTERS="${SMOKE_DEDICATED_MASTERS:-false}"
