@@ -1,6 +1,6 @@
 # Google Cloud benchmark
 
-Two runs so far. The first, on 2026-12-27: YANG-DB 0.20.0 and a self-managed OpenSearch 3.10.1 on GKE. **All 78 checks passed**: 59
+Three completed runs so far (1M, 10M and 100M rows; a first 100M attempt failed, see below). The first, on 2026-12-27: YANG-DB 0.20.0 and a self-managed OpenSearch 3.10.1 on GKE. **All 78 checks passed**: 59
 of the smoke test and the 19 of the fraud showcase. The numbers are from [gke-1m.json](gke-1m.json);
 the same run with charts: [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html).
 
@@ -88,9 +88,36 @@ Saved results (projections; rows saved are the rows of the normal run, both chec
 - **Bytes per row against AWS:** the AWS calibration stored [71.6 bytes per row](../aws.html#ec2-20m-standing) at 20,000,000 rows, and this run
   86.1 right after the load. The AWS and GCP runs differ in OpenSearch version (3.9 and 3.10.1) and codec settings, and the two readings here were taken at
   different moments; **the difference was not investigated and no cause is asserted.**
-- **Not measured:** the cost of the run, the 10M projection, the 3-node cluster, slicing and multi-engine (steps 2 to 4 of the plan were not run),
+- **Not measured:** the cost of the run, the 10M projection, the 3-node cluster, slicing and multi-engine (steps 2 and 4 of the plan were not run; step 3 ran later, see below),
   and a production setup. One run is one sample; it does not rank the clouds.
 
-## 100,000,000 rows: failed run (2026-12-28/29)
+## Third run: 100,000,000 rows (2026-12-29)
 
-Incomplete, no results file. On 3 x `n2-standard-4` with one OpenSearch pod (OpenSearch 3.10.1), the load of 100,000,500 documents finished in about 74 minutes (about 22,500 rows/s; checkpoints at 10M and 50M matched between the domain and the engine, no FAIL lines). The checks (count-all-rows read-backs) did not finish within the harness limit of 360 minutes and the run exited 1. No checks log was written, so there is no pass or fail list and no latency figure. Cost not measured. Cause not known; details and follow-up in [the plan](../GCP_BENCHMARK_PLAN.md#100m-run-failed-2026-12-2829).
+The 100M rerun (step 3 of [the plan](../GCP_BENCHMARK_PLAN.md), one OpenSearch pod): **SMOKE PASS and FRAUD PASS, no failed check** (60 smoke checks passed, 0 failed; the fraud phase printed pass, and its number of checks is not counted here). It ran after #645, which made the harness write partial logs and skip the full count of every loaded row above 10,000,000 rows. The numbers are from [gke-100m.json](gke-100m.json); the same run with charts: the [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html#gke-100m). The first attempt failed and stays recorded below.
+
+Setup: three `n2-standard-4` machines in `us-central1-a`, one each for OpenSearch, the engine and the client; OpenSearch 3.10.1 (self-managed, one node), engine image `ghcr.io/yang-db/yang.db:0.20.0` as the results file records it (**this run used the 0.20.0 engine image with the #645 harness, so it says nothing about the 0.22.0 engine**), 2g engine heap, 50 GB disk, one shard, no replicas. The engine's budgets were raised by `gke.sh`, as in [the runbook](../../deploy/gcp/smoke/README.md#100-million-rows).
+
+| Measure | Result |
+|---|---|
+| Rows loaded through the engine | 100,000,000 in 400 requests of at most 250,000, 0 failed; the domain holds 100,000,500 documents (the 500 are the smoke's own rows) |
+| Time | 3,889 s, 25,714 rows per second |
+| Count at the checkpoints | reconciled at 10,000,000 and 50,000,000 rows (and at the end) |
+| Size on disk | 9,041,433,370 bytes primary for 100,000,500 documents = 90.4 bytes per row, 1 shard, 0 replicas |
+| Count of all Horses | **not measured: skipped above 10,000,000 rows** (`READ_BACK_CAP`) |
+| Write and search thread-pool rejections | 0 and 0 |
+| Cluster | deleted afterwards (from the harness output; not in the results file) |
+
+Saved results (projections):
+
+| Projection (target rows) | Rows saved | Normal run | Write | Read back |
+|---|---|---|---|---|
+| about 1,000 rows | 16,800 | 13,805 ms | 1,590 ms | 925 ms |
+| about 100,000 rows | 100,000 | 54,668 ms | 10,552 ms | 4,867 ms |
+
+- **Against the 10M run on GCP** (figures above): 22,870 rows per second at 10,000,000 rows and 25,714 here; 86.1 bytes per row right after the 10M load and 69.7 at its end, 90.4 in this file. The readings were taken at different moments and **the difference was not investigated and no cause is asserted.** The AWS runs ([100M on EC2](../aws.html#ec2-standing): 30,764 rows per second; the 100 GB load: 263,691 rows per second with 8 streams and 6 shards) used a managed domain, other machines and other settings, so **the numbers do not rank the clouds.**
+- **Not measured:** the cost of the run, its total wall time, the full count of every loaded row at 100M, the engine's CPU and heap, restart time, the 3-data-node cluster, slicing and multi-engine. One run is one sample.
+- **Failed first attempt, probable cause:** the client pod probably ran out of memory in the full count read-back, but this is **not established**; the rerun skipped that read-back.
+
+## 100,000,000 rows: first attempt, failed (2026-12-28/29)
+
+Incomplete, no results file. On 3 x `n2-standard-4` with one OpenSearch pod (OpenSearch 3.10.1), the load of 100,000,500 documents finished in about 74 minutes (about 22,500 rows/s; checkpoints at 10M and 50M matched between the domain and the engine, no FAIL lines). The checks (count-all-rows read-backs) did not finish within the harness limit of 360 minutes and the run exited 1. No checks log was written, so there is no pass or fail list and no latency figure. Cost not measured. Cause not known; details and follow-up in [the plan](../GCP_BENCHMARK_PLAN.md#first-run-failed-2026-12-2829).

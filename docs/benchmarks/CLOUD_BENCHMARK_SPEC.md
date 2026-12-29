@@ -44,16 +44,16 @@ Cell: **done** (link to the result), **harness ready** (built, not run, or run w
 |---|---|---|---|
 | L1 | done: [ec2-1m](aws/ec2-1m-standing.json) (29,366 rows/s), [large-1m](aws/large-1m-standing.json) (28,563) | done: [gke-1m](gcp/gke-1m.json) (17,048) | not run |
 | L10 | done: [large-10m-3](aws/large-10m-3-standing.json) (17,224; engine on a runner; an earlier run, [large-10m-2](aws/large-10m-2-standing.json), failed 17 checks on expired credentials and is kept as a partial) | done: [gke-10m](gcp/gke-10m.json) (22,870) | not run |
-| L20 | done: [ec2-20m](aws/ec2-20m-standing.json) (30,935) | partial, failed: the 100M run of 2026-12-28/29 loaded 100,000,500 documents in about 74 minutes (about 22,500 rows/s), but its checks did not finish in 360 minutes and no results file was written; see [the plan](GCP_BENCHMARK_PLAN.md#100m-run-failed-2026-12-2829) | not run |
-| L100 | done: [ec2-standing](aws/ec2-standing.json) (100,000,000 rows, 30,764); and at 100 GB: [ec2-100gb](aws/ec2-100gb-standing.json) (1,400,000,000 rows, 8 streams, 6 shards, 263,691 rows/s, 0 failed, 1.5 h) | failed (incomplete): ran on the 3-node cluster with one OpenSearch pod; load finished (100,000,500 documents, about 74 minutes), checks and latency not measured, run exit 1 ([plan](GCP_BENCHMARK_PLAN.md#100m-run-failed-2026-12-2829)); 3 OpenSearch data nodes not tried | not run |
+| L20 | done: [ec2-20m](aws/ec2-20m-standing.json) (30,935) | not run at 20M (the 100M run is under L100) | not run |
+| L100 | done: [ec2-standing](aws/ec2-standing.json) (100,000,000 rows, 30,764); and at 100 GB: [ec2-100gb](aws/ec2-100gb-standing.json) (1,400,000,000 rows, 8 streams, 6 shards, 263,691 rows/s, 0 failed, 1.5 h) | done on the 3-node cluster with one OpenSearch pod: [gke-100m](gcp/gke-100m.json) (100,000,000 rows, 25,714 rows/s, 0 failed, SMOKE PASS and FRAUD PASS, 2026-12-29; engine image 0.20.0 with the #645 harness); the first attempt of 2026-12-28/29 failed in its check phase and is recorded in [the plan](GCP_BENCHMARK_PLAN.md#first-run-failed-2026-12-2829); 3 OpenSearch data nodes not tried | not run |
 | S | done: [ec2-sweep-40m](aws/ec2-sweep-40m-standing.json) (10,000,000 rows per step, 6 shards: 49,438, 90,907, 171,727 and 259,939 rows/s at 1, 2, 4 and 8 streams; go; engine CPU and heap not measured) | gap: `run_checks.py` passes no `--load-streams`, `--index-shards` or `--load-sweep`; one OpenSearch node | not run |
 | SL | done: [SLICING_5M](SLICING_5M.md), [ec2-shards](aws/ec2-shards-standing.json) (1, 2 and 8 shards) | gap: `slice_test.py` signs with SigV4 | not run |
 | P100K | done: [ec2-20m](aws/ec2-20m-standing.json) and others | done: [gke-10m](gcp/gke-10m.json) (target 100,000, 100,010 rows saved) | not run |
 | P10M | done: [ec2-standing](aws/ec2-standing.json) (10,000,000 saved, write 455,238 ms), [large-10m-3](aws/large-10m-3-standing.json); at 1.4 billion rows: [ec2-100gb](aws/ec2-100gb-standing.json) (11,200,000 saved, write 405,237 ms, read-back 1,311,061 ms) | gap: `PROJECTION_SIZES` reaches 100,000 only in the runs; the 10M async write and its read-back are untried | not run |
 | AGG | harness ready: `agg_bench` ([PR 614](https://github.com/YANG-DB/yang-db/pull/614)); never run | gap: not built; `agg_bench.py` reads OpenSearch through SigV4 | not run |
-| CNT | done at 10M: [large-10m-3](aws/large-10m-3-standing.json) (median 538,813 ms, 2 runs). Gap on the EC2 path: its result files hold no latency block (`latency_ms` empty), so L20 and L100 have no CNT figure | done at 1M and 10M: [gke-1m](gcp/gke-1m.json) (54,111 ms), [gke-10m](gcp/gke-10m.json) (484,800 ms) | not run |
+| CNT | done at 10M: [large-10m-3](aws/large-10m-3-standing.json) (median 538,813 ms, 2 runs). Gap on the EC2 path: its result files hold no latency block (`latency_ms` empty), so L20 and L100 have no CNT figure | done at 1M and 10M: [gke-1m](gcp/gke-1m.json) (54,111 ms), [gke-10m](gcp/gke-10m.json) (484,800 ms); at 100M not measured: the full count is skipped above 10,000,000 rows ([gke-100m](gcp/gke-100m.json)) | not run |
 | ME | partial: 3 engines behind a balancer on one runner at small scale only ([small-multi-task](aws/small-multi-task.json)); the 2-engine disjoint split ran on a laptop only | gap: one engine pod | not run |
-| DISK | done: [ec2-20m](aws/ec2-20m-standing.json) (71.6 bytes per row); also 73.2 at 1M and 69.7 at 10M in the managed-domain runs; [ec2-100gb](aws/ec2-100gb-standing.json): 95.5 right after the 1.4-billion-row load with 6 shards, 76.8 at the later reading (not investigated) | done at 1M and 10M: [gke-10m](gcp/gke-10m.json) (69.7 at the end of the run; 86.1 right after the load, in the [run page](gcp/README.md#second-run-10000000-rows-2026-12-29)); the difference from AWS is not investigated | not run |
+| DISK | done: [ec2-20m](aws/ec2-20m-standing.json) (71.6 bytes per row); also 73.2 at 1M and 69.7 at 10M in the managed-domain runs; [ec2-100gb](aws/ec2-100gb-standing.json): 95.5 right after the 1.4-billion-row load with 6 shards, 76.8 at the later reading (not investigated) | done at 1M, 10M and 100M: [gke-100m](gcp/gke-100m.json) (90.4 bytes per row, 100,000,500 documents); [gke-10m](gcp/gke-10m.json) (69.7 at the end of the run; 86.1 right after the load, in the [run page](gcp/README.md#second-run-10000000-rows-2026-12-29)); the difference from AWS is not investigated | not run |
 | Cost | not measured | not measured | not run |
 
 ### Self-managed on Kubernetes (fourth column)
@@ -62,8 +62,8 @@ The same OpenSearch and engine manifests on a managed Kubernetes service: GKE to
 
 | Test | GKE (done: `gke.sh`) | EKS | OKE |
 |---|---|---|---|
-| L1, L10, P100K, CNT, DISK | done, see section 3 (GCP column) | gap: G10 | gap: not run, no port |
-| L20, L100, S, SL, P10M, AGG, ME | gap: G1 to G7 | gap: G10, then the same items as GKE | gap |
+| L1, L10, L100, P100K, CNT, DISK | done, see section 3 (GCP column) | gap: G10 | gap: not run, no port |
+| L20, S, SL, P10M, AGG, ME | gap: G1 to G7 | gap: G10, then the same items as GKE | gap |
 
 Nothing in this table is a measurement; the EKS and OKE cells say only that the port does not exist.
 
