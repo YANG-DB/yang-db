@@ -453,9 +453,9 @@ var PLANNED = [
    {c:"query", id:"F45", t:"SPARQL for standard tools (not in 0.20.0)", d:"A coverage table, CONSTRUCT and ASK, and an endpoint that follows the W3C SPARQL protocol.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.22.0", title:"Business entities and scale", line:3, closed:true,
+ {v:"0.23.0", title:"Business entities and scale", line:3, closed:true,
   f:[
-   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Redesign, planned, not built. On AWS (5,000,000 rows, one round, no engine overhead) writers into one shared index gained nothing beyond 2 (44,425 rows/s with 1, 42,601 with 8); an index per worker reached 133,626. So the split needs a projection index per engine. Moved from 0.21.0 by the owner.",
+   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Redesign, planned, not built; the row order is decided (option A, #632). On AWS (5,000,000 rows, one round, no engine overhead) writers into one shared index gained nothing beyond 2 (44,425 rows/s with 1, 42,601 with 8); an index per worker reached 133,626. So the split needs a projection index per engine. Moved from 0.21.0 by the owner.",
     l:[["Plan", G+"docs/revival/RELEASE_0.22_PLAN.md"],["AWS run", G+"docs/benchmarks/SLICING_5M.md"],["Local experiment", G+"docs/benchmarks/MULTI_ENGINE_DISJOINT.md"]]},
    {c:"platform", id:"1 TB", t:"The 1 TB run on EC2", d:"Part 2 of the Terraform (engines, loaders, the internal load balancer, an SSM-dispatched workflow) and a multi-node, multi-engine run. The sizing plan and Terraform part 1 are in 0.19.0; nothing has run on this shape.",
     l:[["Sizing plan", G+"docs/benchmarks/SIZING_1TB.md"]]},
@@ -468,7 +468,22 @@ var PLANNED = [
    {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"R2RML and RML mappings imported; the mapped graph exported as N-Triples or Turtle.",
     l:[["Roadmap", RP]]}
   ]},
- {v:"0.21.0", date:"2026-12-28", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+ {v:"0.22.0", date:"2026-12-29", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
+  title:"Cypher aggregations, partial answers that fail loudly and the benchmark harnesses",
+  img:"ghcr.io/yang-db/yang.db:0.22.0",
+  f:[
+   {c:"query", id:"F18", t:"count, sum, avg, min and max in Cypher", d:"RETURN can group and aggregate over any fixed-length pattern, with ORDER BY, SKIP and LIMIT, in a new result type, table. A count over one node is counted by OpenSearch when it is proven equal to the engine's own; the rest is read by the engine. A partial number says so. Python client 0.22 or later is needed to read a table. Speed not measured.",
+    l:[["Release notes", NOTES("0.22.0")+"#new-aggregations-in-cypher-f18-slices-1-to-3"],["Design", G+"docs/revival/F18_AGGREGATIONS_DESIGN.md"]]},
+   {c:"fix", id:"Q103", t:"A partial search answer is an error", d:"A failed shard or a time limit no longer gives a complete-looking answer: the routes answer 500. A query over several indices where one cannot run it now fails where rows were missing. Client-visible.",
+    l:[["Release notes", NOTES("0.22.0")+"#client-visible-changes-and-changed-answers"]]},
+   {c:"fix", id:"Q104", t:"The Python pages() ends on a graph cursor", d:"A graph cursor answers a page without rows at its end. Needs engine 0.22 or later. Also Q96b, Q97, Q98, Q99, Q102, Q105 and Q106: page sizes, truncated flags, cursor ids, hop properties, refusal statuses, ids shared by two types and maxNodes per page.",
+    l:[["Release notes", NOTES("0.22.0")+"#fixes"]]},
+   {c:"speed", id:"Q101", t:"Several bulks of one load in flight (opt in)", d:"The setting load.bulk.inFlight (1 to 8, default 1). Its gain is not measured.",
+    l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
+   {c:"platform", id:"Bench", t:"Benchmark harnesses and results", d:"AWS 40,000,000-row sweep (8 streams: 259,939 rows/s) and 100 GB load (1,400,000,000 rows, 5,309.2 s, 0 failed); Google Cloud 10,000,000 rows passed. The Google Cloud 100,000,000-row run failed in its check phase and has no results file.",
+    l:[["Release notes", NOTES("0.22.0")+"#benchmark-harnesses-and-results"],["AWS page", G+"docs/benchmarks/aws.html"],["GCP plan", G+"docs/benchmarks/GCP_BENCHMARK_PLAN.md"]]}
+  ]},
+ {v:"0.21.0", date:"2026-12-28", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
   title:"Multi-engine cursors, loud failures and the AWS smoke harness",
   img:"ghcr.io/yang-db/yang.db:0.21.0",
   f:[
