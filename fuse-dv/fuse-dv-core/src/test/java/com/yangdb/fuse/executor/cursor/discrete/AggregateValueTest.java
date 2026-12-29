@@ -66,6 +66,7 @@ public class AggregateValueTest {
         AggregateValue.Stored whole = new AggregateValue.Stored(null, true);
         assertEquals("the index holds whole numbers only", 1L, AggregateValue.of(1.9, "int", whole));
         assertEquals(-1L, AggregateValue.of("-1.9", "long", whole));
+        assertEquals("not written out as a whole number of 50,000,001 digits", "1e50000000", AggregateValue.of("1e50000000", "int", whole));
         assertNull("an empty text is no number", AggregateValue.of("", "int", null));
         assertNull(AggregateValue.of(Arrays.asList("", null), "double", null));
         assertNull(AggregateValue.of("", "float", null));
@@ -96,6 +97,9 @@ public class AggregateValueTest {
         assertNull(AggregateValue.of(Collections.emptyList(), "string", null));
         assertNull(AggregateValue.of(Collections.singletonList(null), "string", null));
         assertNull(AggregateValue.of(null, "string", null));
+        assertEquals("an array in an array is indexed as its values", "a",
+                AggregateValue.of(Collections.singletonList(Collections.singletonList("a")), "string", null));
+        assertNull(AggregateValue.of(Collections.singletonList(Collections.singletonList(null)), "string", null));
     }
 
     @Test

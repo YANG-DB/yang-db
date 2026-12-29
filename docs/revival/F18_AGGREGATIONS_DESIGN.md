@@ -362,10 +362,17 @@ anything isn't certain, the fold counts, and the engine's log says why (`the cou
   counts as several, makes the sum larger. This replaces the `value_count` of section 4.3.
 - **`_ignored` and `_routing`:** a matching document with a malformed value may lack an indexed value. One with a routing value may exist
   twice under one id, which the fold counts once. Either sends the count to the fold.
-- **Mapping:** the field's settings are checked against a list of harmless ones, so an unknown setting means the fold. So do `copy_to` and
-  a `_source` rule anywhere in the mapping.
+  So does a document that has the text but not its `keyword` sub-field, because the sub-field was added to the mapping later.
+- **Mapping:** the field's settings are checked against a list of harmless ones, so an unknown setting means the fold. So do `copy_to`
+  anywhere in the mapping, its `_source`, `_routing` or `_field_names` settings, and a date format that reads decimals (`yyyy.MM`).
 - **Values:** the fold also counts when a key may be written in the documents in a way the index doesn't show: a text such as `1.10`
   (the number 1.10 is read as 1.1), a whole number of 2^53 or more, and -0.0.
+- **Known limits: the index doesn't show these, so the two ways can differ.** Documents indexed before a field was mapped, or before its
+  `ignore_above` was raised, and not indexed again: OpenSearch finds no value in them, and neither does a `WHERE`. A text of more than 17
+  digits in an `integer` field that rounds up to the next whole number. Two texts that differ only in broken Unicode (lone surrogates).
+  A default search pipeline that changes hits.
+- **Errors:** a lower `search.max_buckets` on the cluster means the fold. Any other error of the search (such as a 429) is the answer's
+  error: reading every document instead would add load to a cluster that is refusing it.
 - **Always the fold in this slice:** `DISTINCT`; `float`, enum, geo and vector keys; `x.id` and `x.type`; renamed properties; a type
   with its own `idField`, subtypes or several indices.
 - **The scan limits don't apply to a pushed count**, because no document is read. So it can answer in full where the fold flags a partial

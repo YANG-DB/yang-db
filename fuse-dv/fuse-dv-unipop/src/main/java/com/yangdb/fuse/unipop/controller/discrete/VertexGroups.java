@@ -22,15 +22,16 @@ package com.yangdb.fuse.unipop.controller.discrete;
 
 import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
+import com.yangdb.fuse.unipop.controller.common.context.CompositeControllerContext;
 import com.yangdb.fuse.unipop.controller.discrete.context.DiscreteElementControllerContext;
 import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
-import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalHasStepFinder;
 import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import com.yangdb.fuse.unipop.promise.TraversalConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.structure.ElementType;
 import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
+import org.opensearch.index.query.BoolQueryBuilder;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.aggregations.AggregationBuilder;
 import org.opensearch.search.aggregations.AggregationBuilders;
@@ -41,12 +42,12 @@ import org.opensearch.search.aggregations.bucket.composite.CompositeValuesSource
 import org.opensearch.search.aggregations.bucket.composite.TermsValuesSourceBuilder;
 import org.opensearch.search.aggregations.bucket.filter.Filter;
 import org.opensearch.transport.client.Client;
-import org.unipop.process.predicate.Text;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * F18: the nodes of one search counted per group by OpenSearch, in a {@code composite} aggregation, which returns every
@@ -74,23 +75,25 @@ public final class VertexGroups {
     }
 
     /**
-     * @param keys    the fields to group by; without keys, all the nodes are one group
+     * @param keys    the fields to group by, name.keyword for a sub-field; without keys, all the nodes are one group
      * @param counted the fields {@link Group#having()} counts
      * @param size    the most groups to return: with as many, more may exist
      */
     public static Answer count(Client client, GraphElementSchemaProvider schemaProvider, TraversalConstraint node,
                                Optional<PointInTimes.Handle> pointInTime, List<String> keys, List<String> counted, int size) {
-        if (new TraversalHasStepFinder(step -> step.getHasContainers().stream()
-                .anyMatch(has -> has.getBiPredicate() == Text.TextPredicate.KNN)).getValue(node.getTraversal()).iterator().hasNext()) {
-            return new Answer(Collections.emptyList(), "knn picks its nodes per shard");
-        }
         SearchBuilder searchBuilder = new SearchBuilder();
-        DiscreteElementReduceController.appendVertexCount(searchBuilder, new DiscreteElementControllerContext(null, null,
-                ElementType.vertex, schemaProvider, Optional.of(node), Collections.emptyList(), 0));
+        DiscreteElementReduceController.appendVertexSearch(searchBuilder, new CompositeControllerContext.Impl(
+                new DiscreteElementControllerContext(null, null, ElementType.vertex, schemaProvider, Optional.of(node),
+                        Collections.emptyList(), 0), null));
+        BoolQueryBuilder unproven = QueryBuilders.boolQuery()
+                .should(QueryBuilders.existsQuery("_ignored")).should(QueryBuilders.existsQuery("_routing"));
+        Stream.concat(keys.stream(), counted.stream()).filter(field -> field.contains(".")).forEach(field ->
+                // a sub-field added to the mapping later is missing in the older documents
+                unproven.should(QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(field))
+                        .filter(QueryBuilders.existsQuery(field.substring(0, field.lastIndexOf('.'))))));
         SearchRequestBuilder search = searchBuilder.build(client, false).setTrackTotalHits(true)
                 .addAggregation(groups(keys, counted, size))
-                .addAggregation(AggregationBuilders.filter(UNPROVEN, QueryBuilders.boolQuery()
-                        .should(QueryBuilders.existsQuery("_ignored")).should(QueryBuilders.existsQuery("_routing"))));
+                .addAggregation(AggregationBuilders.filter(UNPROVEN, unproven));
         pointInTime.ifPresent(pit -> SearchHitScrollIterable.readPointInTime(search, pit));
         return read(BudgetedSearch.whole(search.get()), keys.size(), counted.size());
     }
@@ -116,7 +119,7 @@ public final class VertexGroups {
     private static Answer read(SearchResponse response, int keys, int counted) {
         Aggregations aggregations = response.getAggregations();
         if (((Filter) aggregations.get(UNPROVEN)).getDocCount() > 0) {
-            return new Answer(Collections.emptyList(), "a document has a malformed value, or a routing value of its own");
+            return new Answer(Collections.emptyList(), "a document has a malformed value, a routing value of its own, or no value in a sub-field added later");
         }
         List<Group> groups = new ArrayList<>();
         if (keys == 0) {

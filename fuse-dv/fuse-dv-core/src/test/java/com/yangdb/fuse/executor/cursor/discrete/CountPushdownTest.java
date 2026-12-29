@@ -45,6 +45,15 @@ public class CountPushdownTest {
     }
 
     @Test
+    public void testADateFormatThatReadsADecimalNumberIsFound() {
+        assertTrue(CountPushdown.readsDecimals("yyyy.MM"));
+        assertTrue(CountPushdown.readsDecimals("yyyy-MM-dd||yyyy.MM"));
+        for (String format : new String[]{"null", "epoch_millis||strict_date_optional_time||yyyy-MM-dd HH:mm:ss.SSS", "yyyyMMdd"}) {
+            assertFalse(format, CountPushdown.readsDecimals(format));
+        }
+    }
+
+    @Test
     public void testTheTwoZerosOfADecimalAreOneKeyInTheFold() {
         assertFalse(CountPushdown.sameInDocument(-0.0, "DOUBLE"));
         assertTrue(CountPushdown.sameInDocument(0.0, "DOUBLE"));

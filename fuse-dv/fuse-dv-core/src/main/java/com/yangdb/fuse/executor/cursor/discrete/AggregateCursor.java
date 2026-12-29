@@ -232,8 +232,8 @@ public class AggregateCursor extends BaseCursor {
         }
         if (rows == null) {
             try {
-                Optional<List<List<Object>>> counted = pushdown == null ? Optional.empty() : pushdown.groups(maxGroups);
-                rows = ordered(counted.isPresent() ? counted.get() : groups());
+                rows = ordered((pushdown == null ? Optional.<List<List<Object>>>empty() : pushdown.groups(maxGroups))
+                        .orElseGet(this::groups));
             } catch (RuntimeException e) {
                 failure = e;
                 throw e;

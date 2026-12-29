@@ -34,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * F18: the value of a property as a grouping key: values the index holds as one are one key, however the document
@@ -66,9 +67,14 @@ final class AggregateValue {
             return stored == null ? null : single(stored, type, index);
         }
         // an array of one value, or of equal ones, is that value; any other is one key
-        List<Object> values = ((Collection<?>) stored).stream().filter(Objects::nonNull).map(value -> single(value, type, index))
+        List<Object> values = flat(stored).map(value -> single(value, type, index))
                 .filter(Objects::nonNull).collect(Collectors.toList());
         return values.isEmpty() ? null : new HashSet<>(values).size() == 1 ? values.get(0) : values;
+    }
+
+    /** the values of an array, those of an array in it too, as OpenSearch indexes them */
+    private static Stream<?> flat(Object stored) {
+        return stored instanceof Collection ? ((Collection<?>) stored).stream().flatMap(AggregateValue::flat) : Stream.ofNullable(stored);
     }
 
     /** a date as a key */
@@ -92,6 +98,9 @@ final class AggregateValue {
                     }
                     // 1.2 in a field the ontology calls a whole number stays 1.2, unless the index cuts it to 1
                     BigDecimal number = number(stored);
+                    if (number.precision() - (long) number.scale() > 19) {
+                        return stored; // no long: 1e50000000 would take seconds to write out
+                    }
                     return (index != null && index.whole() ? new BigDecimal(number.toBigInteger()) : number).longValueExact();
                 case "FLOAT":
                     return "".equals(stored) ? null : (Object) number(stored).floatValue(); // as the index holds it

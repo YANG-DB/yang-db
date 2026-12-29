@@ -88,10 +88,15 @@ The engine reads the matches and counts them itself, with the same result, when:
 - the node's type has subtypes, lives in several indices, or is derived from a field;
 - the index may hold another value than the document: arrays of several values, `ignore_above`, `normalizer`, `null_value`, `copy_to`,
   malformed values, or a text without a `keyword` sub-field;
+- a document has its own routing value;
+- a key is a text like `1.10` or `1e5`, or a whole number of 2^53 or more;
 - there are more groups than `fuse.aggregate.maxGroups`.
 
 To see which way a count took, run it with [`profile=true`](../../../info/profile.md): the node's step has one `count` request and no
 `search` when OpenSearch counted. If it could have but didn't, the engine's log says why.
+
+**After a mapping change, index the old documents again.** OpenSearch doesn't find a value that was stored before its field was mapped, or while
+`ignore_above` was lower. Such documents count as having no value, as they do in a `WHERE`.
 
 ## What is refused
 

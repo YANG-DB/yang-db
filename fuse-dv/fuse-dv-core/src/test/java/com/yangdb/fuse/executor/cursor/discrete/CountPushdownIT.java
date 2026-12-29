@@ -420,6 +420,33 @@ public class CountPushdownIT implements BaseITMarker {
     }
 
     @Test
+    public void testAValueInAnArrayInAnArrayIsThatValue() throws Exception {
+        index(FIELDS + NAME, "'name':[['a']]", "'name':'a'", "'name':[[]]");
+        assertEquals("[[a, 2, 2], [null, 1, 0]]", pushed(key("name"), COUNT, having("name")));
+    }
+
+    @Test
+    public void testDocumentsOlderThanASubFieldAreLeftToTheFold() throws Exception {
+        index("'type':{'type':'keyword'},'name':{'type':'text'}", "'name':'a'");
+        client.admin().indices().preparePutMapping(INDEX).setSource(
+                "{\"properties\":{\"name\":{\"type\":\"text\",\"fields\":{\"keyword\":{\"type\":\"keyword\"}}}}}", XContentType.JSON).get();
+        add(1, "'name':'b'");
+        assertEquals("[[a, 1], [b, 1]]", folded(key("name"), COUNT));
+        assertEquals("[[2]]", folded(having("name")));
+        add(0, "'name':'a'");
+        assertEquals("[[a, 1], [b, 1]]", pushed(key("name"), COUNT));
+    }
+
+    @Test
+    public void testAKnnConditionIsLeftToTheFold() throws Exception {
+        index(FIELDS + NAME, "'name':'a'");
+        condition = __.start().has("name", Text.knn("{}"));
+        CountPushdown pushdown = CountPushdown.of(context(columns(COUNT)),
+                client.admin().indices().prepareGetMappings(INDEX).get().mappings().get(INDEX));
+        assertFalse(pushdown.groups(10).isPresent());
+    }
+
+    @Test
     public void testAValueTheDocumentsMayWriteInAnotherWayIsLeftToTheFold() throws Exception {
         index(FIELDS + NAME, "'name':1.10", "'name':'1.1'", "'name':12", "'name':'12'", "'serial':9007199254740993,'weight':-0.0",
                 "'serial':9007199254740992,'weight':0.0");

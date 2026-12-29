@@ -29,6 +29,7 @@ import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.Property;
 import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.unipop.controller.discrete.VertexGroups;
+import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalHasStepFinder;
 import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider;
 import com.yangdb.fuse.unipop.predicates.SelectP;
 import com.yangdb.fuse.unipop.promise.TraversalConstraint;
@@ -47,9 +48,11 @@ import org.opensearch.OpenSearchException;
 import org.opensearch.cluster.metadata.MappingMetadata;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.unipop.process.predicate.Text;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -73,7 +76,7 @@ final class CountPushdown {
     private static final String MAX_BUCKETS = "search.max_buckets";
     /** from here on a double, which is how a document's decimals are read, can't hold every whole number */
     private static final long EXACT_IN_A_DOUBLE = 1L << 53;
-    private static final Pattern DECIMAL = Pattern.compile("-0|-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?");
+    private static final Pattern DECIMAL = Pattern.compile("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?");
     private static final Pattern WHOLE = Pattern.compile("0|-?[1-9]\\d*");
 
     /** @param mapping the one index the query's node is read from */
@@ -115,6 +118,10 @@ final class CountPushdown {
                 return "the plan does more than search one node";
             }
         }
+        if (node != null && new TraversalHasStepFinder(step -> step.getHasContainers().stream()
+                .anyMatch(has -> has.getBiPredicate() == Text.TextPredicate.KNN)).getValue(node.getTraversal()).iterator().hasNext()) {
+            return "knn picks its nodes per shard";
+        }
         Set<String> labels = node == null ? Collections.emptySet()
                 : new TraversalValuesByKeyProvider().getValueByKey(node.getTraversal(), T.label.getAccessor());
         List<GraphVertexSchema> schemas = SchemaFields.vertexSchemas(context.getSchemaProvider(), labels);
@@ -123,8 +130,9 @@ final class CountPushdown {
             return "the node is not of one type with documents of its own";
         }
         Map<String, Object> fields = mapping.sourceAsMap();
-        if (fields.containsKey("_source") || mapping.source().string().contains("\"copy_to\"")) {
-            return "the index's mapping leaves values out of _source or copies them";
+        // _source leaves values out, _routing allows an id twice, _field_names hides which documents have a routing value
+        if (fields.keySet().stream().anyMatch(setting -> setting.startsWith("_") && !setting.equals("_meta")) || mapping.source().string().contains("\"copy_to\"")) {
+            return "the index's mapping changes _source, _routing or _field_names, or copies values";
         }
         Set<String> renamed = SchemaFields.renames(schemas).keySet();
         Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
@@ -181,10 +189,17 @@ final class CountPushdown {
             case "FLOAT": // a value near the middle of two floats may round another way in the document's reader
                 return "float".equals(type) && !key ? name : null;
             case "DATE":
-                return "date".equals(type) ? name : null;
+                return "date".equals(type) && !readsDecimals(String.valueOf(field.get("format"))) ? name : null;
             default:
                 return null;
         }
+    }
+    /**
+     * a pattern such as {@code yyyy.MM} reads the number 2020.10 as October, but the document's reader returns 2020.1. One
+     * with another separator reads no number, and the epoch formats read both as one
+     */
+    static boolean readsDecimals(String format) {
+        return Arrays.stream(format.split("\\|\\|")).anyMatch(pattern -> pattern.contains(".") && !pattern.matches(".*[-:/ '].*"));
     }
     //endregion
 
