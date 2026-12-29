@@ -108,10 +108,9 @@ public class CypherReturnTranslatorTest {
 
     @Test
     public void returnItemsRefused() {
-        assertReturnRefused("RETURN d.name AS dragon", "alias", "dragon");
-        assertReturnRefused("RETURN d AS x", "alias");
+        assertReturnRefused("RETURN d.name AS dragon", "the alias in 'd.name AS dragon' is not supported without an aggregate");
+        assertReturnRefused("RETURN d AS x", "'d AS x'");
         assertReturnRefused("RETURN DISTINCT d", "DISTINCT");
-        assertReturnRefused("RETURN count(d)", "count(d)");
         assertReturnRefused("RETURN d.age + 1", "expression");
         assertReturnRefused("RETURN labels(d)", "labels(d)");
         assertRefused(PATTERN + "RETURN zzz", "Invalid Cypher query", "Variable `zzz` not defined"); // Q44 scope check

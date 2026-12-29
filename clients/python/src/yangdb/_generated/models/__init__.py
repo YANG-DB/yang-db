@@ -28,6 +28,7 @@ from .ai_context import AiContext
 from .basic_cursor_request import BasicCursorRequest
 from .basic_cursor_request_cursor_type import BasicCursorRequestCursorType
 from .boolean_response import BooleanResponse
+from .budget_breach import BudgetBreach
 from .call_stored_query_response_401_type_1 import CallStoredQueryResponse401Type1
 from .call_stored_query_response_401_type_1_data_type_1 import CallStoredQueryResponse401Type1DataType1
 from .call_stored_query_response_401_type_1_error import CallStoredQueryResponse401Type1Error
@@ -957,6 +958,8 @@ from .string_response import StringResponse
 from .subgraph_cursor_request import SubgraphCursorRequest
 from .subgraph_cursor_request_cursor_type import SubgraphCursorRequestCursorType
 from .subgraph_rank import SubgraphRank
+from .table_query_result import TableQueryResult
+from .table_query_result_result_type import TableQueryResultResultType
 from .traversal_budget import TraversalBudget
 from .traversal_budget_on_breach import TraversalBudgetOnBreach
 from .traversal_info import TraversalInfo
@@ -1094,6 +1097,7 @@ __all__ = (
     "BasicCursorRequest",
     "BasicCursorRequestCursorType",
     "BooleanResponse",
+    "BudgetBreach",
     "CallStoredQueryResponse401Type1",
     "CallStoredQueryResponse401Type1DataType1",
     "CallStoredQueryResponse401Type1Error",
@@ -2023,6 +2027,8 @@ __all__ = (
     "SubgraphCursorRequest",
     "SubgraphCursorRequestCursorType",
     "SubgraphRank",
+    "TableQueryResult",
+    "TableQueryResultResultType",
     "TraversalBudget",
     "TraversalBudgetOnBreach",
     "TraversalInfo",

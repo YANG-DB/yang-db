@@ -5321,7 +5321,7 @@
               "truncate"
             ],
             "default": "fail",
-            "description": "fail: refuse the call (422 on the page route) naming the budget and the hop; truncate: return what was found, flagged truncated"
+            "description": "fail: refuse the call (422 on the page route) naming the budget and the hop; truncate: return what was found, flagged truncated. A Cypher `RETURN` with `count` is truncated unless the request says fail"
           }
         }
       },
@@ -10432,7 +10432,7 @@
             "format": "int32"
           },
           "data": {
-            "description": "the page's rows, when they were fetched with the page (`fetch`, or a `/run` route); their shape depends on the cursor type"
+            "description": "the page's rows, when they were fetched with the page (`fetch`, or a `/run` route); their shape depends on the cursor type. A Cypher `RETURN` with `count` answers a `TableQueryResult`"
           },
           "available": {
             "type": "boolean"
@@ -11127,6 +11127,100 @@
               null
             ]
           }
+        }
+      },
+      "BudgetBreach": {
+        "type": "object",
+        "description": "The `truncated` field of a result that a limit cut short",
+        "required": [
+          "budget",
+          "limit"
+        ],
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "the limit that was hit, such as `maxNodes` or `maxGroups`"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hop": {
+            "type": "string",
+            "description": "the tag of the pattern's step, when the limit belongs to one"
+          },
+          "effect": {
+            "type": "string",
+            "description": "counts only: what the cut does to the numbers"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "counts only: ways to the full answer, with the names of the settings"
+          }
+        }
+      },
+      "TableQueryResult": {
+        "type": "object",
+        "description": "F18: the page data of a Cypher `RETURN` with `count`: named columns and rows of plain values",
+        "required": [
+          "resultType",
+          "columns",
+          "rows"
+        ],
+        "properties": {
+          "resultType": {
+            "type": "string",
+            "enum": [
+              "table"
+            ]
+          },
+          "queryId": {
+            "type": "string"
+          },
+          "cursorId": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "truncated": {
+            "$ref": "#/components/schemas/BudgetBreach"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "description": "one array per group, in column order; a missing value is null",
+            "items": {
+              "type": "array",
+              "items": {}
+            }
+          }
+        },
+        "example": {
+          "resultType": "table",
+          "columns": [
+            "d.color",
+            "dragons"
+          ],
+          "rows": [
+            [
+              "GRAY",
+              137
+            ],
+            [
+              "BLUE",
+              136
+            ]
+          ]
         }
       }
     },

@@ -72,6 +72,19 @@ public final class BudgetScope {
         this.pathsByLevel = new HashMap<>();
     }
 
+    /**
+     * F18: the cursor computes an aggregate, so every search it sends must be whole: one with failed shards or out of
+     * time is an error, not a lower number
+     */
+    public BudgetScope forAggregate() {
+        this.aggregate = true;
+        return this;
+    }
+
+    public boolean isAggregate() {
+        return aggregate;
+    }
+
     /** runs one page call under this budget: bound to this thread, its time counted from now */
     public <T> T run(Supplier<T> call) {
         BudgetScope outer = CURRENT.get();
@@ -263,6 +276,7 @@ public final class BudgetScope {
 
     private final TraversalBudget budget;
     private final boolean nodesPerPage;
+    private boolean aggregate;
     private final LongSupplier nanoClock;
     private final Map<String, Long> frontierByHop;
     private final Map<String, Long> edgesByNode;

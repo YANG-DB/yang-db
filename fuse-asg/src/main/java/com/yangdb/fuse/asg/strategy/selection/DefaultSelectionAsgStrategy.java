@@ -77,7 +77,7 @@ public class DefaultSelectionAsgStrategy implements AsgStrategy {
                         List<EProp> projectionProps = Collections.emptyList();
                         // a selective RETURN (7.11b): the owner of this group decides what is fetched
                         final String ownerTag = owner.map(node -> node.geteBase().geteTag()).orElse(null);
-                        final boolean selective = !query.getReturnSpec().isEmpty();
+                        final boolean selective = query.isSelective();
                         final List<String> returned = selective ? query.getReturnSpec().get(ownerTag) : null;
                         if (selective && returned == null) {
                             return; // not returned: no projected property, only the id is fetched

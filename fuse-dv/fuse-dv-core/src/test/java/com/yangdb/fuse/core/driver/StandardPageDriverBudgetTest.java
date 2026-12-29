@@ -176,6 +176,64 @@ public class StandardPageDriverBudgetTest {
         assertNotNull(second.getTruncated());
     }
 
+    /** a cursor that answers with a table, whose flag is its own */
+    private static StubCursor table(String flag) {
+        return new StubCursor(5) {
+            @Override
+            public QueryResultBase getNextResults(int numResults) {
+                int rows = super.getNextResults(numResults).getSize();
+                com.yangdb.fuse.model.results.TableQueryResult table = new com.yangdb.fuse.model.results.TableQueryResult(
+                        java.util.Collections.singletonList("n"),
+                        java.util.Collections.singletonList(java.util.Collections.singletonList((Object) rows)));
+                table.setTruncated(new com.yangdb.fuse.model.budget.BudgetBreach(flag, 1, null));
+                return table;
+            }
+        };
+    }
+
+    private static QueryResource aggregate() {
+        AsgQuery query = AsgQuery.Builder.start("q", "Dragons").next(typed(1, "Person", "A")).build();
+        query.setAggregation(new com.yangdb.fuse.model.asgQuery.AsgAggregation());
+        return query(query);
+    }
+
+    @Test
+    public void testAnAggregateIsCutShortUnlessItsRequestAsksToFail() {
+        // F18: the engine's own onBreach is fail; for an aggregate the default is a partial answer that says so
+        TraversalBudget engine = new TraversalBudget(3L, null, null, null, TraversalBudget.OnBreach.fail);
+        StubCursor stub = table("own");
+        QueryResultBase page = driver(engine).nextResults(aggregate(), cursor(stub, null), 10);
+        assertEquals("[[3]]", ((com.yangdb.fuse.model.results.TableQueryResult) page).getRows().toString());
+        assertEquals("the cursor's flag, which explains the cut, is kept", "own", page.getTruncated().getBudget());
+        org.junit.Assert.assertTrue("its searches must be whole", stub.seen.get().isAggregate());
+
+        try {
+            driver(engine).nextResults(aggregate(), cursor(table("own"), new TraversalBudget(null, null, null, null,
+                    TraversalBudget.OnBreach.fail)), 10);
+            fail("expected the budget to be exceeded");
+        } catch (BudgetExceededException e) {
+            assertEquals(TraversalBudget.MAX_NODES, e.getBreach().getBudget());
+        }
+    }
+
+    @Test
+    public void testRowsOfACursorThatDoesNotAggregateAreRefused() {
+        try {
+            driver(new TraversalBudget()).nextResults(aggregate(), cursor(new StubCursor(1), null), 10);
+            fail("rows are not the answer of an aggregate");
+        } catch (com.yangdb.fuse.model.resourceInfo.FuseError.FuseErrorException e) {
+            org.junit.Assert.assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().contains("does not compute an aggregate"));
+        }
+    }
+
+    @Test
+    public void testOtherQueriesKeepTheEnginesOnBreach() {
+        StubCursor stub = new StubCursor(1);
+        driver(new TraversalBudget(3L, null, null, null, TraversalBudget.OnBreach.fail)).nextResults(HOP, cursor(stub, null), 10);
+        assertEquals(TraversalBudget.OnBreach.fail, stub.seen.get().getBudget().getOnBreach());
+        assertFalse(stub.seen.get().isAggregate());
+    }
+
     @Test
     public void testSettingsReadEveryKey() {
         TraversalBudget caps = TraversalBudgetSettings.fromConfig(ConfigFactory.parseString(

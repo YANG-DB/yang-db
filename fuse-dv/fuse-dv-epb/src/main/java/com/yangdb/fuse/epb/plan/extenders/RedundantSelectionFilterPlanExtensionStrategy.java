@@ -36,6 +36,7 @@ import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationRangeOp;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.Rel;
+import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.model.query.properties.*;
@@ -46,9 +47,7 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphRedundantPropertySchema;
 import javaslang.collection.Stream;
 
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -114,30 +113,12 @@ public class RedundantSelectionFilterPlanExtensionStrategy implements PlanExtens
             return Collections.singleton(plan.get());
         }
 
-        //currently supports a single edge schema
-        GraphEdgeSchema edgeSchema = Stream.ofAll(edgeSchemas).get(0);
-
-        // label
-        List<String> vTypes = new ArrayList<>();
-        if(lastEntityOp.get().getAsgEbase().geteBase() instanceof ETyped) {
-            vTypes.add(((ETyped) lastEntityOp.get().getAsgEbase().geteBase()).geteType());
-        }
-        if(lastEntityOp.get().getAsgEbase().geteBase() instanceof EUntyped){
-            EUntyped eUntyped = (EUntyped) lastEntityOp.get().getAsgEbase().geteBase();
-            if(eUntyped.getvTypes().size() > 0){
-                vTypes.addAll(eUntyped.getvTypes());
-            }else{
-                vTypes.addAll(Stream.ofAll($ont.eTypes())
-                        .filter(eType -> !eUntyped.getNvTypes().contains(eType)).toJavaList());
-            }
-        }
-
-        //currently supports only ETyped
-        GraphEdgeSchema.End endSchema = lastEntityOp.get().getAsgEbase().geteBase() instanceof ETyped ?
-                edgeSchema.getEndA().get().getLabel().get().equals(vTypes.get(0)) ?
-                        edgeSchema.getEndA().get() :
-                        edgeSchema.getEndB().get() :
-                edgeSchema.getEndB().get();
+        // the end of the stored relationship document where the hop's target is, as for the target's filters (Q23, Q79)
+        EEntityBase target = lastEntityOp.get().getAsgEbase().geteBase();
+        GraphEdgeSchema.End endSchema = RedundantFilterPlanExtensionStrategy.targetEnd(
+                edgeSchemas,
+                lastRelationOp.get().getAsgEbase().geteBase().getDir(),
+                target instanceof ETyped ? ((ETyped) target).geteType() : null);
 
         RelPropGroup relPropGroup = lastRelationFilterOp.get().getAsgEbase().geteBase().clone();
 

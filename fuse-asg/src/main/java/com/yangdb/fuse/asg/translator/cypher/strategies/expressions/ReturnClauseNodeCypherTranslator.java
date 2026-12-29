@@ -24,6 +24,7 @@ import com.bpodgursky.jbool_expressions.Expression;
 import com.yangdb.fuse.asg.translator.cypher.strategies.CypherElementTranslatorStrategy;
 import com.yangdb.fuse.asg.translator.cypher.strategies.CypherStrategyContext;
 import com.yangdb.fuse.asg.translator.cypher.strategies.CypherUtils;
+import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
@@ -61,8 +62,8 @@ import static scala.collection.JavaConverters.seqAsJavaListConverter;
  */
 public class ReturnClauseNodeCypherTranslator implements CypherElementTranslatorStrategy<Return> {
     public static final String UNSUPPORTED = "Unsupported Cypher RETURN";
-    private static final String SUPPORTED = "Supported: RETURN *, whole pattern variables (RETURN p, o) and "
-            + "properties of pattern variables (RETURN d.name).";
+    private static final String SUPPORTED = "Supported: RETURN *, whole pattern variables (RETURN p, o), "
+            + "properties of pattern variables (RETURN d.name) and counts (RETURN p.id, count(*) AS n).";
 
     public ReturnClauseNodeCypherTranslator(Iterable<ExpressionStrategies> strategies) {
         this(strategies, null);
@@ -81,6 +82,11 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
 
     /** @param pathVariables names of path variables ({@code MATCH x = ...}) of the pattern, refused if returned */
     public void apply(Return aReturn, AsgQuery query, CypherStrategyContext context, Set<String> pathVariables) {
+        final Ontology.Accessor ontology = ontologies == null ? null : ontologies.apply(query.getOnt()).orElse(null);
+        if (AggregateReturn.isAggregate(aReturn)) {
+            new AggregateReturn(aReturn, query, context, pathVariables, ontology).apply();
+            return;
+        }
         checkOrderSkipLimit(aReturn, query);
         if (aReturn.distinct()) {
             throw unsupported("RETURN DISTINCT is not supported (the result already has no duplicate rows)");
@@ -92,11 +98,10 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
             }
             return; // RETURN *: no spec, everything is returned
         }
-        final Ontology.Accessor ontology = ontologies == null ? null : ontologies.apply(query.getOnt()).orElse(null);
         for (ReturnItem item : items) {
             if (item instanceof AliasedReturnItem) {
-                throw unsupported("the alias in '" + item.name() + " AS " + ((AliasedReturnItem) item).variable().name()
-                        + "' is not supported");
+                throw unsupported("the alias in '" + item.expression().asCanonicalStringVal() + " AS " + item.name()
+                        + "' is not supported without an aggregate");
             }
             final org.opencypher.v9_0.expressions.Expression e = item.expression();
             if (e instanceof Variable) {
@@ -104,7 +109,7 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
             } else if (e instanceof Property && ((Property) e).map() instanceof Variable) {
                 final String name = ((Variable) ((Property) e).map()).name();
                 final String prop = ((Property) e).propertyKey().name();
-                checkProperty(element(name, query, pathVariables), name, prop, ontology);
+                checkProperty(element(name, query, pathVariables), name, prop, ontology, true);
             } else if (e instanceof FunctionInvocation && ((FunctionInvocation) e).name().equals(DistinctExpression.DISTINCT)
                     && ((FunctionInvocation) e).args().size() == 1 && ((FunctionInvocation) e).args().head() instanceof Variable) {
                 final String name = ((Variable) ((FunctionInvocation) e).args().head()).name();
@@ -164,15 +169,7 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
         }
         long limit = AsgQuery.SCORE_ORDER_NO_LIMIT;
         if (aReturn.limit().isDefined()) {
-            final org.opencypher.v9_0.expressions.Expression e = aReturn.limit().get().expression();
-            if (!(e instanceof org.opencypher.v9_0.expressions.IntegerLiteral)) {
-                throw unsupported("LIMIT must be an integer number, not an expression or a parameter");
-            }
-            try {
-                limit = ((org.opencypher.v9_0.expressions.IntegerLiteral) e).value().longValue();
-            } catch (NumberFormatException ex) {
-                limit = Long.MAX_VALUE;
-            }
+            limit = wholeNumber("LIMIT", aReturn.limit().get().expression());
             if (limit < 1 || limit > MAX_SCORE_LIMIT) {
                 throw unsupported("LIMIT with ORDER BY search.score(...) must be between 1 and " + MAX_SCORE_LIMIT
                         + " (one search returns at most that many hits)");
@@ -181,10 +178,22 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
         query.setScoreOrder(limit);
     }
 
+    /** the number of a SKIP or LIMIT; one too large for 64 bits is the largest */
+    static long wholeNumber(String clause, org.opencypher.v9_0.expressions.Expression e) {
+        if (!(e instanceof org.opencypher.v9_0.expressions.IntegerLiteral)) {
+            throw unsupported(clause + " must be an integer number, not an expression or a parameter");
+        }
+        try {
+            return ((org.opencypher.v9_0.expressions.IntegerLiteral) e).value().longValue();
+        } catch (NumberFormatException ex) {
+            return Long.MAX_VALUE;
+        }
+    }
+
     /** the largest k: OpenSearch's default {@code index.max_result_window} */
     public static final long MAX_SCORE_LIMIT = 10000;
 
-    private static boolean isScore(org.opencypher.v9_0.expressions.Expression e) {
+    static boolean isScore(org.opencypher.v9_0.expressions.Expression e) {
         if (!(e instanceof FunctionInvocation)) return false;
         final FunctionInvocation f = (FunctionInvocation) e;
         final List<String> parts = seqAsJavaListConverter(f.namespace().parts()).asJava();
@@ -204,7 +213,7 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
     private static final Set<ConstraintOp> SEARCH_OPS = EnumSet.of(ConstraintOp.match, ConstraintOp.match_phrase,
             ConstraintOp.query_string, ConstraintOp.fuzzyEq, ConstraintOp.knn);
 
-    private AsgEBase<EBase> element(String name, AsgQuery query, Set<String> pathVariables) {
+    static AsgEBase<EBase> element(String name, AsgQuery query, Set<String> pathVariables) {
         if (pathVariables.contains(name))
             throw unsupported("the path variable '" + name + "' is not supported");
         final Optional<AsgEBase<EBase>> byTag = AsgQueryUtil.getByTag(query.getStart(), name);
@@ -213,27 +222,29 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
         return byTag.get();
     }
 
-    private void checkProperty(AsgEBase<EBase> element, String var, String prop, Ontology.Accessor ontology) {
+    /** @param metadata metadata fields are accepted too; they are not fetched, so a group can't be computed from them */
+    static void checkProperty(AsgEBase<EBase> element, String var, String prop, Ontology.Accessor ontology, boolean metadata) {
         if (ontology == null) return;
         final Set<String> allowed = new HashSet<>();
+        if (!metadata) allowed.addAll(Arrays.asList(GlobalConstants.ID, GlobalConstants.TYPE)); // every element has them
         final EBase base = element.geteBase();
         if (base instanceof Rel) {
             final Optional<? extends BaseElement> r = ontology.$relation(((Rel) base).getrType());
             if (!r.isPresent()) return;
-            add(allowed, r.get());
+            add(allowed, r.get(), metadata);
         } else {
             final Set<String> types = new HashSet<>();
             if (base instanceof ETyped) types.add(((ETyped) base).geteType());
             else if (base instanceof EConcrete) types.add(((EConcrete) base).geteType());
             else if (base instanceof EUntyped) types.addAll(((EUntyped) base).getvTypes());
             if (types.isEmpty()) {
-                ontology.get().getEntityTypes().forEach(t -> add(allowed, t));
+                ontology.get().getEntityTypes().forEach(t -> add(allowed, t, metadata));
             } else {
                 for (String t : types) {
                     final Optional<? extends BaseElement> et = ontology.$entity(t);
                     if (!et.isPresent()) return;
                     // F47: a node of the type may be of any of its subtypes
-                    ontology.subTypes(t).forEach(subType -> ontology.$entity(subType).ifPresent(e -> add(allowed, e)));
+                    ontology.subTypes(t).forEach(subType -> ontology.$entity(subType).ifPresent(e -> add(allowed, e, metadata)));
                 }
             }
         }
@@ -242,8 +253,9 @@ public class ReturnClauseNodeCypherTranslator implements CypherElementTranslator
         throw unsupported("'" + var + "." + prop + "': the type of '" + var + "' has no property '" + prop + "' in the ontology");
     }
 
-    private void add(Set<String> allowed, BaseElement element) {
+    private static void add(Set<String> allowed, BaseElement element, boolean metadata) {
         if (element.getProperties() != null) allowed.addAll(element.getProperties());
+        if (!metadata) return;
         if (element.getIdField() != null) allowed.addAll(element.getIdField());
         if (element.getMetadata() != null) allowed.addAll(element.getMetadata());
     }

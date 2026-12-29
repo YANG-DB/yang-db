@@ -82,12 +82,13 @@ routes do not profile. `db.delete_query(query_id)` deletes a stored query; from 
 ## Cursors and pages
 
 A `Page` has `rows`, `truncated`, `profile`, `data` (the page's data as sent) and `raw` (the whole envelope). `rows` is
-what the cursor type produces: assignments for `paths`, nodes then edges for `subgraph`, hits for `neighbourhood`. For a
+what the cursor type produces: assignments for `paths`, nodes then edges for `subgraph`, hits for `neighbourhood`. A Cypher [`count`](../tutorial/sample/dragons/cypher-count.md) gives one dict per group, by column name
+(from client 0.22; an older client shows no rows for it, and no error). For a
 `subgraph` page `data["rows"]` is a count, not the rows.
 
 `Result.pages()` yields the first page, then calls `nextPageData` until the cursor runs dry. The end is the first page
 **without rows** (no assignments, no nodes and edges, no hits), and that empty page is not yielded. One exception: a page
-that is `truncated` (see budgets below) is yielded even without rows, and is the last, so a cut is never lost. Pages are
+that is `truncated` (see budgets below) is yielded even without rows, and is the last, so a cut is never lost. (A truncated `count` is flagged on every page and read to its end.) Pages are
 read with `deletePage=true`, so they are not read twice, and `nextPageData` is never retried.
 
 To make the cursor yourself, ask for one on a stored query and read its pages:

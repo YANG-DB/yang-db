@@ -15,7 +15,7 @@ to the check. Run them from the playground (`http://localhost:8888/dragons/swagg
 
 ## What `RETURN` supports
 
-Three forms, and any mix of them. The example pattern: person 69 owns dragon 1.
+Three forms, and any mix of them. To count and group, see [Counting in Cypher](cypher-count.md). The example pattern: person 69 owns dragon 1.
 
 **`RETURN *`**: every element of the pattern, with all its properties (as before).
 
@@ -62,14 +62,14 @@ One row: `p` with every property, `d` with `name` only, no `o`.
 A query with a `RETURN` item or a clause the engine can't run fails with an error instead of being answered with the
 item or clause ignored, as 0.13 did silently (KNOWN_ISSUES Q34, Q35). The error code is `Unsupported Cypher RETURN`
 or `Unsupported Cypher clause`, and the description says what and ends with what is supported (`Supported: RETURN *,
-whole pattern variables (RETURN p, o) and properties of pattern variables (RETURN d.name).`). Over HTTP the
-Cypher translation errors answer 500, like the other Cypher translation errors.
+whole pattern variables (RETURN p, o), properties of pattern variables (RETURN d.name) and counts (RETURN p.id, count(*) AS
+n).`). Over HTTP the status is 400.
 
 | Query | Error description (start) |
 |---|---|
-| `RETURN d.name AS dragon` | the alias in 'd.name AS dragon' is not supported |
+| `RETURN d.name AS dragon` | 'd.name AS dragon' is not supported without an aggregate |
 | `RETURN DISTINCT d` | RETURN DISTINCT is not supported (the result already has no duplicate rows) |
-| `RETURN count(d)` | the expression 'count(d)' is not supported |
+| `RETURN toUpper(d.name)` | the expression 'toUpper(d.name)' is not supported |
 | `RETURN d.nonsense` | 'd.nonsense': the type of 'd' has no property 'nonsense' in the ontology |
 | `RETURN zzz` | 'zzz' is not a variable of the MATCH pattern |
 | `RETURN d LIMIT 1` | LIMIT is not supported without ORDER BY search.score(n) DESC (it would be ignored) |
@@ -79,7 +79,8 @@ Cypher translation errors answer 500, like the other Cypher translation errors.
 | `WITH`, `OPTIONAL MATCH`, `UNWIND`, `UNION` | The WITH clause is not supported: only MATCH ... [WHERE ...] RETURN is translated |
 
 Also refused: path variables (`MATCH x = (...) RETURN x`) and `RETURN *` combined with other items. To list several
-patterns, separate them with commas inside one `MATCH`.
+patterns, separate them with commas inside one `MATCH`. With a [count](cypher-count.md) in the `RETURN`, `AS`, `ORDER BY`, `SKIP` and
+`LIMIT` are accepted.
 
 ```cypher
 MATCH (d:Dragon) RETURN d.name AS dragon
@@ -90,7 +91,7 @@ MATCH (d:Dragon) RETURN DISTINCT d
 ```
 
 ```cypher
-MATCH (d:Dragon) RETURN count(d)
+MATCH (d:Dragon) RETURN toUpper(d.name)
 ```
 
 ```cypher

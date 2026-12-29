@@ -63,6 +63,7 @@ public class AsgUnionSplitQueryTransformer implements QueryTransformer<AsgQuery,
                         .withElements(new ArrayList<>(AsgQueryUtil.elements(permutationQueryStart)))
                         .withParams(query.getParameters())
                         .withReturnSpec(query.getReturnSpec())
+                        .withAggregation(query.getAggregation())
                         .build())
                 // F2.2: the planner reads the variable-length mark from the query it plans; without it a marked
                 // relationship ran as one hop (the mark names the relationship by eNum, which each split keeps).

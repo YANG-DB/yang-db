@@ -185,6 +185,27 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
         this.variableLength = variableLength;
     }
 
+    /**
+     * F18: set when the Cypher {@code RETURN} has an aggregate ({@code count(...)}); null otherwise. The answer is then a
+     * table of groups instead of the matches, see {@link AsgAggregation}.
+     */
+    public AsgAggregation getAggregation() {
+        return aggregation;
+    }
+
+    public void setAggregation(AsgAggregation aggregation) {
+        this.aggregation = aggregation;
+    }
+
+    /**
+     * only what {@link #getReturnSpec()} lists is fetched. An aggregate is always selective: {@code count(*)} lists
+     * nothing, and fetches nothing
+     */
+    @JsonIgnore
+    public boolean isSelective() {
+        return aggregation != null || !returnSpec.isEmpty();
+    }
+
     public static final long SCORE_ORDER_NO_LIMIT = -1L;
 //endregion
 
@@ -242,6 +263,7 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
     private Long scoreOrder;
     private AsgShortestPath shortestPath;
     private AsgVariableLength variableLength;
+    private AsgAggregation aggregation;
 
     private Collection<NamedParameter> parameters = new ArrayList<>();
     private Collection<AsgEBase<? extends EBase>> elements = new ArrayList<>();
@@ -295,6 +317,12 @@ public class AsgQuery implements IQuery<AsgEBase<? extends EBase>> {
         /** what a Cypher RETURN lists (7.11b); copies of a query must keep it */
         public AsgQueryBuilder withReturnSpec(Map<String, List<String>> returnSpec) {
             this.asgQuery.setReturnSpec(returnSpec);
+            return this;
+        }
+
+        /** what a RETURN with an aggregate asks for (F18); copies of a query must keep it */
+        public AsgQueryBuilder withAggregation(AsgAggregation aggregation) {
+            this.asgQuery.setAggregation(aggregation);
             return this;
         }
 

@@ -38,15 +38,17 @@ public class CursorsModule extends ModuleBase {
     //region ModuleBase Implementation
     @Override
     protected void configureInner(Env env, Config config, Binder binder) throws Throwable {
+        // F18: paths and forwardPaths answer a RETURN with an aggregate with a table of its groups
+        long maxGroups = AggregateCursor.maxGroups(config);
         Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
                 CreatePathsCursorRequest.CursorType,
                 CreatePathsCursorRequest.class,
-                new PathsTraversalCursor.Factory()));
+                new AggregateCursor.Factory(new PathsTraversalCursor.Factory(), maxGroups)));
 
         Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
                 CreateForwardOnlyPathTraversalCursorRequest.CursorType,
                 CreateForwardOnlyPathTraversalCursorRequest.class,
-                new ForwardOnlyPathsTraversalCursor.Factory()));
+                new AggregateCursor.Factory(new ForwardOnlyPathsTraversalCursor.Factory(), maxGroups)));
 
         Multibinder.newSetBinder(binder, Binding.class).addBinding().toInstance(new Binding(
                 CountCursorRequest.CursorType,

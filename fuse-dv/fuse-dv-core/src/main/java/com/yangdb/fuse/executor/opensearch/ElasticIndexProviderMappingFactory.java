@@ -57,6 +57,8 @@ import static java.util.Collections.singletonMap;
 public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerator {
 
     public static final String ID = "id";
+    /** the formats a date property is stored in */
+    public static final String DATE_FORMAT = "epoch_millis||strict_date_optional_time||yyyy-MM-dd HH:mm:ss.SSS";
     public static final String TYPE = "type";
     public static final String DIRECTION = GlobalConstants.EdgeSchema.DIRECTION;
     public static final String ENTITY_A = GlobalConstants.EdgeSchema.SOURCE;
@@ -659,7 +661,7 @@ public class ElasticIndexProviderMappingFactory implements OntologyIndexGenerato
                     break;
                 case DATE:
                     map.put("type", "date");
-                    map.put("format", "epoch_millis||strict_date_optional_time||yyyy-MM-dd HH:mm:ss.SSS");
+                    map.put("format", DATE_FORMAT);
                     break;
                 case LONG:
                     map.put("type", "long");

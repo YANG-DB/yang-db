@@ -22,6 +22,8 @@ package com.yangdb.fuse.model.budget;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import java.util.List;
+
 /**
  * F26: which traversal budget ran out, its limit, and the hop it ran out at. It is the {@code truncated} field of a
  * result cut short by {@code onBreach: truncate}, and the content of the error of a call refused by {@code fail}.
@@ -52,7 +54,17 @@ public class BudgetBreach {
      */
     public static final String LIMIT_CAP = "limitCap";
 
-    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code maxPaths}, {@code timeoutMs}, or a cap: {@code maxIds}, {@code scanLimit}, {@code limitCap} */
+    /** F18: the engine's cap on the groups of an aggregate */
+    public static final String MAX_GROUPS = "maxGroups";
+    public static final String MAX_GROUPS_SETTING = "fuse.aggregate.maxGroups";
+
+    /** F18: the matches a cursor can tell from repeats; an aggregate stops there, since it could count one twice */
+    public static final String MAX_MATCHES = "maxMatches";
+
+    /** F18: the values one search reads of an entity derived from a field; not a setting */
+    public static final String DERIVED_VALUES = "derivedValues";
+
+    /** one of {@code maxNodes}, {@code maxFrontier}, {@code maxEdgesPerNode}, {@code maxPaths}, {@code timeoutMs}, or a cap: {@code maxIds}, {@code scanLimit}, {@code limitCap}, {@code maxGroups}, {@code maxMatches}, {@code derivedValues} */
     public String getBudget() {
         return budget;
     }
@@ -78,6 +90,42 @@ public class BudgetBreach {
         this.hop = hop;
     }
 
+    /** F18: what the cut does to the numbers of an aggregate; null (not rendered) for any other result */
+    public String getEffect() {
+        return effect;
+    }
+
+    /** F18: the ways to the full answer of an aggregate, with the names of the settings; null for any other result */
+    public List<String> getAlternatives() {
+        return alternatives;
+    }
+
+    /** F18: the name of the setting that raises the limit; null for a limit that isn't a setting */
+    public String setting() {
+        switch (budget) {
+            case SCAN_LIMIT:
+                return "opensearch.default_search_size";
+            case LIMIT_CAP:
+                return "opensearch.max_search_size";
+            case MAX_GROUPS:
+                return MAX_GROUPS_SETTING;
+            case MAX_MATCHES:
+                return "fuse.cursor.distinctMatches.max (a JVM property of the engine)";
+            case DERIVED_VALUES:
+                return null;
+            default:
+                return "fuse.traversal.budget." + budget + ", and createCursorRequest.budget if the request sets it";
+        }
+    }
+
+    /** F18: the same breach with its explanation, for the answer of an aggregate */
+    public BudgetBreach explained(String effect, List<String> alternatives) {
+        BudgetBreach explained = new BudgetBreach(budget, limit, hop);
+        explained.effect = effect;
+        explained.alternatives = alternatives;
+        return explained;
+    }
+
     /** the error's text: the budget, its limit, the hop, and what to do */
     public String message() {
         if (MAX_IDS.equals(budget)) {
@@ -99,6 +147,18 @@ public class BudgetBreach {
             return "LIMIT lowered: the first " + limit + " rows under '" + hop + "', the most the engine returns for a "
                     + "LIMIT (opensearch.max_search_size)";
         }
+        if (MAX_GROUPS.equals(budget)) {
+            return "too many groups: more than " + MAX_GROUPS_SETTING + "=" + limit + ". Raise it (an engine setting), add "
+                    + "a WHERE, or group by a property with fewer values. " + PARTIAL;
+        }
+        if (MAX_MATCHES.equals(budget)) {
+            return "too many matches to count: more than fuse.cursor.distinctMatches.max=" + limit + ". Raise it (a JVM "
+                    + "property of the engine) or add a WHERE. " + PARTIAL;
+        }
+        if (DERIVED_VALUES.equals(budget)) {
+            return "'" + hop + "' has more than " + limit + " values, the most one search reads of an entity derived "
+                    + "from a field. Filter it in the WHERE. " + PARTIAL;
+        }
         return "traversal budget exceeded: " + budget + "=" + limit + " at hop '" + hop + "'. Narrow the pattern, "
                 + "raise the budget up to the engine's cap (fuse.traversal.budget." + budget + "), or ask for a "
                 + "truncated result with createCursorRequest.budget.onBreach=truncate";
@@ -109,7 +169,12 @@ public class BudgetBreach {
         return message();
     }
 
+    private static final String PARTIAL = "Without createCursorRequest.budget.onBreach=fail the answer is partial, "
+            + "flagged truncated";
+
     private String budget;
     private long limit;
     private String hop;
+    private String effect;
+    private List<String> alternatives;
 }
