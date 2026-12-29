@@ -4442,7 +4442,7 @@ else: sys.exit("unexpected call " + call)
             self.put("checks.log", "")
             self.assertEqual(code, self.ec2("on-instance", script=d, SMOKE_SLICE_TEST=on, **env).returncode)
             self.assertEqual(ran, f"slice_test.py --endpoint {self.ENDPOINT} --split-phases --results-json results.json --summary summary.md" in self.get("checks.log"))
-        want = f"agg_bench.py --endpoint {self.ENDPOINT} --rows 100000 --results-json results.json --summary summary.md"
+        want = f"agg_bench.py --endpoint {self.ENDPOINT} --rows 100000 --load-rows 100000 --results-json results.json --summary summary.md"
         for slice_on, agg_on, code, ran_slice, ran_agg in (("false", "true", 0, False, True), ("true", "true", 0, True, True), ("false", "false", 0, False, False), ("false", "true", 3, False, False)):
             self.put("checks", f'#!/usr/bin/env bash\necho "$*" >> "{self.tmp}/checks.log"\nexit {code}\n')
             self.put("checks.log", "")
@@ -4482,6 +4482,32 @@ else: sys.exit("unexpected call " + call)
         self.assertEqual(("ec2", "m7g.2xlarge", True), tuple(json.loads(self.get("r.json"))[k] for k in ("scale", "engine_host", "standing_domain")))
         sc.new_results("small")
         self.assertIsNone(sc.results["engine_host"])
+
+    def test_agg_bench_has_its_own_row_count_and_ids_above_the_loads(self):
+        self.assertEqual("--rows 1000000 --load-rows 1000000", self.ec2("agg-args", SMOKE_PROJECTION_ROWS="1000000").stdout.strip(), "no agg_rows: scale_rows, as before")
+        self.assertEqual("--rows 10000000 --load-rows 1400000000", self.ec2("agg-args", SMOKE_PROJECTION_ROWS="1400000000", SMOKE_AGG_ROWS="10000000").stdout.strip())
+        self.assertEqual("--rows 10000000 --load-rows 4000000000", self.ec2("agg-args", SMOKE_PROJECTION_ROWS="1000000000", SMOKE_AGG_ROWS="10000000",
+                                                                            SMOKE_LOAD_SWEEP="true").stdout.strip(), "a sweep stores four times the rows")
+        self.put("instance", "running")
+        self.assertEqual(0, self.ec2("start", SMOKE_AGG_BENCH="true", SMOKE_AGG_ROWS="10000000").returncode)
+        self.assertIn(" --setenv=SMOKE_AGG_ROWS=10000000 ", self.get("instance.log"))
+        with open(os.path.join(SMOKE, "ec2.sh")) as f:
+            code = f.read()
+        self.assertIn('agg_bench.py" --endpoint "$SMOKE_ENDPOINT" $(cmd_agg_args) --results-json', code)
+
+    def test_agg_rows_must_be_a_whole_number_and_a_load_of_more_than_100_million_rows_needs_it(self):
+        ok = dict(SMOKE_AGG_BENCH="true", SMOKE_PROJECTION_SIZES="100000")
+        self.assertEqual(0, self.ec2("preflight", SMOKE_PROJECTION_ROWS="1400000000", SMOKE_AGG_ROWS="10000000", **ok).returncode)
+        self.assertEqual(0, self.ec2("preflight", SMOKE_PROJECTION_ROWS="100000000", **ok).returncode)
+        r = self.ec2("preflight", SMOKE_PROJECTION_ROWS="1400000000", **ok)
+        self.assertEqual(2, r.returncode)
+        self.assertIn("set agg_rows", r.stderr)
+        for bad in ("0", "-5", "ten", "1;id", "1000000000000"):
+            r = self.ec2("preflight", SMOKE_PROJECTION_ROWS="1000000", SMOKE_AGG_ROWS=bad, **ok)
+            self.assertEqual(2, r.returncode, bad)
+            self.assertIn("agg_rows", r.stderr)
+        self.assertRegex(self.workflow(), r"(?m)^      agg_rows:\n(?:        .*\n)*?        type: string\n        default: \"\"$")
+        self.assertIn("SMOKE_AGG_ROWS: ${{ github.event.inputs.agg_rows }}", self.workflow())
 
     def workflow(self):
         with open(EC2_WORKFLOW) as f:
