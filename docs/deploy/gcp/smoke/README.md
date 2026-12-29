@@ -72,12 +72,13 @@ function that deletes the cluster). That is an option, **not built**, and it nee
 | `GCP_PROJECT` | none, required | `gcloud`'s default project is never used |
 | `ZONE` | `us-central1-a` | |
 | `MACHINE_TYPE` | `n2-standard-2` | |
-| `BULK_ROWS` | `1000000` | 1 to 10,000,000. Above 2,000,000 the engine's traversal budgets are raised, see [10 million rows](#10-million-rows) |
+| `BULK_ROWS` | `1000000` | 1 to 100,000,000. Above 2,000,000 the engine's traversal budgets are raised, see [10 million rows](#10-million-rows) and [100 million rows](#100-million-rows) |
 | `PROJECTION_SIZES` | `1000,100000` | sizes of the saved results |
 | `ENGINE_IMAGE` | `ghcr.io/yang-db/yang.db:0.20.0` | |
 | `ENGINE_HEAP`, `OS_HEAP` | `2g` | |
 | `OS_VERSION` | `3.10.1` | |
-| `CHECK_MINUTES` | `90`, or `180` when `BULK_ROWS` is above 2,000,000 | how long to wait for the checks (a limit, not a measured time) |
+| `CHECK_MINUTES` | `90`; `180` above 2,000,000 rows; `360` above 10,000,000 | how long to wait for the checks (a limit, not a measured time) |
+| `VOLUME_GB` | `50` | the OpenSearch data disk; `preflight` refuses a size that cannot hold the planned data ([disk](#100-million-rows)) |
 | `DELAY_MINUTES` | `0` | `down` only: delete after this many minutes (0 to 270) |
 
 ## 10 million rows
@@ -94,10 +95,8 @@ to the engine's config (they come last, so they win) with the formulas of `budge
 measured** at this size) and `opensearch.default_search_size` = twice the rows (never below 10,000,000). At 10,000,000 rows:
 20,000,000, 3,400,000 and 20,000,000. They are recorded as `engine_budget` in `results.json`.
 
-**Disk (derived, not measured at this size).** The 1M run stored 73.2 bytes per row for the small generated rows: 10,000,000
-rows are about 732 MB (0.68 GiB) of primary data. OpenSearch stops allocating at 85% of the disk (42.5 GiB of the 50 GiB
-volume) and this setup has no replicas, so the data fits many times over; the 50 GiB default stays. Segment merges and the
-saved results need room beyond the primary data, which the run has not measured.
+**Disk (measured).** The run of 2026-12-29 stored 86.1 bytes per row of primary data at 10,000,000 rows (the 1M run: 73.2),
+so about 0.8 GiB; the 50 GiB default stays (see [100 million rows](#100-million-rows) for the arithmetic).
 
 **Machine type.** Recommended `n2-standard-4` (4 vCPUs, 16 GB): this is a judgement, **not a measurement**. The 8 GB of
 `n2-standard-2` holds the pods' memory limits (OpenSearch 5 GiB, engine 4 GiB, each on its own node), but 2 vCPUs are shared
@@ -107,9 +106,50 @@ by the JVM, merging and the load, and a bigger node leaves more memory to the fi
 `N2_CPUS` and `CPUS_ALL_REGIONS` (6 with `n2-standard-2`); `gke.sh preflight` checks it and `up` creates nothing when it is
 too small. A Free Trial account can't ask for more: use `e2-standard-4` (counts against `CPUS`) or another `ZONE`.
 
-**Time (estimate, not measured).** At the 1M run's 17,048 rows/s the load is about 10 minutes (10,000,000 / 17,048 = 587 s);
-the reads repeated afterwards and the other checks come on top, and the rate may fall at this size. `CHECK_MINUTES` waits 180
-minutes by default at this size; the run deletes the cluster when it ends either way.
+**Time (measured, 3 x `n2-standard-4`, 2026-12-29).** The load took 437 s (22,870 rows/s, 40 requests of 250,000 rows, 0
+replicas); counting all rows in pages of 10,000 took about 485 s (1,002 pages). `CHECK_MINUTES` waits 180 minutes by default at
+this size; the run deletes the cluster when it ends either way.
+
+## 100 million rows
+
+```bash
+export GCP_PROJECT=your-project-id
+BULK_ROWS=100000000 MACHINE_TYPE=n2-standard-4 ./gke.sh run
+```
+
+The same 3-node cluster as the 10M run (one OpenSearch pod, one engine pod, the client pod), just more rows. **Not covered:** more
+data nodes, more shards, the slicing test: those are the later steps of the [plan](../../../benchmarks/GCP_BENCHMARK_PLAN.md).
+Nothing here has run at 100,000,000 rows yet; every number for it below is derived and marked.
+
+**Budgets.** The same formulas: 200,000,000 `maxNodes`, 34,000,000 ms `timeoutMs` (a starting value, not measured) and 200,000,000
+`opensearch.default_search_size`. All three stay under 2,147,483,647: the engine casts the scan size to 32 bits (KNOWN_ISSUES Q100),
+so more than about 1.07 billion rows would wrap it; a test holds the maximum under that cap.
+
+**Disk (derived from the 10M measurement).** 86.1 bytes per row of primary data (measured at 10M rows; the rate may differ at 100M)
+gives 8.6 GB, 8.0 GiB, for 100,000,000 rows on the one data pod (no replicas). `gke.sh` plans with 87 bytes per row (rounded up) and
+a factor of 3 for segment merges and the translog (a judgement, **not measured**): 24.3 GiB. OpenSearch stops allocating at 85% of the
+volume, 42.5 GiB of the 50 GiB default, so the plan fits with 18.2 GiB to spare and the 50 GiB stays. `preflight` (so also `up` and
+`run`) runs `size_plan.py` of the [AWS smoke](../../aws/smoke/README.md) with these numbers and stops before creating anything when
+`VOLUME_GB` is too small. The volume is billed for as long as the cluster lives; a larger one is not needed.
+
+**Time (ESTIMATES: linear scaling of the 10M run, not measured at this size).** Load: 100,000,000 / 22,870 = 4,373 s, about 73
+minutes, if the rate stays flat. The count of all rows reads 100,000 pages: 10 x 485 s = 4,850 s, about 81 minutes a pass, and the
+checks make two passes: about 162 minutes (if the 485 s is the median of the two passes). Together about 235 minutes, plus the other
+checks (not timed at 10M rows). `CHECK_MINUTES` waits 360 minutes by default, about 50% above that, to leave room for a slower rate
+and for those checks; set it higher if a run is cut off with the results so far. The cluster, its creation and deletion are outside
+this wait. The run deletes the cluster however it ends: a failure, the wait running out, or an interrupt.
+
+**Results that survive.** The checks write `results.json` in the client pod after each step (marked `"partial": true` until the final
+write replaces it), and `gke.sh` copies it with `checks.log` and `engine.log` before the cluster is deleted, also when the wait runs out. A
+run cut off in the count keeps the load rate and the bytes per row.
+
+**A run of 6 hours is a long Cloud Shell session.** Cloud Shell can recycle the machine, and then neither the cleanup of `run` nor a
+`DELAY_MINUTES` timer runs. Start it inside `tmux` (Cloud Shell has it), and after it ends run `GCP_PROJECT=... ./gke.sh down`, which
+must print `nothing of the smoke test is left`.
+
+**Machine type.** `n2-standard-4` stays recommended, a judgement as for 10M. **Not measured:** the engine's CPU and heap while it
+pages through 100,000,000 rows, OpenSearch's heap (2g) with 8 GiB of data against the file cache of a 16 GB node, and whether a
+count pass stays linear. The cost of the run is not measured either (Billing, Reports, after the run).
 
 ## Rehearse without Google Cloud
 

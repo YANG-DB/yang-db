@@ -32,14 +32,24 @@ OUT="${OUT:-$PWD/gcp-smoke-results}"
 KUBE_CONTEXT="${KUBE_CONTEXT:-}"
 DELAY_MINUTES="${DELAY_MINUTES:-0}"   # only `down` honours it; `run` always deletes when it ends
 
-# Up to 2,000,000 rows the image's own traversal budgets hold (the 1M run passed under them); above that, up to 10,000,000, the
+# Up to 2,000,000 rows the image's own traversal budgets hold (the 1M run passed under them); above that, up to 100,000,000, the
 # budgets are raised as smoke.sh budget_overrides does on AWS (same formulas, see budget_overrides below).
+MAX_BULK_ROWS=100000000
 case "$BULK_ROWS" in
-    '' | *[!0-9]* | 0*) echo "BULK_ROWS must be a whole number from 1 to 10000000" >&2; exit 2 ;;
+    '' | *[!0-9]* | 0*) echo "BULK_ROWS must be a whole number from 1 to $MAX_BULK_ROWS" >&2; exit 2 ;;
 esac
-{ [ "${#BULK_ROWS}" -le 8 ] && [ "$BULK_ROWS" -le 10000000 ]; } || { echo "BULK_ROWS is at most 10000000 here" >&2; exit 2; }
-# the checks of a bigger load take longer: more time to wait unless CHECK_MINUTES is set (an upper bound, not a measured time)
-if [ "$BULK_ROWS" -gt 2000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-180}"; else CHECK_MINUTES="${CHECK_MINUTES:-90}"; fi
+{ [ "${#BULK_ROWS}" -le 9 ] && [ "$BULK_ROWS" -le "$MAX_BULK_ROWS" ]; } || { echo "BULK_ROWS is at most $MAX_BULK_ROWS here" >&2; exit 2; }
+# The checks of a bigger load take longer: more time to wait unless CHECK_MINUTES is set (an upper bound, not a measured time).
+# Above 10,000,000 rows: the 10M run took 437 s to load and the full-row count took about 485 s a pass, two passes (measured). Scaled
+# linearly to 100M that is about 73 min of load plus 162 min of counting (ESTIMATES, linear scaling), 235 min with the other
+# checks not yet counted, so 360 min leaves about 50% on top for them and for a slower rate.
+if [ "$BULK_ROWS" -gt 10000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-360}"
+elif [ "$BULK_ROWS" -gt 2000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-180}"
+else CHECK_MINUTES="${CHECK_MINUTES:-90}"; fi
+# Disk: the primary bytes of a row measured at 10M rows (86.1) rounded up, times 3 for the merges and the translog, must stay under
+# 85% of the volume of the one OpenSearch pod (size_plan.py, the AWS smoke's; checked in preflight). Not measured at 100M rows.
+BYTES_PER_ROW=87
+DISK_MARGIN=3
 
 case "$DELAY_MINUTES" in
     0 | [1-9] | [1-9][0-9] | 1[0-9][0-9] | 2[0-6][0-9] | 270) ;;
@@ -74,12 +84,21 @@ credentials() {
     gc container clusters get-credentials "$CLUSTER" --zone "$ZONE"
 }
 
+# Does the planned data fit the volume? The numbers are those above; one OpenSearch pod, no replicas (yangdb-gke.yaml).
+check_disk() {
+    echo "disk: $BULK_ROWS rows x $BYTES_PER_ROW bytes x $DISK_MARGIN (merge and translog room) on 1 volume of $VOLUME_GB GB:"
+    python3 "$REPO/docs/deploy/aws/smoke/size_plan.py" --bytes-per-row $((BYTES_PER_ROW * DISK_MARGIN)) --replicas 0 --nodes 1 \
+        --volume-gb "$VOLUME_GB" --target-gb "$(python3 -c "print($BULK_ROWS * $BYTES_PER_ROW * $DISK_MARGIN / 2**30)")" \
+        || { echo "the data would not fit: raise VOLUME_GB or lower BULK_ROWS" >&2; return 1; }
+}
+
 cmd_preflight() {
     project
     local tool dir
     for tool in gcloud kubectl gke-gcloud-auth-plugin python3; do
         command -v "$tool" >/dev/null || { echo "missing: $tool (Google Cloud Shell has all of them)" >&2; exit 1; }
     done
+    check_disk
     echo "project $GCP_PROJECT, zone $ZONE, $NODES x $MACHINE_TYPE, signed in as $(gcloud config get-value account 2>/dev/null)"
     dir="$(mktemp -d)"
     gc compute regions describe "${ZONE%-*}" --format=json > "$dir/region.json"

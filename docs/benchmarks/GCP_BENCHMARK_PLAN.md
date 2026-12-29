@@ -1,16 +1,15 @@
 # Google Cloud benchmark plan
 
-Status: **plan only.** Nothing in this page has run on Google Cloud. The one run so far is the
-[1,000,000-row smoke](gcp/README.md). Each run below starts only on the owner's explicit word.
+Status: the runs so far are the [1,000,000-row smoke](gcp/README.md) and the 10,000,000-row smoke (2026-12-29, numbers in the table below). Each run below starts only on the owner's explicit word.
 
 ## AWS test to GCP equivalent
 
 | AWS test | On Google Cloud today | What is missing |
 |---|---|---|
 | Smoke at 1M rows ([smoke](../deploy/aws/smoke/README.md)) | Done: [gke-1m](gcp/README.md), 78 checks passed | nothing |
-| Smoke at 10M rows | Ready, not run: `gke.sh` takes `BULK_ROWS` up to 10,000,000 and raises the engine's budgets above 2,000,000, as `budget_overrides` in the AWS `smoke.sh` does ([how to run](../deploy/gcp/smoke/README.md#10-million-rows)) | the run itself; the data disk stays 50 GB (about 0.68 GiB of data, derived) |
+| Smoke at 10M rows | Run on 2026-12-29 (3 x `n2-standard-4`, OpenSearch 3.10.1), everything passed: load 437 s (22,870 rows/s, 40 requests of 250,000 rows), 86.1 bytes per row of primary data, 0 replicas, the count of all rows in pages of 10,000 about 485 s ([how to run](../deploy/gcp/smoke/README.md#10-million-rows)) | nothing |
 | Projections of 100K and 10M rows ([projection smoke](../deploy/aws/smoke/README.md)) | Only 1,000 and 100,000 (`PROJECTION_SIZES`); the 100,500-row projection is measured | the 10M projection (async write, polled progress) and its read-back; a way to run it apart from the checks |
-| 100M rows | Not possible on one OpenSearch pod | a self-managed 3-node OpenSearch, see below |
+| 100M rows | Step 3 **partial**, ready, not run: `gke.sh` takes `BULK_ROWS` up to 100,000,000 on the same cluster of 3 nodes with one OpenSearch pod ([how to run](../deploy/gcp/smoke/README.md#100-million-rows)). It covers the load, the count of all rows and the other checks at that size, not slicing or more data nodes. Disk: 8.0 GiB of data derived from 86.1 bytes per row, planned at 24.3 GiB with a factor of 3 for merges, 42.5 GiB allowed on the 50 GB volume | the run itself; a self-managed OpenSearch of 3 data nodes, see below |
 | Slicing / shards ([slice_test](../deploy/aws/smoke/README.md), [AWS result](SLICING_5M.md)) | Not run | `slice_test.py` signs with SigV4; it needs a path that sends the OpenSearch password instead |
 | Disk-size calibration (`size_plan.py`) | One measure: the 1M run stored **73.2 bytes per row** for small generated rows (as measured there; it is not the AWS data) | a calibration run at a size near the target; `size_plan.py` takes it with `--from-results` |
 | Multi-engine, 2 engines ([MULTI_ENGINE_DISJOINT](MULTI_ENGINE_DISJOINT.md)) | One engine pod | a second engine pod, and a client that splits the work |
@@ -23,9 +22,9 @@ open. Disk sizes come from `size_plan.py` with a measured bytes per row, never a
 
 ## Order of runs
 
-1. **10M smoke: ready.** `BULK_ROWS=10000000` with raised budgets (done in `gke.sh`), one OpenSearch pod, the same 50 GB disk, `MACHINE_TYPE=n2-standard-4` recommended.
+1. **10M smoke: done** (2026-12-29), `BULK_ROWS=10000000`, one OpenSearch pod, the 50 GB disk, `n2-standard-4`.
 2. **Projections:** 100K and 10M, as in the AWS projection smoke.
-3. **3-node cluster, then 100M and slicing:** build the cluster, run the calibration, load, then the slicing test.
+3. **3-node cluster, then 100M and slicing.** *Partial, ready:* `BULK_ROWS=100000000` on the same 3-node GKE cluster (one OpenSearch pod), no slicing. **Estimates for it (linear scaling of the 10M run, not measured):** load about 73 minutes, two counts of all rows about 162 minutes, so `CHECK_MINUTES` waits 360. Still open: OpenSearch on 3 data nodes, then the slicing test.
 4. **Multi-engine (2 pods), then the aggregation benchmark.**
 
 Each step needs the one before it to pass. Disk calibration comes before any size that is chosen from it.
@@ -39,7 +38,7 @@ you approve its deletion (limits in the runbook).
 
 ## Cost and time
 
-**Not measured.** The 1M run's bill was never recorded. After the next run read Billing, Reports, and write the figure in the
+**Not measured**, for the 100M run too (its time above is an estimate). The 1M run's bill was never recorded. After the next run read Billing, Reports, and write the figure in the
 runbook and in [the results page](gcp/README.md). Times for runs 1 to 4 are likewise not known; the AWS durations do not
 carry over.
 
