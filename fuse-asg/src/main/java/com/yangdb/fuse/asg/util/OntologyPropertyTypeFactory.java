@@ -35,10 +35,12 @@ import java.util.function.Function;
 
 public class OntologyPropertyTypeFactory {
 
-    static SimpleDateFormat sdf = new SimpleDateFormat(GlobalConstants.DEFAULT_DATE_FORMAT);
-    static {
-        sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-    }
+    // one per thread: a format shared by queries in parallel gives wrong dates (KNOWN_ISSUES Q107)
+    private static final ThreadLocal<SimpleDateFormat> sdf = ThreadLocal.withInitial(() -> {
+        SimpleDateFormat format = new SimpleDateFormat(GlobalConstants.DEFAULT_DATE_FORMAT);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return format;
+    });
 
     //region Constructor
     public OntologyPropertyTypeFactory() {
@@ -121,7 +123,7 @@ public class OntologyPropertyTypeFactory {
 
             if (o instanceof String) {
                 try {
-                    return sdf.parse(o.toString());
+                    return sdf.get().parse(o.toString());
                 } catch (Exception err) {
                     //faild parsing date
                 }

@@ -134,7 +134,7 @@ public class EntityTransformer implements DataTransformer<DataTransformerContext
             //in case of a partition field - set in the document builder
             String field = relation.getProps().getPartitionField();
             if (field != null)
-                partition = Optional.of(new Tuple2<>(field, parseValue(accessor.property$(field).getType(), edge.getProperty(field), sdf).toString()));
+                partition = Optional.of(new Tuple2<>(field, parseValue(accessor.property$(field).getType(), edge.getProperty(field), sdf.get()).toString()));
 
             return new DocumentBuilder(element, id, relation.getType(), Optional.empty(), partition);
         } catch (FuseError.FuseErrorException e) {
@@ -168,7 +168,7 @@ public class EntityTransformer implements DataTransformer<DataTransformerContext
         String pType = accessor.property$(m.getKey()).getpType();
         String type = accessor.property$(m.getKey()).getType();
 
-        Object result = parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf);
+        Object result = parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get());
 
         //case of primitive type
         if (String.class.isAssignableFrom(result.getClass())) {
@@ -340,7 +340,7 @@ public class EntityTransformer implements DataTransformer<DataTransformerContext
     private void populateRedundantField(Redundant redundant, LogicalNode logicalNode, ObjectNode map) {
         Optional<Object> prop = logicalNode.getPropertyValue(redundant.getRedundantName());
         prop.ifPresent(o -> map.put(redundant.getRedundantName(),
-                parseValue(redundant.getType(), o.toString(), sdf).toString()));
+                parseValue(redundant.getType(), o.toString(), sdf.get()).toString()));
     }
 
     private Optional<LogicalNode> nodeById(DataTransformerContext<LogicalGraphModel> context, String id) {

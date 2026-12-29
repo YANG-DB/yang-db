@@ -22,7 +22,6 @@ package com.yangdb.fuse.executor.ontology.schema.load;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yangdb.fuse.executor.ontology.schema.PartitionResolver;
-import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.results.AssignmentCount;
 import com.yangdb.fuse.model.results.LoadResponse;
@@ -36,26 +35,20 @@ import org.opensearch.transport.client.Client;
 import org.opensearch.common.xcontent.XContentType;
 
 import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-import java.util.TimeZone;
 import java.util.function.Consumer;
+
+import static com.yangdb.fuse.executor.ontology.DataTransformer.Utils.sdf;
 
 /**
  * documents bulk loading utilities
  */
 public class LoadUtils {
 
-    private static final SimpleDateFormat sdf = new SimpleDateFormat(GlobalConstants.DEFAULT_DATE_FORMAT);
     private static ObjectMapper mapper = new ObjectMapper();
-
-    static {
-        sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-    }
 
     /**
      * INSERT must not overwrite: an existing id is reported as a failed item instead of being silently replaced.
@@ -201,7 +194,7 @@ public class LoadUtils {
             // a time-partitioned document must land in the bucket covering its date - never in a fallback index
             if (!field.isPresent())
                 throw partitionError(String.format("%s document %s has no value for its partition field", nodeType, node.getId()));
-            String indexName = ((TimeSeriesIndexPartitions) partitions).getIndexName(parsePartitionDate(field.get()._2));
+            String indexName = ((TimeSeriesIndexPartitions) partitions).getIndexName(sdf.get().parse(field.get()._2));
             if (indexName == null)
                 throw partitionError(String.format("%s document %s: %s=%s is outside every partition bucket %s",
                         nodeType, node.getId(), field.get()._1, field.get()._2, partitions.getIndices()));
@@ -213,12 +206,6 @@ public class LoadUtils {
     private static FuseError.FuseErrorException partitionError(String description) {
         // the message is set so callers that re-wrap the exception keep the description
         return new FuseError.FuseErrorException(description, new FuseError("Time partition error", description));
-    }
-
-    private static Date parsePartitionDate(String value) throws ParseException {
-        synchronized (sdf) {
-            return sdf.parse(value);
-        }
     }
 
 }

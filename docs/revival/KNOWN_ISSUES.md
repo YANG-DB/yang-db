@@ -537,12 +537,33 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Left as is:** `GraphHierarchyTraversalCursor`, the class no cursor type uses, could be deleted with its two tests.
 - **Found, not fixed** (by reading the code, not reproduced): `ProjectionTransformer` looks up a row's relationships and their target by id alone, so in a projection of Person 0 owning Dragon 0 the dragon's node would also get the `Own` edge, and the edge's target type could be the wrong one. `HierarchyFlattenCursor` keys by id alone and its rows are ids only, so a parent and child of two types with one id look like a cycle and are refused. (`NeighbourhoodCursor` keys by id too, but within one type.) A relationship in any graph answer names its ends by id and tag, not by type.
 
-### Q107 — Load requests in parallel fail when their rows hold dates · **open** (found 2026-12-29 while testing the aggregation benchmark locally)
-- **Seen:** two CSV loads of `Own` edges at once (250,000 rows each, with `startDate` and `endDate`) stopped with `load stopped: java.lang.NumberFormatException: For input string: ""`, in 3 of 5 tries, against a local engine and OpenSearch 2.19.7. One at a time, the same files load.
-- **Cause:** every request shares one static `SimpleDateFormat`, `DataTransformer.Utils.sdf`, which `CSVTransformer` (CSV loads) and `EntityTransformer` (graph loads) use without a lock (`ProjectionTransformer` uses it too), and that class is not safe for several threads. Graph loads were not tried. The trace ends in `SimpleDateFormat.parse`, called from `DataLoaderUtils.validateValue`.
-- **Could also happen, not seen:** a wrong date stored without an error, which is a known effect of sharing this class. Nobody has compared the dates after a parallel load.
-- **Not affected:** rows without dates, such as the AWS smoke's Horse rows (`load_streams`), and `load.bulk.inFlight`, which parses on one thread.
-- **Workaround:** send loads that hold dates one at a time. **Fix to make:** a `DateTimeFormatter`, or a format per request, in place of the shared one.
+### Q107 — Requests in parallel stored wrong dates without an error, and filtered on wrong dates · **fixed** on `main`; **every release up to 0.22.0 is affected** · severity: **critical, silent data corruption** (found 2026-12-29 while testing the aggregation benchmark locally)
+- **Am I affected?** Yes, if an engine of any release up to 0.22.0 took two or more load requests at the same time and their rows held `date` properties. **A load that reported success can still have stored wrong dates.** The code is the same in the releases checked, 0.8.0 to 0.22.0.
+- **Seen first:** two CSV loads of `Own` edges at once (250,000 rows each, with `startDate` and `endDate`) stopped with `load stopped: java.lang.NumberFormatException: For input string: ""`, in 3 of 5 tries, against a local engine and OpenSearch 2.19.7. That error is the rare, visible half of the bug.
+- **Measured before the fix** (`ParallelDateLoadTest` with `-Ddates.race.rounds=200`, one run, 8 threads that do nothing but translate rows, 800,000 rows a line; a real load also waits for OpenSearch, so expect lower rates, not zero):
+
+  | Load, date format | Requests that failed, of 40,000 | Rows with a wrong date | Rows whose date was dropped |
+  |---|---|---|---|
+  | CSV, `yyyy-MM-dd HH:mm:ss.SSS` | 282 | 100,799 | 0 |
+  | CSV, epoch milliseconds | 80 | 25,950 | 0 |
+  | CSV, ISO (`2020-01-15T10:20:30.123`) | 21,879 | 7,775 | 17,605 |
+  | CSV, a time-partitioned relation (`Fire`), `yyyy-MM-dd HH:mm:ss.SSS`: wrong in at least one of its two documents or in the choice of index | 2,094 | 343,594 | 0 |
+  | Graph JSON, `yyyy-MM-dd HH:mm:ss.SSS` | 166 | 62,719 | 0 |
+  | Graph JSON, ISO | 16,909 | 7,896 | 0 |
+
+  A wrong date can be another row's, a mix of two rows, or far off (`1914-03-15 14:14:38.518` became `0006-01-18 21:05:35.405`). After the fix all are 0.
+- **Cause:** all requests shared one `SimpleDateFormat` (`DataTransformer.Utils.sdf`), and the fallback for other formats shared one `DateParser` (`DataLoaderUtils.parser`). Neither is safe for several threads. Every accepted date format is written through the first, so none is safe.
+- **Also affected:**
+  - an index projection with dates that ran while a load or another projection did (same format object; read from the code, not run);
+  - **queries in parallel with a filter on a date** given as `yyyy-MM-dd HH:mm:ss.SSS`: `OntologyPropertyTypeFactory` had a shared format of its own, so a query could filter on another date and answer wrong rows without an error (623,238 of 800,000 dates misread in the same kind of test). Nothing is stored; run the query again. Dates given as a number or in another format are not affected;
+  - time-partitioned relations (Fire, Freeze): the wrong date also chose the index, so the document can be in the wrong one.
+- **Spreads:** a CSV relation load copies its declared redundant fields from the stored entities, so a wrong entity date in a redundant field is copied into relations, even ones loaded alone later (no schema in the repo declares a redundant date).
+- **Not affected:** rows without dates (but see "Spreads"), such as the AWS smoke's Horse rows (`load_streams`, the 1.4 billion row run); a single load with `load.bulk.inFlight` above 1, which reads dates on one thread, if nothing else loads or projects at the time.
+- **What to do with data loaded in parallel by 0.22.0 or older:**
+  1. Load it again from the source, one request at a time, or with a fixed engine. Rows with ids: `UPSERT` overwrites them. For time-partitioned relations, and rows without an id of their own (they get a random one), empty the indices first, or the wrong copy stays. Entities first, then their relations.
+  2. To check first, compare the stored dates with the source: a wrong date can look plausible, so a range check doesn't find them all. Without the source, relations can be compared with themselves: each is stored as `<id>.out` and `<id>.in`, whose dates were read separately, so a pair that differs has a wrong one. That finds no wrong date copied from an entity, and CSV relations without an id can't be paired (each document has a random id of its own). Entities have no such copy.
+- **Until you upgrade:** send loads that hold dates one at a time, with no projection running.
+- **Fix:** one format per thread (same pattern, same results) in `DataTransformer.Utils` and `OntologyPropertyTypeFactory`; the fallback goes through the existing `DateParserUtils`, which has a lock. That lock is shared by the engine: about 760,000 dates a second on a laptop with 8 threads, against 4,800,000 with a parser per thread. A CSV row takes it twice for each ISO date, a relation row four times. Dates in the default format and epoch milliseconds don't use it.
 
 ### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)
 - **Seen:** a paged read of one type was refused (422), or cut with `onBreach: truncate`, once its pages held more than `maxNodes` nodes together (5,000,000 in the image), though every page was below it. Any other cursor but `graph` counts a plain scan per page (Q68). The Dragons extension's `LogicalGraphCursorRequest` did the same.

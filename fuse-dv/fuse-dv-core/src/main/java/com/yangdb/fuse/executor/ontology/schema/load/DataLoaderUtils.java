@@ -21,7 +21,7 @@ package com.yangdb.fuse.executor.ontology.schema.load;
  */
 
 import com.yangdb.fuse.executor.ontology.schema.RawSchema;
-import com.yangdb.fuse.model.date.DateParser;
+import com.yangdb.fuse.model.date.DateParserUtils;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import javaslang.collection.Stream;
 import org.apache.commons.io.FileUtils;
@@ -49,8 +49,6 @@ import java.util.zip.*;
 import static java.lang.Double.parseDouble;
 
 public interface DataLoaderUtils {
-    DateParser parser = DateParser.newBuilder().build();
-
     /**
      * init E/S indices templates
      *
@@ -230,7 +228,7 @@ public interface DataLoaderUtils {
                     try {
                         return sdf.format(new Date(value.toString()));
                     } catch (Throwable e1) {
-                        return sdf.format(parser.parseDate(value.toString()));
+                        return sdf.format(DateParserUtils.parseDate(value.toString()));
                     }
                 }
             case "geo":
@@ -298,7 +296,7 @@ public interface DataLoaderUtils {
                         return true;
                     } catch (Throwable e1) {
                         try {
-                            parser.parseDate(value.toString());
+                            DateParserUtils.parseDate(value.toString());
                             return true;
                         } catch (Throwable err) {
                             return false;

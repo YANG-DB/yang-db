@@ -232,7 +232,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
             //in case of a partition field - set in the document builder
             String field = relation.getProps().getPartitionField();
             if (field != null)
-                partition = Optional.of(new Tuple2<>(field, parseValue(accessor.property$(field).getType(), node.get(field), sdf).toString()));
+                partition = Optional.of(new Tuple2<>(field, parseValue(accessor.property$(field).getType(), node.get(field), sdf.get()).toString()));
 
             return new DocumentBuilder(element, id, relation.getType(), Optional.empty(), partition);
         } catch (FuseError.FuseErrorException e) {
@@ -251,9 +251,9 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         node.entrySet()
                 .stream()
                 .filter(m -> accessor.$relation$(relation.getType()).containsMetadata(m.getKey()))
-                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
+                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))));
     }
 
 
@@ -269,9 +269,9 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         node.entrySet()
                 .stream()
                 .filter(m -> accessor.$relation$(relation.getType()).containsProperty(m.getKey()))
-                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
+                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))));
 
         RelationshipType relationshipType = accessor.$relation$(relation.getType());
         EPair pair = matchingPair(relationshipType, node);
@@ -339,7 +339,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
                                         Map<String, Object> source) {
         String key = String.format("%s.%s", sideName, redundant.getRedundantName());
         if (node.containsKey(key)) {
-            map.put(redundant.getRedundantName(), parseValue(redundant.getType(), node.get(key), sdf).toString());
+            map.put(redundant.getRedundantName(), parseValue(redundant.getType(), node.get(key), sdf.get()).toString());
         } else if (source.get(redundant.getName()) != null) {
             map.set(redundant.getRedundantName(), mapper.valueToTree(source.get(redundant.getName())));
         }
@@ -427,9 +427,9 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         node.entrySet()
                 .stream()
                 .filter(m -> accessor.$entity$(entity.getType()).containsMetadata(m.getKey()))
-                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
+                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))));
     }
 
 
@@ -443,9 +443,9 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         node.entrySet()
                 .stream()
                 .filter(m -> accessor.$entity$(entity.getType()).containsProperty(m.getKey()))
-                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))
+                .filter(m -> validateValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))
                 .forEach(m -> element.put(accessor.property$(m.getKey()).getpType(),
-                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf))));
+                        documentValue(parseValue(accessor.property$(m.getKey()).getType(), m.getValue(), sdf.get()))));
     }
 
 
