@@ -536,7 +536,8 @@ public abstract class PageDriverBase implements PageDriver {
         if (cursorResource.get().getCursorRequest() instanceof CreateGraphCursorRequest) {
             try {
                 AssignmentsQueryResult result = (AssignmentsQueryResult) getData(queryId, cursorId, pageId).get();
-                Assignment graph = (Assignment) result.getAssignments().get(0);
+                //a graph hierarchy page asked for after the last match has no row
+                Assignment graph = result.getSize() == 0 ? Assignment.Builder.instance().build() : (Assignment) result.getAssignments().get(0);
                 if (writerStrategy.writer(format).isPresent()) {
                     final ByteArrayOutputStream stream = new ByteArrayOutputStream();
                     writerStrategy.writer(format).get().writeGraph(stream, graph);

@@ -361,8 +361,19 @@ public class StandardPageDriverBudgetTest {
 
     @Test
     public void testALoweredLimitFlagsOnlyTheLastPageOfAGraphHierarchyCursor() {
-        // Q97: as above; a page's size counts the ids of the pages before it too
+        // Q97, Q96b: as above, for a client that repeats one page size
         Cursor<?> hierarchy = NewGraphHierarchyTraversalCursorTest.cursor(5);
-        assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(hierarchy, 2, 4, 6));
+        assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(hierarchy, 2, 2, 2));
+    }
+
+    @Test
+    public void testALoweredLimitFlagsThePageWithoutRowsAfterAFullGraphHierarchyPage() {
+        CursorResource resource = new CursorResource("1", NewGraphHierarchyTraversalCursorTest.cursor(2), null, new CreateGraphCursorRequest());
+        resource.setBudgetScope(new BudgetScope(new TraversalBudget(), false));
+        resource.getBudgetScope().flag(BudgetBreach.LIMIT_CAP, 2, "A");
+        assertNull(driver(null).nextResults(HOP, resource, 2).getTruncated());
+        QueryResultBase end = driver(null).nextResults(HOP, resource, 2);
+        assertEquals(0, end.getSize());
+        assertEquals(BudgetBreach.LIMIT_CAP, end.getTruncated().getBudget());
     }
 }
