@@ -15,6 +15,8 @@ SIZE_PLAN = os.path.join(ROOT, "docs", "deploy", "aws", "smoke", "size_plan.py")
 FAKE = r'''#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$CALLS"
 case "$*" in *"apply -f -"*) cat >> "$CALLS.stdin" ;; esac   # the manifest the script sends
+case "$*" in *"cat /work/checks.log"*) printf '%s\n' "${CHECKS_LOG:-}" ;; esac   # what the client pod's log holds
+case "$*" in *"test -f /work/checks.log"*) [ -z "${FAKE_NO:-}" ] && echo yes || echo no ;; esac
 case "$*" in *"exec -i"*) cat > /dev/null ;; *"get pod"*jsonpath*) echo client-pod ;; esac
 [ "$(basename "$0")" = gcloud ] || { [ -z "${FAIL_ON:-}" ] || [[ "$*" != *"$FAIL_ON"* ]] || exit 1; exit 0; }
 case "$*" in
@@ -281,6 +283,49 @@ class GkeScript(unittest.TestCase):
                 self.assertIn(f"--engine-budget {expect}", run[0], rows)
             self.assertIn(f"--bulk-rows {rows}", run[0])
 
+    def checks_run(self, **env):
+        out = os.path.join(self.dir, "out")
+        r, calls = self.run_script("checks", KUBE_CONTEXT="kind-x", BULK_ROWS="100000000", OUT=out, **env)
+        return r, calls, out
+
+    def test_the_full_read_back_is_capped_at_10000000_rows_unless_a_cap_is_set(self):
+        for env, expect in (({}, "--read-back-cap 10000000"), ({"READ_BACK_CAP": "50"}, "--read-back-cap 50")):
+            r, calls, _ = self.checks_run(CHECK_MINUTES="0", **env)
+            self.assertIn(expect, [c for c in calls if "run_checks.py" in c][0])
+        r, calls = self.run_script("checks", KUBE_CONTEXT="kind-x", READ_BACK_CAP="1e6", BULK_ROWS="1000")
+        self.assertEqual(2, r.returncode)
+        self.assertEqual([], calls)
+
+    def test_a_wait_that_runs_out_saves_the_checks_log_and_the_partial_results_and_prints_the_redacted_tail(self):
+        r, calls, out = self.checks_run(CHECK_MINUTES="1", CHECKS_LOG="  PASS a check: domain=1 engine=1 at 10.1.2.3 for a+b@example.org account 123456789012")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("the checks did not finish in 1 minutes", r.stderr)
+        self.assertIn("last lines of checks.log", r.stdout)
+        self.assertIn("PASS a check", r.stdout)
+        for leaked in ("10.1.2.3", "a+b@example.org", "123456789012"):
+            self.assertNotIn(leaked, r.stdout)
+        self.assertGreaterEqual(len([c for c in calls if "cat /work/results.json" in c]), 2, "copied each minute and at the end")
+        self.assertTrue(os.path.exists(os.path.join(out, "checks.log")))
+        with open(os.path.join(out, "checks.log")) as f:
+            self.assertIn("PASS a check", f.read(), "the log saved is not redacted: it stays in OUT")
+
+    def test_a_failing_exec_is_not_a_lost_pod_and_old_files_are_not_reported(self):
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        with open(os.path.join(out, "checks.log"), "w") as f:
+            f.write("OLD RUN LINE")
+        r, calls, _ = self.checks_run(CHECK_MINUTES="3", FAIL_ON="test -f /work/checks.log")
+        self.assertNotIn("lost /work", r.stderr)
+        self.assertIn("did not finish in 3 minutes", r.stderr)
+        self.assertNotIn("OLD RUN LINE", r.stdout)
+
+    def test_a_client_pod_that_lost_its_files_ends_the_wait_with_its_last_state(self):
+        r, calls, _ = self.checks_run(CHECK_MINUTES="30", FAKE_NO="1")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("lost /work", r.stderr)
+        self.assertLess(len([c for c in calls if "test -f /work/checks.log" in c]), 5, "stopped after two minutes, not after 30")
+        self.assertTrue([c for c in calls if "lastState" in c])
+
     def applied(self, calls):
         """The lines of the manifest the script applied (the fake kubectl keeps what it was sent on stdin)."""
         with open(os.path.join(self.dir, "calls.stdin")) as f:
@@ -379,6 +424,16 @@ class RestartEngine(unittest.TestCase):
     def test_no_engine_pod_is_an_error(self):
         with self.assertRaises(RuntimeError):
             load("restart_engine").restart(lambda m, p: {"items": []}, "ns")
+
+
+class RunChecks(unittest.TestCase):
+    def test_the_cap_goes_to_the_smoke_checks_only_in_the_checks_phase(self):
+        rc = load("run_checks")
+        a = type("A", (), dict(fuse="f", opensearch="o", version="3", results="r", scale="gke", machine_type="m", volume_gb=1, engine_budget=None,
+                               engine_image="i", engine_heap="2g", bulk_rows=9, bulk_request_rows=1, projection_sizes="1", read_back_cap=77))
+        args = rc.smoke_args(a, "checks")
+        self.assertEqual("77", args[args.index("--read-back-cap") + 1])
+        self.assertNotIn("--read-back-cap", rc.smoke_args(a, "probe"))
 
 
 class SignIn(unittest.TestCase):
