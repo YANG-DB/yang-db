@@ -22,6 +22,7 @@
 #   SMOKE_EC2_LONG_RUN        true: the run may outlast one job (wait first)
 #   SMOKE_LOAD_STREAMS, SMOKE_INDEX_SHARDS, SMOKE_LOAD_SWEEP   parallel load streams, primary shards, the load sweep (smoke.sh; checked by its preflight)
 #   SMOKE_SLICE_TEST          true: after a normal run that passed, slice_test.py on the same rows (at most SLICE_TEST_MAX_ROWS)
+#   SMOKE_AGG_BENCH           true: after a normal run that passed (and the slice test, if on), agg_bench.py with SMOKE_PROJECTION_ROWS generated rows
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -115,6 +116,10 @@ cmd_preflight() {
     if [ "${SMOKE_SLICE_TEST:-false}" = true ] && [[ "${SMOKE_PROJECTION_ROWS:-}" =~ ^[0-9]+$ ]] && [ "$SMOKE_PROJECTION_ROWS" -gt "$SLICE_TEST_MAX_ROWS" ]; then
         problem "slice_test copies every row 25 times: scale_rows must be at most $SLICE_TEST_MAX_ROWS"
     fi
+    [[ "${SMOKE_AGG_BENCH:-false}" =~ ^(true|false)$ ]] || problem "agg_bench must be true or false"
+    if [ "${SMOKE_AGG_BENCH:-false}" = true ] && ! [[ "${SMOKE_PROJECTION_ROWS:-}" =~ ^[0-9]+$ ]]; then
+        problem "agg_bench loads scale_rows generated rows of its own: scale_rows must be a whole number"
+    fi
     # the values are never printed, only the secret's name
     [[ "${SMOKE_EC2_PROFILE:-}" =~ ^[A-Za-z0-9+=,.@_-]+$ ]] || problem "the environment secret AWS_SMOKE_EC2_PROFILE is missing or is not an instance profile name (the name, not the ARN)"
     [[ "${SMOKE_EC2_SUBNET:-}" =~ ^subnet-[0-9a-f]+$ ]] || problem "the environment secret AWS_SMOKE_EC2_SUBNET is missing or is not a subnet id"
@@ -169,6 +174,7 @@ cmd_start() {
         settings="$settings $(printf -- '--setenv=%s=%q' "$name" "${!name:-}")"
     done
     [ "${SMOKE_SLICE_TEST:-false}" != true ] || settings="$settings --setenv=SMOKE_SLICE_TEST=true"
+    [ "${SMOKE_AGG_BENCH:-false}" != true ] || settings="$settings --setenv=SMOKE_AGG_BENCH=true"
     # the repository is public: the scripts of exactly this commit, no credential. No timer, no run.
     on_instance "set -eu
 for i in \$(seq 1 60); do [ ! -e /run/systemd/shutdown/scheduled ] || break; sleep 1; done
@@ -289,9 +295,14 @@ cmd_on_instance() {
     # shellcheck disable=SC2086 # the arguments smoke.sh printed, one word each
     venv/bin/python "$HERE/smoke_checks.py" --endpoint "$SMOKE_ENDPOINT" --version "$OPENSEARCH_VERSION" $SMOKE_CHECK_ARGS \
         --results-json results.json --summary summary.md
-    [ "${SMOKE_SLICE_TEST:-false}" = true ] || return 0
-    echo "running slice-test" > state
-    venv/bin/python "$HERE/slice_test.py" --endpoint "$SMOKE_ENDPOINT" --split-phases --results-json results.json --summary summary.md
+    if [ "${SMOKE_SLICE_TEST:-false}" = true ]; then
+        echo "running slice-test" > state
+        venv/bin/python "$HERE/slice_test.py" --endpoint "$SMOKE_ENDPOINT" --split-phases --results-json results.json --summary summary.md
+    fi
+    if [ "${SMOKE_AGG_BENCH:-false}" = true ]; then
+        echo "running agg-bench" > state
+        venv/bin/python "$HERE/agg_bench.py" --endpoint "$SMOKE_ENDPOINT" --rows "$SMOKE_PROJECTION_ROWS" --results-json results.json --summary summary.md
+    fi
 }
 
 case "${1:-}" in launch|start|wait|collect|terminate) sign_in || echo "going on with the credentials of the sign-in step" >&2 ;; esac

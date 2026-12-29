@@ -1292,9 +1292,9 @@ def cypher_return_page_check(fuse):
         pat + "RETURN p, d.name": {"p": None, "d": ["name"]},
     }
     refused = {  # query -> text the error holds
-        "MATCH (d:Dragon) RETURN d.name AS dragon": "alias",
+        "MATCH (d:Dragon) RETURN d.name AS dragon": "without an aggregate",
         "MATCH (d:Dragon) RETURN DISTINCT d": "DISTINCT",
-        "MATCH (d:Dragon) RETURN count(d)": "count(d)",
+        "MATCH (d:Dragon) RETURN toUpper(d.name)": "toUpper(d.name)",
         "MATCH (d:Dragon) RETURN d.nonsense": "has no property 'nonsense'",
         "MATCH (d:Dragon) RETURN zzz": "Variable `zzz` not defined",
         "MATCH (d:Dragon) RETURN d LIMIT 1": "LIMIT",
@@ -1346,6 +1346,105 @@ def cypher_return_page_check(fuse):
     got = run(fuse, shortest)
     report(not got.get("error") and not got["errors"] and got["rows"] == 1, shortest,
            got.get("error") or got["errors"][:1] or f"rows={got['rows']}, expected 1")
+    return failed
+
+
+def cypher_count_page_check(fuse):
+    """F18: every ```cypher block of docs/tutorial/sample/dragons/cypher-count.md. The groups and counts are computed here
+    from the tutorial's CSV files, so nothing is compared with the engine's own answer; a refused query names the reason.
+    Also: a partial count is flagged with its effect and alternatives, refused with onBreach fail, and paged.
+    Returns the number of failed checks."""
+    import csv
+    dragons_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "tutorial", "sample", "dragons")
+    print("\nCypher count page (F18): every query of cypher-count.md")
+    with open(os.path.join(dragons_dir, "cypher-count.md")) as f:
+        on_page = [" ".join(b.split()) for b in re.findall(r"```cypher\n(.*?)\n```", f.read(), re.S)]
+
+    def rows_of(name):
+        with open(os.path.join(dragons_dir, "csv", name + ".csv"), newline="") as f:
+            return list(csv.DictReader(f))
+
+    dragons, guilds = ({r["id"]: r for r in rows_of(name)} for name in ("Dragons", "Guilds"))
+    people = {r["id"] for r in rows_of("Person")}
+    colors = Counter(d["color"] for d in dragons.values())
+    fires, targets = Counter(), defaultdict(set)
+    for r in rows_of("Fire"):
+        if r["entityA.id"] in dragons and r["entityB.id"] in dragons:
+            fires[r["entityA.id"]] += 1
+            targets[r["entityA.id"]].add(r["entityB.id"])
+    owned, guild_dragons = defaultdict(set), defaultdict(set)
+    for r in rows_of("OwnsDragon"):
+        if r["entityA.id"] in people and r["entityB.id"] in dragons:
+            owned[r["entityA.id"]].add(r["entityB.id"])
+    for r in rows_of("MembersOfGuilds"):
+        if r["entityB.id"] in guilds and owned[r["entityA.id"]]:
+            guild_dragons[r["entityB.id"]] |= owned[r["entityA.id"]]
+
+    by_color = "MATCH (d:Dragon) RETURN d.color, count(*) AS dragons ORDER BY dragons DESC, d.color"
+    fire = "MATCH (a:Dragon)-[f:Fire]->(b:Dragon) RETURN a.id, "
+    tables = {  # query -> (columns, rows in order)
+        "MATCH (d:Dragon) RETURN count(*) AS dragons": (["dragons"], [[len(dragons)]]),
+        by_color: (["d.color", "dragons"], [[c, n] for c, n in sorted(colors.items(), key=lambda kv: (-kv[1], kv[0]))]),
+        fire + "a.name, count(*) AS fires, count(DISTINCT b) AS targets ORDER BY fires DESC LIMIT 3": (
+            ["a.id", "a.name", "fires", "targets"], [[i, dragons[i]["name"], n, len(targets[i])] for i, n in fires.most_common(3)]),
+        "MATCH (g:Guild)<-[m:MemberOf]-(p:Person)-[o:Own]->(d:Dragon) RETURN g.id, g.name, count(DISTINCT d) AS dragons "
+        "ORDER BY dragons DESC, g.id LIMIT 3": (["g.id", "g.name", "dragons"], [
+            [i, guilds[i]["name"], len(ds)] for i, ds in sorted(guild_dragons.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:3]]),
+        "MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color SKIP 2 LIMIT 3": (
+            ["color", "named"], [[c, colors[c]] for c in sorted(colors)[2:5]]),
+    }
+    refused = {  # query -> text the error holds
+        "MATCH (d:Dragon) RETURN avg(d.power)": "only count is",
+        "MATCH (d:Dragon) RETURN d, count(*)": "grouping by the whole element 'd'",
+        "MATCH (d:Dragon) RETURN count(*) + 1": "an expression on an aggregate",
+        "MATCH (d:Dragon) RETURN d.color, count(*) ORDER BY d.power": "is not a returned column",
+        "MATCH (d:Dragon) RETURN DISTINCT d.color, count(*)": "RETURN DISTINCT can't be combined",
+    }
+    failed = 0
+
+    def report(ok, name, detail=""):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {name}" + ("" if ok else f"\n        {str(detail)[:400]}"))
+
+    known = set(tables) | set(refused)
+    report(set(on_page) == known, "the page's queries are the check's queries", sorted(set(on_page) ^ known))
+    for q, (columns, rows) in tables.items():
+        got = run(fuse, q)
+        data = _page_data(got) or {}
+        report(data.get("resultType") == "table" and data.get("columns") == columns and data.get("rows") == rows
+               and not data.get("truncated"), q, f"{got.get('error') or data}, expected {rows[:3]}")
+    for q, mention in refused.items():
+        err = str(run(fuse, q).get("error"))
+        report(err.startswith("HTTP 400") and mention in err, q, err)
+    err = str(run(fuse, by_color, "csv").get("error"))
+    report(err.startswith("HTTP 400") and "the csv cursor is not supported" in err, "refused: the csv cursor", err)
+
+    def post(name, page_size, budget):
+        body = {"id": f"count-{name}", "name": name, "ontology": "Dragons", "query": fire + "count(*) AS n",
+                "createCursorRequest": {"cursorType": "paths", "budget": budget, "createPageRequest": {"pageSize": page_size}}}
+        try:
+            return 200, http("POST", f"{fuse}/query/cypher", body)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode(errors="replace")
+
+    status, cut = post("partial", 100000, {"maxNodes": 50})
+    data = (_page_data({"raw": cut}) or {}) if status == 200 else {}
+    flag = data.get("truncated") or {}
+    report(flag.get("budget") == "maxNodes" and "too low" in flag.get("effect", "")
+           and any("fuse.traversal.budget.maxNodes" in a for a in flag.get("alternatives") or [])
+           and sum(r[1] for r in data.get("rows") or []) < sum(fires.values()),
+           "maxNodes=50: a partial count, flagged with its effect and alternatives", f"HTTP {status}: {cut}")
+    status, text = post("strict", 100000, {"maxNodes": 50, "onBreach": "fail"})
+    report(status == 422 and "maxNodes" in str(text), "maxNodes=50, onBreach fail: 422", f"HTTP {status}: {text}")
+    status, first = post("paged", 40, {"onBreach": "fail"})
+    pages = [(_page_data({"raw": first}) or {}).get("rows") or []] if status == 200 else []
+    while pages and pages[-1] and len(pages) < 100:
+        cursor = first["data"]["cursorResourceInfos"][0]["resourceId"]
+        pages.append(http("GET", f"{fuse}/query/count-paged/cursor/{cursor}/nextPageData?pageSize=40")["data"]["rows"])
+    got = [r for p in pages for r in p]
+    report(len(got) == len(fires) and dict(map(tuple, got)) == dict(fires), "every group once across the pages of 40",
+           f"HTTP {status}: {len(got)} groups in {len(pages)} pages, expected {len(fires)}")
     return failed
 
 
@@ -2097,6 +2196,42 @@ def redundant_fields_check(os_url):
     ok = want > 0 and got == want
     print(f"  {'PASS' if ok else 'FAIL':5} own: {got} of {want} existing ends carry their entity's name")
     return not ok
+
+
+def hop_properties_check(fuse, os_url):
+    """KNOWN_ISSUES Q99: the properties a query returns of both nodes of a hop are those of the node's own document, whichever
+    way the hop is written and whichever node is found first, also for properties the relationship holds a copy of."""
+    print("\nProperties of both nodes of a hop (Q99)")
+    stored = {}
+    for entity in ("dragon", "person"):
+        hits = http("POST", f"{os_url}/{entity}/_search?size=10000", {"query": {"match_all": {}}})["hits"]["hits"]
+        stored[entity.capitalize()] = {h["_id"]: h["_source"] for h in hits}
+    failed = 0
+    for x, rel, y, px, py in (("Dragon", "Fire", "Dragon", ("name", "color", "power"), ("name", "color", "gender")),
+                              ("Person", "Own", "Dragon", ("firstName", "lastName"), ("name", "color")),
+                              ("Dragon", "Own", "Person", ("name", "color"), ("firstName", "lastName"))):
+        # an undirected hop too, and each end found first
+        for hop in ((f"<-[r:{rel}]-",) if y == "Person" else (f"-[r:{rel}]->", f"-[r:{rel}]-")):
+            node = "10" if rel == "Fire" else "1"  # one with such relationships, both ways
+            for wx, wy in (("", ""), (f" {{id: '{node}'}}", ""), ("", f" {{id: '{node}'}}")):
+                q = f"MATCH (x:{x}{wx}){hop}(y:{y}{wy}) RETURN " + ", ".join([f"x.{p}" for p in px] + [f"y.{p}" for p in py])
+                status, body = post_cypher(fuse, q, page_size=50)
+                nodes, wrong = 0, []
+                if status == 201:
+                    page = body["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+                    for e in (e for row in page.get("assignments") or [] for e in row["entities"]):
+                        doc = stored[e["eType"]].get(e["id"])
+                        if doc is None:
+                            continue  # a relationship to a node the sample data does not have
+                        nodes += 1
+                        want = {p: str(doc[p]) for p in (px if e["eTag"] == ["x"] else py) if doc.get(p) is not None}
+                        got = {p["pType"]: str(p.get("value")) for p in e.get("properties") or []}
+                        if got != want:
+                            wrong.append(f"{e['eTag'][0]} {e['id']}: {got}, stored {want}")
+                ok = status == 201 and not wrong and nodes > 0
+                failed += not ok
+                print(f"  {'PASS' if ok else 'FAIL':5} {q}: {nodes} nodes" + ("" if ok else f", status {status}, {wrong[:1]}"))
+    return failed
 
 
 def text_filter_check(fuse, os_url):
@@ -3681,9 +3816,11 @@ def main(argv=None):
     failed += mapping_check(a.fuse, a.opensearch)
     failed += mapping_golden_check(a.fuse, a.opensearch)
     failed += redundant_fields_check(a.opensearch)
+    failed += hop_properties_check(a.fuse, a.opensearch)
     failed += text_filter_check(a.fuse, a.opensearch)
     failed += return_projection_check(a.fuse)
     failed += cypher_return_page_check(a.fuse)
+    failed += cypher_count_page_check(a.fuse)
     failed += pattern_consistency_check(a.fuse, strict=True)
     failed += shortest_path_check(a.fuse, a.opensearch)
     failed += variable_length_check(a.fuse, a.opensearch)

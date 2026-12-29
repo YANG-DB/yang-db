@@ -83,6 +83,11 @@ on:
         required: false
         type: boolean
         default: false
+      agg_bench:
+        description: "Also run the Cypher aggregation benchmark after the normal run (agg_bench.py, docs/benchmarks/AGG_BENCHMARK_PLAN.md): it loads scale_rows generated rows of its own, then times count (and, once built, sum, avg, min, max) and checks each answer against OpenSearch. Off: nothing changes"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -117,6 +122,7 @@ jobs:
       SMOKE_EC2_INSTANCE_TYPE: ${{ github.event.inputs.instance_type }}
       SMOKE_EC2_LONG_RUN: ${{ github.event.inputs.long_run }}
       SMOKE_SLICE_TEST: ${{ github.event.inputs.slice_test }}
+      SMOKE_AGG_BENCH: ${{ github.event.inputs.agg_bench }}
       SMOKE_LOAD_STREAMS: ${{ github.event.inputs.load_streams || '1' }}
       SMOKE_INDEX_SHARDS: ${{ github.event.inputs.index_shards }}
       SMOKE_LOAD_SWEEP: ${{ github.event.inputs.load_sweep || 'false' }}

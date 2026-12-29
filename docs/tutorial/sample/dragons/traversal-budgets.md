@@ -172,6 +172,13 @@ Which paths a truncated answer keeps depends on the search order, so the e2e com
 twice), not with a fixed list. The projection, subgraph and neighbourhood refusals were also measured by hand (no check named) for every
 budget and `onBreach` combination: all 400.
 
+## A count in Cypher
+
+A [`RETURN` with `count`](cypher-count.md#when-a-limit-is-hit-a-partial-answer) reads all its matches in the first page call, so the
+budgets apply to that one call (`maxNodes` still counts per page of 1,000 matches for a plain scan of one type). Without `onBreach` in the request it answers a partial, flagged count, even when the
+engine's `fuse.traversal.budget.onBreach` is `fail`; its `truncated` also has `effect` and `alternatives`. With
+`onBreach: fail` in the request it is refused with 422, like the others.
+
 ## Good to know
 
 - The planner's count requests (to choose a plan) are not counted; only the traversal is.

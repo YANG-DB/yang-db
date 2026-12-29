@@ -21,6 +21,9 @@ package com.yangdb.fuse.unipop.controller.discrete;
  */
 
 import com.yangdb.fuse.model.GlobalConstants;
+import com.yangdb.fuse.model.budget.BudgetBreach;
+import com.yangdb.fuse.model.budget.BudgetScope;
+import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
@@ -136,14 +139,18 @@ public final class DerivedVertexSearch {
 
         List<String> include = new ArrayList<>(fieldOf.values());
         include.add(idField);
-        SearchResponse response = client.prepareSearch(Stream.ofAll(source.getIndexPartitions().get().getIndices()).toJavaArray(String.class))
+        SearchResponse response = BudgetedSearch.whole(client.prepareSearch(Stream.ofAll(source.getIndexPartitions().get().getIndices()).toJavaArray(String.class))
                 .setQuery(query)
                 .setSize(0)
                 .addAggregation(AggregationBuilders.terms("ids").field(idField).size(MAX_VALUES)
                         .subAggregation(AggregationBuilders.topHits("first").size(1)
                                 .fetchSource(com.yangdb.fuse.unipop.controller.utils.map.MapHelper.sourcePaths(include), null)))
-                .get();
+                .get());
         Terms ids = response.getAggregations().get("ids");
+        BudgetScope scope = BudgetScope.current();
+        if (scope != null && scope.isAggregate() && ids.getSumOfOtherDocCounts() > 0) {
+            scope.flag(BudgetBreach.DERIVED_VALUES, MAX_VALUES, label); // F18: a count over the values read is too low
+        }
         for (Terms.Bucket bucket : ids.getBuckets()) {
             String id = bucket.getKeyAsString();
             Map<String, Object> properties = new HashMap<>();

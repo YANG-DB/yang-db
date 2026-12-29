@@ -247,7 +247,7 @@ public class StandardCursorDriver extends CursorDriverBase {
      * The indices a plan reads: those of its entity and relationship types in the physical schema (all vertex types for an
      * untyped entity). The PIT is opened on these only: each of their shards holds one PIT context on the cluster.
      */
-    static Set<String> planIndices(Plan plan, GraphElementSchemaProvider schema) {
+    public static Set<String> planIndices(Plan plan, GraphElementSchemaProvider schema) {
         Set<String> labelsV = new LinkedHashSet<>();
         Set<String> labelsE = new LinkedHashSet<>();
         Plan flat = PlanUtil.flat(plan);

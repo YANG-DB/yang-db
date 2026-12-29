@@ -34,7 +34,8 @@ class TraversalBudget:
                 cursor (engine default 100,000)
             timeout_ms (int | Unset): Time one page call may spend in the traversal
             on_breach (TraversalBudgetOnBreach | Unset): fail: refuse the call (422 on the page route) naming the budget and
-                the hop; truncate: return what was found, flagged truncated Default: TraversalBudgetOnBreach.FAIL.
+                the hop; truncate: return what was found, flagged truncated. A Cypher `RETURN` with `count` is truncated unless
+                the request says fail Default: TraversalBudgetOnBreach.FAIL.
      """
 
     max_nodes: int | Unset = UNSET

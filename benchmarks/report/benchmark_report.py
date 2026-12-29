@@ -194,7 +194,30 @@ def measure_rows(d):
     r.append(("Checks passed / failed / info", None if not c else f"{num(c.get('passed')) or 'n/a'} / {num(c.get('failed')) or 'n/a'} / {num(c.get('info')) or 'n/a'}"))
     if c and c.get("failed_names"):
         r.append(("Failed checks", "; ".join(c["failed_names"])))
+    r += agg_bench_rows(get(d, "agg_bench"))
     r.append(("AWS cost of the run", None))   # never measured: the run does not read the bill
+    return r
+
+
+def agg_bench_rows(a):
+    """The rows of the aggregation benchmark (agg_bench.py, key agg_bench of results.json); none for a run without it, so old files render as before."""
+    if not isinstance(a, dict) or not a.get("cases"):
+        return []
+    r = [("Aggregation benchmark: generated rows / rows in the Horse index", None if a.get("rows") is None else f"{num(a['rows'])} / {num(a.get('index_rows')) or 'n/a'}"),
+         ("Aggregation benchmark: runs per case", f"{num(a.get('cold_runs')) or 'n/a'} cold, {num(a.get('warm_runs')) or 'n/a'} warm"),
+         ("Aggregation benchmark: max groups", num(a.get("max_groups"))),
+         ("Aggregation benchmark: engine heap peak, GC, bytes OpenSearch read", None)]   # the script does not read them
+    for c in a["cases"]:
+        w, label = c.get("wall_ms") or {}, f"Aggregation: {c.get('title') or c.get('id')}"
+        if c.get("status") == "ok":
+            v = f"p50 {num(w.get('p50'))} ms, p95 {num(w.get('p95'))} ms, cold {num(w.get('cold'))} ms; {num(c.get('groups_returned')) or 0} groups; answer equals OpenSearch's"
+            if c.get("partial_flag"):
+                v += f"; flagged partial ({c['partial_flag']})"
+            r.append((label, v))
+        elif c.get("status") == "skipped":
+            r.append((label, "skipped: " + str(c.get("message") or "not supported by this engine version")))
+        else:
+            r.append((label, "FAILED: " + str(c.get("message") or "no message")))
     return r
 
 

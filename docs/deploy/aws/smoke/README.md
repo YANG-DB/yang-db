@@ -424,6 +424,7 @@ Standing domain only: it never creates, resizes or deletes a domain.
 | `instance_type` | `m7g.2xlarge` | `c7g`, `m7g` or `r7g`, each `.xlarge`, `.2xlarge` or `.4xlarge` (Graviton) |
 | `long_run` | false | the run may outlast one job, see below |
 | `slice_test` | false | also measure [one projection in slices](#one-projection-in-slices-slice_test-built-2026-12-27-run-on-aws-at-5000000-rows); `scale_rows` at most 10,000,000 |
+| `agg_bench` | false | also run the [Cypher aggregation benchmark](#cypher-aggregation-benchmark-agg_bench-built-2026-12-28-not-yet-run-on-aws) on `scale_rows` generated rows of its own |
 | `load_streams` | 1 | load requests in flight at once, 1 to 8 (built 2026-12-28, not yet run on AWS). 1 sends them one at a time, as every earlier run. See [parallel load streams](#parallel-load-streams-load_streams-index_shards-load_sweep) |
 | `index_shards` | empty (the image's 1) | primary shards of the data index, 1 to 24, set in the engine's config before it creates the indices; read back from the domain and checked |
 | `load_sweep` | false | instead of the load and the projections: `scale_rows` rows at 1, 2, 4 and 8 streams in turn, results under `load_sweep` |
@@ -564,6 +565,16 @@ containers; the script outside the VM; rows/s of two rounds, 500,000 generated r
 - **The PIT slice makes the read dearer:** at K = 4 a page took 204 to 207 ms, against 89 to 91 ms with ranges into indices of their own. With 2,000,000 rows it took
   322 ms against 90 ms (one round). So `slice/own` at 10,000,000 rows can be slow; not measured.
 - No row was refused.
+
+### Cypher aggregation benchmark (`agg_bench`, built 2026-12-28, not yet run on AWS)
+
+With `agg_bench` on, and only after a normal run that passed (and after the slice test, if on), the instance runs [agg_bench.py](agg_bench.py) with `--rows` set to
+`scale_rows`. It registers its own ontology variant, loads `scale_rows` generated Horse rows with keys of 10, 1,000, 10,000 and 1,000,000 distinct values (one skewed),
+times the F18 aggregate cases on the engine (1 cold and 3 warm runs, p50 and p95), and **checks every answer against an aggregation of its own over OpenSearch**: a mismatch
+fails the case and the workflow run. A syntax the engine refuses is `skipped`, never a failure. The plan, the data, the case table and the run sequence:
+[AGG_BENCHMARK_PLAN](../../../benchmarks/AGG_BENCHMARK_PLAN.md). Result key `agg_bench` in `results.json` (schema in the script's docstring); `null` is "not measured" (engine heap, GC and
+bytes read are never read). It adds documents to the `horse` index (and `own`, `originatedin` up to 10,000,000 rows) that the run's cleanup does not remove: run it on a domain
+you are about to reset, and do not commit the `results.json` of a run that also ran the slice test as a benchmark file.
 
 ### One-time setup
 

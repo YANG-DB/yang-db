@@ -67,6 +67,25 @@ public class CsvTraversalCursorTest {
         Assert.assertEquals("\"Ann\",\"Ann\"", convert.invoke(cursor, row));
     }
 
+    /** the value of a column: the id, the type (it was empty before F18), a property, and nothing for a missing one */
+    @Test
+    public void testTheValueOfAColumnIsTheIdTheTypeOrAProperty() {
+        Map<String, Property> props = new HashMap<>();
+        props.put("name", new Property("name", "Ann"));
+        Relationship own = new Relationship();
+        own.setrID("o1");
+        own.setrType("Own");
+        own.setrTag("o");
+        Assignment<Entity, Relationship> row = Assignment.Builder.instance()
+                .withEntity(new Entity(Collections.singleton("p"), "7", "Person", props)).withRelationship(own).build();
+        Object[][] expected = {{"p", false, null, "7"}, {"p", false, "id", "7"}, {"p", false, "type", "Person"}, {"p", false, "name", "Ann"},
+                {"p", false, "age", null}, {"x", false, "name", null}, {"o", true, "id", "o1"}, {"o", true, "type", "Own"}, {"x", true, "id", null}};
+        for (Object[] column : expected) {
+            Assert.assertEquals(Arrays.toString(column), column[3], CsvTraversalCursor.value(row,
+                    new CsvTraversalCursor.SpecColumn("h", (String) column[0], (Boolean) column[1], (String) column[2])));
+        }
+    }
+
     /** F47: the header of a whole node of several types doesn't depend on the type of the first row */
     @Test
     public void testANodeOfSeveralTypesHasAColumnForEveryPropertyOfThem() {

@@ -93,6 +93,27 @@ class BenchmarkReport(unittest.TestCase):
         nulls = dict(br.measure_rows(dict(old, storage=dict(old["storage"], stages=[{"stage": "after_projection", "target_rows": 5, "indices": {}}]))))
         self.assertIsNone(nulls["After the projection of about 5 rows: data index on disk, primary / total"])
 
+    def test_the_aggregation_benchmark_rows_show_only_when_the_run_has_agg_bench_and_an_old_file_renders_the_same(self):
+        old = dict(FAKE)
+        self.assertFalse([r for r in br.measure_rows(old) if "Aggregation" in r[0]])
+        bench = {"rows": 1000000, "index_rows": 2000100, "cold_runs": 1, "warm_runs": 3, "max_groups": 10000, "cases": [
+            {"id": "count/k10", "title": "count grouped by k10", "status": "ok", "wall_ms": {"cold": 900, "warm": [700, 710, 720], "p50": 710, "p95": 720}, "groups_returned": 10},
+            {"id": "count/k1m-limit", "title": "count grouped by k1m", "status": "ok", "wall_ms": {"cold": 5, "p50": 4, "p95": 6}, "groups_returned": 10000, "partial_flag": "truncated: maxGroups"},
+            {"id": "sum/k10", "title": "sum grouped by k10", "status": "skipped", "message": "not supported by this engine version: no viable alternative"},
+            {"id": "count/k1k", "title": "count grouped by k1k", "status": "failed", "message": "the engine's answer differs from OpenSearch"}]}
+        rows = dict(br.measure_rows(dict(old, agg_bench=bench)))
+        self.assertEqual("1,000,000 / 2,000,100", rows["Aggregation benchmark: generated rows / rows in the Horse index"])
+        self.assertEqual("p50 710 ms, p95 720 ms, cold 900 ms; 10 groups; answer equals OpenSearch's", rows["Aggregation: count grouped by k10"])
+        self.assertIn("flagged partial (truncated: maxGroups)", rows["Aggregation: count grouped by k1m"])
+        self.assertTrue(rows["Aggregation: sum grouped by k10"].startswith("skipped: not supported by this engine version"))
+        self.assertTrue(rows["Aggregation: count grouped by k1k"].startswith("FAILED: "))
+        self.assertIsNone(rows["Aggregation benchmark: engine heap peak, GC, bytes OpenSearch read"])
+        self.assertEqual(dict(br.measure_rows(old)), {k: v for k, v in dict(br.measure_rows(dict(old, agg_bench=None))).items()})
+        self.assertFalse([r for r in br.measure_rows(dict(old, agg_bench={"cases": []})) if "Aggregation" in r[0]])
+        page = br.render({"small": dict(old, agg_bench=bench)})
+        self.assertIn("not supported by this engine version", body_text(page))
+        self.assertIn("not measured", body_text(page))
+
     def test_the_committed_second_10m_run_is_a_failed_run_shown_beside_the_first_with_no_storage_figure(self):
         results = br.load(br.DATA)
         d = results["large-10m-2-standing"]

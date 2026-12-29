@@ -4,7 +4,7 @@ and a fake kubectl on the PATH that write down every call.
 
     python3 -m unittest discover -s .github/scripts -p 'test_gcp_smoke.py'
 """
-import base64, http.server, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest, urllib.request
+import base64, shlex, http.server, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest, urllib.request
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SMOKE = os.path.join(ROOT, "docs", "deploy", "gcp", "smoke")
@@ -12,6 +12,8 @@ GKE = os.path.join(SMOKE, "gke.sh")
 
 FAKE = r'''#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$CALLS"
+case "$*" in *"apply -f -"*) cat >> "$CALLS.stdin" ;; esac   # the manifest the script sends
+case "$*" in *"exec -i"*) cat > /dev/null ;; *"get pod"*jsonpath*) echo client-pod ;; esac
 [ "$(basename "$0")" = gcloud ] || { [ -z "${FAIL_ON:-}" ] || [[ "$*" != *"$FAIL_ON"* ]] || exit 1; exit 0; }
 case "$*" in
     *"clusters list"*resourceLabels*) echo "${LABEL:-}" ;;
@@ -34,6 +36,9 @@ class GkeScript(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
+        with open(os.path.join(self.dir, "sleep"), "w") as f:   # the polling of the checks does not wait
+            f.write("#!/bin/sh\n")
+        os.chmod(os.path.join(self.dir, "sleep"), 0o755)
         for tool in ("gcloud", "kubectl", "gke-gcloud-auth-plugin", "nohup"):
             path = os.path.join(self.dir, tool)
             with open(path, "w") as f:
@@ -43,6 +48,7 @@ class GkeScript(unittest.TestCase):
     def run_script(self, command, script=GKE, **env):
         calls = os.path.join(self.dir, "calls")
         open(calls, "w").close()
+        open(calls + ".stdin", "w").close()
         base = {k: v for k, v in os.environ.items() if k not in ("GCP_PROJECT", "KUBE_CONTEXT", "KUBECONFIG")}
         r = subprocess.run(["bash", script, command], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
                            env={**base, "PATH": self.dir + os.pathsep + os.environ["PATH"], "CALLS": calls, "TMPDIR": self.dir, **env})
@@ -160,6 +166,51 @@ class GkeScript(unittest.TestCase):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertFalse([c for c in calls if c.startswith("gcloud")])
         self.assertTrue(all("--context kind-x -n yangdb-smoke" in c for c in calls), calls)
+
+    def test_up_to_2000000_rows_the_engine_keeps_the_images_budgets(self):
+        for rows in ("1000000", "2000000"):
+            r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", BULK_ROWS=rows)
+            self.assertEqual(0, r.returncode, r.stderr)
+            self.assertEqual([], [c for c in self.applied(calls) if re.search(r"maxNodes|timeoutMs|default_search_size", c)], rows)
+
+    def test_above_2000000_rows_the_budgets_are_raised_as_on_aws(self):
+        for rows, want in (("2000001", (5000000, 680000, 10000000)), ("10000000", (20000000, 3400000, 20000000))):
+            r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", BULK_ROWS=rows)
+            self.assertEqual(0, r.returncode, r.stderr)
+            conf = "\n".join(self.applied(calls))
+            self.assertIn(f"fuse.traversal.budget.maxNodes = {want[0]}", conf, rows)
+            self.assertIn(f"fuse.traversal.budget.timeoutMs = {want[1]}", conf, rows)
+            self.assertIn(f"opensearch.default_search_size = {want[2]}", conf, rows)
+            self.assertNotIn("__", conf.replace("__NODE", ""))
+
+    def test_the_formulas_are_those_of_the_aws_smoke(self):
+        aws = subprocess.run(["bash", "-c", "SCALE=large BULK_ROWS=10000000; eval \"$(sed -n '/^budget_overrides() {/,/^}/p' "
+                              + shlex.quote(os.path.join(ROOT, "docs/deploy/aws/smoke/smoke.sh")) + ")\"; budget_overrides"],
+                             capture_output=True, text=True).stdout.strip()
+        gcp = subprocess.run(["bash", "-c", "BULK_ROWS=10000000; eval \"$(sed -n '/^budget_overrides() {/,/^}/p' " + shlex.quote(GKE) + ")\"; budget_overrides"],
+                             capture_output=True, text=True).stdout.strip()
+        self.assertEqual("maxNodes=20000000 timeoutMs=3400000 opensearch.default_search_size=20000000", aws)
+        self.assertEqual(aws, gcp)
+
+    def test_more_than_10000000_rows_or_a_bad_number_is_refused_before_any_call(self):
+        for rows in ("10000001", "100000000", "abc", "0", "-5", "1e7"):
+            r, calls = self.run_script("deploy", GCP_PROJECT="trial-1", BULK_ROWS=rows)
+            self.assertEqual(2, r.returncode, rows)
+            self.assertIn("BULK_ROWS", r.stderr)
+            self.assertEqual([], calls, rows)
+
+    def test_checks_pass_the_budgets_to_the_client_only_above_2000000_rows(self):
+        for rows, expect in (("2000000", False), ("10000000", True)):
+            r, calls = self.run_script("checks", KUBE_CONTEXT="kind-x", BULK_ROWS=rows, OUT=os.path.join(self.dir, "out"), CHECK_MINUTES="0")
+            run = [c for c in calls if "run_checks.py" in c]
+            self.assertTrue(run, rows)
+            self.assertEqual(expect, "--engine-budget maxNodes=20000000,timeoutMs=3400000,opensearch.default_search_size=20000000" in run[0], rows)
+            self.assertIn(f"--bulk-rows {rows}", run[0])
+
+    def applied(self, calls):
+        """The lines of the manifest the script applied (the fake kubectl keeps what it was sent on stdin)."""
+        with open(os.path.join(self.dir, "calls.stdin")) as f:
+            return f.read().splitlines()
 
     def test_the_files_sent_to_the_client_are_enough_for_the_checks(self):
         with open(GKE) as f:

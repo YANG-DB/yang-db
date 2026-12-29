@@ -263,8 +263,8 @@ public class RedundantFilterPlanExtensionStrategyTest {
                 .toJavaList();
     }
 
-    /** Edge schemas as GraphElementSchemaProviderJsonFactory builds them: an OUT and an IN schema per pair. */
-    private GraphElementSchemaProvider buildBothSidesSchemaProvider(Ontology.Accessor ont) {
+    /** Edge schemas as GraphElementSchemaProviderJsonFactory builds them: an OUT and an IN schema per pair (its fields as declared, not swapped). */
+    static GraphElementSchemaProvider buildBothSidesSchemaProvider(Ontology.Accessor ont) {
         Iterable<GraphVertexSchema> vertexSchemas = Stream.ofAll(ont.entities())
                 .map(entity -> (GraphVertexSchema) new GraphVertexSchema.Impl(entity.geteType(), new StaticIndexPartitions(Collections.singletonList("index"))))
                 .toJavaList();

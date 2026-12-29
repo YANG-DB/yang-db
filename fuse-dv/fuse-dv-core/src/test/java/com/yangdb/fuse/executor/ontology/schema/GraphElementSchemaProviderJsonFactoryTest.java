@@ -9,6 +9,7 @@ import com.yangdb.fuse.model.schema.IndexProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
+import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -18,6 +19,7 @@ import java.io.InputStream;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -78,6 +80,24 @@ public class GraphElementSchemaProviderJsonFactoryTest {
                 .filter(p->p.getIndexPartitions().get() instanceof StaticIndexPartitions)
                 .filter(p->p.getIndexPartitions().get().getPartitions().iterator().hasNext())
                 .count());
+    }
+
+    /** the in copy of a relationship holds its sides swapped: the first side's fields are under entityB */
+    @Test
+    public void testTheRedundantFieldsOfBothCopiesAreNamedAsTheyAreStored() {
+        GraphElementSchemaProvider schemaProvider = new GraphElementSchemaProviderJsonFactory(config, providerFactory, ontologyProvider).get(ontology);
+        for (GraphEdgeSchema schema : schemaProvider.getEdgeSchemas("Own")) {
+            Set<String> near = new HashSet<>();
+            schema.getEndA().get().getRedundantProperties().forEach(p -> near.add(p.getPropertyRedundantName()));
+            Set<String> far = new HashSet<>();
+            schema.getEndB().get().getRedundantProperties().forEach(p -> far.add(p.getPropertyRedundantName()));
+            // Own declares firstName and name for the owner, name for what is owned
+            boolean out = schema.getDirection() == Direction.OUT;
+            Assert.assertEquals(out ? new HashSet<>(Arrays.asList("entityA.id", "entityA.firstName", "entityA.name"))
+                    : new HashSet<>(Arrays.asList("entityA.id", "entityA.name")), near);
+            Assert.assertEquals(out ? new HashSet<>(Arrays.asList("entityB.id", "entityB.name"))
+                    : new HashSet<>(Arrays.asList("entityB.id", "entityB.firstName", "entityB.name")), far);
+        }
     }
 
     @Test
