@@ -29,6 +29,7 @@ import com.typesafe.config.Config;
  * load.bulk.maxMb         megabytes of source per request   (default 5)
  * load.bulk.retries       retries of a 429 / rejected_execution_exception (default 5)
  * load.bulk.backoffMs     first wait; doubles each retry    (default 200)
+ * load.bulk.inFlight      bulks one load has in flight, 1 to 8 (default 1: each is answered before the next is filled)
  * load.profile.enabled    refresh off + no replicas during a load, restored after (default true)
  * load.profile.forceMerge force merge the loaded indices to one segment after a load (default false)
  * </pre>
@@ -41,6 +42,10 @@ public class LoadSettings {
     public static final int DEFAULT_RETRIES = 5;
     public static final long DEFAULT_BACKOFF_MS = 200;
 
+    public static final int DEFAULT_IN_FLIGHT = 1;
+    /** the REST client opens at most 10 connections to a host: one load leaves 2 for everything else */
+    public static final int MAX_IN_FLIGHT = 8;
+
     public static final LoadSettings DEFAULTS = new LoadSettings(DEFAULT_MAX_ROWS, DEFAULT_MAX_MB * 1024L * 1024L,
             DEFAULT_RETRIES, DEFAULT_BACKOFF_MS, true, false);
 
@@ -50,14 +55,23 @@ public class LoadSettings {
     private final long backoffMs;
     private final boolean profile;
     private final boolean forceMerge;
+    private final int inFlight;
 
     public LoadSettings(int maxRows, long maxBytes, int retries, long backoffMs, boolean profile, boolean forceMerge) {
+        this(maxRows, maxBytes, retries, backoffMs, profile, forceMerge, DEFAULT_IN_FLIGHT);
+    }
+
+    /** @param inFlight 1 to {@link #MAX_IN_FLIGHT}, any other number is refused */
+    public LoadSettings(int maxRows, long maxBytes, int retries, long backoffMs, boolean profile, boolean forceMerge, int inFlight) {
+        if (inFlight < 1 || inFlight > MAX_IN_FLIGHT)
+            throw new IllegalArgumentException(String.format("load.bulk.inFlight must be from 1 to %d, not %d", MAX_IN_FLIGHT, inFlight));
         this.maxRows = Math.max(1, maxRows);
         this.maxBytes = Math.max(1, maxBytes);
         this.retries = Math.max(0, retries);
         this.backoffMs = Math.max(0, backoffMs);
         this.profile = profile;
         this.forceMerge = forceMerge;
+        this.inFlight = inFlight;
     }
 
     public static LoadSettings fromConfig(Config conf) {
@@ -67,7 +81,8 @@ public class LoadSettings {
                 conf.hasPath("load.bulk.retries") ? conf.getInt("load.bulk.retries") : DEFAULT_RETRIES,
                 conf.hasPath("load.bulk.backoffMs") ? conf.getLong("load.bulk.backoffMs") : DEFAULT_BACKOFF_MS,
                 !conf.hasPath("load.profile.enabled") || conf.getBoolean("load.profile.enabled"),
-                conf.hasPath("load.profile.forceMerge") && conf.getBoolean("load.profile.forceMerge"));
+                conf.hasPath("load.profile.forceMerge") && conf.getBoolean("load.profile.forceMerge"),
+                conf.hasPath("load.bulk.inFlight") ? conf.getInt("load.bulk.inFlight") : DEFAULT_IN_FLIGHT);
     }
 
     public int maxRows() { return maxRows; }
@@ -81,4 +96,6 @@ public class LoadSettings {
     public boolean profile() { return profile; }
 
     public boolean forceMerge() { return forceMerge; }
+
+    public int inFlight() { return inFlight; }
 }

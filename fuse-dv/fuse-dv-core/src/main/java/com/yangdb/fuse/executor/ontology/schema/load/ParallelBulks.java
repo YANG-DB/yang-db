@@ -22,6 +22,7 @@ package com.yangdb.fuse.executor.ontology.schema.load;
 
 import com.google.common.util.concurrent.Uninterruptibles;
 import org.opensearch.action.DocWriteRequest;
+import org.opensearch.action.bulk.BulkAction;
 import org.opensearch.action.bulk.BulkRequest;
 import org.opensearch.action.bulk.BulkRequestBuilder;
 import org.opensearch.action.bulk.BulkResponse;
@@ -44,6 +45,11 @@ import java.util.function.Consumer;
  * they arrive. A refused bulk is sent again there too, by {@link ChunkedBulkLoader}: its backoff also slows the caller.
  */
 public class ParallelBulks {
+    /** handles the answer of one bulk: the first send of {@code answer} returns it, the next ones go to the client */
+    interface OnAnswer {
+        void settle(ChunkedBulkLoader.BulkSender answer, int retries);
+    }
+
     private final int cap;
     private final LoadSettings retry;
     private final Client client;
@@ -64,8 +70,21 @@ public class ParallelBulks {
 
     /** sends the bulk, then handles the answers that are in and waits until fewer than {@code cap} bulks are in flight */
     public synchronized void send(BulkRequestBuilder bulk, Response response) {
-        Sent sent = new Sent(bulk.request(), response);
-        bulk.execute(ActionListener.wrap(sent::answered, sent::failed));
+        send(bulk.request(), (answer, retries) -> {
+            LoadSettings oneBulk = new LoadSettings(Integer.MAX_VALUE, Long.MAX_VALUE, retries, retry.backoffMs(), false, false);
+            List<IndexRequest> requests = new ArrayList<>();
+            for (DocWriteRequest<?> request : bulk.request().requests()) {
+                requests.add((IndexRequest) request);
+            }
+            new ChunkedBulkLoader(oneBulk, answer).send(requests, response);
+            onAnswer.accept(response);
+        });
+    }
+
+    /** as above, for a caller that counts the rows of the answer itself */
+    synchronized void send(BulkRequest bulk, OnAnswer onAnswer) {
+        Sent sent = new Sent(onAnswer);
+        client.execute(BulkAction.INSTANCE, bulk, ActionListener.wrap(sent::answered, sent::failed));
         inFlight++;
         while (inFlight >= cap || !answered.isEmpty()) {
             settle(take(), retry.retries());
@@ -97,24 +116,18 @@ public class ParallelBulks {
 
     private void settle(Sent sent, int retries) {
         inFlight--;
-        LoadSettings oneBulk = new LoadSettings(Integer.MAX_VALUE, Long.MAX_VALUE, retries, retry.backoffMs(), false, false);
-        new ChunkedBulkLoader(oneBulk, sent).send(sent.requests, sent.response);
-        onAnswer.accept(sent.response);
+        sent.onAnswer.settle(sent, retries);
     }
 
     /** a bulk on its way: to the loader that handles its answer, sending it the first time returns that answer */
     private final class Sent implements ChunkedBulkLoader.BulkSender {
-        private final List<IndexRequest> requests = new ArrayList<>();
-        private final Response response;
+        private final OnAnswer onAnswer;
         private BulkResponse answer;
         private Exception error;
         private boolean replayed;
 
-        private Sent(BulkRequest bulk, Response response) {
-            for (DocWriteRequest<?> request : bulk.requests()) {
-                requests.add((IndexRequest) request);
-            }
-            this.response = response;
+        private Sent(OnAnswer onAnswer) {
+            this.onAnswer = onAnswer;
         }
 
         private void answered(BulkResponse answer) {

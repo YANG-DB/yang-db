@@ -15,12 +15,13 @@ public class LoadSettingsTest {
         Assert.assertEquals(200, settings.backoffMs());
         Assert.assertTrue(settings.profile());
         Assert.assertFalse(settings.forceMerge());
+        Assert.assertEquals(1, settings.inFlight());
     }
 
     @Test
     public void testEveryKeyIsRead() {
         LoadSettings settings = LoadSettings.fromConfig(ConfigFactory.parseString(
-                "load.bulk.maxRows=500\nload.bulk.maxMb=2\nload.bulk.retries=1\nload.bulk.backoffMs=50\n"
+                "load.bulk.maxRows=500\nload.bulk.maxMb=2\nload.bulk.retries=1\nload.bulk.backoffMs=50\nload.bulk.inFlight=4\n"
                         + "load.profile.enabled=false\nload.profile.forceMerge=true"));
         Assert.assertEquals(500, settings.maxRows());
         Assert.assertEquals(2L * 1024 * 1024, settings.maxBytes());
@@ -28,6 +29,7 @@ public class LoadSettingsTest {
         Assert.assertEquals(50, settings.backoffMs());
         Assert.assertFalse(settings.profile());
         Assert.assertTrue(settings.forceMerge());
+        Assert.assertEquals(4, settings.inFlight());
     }
 
     @Test
@@ -37,5 +39,18 @@ public class LoadSettingsTest {
         Assert.assertEquals(1, settings.maxBytes());
         Assert.assertEquals(0, settings.retries());
         Assert.assertEquals(0, settings.backoffMs());
+    }
+
+    @Test
+    public void testBulksInFlightOutsideOneToEightAreRefused() {
+        Assert.assertEquals(8, LoadSettings.fromConfig(ConfigFactory.parseString("load.bulk.inFlight=8")).inFlight());
+        for (int refused : new int[]{0, -1, 9}) {
+            try {
+                LoadSettings.fromConfig(ConfigFactory.parseString("load.bulk.inFlight=" + refused));
+                Assert.fail("accepted " + refused);
+            } catch (IllegalArgumentException e) {
+                Assert.assertEquals("load.bulk.inFlight must be from 1 to 8, not " + refused, e.getMessage());
+            }
+        }
     }
 }

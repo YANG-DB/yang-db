@@ -46,7 +46,7 @@ public class ParallelBulksTest {
         return new BulkClient((request, listener) -> listeners.add(listener));
     }
 
-    private static Thread inBackground(Runnable run) {
+    static Thread inBackground(Runnable run) {
         Thread thread = new Thread(run);
         thread.setDaemon(true);
         thread.start();
@@ -54,11 +54,15 @@ public class ParallelBulksTest {
     }
 
     private static void awaitWaiting(Thread thread) throws InterruptedException {
+        awaitState(thread, Thread.State.WAITING);
+    }
+
+    static void awaitState(Thread thread, Thread.State state) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (thread.getState() != Thread.State.WAITING && System.nanoTime() < deadline) {
+        while (thread.getState() != state && System.nanoTime() < deadline) {
             Thread.sleep(1);
         }
-        Assert.assertEquals(Thread.State.WAITING, thread.getState());
+        Assert.assertEquals(state, thread.getState());
     }
 
     private static ActionListener<BulkResponse> next(BlockingQueue<ActionListener<BulkResponse>> listeners) throws InterruptedException {

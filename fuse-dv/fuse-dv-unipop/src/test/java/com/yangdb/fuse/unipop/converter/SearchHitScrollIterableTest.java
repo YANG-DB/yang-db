@@ -24,7 +24,6 @@ import org.opensearch.search.builder.SearchSourceBuilder;
 import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.budget.TraversalBudget;
-import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.opensearch.index.query.QueryBuilder;
 import org.opensearch.search.SearchHit;
 import org.opensearch.search.SearchHits;
@@ -410,44 +409,6 @@ public class SearchHitScrollIterableTest {
     }
 
     /** hits with sort values, as a sorted (PIT) search returns them */
-    /** F18: a shard that failed, or a time limit, would make a count too low without saying so; rows stay as they were */
-    @Test
-    public void testUnderAnAggregateAnIncompletePageIsAnError() {
-        for (boolean timedOut : new boolean[]{false, true}) {
-            SearchResponse incomplete = response(null, hits(0, 2), null);
-            when(incomplete.getFailedShards()).thenReturn(timedOut ? 0 : 1);
-            when(incomplete.getTotalShards()).thenReturn(5);
-            when(incomplete.isTimedOut()).thenReturn(timedOut);
-            ListenableActionFuture<SearchResponse> page = future(incomplete);
-            when(search.execute()).thenReturn(page);
-
-            assertEquals("rows come as before", ids(0, 2), read(100));
-            assertEquals(ids(0, 2), new BudgetScope(new TraversalBudget()).run(() -> read(100)));
-            try {
-                new BudgetScope(new TraversalBudget()).forAggregate().run(() -> read(100));
-                fail("expected an error");
-            } catch (FuseError.FuseErrorException e) {
-                assertEquals("Incomplete search", e.getError().getErrorCode());
-                assertTrue(e.getMessage(), e.getMessage().contains(timedOut ? "timed out" : "1 of 5 shards failed"));
-            }
-        }
-    }
-
-    @Test
-    public void testUnderAnAggregateAnIncompleteScrollPageIsAnError() {
-        SearchResponse incomplete = response("s1", hits(3, 6), null);
-        when(incomplete.getFailedShards()).thenReturn(1);
-        ListenableActionFuture<SearchResponse> first = page(null, hits(0, 3));
-        ListenableActionFuture<SearchResponse> second = future(incomplete);
-        when(search.execute()).thenReturn(first, second);
-        try {
-            new BudgetScope(new TraversalBudget()).forAggregate().run(() -> read(100));
-            fail("expected an error");
-        } catch (FuseError.FuseErrorException e) {
-            assertEquals("Incomplete search", e.getError().getErrorCode());
-        }
-    }
-
     private static SearchHit[] sorted(SearchHit[] hits) {
         for (SearchHit hit : hits) {
             hit.sortValues(new Object[]{Integer.parseInt(hit.getId())},

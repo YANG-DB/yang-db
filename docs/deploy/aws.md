@@ -516,6 +516,13 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   The engine retries a rejected chunk, so a few 429s slow a load down but don't fail it; many 429s in the domain's
   metrics mean fewer parallel loads or a smaller `maxMb`. The 512 MB heap of the Docker quickstart (a 51 MB limit)
   is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`benchmarks/engine/load_profile.py`).
+- **Several bulks in flight in one load** (`load.bulk.inFlight`, 1 by default, at most 8). With 1 a load waits for each
+  bulk before it reads on. With more, one load asks for up to that many bulks of indexing pressure on the domain and
+  holds as many in the engine's heap (5 MB of source text each by default; the heap they take is more, not measured). The engine opens at most 10 connections to
+  one endpoint, and all loads, projections and queries share them, so with several loads at once keep the sum below
+  that. Rows are then not stored in the file's order: keep 1 when a file repeats an id and the last row must win. Go
+  back down when `ThreadpoolWriteRejected` rises. The effect on load time is **not measured**. No new permission is
+  needed.
 - **Bulk writes of a projection** (`fuse.projection.bulk.inFlight`, 4 by default). A projection keeps up to 4 bulks of
   one page each in flight and retries a 429 with `load.bulk.retries` and `load.bulk.backoffMs`. The page size is the
   bulk size (`load.bulk.maxRows` and `maxMb` don't apply), so one projection asks for up to 4 pages of indexing
@@ -687,6 +694,14 @@ sizing guidance for your domain.
 
 Relations are stored twice (one document per end), so count the relation indices at twice the CSV size. Measured
 store sizes with and without the codec are in the pull request that added the setting (`bench.py --codec-compare`).
+
+## Partial answers from the domain
+From **0.22.0** a query fails with HTTP 500 (`Incomplete search, ...`) when OpenSearch could answer only part of a search: a
+shard without an active copy (a red index), a shard that failed or rejected the search under load, or a search that timed
+out (for example under the cluster setting `search.default_search_timeout`). Before, the rows of the other shards came back
+as if they were all. A lost node doesn't cause it while a replica of each shard is active, so keep at least one replica on
+domains with more than one data node. An open scroll or Point in Time reads the shard copies it started on, so its next page
+can still fail when their node is lost: run the query again. There is no setting to turn it off (KNOWN_ISSUES Q103).
 
 ## Traversal budgets
 

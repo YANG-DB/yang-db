@@ -59,7 +59,8 @@ class queries is also run for each subtype and must return the same rows togethe
 
 ## A query on a missing index is an error (Q87)
 `missing_index.py` queries a small ontology with no index provider, with one that names a missing index, and with that
-index empty and then closed. Run it once per engine: the provider stays registered.
+index empty and then closed, and with the name as an alias of two indices of which one has no active shard (Q103: a
+partial answer is an error; the cluster is red until the check ends). Run it once per engine: the provider stays registered.
 
 ```bash
 python3 docker/e2e/missing_index.py

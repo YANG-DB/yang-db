@@ -73,8 +73,8 @@ public final class BudgetScope {
     }
 
     /**
-     * F18: the cursor computes an aggregate, so every search it sends must be whole: one with failed shards or out of
-     * time is an error, not a lower number
+     * F18: the cursor computes an aggregate, so a read that stops at an internal limit is flagged: its number would be
+     * too low
      */
     public BudgetScope forAggregate() {
         this.aggregate = true;

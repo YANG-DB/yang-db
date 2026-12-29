@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-29T03:02:14Z",
+ "generated_at": "2026-12-29T04:21:48Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -337,17 +337,118 @@
  },
  "next_release": {
   "version": "0.22.0",
-  "theme": "Business entities and scale",
-  "items_text": "F48 (R2RML/RML import, RDF export), F49 (constraints the planner uses), F51.3 (materialized entities), Terraform part 2, the 1 TB run and OpenTelemetry step 1, plus F18 (Cypher count, sum and avg with grouping, pushed down) and the join-transfer follow-ups (JOIN_TRANSFER_RESEARCH). Added 2026-12-27 (owner): the projection split across engines, as a redesign with a projection index per engine, based on the AWS slicing measurement. Moved here from the 0.21.0 name clash by the owner on 2026-12-26 (stub: RELEASE_0.22_PLAN)",
+  "theme": "Aggregations, fixes and benchmark harnesses",
+  "items_text": "Decided 2026-12-29. Merged: F18 slice 1 (#616, Cypher count with grouping, ORDER BY, SKIP, LIMIT, new result type table), slice 2 (#622, a count over one node counted by OpenSearch) and slice 3 (#627, sum, avg, min, max and exact count(DISTINCT); decimal sum and avg use the fold); the fixes Q96b (#628), Q97 (#609), Q98 (#610), Q99 (#616) and Q102 (#627); the AWS harness (#619, #620: load streams, index shards, load sweep, partial results, aggregation benchmark ids) and the Google Cloud smoke harness (#615 10M, #624 up to 100M, ready, not run). Not in 0.22.0 (later, 0.23+): business entities and scale (F48, F49, F51.3, Terraform part 2, the 1 TB run), OpenTelemetry step 1, the F18 pushdown for hops with derived ends (then F39), the projection split across engines as a redesign (a projection index per engine, or a shared index with several shards, see SLICING_5M), and F56 (sketches, an idea). Release notes TODO: name the minimum Python client for resultType: \"table\"; the #616 description says 0.22, but clients/python reads table already (results.py) and its pyproject.toml still says 0.18.0.dev0 and is not on PyPI, so the number is not settled: decide it when the client is versioned, do not guess. Also say that an older client shows no rows and no error for a count, and to finish a rolling upgrade before using counts (stub: RELEASE_0.22_PLAN)",
   "ids": [
+   "F18",
+   "Q96",
+   "Q97",
+   "Q98",
+   "Q99",
+   "Q102",
+   "22.0",
+   "0.23",
    "F48",
-   "R2",
    "F49",
    "F51.3",
-   "F18",
-   "21.0"
+   "F39",
+   "F56",
+   "0.22"
   ],
   "items": [
+   {
+    "id": "F18",
+    "found": true,
+    "title": "Aggregations in graph queries",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "Q96",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "Q97",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "Q98",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "Q99",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "Q102",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "22.0",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
+    "id": "0.23",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
    {
     "id": "F48",
     "found": true,
@@ -363,17 +464,6 @@
      "rate": 5.5,
      "size": "medium"
     }
-   },
-   {
-    "id": "R2",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
    },
    {
     "id": "F49",
@@ -408,14 +498,14 @@
     }
    },
    {
-    "id": "F18",
+    "id": "F39",
     "found": true,
-    "title": "Aggregations in graph queries",
+    "title": "Cypher RETURN expressions",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
-    "model_why": "default",
+    "model_why": "named in the item",
     "estimate": {
      "units": 3,
      "usd": 16.5,
@@ -424,7 +514,23 @@
     }
    },
    {
-    "id": "21.0",
+    "id": "F56",
+    "found": true,
+    "title": "Approximate aggregates with sketches (opt-in)",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "0.22",
     "found": false,
     "title": "not found in ROADMAP",
     "done": 0,
@@ -436,7 +542,7 @@
    }
   ],
   "done": 0,
-  "total": 4
+  "total": 6
  },
  "releases": [
   {
@@ -3103,13 +3209,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 90.6,
+      "cost": 91.88,
       "by_model": {
-       "claude-sonnet-5-5": 72.6,
+       "claude-sonnet-5-5": 73.87,
        "claude-opus-5-5": 17.91,
        "claude-haiku-5-5": 0.1
       },
-      "active_min": 1014
+      "active_min": 1043
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -6458,7 +6564,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 25106.3,
+    "age_min": 25185.9,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -6478,7 +6584,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 25110.9,
+    "age_min": 25190.4,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -6498,7 +6604,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 25111.2,
+    "age_min": 25190.8,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -6518,7 +6624,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 25136.9,
+    "age_min": 25216.5,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -6538,7 +6644,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 30512.2,
+    "age_min": 30591.8,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -6558,7 +6664,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 30711.5,
+    "age_min": 30791.1,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -6578,7 +6684,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 30713.0,
+    "age_min": 30792.6,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -6598,7 +6704,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 30771.9,
+    "age_min": 30851.5,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -6618,7 +6724,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 30777.3,
+    "age_min": 30856.9,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -6638,7 +6744,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 30777.8,
+    "age_min": 30857.4,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -6658,7 +6764,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 30851.1,
+    "age_min": 30930.7,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -6678,7 +6784,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 30873.8,
+    "age_min": 30953.4,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -6698,7 +6804,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 31697.7,
+    "age_min": 31777.3,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -6718,7 +6824,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 31709.0,
+    "age_min": 31788.6,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -6738,7 +6844,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 32004.3,
+    "age_min": 32083.9,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -6758,7 +6864,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 32019.7,
+    "age_min": 32099.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -6778,22 +6884,74 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 32026.0,
+    "age_min": 32105.6,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac838f0445bc35738",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a8f617aae075cd127",
     "kind": "subagent",
-    "task": "Shared cloud benchmark spec",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.86,
-    "active_min": 12,
-    "first": "2026-12-29T02:49:53Z",
-    "last": "2026-12-29T03:02:10Z",
+    "task": "Q101 parallel bulks in one load request",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 11,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:21:51Z",
+    "last_write_min": -0.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acda18f8eba4f3631",
+    "kind": "subagent",
+    "task": "graph cursor never-empty paging",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 11,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:21:45Z",
     "last_write_min": 0.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abb23c68f4fcce75c",
+    "kind": "subagent",
+    "task": "Docs batch after 0.22.0 PRs",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.51,
+    "active_min": 11,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:21:45Z",
+    "last_write_min": 0.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3d2ba092622ed14a",
+    "kind": "subagent",
+    "task": "Q36a graphHierarchy key repro+fix",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 11,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:21:37Z",
+    "last_write_min": 0.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a25233f2dd3e8f944",
+    "kind": "subagent",
+    "task": "Shard/timeout check on engine searches",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 11,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:21:25Z",
+    "last_write_min": 0.4,
     "branch": "fix/scroll-clear-failure",
     "writing": true
    },
@@ -6802,24 +6960,11 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 105.97,
-    "active_min": 3705,
+    "cost": 106.57,
+    "active_min": 3732,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-29T03:01:35Z",
-    "last_write_min": 0.7,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a5d4b8850be824f78",
-    "kind": "subagent",
-    "task": "F18 slice 3: sum/avg/min/max/distinct",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 47,
-    "first": "2026-12-29T01:42:46Z",
-    "last": "2026-12-29T03:01:12Z",
-    "last_write_min": 1.0,
+    "last": "2026-12-29T04:19:42Z",
+    "last_write_min": 2.1,
     "branch": "fix/scroll-clear-failure",
     "writing": true
    },
@@ -6829,12 +6974,38 @@
     "task": "Q96b hierarchy page-size fix",
     "model": "\u2014",
     "cost": 0.0,
-    "active_min": 9,
+    "active_min": 13,
     "first": "2026-12-29T02:49:30Z",
-    "last": "2026-12-29T02:58:19Z",
-    "last_write_min": 3.9,
+    "last": "2026-12-29T03:19:39Z",
+    "last_write_min": 62.1,
     "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a5d4b8850be824f78",
+    "kind": "subagent",
+    "task": "F18 slice 3: sum/avg/min/max/distinct",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 59,
+    "first": "2026-12-29T01:42:46Z",
+    "last": "2026-12-29T03:12:53Z",
+    "last_write_min": 68.9,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac838f0445bc35738",
+    "kind": "subagent",
+    "task": "Shared cloud benchmark spec",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.02,
+    "active_min": 15,
+    "first": "2026-12-29T02:49:53Z",
+    "last": "2026-12-29T03:05:16Z",
+    "last_write_min": 76.5,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae14eb61105532f9d",
@@ -6845,9 +7016,9 @@
     "active_min": 8,
     "first": "2026-12-29T02:49:30Z",
     "last": "2026-12-29T02:57:25Z",
-    "last_write_min": 4.8,
+    "last_write_min": 84.4,
     "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0c0bee676efc62d9",
@@ -6858,7 +7029,7 @@
     "active_min": 10,
     "first": "2026-12-29T01:42:46Z",
     "last": "2026-12-29T02:43:52Z",
-    "last_write_min": 18.4,
+    "last_write_min": 97.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6871,7 +7042,7 @@
     "active_min": 14,
     "first": "2026-12-29T01:42:46Z",
     "last": "2026-12-29T02:28:10Z",
-    "last_write_min": 34.1,
+    "last_write_min": 113.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6884,7 +7055,7 @@
     "active_min": 10,
     "first": "2026-12-29T01:41:03Z",
     "last": "2026-12-29T02:22:25Z",
-    "last_write_min": 39.8,
+    "last_write_min": 119.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6897,7 +7068,7 @@
     "active_min": 72,
     "first": "2026-12-28T23:23:39Z",
     "last": "2026-12-29T02:21:29Z",
-    "last_write_min": 40.7,
+    "last_write_min": 120.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6910,7 +7081,7 @@
     "active_min": 9,
     "first": "2026-12-29T01:41:03Z",
     "last": "2026-12-29T02:21:15Z",
-    "last_write_min": 41.0,
+    "last_write_min": 120.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6923,7 +7094,7 @@
     "active_min": 8,
     "first": "2026-12-29T01:41:03Z",
     "last": "2026-12-29T02:19:46Z",
-    "last_write_min": 42.5,
+    "last_write_min": 122.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6936,7 +7107,7 @@
     "active_min": 10,
     "first": "2026-12-28T23:23:39Z",
     "last": "2026-12-29T01:48:11Z",
-    "last_write_min": 74.1,
+    "last_write_min": 153.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6949,7 +7120,7 @@
     "active_min": 81,
     "first": "2026-12-28T22:34:42Z",
     "last": "2026-12-29T01:44:49Z",
-    "last_write_min": 77.4,
+    "last_write_min": 157.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6962,7 +7133,7 @@
     "active_min": 34,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-29T00:48:59Z",
-    "last_write_min": 133.2,
+    "last_write_min": 212.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6975,7 +7146,7 @@
     "active_min": 124,
     "first": "2026-12-28T21:39:21Z",
     "last": "2026-12-29T00:40:02Z",
-    "last_write_min": 142.2,
+    "last_write_min": 221.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6988,7 +7159,7 @@
     "active_min": 3,
     "first": "2026-12-28T23:14:43Z",
     "last": "2026-12-28T23:17:14Z",
-    "last_write_min": 225.0,
+    "last_write_min": 304.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7001,7 +7172,7 @@
     "active_min": 27,
     "first": "2026-12-28T22:31:27Z",
     "last": "2026-12-28T22:58:26Z",
-    "last_write_min": 243.8,
+    "last_write_min": 323.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7014,7 +7185,7 @@
     "active_min": 35,
     "first": "2026-12-28T22:13:38Z",
     "last": "2026-12-28T22:49:01Z",
-    "last_write_min": 253.2,
+    "last_write_min": 332.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7027,7 +7198,7 @@
     "active_min": 4,
     "first": "2026-12-28T22:33:38Z",
     "last": "2026-12-28T22:37:29Z",
-    "last_write_min": 264.8,
+    "last_write_min": 344.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7040,7 +7211,7 @@
     "active_min": 46,
     "first": "2026-12-28T21:41:47Z",
     "last": "2026-12-28T22:28:10Z",
-    "last_write_min": 274.1,
+    "last_write_min": 353.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7053,7 +7224,7 @@
     "active_min": 30,
     "first": "2026-12-28T21:49:45Z",
     "last": "2026-12-28T22:19:26Z",
-    "last_write_min": 282.8,
+    "last_write_min": 362.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7066,7 +7237,7 @@
     "active_min": 21,
     "first": "2026-12-28T20:58:16Z",
     "last": "2026-12-28T21:59:40Z",
-    "last_write_min": 302.6,
+    "last_write_min": 382.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7079,7 +7250,7 @@
     "active_min": 20,
     "first": "2026-12-28T20:58:16Z",
     "last": "2026-12-28T21:58:44Z",
-    "last_write_min": 303.5,
+    "last_write_min": 383.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7092,7 +7263,7 @@
     "active_min": 24,
     "first": "2026-12-28T20:47:37Z",
     "last": "2026-12-28T21:52:39Z",
-    "last_write_min": 309.6,
+    "last_write_min": 389.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7105,7 +7276,7 @@
     "active_min": 24,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-28T21:37:07Z",
-    "last_write_min": 325.1,
+    "last_write_min": 404.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7118,7 +7289,7 @@
     "active_min": 17,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-28T21:02:24Z",
-    "last_write_min": 359.8,
+    "last_write_min": 439.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7131,7 +7302,7 @@
     "active_min": 2,
     "first": "2026-12-28T17:34:50Z",
     "last": "2026-12-28T17:36:52Z",
-    "last_write_min": 565.4,
+    "last_write_min": 644.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    }
@@ -7140,6 +7311,22 @@
  "next": {
   "agents": [],
   "unassigned": [
+   {
+    "id": "F18",
+    "found": true,
+    "title": "Aggregations in graph queries",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
    {
     "id": "F48",
     "found": true,
@@ -7189,14 +7376,30 @@
     }
    },
    {
-    "id": "F18",
+    "id": "F39",
     "found": true,
-    "title": "Aggregations in graph queries",
+    "title": "Cypher RETURN expressions",
     "done": 0,
     "total": 1,
     "pending": [],
     "model": "opus",
-    "model_why": "default",
+    "model_why": "named in the item",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
+    "id": "F56",
+    "found": true,
+    "title": "Approximate aggregates with sketches (opt-in)",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
     "estimate": {
      "units": 3,
      "usd": 16.5,
@@ -7207,7 +7410,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-29T03:02:14Z",
+ "snapshot_at": "2026-12-29T04:21:48Z",
  "merged_prs": [
   1,
   89,
@@ -7663,8 +7866,12 @@
   620,
   622,
   623,
+  624,
   625,
   626,
-  629
+  627,
+  628,
+  629,
+  630
  ]
 }

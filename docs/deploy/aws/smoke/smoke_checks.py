@@ -139,6 +139,21 @@ forbidden = []   # (call, detail): every 403 seen
 engine_http = load_tutorial.http
 
 
+def whole_search(path, status, text):
+    """(status, text) of a call. A search or count answered 200 without all its shards, or timed out, becomes a 503: its
+    numbers would be too low (KNOWN_ISSUES Q103). A shard with no active copy is not in `failed`, so successful is compared
+    with total. Reads only the part before the hits: a page of rows is not parsed twice."""
+    if status != 200 or not re.search(r"/_(search|count)\b", path):
+        return status, text
+    head = text.partition('"hits"')[0]
+    shards = re.search(r'"_shards"\s*:\s*\{\s*"total"\s*:\s*(\d+)\s*,\s*"successful"\s*:\s*(\d+)', head)
+    missing = int(shards[1]) - int(shards[2]) if shards else 0
+    timed_out = re.search(r'"timed_out"\s*:\s*true', head)
+    if not missing and not timed_out:
+        return status, text
+    return 503, f"incomplete search: {'timed out, ' if timed_out else ''}{missing} shards failed or are unavailable"
+
+
 class Domain:
     """Signed calls to the domain as the engine role; every 403 is recorded with the call that caused it."""
     def __init__(self, endpoint, region, local_url=None):
@@ -148,12 +163,12 @@ class Domain:
 
     def call(self, method, path, body=None):
         if self.local:
-            return self._plain(method, path, body)
+            return whole_search(path, *self._plain(method, path, body))
         import sigv4_call  # needs botocore, which the rehearsal does not
         status, text = sigv4_call.call(method, self.base + path, body, self.region)
         if status == 403:
             forbidden.append((f"{method} {path}", text[:300]))
-        return status, text
+        return whole_search(path, status, text)
 
     def call_quiet(self, method, path, body=None):
         """As call, but a 403 is not added to the list that fails the run: for the optional size readings, whose answer

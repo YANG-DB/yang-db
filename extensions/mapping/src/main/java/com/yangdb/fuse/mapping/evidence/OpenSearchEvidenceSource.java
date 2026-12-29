@@ -22,6 +22,7 @@ package com.yangdb.fuse.mapping.evidence;
 
 import com.yangdb.fuse.mapping.spi.*;
 import org.opensearch.action.admin.indices.mapping.get.GetMappingsResponse;
+import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.cluster.metadata.MappingMetadata;
 import org.opensearch.index.IndexNotFoundException;
@@ -77,7 +78,7 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
 
     @Override
     public long count(String index) {
-        SearchResponse r = client.prepareSearch(index.split(",")).setSize(0).setTrackTotalHits(true).get();
+        SearchResponse r = search(index).setTrackTotalHits(true).get();
         return r.getHits().getTotalHits() == null ? 0 : r.getHits().getTotalHits().value();
     }
 
@@ -86,7 +87,7 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
         Map<String, FieldStats> out = new LinkedHashMap<>();
         List<String> list = new ArrayList<>(fields);
         if (list.isEmpty()) return out;
-        org.opensearch.action.search.SearchRequestBuilder search = client.prepareSearch(index.split(",")).setSize(0);
+        SearchRequestBuilder search = search(index);
         for (int i = 0; i < list.size(); i++) {
             search.addAggregation(AggregationBuilders.cardinality("c" + i).field(list.get(i)).precisionThreshold(PRECISION));
             // documents with a value: a value_count would count an array's values, not its documents
@@ -103,7 +104,7 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
 
     @Override
     public List<Bucket> terms(String index, String field, int size, Map<String, Object> filters) {
-        SearchResponse r = client.prepareSearch(index.split(",")).setSize(0).setQuery(filter(filters))
+        SearchResponse r = search(index).setQuery(filter(filters))
                 // one more than asked: an empty value ("" for a root span's parent) may be the most frequent, and is left out
                 .addAggregation(AggregationBuilders.terms("v").field(field).size(size + 1)).get();
         List<Bucket> out = new ArrayList<>();
@@ -117,7 +118,7 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
     @Override
     public long distinctMatching(String index, String field, Collection<?> values) {
         if (values.isEmpty()) return 0;
-        SearchResponse r = client.prepareSearch(index.split(",")).setSize(0)
+        SearchResponse r = search(index)
                 .setQuery(QueryBuilders.termsQuery(field, values))
                 .addAggregation(AggregationBuilders.cardinality("m").field(field).precisionThreshold(PRECISION)).get();
         return Math.min(values.size(), ((Cardinality) r.getAggregations().get("m")).getValue());
@@ -132,7 +133,7 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
         for (int i = 0; i < list.size(); i++) {
             terms.subAggregation(AggregationBuilders.cardinality("d" + i).field(list.get(i)));
         }
-        SearchResponse r = client.prepareSearch(index.split(",")).setSize(0).addAggregation(terms).get();
+        SearchResponse r = search(index).addAggregation(terms).get();
         List<Terms.Bucket> keys = new ArrayList<>();
         for (Terms.Bucket b : ((Terms) r.getAggregations().get("k")).getBuckets()) {
             if (b.getDocCount() >= 2) keys.add(b);   // one document determines everything trivially
@@ -153,7 +154,7 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
 
     @Override
     public List<Bucket> pairs(String index, String first, String second, int size, Map<String, Object> filters) {
-        SearchResponse r = client.prepareSearch(index.split(",")).setSize(0).setQuery(filter(filters))
+        SearchResponse r = search(index).setQuery(filter(filters))
                 .addAggregation(AggregationBuilders.terms("a").field(first).size(size)
                         .subAggregation(AggregationBuilders.terms("b").field(second).size(size))).get();
         List<Bucket> out = new ArrayList<>();
@@ -163,6 +164,11 @@ public class OpenSearchEvidenceSource implements EvidenceSource {
             }
         }
         return out;
+    }
+
+    /** Q103: a suggestion is reviewed, not an answer: a shard that can't aggregate the field (or fails, or times out) is left out */
+    private SearchRequestBuilder search(String index) {
+        return client.prepareSearch(index.split(",")).setSize(0).setAllowPartialSearchResults(true);
     }
 
     private static BoolQueryBuilder filter(Map<String, Object> filters) {
