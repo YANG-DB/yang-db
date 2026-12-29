@@ -86,6 +86,7 @@ credentials() {
 
 # Does the planned data fit the volume? The numbers are those above; one OpenSearch pod, no replicas (yangdb-gke.yaml).
 check_disk() {
+    case "$VOLUME_GB" in '' | *[!0-9]* | 0*) echo "VOLUME_GB must be a whole number of GB, 1 or more" >&2; return 1 ;; esac
     echo "disk: $BULK_ROWS rows x $BYTES_PER_ROW bytes x $DISK_MARGIN (merge and translog room) on 1 volume of $VOLUME_GB GB:"
     python3 "$REPO/docs/deploy/aws/smoke/size_plan.py" --bytes-per-row $((BYTES_PER_ROW * DISK_MARGIN)) --replicas 0 --nodes 1 \
         --volume-gb "$VOLUME_GB" --target-gb "$(python3 -c "print($BULK_ROWS * $BYTES_PER_ROW * $DISK_MARGIN / 2**30)")" \
@@ -110,6 +111,7 @@ cmd_preflight() {
 
 cmd_up() {
     project
+    check_disk   # before the first call to the cloud
     gc services enable compute.googleapis.com container.googleapis.com
     cmd_preflight
     echo "creating the cluster $CLUSTER (several minutes); it uses credit until: $0 down"

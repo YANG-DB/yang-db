@@ -133,7 +133,7 @@ volume, 42.5 GiB of the 50 GiB default, so the plan fits with 18.2 GiB to spare 
 `VOLUME_GB` is too small. The volume is billed for as long as the cluster lives; a larger one is not needed.
 
 **Time (ESTIMATES: linear scaling of the 10M run, not measured at this size).** Load: 100,000,000 / 22,870 = 4,373 s, about 73
-minutes, if the rate stays flat. The count of all rows reads 100,000 pages: 10 x 485 s = 4,850 s, about 81 minutes a pass, and the
+minutes, if the rate stays flat. The count of all rows reads about 10,000 pages (ten times the 10M run's 1,002): 10 x 485 s = 4,850 s, about 81 minutes a pass, and the
 checks make two passes: about 162 minutes (if the 485 s is the median of the two passes). Together about 235 minutes, plus the other
 checks (not timed at 10M rows). `CHECK_MINUTES` waits 360 minutes by default, about 50% above that, to leave room for a slower rate
 and for those checks; set it higher if a run is cut off with the results so far. The cluster, its creation and deletion are outside
