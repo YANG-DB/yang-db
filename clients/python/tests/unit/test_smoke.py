@@ -4,7 +4,7 @@ import yangdb
 
 
 def test_package_imports_with_version():
-    assert yangdb.__version__ == "0.22.0"
+    assert yangdb.__version__ == "0.22.1"
     assert "YangDB" in yangdb.__all__ and "AsyncYangDB" in yangdb.__all__
 
 
