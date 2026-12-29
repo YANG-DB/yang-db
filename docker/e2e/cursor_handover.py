@@ -229,11 +229,18 @@ def reads_to_the_end(fuse, opensearch, query):
         check(f"graph on a {paging}: a page without rows after the one that added nothing", after == [], f"{len(after)} rows")
 
         query_id = query(f"end-hierarchy-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
-        cursor = open_cursor(fuse, query_id, "graphHierarchy", consistent, countTags=["p"])
+        # Q106: maxNodes is above each page and below all the rows
+        cursor = open_cursor(fuse, query_id, "graphHierarchy", consistent, countTags=["p"], budget={"maxNodes": 6000})
         pages, states = hierarchy_pages(fuse, opensearch, query_id, cursor, 4000)
         sizes = [len(page) for page in pages]
         check(f"graph hierarchy on a {paging}: one page size reaches the end, every row once", sizes == [4000, 4000, MANY - 8000, 0]
               and len({i for page in pages for i in page}) == MANY and states == ["open"] * 2 + ["done"] * 2, f"{sizes} {states}")
+
+        cursor = open_cursor(fuse, query_id, "graphHierarchy", consistent, countTags=["p"], budget={"maxNodes": 6000})
+        e, said = refusal(lambda: next_page(fuse, query_id, cursor, MANY, "nextPageData"))
+        check(f"graph hierarchy on a {paging}: a page of more than maxNodes is refused", e is not None and e.status == 422
+              and "maxNodes=6000" in said, said)
+        http("DELETE", f"{fuse}/query/{query_id}/cursor/{cursor}")  # with its Point in Time: a refused cursor stays open
 
         query_id = query(f"end-projection-{consistent}", "MATCH (p:Probe) RETURN p", NAME)
         cursor = start_projection(fuse, query_id, 1000, consistent)

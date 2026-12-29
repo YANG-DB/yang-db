@@ -520,7 +520,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix:** in the engine. After the first page, the first page that reads no row repeats the graph once more, as before; the next, and every later one, has no row. The repeat is for clients that read until the graph stops growing, the only way to page to the end until now (our e2e scripts do).
 - **What clients see:** every page up to that repeat is as before. A client that asks for more pages after it now gets no `assignments`, so it must not take that page as the graph. `pages()` yields the whole graph twice at the end, or stops at a `truncated` page with what was found; its last page is the one to keep. Once a client has read the page without rows, the query may expire sooner (`fuse.cursor.doneTtlMillis`), as with other cursors. No client release is needed; against an older engine `pages()` still does not end.
 - **Not chosen:** no repeat (simpler, but a client that reads until the graph stops growing gets an empty page as its last); a new "last page" field (a new contract, and released clients would go on looping); a client that stops at a page that adds nothing (rows can add nothing before the end, so it would lose matches).
-- **Left as is:** a `graphHierarchy` cursor over a plain scan adds up `maxNodes` over its pages, as a `graph` cursor does (Q68), though its page is only the graph of its own matches: a long paged read is refused, or cut, past the cap (5,000,000 in the image). Counting per page would be one line, but the cursor keeps every id it has counted, without a limit, and `maxNodes` is what bounds that. Needs a decision.
+- **Left as is then, fixed since (Q106):** a `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages.
 - **Open:** the pages of a `graph` cursor kept in memory are one object, so an earlier page read again by its id shows the graph, and a `truncated` flag, as they are now (from the code, not run).
 - Tests: `GraphTraversalCursorTest`, `StandardPageDriverBudgetTest`, `clients/python/tests/unit/test_client.py` and `tests/e2e/test_graph_pages.py`, `docker/e2e/cursor_handover.py`.
 
@@ -536,6 +536,15 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - Tests: `NewGraphHierarchyTraversalCursorTest`.
 - **Left as is:** `GraphHierarchyTraversalCursor`, the class no cursor type uses, could be deleted with its two tests.
 - **Found, not fixed** (by reading the code, not reproduced): `ProjectionTransformer` looks up a row's relationships and their target by id alone, so in a projection of Person 0 owning Dragon 0 the dragon's node would also get the `Own` edge, and the edge's target type could be the wrong one. `HierarchyFlattenCursor` keys by id alone and its rows are ids only, so a parent and child of two types with one id look like a cycle and are refused. (`NeighbourhoodCursor` keys by id too, but within one type.) A relationship in any graph answer names its ends by id and tag, not by type.
+
+### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)
+- **Seen:** a paged read of one type was refused (422), or cut with `onBreach: truncate`, once its pages held more than `maxNodes` nodes together (5,000,000 in the image), though every page was below it. Any other cursor but `graph` counts a plain scan per page (Q68). The Dragons extension's `LogicalGraphCursorRequest` did the same.
+- **Cause:** Q68 left out every graph-type request because a `graph` page is the whole graph so far. A `graphHierarchy` page is only the graph of its own matches.
+- **Fix:** `StandardPageDriver` counts it per page. The cursor also kept the id of every element it had counted, which only `maxNodes` bounded; for a plain scan it no longer keeps them. What still grows is `DistinctMatches`, at most 1,000,000 matches.
+- **What clients see:** such a read goes on to its last row, up to `opensearch.default_search_size` (10,000,000, Q69). A page of more nodes than `maxNodes` is still refused or cut, and the cursor stays so, as before. Without `countTags` one page reads every row, so it still meets the cap.
+- **Past 1,000,000 matches** an entity stored in two indices of its type can come again on a later page, as before, and now counts again towards the page size: a page can hold fewer entities than asked, none is lost.
+- **Unchanged:** a pattern with a relationship, a node without a type, a `UNION` and every `graph` cursor add up over the cursor.
+- Tests: `StandardPageDriverBudgetTest`, `NewGraphHierarchyTraversalCursorTest`, `docker/e2e/cursor_handover.py`.
 
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
@@ -708,7 +717,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   more nodes than `maxNodes` is still refused, and once refused the cursor stays refused (the node that passed the limit was
   read, so reading on would skip a row).
 - **Unchanged:** any pattern with a relationship, a node without a type and a `UNION` add up over the cursor; so does a graph-type
-  cursor, whose page is the whole graph so far. A count cursor that has to read rows does so in one page call, so `maxNodes`
+  cursor, whose page is the whole graph so far (not `graphHierarchy` since Q106). A count cursor that has to read rows does so in one page call, so `maxNodes`
   still caps it. `timeoutMs` is per page call as before, so a long blocking projection still needs it raised.
 - **Not re-run on AWS.** The smoke still raises `maxNodes` (twice the bulk rows, at least the image's) and `timeoutMs` for a bulk
   load and records the caps in `results.json` (`engine_budget`).
