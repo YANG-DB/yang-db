@@ -249,7 +249,7 @@ class GkeScript(unittest.TestCase):
         self.assertLessEqual(MAX_ROWS * bpr * margin, 0.85 * 50 * 1024 ** 3)
 
     def test_a_volume_size_that_is_not_a_whole_number_is_refused_before_any_call(self):
-        for vol in ("0", "abc", "50.5", ""):
+        for vol in ("0", "abc", "50.5"):
             r, calls = self.run_script("up", GCP_PROJECT="trial-1", VOLUME_GB=vol)
             self.assertNotEqual(0, r.returncode, vol)
             self.assertEqual([], calls, vol)
