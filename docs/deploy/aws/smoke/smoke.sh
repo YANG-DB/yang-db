@@ -180,6 +180,8 @@ LOAD_SWEEP="${SMOKE_LOAD_SWEEP:-false}"
 SWEEP_STEPS=4                       # the stream counts of the sweep: 1, 2, 4, 8
 LOAD_TOTAL_ROWS=$BULK_ROWS          # the rows the run puts in the index: the budget caps below are sized to it
 [ "$LOAD_SWEEP" != true ] || LOAD_TOTAL_ROWS=$((BULK_ROWS * SWEEP_STEPS))
+AGG_ROWS=0                          # the rows agg_bench.py adds after the load (ec2.sh, SMOKE_AGG_BENCH)
+[ "${SMOKE_AGG_BENCH:-false}" != true ] || AGG_ROWS="${SMOKE_AGG_ROWS:-$BULK_ROWS}"
 MAX_SEARCH_SIZE=2147483647          # the engine casts opensearch.default_search_size to a 32-bit integer (KNOWN_ISSUES Q100)
 DATA_NODES="${SMOKE_DATA_NODES:-1}"
 ZONE_AWARE="${SMOKE_ZONE_AWARE:-false}"
@@ -629,7 +631,14 @@ cmd_assume() {
 # it stays.
 budget_overrides() {
     [ "$SCALE" != off ] || return 0
-    local nodes=$((LOAD_TOTAL_ROWS * 2)) ms=$((LOAD_TOTAL_ROWS * 34 / 100)) scan=$((LOAD_TOTAL_ROWS * 2))
+    local rows=$((LOAD_TOTAL_ROWS + AGG_ROWS)) agg=""
+    local nodes=$((rows * 2)) ms=$((rows * 34 / 100)) scan=$((rows * 2))
+    if [ "$AGG_ROWS" -gt 0 ] && [ "$AGG_ROWS" -le 10000000 ]; then   # agg_bench.py HOP_MAX_ROWS: above it no edge is loaded and no hop case runs
+        # its 2-hop cases reach every row's horse and both its edges: at the image's caps they are cut short or refused (measured at 20,000
+        # rows: maxNodes 2 x rows is too few, 4 x is enough). One Kingdom holds an eighth of the edges, one frontier every horse.
+        [ "$nodes" -ge $((AGG_ROWS * 4)) ] || nodes=$((AGG_ROWS * 4))
+        agg=" maxFrontier=$((AGG_ROWS > 500000 ? AGG_ROWS * 2 : 1000000)) maxEdgesPerNode=$((AGG_ROWS > 100000 ? AGG_ROWS : 100000))"
+    fi
     [ "$nodes" -ge 5000000 ] || nodes=5000000
     [ "$ms" -ge 600000 ] || ms=600000
     [ "$scan" -ge 10000000 ] || scan=10000000
@@ -638,7 +647,7 @@ budget_overrides() {
     [ "$scan" -le "$MAX_SEARCH_SIZE" ] || scan=$MAX_SEARCH_SIZE
     [ "$nodes" -le "$MAX_SEARCH_SIZE" ] || nodes=$MAX_SEARCH_SIZE
     [ "$ms" -le "$MAX_SEARCH_SIZE" ] || ms=$MAX_SEARCH_SIZE
-    echo "maxNodes=$nodes timeoutMs=$ms opensearch.default_search_size=$scan"
+    echo "maxNodes=$nodes timeoutMs=$ms opensearch.default_search_size=$scan$agg"
 }
 
 # The extra engine config (stdout): the domain, the sigv4 sign-in, and for a bulk load (scale medium or large) the budget

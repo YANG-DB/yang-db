@@ -568,6 +568,9 @@ containers; the script outside the VM; rows/s of two rounds, 500,000 generated r
 
 ### Cypher aggregation benchmark (`agg_bench`, built 2026-12-28, not yet run on AWS)
 
+**Two AWS runs were started, none reached a case** (2026-12-29); what failed and what was changed: [AGG_BENCHMARK_PLAN](../../../benchmarks/AGG_BENCHMARK_PLAN.md#the-first-aws-runs-2026-12-29).
+With `agg_bench` on, the engine's traversal budgets are sized to the benchmark's rows too (`smoke.sh` `budget_overrides`), and `results.json` is rewritten after the load and every case.
+
 With `agg_bench` on, and only after a normal run that passed (and after the slice test, if on), the instance runs [agg_bench.py](agg_bench.py) with `--rows` set to
 `agg_rows` (empty: `scale_rows`). **Its ids start above the load's:** the load's ids run from 10,000,000 to 10,000,000 + rows - 1, and the benchmark's first id is the next multiple of
 1,000,000,000 above that (`--load-rows`), never below 1,000,000,000, so every earlier run keeps its ids and a 1,400,000,000-row load (last id 1,409,999,999) leaves the benchmark
@@ -713,7 +716,7 @@ What changes in the run:
   sweeps `yangdb-smoke-*` skips a tagged domain (see "Spin up and tear down the standing domain" below).
 - Cleanup, as the master user, at the start and at the end: only the indices the smoke and its engine create are deleted,
   one `DELETE` per index, matched by an exact allow-list or a smoke prefix: `dragon`, `person`, `horse`, `kingdom`,
-  `guild`, `know`, `memberof`, `originatedin`, `own`, `registeredin`, `subjectof`, `projection_dragons`, `fuse_system`,
+  `guild`, `know`, `memberof`, `originatedin`, `own`, `registeredin`, `subjectof`, `projection_dragons`, `projection_dragonsaggbench`, `fuse_system`,
   `smoke_knn`, `smoke_scratch_replicas`, and the prefixes `idx_fire_`, `idx_freeze_`, `smoke_probe_`, `projection_slicetest_`
   (`OWNED_EXACT` and `OWNED_PREFIXES` in [smoke_checks.py](smoke_checks.py)). Every other index, and every index whose name
   starts with a dot (the service's and the security plugin's), is left alone. **Do not keep your own data under these names

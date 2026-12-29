@@ -15,8 +15,11 @@ name, weight, maxSpeed and distance, none with 10,000 or 1,000,000 values and no
   k10 k1k k10k k1m   uniform: (row * 1000003) mod K for K = 10, 1000, 10000, 1000000; every value occurs once rows >= K, and at 1,000,000 rows k1m is one group a row
   kskew              skewed, 1000 values: floor(1000 * u^3), u a hash of the row number in [0, 1), so value 0 holds about 10% of the rows
   v                  a whole number, (row * 7919) mod 10007, the value summed, averaged, minimised and maximised
+The Horse index exists before this script runs, with the tutorial's fields only, and the engine's CSV load writes every value as a JSON string: without a
+mapping OpenSearch would make the keys `text`, which it refuses to aggregate (HTTP 400). So the keys are mapped as integers before the first row is sent.
 Before any case runs, the loaded rows and the distinct values of each key are read back from OpenSearch (the calibration): a key whose distinct count is not
-within 5% of K (or of the rows, if fewer), or a row count that is not --rows, ends the run with exit 1.
+within 5% of K (or of the rows, if fewer), or a row count that is not --rows, ends the run with exit 1. The same reads are tried once before the load, so a call
+OpenSearch refuses ends the run before the load's time is spent. A refused call is reported with its HTTP status and answer.
 
 Each case runs 1 cold and 3 warm times. Every run is checked: the engine's table must equal an aggregation this script computes itself from OpenSearch over the
 same data (a composite aggregation, paged; the key sources, the filter and the measures of the case). A mismatch is a failed case and exits 1. The
@@ -24,9 +27,10 @@ engine's answer is read page by page, so paging is part of the time. Not measure
 bytes OpenSearch read, and OpenSearch's own took time for the engine's search (what is kept is the took time of this script's reference aggregation).
 
 results.json, key agg_bench: {rows, index_rows, scope, max_groups, cold_runs, warm_runs, dataset {keys [{field, distinct_expected, distinct_read, shape,
-largest_group_share}], load_seconds, load_rows_per_second, edges_loaded}, cases [{id, title, slice, status ok|skipped|failed, message, cypher, wall_ms
+largest_group_share}], load_seconds (rows and edges together), load_rows_per_second (the Horse rows alone), load_parts [{label, rows, documents, seconds}] (an edge
+row is stored as two documents), edges_loaded}, cases [{id, title, slice, status ok|skipped|failed, message, cypher, wall_ms
 {cold, warm [..], p50, p95}, reference_took_ms, rows_matched, groups_returned, correct, partial_flag, comparator_rows, os_bytes_read, engine_heap_peak,
-engine_gc}], not_measured [..]}. null is "not measured".
+engine_gc}], not_measured [..]}. null is "not measured". The key is rewritten after the load and after every case, with "partial": true until the last one.
 """
 import argparse, copy, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -41,13 +45,14 @@ LOAD_FIRST_ID = 10_000_000   # the first id of the normal load's generated Horse
 PRIME = 1_000_003
 KEYS = {"k10": (10, "uniform"), "k1k": (1000, "uniform"), "k10k": (10000, "uniform"), "k1m": (1000000, "uniform"), "kskew": (1000, "skewed")}
 INDEX = "horse"
+PROJECTION_INDEX = "projection_" + ONTOLOGY.lower()   # where the engine saves a projection of this ontology (smoke_checks.OWNED_EXACT: the cleanup deletes it)
 MAX_GROUPS = 10000          # the engine's maxGroups default (docs/revival/F18_AGGREGATIONS_DESIGN.md 4.5)
 COLD_RUNS, WARM_RUNS = 1, 3
 HOP_MAX_ROWS = 10_000_000   # the edges of the hop cases are loaded up to this many rows
 LOAD_ROWS_PER_REQUEST = 250_000
 COMPOSITE_PAGE = 10000
 CALIBRATION_TOLERANCE = 0.05
-PERSONS, KINGDOMS = 100, 8  # the tutorial's Person.csv and Kingdoms.csv
+PERSONS, KINGDOMS = 100, 8  # the tutorial's Person.csv and Kingdoms.csv (ids 0 to 99, 0 to 7)
 NOT_SUPPORTED = "not supported by this engine version"
 REFUSAL_WORDS = re.compile(r"not supported|unsupported|not implemented|unknown function|no viable|mismatched|extraneous|syntax|parse|cannot parse|aggregat|not allowed|refus", re.I)
 NOT_MEASURED = ["engine heap peak", "engine GC", "bytes OpenSearch read", "OpenSearch took time of the engine's own searches"]
@@ -153,6 +158,11 @@ def origin_csv(first, n, base=None):
     lines = ['"id","entityA.id","entityA.type","entityB.id","entityB.type","startDate"']
     lines += [f'"agg_origin_{i}","{base + i}","Horse","{i % KINGDOMS}","Kingdom","0"' for i in range(first, first + n)]
     return ("\n".join(lines) + "\n").encode()
+
+
+def ends_csv(first, n):
+    """Persons or Kingdoms first .. first+n-1 (both have a name), for the edges to end at."""
+    return ("\n".join(['"id","name"', *(f'"{i}","Agg end {i}"' for i in range(first, first + n))]) + "\n").encode()
 
 
 def bench_ontology(dragons):
@@ -293,6 +303,14 @@ def where_parts(case, scope):
     return parts
 
 
+def os_json(domain, path, body=None, method="POST"):
+    """The JSON answer of a call. Any status but 200 raises with the status and OpenSearch's answer: a refused read is never "no value"."""
+    status, text = domain.call(method, path, body)
+    if status != 200:
+        raise RuntimeError(f"{method} {path}: HTTP {status}: {sc.masked(text, sc.mask_extra)[:300]}")
+    return json.loads(text)
+
+
 def cypher_of(case, scope):
     parts = [t for t, _ in where_parts(case, scope)]
     return case["cypher"].replace("{where}", (" WHERE " + " AND ".join(parts)) if parts else "")
@@ -302,31 +320,21 @@ def reference(domain, case, scope, index=INDEX):
     """(groups, took_ms, matched) of the case from OpenSearch. groups: {key tuple: [measure values]}; matched: rows the filter selects. The keys come
     from a composite aggregation (missing values as one null group), paged."""
     query = {"bool": {"filter": [f for _, f in where_parts(case, scope)]}} if where_parts(case, scope) else {"match_all": {}}
-    status, text = domain.call("POST", f"/{index}/_count", {"query": query})
-    if status != 200:
-        raise RuntimeError(f"reference count: HTTP {status}: {text[:200]}")
-    matched = json.loads(text)["count"]
+    matched = os_json(domain, f"/{index}/_count", {"query": query})["count"]
     measures = case["measures"]
     distinct = [m.split(":")[1] for m in measures if m.startswith("distinct:")]
     sources = [{f"s{i}": {"terms": {"field": f, "missing_bucket": True}}} for i, f in enumerate(case["keys"] + distinct)]
     subs = {f"m{i}": {m.split(":")[0]: {"field": m.split(":")[1]}} for i, m in enumerate(measures) if ":" in m and not m.startswith("distinct:")}
     groups, took, after = {}, 0, None
     if not sources:
-        body = {"size": 0, "query": query, "aggs": subs}
-        status, text = domain.call("POST", f"/{index}/_search", body)
-        if status != 200:
-            raise RuntimeError(f"reference aggregation: HTTP {status}: {text[:200]}")
-        answer = json.loads(text)
+        answer = os_json(domain, f"/{index}/_search", {"size": 0, "query": query, "aggs": subs})
         aggs = answer.get("aggregations", {})
         return {(): [matched if m == "count" else norm(aggs[f"m{i}"]["value"]) for i, m in enumerate(measures)]}, answer.get("took", 0), matched
     while True:
         comp = {"sources": sources, "size": COMPOSITE_PAGE}
         if after:
             comp["after"] = after
-        status, text = domain.call("POST", f"/{index}/_search", {"size": 0, "query": query, "aggs": {"g": {"composite": comp, "aggs": subs}}})
-        if status != 200:
-            raise RuntimeError(f"reference aggregation: HTTP {status}: {text[:200]}")
-        answer = json.loads(text)
+        answer = os_json(domain, f"/{index}/_search", {"size": 0, "query": query, "aggs": {"g": {"composite": comp, "aggs": subs}}})
         took += answer.get("took", 0)
         agg = answer["aggregations"]["g"]
         for b in agg["buckets"]:
@@ -409,7 +417,7 @@ def check_run(case, result, truth, ctx):
     if kind in ("paths", "projection"):
         want = ctx["reference"][case["compare"]]["matched"]
         got = result["assignments"]
-        return ([] if got == want else [f"rows read {got}, OpenSearch's rows of the query {want}"]), got, None, None
+        return ([] if got == want else [f"rows {'saved' if kind == 'projection' else 'read'} {got}, OpenSearch's rows of the query {want}"]), got, None, None
     if kind == "maxgroups":
         if result["flag"] is None:
             if len(truth) > ctx["max_groups"]:
@@ -444,13 +452,13 @@ def projection_run(engine, domain, cypher, field):
             return None, None, None, (status, sc.masked(f"the projection ended in state {p.get('state')}: {json.dumps(p)[:200]}"))
         time.sleep(sc.PROJECTION_POLL_SECONDS)
     write_ms = (time.perf_counter() - t) * 1000
-    domain.call("POST", "/projection_dragons/_refresh")
-    saved = domain.count("projection_dragons", {"query": {"term": {"queryId": qid}}})
+    os_json(domain, f"/{PROJECTION_INDEX}/_refresh")
+    saved = os_json(domain, f"/{PROJECTION_INDEX}/_count", {"query": {"term": {"queryId": qid}}})["count"]
     t = time.perf_counter()
     status, agg = engine.call("GET", f"/query/{qid}/projection/aggregate?" + urllib.parse.urlencode({"tag": "h", "field": field}))
     agg_ms = (time.perf_counter() - t) * 1000
     err = error_of(status, agg)
-    return write_ms, agg_ms, saved if isinstance(saved, int) else None, err
+    return write_ms, agg_ms, saved, err
 
 
 def run_case(case, ctx):
@@ -476,12 +484,9 @@ def run_case(case, ctx):
             t = time.perf_counter()
             if case["kind"] == "projection":
                 write_ms, agg_ms, saved, err = projection_run(engine, domain, cypher, case["aggregate_field"])
-                result = {"rows": [], "assignments": 0, "flag": None, "error": err}
+                result = {"rows": [], "assignments": saved, "flag": None, "error": err}
                 ms = None if write_ms is None else write_ms + (agg_ms or 0)
                 entry["comparator_rows"] = saved
-                if err is None and saved != ref["matched"]:
-                    entry.update(status="failed", message=f"rows saved {saved}, OpenSearch's rows of the query {ref['matched']}", correct=False)
-                    return entry
             else:
                 result = run_pages(engine, cypher, case.get("page_size") or (sc.RUN_PAGE_SIZE if case["kind"] in ("paths",) else 65535), "paths")
                 ms = (time.perf_counter() - t) * 1000
@@ -521,8 +526,14 @@ def register(engine):
             raise RuntimeError(f"POST {path}: HTTP {status}: {sc.masked(json.dumps(answer))[:200]}")
 
 
-def load_chunks(engine, label, kind, make, n, edges=False):
-    """Loads n generated rows (make(first, count) gives a CSV) in requests of LOAD_ROWS_PER_REQUEST; raises when a row failed."""
+def map_keys(domain):
+    """Maps the key properties as integers in the Horse index (see the module text). Refused when they are already there as another type."""
+    os_json(domain, f"/{INDEX}/_mapping", {"properties": {p: {"type": "integer"} for p in [*KEYS, "v"]}}, method="PUT")
+
+
+def load_chunks(engine, label, kind, make, n):
+    """Loads n generated rows (make(first, count) gives a CSV) in requests of LOAD_ROWS_PER_REQUEST, one at a time (parallel requests with dates,
+    as the edges have, fail in the engine: KNOWN_ISSUES Q107); raises when a row failed."""
     for first, count in sc.bulk_requests(n, LOAD_ROWS_PER_REQUEST):
         status, resp = engine.call("POST", f"/load/ontology/{ONTOLOGY}/csv/load?" + urllib.parse.urlencode({"directive": "INSERT", "type": kind, "label": label}), make(first, count))
         ok, bad, first_bad = sc.load_tutorial.count_outcomes(resp) if isinstance(resp, dict) else (0, count, resp)
@@ -530,25 +541,30 @@ def load_chunks(engine, label, kind, make, n, edges=False):
             raise RuntimeError(f"load of {label}: HTTP {status}, {bad} rows failed: {sc.masked(str(first_bad or resp))[:200]}")
 
 
-def top_share(domain, field, n):
-    status, text = domain.call("POST", f"/{INDEX}/_search", {"size": 0, "aggs": {"t": {"terms": {"field": field, "size": 1}}}})
-    buckets = json.loads(text)["aggregations"]["t"]["buckets"] if status == 200 else []
-    return round(buckets[0]["doc_count"] / n, 4) if buckets and n else None
+def rows_with_keys(domain):
+    return os_json(domain, f"/{INDEX}/_count", {"query": {"exists": {"field": SCOPE_FIELD}}})["count"]
 
 
 def calibrate(domain, n):
-    """Reads the loaded rows back from OpenSearch: [{field, distinct_expected, distinct_read, shape, largest_group_share}] and the problems (strings)."""
+    """Reads the loaded rows back from OpenSearch: [{field, distinct_expected, distinct_read, shape, largest_group_share}] and the problems (strings).
+    A read OpenSearch refused is a problem with its HTTP status; its values stay null."""
     problems, keys = [], []
-    status, text = domain.call("POST", f"/{INDEX}/_count", {"query": {"exists": {"field": SCOPE_FIELD}}})
-    got = json.loads(text)["count"] if status == 200 else None
+    got = rows_with_keys(domain)
     if got != n:
         problems.append(f"the index holds {got} rows with {SCOPE_FIELD}, --rows is {n}")
     for field, (distinct, shape) in KEYS.items():
         want = min(distinct, n)
-        status, text = domain.call("POST", f"/{INDEX}/_search", {"size": 0, "aggs": {"d": {"cardinality": {"field": field, "precision_threshold": 40000}}}})
-        read = json.loads(text)["aggregations"]["d"]["value"] if status == 200 else None
-        keys.append({"field": field, "distinct_expected": want, "distinct_read": read, "shape": shape, "largest_group_share": top_share(domain, field, n)})
-        if read is None or abs(read - want) > CALIBRATION_TOLERANCE * want:
+        entry = {"field": field, "distinct_expected": want, "distinct_read": None, "shape": shape, "largest_group_share": None}
+        keys.append(entry)
+        try:
+            aggs = os_json(domain, f"/{INDEX}/_search", {"size": 0, "aggs": {
+                "d": {"cardinality": {"field": field, "precision_threshold": 40000}}, "t": {"terms": {"field": field, "size": 1}}}})["aggregations"]
+        except RuntimeError as e:
+            problems.append(f"{field}: {e}")
+            continue
+        read, top = aggs["d"]["value"], aggs["t"]["buckets"]
+        entry.update(distinct_read=read, largest_group_share=round(top[0]["doc_count"] / n, 4) if top else None)
+        if abs(read - want) > CALIBRATION_TOLERANCE * want:
             problems.append(f"{field}: {read} distinct values read, {want} expected (the field is not indexed with the values the load sent?)")
     return keys, problems
 
@@ -557,20 +573,28 @@ def ensure_dataset(engine, domain, n, edges, base=None):
     """Registers, loads what is missing, calibrates. Returns the dataset entry and the problems. The ids start at base (default FIRST_ID)."""
     base = FIRST_ID if base is None else base
     register(engine)
-    status, text = domain.call("POST", f"/{INDEX}/_count", {"query": {"exists": {"field": SCOPE_FIELD}}})
-    have = json.loads(text)["count"] if status == 200 else 0
-    out = {"load_seconds": None, "load_rows_per_second": None, "edges_loaded": False}
+    map_keys(domain)
+    have = rows_with_keys(domain)
+    out = {"load_seconds": None, "load_rows_per_second": None, "load_parts": [], "edges_loaded": False}
     if have not in (0, n):
         return out, [f"the index already holds {have} rows with {SCOPE_FIELD} and --rows is {n}: delete them or use the same --rows"]
     if have == 0:
-        t = time.time()
-        load_chunks(engine, "Horse", "vertex", lambda first, count: rows_csv(first, count, base), n)
-        if edges:
-            load_chunks(engine, "Own", "edge", lambda first, count: own_csv(first, count, base), n)
-            load_chunks(engine, "OriginatedIn", "edge", lambda first, count: origin_csv(first, count, base), n)
-        secs = time.time() - t
-        out.update(load_seconds=round(secs, 1), load_rows_per_second=round(n / max(secs, 0.001)), edges_loaded=edges)
-        domain.call("POST", "/horse,own,originatedin/_refresh")
+        out["keys"], problems = calibrate(domain, 0)
+        if problems:
+            return out, ["before the load: " + p for p in problems]
+        if edges:   # the projection smoke loads no tutorial rows: without a Person and a Kingdom no hop has an answer
+            for label, index, count in (("Person", "person", PERSONS), ("Kingdom", "kingdom", KINGDOMS)):
+                if os_json(domain, f"/{index}/_count", {"query": {"match_all": {}}})["count"] == 0:
+                    load_chunks(engine, label, "vertex", ends_csv, count)
+        parts = [("Horse", "vertex", rows_csv, 1)] + ([("Own", "edge", own_csv, 2), ("OriginatedIn", "edge", origin_csv, 2)] if edges else [])
+        for label, kind, make, copies in parts:
+            t = time.time()
+            load_chunks(engine, label, kind, lambda first, count, make=make: make(first, count, base), n)
+            out["load_parts"].append({"label": label, "rows": n, "documents": n * copies, "seconds": round(time.time() - t, 1)})
+            print(json.dumps(out["load_parts"][-1]), flush=True)
+        seconds = [p["seconds"] for p in out["load_parts"]]
+        out.update(load_seconds=round(sum(seconds), 1), load_rows_per_second=round(n / max(seconds[0], 0.1)), edges_loaded=edges)
+        os_json(domain, "/horse,person,kingdom,own,originatedin/_refresh")
     else:
         out["edges_loaded"] = edges and "resumed: edges assumed loaded with the rows"
     out["keys"], problems = calibrate(domain, n)
@@ -590,15 +614,19 @@ def table(result):
     return "\n".join(lines) + "\n"
 
 
-def write_results(path, result):
+def write_results(path, result, partial=False):
+    """Puts result under the key agg_bench of the file; the other keys stay. partial: a run still going, marked "partial": true."""
+    if not path:
+        return
     out = {}
     if os.path.exists(path):
         with open(path) as f:
             out = json.load(f)
-    out["agg_bench"] = sc.scrubbed(result)
-    with open(path, "w") as f:
+    out["agg_bench"] = sc.scrubbed({**result, "partial": True} if partial else result)
+    with open(path + ".part", "w") as f:
         json.dump(out, f, indent=2, sort_keys=True)
         f.write("\n")
+    os.replace(path + ".part", path)
 
 
 def select(cases, slices, ids=None):
@@ -652,28 +680,28 @@ def main(argv=None, engine=None, domain=None):
     result = {"rows": a.rows, "first_id": base, "index_rows": None, "scope": a.scope, "max_groups": a.max_groups, "cold_runs": COLD_RUNS, "warm_runs": WARM_RUNS, "dataset": None,
               "cases": [], "not_measured": NOT_MEASURED}
     try:
-        domain.call("POST", f"/{INDEX}/_refresh")
+        os_json(domain, f"/{INDEX}/_refresh")
         result["dataset"], problems = ensure_dataset(engine, domain, a.rows, edges, base)
+        result["index_rows"] = os_json(domain, f"/{INDEX}/_count", {"query": {"match_all": {}}})["count"]
     except Exception as e:  # noqa: BLE001 - a run that cannot load its data has no cases
-        result["dataset"], problems = None, [sc.masked(f"{type(e).__name__}: {e}", sc.mask_extra)[:300]]
+        problems = [sc.masked(f"{type(e).__name__}: {e}", sc.mask_extra)[:400]]
     if problems:
         result["cases"] = [{"id": "dataset", "title": "the benchmark's rows", "slice": 0, "status": "failed", "message": "; ".join(problems), "correct": False}]
     else:
-        count = domain.count(INDEX)
-        result["index_rows"] = count if isinstance(count, int) else None
+        write_results(a.results_json, result, partial=True)
         ctx = {"engine": engine, "domain": domain, "scope": a.scope, "edges": bool((result["dataset"] or {}).get("edges_loaded")),
                "max_groups": a.max_groups, "reference": {}}
         for case in chosen:
             entry = run_case(case, ctx)
             result["cases"].append(entry)
+            write_results(a.results_json, result, partial=True)
             print(json.dumps(entry), flush=True)
     text = table(result)
     print(text)
     if a.summary:
         with open(a.summary, "a") as f:
             f.write(text)
-    if a.results_json:
-        write_results(a.results_json, result)
+    write_results(a.results_json, result)
     return 1 if any(c["status"] == "failed" for c in result["cases"]) else 0
 
 

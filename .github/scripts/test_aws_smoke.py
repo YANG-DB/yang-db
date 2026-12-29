@@ -2815,7 +2815,7 @@ class StandingDomainCleanup(unittest.TestCase):
             return 200, "{}"
 
     SMOKE = ["dragon", "person", "horse", "kingdom", "guild", "know", "memberof", "own", "originatedin", "registeredin", "subjectof",
-             "idx_fire_2024", "idx_freeze_x", "smoke_knn", "smoke_probe_zstd", "projection_slicetest_0", "smoke_scratch_replicas", "projection_dragons", "fuse_system"]
+             "idx_fire_2024", "idx_freeze_x", "smoke_knn", "smoke_probe_zstd", "projection_slicetest_0", "smoke_scratch_replicas", "projection_dragons", "projection_dragonsaggbench", "fuse_system"]
     OTHERS = ["orders", "dragons_backup", "horse2", "idx_fire_", "smoke", "idx_other", ".kibana_1", ".opendistro_security", ".opensearch-observability",
               "Dragon", "dragon-copy", "customers-2024"]
 
@@ -4180,6 +4180,20 @@ class BulkLoadEngineBudget(unittest.TestCase):
         self.assertNotIn("fuse.traversal.budget", self.extra_conf("engine"))
         self.assertNotIn("fuse.traversal.budget", self.extra_conf("refresh"))
         self.assertEqual("", self.sh("image-args").stdout.strip())
+
+    def test_the_caps_hold_the_aggregation_benchmarks_own_rows_and_a_run_without_it_is_unchanged(self):
+        load = dict(SMOKE_SCALE="large", SMOKE_BULK_ROWS="1000000")
+        plain = "--engine-budget maxNodes=5000000,timeoutMs=600000,opensearch.default_search_size=10000000"
+        self.assertEqual(plain, self.sh("image-args", **load).stdout.strip())
+        self.assertEqual(plain, self.sh("image-args", SMOKE_AGG_ROWS="10000000", **load).stdout.strip(), "agg_rows without agg_bench loads nothing")
+        self.assertEqual("--engine-budget maxNodes=40000000,timeoutMs=3740000,opensearch.default_search_size=22000000,maxFrontier=20000000,maxEdgesPerNode=10000000",
+                         self.sh("image-args", SMOKE_AGG_BENCH="true", SMOKE_AGG_ROWS="10000000", **load).stdout.strip())
+        self.assertIn("maxFrontier=2000000,maxEdgesPerNode=1000000", self.sh("image-args", SMOKE_AGG_BENCH="true", **load).stdout, "no agg_rows: the load's rows")
+        self.assertEqual("--engine-budget maxNodes=202000000,timeoutMs=34340000,opensearch.default_search_size=202000000",
+                         self.sh("image-args", SMOKE_AGG_BENCH="true", SMOKE_AGG_ROWS="100000000", **load).stdout.strip(), "no edges above 10,000,000 rows, so no hop caps")
+        conf = self.extra_conf("engine", SMOKE_AGG_BENCH="true", SMOKE_AGG_ROWS="10000000", **load)
+        for line in ("fuse.traversal.budget.maxNodes = 40000000\n", "fuse.traversal.budget.maxFrontier = 20000000\n", "fuse.traversal.budget.maxEdgesPerNode = 10000000\n"):
+            self.assertIn(line, conf)
 
     def test_image_args_name_the_caps_and_results_json_records_them(self):
         args = self.sh("image-args", SMOKE_SCALE="large", SMOKE_BULK_ROWS="10000500").stdout.strip()
