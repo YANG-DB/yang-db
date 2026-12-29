@@ -455,7 +455,7 @@ var PLANNED = [
   ]},
  {v:"0.23.0", title:"Business entities and scale", line:3, closed:true,
   f:[
-   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Redesign, planned, not built; the row order is decided (option A, #632). On AWS (5,000,000 rows, one round, no engine overhead) writers into one shared index gained nothing beyond 2 (44,425 rows/s with 1, 42,601 with 8); an index per worker reached 133,626. So the split needs a projection index per engine. Moved from 0.21.0 by the owner.",
+   {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Redesign, planned, not built; the row order is decided (option A, #632). On AWS (5,000,000 rows, one round, no engine overhead) writers into one shared index gained nothing beyond 2 (44,425 rows/s with 1, 42,601 with 8); an index per worker reached 133,626. A later run with shard counts suggests a shared index with several shards may do too; the design is open. Moved from 0.21.0 by the owner.",
     l:[["Plan", G+"docs/revival/RELEASE_0.22_PLAN.md"],["AWS run", G+"docs/benchmarks/SLICING_5M.md"],["Local experiment", G+"docs/benchmarks/MULTI_ENGINE_DISJOINT.md"]]},
    {c:"platform", id:"1 TB", t:"The 1 TB run on EC2", d:"Part 2 of the Terraform (engines, loaders, the internal load balancer, an SSM-dispatched workflow) and a multi-node, multi-engine run. The sizing plan and Terraform part 1 are in 0.19.0; nothing has run on this shape.",
     l:[["Sizing plan", G+"docs/benchmarks/SIZING_1TB.md"]]},
@@ -480,7 +480,7 @@ var PLANNED = [
     l:[["Release notes", NOTES("0.22.0")+"#fixes"]]},
    {c:"speed", id:"Q101", t:"Several bulks of one load in flight (opt in)", d:"The setting load.bulk.inFlight (1 to 8, default 1). Its gain is not measured.",
     l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
-   {c:"platform", id:"Bench", t:"Benchmark harnesses and results", d:"AWS 40,000,000-row sweep (8 streams: 259,939 rows/s) and 100 GB load (1,400,000,000 rows, 5,309.2 s, 0 failed); Google Cloud 10,000,000 rows passed. The Google Cloud 100,000,000-row run failed in its check phase and has no results file.",
+   {c:"platform", id:"Bench", t:"Benchmark harnesses and results", d:"AWS 40,000,000-row sweep (8 streams: 259,939 rows/s) and 100 GB load, both on the 0.20.0 engine image (1,400,000,000 rows, 5,309.2 s, 0 failed); Google Cloud 10,000,000 rows passed. The Google Cloud 100,000,000-row run failed in its check phase and has no results file.",
     l:[["Release notes", NOTES("0.22.0")+"#benchmark-harnesses-and-results"],["AWS page", G+"docs/benchmarks/aws.html"],["GCP plan", G+"docs/benchmarks/GCP_BENCHMARK_PLAN.md"]]}
   ]},
  {v:"0.21.0", date:"2026-12-28", line:3, os:"OpenSearch 3.10.1", java:"Java 21",
