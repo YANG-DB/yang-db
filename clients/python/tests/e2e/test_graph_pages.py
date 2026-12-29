@@ -25,5 +25,5 @@ def test_pages_of_a_graph_cursor_end_with_the_whole_graph(db):
     size = paths // 4 + 1
     res = db.cypher(QUERY, ontology="Dragons", cursor=graph, page_size=size)
     pages = list(itertools.islice(res.pages(page_size=size), MOST))
-    assert 2 < len(pages) < MOST
-    assert elements(pages[0]) != whole and elements(pages[-1]) == whole
+    assert len(pages) == -(-paths // size) + 1  # the pages with rows, then the graph once more
+    assert elements(pages[0]) != whole and elements(pages[-2]) == elements(pages[-1]) == whole

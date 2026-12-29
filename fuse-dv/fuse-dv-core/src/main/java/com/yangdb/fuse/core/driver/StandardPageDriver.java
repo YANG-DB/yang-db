@@ -45,7 +45,6 @@ import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.results.TableQueryResult;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
-import com.yangdb.fuse.model.transport.cursor.CreateGraphHierarchyCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 import org.opensearch.ExceptionsHelper;
 import org.opensearch.index.IndexNotFoundException;
@@ -90,11 +89,9 @@ public class StandardPageDriver extends PageDriverBase {
             CreateCursorRequest request = cursorResource.getCursorRequest();
             TraversalBudget asked = request == null ? null : request.getBudget();
             TraversalBudget budget = budgets.effective(asked);
-            // Q68: a graph cursor's page is the whole graph read so far, so its nodes add up over the pages; a graph
-            // hierarchy page is the graph of its own matches (Q103)
+            // Q68: a graph cursor's page is the whole graph read so far, so its nodes add up over the pages
             scope = new BudgetScope(budget,
-                    isPlainScan(queryResource.getAsgQuery()) && (!(request instanceof CreateGraphCursorRequest)
-                            || request instanceof CreateGraphHierarchyCursorRequest));
+                    isPlainScan(queryResource.getAsgQuery()) && !(request instanceof CreateGraphCursorRequest));
             if (queryResource.getAsgQuery().getAggregation() != null) {
                 // F18: an aggregate cut short is partial and says so, unless its request asks for fail
                 if (asked == null || asked.getOnBreach() == null) {

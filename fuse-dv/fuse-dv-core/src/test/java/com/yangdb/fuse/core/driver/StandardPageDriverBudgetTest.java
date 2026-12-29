@@ -19,7 +19,6 @@ import com.yangdb.fuse.model.results.AssignmentsQueryResult;
 import com.yangdb.fuse.model.results.QueryResultBase;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateGraphCursorRequest;
-import com.yangdb.fuse.model.transport.cursor.CreateGraphHierarchyCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateForwardOnlyPathTraversalCursorRequest;
 import org.junit.Test;
 
@@ -304,25 +303,6 @@ public class StandardPageDriverBudgetTest {
     }
 
     @Test
-    public void testAGraphHierarchyCursorOfAPlainScanCountsItsNodesPerPage() {
-        // Q103: each of its pages is the graph of the matches read for it, not of the whole read; a hop's nodes add up
-        CreateCursorRequest request = new CreateGraphHierarchyCursorRequest(Collections.singletonList("A"));
-        request.setBudget(new TraversalBudget(3L, null, null, null, null));
-        CursorResource scan = new CursorResource("1", new StubCursor(2), null, request);
-        for (int i = 0; i < 10; i++) {
-            assertEquals(2, driver(null).nextResults(SCAN, scan, 10).getSize());
-        }
-        CursorResource hop = new CursorResource("2", new StubCursor(2), null, request);
-        driver(null).nextResults(HOP, hop, 10);
-        try {
-            driver(null).nextResults(HOP, hop, 10);
-            fail("expected the budget to be exceeded on the second page");
-        } catch (BudgetExceededException e) {
-            assertEquals(TraversalBudget.MAX_NODES, e.getBreach().getBudget());
-        }
-    }
-
-    @Test
     public void testOnlyOneTypedNodeWithoutARelationshipIsAPlainScan() {
         assertTrue(StandardPageDriver.isPlainScan(SCAN.getAsgQuery()));
         assertFalse(StandardPageDriver.isPlainScan(HOP.getAsgQuery()));
@@ -376,6 +356,13 @@ public class StandardPageDriverBudgetTest {
     public void testALoweredLimitFlagsOnlyTheLastPageOfAGraphCursor() {
         // Q97: every page is one row, so shorter than asked for: the rows read for it tell the last one
         Cursor<?> graph = new GraphTraversalCursor(GraphTraversalCursorTest.inner(rows(2), rows(2), rows(1)));
+        assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(graph, 2, 2, 2));
+    }
+
+    @Test
+    public void testALoweredLimitFlagsTheRepeatedGraphAfterAFullLastPage() {
+        // Q103: the rows ended with a full page, so the page that repeats the graph is the first to know the end
+        Cursor<?> graph = new GraphTraversalCursor(GraphTraversalCursorTest.inner(rows(2), rows(2), rows(0)));
         assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(graph, 2, 2, 2));
     }
 

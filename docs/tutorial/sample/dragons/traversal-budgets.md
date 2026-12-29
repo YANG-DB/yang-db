@@ -18,8 +18,7 @@ the cap and the hop, or stops and returns what it found, flagged `truncated`. (R
 so there is no fan-out for `maxNodes` to bound. Since 0.20.0 its nodes count per page, so a paged read of a type of any
 size is not refused, and a page of more nodes than `maxNodes` still is. A projection counts each page it reads too.
 Everything else adds up over the cursor as before: a pattern with a relationship, a node without a type, a `UNION`, and any
-query read with a `graph` cursor, whose page is the whole graph so far (a `graphHierarchy` page is not, so its plain scan
-counts per page since 0.22). A cursor that reads everything in one page
+query read with a `graph`-type cursor, whose page is the whole graph so far. A cursor that reads everything in one page
 call (`count` when it has to read rows, `neighbourhood`) counts all of it. (KNOWN_ISSUES Q68.)
 
 They are counted where a hop reads from OpenSearch, on the results as they are read: a hop that passes a cap stops
