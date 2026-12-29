@@ -56,6 +56,17 @@ Cell: **done** (link to the result), **harness ready** (built, not run, or run w
 | DISK | done: [ec2-20m](aws/ec2-20m-standing.json) (71.6 bytes per row); also 73.2 at 1M and 69.7 at 10M in the managed-domain runs | done at 1M and 10M: [gke-10m](gcp/gke-10m.json) (69.7 at the end of the run; 86.1 right after the load, in the [run page](gcp/README.md#second-run-10000000-rows-2026-12-29)); the difference from AWS is not investigated | not run |
 | Cost | not measured | not measured | not run |
 
+### Self-managed on Kubernetes (fourth column)
+
+The same OpenSearch and engine manifests on a managed Kubernetes service: GKE today, AWS EKS and Oracle OKE later. This is the like-for-like comparison: OpenSearch is self-managed on both clouds, unlike today's pair (a managed AWS domain against self-managed GCP). Section 3's AWS column stays the managed-domain column. **The EKS and OKE columns are not tried: no cluster, manifest change or run exists.** Each run needs the owner's word.
+
+| Test | GKE (done: `gke.sh`) | EKS | OKE |
+|---|---|---|---|
+| L1, L10, P100K, CNT, DISK | done, see section 3 (GCP column) | gap: G10 | gap: not run, no port |
+| L20, L100, S, SL, P10M, AGG, ME | gap: G1 to G7 | gap: G10, then the same items as GKE | gap |
+
+Nothing in this table is a measurement; the EKS and OKE cells say only that the port does not exist.
+
 Unverified here: that the AWS 40,000,000-row sweep (S) has a result, since none is committed on `main` when this was written; the sweep was dispatched by the owner. The managed-domain run of [SLICING_5M](SLICING_5M.md) names `r8g.large` data nodes and its own result file is not among those committed; the committed [ec2-shards](aws/ec2-shards-standing.json) file names `r8g.2xlarge`. The two should be reconciled when the page is next edited.
 
 ## 4. Common result format
@@ -106,11 +117,14 @@ Not implemented here. Each is a follow-up item; sizes are guesses (S under a day
 | G2 slicing with basic auth | `slice_test.py` (and `agg_bench.py`) call OpenSearch through `sigv4_call.py`; add a call path that sends the OpenSearch user and password, as `run_checks.py` `sign_in` does for the smoke | M |
 | G3 10M projection | `PROJECTION_SIZES` with a 10,000,000 target: async write polled to done, read-back, and a `CHECK_MINUTES` that fits; a way to run it apart from the checks | M |
 | G4 aggregation benchmark | run `agg_bench.py` against GKE once G2 exists; needs the same rows and the calibration step | M |
-| G5 three data nodes | a StatefulSet of 3 OpenSearch pods (or 3 VMs) with `pd-ssd` volumes and the `vm.max_map_count` init; records `cluster` truthfully; prerequisite of L100, S at 6 shards and SL on several shards | L |
+| G5 three data nodes | a StatefulSet of 3 OpenSearch pods (or 3 VMs) with `pd-ssd` volumes and the `vm.max_map_count` init; records `cluster` truthfully; prerequisite of L100, S at 6 shards and SL on several shards. See the operator note below | L |
 | G6 above 10M | lift the `BULK_ROWS` cap of 10,000,000 in `gke.sh` after G5, with the size cap of LOAD_100GB_PLAN | S |
 | G7 two engines | second engine pod and the client-side split | M |
 | G8 result parity | the `cloud` and `cluster` rows of section 4, the stages reading, a real restart clock | S |
 | G9 cost | read Billing for the next run and write it in the runbook and results page | S |
+| G10 EKS port | **Not tried.** Run the same OpenSearch and engine manifests on AWS EKS, so both clouds are self-managed. Reuse the deploy and checks of `docs/deploy/gcp/smoke/gke.sh`: its `KUBE_CONTEXT` mode (used by the CI rehearsal on kind) already makes no `gcloud` call. To add: an EKS cluster creation path (`eksctl`, or Terraform: the repo has none for EKS, only the managed-domain plans); a `gp3` storage class through the EBS CSI driver add-on instead of the GKE default disk or `pd-ssd`; the Service type or load balancer for the client path; `vm.max_map_count` on the node image (the manifest's init container may suffice, to be checked); quota, cost and cleanup scripts as `gke.sh` has (`preflight`, `down`). Results go under `docs/benchmarks/aws/` with `cloud.service` naming self-managed on EKS | M |
+
+**Operator note (G5).** The repo does not use the OpenSearch Kubernetes operator: `docs/deploy/gcp/yangdb-gke.yaml` is hand-written (one OpenSearch pod, one engine) and `docs/deploy/gcp/README.md` names the operator only as the production option. The 3-data-node step has an **open choice, not decided**: try the [OpenSearch Kubernetes operator](https://github.com/opensearch-project/opensearch-k8s-operator) (a `OpenSearchCluster` object makes a StatefulSet per node pool; installed by Helm) or hand-write a 3-pod StatefulSet. A web search on 2026-12-29 found the repo above, a Helm install route, and a January 2026 announcement of a 3.0 alpha with a move of the API group from `opensearch.opster.io/v1` to `opensearch.org/v1`; **unverified:** the current release, its OpenSearch version support (3.9 and 3.10.1 are what the runs use) and its maintenance status. Whether YANG-DB itself should ship an operator or a Helm chart is out of scope here; a Helm chart would be the cheaper first step.
 
 ## 6. Why numbers are not directly comparable
 
