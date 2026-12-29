@@ -425,6 +425,7 @@ Standing domain only: it never creates, resizes or deletes a domain.
 | `long_run` | false | the run may outlast one job, see below |
 | `slice_test` | false | also measure [one projection in slices](#one-projection-in-slices-slice_test-built-2026-12-27-run-on-aws-at-5000000-rows); `scale_rows` at most 10,000,000 |
 | `agg_bench` | false | also run the [Cypher aggregation benchmark](#cypher-aggregation-benchmark-agg_bench-built-2026-12-28-not-yet-run-on-aws) on `scale_rows` generated rows of its own |
+| `agg_rows` | empty (`scale_rows`) | with `agg_bench`: the rows its benchmark loads; required above 100,000,000 `scale_rows`; its ids start above the load's last id |
 | `load_streams` | 1 | load requests in flight at once, 1 to 8 (built 2026-12-28, not yet run on AWS). 1 sends them one at a time, as every earlier run. See [parallel load streams](#parallel-load-streams-load_streams-index_shards-load_sweep) |
 | `index_shards` | empty (the image's 1) | primary shards of the data index, 1 to 24, set in the engine's config before it creates the indices; read back from the domain and checked |
 | `load_sweep` | false | instead of the load and the projections: `scale_rows` rows at 1, 2, 4 and 8 streams in turn, results under `load_sweep` |
@@ -568,7 +569,10 @@ containers; the script outside the VM; rows/s of two rounds, 500,000 generated r
 ### Cypher aggregation benchmark (`agg_bench`, built 2026-12-28, not yet run on AWS)
 
 With `agg_bench` on, and only after a normal run that passed (and after the slice test, if on), the instance runs [agg_bench.py](agg_bench.py) with `--rows` set to
-`scale_rows`. It registers its own ontology variant, loads `scale_rows` generated Horse rows with keys of 10, 1,000, 10,000 and 1,000,000 distinct values (one skewed),
+`agg_rows` (empty: `scale_rows`). **Its ids start above the load's:** the load's ids run from 10,000,000 to 10,000,000 + rows - 1, and the benchmark's first id is the next multiple of
+1,000,000,000 above that (`--load-rows`), never below 1,000,000,000, so every earlier run keeps its ids and a 1,400,000,000-row load (last id 1,409,999,999) leaves the benchmark
+the range from 2,000,000,000: its inserts never meet a stored id. `agg_rows` keeps it from loading a second 100 GB: with more than 100,000,000 `scale_rows` the run is refused until `agg_rows` is set.
+It registers its own ontology variant, loads `agg_rows` generated Horse rows with keys of 10, 1,000, 10,000 and 1,000,000 distinct values (one skewed),
 times the F18 aggregate cases on the engine (1 cold and 3 warm runs, p50 and p95), and **checks every answer against an aggregation of its own over OpenSearch**: a mismatch
 fails the case and the workflow run. A syntax the engine refuses is `skipped`, never a failure. The plan, the data, the case table and the run sequence:
 [AGG_BENCHMARK_PLAN](../../../benchmarks/AGG_BENCHMARK_PLAN.md). Result key `agg_bench` in `results.json` (schema in the script's docstring); `null` is "not measured" (engine heap, GC and

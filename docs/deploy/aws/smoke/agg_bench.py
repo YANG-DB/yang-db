@@ -9,7 +9,7 @@ refuses (the syntax is not built in this version) is recorded as `skipped: not s
 failure, so building slice 2 or 3 needs no change here.
 
 Data: this script adds its own rows. It registers the ontology DragonsAggBench (Dragons, with the Horse type given the properties k10, k1k, k10k, k1m,
-kskew and v) over the same indices, and loads --rows generated Horse rows through the engine's CSV route (ids from 1,000,000,000), plus, up to
+kskew and v) over the same indices, and loads --rows generated Horse rows through the engine's CSV route (ids from 1,000,000,000, or above the preceding load's ids with --load-rows), plus, up to
 HOP_MAX_ROWS rows, one Own edge (a Person owns it) and one OriginatedIn edge (to a Kingdom) per row for the hop cases. The tutorial's Horse has only
 name, weight, maxSpeed and distance, none with 10,000 or 1,000,000 values and none skewed, so the keys are generated:
   k10 k1k k10k k1m   uniform: (row * 1000003) mod K for K = 10, 1000, 10000, 1000000; every value occurs once rows >= K, and at 1,000,000 rows k1m is one group a row
@@ -37,6 +37,7 @@ import register_animals  # noqa: E402  (docker/e2e: a variant ontology over the 
 
 ONTOLOGY = "DragonsAggBench"
 FIRST_ID = 1_000_000_000
+LOAD_FIRST_ID = 10_000_000   # the first id of the normal load's generated Horse rows (smoke_checks.LOAD_FIRST_ID): its ids run LOAD_FIRST_ID .. LOAD_FIRST_ID + rows - 1
 PRIME = 1_000_003
 KEYS = {"k10": (10, "uniform"), "k1k": (1000, "uniform"), "k10k": (10000, "uniform"), "k1m": (1000000, "uniform"), "kskew": (1000, "skewed")}
 INDEX = "horse"
@@ -119,25 +120,38 @@ def key_values(i):
     return out
 
 
-def rows_csv(first, n):
-    """Rows first .. first+n-1 in the layout of the CSV load: id, name and the key properties; ids FIRST_ID + row."""
+def first_id_above(load_rows):
+    """The first id of this benchmark's rows when the normal load before it stored load_rows rows: the next multiple of 1,000,000,000 above the
+    load's last id (at least FIRST_ID, so a load of up to 990,000,000 rows changes nothing). The load of 1.4 billion rows ends at 1,409,999,999,
+    so the benchmark starts at 2,000,000,000 and its inserts never meet an id that is already stored."""
+    if load_rows < 0:
+        raise ValueError("load_rows must be 0 or more")
+    step = 1_000_000_000
+    return max(FIRST_ID, -(-(LOAD_FIRST_ID + load_rows) // step) * step)
+
+
+def rows_csv(first, n, base=None):
+    """Rows first .. first+n-1 in the layout of the CSV load: id, name and the key properties; ids base + row (base: FIRST_ID)."""
+    base = FIRST_ID if base is None else base
     cols = [*KEYS, "v"]
     lines = ['"id","name",' + ",".join(f'"{c}"' for c in cols)]
     for i in range(first, first + n):
         kv = key_values(i)
-        lines.append(f'"{FIRST_ID + i}","Agg Horse {i}",' + ",".join(f'"{kv[c]}"' for c in cols))
+        lines.append(f'"{base + i}","Agg Horse {i}",' + ",".join(f'"{kv[c]}"' for c in cols))
     return ("\n".join(lines) + "\n").encode()
 
 
-def own_csv(first, n):
+def own_csv(first, n, base=None):
+    base = FIRST_ID if base is None else base
     lines = ['"id","entityB.id","entityB.type","entityA.id","entityA.type","startDate","endDate"']
-    lines += [f'"agg_own_{i}","{FIRST_ID + i}","Horse","{i % PERSONS}","Person","0","1"' for i in range(first, first + n)]
+    lines += [f'"agg_own_{i}","{base + i}","Horse","{i % PERSONS}","Person","0","1"' for i in range(first, first + n)]
     return ("\n".join(lines) + "\n").encode()
 
 
-def origin_csv(first, n):
+def origin_csv(first, n, base=None):
+    base = FIRST_ID if base is None else base
     lines = ['"id","entityA.id","entityA.type","entityB.id","entityB.type","startDate"']
-    lines += [f'"agg_origin_{i}","{FIRST_ID + i}","Horse","{i % KINGDOMS}","Kingdom","0"' for i in range(first, first + n)]
+    lines += [f'"agg_origin_{i}","{base + i}","Horse","{i % KINGDOMS}","Kingdom","0"' for i in range(first, first + n)]
     return ("\n".join(lines) + "\n").encode()
 
 
@@ -539,8 +553,9 @@ def calibrate(domain, n):
     return keys, problems
 
 
-def ensure_dataset(engine, domain, n, edges):
-    """Registers, loads what is missing, calibrates. Returns the dataset entry and the problems."""
+def ensure_dataset(engine, domain, n, edges, base=None):
+    """Registers, loads what is missing, calibrates. Returns the dataset entry and the problems. The ids start at base (default FIRST_ID)."""
+    base = FIRST_ID if base is None else base
     register(engine)
     status, text = domain.call("POST", f"/{INDEX}/_count", {"query": {"exists": {"field": SCOPE_FIELD}}})
     have = json.loads(text)["count"] if status == 200 else 0
@@ -549,10 +564,10 @@ def ensure_dataset(engine, domain, n, edges):
         return out, [f"the index already holds {have} rows with {SCOPE_FIELD} and --rows is {n}: delete them or use the same --rows"]
     if have == 0:
         t = time.time()
-        load_chunks(engine, "Horse", "vertex", rows_csv, n)
+        load_chunks(engine, "Horse", "vertex", lambda first, count: rows_csv(first, count, base), n)
         if edges:
-            load_chunks(engine, "Own", "edge", own_csv, n)
-            load_chunks(engine, "OriginatedIn", "edge", origin_csv, n)
+            load_chunks(engine, "Own", "edge", lambda first, count: own_csv(first, count, base), n)
+            load_chunks(engine, "OriginatedIn", "edge", lambda first, count: origin_csv(first, count, base), n)
         secs = time.time() - t
         out.update(load_seconds=round(secs, 1), load_rows_per_second=round(n / max(secs, 0.001)), edges_loaded=edges)
         domain.call("POST", "/horse,own,originatedin/_refresh")
@@ -597,6 +612,8 @@ def main(argv=None, engine=None, domain=None):
     p.add_argument("--region", default=os.environ.get("AWS_REGION"))
     p.add_argument("--fuse", default="http://localhost:8888/fuse")
     p.add_argument("--rows", type=int, help="generated Horse rows to load (the scale: 1000000, 10000000, 100000000)")
+    p.add_argument("--load-rows", type=int, default=0, help="rows the normal load before this run stored (ids from %d): this script's ids start above them, at the next multiple of 1,000,000,000 (never below %d). Default 0: %d" % (LOAD_FIRST_ID, FIRST_ID, FIRST_ID))
+    p.add_argument("--first-id", type=int, help="the first id of this script's rows, instead of the one --load-rows gives; it must be above the load's last id")
     p.add_argument("--slices", default="1,2,3", help="comma-separated slices of the F18 design whose cases run; a case the engine refuses is skipped, not failed")
     p.add_argument("--cases", default="", help="comma-separated case ids (default: all of the slices)")
     p.add_argument("--scope", choices=("bench", "all"), default="bench", help="bench: every query keeps this script's rows (k10 >= 0); all: the whole Horse index")
@@ -613,6 +630,11 @@ def main(argv=None, engine=None, domain=None):
         p.error("give exactly one of --endpoint and --local-opensearch")
     if a.rows is None or a.rows < 1:
         p.error("--rows is required, at least 1")
+    if a.load_rows < 0:
+        p.error("--load-rows is 0 or more")
+    base = a.first_id if a.first_id is not None else first_id_above(a.load_rows)
+    if base < LOAD_FIRST_ID + a.load_rows:
+        p.error(f"--first-id {base} is not above the load's ids (up to {LOAD_FIRST_ID + a.load_rows - 1}): its inserts would meet stored ids")
     try:
         slices = {int(s) for s in a.slices.split(",")}
     except ValueError:
@@ -627,11 +649,11 @@ def main(argv=None, engine=None, domain=None):
     engine = engine or Engine(a.fuse)
     chosen = select(CASES, slices, ids)
     edges = a.rows <= HOP_MAX_ROWS and any(c.get("hops") for c in chosen)
-    result = {"rows": a.rows, "index_rows": None, "scope": a.scope, "max_groups": a.max_groups, "cold_runs": COLD_RUNS, "warm_runs": WARM_RUNS, "dataset": None,
+    result = {"rows": a.rows, "first_id": base, "index_rows": None, "scope": a.scope, "max_groups": a.max_groups, "cold_runs": COLD_RUNS, "warm_runs": WARM_RUNS, "dataset": None,
               "cases": [], "not_measured": NOT_MEASURED}
     try:
         domain.call("POST", f"/{INDEX}/_refresh")
-        result["dataset"], problems = ensure_dataset(engine, domain, a.rows, edges)
+        result["dataset"], problems = ensure_dataset(engine, domain, a.rows, edges, base)
     except Exception as e:  # noqa: BLE001 - a run that cannot load its data has no cases
         result["dataset"], problems = None, [sc.masked(f"{type(e).__name__}: {e}", sc.mask_extra)[:300]]
     if problems:
