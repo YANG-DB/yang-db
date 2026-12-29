@@ -88,7 +88,7 @@ Speed-ups are against 30,935 rows/s. **All are estimates, not measurements.** "L
 | **B. More primary shards** | Alone: unknown, perhaps some. With A: lifts the 1-shard ceiling of about 150,000 | One engine setting | Changes later query numbers (below) |
 | C. K streams to 2 or more engines | Helps only if A shows the engine host full | Shows scale-out | Load profile problem; second instance; more harness |
 | D. Bigger bulks (`maxRows` 20,000 to 40,000) | Unknown, no data | Config only | A sweep per value needs an engine restart |
-| E. Several bulks in flight inside one load request (engine) | 1.9 to 2.7x for one stream, by analogy with projections | **Helps every user**, not just the harness | Engine change and a release; the image is a published one |
+| E. Several bulks in flight inside one load request (engine) | 1.9 to 2.7x for one stream, by analogy with projections | **Helps every user**, not just the harness | Engine change and a release; the image is a published one. Built since, off by default (`load.bulk.inFlight`, [Q101](../revival/KNOWN_ISSUES.md)); its gain is not measured |
 | F. Wider rows | Fewer rows per GB. 5x wider: about 280,000,000 rows, 2.5 h at today's rows/s, which would probably drop | Nearer to real data | Another dataset: bytes per row and all earlier numbers stop being comparable |
 | G. Write to OpenSearch directly, or copy a loaded part | Up to 300,000 rows/s, as the slice test copied | Fastest filler | **Skips the load route, the thing measured.** No engine validation or mapping path; the load figure would be the script's |
 

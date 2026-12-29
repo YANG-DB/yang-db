@@ -486,14 +486,32 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Effect:** a setting above 2,147,483,647 (or a harness doubling more than 1,073,741,823 rows) makes every search without its own limit fail instead of clamping or refusing the setting at start.
 - **Worked around** in the harness (`smoke.sh` `budget_overrides`): the value never passes 2,147,483,647, with a test. The engine is not changed: the fix is to clamp or refuse the setting where the configuration is read.
 
-### Q101 — A load request keeps one bulk in flight: a single load cannot use more than one write at a time · **open** (found 2026-12-28 in the 100 GB load plan, [LOAD_100GB_PLAN](../benchmarks/LOAD_100GB_PLAN.md); an engine item for 0.22.0 or later)
+### Q101 — A load request keeps one bulk in flight: a single load cannot use more than one write at a time · **fixed** (opt-in: `load.bulk.inFlight`, default 1; found 2026-12-28 in the 100 GB load plan, [LOAD_100GB_PLAN](../benchmarks/LOAD_100GB_PLAN.md))
 - **How found:** reading `ChunkedBulkLoader`: it fills a bulk (`load.bulk.maxRows` 10,000 or `maxMb` 5), sends it and waits for the answer before it parses on. Measured 30,935 rows/s for 20,000,000 rows, one 10,000-row cycle every 323 ms (derived), while a slice test that copied index to index with 4 bulks in flight reached 54,219 rows/s against 19,948 with one. A projection went 1.9 times faster from 1 to 4 bulks.
 - **Effect:** loading 100 GB (1.4 billion rows) through one request stream takes about 12.5 hours (derived). The harness now works around it with up to 8 parallel load requests (`load_streams`), which does not help a user who sends one request.
-- **Not fixed.** The change is in the engine (several bulks in flight inside one load request, with the REST client's 10 connections per host as the limit) and needs a release; no estimate of the gain exists beyond the analogy above until the load sweep has run.
+- **Fix:** set `load.bulk.inFlight` (1 to 8; the engine refuses to start on another number) in the engine's configuration, for example
+  `load.bulk.inFlight = 4`. A CSV or graph load then reads on while earlier bulks are on their way, as a projection does (`ParallelBulks`). It
+  holds at most that many bulks, counting the one it fills. The default, 1, sends and answers as before.
+- **Above 1:** rows are stored, and their ids listed in the answer, in the order the bulks are answered, not the file's order. When one file has
+  an id twice, which row is stored isn't fixed (with 1, an insert keeps the first and an upsert the last). Rows and failures are counted as
+  before. An interrupted load waits for the bulks in flight, starts no other and
+  reports the rows it didn't send. As before, a retry that is interrupted on its way counts as failed, though its rows may be stored.
+- **The gain is not measured.** The AWS sweep with parallel load streams measures several requests, not this setting; a comparison of 1 against
+  more bulks in flight in one request needs a later run. Tested with a stub client only (`LoadBulksInFlightTest`).
 
 ### Q102 — A refusal thrown while a page is read answered HTTP 500 `Cursor Error`, not its own 400 or 422 · **fixed** (0.22.0; found 2026-12-28 by the audit of F18 slice 3)
 - **How found:** reading the code. `LoggingCursor`, around every cursor, let only a budget's refusal through (Q53) and wrapped any other. The text survived, the status and code didn't. Slice 3's refusals (a sum out of range, a value that isn't a number) are thrown there.
 - **Fix:** every `FuseError.Refusal` goes up as it is. Tested in `LoggingCursorBudgetTest`, not over HTTP.
+
+### Q103 — A search that OpenSearch answered only in part looked like a complete answer · **fixed** (0.22.0, 2026-12-28)
+- **Cause:** when a shard fails or a time limit ends a search, OpenSearch still answers HTTP 200 with the hits it has and says so in `timed_out` and `_shards`. Only aggregates (F18) and opening a Point in Time checked. Rows, scroll and Point in Time pages, the planner's counts, saved projections (also the next row number), stored queries, cursors, pages and API keys did not.
+- **Fix (a behaviour change):** the REST client every engine request goes through (`RestBridgeClient`) turns such an answer to a search, scroll or multi-search into an error, `Incomplete search, its results would be missing rows: 1 of 5 shards failed or are unavailable: <first failure>`. The query, page and `/run` routes answer it 500, as any failed search (Q87). F18's own check is removed. There is no setting.
+- **`_shards.failed` is not enough:** a shard with no active copy (a red index) is not counted in `failed`, only missing from `successful` (OpenSearch's `AbstractSearchAsyncAction`), so `successful < total` is an error too. Complete answers are not touched: skipped shards count as successful, and a failed copy whose replica answered is not reported as failed.
+- **May now fail where rows came back before:** a query over several indices of which one can't run it (for example a field mapped as `text` there and sorted or aggregated on). Its rows were silently missing.
+- **Two reads still take partial results,** set on the request: the dashboard's elements-created-over-time chart, which reads every index of the cluster, and the evidence of the mapping suggestions, which reads groups of indices that may be mapped differently.
+- **Smoke and benchmark scripts:** `Domain.call` in `docs/deploy/aws/smoke/smoke_checks.py` (also used by `agg_bench.py`, `slice_test.py` and the GCP run) answers 503 for a partial `_search` or `_count`.
+- **Left as is:** the planner reads a failed count as 0 (`LoggingReduceController`, Q87), which affects the plan, not the answer. The promise controllers (`PromiseVertexController`, in no shipped configuration) print any failed search and return no edges. The dashboard's element count logs a failed search and leaves the type out. The CSV load's multi-get skips an item that failed, so the relationship is stored without the copied fields. Scripts that ask OpenSearch directly on a test cluster (`docker/e2e`, `examples`, `benchmarks`) don't check.
+- **Tests:** `IncompleteSearchTest` (the real client on a stub server), `test_aws_smoke.py`, and in CI's Docker e2e job `missing_index.py` (an alias with one unallocated index). A real timeout or a rejected shard was not run.
 
 ### Q104 — A `graph` cursor never answered a page without rows, so the Python client's `pages()` did not end on it · **fixed** (0.22.0; found 2026-12-28 in the Q96b review)
 - **Seen:** `pages()` (and any client that reads until a page without rows, the end [the API](../info/api.md) describes) asked a `graph` cursor for pages for ever, unless one was `truncated`. The engine knew the end: the cursor was `done` and its Point in Time deleted (Q96), but no page said so.

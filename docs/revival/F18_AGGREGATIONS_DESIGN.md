@@ -432,7 +432,7 @@ anything isn't certain, the fold counts, and the engine's log says why (`the agg
 - A search that starts at a derived entity with more than 10,000 values silently drops the rest: `DerivedVertexSearch.java:64,142`
   (**read**; the limit is known, the silence isn't in KNOWN_ISSUES).
 - A search with failed shards or a timeout is not checked in the engine's code, so rows and counts could be short without an error
-  (**read**; not reproduced).
+  (**read**; not reproduced). Fixed: KNOWN_ISSUES Q103.
 - `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**). Fixed with
   slice 2.
 - The fold rounds a property to 32 bits when the **ontology** calls it a `float`, also when a hand-written mapping stores it as a `double`

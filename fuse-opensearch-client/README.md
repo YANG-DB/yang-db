@@ -70,6 +70,12 @@ explicit HTTP-port key. If it's absent, the old transport-port key is mapped to 
 - indices stats (used only by `EsUtil.getAllIndices`, which only an epb test calls, with the embedded client), cluster
   health, and every other action.
 
+**Partial answers (Q103).** OpenSearch answers a search with HTTP 200 and the hits it has when a shard failed or time ran
+out. The bridge turns such an answer to a search, scroll or multi-search into an `OpenSearchStatusException` (503)
+that says how many shards are missing and the first failure. A shard with no active copy is not in `_shards.failed`, so
+`successful` is compared with `total`. Skipped shards, and a failed copy whose replica answered, are not failures. A
+plain search that calls `setAllowPartialSearchResults(true)` gets what there is; scroll pages and multi-search are always checked.
+
 **Errors.** The RHLC reports server errors as `OpenSearchStatusException`. The exception types this codebase catches
 are re-created: `index_not_found_exception` → `IndexNotFoundException`, `resource_already_exists_exception` →
 `ResourceAlreadyExistsException`, `version_conflict_engine_exception` → `VersionConflictEngineException`. Others
@@ -99,6 +105,7 @@ design: [F1_AUTH.md](../docs/revival/F1_AUTH.md).
   final): the request reaches the right RHLC method and the response comes back unchanged; request conversions
   (exists, get templates), the 404 → empty templates rule, cluster-state parsing, error translation, and loud failure
   of unsupported actions.
+- `IncompleteSearchTest`: partial answers from a stub HTTP server, read by the real client (Q103).
 - `ClientFactoryTest`: port mapping and host parsing; `opensearch.auth.*` parsing and refusals, no password in the
   client's settings or the logged description, hosts with credentials refused.
 - `SigV4ExecHandlerTest`: requests through the real async client to a stub HTTP server (search with a query string,

@@ -188,6 +188,22 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual("HTTP 404", d.count("dragon"))
         self.assertEqual((404, "missing"), d.call("GET", "/x"))
 
+    def test_a_search_or_count_without_all_its_shards_is_a_503_not_a_smaller_number(self):
+        """Q103. OpenSearch answers these 200; a shard with no active copy is not even counted as failed."""
+        sc = self.sc()
+        d = sc.Domain(None, None, "http://unused")
+
+        def call(path, successful, timed_out="false"):
+            text = ('{"took":1,"timed_out":%s,"_shards":{"total":5,"successful":%d,"skipped":2,"failed":0},'
+                    '"hits":{"hits":[{"_source":{"timed_out":true}}]}}' % (timed_out, successful))
+            d._plain = lambda *a: (200, text)
+            return d.call("POST", path)[0]
+        for path in ("/i/_search", "/i/_search?size=1", "/_search", "/_search/scroll", "/i/_count"):
+            self.assertEqual((200, 503, 503), (call(path, 5), call(path, 4), call(path, 5, "true")), path)
+        self.assertEqual(200, call("/i/_refresh", 4), "a write or refresh counts replicas that are not there yet")
+        d._plain = lambda *a: (200, '{"count": 3, "_shards": {"total": 5, "successful": 4, "skipped": 0, "failed": 0}}')
+        self.assertEqual("HTTP 503", d.count("i"))
+
     def test_exactly_one_of_endpoint_and_local_opensearch(self):
         sc = self.sc()
         for argv in ([], ["--endpoint", "e.example", "--local-opensearch", "http://localhost:9200"]):

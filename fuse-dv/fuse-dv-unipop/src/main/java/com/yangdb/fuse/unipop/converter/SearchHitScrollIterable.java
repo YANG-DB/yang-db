@@ -21,7 +21,6 @@ package com.yangdb.fuse.unipop.converter;
  */
 
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
-import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.controller.search.SearchOrderProvider;
 import org.apache.lucene.search.TotalHits;
 import org.opensearch.action.search.SearchRequestBuilder;
@@ -214,7 +213,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
             if (!this.started) {
                 this.started = true;
                 prepare();
-                SearchResponse response = BudgetedSearch.whole(this.iterable.getSearchRequestBuilder().execute().actionGet());
+                SearchResponse response = this.iterable.getSearchRequestBuilder().execute().actionGet();
                 SearchHit[] hits = response.getHits().getHits();
                 for (SearchHit hit : hits) {
                     take(hit, true);
@@ -260,7 +259,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
                 this.iterable.scrollProvision.addScroll(opened, this.iterable.getScrollTime(), () -> clear(opened));
             }
 
-            SearchHit[] hits = BudgetedSearch.whole(response).getHits().getHits();
+            SearchHit[] hits = response.getHits().getHits();
             for (SearchHit hit : hits) {
                 if (!this.returned.isEmpty() && this.returned.remove(key(hit))) {
                     continue; // already returned by the first, plain page
@@ -309,7 +308,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
             } else {
                 builder.request().source().searchAfter(this.searchAfter);
             }
-            SearchHit[] hits = BudgetedSearch.whole(builder.execute().actionGet()).getHits().getHits();
+            SearchHit[] hits = builder.execute().actionGet().getHits().getHits();
             for (SearchHit hit : hits) {
                 take(hit, false);
             }

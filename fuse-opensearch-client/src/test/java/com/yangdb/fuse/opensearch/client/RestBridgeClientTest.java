@@ -212,7 +212,9 @@ public class RestBridgeClientTest {
     @Test
     public void multiSearch() {
         MultiSearchRequest request = client.prepareMultiSearch().add(client.prepareSearch("idx")).request();
-        assertForwarded(MultiSearchAction.INSTANCE, request, MultiSearchResponse.class, "msearchAsync");
+        MultiSearchResponse response = new MultiSearchResponse(new MultiSearchResponse.Item[0], 1);
+        assertSame(response, roundTrip(MultiSearchAction.INSTANCE, request, response, "msearchAsync"));
+        assertSame(request, lastRequest);
     }
 
     @Test
