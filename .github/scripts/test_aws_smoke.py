@@ -4585,6 +4585,25 @@ else: sys.exit("unexpected call " + call)
             code = f.read()
         self.assertIn('agg_bench.py" --endpoint "$SMOKE_ENDPOINT" $(cmd_agg_args) --results-json', code)
 
+    def test_the_files_ec2_ships_cover_every_repo_file_the_scripts_open_on_the_instance(self):
+        """The instance has only the tar members ec2.sh extracts: a repo path a smoke script opens that no pattern covers fails on the instance."""
+        import fnmatch
+        with open(os.path.join(SMOKE, "ec2.sh")) as f:
+            line = next(l for l in f if "codeload.github.com" in l and "tar xz" in l)
+        patterns = re.findall(r"'(\*/[^']+)'", line)
+        self.assertTrue(patterns, line)
+        e2e = os.path.join(ROOT, "docker", "e2e")
+        sys.path.insert(0, e2e)
+        try:
+            import load_tutorial, register_animals
+        finally:
+            sys.path.remove(e2e)
+        for needed in (register_animals.PROVIDER, load_tutorial.ONTOLOGY, os.path.join(SMOKE, "agg_bench.py"), os.path.join(SMOKE, "smoke_checks.py"),
+                       os.path.join(SMOKE, "..", "fgac-role.json")):
+            member = "top/" + os.path.relpath(needed, ROOT)
+            self.assertTrue(os.path.exists(needed), needed)
+            self.assertTrue(any(fnmatch.fnmatch(member, p) for p in patterns), f"ec2.sh does not ship {member}: {patterns}")
+
     def test_agg_rows_must_be_a_whole_number_and_a_load_of_more_than_100_million_rows_needs_it(self):
         ok = dict(SMOKE_AGG_BENCH="true", SMOKE_PROJECTION_SIZES="100000")
         self.assertEqual(0, self.ec2("preflight", SMOKE_PROJECTION_ROWS="1400000000", SMOKE_AGG_ROWS="10000000", **ok).returncode)
