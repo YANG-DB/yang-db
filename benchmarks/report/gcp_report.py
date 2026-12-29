@@ -15,7 +15,8 @@ import benchmark_report as base
 DATA = os.path.join(base.ROOT, "docs", "benchmarks", "gcp")
 OUT = os.path.join(base.ROOT, "docs", "benchmarks", "gcp.html")
 # What a run's file does not hold: its title, and how many checks the fraud showcase has (counted in the run's checks.log).
-RUNS = {"gke-1m": {"title": "GKE, 1,000,000 rows", "fraud_checks": 19}}
+RUNS = {"gke-1m": {"title": "GKE, 1,000,000 rows", "fraud_checks": 19},
+        "gke-10m": {"title": "GKE, 10,000,000 rows", "fraud_checks": 19}}
 # The rows of the AWS table that need another name here.
 LABELS = {"AWS cost of the run": "Cost of the run",
           "Domain write thread pool: requests rejected": "OpenSearch write thread pool: requests rejected",
@@ -188,7 +189,7 @@ PAGE = """<!DOCTYPE html>
   <div class="wrap">
     <h2>Read these with care</h2>
     <div class="nmbox"><ul>
-      <li><b>One run is one sample</b>, on small machines with one OpenSearch node. Treat the figures as an order of magnitude, not a promise.</li>
+      <li><b>One run is one sample</b>, on small machines (2 or 4 vCPUs) with one OpenSearch node. Treat the figures as an order of magnitude, not a promise.</li>
       <li><b>This does not rank the clouds.</b> The <a href="aws.html">AWS runs</a> used a managed service and other machines.</li>
       <li><b>Restart time was not measured.</b> The script's clock started too late. That the engine keeps its data over a restart was checked.</li>
       <li><b>Cost is not recorded yet.</b></li>

@@ -31,7 +31,10 @@ EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
                 "projection": "Projections (dedicated run)",
                 # the engine-on-EC2 smoke (aws-engine-ec2-smoke.yml), also on the standing domain: ec2-standing.json, "scale": "ec2"
                 "ec2": "Engine on AWS (EC2), 100,000,000 rows, partial projection, 2026-12-27",
-                "ec2-1m": "Engine on AWS (EC2), 1,000,000 rows, first run, 2026-12-27"}
+                "ec2-1m": "Engine on AWS (EC2), 1,000,000 rows, first run, 2026-12-27",
+                # the shard-count slicing run and the 20,000,000-row calibration, both engine-on-EC2 on a standing domain, 2026-12-28
+                "ec2-shards": "Engine on AWS (EC2), 5,000,000 rows, slicing with 1 to 8 primary shards, 2026-12-28",
+                "ec2-20m": "Engine on AWS (EC2), 20,000,000 rows, size calibration, 2026-12-28"}
 # Runs of EXTRA_TITLES that are built but have no numbers yet: the page names each as not run until its file is committed.
 PLANNED = ["ec2-standing"]
 # A run with several engine tasks behind a balancer is committed next to its scale: small-multi-task.json (its "scale" is "small").
@@ -99,6 +102,21 @@ def get(d, *path):
     return d
 
 
+def slice_test_rows(t):
+    """One row per case of the slice test (a script that copies one index to another, no engine): rows per second, and where a page's time went."""
+    if not isinstance(t, dict) or not t.get("runs"):
+        return []
+    r = [("Slice test: rows copied, rows per page", f"{num(t.get('rows')) or 'n/a'}, {num(t.get('page_rows')) or 'n/a'}")]
+    for e in t["runs"]:
+        label = (f"Slice test, {e.get('case')}, {num(e.get('shards'))} primary shard(s), {num(e.get('workers'))} worker(s), "
+                 f"{num(e.get('bulks_in_flight'))} bulk(s) in flight each")
+        r.append((label, None if e.get("rows_per_second") is None else
+                  f"{num(e['rows_per_second'])} rows/s; bulk {num(e.get('bulk_ms')) or 'n/a'} ms; read {num(e.get('read_ms_per_page')) or 'n/a'} ms and write wait "
+                  f"{num(e.get('write_wait_ms_per_page')) or 'n/a'} ms per page; {num(e.get('bulk_rejections')) or 'n/a'} bulks rejected"))
+    r += [("Slice test: domain CPU and write queue", None)]   # the harness could not read them (null in the file)
+    return r
+
+
 def measure_rows(d):
     """[(label, value text or None)] for one scale's result: every row of the table, None = not measured."""
     partial = ["Results", "partial: the run was cut off, only what was measured before is here"]
@@ -152,6 +170,7 @@ def measure_rows(d):
                f"{num(pool.get('cpu_percent_before_max')) or 'n/a'} / {num(pool.get('cpu_percent_after_max')) or 'n/a'} %"),
               ("Heap, highest node, before / after (one reading each)", None if pool.get("heap_percent_before_max") is None and pool.get("heap_percent_after_max") is None else
                f"{num(pool.get('heap_percent_before_max')) or 'n/a'} / {num(pool.get('heap_percent_after_max')) or 'n/a'} %")]
+    r += slice_test_rows(get(d, "slice_test"))
     st = get(d, "storage")
     if isinstance(st, dict) and ("stages" in st or "bytes_per_row_total" in st):   # only a run that recorded the size at each stage; older files render as before
         r += [("Data index on disk after the load, primary / total", None if st.get("primary_store_bytes") is None else
