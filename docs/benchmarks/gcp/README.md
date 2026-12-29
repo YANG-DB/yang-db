@@ -1,13 +1,13 @@
 # Google Cloud benchmark
 
-One run so far, on 2026-12-27: YANG-DB 0.20.0 and a self-managed OpenSearch 3.10.1 on GKE. **All 78 checks passed**: 59
+Two runs so far. The first, on 2026-12-27: YANG-DB 0.20.0 and a self-managed OpenSearch 3.10.1 on GKE. **All 78 checks passed**: 59
 of the smoke test and the 19 of the fraud showcase. The numbers are from [gke-1m.json](gke-1m.json);
 the same run with charts: [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html).
 
 To add a run: put its `results.json` here under a new name, give it a title in `RUNS` of `benchmarks/report/gcp_report.py`,
 and run `python3 benchmarks/report/gcp_report.py --write`.
 
-What is planned next: [the plan](../GCP_BENCHMARK_PLAN.md).
+The second, on 2026-12-29 at 10,000,000 rows: [below](#second-run-10000000-rows-2026-12-29). What is planned next: [the plan](../GCP_BENCHMARK_PLAN.md).
 
 Setup: three `n2-standard-2` machines (2 vCPU, 8 GB each) in `us-central1-a`, one each for OpenSearch, the engine and the client;
 2g heap for the engine and for OpenSearch, 50 GB disk, one shard, no replicas. [Architecture](../../deploy/gcp/architecture.md),
@@ -52,3 +52,41 @@ Setup: three `n2-standard-2` machines (2 vCPU, 8 GB each) in `us-central1-a`, on
 - **Restart time was not measured.** The file says 0 s because its clock starts when the old pod is gone, and by then the
   new one already answers. That the engine keeps its data over a restart was checked.
 - **Cost:** not recorded yet.
+
+## Second run: 10,000,000 rows (2026-12-29)
+
+The 10M smoke, step 1 of [the plan](../GCP_BENCHMARK_PLAN.md): **SMOKE PASS and FRAUD PASS, no failed check** (59 checks of the smoke
+test and the fraud showcase's 19; 0 failed). The numbers are from [gke-10m.json](gke-10m.json); the same run with charts: the
+[report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html).
+
+Setup: three `n2-standard-4` machines (4 vCPU each) in `us-central1-a`, one each for OpenSearch, the engine and the client; OpenSearch
+3.10.1 (self-managed, one node), YANG-DB 0.20.0, 2g engine heap, 50 GB disk, one shard, no replicas. The engine's budgets were raised
+above 2,000,000 rows by `gke.sh`, as in [the runbook](../../deploy/gcp/smoke/README.md#10-million-rows).
+
+| Measure | Result |
+|---|---|
+| Rows loaded through the engine | 10,000,000 in 40 requests of 250,000 (474.5 MB sent), 0 failed; the index holds 10,000,500 documents |
+| Time | 437 s (437.3 in the file), 22,870 rows per second |
+| Size on disk right after the load | 86.1 bytes per row, primary, 0 replicas |
+| Size on disk at the end of the run (after refresh, before any force-merge) | 69.7 bytes per row (696,664,566 bytes for 10,000,500 documents): this is the figure `gke-10m.json` holds |
+| Count of all Horses, in pages of 10,000 | 1,002 pages, median 484,800 ms of 2 runs (about 8 minutes) |
+| First page of 10 Horses | median 130 ms, 95th percentile 157 ms (10 runs) |
+| Count of Dragon, one hop, first page of 10 Persons (medians) | 103 ms, 70 ms, 33 ms with the rows loaded |
+| At once | 10 workers, 50 one-hop queries, all 50 right, 59.1 per second |
+
+Saved results (projections; rows saved are the rows of the normal run, both checked):
+
+| Projection | Normal run | Run and save | Read back, all rows | Aggregate (median) | First page of 100, re-run / read (median) |
+|---|---|---|---|---|---|
+| 10,000 rows | 1,568 ms | 1,705 ms | 781 ms (10 pages) | 49 ms | 402 / 25 ms |
+| 100,010 rows | 7,115 ms | 6,860 ms | 6,152 ms (101 pages) | 71 ms | 326 / 23 ms |
+
+- **Restart:** the engine came back healthy; the counts of `fuse_system` queries, cursors and pages were equal before and after;
+  a new query worked; cursors made before the restart were refused with 409. The file's restart time (0 s) is not a measurement: the script's
+  clock starts when the old pod is gone.
+- **No write or search was rejected** on OpenSearch (both counters 0).
+- **Bytes per row against AWS:** the AWS calibration stored [71.6 bytes per row](../aws.html#ec2-20m-standing) at 20,000,000 rows, and this run
+  86.1 right after the load. The AWS and GCP runs differ in OpenSearch version (3.9 and 3.10.1) and codec settings, and the two readings here were taken at
+  different moments; **the difference was not investigated and no cause is asserted.**
+- **Not measured:** the cost of the run, the 10M projection, the 3-node cluster, slicing and multi-engine (steps 2 to 4 of the plan were not run),
+  and a production setup. One run is one sample; it does not rank the clouds.
