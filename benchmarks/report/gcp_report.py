@@ -89,7 +89,7 @@ def run_section(name, d):
              ("Zone", get(d, "cloud", "zone")), ("OpenSearch", f"{d.get('opensearch_version')}, self-managed, one node"),
              ("Engine", (d.get("engine_image") or "").rsplit(":", 1)[-1]), ("Engine heap", heap),
              ("Disk", f"{d.get('volume_gb')} GB")]
-    out = [f'<section id="{name}"><div class="wrap"><div class="eyebrow">Run of {esc(d.get("date") or "")}</div><h2>{esc(info["title"])}</h2>',
+    out = [f'<section id="{name}"><div class="wrap"><div class="eyebrow">Run of {esc(d.get("date") or "")}{" (" + esc(d["date_timezone"]) + ")" if d.get("date_timezone") else ""}</div><h2>{esc(info["title"])}</h2>',
            '<div class="fact">' + "".join(f"<span>{esc(k)} <b>{base.cell(v)}</b></span>" for k, v in facts) + "</div>",
            '<div class="tiles">',
            tile("Checks passed", f"{total - failed} of {total}", "smoke test and fraud showcase"),
