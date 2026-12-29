@@ -187,7 +187,7 @@ cmd_start() {
 for i in \$(seq 1 60); do [ ! -e /run/systemd/shutdown/scheduled ] || break; sleep 1; done
 [ -e /run/systemd/shutdown/scheduled ] || { echo 'the shutdown timer is not set' >&2; exit 1; }
 mkdir -p $WORK/repo && cd $WORK/repo
-curl -sSfL --retry 3 https://codeload.github.com/YANG-DB/yang-db/tar.gz/$GITHUB_SHA | tar xz --strip-components=1 --wildcards '*/docs/deploy/aws/*' '*/docker/e2e/*' '*/distribution/resources/assembly/Dragons/ontology/*'
+curl -sSfL --retry 3 https://codeload.github.com/YANG-DB/yang-db/tar.gz/$GITHUB_SHA | tar xz --strip-components=1 --wildcards '*/docs/deploy/aws/*' '*/docker/e2e/*' '*/distribution/resources/assembly/Dragons/ontology/*' '*/distribution/resources/assembly/Dragons/indexProvider/*'
 echo starting > $WORK/state
 systemd-run --unit=yangdb-smoke --collect$settings bash $WORK/repo/docs/deploy/aws/smoke/ec2.sh on-instance" > /dev/null || exit 1
     echo "the run started on the instance: $args"
