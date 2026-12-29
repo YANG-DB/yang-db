@@ -1,0 +1,157 @@
+{
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "requests": 40,
+    "requests_answered": 40,
+    "rows_per_second": 22870,
+    "rows_stored": 10000000,
+    "seconds": 437.3
+  },
+  "bulk_rows": 10000000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "failure_messages": {},
+    "info": 40,
+    "passed": 59
+  },
+  "cleanup": null,
+  "cloud": {
+    "machine_type": "n2-standard-4",
+    "nodes": 3,
+    "provider": "gcp",
+    "service": "self-managed OpenSearch on GKE",
+    "zone": "us-central1-a"
+  },
+  "cluster": null,
+  "concurrency": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 47.4,
+    "right": 50,
+    "workers": 10
+  },
+  "concurrency_with_bulk_rows": {
+    "asked_again": 0,
+    "cursors_created": 10,
+    "queries": 50,
+    "queries_per_second": 59.1,
+    "right": 50,
+    "workers": 10
+  },
+  "date": "2026-12-29",
+  "engine_budget": {
+    "maxNodes": 20000000,
+    "opensearch.default_search_size": 20000000,
+    "timeoutMs": 3400000
+  },
+  "engine_heap": "2g",
+  "engine_host": "n2-standard-4",
+  "engine_image": "ghcr.io/yang-db/yang.db:0.20.0",
+  "fraud": {
+    "failed": 0,
+    "seconds": 13.2
+  },
+  "instance_type": "n2-standard-4",
+  "latency_ms": {
+    "count of Dragon": {
+      "max": 310,
+      "p50": 150,
+      "p95": 214,
+      "runs": 20
+    },
+    "first page of 10 Persons": {
+      "max": 48,
+      "p50": 42,
+      "p95": 48,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 112,
+      "p50": 88,
+      "p95": 99,
+      "runs": 20
+    }
+  },
+  "latency_ms_with_bulk_rows": {
+    "count of Dragon": {
+      "max": 147,
+      "p50": 103,
+      "p95": 118,
+      "runs": 20
+    },
+    "count of Horse (bulk rows, pages of 10000)": {
+      "max": 489555,
+      "p50": 484800,
+      "p95": 489555,
+      "runs": 2
+    },
+    "first page of 10 Horses": {
+      "max": 157,
+      "p50": 130,
+      "p95": 157,
+      "runs": 10
+    },
+    "first page of 10 Persons": {
+      "max": 42,
+      "p50": 33,
+      "p95": 37,
+      "runs": 20
+    },
+    "one hop MemberOf": {
+      "max": 104,
+      "p50": 70,
+      "p95": 79,
+      "runs": 20
+    }
+  },
+  "multi_task": null,
+  "opensearch_version": "3.10.1",
+  "probe": {
+    "projection_index_bytes": 13031008,
+    "search_rejected": 0,
+    "write_rejected": 0
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 49,
+      "normal_run_ms": 1568,
+      "read_back_ms": 781,
+      "read_back_pages": 10,
+      "read_first_page_p50_ms": 25,
+      "rerun_first_page_p50_ms": 402,
+      "saved_rows": 10000,
+      "target_rows": 1000,
+      "write_ms": 1705
+    },
+    {
+      "aggregate_p50_ms": 71,
+      "normal_run_ms": 7115,
+      "read_back_ms": 6152,
+      "read_back_pages": 101,
+      "read_first_page_p50_ms": 23,
+      "rerun_first_page_p50_ms": 326,
+      "saved_rows": 100010,
+      "target_rows": 100000,
+      "write_ms": 6860
+    }
+  ],
+  "restart_healthy_seconds": 0,
+  "scale": "gke",
+  "schema_version": 1,
+  "standing_domain": false,
+  "standing_template": null,
+  "storage": {
+    "bytes_per_row_primary": 69.7,
+    "docs": 10000500,
+    "index": "horse",
+    "primary_store_bytes": 696664566,
+    "replicas": 0,
+    "shards": 1,
+    "total_store_bytes": 696664566
+  },
+  "volume_gb": 50
+}

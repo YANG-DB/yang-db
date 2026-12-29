@@ -203,7 +203,7 @@ public class SearchBuilder {
                 return;
             }
             if (CompositeAggregationBuilder.class.isAssignableFrom(agg.getClass())) {
-                ((TermsAggregationBuilder) agg).size(size);
+                ((CompositeAggregationBuilder) agg).size(size);
                 return;
             }
         }

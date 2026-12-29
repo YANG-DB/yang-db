@@ -66,14 +66,37 @@ MATCH (g:Guild)<-[m:MemberOf]-(p:Person)-[o:Own]->(d:Dragon) RETURN g.id, g.name
 MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color SKIP 2 LIMIT 3
 ```
 
-- **Order.** Without `ORDER BY` the order of the groups is not defined.
+- **Order.** Groups that `ORDER BY` leaves equal come in the order of their keys, and so do all groups without an `ORDER BY`.
 - **No matches.** A count without keys answers one row with 0. A count with keys answers no rows.
 - **Dates.** A date key is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from
   the index's mapping; if the pattern's indices write the property in different formats, the key is the stored text. Plain rows
   (`RETURN d.birthDate`) always show the stored text.
+- **Numbers.** A number is the key the index holds: `1.9` in a field of whole numbers is `1`, and an empty text is `null`.
 - **Arrays.** A property that holds several values is one key, not one per value.
 - **Pages.** The first page computes all the groups; later pages read them from memory.
 - **Cursors.** The default, `paths` and `forwardPaths` cursors answer a count. Any other is refused with HTTP 400.
+
+## Who counts: OpenSearch or the engine
+
+For **one node**, OpenSearch counts the groups in one search and the engine reads no documents. This is the case for
+`MATCH (d:Dragon) WHERE d.power > 50 RETURN d.color, count(*)`. The traversal budgets and scan limits below don't apply then.
+
+The engine reads the matches and counts them itself, with the same result, when:
+
+- the pattern has a relationship, or there is a `count(DISTINCT ...)`;
+- a key is `d.id` or `d.type`, a `float`, an enum, a point or a vector;
+- the node's type has subtypes, lives in several indices, or is derived from a field;
+- the index may hold another value than the document: arrays of several values, `ignore_above`, `normalizer`, `null_value`, `copy_to`,
+  malformed values, or a text without a `keyword` sub-field;
+- a document has its own routing value;
+- a key is a text like `1.10` or `1e5`, or a whole number of 2^53 or more;
+- there are more groups than `fuse.aggregate.maxGroups`.
+
+To see which way a count took, run it with [`profile=true`](../../../info/profile.md): the node's step has one `count` request and no
+`search` when OpenSearch counted. If it could have but didn't, the engine's log says why.
+
+**After a mapping change, index the old documents again.** OpenSearch doesn't find a value that was stored before its field was mapped, or while
+`ignore_above` was lower. Such documents count as having no value, as they do in a `WHERE`.
 
 ## What is refused
 
@@ -112,7 +135,7 @@ MATCH (d:Dragon) RETURN DISTINCT d.color, count(*)
 
 ## When a limit is hit: a partial answer
 
-The engine reads every match to count it, so the time grows with the matches, not with the groups. When a limit stops it, you get the
+When the engine reads the matches to count them, the time grows with the matches, not with the groups. When a limit stops it, you get the
 numbers so far **and a flag on every page**. The flag says what was cut, what that does to the numbers, and how to get the
 full answer:
 

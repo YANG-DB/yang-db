@@ -40,7 +40,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
 | Aggregate over saved results | Yes, from **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
-| Count and group in Cypher (`RETURN d.color, count(*)`) | Yes, from **0.22.0**: [Counting in Cypher](../tutorial/sample/dragons/cypher-count.md). The engine reads the matches to count them, under the traversal budgets. **Finish a rolling upgrade before you use it**: an older task that reads a saved query with a count answers plain rows |
+| Count and group in Cypher (`RETURN d.color, count(*)`) | Yes, from **0.22.0**: [Counting in Cypher](../tutorial/sample/dragons/cypher-count.md). OpenSearch counts the groups of one node type; for a pattern with relationships the engine reads the matches, under the traversal budgets. No new permission is needed. **Finish a rolling upgrade before you use it**: an older task that reads a saved query with a count answers plain rows |
 | Load a large CSV through the engine | Yes, from **0.15.0**: each posted file is sent in chunks (10,000 rows / 5 MB by default), rejected chunks are retried, and the loaded indices are refreshed once at the end. Needs write on the indices it loads and the settings calls listed in step 1 |
 | Smaller indices (ZSTD codec), shards and replicas from config | Yes, from **0.16.0**, for **new** indices only: see "Index settings" below. Whether your domain's OpenSearch version allows the ZSTD codecs is **unchecked** |
 | Guards against a runaway query | Yes, from **0.17.0** (F26): traversal budgets cap the nodes, frontier, relationships per node and time of one cursor; see [Traversal budgets](#traversal-budgets) |
@@ -254,7 +254,8 @@ review, with the reason for each element, and changes nothing. `POST /fuse/mappi
 `POST /fuse/mapping/register` checks it, then registers it. From a shell, `tools/map_index.py` does the same against your
 engine's URL; the [guide](../tutorial/map-your-indices.md) walks through it. Neither needs a permission beyond those of the role
 below (`read` and `indices:admin/mappings/get` on the indices you point it at). See the
-[spec](../spec/mapping/SPEC.md).
+[spec](../spec/mapping/SPEC.md). Fields you will group, count or sum need a mapping chosen for it (keyword, `ignore_above`, number types,
+`doc_values`): [Map for aggregation](../tutorial/map-your-indices.md#map-for-aggregation).
 
 ## Step 3. Build the engine image
 
