@@ -27,6 +27,7 @@ import org.opensearch.action.bulk.BulkRequest;
 import org.opensearch.action.bulk.BulkResponse;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.core.rest.RestStatus;
+import org.opensearch.transport.client.Client;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,6 +40,10 @@ import java.util.function.IntFunction;
  * A rejected bulk (429, {@code rejected_execution_exception}) is retried with a doubling backoff; only the rejected items
  * of a partly accepted bulk are retried. A chunk that still fails is reported, and the next chunks are still sent: rows
  * already loaded are never failed.
+ * <p>
+ * With {@link LoadSettings#inFlight()} above 1 a load reads on while earlier bulks are on their way ({@link ParallelBulks}):
+ * at most that many chunks are held, counting the one being filled. The rows are then stored and reported in the order the
+ * bulks are answered, so when an id comes twice in one load, which of the two rows is stored isn't fixed.
  */
 public class ChunkedBulkLoader {
     private static final Logger logger = LoggerFactory.getLogger(ChunkedBulkLoader.class);
@@ -55,15 +60,28 @@ public class ChunkedBulkLoader {
     private final LoadSettings settings;
     private final BulkSender sender;
     private final Sleeper sleeper;
+    /** null: one bulk at a time, through {@link #sender} */
+    private final Client client;
 
+    /** sends with {@code client}, up to {@link LoadSettings#inFlight()} bulks at once */
+    public ChunkedBulkLoader(LoadSettings settings, Client client) {
+        this(settings, request -> client.bulk(request).actionGet(), Thread::sleep, settings.inFlight() > 1 ? client : null);
+    }
+
+    /** sends one bulk at a time */
     public ChunkedBulkLoader(LoadSettings settings, BulkSender sender) {
         this(settings, sender, Thread::sleep);
     }
 
     public ChunkedBulkLoader(LoadSettings settings, BulkSender sender, Sleeper sleeper) {
+        this(settings, sender, sleeper, null);
+    }
+
+    private ChunkedBulkLoader(LoadSettings settings, BulkSender sender, Sleeper sleeper, Client client) {
         this.settings = settings;
         this.sender = sender;
         this.sleeper = sleeper;
+        this.client = client;
     }
 
     /** sends {@code requests} in chunks: the same as adding them one by one to an {@link #open} load */
@@ -73,7 +91,7 @@ public class ChunkedBulkLoader {
         chunks.close();
     }
 
-    /** a load whose rows are added one by one: only the chunk being filled is held */
+    /** a load whose rows are added one by one: only the chunk being filled and those in flight are held */
     public Chunks open(Response upload) {
         return new Chunks(upload);
     }
@@ -89,9 +107,12 @@ public class ChunkedBulkLoader {
         private List<IndexRequest> current = new ArrayList<>();
         private long bytes;
         private int sent;
+        /** null: each chunk is answered before {@link #add} returns */
+        private final ParallelBulks bulks;
 
         private Chunks(Response upload) {
             this.upload = upload;
+            this.bulks = client == null ? null : new ParallelBulks(settings.inFlight(), settings, client, answer -> { });
         }
 
         public void add(IndexRequest request) {
@@ -102,34 +123,58 @@ public class ChunkedBulkLoader {
             bytes += size;
         }
 
-        /** sends the last chunk and reports the chunks that failed */
+        /** sends the last chunk, waits for the chunks in flight and reports those that failed */
         public void close() {
             if (!current.isEmpty())
                 flush();
+            if (bulks != null)
+                orAbandon(bulks::finish);
             failedChunks.forEach(failure -> upload.failure(failure.apply(sent)));
         }
 
         private void flush() {
-            sent++;
-            sendChunk(current, sent, upload, failedChunks);
+            List<IndexRequest> chunk = current;
+            int number = ++sent;
             current = new ArrayList<>();
             bytes = 0;
+            if (bulks == null) {
+                sendChunk(chunk, number, sender, settings.retries(), upload, failedChunks);
+            } else if (Thread.currentThread().isInterrupted()) {
+                failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: not sent, the load was interrupted",
+                        number, total, chunk.size())));
+            } else {
+                orAbandon(() -> bulks.send(bulk(chunk), (answer, retries) -> sendChunk(chunk, number, answer, retries, upload, failedChunks)));
+            }
+        }
+
+        /** an interrupted wait: the bulks in flight are still counted, and {@link #flush} sends no other but reports its rows */
+        private void orAbandon(Runnable wait) {
+            try {
+                wait.run();
+            } catch (IllegalStateException e) {
+                bulks.abandon();
+            }
         }
     }
 
-    private void sendChunk(List<IndexRequest> chunk, int number, Response upload, List<IntFunction<FuseError>> failedChunks) {
+    private static BulkRequest bulk(List<IndexRequest> requests) {
+        BulkRequest bulk = new BulkRequest();
+        requests.forEach(bulk::add);
+        return bulk;
+    }
+
+    private void sendChunk(List<IndexRequest> chunk, int number, BulkSender sender, int retries, Response upload,
+                           List<IntFunction<FuseError>> failedChunks) {
         List<IndexRequest> pending = chunk;
         long wait = settings.backoffMs();
         for (int attempt = 0; ; attempt++) {
             List<IndexRequest> rejected = new ArrayList<>();
             try {
-                BulkRequest bulk = new BulkRequest();
-                pending.forEach(bulk::add);
-                BulkItemResponse[] items = sender.send(bulk).getItems();
+                BulkItemResponse[] items = sender.send(bulk(pending)).getItems();
                 for (BulkItemResponse item : items) {
                     if (!item.isFailed()) {
                         upload.success(item.getId());
-                    } else if (item.getFailure().getStatus() == RestStatus.TOO_MANY_REQUESTS && attempt < settings.retries()) {
+                    } else if (item.getFailure().getStatus() == RestStatus.TOO_MANY_REQUESTS && attempt < retries) {
                         rejected.add(pending.get(item.getItemId()));
                     } else {
                         FuseError commitFailed = new FuseError("commit failed", item.getFailure().toString());
@@ -141,7 +186,7 @@ public class ChunkedBulkLoader {
                     return;
                 pending = rejected;
             } catch (Exception err) {
-                if (!isRejection(err) || attempt >= settings.retries()) {
+                if (!isRejection(err) || attempt >= retries) {
                     int rows = pending.size();
                     failedChunks.add(total -> new FuseError("commit failed", String.format("bulk %d of %d (%d rows) failed: %s",
                             number, total, rows, err)));
@@ -149,7 +194,7 @@ public class ChunkedBulkLoader {
                     return;
                 }
             }
-            logger.warn("bulk {} rejected, retry {} of {} in {} ms", number, attempt + 1, settings.retries(), wait);
+            logger.warn("bulk {} rejected, retry {} of {} in {} ms", number, attempt + 1, retries, wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {

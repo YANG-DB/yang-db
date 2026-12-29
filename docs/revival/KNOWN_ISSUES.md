@@ -486,10 +486,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Effect:** a setting above 2,147,483,647 (or a harness doubling more than 1,073,741,823 rows) makes every search without its own limit fail instead of clamping or refusing the setting at start.
 - **Worked around** in the harness (`smoke.sh` `budget_overrides`): the value never passes 2,147,483,647, with a test. The engine is not changed: the fix is to clamp or refuse the setting where the configuration is read.
 
-### Q101 — A load request keeps one bulk in flight: a single load cannot use more than one write at a time · **open** (found 2026-12-28 in the 100 GB load plan, [LOAD_100GB_PLAN](../benchmarks/LOAD_100GB_PLAN.md); an engine item for 0.22.0 or later)
+### Q101 — A load request keeps one bulk in flight: a single load cannot use more than one write at a time · **fixed** (opt-in: `load.bulk.inFlight`, default 1; found 2026-12-28 in the 100 GB load plan, [LOAD_100GB_PLAN](../benchmarks/LOAD_100GB_PLAN.md))
 - **How found:** reading `ChunkedBulkLoader`: it fills a bulk (`load.bulk.maxRows` 10,000 or `maxMb` 5), sends it and waits for the answer before it parses on. Measured 30,935 rows/s for 20,000,000 rows, one 10,000-row cycle every 323 ms (derived), while a slice test that copied index to index with 4 bulks in flight reached 54,219 rows/s against 19,948 with one. A projection went 1.9 times faster from 1 to 4 bulks.
 - **Effect:** loading 100 GB (1.4 billion rows) through one request stream takes about 12.5 hours (derived). The harness now works around it with up to 8 parallel load requests (`load_streams`), which does not help a user who sends one request.
-- **Not fixed.** The change is in the engine (several bulks in flight inside one load request, with the REST client's 10 connections per host as the limit) and needs a release; no estimate of the gain exists beyond the analogy above until the load sweep has run.
+- **Fix:** set `load.bulk.inFlight` (1 to 8; the engine refuses to start on another number) in the engine's configuration, for example
+  `load.bulk.inFlight = 4`. A CSV or graph load then reads on while earlier bulks are on their way, as a projection does (`ParallelBulks`). It
+  holds at most that many bulks, counting the one it fills. The default, 1, sends and answers as before.
+- **Above 1:** rows are stored, and their ids listed in the answer, in the order the bulks are answered, not the file's order. When one file has
+  an id twice, which row is stored isn't fixed (with 1, an insert keeps the first and an upsert the last). Rows and failures are counted as
+  before. An interrupted load waits for the bulks in flight, starts no other and
+  reports the rows it didn't send. As before, a retry that is interrupted on its way counts as failed, though its rows may be stored.
+- **The gain is not measured.** The AWS sweep with parallel load streams measures several requests, not this setting; a comparison of 1 against
+  more bulks in flight in one request needs a later run. Tested with a stub client only (`LoadBulksInFlightTest`).
 
 ### Q102 — A refusal thrown while a page is read answered HTTP 500 `Cursor Error`, not its own 400 or 422 · **fixed** (0.22.0; found 2026-12-28 by the audit of F18 slice 3)
 - **How found:** reading the code. `LoggingCursor`, around every cursor, let only a budget's refusal through (Q53) and wrapped any other. The text survived, the status and code didn't. Slice 3's refusals (a sum out of range, a value that isn't a number) are thrown there.
