@@ -23,7 +23,7 @@ node) and slice 3 (`sum`, `avg`, `min`, `max`) come later. **The case list is a 
 The scales are the `scale_rows` of the workflow: **1,000,000, 10,000,000 and 100,000,000** generated rows (the harness caps nothing; this page says which scales
 were measured, none yet). The loaded Horse type of the tutorial has four properties (`name`, `weight`, `maxSpeed`, `distance`) and none with 10,000 or
 1,000,000 values or a skewed one, so **the harness adds its own keys**. It registers the ontology `DragonsAggBench` (Dragons, Horse with more properties) over the
-same indices and loads `scale_rows` rows through the engine's CSV route, ids from 1,000,000,000:
+same indices and loads `scale_rows` rows through the engine's CSV route, ids from 1,000,000,000 (above the preceding load's ids with `--load-rows`: the next multiple of 1,000,000,000 above its last id; own row count `agg_rows`):
 
 | Key | Distinct values | Shape | How it is made |
 |---|--:|---|---|

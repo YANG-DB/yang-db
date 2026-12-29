@@ -101,10 +101,39 @@ def get(d, *path):
 
 def measure_rows(d):
     """[(label, value text or None)] for one scale's result: every row of the table, None = not measured."""
+    partial = ["Results", "partial: the run was cut off, only what was measured before is here"]
     r = [("Bulk load, seconds", num(get(d, "bulk_load", "seconds"), "s")),
          ("Bulk load, rows per second", num(get(d, "bulk_load", "rows_per_second"), "rows/s"))]
+    bl = get(d, "bulk_load") or {}
+    if bl.get("workers") is not None:   # only a run that recorded its load streams; older files render as before
+        r.append(("Bulk load, requests in flight at once (streams)", num(bl.get("workers"))))
+        if bl.get("shards") is not None:
+            r.append(("Primary shards of the data index (latency is not comparable with a run on another count)", num(bl.get("shards"))))
+        if bl.get("request_seconds_p50") is not None or bl.get("request_seconds_p95") is not None:
+            r.append(("Bulk load, seconds per request, p50 / p95", f"{num(bl.get('request_seconds_p50')) or 'n/a'} / {num(bl.get('request_seconds_p95')) or 'n/a'} s"))
+        for cp in bl.get("checkpoints") or []:
+            r.append((f"Bulk load checkpoint after {num(cp.get('requests_answered'))} requests: domain count against rows stored",
+                      f"{num(cp.get('rows_stored')) or 'n/a'} against {num(cp.get('rows_answered')) or 'n/a'}, " + ("matched" if cp.get("reconciled") else "DIFFERED")))
+    sweep = get(d, "load_sweep")
+    if isinstance(sweep, dict):   # only the load sweep run
+        r.append(("Load sweep: rows per step, primary shards", f"{num(sweep.get('rows_per_step')) or 'n/a'}, {num(sweep.get('shards')) or 'not recorded'}"))
+        for st in sweep.get("steps") or []:
+            t = f"Load sweep, {num(st.get('streams'))} stream(s): "
+            r += [(t + "rows per second", num(st.get("rows_per_second"), "rows/s")),
+                  (t + "seconds, failed rows", None if st.get("seconds") is None else f"{num(st['seconds'])} s, {num(st.get('failed_rows')) or 'n/a'} failed"),
+                  (t + "domain count against rows stored", None if st.get("count_reconciled") is None else
+                   f"{num(st.get('rows_stored')) or 'n/a'}, " + ("matched" if st["count_reconciled"] else "DIFFERED")),
+                  (t + "seconds per request, p50 / p95", None if st.get("request_seconds_p50") is None else
+                   f"{num(st['request_seconds_p50'])} / {num(st.get('request_seconds_p95')) or 'n/a'} s"),
+                  (t + "domain write rejections, CPU / heap after (highest node)", None if st.get("domain_write_rejected_during") is None and st.get("domain_cpu_percent_after") is None else
+                   f"{num(st.get('domain_write_rejected_during')) or 'n/a'}; {num(st.get('domain_cpu_percent_after')) or 'n/a'} % / {num(st.get('domain_heap_percent_after')) or 'n/a'} %"),
+                  (t + "engine CPU and heap", None)]   # the harness does not sample them: always "not measured"
+        if sweep.get("go") is not None:
+            r.append((f"Load sweep go / no-go ({num(sweep.get('go_rows_per_second'))} rows/s at 4 or 8 streams, 0 failed rows)", "go" if sweep["go"] else "no-go"))
     proj = get(d, "projection") or []
-    if not proj:
+    if d.get("partial"):
+        r.insert(0, tuple(partial))
+    if not proj and not isinstance(sweep, dict):
         r.append(("Projection: write, read-back and aggregate", None))
     for e in sorted(proj, key=lambda e: e.get("target_rows") or 0):
         t = f"Projection of about {num(e.get('target_rows'))} rows: "

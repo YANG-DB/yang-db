@@ -473,6 +473,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q95 — A consistent (Point in Time) cursor answers 500 `invalid id: [null]` when none of its indices exist · **open** (found 2026-12-26 in #576, not fixed)
 - With `"consistent": true` or `opensearch.paging.mode = pit`, a missing index is skipped when the plan has others; when none exists (also a nested type alone) the answer is 500, where the other routes now answer 400 (Q87).
 
+### Q100 — The engine casts `opensearch.default_search_size` to a 32-bit integer: above 1,073,741,823 rows every query without a limit fails · **open** (found 2026-12-28 in the 100 GB load plan, [LOAD_100GB_PLAN](../benchmarks/LOAD_100GB_PLAN.md), by reading the code; not fixed in the engine)
+- **How found:** reading `SearchBuilder.build`, not by a run. The AWS harness sets `opensearch.default_search_size` to twice the rows it loads (Q69's scan cap). Twice 1.4 billion rows is 2.8 billion, which the cast turns into -1,494,967,296, and OpenSearch's request builder refuses it: `[size] parameter cannot be negative`. Checked against OpenSearch 3.10.1's request class, **not** through the engine, and not at that row count.
+- **Effect:** a setting above 2,147,483,647 (or a harness doubling more than 1,073,741,823 rows) makes every search without its own limit fail instead of clamping or refusing the setting at start.
+- **Worked around** in the harness (`smoke.sh` `budget_overrides`): the value never passes 2,147,483,647, with a test. The engine is not changed: the fix is to clamp or refuse the setting where the configuration is read.
+
+### Q101 — A load request keeps one bulk in flight: a single load cannot use more than one write at a time · **open** (found 2026-12-28 in the 100 GB load plan, [LOAD_100GB_PLAN](../benchmarks/LOAD_100GB_PLAN.md); an engine item for 0.22.0 or later)
+- **How found:** reading `ChunkedBulkLoader`: it fills a bulk (`load.bulk.maxRows` 10,000 or `maxMb` 5), sends it and waits for the answer before it parses on. Measured 30,935 rows/s for 20,000,000 rows, one 10,000-row cycle every 323 ms (derived), while a slice test that copied index to index with 4 bulks in flight reached 54,219 rows/s against 19,948 with one. A projection went 1.9 times faster from 1 to 4 bulks.
+- **Effect:** loading 100 GB (1.4 billion rows) through one request stream takes about 12.5 hours (derived). The harness now works around it with up to 8 parallel load requests (`load_streams`), which does not help a user who sends one request.
+- **Not fixed.** The change is in the engine (several bulks in flight inside one load request, with the REST client's 10 connections per host as the limit) and needs a release; no estimate of the gain exists beyond the analogy above until the load sweep has run.
+
 ### Q85 follow-up (open) — a `shortestPath()` probe that runs out of traversal budget answers 500 while the final page answers 422
 - Noted in Q85 above; not changed. Open item, no owner decision yet.
 

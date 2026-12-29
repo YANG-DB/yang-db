@@ -7,7 +7,7 @@ fake `aws` command and a local stub server.
 
     python3 -m unittest discover -s .github/scripts -p 'test_aws_smoke.py'
 """
-import contextlib, http.server, importlib, importlib.util, io, json, os, re, urllib.error, urllib.parse, shutil, stat, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
+import contextlib, csv, types, http.server, importlib, importlib.util, io, json, os, re, urllib.error, urllib.parse, shutil, stat, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-smoke.yml")
@@ -1225,7 +1225,7 @@ class BulkAndMinimalRole(unittest.TestCase):
         self.assertLess(w.index("--phase probe"), w.index("--phase minimize"))
         self.assertLess(w.index("--phase minimize"), w.index("--phase refresh"))
         ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml")).read()
-        self.assertIn("--bulk-rows 20000 --projection-sizes 1000,10000 --restore-after-bulk", ci)
+        self.assertIn("--bulk-rows 20000 --bulk-request-rows 5000 --load-streams 2 --projection-sizes 10,1000,10000 --restore-after-bulk", ci)
 
 
 class FeatureChecks(unittest.TestCase):
@@ -4114,6 +4114,38 @@ class BulkLoadEngineBudget(unittest.TestCase):
         sc.new_results("off", "t3.small.search", 10, None, "2.19", "2026-12-18")
         self.assertIsNone(sc.results["engine_budget"])
 
+    # smoke.sh: default_search_size never passes the engine's 32-bit limit, and index_shards reaches the engine's config
+    def test_the_scan_cap_is_twice_the_rows_up_to_the_largest_32_bit_value_and_never_more(self):
+        for rows, want in (("1073741823", "2147483646"), ("1073741824", "2147483647"), ("1400000000", "2147483647"), ("100000000", "200000000")):
+            conf = self.extra_conf("engine", SMOKE_SCALE="large", SMOKE_BULK_ROWS=rows)
+            self.assertIn(f"\nopensearch.default_search_size = {want}\n", conf, rows)
+            self.assertIn(f"fuse.traversal.budget.maxNodes = {min(2 * int(rows), 2147483647)}\n", conf, rows)
+            self.assertNotRegex(conf, r"= -\d", rows)
+
+    def test_the_sweep_sizes_the_caps_to_all_four_loads(self):
+        env = dict(SMOKE_PROJECTION_RUN="true", SMOKE_USE_EXISTING_DOMAIN="true", SMOKE_EXISTING_DOMAIN="abc", SMOKE_PROJECTION_ROWS="10000000")
+        one = self.sh("image-args", **env).stdout
+        sweep = self.sh("image-args", SMOKE_LOAD_SWEEP="true", **env).stdout
+        self.assertIn("opensearch.default_search_size=20000000", one)
+        self.assertIn("opensearch.default_search_size=80000000", sweep)
+
+    def test_the_shard_setting_is_written_only_when_asked_for_and_in_both_configs(self):
+        for command in ("engine", "refresh"):
+            self.assertNotIn("index.shards", self.extra_conf(command, SMOKE_SCALE="large"), command)
+            self.assertNotIn("index.shards", self.extra_conf(command, SMOKE_SCALE="large", SMOKE_INDEX_SHARDS=""), command)
+            self.assertIn("\nopensearch.index.shards = 6\n", self.extra_conf(command, SMOKE_SCALE="large", SMOKE_INDEX_SHARDS="6"), command)
+        self.assertIn("\nopensearch.index.shards = 24\n", self.extra_conf("engine", SMOKE_INDEX_SHARDS="24"))
+
+    def test_streams_shards_and_sweep_reach_the_check_arguments_and_nothing_else_changes(self):
+        env = dict(SMOKE_PROJECTION_RUN="true", SMOKE_USE_EXISTING_DOMAIN="true", SMOKE_EXISTING_DOMAIN="abc", SMOKE_PROJECTION_ROWS="1000000")
+        base = "--phase projection --bulk-rows 1000000 --bulk-request-rows 250000 --projection-sizes 100000,1000000"
+        self.assertEqual(base + "\n", self.sh("projection-args", **env).stdout)
+        self.assertEqual(base + " --load-streams 8 --index-shards 6\n", self.sh("projection-args", SMOKE_LOAD_STREAMS="8", SMOKE_INDEX_SHARDS="6", **env).stdout)
+        self.assertEqual(base + " --index-shards 6 --load-sweep\n", self.sh("projection-args", SMOKE_LOAD_SWEEP="true", SMOKE_INDEX_SHARDS="6", **env).stdout)
+        for bad in ({"SMOKE_LOAD_STREAMS": "9"}, {"SMOKE_INDEX_SHARDS": "25"}, {"SMOKE_LOAD_SWEEP": "true", "SMOKE_LOAD_STREAMS": "2"}):
+            r = self.sh("projection-args", **bad, **env)
+            self.assertEqual(2, r.returncode, bad)
+
 
 PROJECTION_WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-projection-smoke.yml")
 EC2_WORKFLOW = os.path.join(ROOT, ".github", "workflows", "aws-engine-ec2-smoke.yml")
@@ -4442,7 +4474,7 @@ else: sys.exit("unexpected call " + call)
             self.put("checks.log", "")
             self.assertEqual(code, self.ec2("on-instance", script=d, SMOKE_SLICE_TEST=on, **env).returncode)
             self.assertEqual(ran, f"slice_test.py --endpoint {self.ENDPOINT} --split-phases --results-json results.json --summary summary.md" in self.get("checks.log"))
-        want = f"agg_bench.py --endpoint {self.ENDPOINT} --rows 100000 --results-json results.json --summary summary.md"
+        want = f"agg_bench.py --endpoint {self.ENDPOINT} --rows 100000 --load-rows 100000 --results-json results.json --summary summary.md"
         for slice_on, agg_on, code, ran_slice, ran_agg in (("false", "true", 0, False, True), ("true", "true", 0, True, True), ("false", "false", 0, False, False), ("false", "true", 3, False, False)):
             self.put("checks", f'#!/usr/bin/env bash\necho "$*" >> "{self.tmp}/checks.log"\nexit {code}\n')
             self.put("checks.log", "")
@@ -4482,6 +4514,74 @@ else: sys.exit("unexpected call " + call)
         self.assertEqual(("ec2", "m7g.2xlarge", True), tuple(json.loads(self.get("r.json"))[k] for k in ("scale", "engine_host", "standing_domain")))
         sc.new_results("small")
         self.assertIsNone(sc.results["engine_host"])
+
+    def test_load_streams_shards_and_sweep_are_checked_before_any_aws_call_and_default_to_todays_run(self):
+        self.assertEqual(0, self.ec2("preflight", SMOKE_LOAD_STREAMS="8", SMOKE_INDEX_SHARDS="6").returncode)
+        for key, bad, said in (("SMOKE_LOAD_STREAMS", "0", "load_streams"), ("SMOKE_LOAD_STREAMS", "9", "load_streams"), ("SMOKE_LOAD_STREAMS", "2; id", "load_streams"),
+                               ("SMOKE_INDEX_SHARDS", "0", "index_shards"), ("SMOKE_INDEX_SHARDS", "25", "index_shards"), ("SMOKE_INDEX_SHARDS", "$(id)", "index_shards"),
+                               ("SMOKE_LOAD_SWEEP", "yes", "load_sweep")):
+            r = self.ec2("preflight", **{key: bad})
+            self.assertEqual(2, r.returncode, (key, bad))
+            self.assertIn(said, r.stderr)
+        r = self.ec2("preflight", SMOKE_LOAD_SWEEP="true", SMOKE_LOAD_STREAMS="4")
+        self.assertEqual(2, r.returncode)
+        self.assertIn("leave load_streams at 1", r.stderr)
+        for off in ({}, {"SMOKE_LOAD_STREAMS": "1", "SMOKE_INDEX_SHARDS": "", "SMOKE_LOAD_SWEEP": "false"}):
+            self.put("instance", "running")
+            self.assertEqual(0, self.ec2("start", **off).returncode)
+        log = self.get("instance.log")
+        self.assertNotIn("--load-streams", log)
+        self.assertNotIn("--index-shards", log)
+        self.assertNotIn("--load-sweep", log)
+
+    def test_start_sends_the_streams_the_shards_and_the_sweep_to_the_instance(self):
+        self.put("instance", "running")
+        self.assertEqual(0, self.ec2("start", SMOKE_LOAD_STREAMS="8", SMOKE_INDEX_SHARDS="6").returncode)
+        log = self.get("instance.log")
+        self.assertIn("--setenv=SMOKE_INDEX_SHARDS=6", log)
+        self.assertIn("--load-streams 8 --index-shards 6", log)
+        self.put("instance.log", "")
+        self.assertEqual(0, self.ec2("start", SMOKE_LOAD_SWEEP="true", SMOKE_INDEX_SHARDS="6", SMOKE_PROJECTION_ROWS="10000000").returncode)
+        log = self.get("instance.log")
+        self.assertIn("--setenv=SMOKE_LOAD_SWEEP=true", log)
+        self.assertIn("--bulk-rows 10000000 ", log)
+        self.assertIn("--index-shards 6 --load-sweep", log)
+
+    def test_the_workflow_inputs_default_to_one_stream_the_images_shards_and_no_sweep(self):
+        code = self.workflow()
+        inputs = "\n".join(top_level_block(code, "on"))
+        for name, default in (("load_streams", '"1"'), ("index_shards", '""'), ("load_sweep", "false")):
+            block = re.search(rf"      {name}:\n((?:        .*\n)+)", inputs + "\n").group(1)
+            self.assertIn(f"default: {default}", block, name)
+        for line in ("SMOKE_LOAD_STREAMS: ${{ github.event.inputs.load_streams || '1' }}", "SMOKE_INDEX_SHARDS: ${{ github.event.inputs.index_shards }}",
+                     "SMOKE_LOAD_SWEEP: ${{ github.event.inputs.load_sweep || 'false' }}"):
+            self.assertIn(line, code)
+
+    def test_agg_bench_has_its_own_row_count_and_ids_above_the_loads(self):
+        self.assertEqual("--rows 1000000 --load-rows 1000000", self.ec2("agg-args", SMOKE_PROJECTION_ROWS="1000000").stdout.strip(), "no agg_rows: scale_rows, as before")
+        self.assertEqual("--rows 10000000 --load-rows 1400000000", self.ec2("agg-args", SMOKE_PROJECTION_ROWS="1400000000", SMOKE_AGG_ROWS="10000000").stdout.strip())
+        self.assertEqual("--rows 10000000 --load-rows 4000000000", self.ec2("agg-args", SMOKE_PROJECTION_ROWS="1000000000", SMOKE_AGG_ROWS="10000000",
+                                                                            SMOKE_LOAD_SWEEP="true").stdout.strip(), "a sweep stores four times the rows")
+        self.put("instance", "running")
+        self.assertEqual(0, self.ec2("start", SMOKE_AGG_BENCH="true", SMOKE_AGG_ROWS="10000000").returncode)
+        self.assertIn(" --setenv=SMOKE_AGG_ROWS=10000000 ", self.get("instance.log"))
+        with open(os.path.join(SMOKE, "ec2.sh")) as f:
+            code = f.read()
+        self.assertIn('agg_bench.py" --endpoint "$SMOKE_ENDPOINT" $(cmd_agg_args) --results-json', code)
+
+    def test_agg_rows_must_be_a_whole_number_and_a_load_of_more_than_100_million_rows_needs_it(self):
+        ok = dict(SMOKE_AGG_BENCH="true", SMOKE_PROJECTION_SIZES="100000")
+        self.assertEqual(0, self.ec2("preflight", SMOKE_PROJECTION_ROWS="1400000000", SMOKE_AGG_ROWS="10000000", **ok).returncode)
+        self.assertEqual(0, self.ec2("preflight", SMOKE_PROJECTION_ROWS="100000000", **ok).returncode)
+        r = self.ec2("preflight", SMOKE_PROJECTION_ROWS="1400000000", **ok)
+        self.assertEqual(2, r.returncode)
+        self.assertIn("set agg_rows", r.stderr)
+        for bad in ("0", "-5", "ten", "1;id", "1000000000000"):
+            r = self.ec2("preflight", SMOKE_PROJECTION_ROWS="1000000", SMOKE_AGG_ROWS=bad, **ok)
+            self.assertEqual(2, r.returncode, bad)
+            self.assertIn("agg_rows", r.stderr)
+        self.assertRegex(self.workflow(), r"(?m)^      agg_rows:\n(?:        .*\n)*?        type: string\n        default: \"\"$")
+        self.assertIn("SMOKE_AGG_ROWS: ${{ github.event.inputs.agg_rows }}", self.workflow())
 
     def workflow(self):
         with open(EC2_WORKFLOW) as f:
@@ -4866,3 +4966,296 @@ class ProjectionSmoke(unittest.TestCase):
         self.assertEqual("projection", out["scale"])
         self.assertEqual([100000], [e["target_rows"] for e in out["projection"]])
         self.assertEqual(40, out["projection_pool"]["cpu_percent_after_max"])
+
+
+class ParallelLoadStreams(unittest.TestCase):
+    """docs/benchmarks/LOAD_100GB_PLAN.md, PR 1: K load requests in flight, the index's primary shards, the load sweep, checkpoints and
+    part-way results. A stub engine and a stub domain count what they are sent; nothing here needs AWS."""
+
+    class Cluster:
+        """The engine and the domain in one: the engine route stores the ids of the CSV it gets, the domain counts them."""
+        def __init__(self, delay=0.0, fail_on=None, lose_after=None, shards="6"):
+            self.lock = threading.Lock()
+            self.delay, self.fail_on, self.lose_after, self.shards = delay, fail_on, lose_after, shards
+            self.docs, self.sent, self.firsts, self.inflight, self.peak, self.calls = set(), [], [], 0, 0, 0
+            self.lost = 0
+
+        def engine(self, method, url, body=None, timeout=0):
+            ids = [r[0] for r in csv.reader(io.StringIO(body.decode()))][1:]
+            with self.lock:
+                self.calls += 1
+                n = self.calls
+                self.inflight += 1
+                self.peak = max(self.peak, self.inflight)
+                self.firsts.append(ids[0])
+            try:
+                time.sleep(self.delay)
+                if self.fail_on == n:
+                    raise urllib.error.HTTPError(url, 500, "Server Error", {}, io.BytesIO(b"java.lang.OutOfMemoryError: Java heap space"))
+                with self.lock:
+                    self.sent += ids
+                    self.docs.update(ids)
+                    if self.lose_after is not None and len(self.docs) > self.lose_after:   # the domain silently keeps fewer than it was told
+                        self.lost = len(self.docs) - self.lose_after
+                return {"responses": [{"successes": [1] * len(ids), "failures": []}]}
+            finally:
+                with self.lock:
+                    self.inflight -= 1
+
+        def domain(self):
+            cluster = self
+
+            class D(ProductionChecks.FakeDomain):
+                def count(self, index, query=None):
+                    return len(cluster.docs) - cluster.lost
+
+                def call(self, method, path, body=None):
+                    if "_settings" in path:
+                        return 200, json.dumps({"horse": {"settings": {"index": {"number_of_shards": cluster.shards}}}})
+                    return 200, "{}"
+            return D()
+
+    def sc(self):
+        sc = HopExpectations().load()
+        sc.rows.clear(); sc.forbidden.clear()
+        sc.results.clear(); sc.new_results()
+        old = dict(sc.partial)
+        self.addCleanup(sc.partial.update, old)
+        self.addCleanup(setattr, sc, "engine_http", sc.engine_http)
+        self.addCleanup(setattr, sc, "CHECKPOINT_MIN_ROWS", sc.CHECKPOINT_MIN_ROWS)
+        sc.partial.update(path=None, written=False)
+        return sc
+
+    def test_k_streams_send_every_request_exactly_once_never_more_than_k_at_a_time_with_disjoint_ids(self):
+        sc = self.sc()
+        c = self.Cluster(delay=0.05)
+        sc.engine_http = c.engine
+        sc.check_bulk_load("f", c.domain(), 120, request_rows=10, streams=3)
+        self.assertEqual(12, c.calls)
+        self.assertEqual(3, c.peak, "three at a time: parallel, and never a fourth")
+        self.assertEqual(120, len(c.sent))
+        self.assertEqual(120, len(set(c.sent)), "no id is sent twice")
+        self.assertEqual({str(10_000_000 + i) for i in range(120)}, set(c.sent), "the ids are the row numbers, as with one stream")
+        self.assertEqual("pass", sc.rows[0][3])
+        self.assertIn(", 3 at a time", sc.rows[0][0])
+        b = sc.results["bulk_load"]
+        self.assertEqual((3, 12, 12, 120, 0), (b["workers"], b["requests"], b["requests_answered"], b["rows_stored"], b["failed_rows"]))
+        self.assertIsNotNone(b["rows_per_second"])
+        self.assertIsNotNone(b["request_seconds_p50"])
+        self.assertGreaterEqual(b["request_seconds_p95"], b["request_seconds_p50"])
+
+    def test_one_stream_sends_the_same_requests_in_the_same_order_as_before(self):
+        sc = self.sc()
+        c = self.Cluster()
+        sc.engine_http = c.engine
+        sc.check_bulk_load("f", c.domain(), 25, request_rows=10)
+        self.assertEqual([str(10_000_000 + i) for i in (0, 10, 20)], c.firsts)
+        self.assertEqual(1, c.peak)
+        self.assertEqual(1, sc.results["bulk_load"]["workers"])
+        self.assertNotIn("checkpoints", sc.results["bulk_load"])
+        self.assertNotIn("shards", sc.results["bulk_load"], "no shard count asked, none recorded")
+        self.assertEqual(["pass", "info"], [r[3] for r in sc.rows if not r[0].startswith("size on disk")])
+
+    def test_a_failed_request_stops_new_ones_lets_those_in_flight_end_and_leaves_no_rate(self):
+        sc = self.sc()
+        c = self.Cluster(delay=0.05, fail_on=2)
+        sc.engine_http = c.engine
+        sc.check_bulk_load("f", c.domain(), 400, request_rows=10, streams=4)
+        self.assertLessEqual(c.calls, 8, "no new request once one failed: only those in flight, plus what was taken before the failure was seen")
+        self.assertLess(c.calls, 40)
+        self.assertEqual(0, c.inflight)
+        b = sc.results["bulk_load"]
+        self.assertIsNone(b["rows_per_second"])
+        self.assertIsNone(b["seconds"])
+        self.assertIn("HTTP 500: java.lang.OutOfMemoryError", b["error"])
+        self.assertRegex(b["error"], r"^request \d+ of 40 \(10 rows, after \d+ s\)")
+        self.assertEqual(c.calls - 1, b["requests_answered"])
+        self.assertEqual("FAIL", sc.rows[0][3])
+        self.assertEqual(10 * b["requests_answered"], b["rows_stored"], "the answered rows are all in the domain")
+
+    def test_the_shards_asked_for_are_read_back_from_the_domain_and_a_different_count_fails(self):
+        sc = self.sc()
+        c = self.Cluster(shards="6")
+        sc.engine_http = c.engine
+        sc.check_bulk_load("f", c.domain(), 20, request_rows=10, streams=2, shards=6)
+        self.assertEqual(6, sc.results["bulk_load"]["shards"])
+        self.assertEqual(["pass"], [r[3] for r in sc.rows if r[0].startswith("primary shards")])
+        sc.rows.clear()
+        c2 = self.Cluster(shards="1")
+        sc.engine_http = c2.engine
+        sc.check_bulk_load("f", c2.domain(), 20, request_rows=10, shards=6)
+        self.assertEqual(["FAIL"], [r[3] for r in sc.rows if r[0].startswith("primary shards")])
+        self.assertEqual(1, sc.results["bulk_load"]["shards"])
+
+    def test_segments_end_at_the_checkpoint_percents_and_a_small_load_is_one_segment(self):
+        sc = self.sc()
+        self.assertEqual([100], sc.segment_bounds(100, 1_000_000, (10, 50, 100)))
+        self.assertEqual([10, 50, 100], sc.segment_bounds(100, sc.CHECKPOINT_MIN_ROWS, (10, 50, 100)))
+        self.assertEqual([1, 3, 5], sc.segment_bounds(5, sc.CHECKPOINT_MIN_ROWS, (10, 50, 100)), "rounded up, never past the last request")
+        self.assertEqual([4], sc.segment_bounds(4, sc.CHECKPOINT_MIN_ROWS, ()))
+        self.assertEqual([10, 50], sc.parse_percents("10,50"))
+        for bad in ("", "0", "101", "50,10", "10,10", "a", "10;50", "1000"):
+            self.assertIsNone(sc.parse_percents(bad), bad)
+
+    def test_a_checkpoint_reconciles_the_domains_count_and_writes_the_results_so_far(self):
+        sc = self.sc()
+        sc.CHECKPOINT_MIN_ROWS = 20
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "results.json")
+        sc.partial["path"] = path
+        c = self.Cluster()
+        seen = []
+        real = sc.save_partial
+        sc.save_partial = lambda: (real(), seen.append(json.load(open(path))["bulk_load"].get("requests_answered")))
+        self.addCleanup(setattr, sc, "save_partial", real)
+        sc.engine_http = c.engine
+        sc.check_bulk_load("f", c.domain(), 100, request_rows=10, streams=2, percents=(10, 50, 100))
+        cps = sc.results["bulk_load"]["checkpoints"]
+        self.assertEqual([1, 5], [x["requests_answered"] for x in cps])
+        self.assertEqual([10, 50], [x["rows_stored"] for x in cps])
+        self.assertTrue(all(x["reconciled"] for x in cps))
+        self.assertEqual(2 + 1, len(seen), "written at each checkpoint and at the end of the load")
+        with open(path) as f:
+            on_disk = json.load(f)
+        self.assertTrue(on_disk["partial"])
+        self.assertEqual(10, on_disk["bulk_load"]["requests_answered"])
+        self.assertEqual(2, len([r for r in sc.rows if r[0].startswith("bulk load checkpoint")]))
+
+    def test_a_count_that_differs_from_the_rows_answered_stops_the_load_and_the_part_way_file_says_so(self):
+        sc = self.sc()
+        sc.CHECKPOINT_MIN_ROWS = 20
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "results.json")
+        sc.partial["path"] = path
+        c = self.Cluster(lose_after=30)
+        sc.engine_http = c.engine
+        sc.check_bulk_load("f", c.domain(), 100, request_rows=10, percents=(10, 50, 100))
+        b = sc.results["bulk_load"]
+        self.assertEqual(5, b["requests_answered"], "stopped at the 50% checkpoint, not run on to the end")
+        self.assertIn("the domain holds", b["error"])
+        self.assertIsNone(b["rows_per_second"])
+        self.assertEqual(["pass", "FAIL"], [r[3] for r in sc.rows if r[0].startswith("bulk load checkpoint")])
+        with open(path) as f:
+            self.assertTrue(json.load(f)["partial"])
+
+    def test_a_cut_off_run_leaves_a_valid_results_file_and_the_final_write_replaces_it_without_doubling_the_counts(self):
+        sc = self.sc()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "results.json")
+        sc.partial["path"] = path
+        sc.add("first check", "-", "x", True)
+        sc.save_partial()
+        with open(path) as f:
+            cut = json.load(f)
+        self.assertTrue(cut["partial"])
+        self.assertEqual(1, cut["checks"]["passed"])
+        self.assertEqual(sc.RESULTS_SCHEMA_VERSION, cut["schema_version"])
+        sc.add("second check", "-", "y", True)
+        sc.finish_results(types.SimpleNamespace(results_json=path))
+        with open(path) as f:
+            final = json.load(f)
+        self.assertNotIn("partial", final)
+        self.assertEqual(2, final["checks"]["passed"])
+
+    def test_a_results_file_another_phase_wrote_is_never_replaced_by_a_part_way_write(self):
+        sc = self.sc()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "results.json")
+        with open(path, "w") as f:
+            f.write('{"schema_version": 1, "scale": "earlier"}')
+        sc.partial["path"] = path
+        sc.save_partial()
+        with open(path) as f:
+            self.assertEqual("earlier", json.load(f)["scale"])
+
+    def test_the_sweep_loads_each_stream_count_into_one_index_with_continuing_ids_and_reconciles_each_step(self):
+        sc = self.sc()
+        c = self.Cluster(delay=0.01)
+        sc.engine_http = c.engine
+        sc.check_load_sweep("f", c.domain(), 40, request_rows=5, shards=6)
+        sweep = sc.results["load_sweep"]
+        self.assertEqual([1, 2, 4, 8], [s["streams"] for s in sweep["steps"]])
+        self.assertEqual(160, len(c.sent))
+        self.assertEqual(160, len(set(c.sent)), "no id is used by two steps or two streams")
+        self.assertEqual(160, len(c.docs))
+        for s in sweep["steps"]:
+            self.assertEqual((40, 8, 8, 0, 40, True), (s["rows"], s["requests"], s["requests_answered"], s["failed_rows"], s["rows_stored"], s["count_reconciled"]), s)
+            self.assertIsNotNone(s["rows_per_second"])
+            self.assertIsNotNone(s["request_seconds_p95"])
+            self.assertIsNone(s["engine_cpu_percent"], "the harness does not sample the engine: not measured, never invented")
+            self.assertEqual(["engine_cpu_percent", "engine_heap_percent"], s["not_measured"])
+            self.assertIsNone(s["domain_cpu_percent_after"], "the stub domain answered nothing about CPU")
+        self.assertEqual(8, c.peak)
+        self.assertEqual(160, sc.results["bulk_rows"])
+        self.assertEqual(6, sweep["shards"])
+
+    def test_a_failed_sweep_step_ends_the_sweep_with_no_rate_and_no_go_or_no_go(self):
+        sc = self.sc()
+        c = self.Cluster(fail_on=10)   # the first step has 8 requests: the second step's second request
+        sc.engine_http = c.engine
+        sc.check_load_sweep("f", c.domain(), 40, request_rows=5)
+        steps = sc.results["load_sweep"]["steps"]
+        self.assertEqual([1, 2], [s["streams"] for s in steps])
+        self.assertIsNotNone(steps[0]["rows_per_second"])
+        self.assertIsNone(steps[1]["rows_per_second"])
+        self.assertIn("HTTP 500", steps[1]["error"])
+        self.assertIsNone(sc.results["load_sweep"]["go"], "neither the 4 nor the 8 stream step has a speed: not measured")
+
+    def test_go_needs_four_or_eight_streams_at_90000_rows_a_second_with_no_failed_row_and_a_matching_count(self):
+        sc = self.sc()
+        def step(streams, rate, failed=0, ok=True):
+            return {"streams": streams, "rows_per_second": rate, "failed_rows": failed, "count_reconciled": ok}
+        self.assertTrue(sc.sweep_go([step(1, 30000), step(4, 90000), step(8, 50000)]))
+        self.assertTrue(sc.sweep_go([step(8, 120000)]))
+        self.assertFalse(sc.sweep_go([step(1, 30000), step(4, 89999), step(8, 89999)]))
+        self.assertFalse(sc.sweep_go([step(4, 200000, failed=1), step(8, 200000, ok=False)]))
+        self.assertFalse(sc.sweep_go([step(2, 500000), step(4, 40000)]), "two streams do not decide it")
+        self.assertIsNone(sc.sweep_go([step(1, 30000), step(2, 50000)]))
+        self.assertIsNone(sc.sweep_go([step(4, None), step(8, None)]))
+
+    def test_the_projection_filter_gets_finer_when_the_load_is_over_1000_times_the_target(self):
+        sc = self.sc()
+        q = lambda w: f"MATCH (h:Horse) WHERE {w} RETURN *"
+        self.assertEqual(q("h.distance < 50"), sc.projection_query(1000, 20000))
+        self.assertEqual(q("h.distance < 1"), sc.projection_query(100000, 100_000_000), "exactly 0.1%: the filter alone is enough")
+        self.assertEqual(q("h.distance < 1 AND h.weight < 101"), sc.projection_query(10, 20000), "every 2,000th row: exactly 10 of 20,000")
+        self.assertEqual(q("h.distance < 1 AND h.maxSpeed < 11"), sc.projection_query(5, 20000), "every 3,000th row: 7 rows, never fewer than asked")
+        self.assertEqual(q("h.distance < 1 AND h.weight < 101 AND h.maxSpeed < 11"), sc.projection_query(100000, 1_400_000_000), "233,334 rows: the finest, still over")
+        self.assertEqual(q("h.distance < 1"), sc.projection_query(10_000_000, 14_000_000_001), "the finer ones would keep fewer than asked")
+        self.assertEqual(q("h.distance < 1000"), sc.projection_query(1_400_000_000, 1_400_000_000))
+        self.assertNotIn("LIMIT", sc.projection_query(10, 20000), "the projection cursors refuse a LIMIT")
+        # the generated rows really are every 2,000th / 3,000th / 6,000th for those filters
+        rows = range(12000)
+        pick = lambda f: sum(1 for i in rows if f(i))
+        self.assertEqual(6, pick(lambda i: i % 1000 < 1 and 100 + i % 400 < 101))
+        self.assertEqual(4, pick(lambda i: i % 1000 < 1 and 10 + i % 30 < 11))
+        self.assertEqual(2, pick(lambda i: i % 1000 < 1 and 100 + i % 400 < 101 and 10 + i % 30 < 11))
+
+    def test_the_sweep_phase_runs_init_and_the_sweep_only_and_the_arguments_are_checked(self):
+        sc = self.sc()
+        ran = []
+        orig = (sc.init_engine, sc.check_load_sweep, sc.check_bulk_load, sc.check_projection_scale, sc.write_summary)
+        sc.init_engine = lambda fuse: ran.append("init")
+        sc.check_load_sweep = lambda fuse, domain, rows, request_rows, shards=None: ran.append(("sweep", rows, request_rows, shards))
+        sc.check_bulk_load = lambda *a, **k: ran.append("load")
+        sc.check_projection_scale = lambda *a, **k: ran.append("projection")
+        sc.write_summary = lambda *a, **k: None
+        try:
+            base = ["--phase", "projection", "--local-opensearch", "http://127.0.0.1:1"]
+            self.assertEqual(0, sc.main(base + ["--bulk-rows", "10000000", "--bulk-request-rows", "250000", "--load-sweep", "--index-shards", "6"]))
+            self.assertEqual(["init", ("sweep", 10000000, 250000, 6)], ran)
+            ran.clear()
+            self.assertEqual(0, sc.main(base + ["--bulk-rows", "1000", "--projection-sizes", "100", "--load-streams", "4"]))
+            self.assertEqual(["init", "load", "projection"], ran)
+            for bad in (["--load-streams", "0"], ["--load-streams", "9"], ["--index-shards", "0"], ["--index-shards", "25"],
+                        ["--load-checkpoints", "50,10"]):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit, msg=str(bad)):
+                    sc.main(base + ["--bulk-rows", "1000", "--projection-sizes", "100"] + bad)
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit, msg="a sweep outside the projection phase"):
+                sc.main(["--local-opensearch", "http://127.0.0.1:1", "--bulk-rows", "1000", "--load-sweep"])
+        finally:
+            sc.init_engine, sc.check_load_sweep, sc.check_bulk_load, sc.check_projection_scale, sc.write_summary = orig

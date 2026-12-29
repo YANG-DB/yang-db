@@ -294,7 +294,7 @@ Bytes per row depends on the rows, so measure before you plan:
    (`null` means not measured: fix that before planning; no figure of a 20,000,000-row run exists yet).
 2. `python3 docs/deploy/aws/smoke/size_plan.py --target-gb 100 --from-results results.json --nodes 3 --volume-gb 100` prints the row count for a
    target of 100 GB of primary data (`--total` makes the target primary plus replicas), the primary and total size, and 85% of nodes x
-   `volume_gb`. Exit code 1 when it does not fit. A GB is 1024^3 bytes. `--bytes-per-row N` takes a figure you read yourself.
+   `volume_gb`. Exit code 1 when it does not fit. A GB is 1024^3 bytes; `--decimal` counts the target in 10^9 bytes instead (100 GB is then about 1.4 billion rows, not 1.5; the volumes stay in GiB). `--bytes-per-row N` takes a figure you read yourself.
 3. Primary plus replica copies must stay under the **low watermark: 85% of the raw disk (data nodes x volume_gb)**, or shards stop being
    allocated. Leave room for merges (a force-merge or a large merge can need as much free space as the shard), the translog, the saved-results index
    and the second copy while a node is replaced. The `after_projection` stages show the saved-results index growing: add it to the plan.
@@ -425,6 +425,40 @@ Standing domain only: it never creates, resizes or deletes a domain.
 | `long_run` | false | the run may outlast one job, see below |
 | `slice_test` | false | also measure [one projection in slices](#one-projection-in-slices-slice_test-built-2026-12-27-run-on-aws-at-5000000-rows); `scale_rows` at most 10,000,000 |
 | `agg_bench` | false | also run the [Cypher aggregation benchmark](#cypher-aggregation-benchmark-agg_bench-built-2026-12-28-not-yet-run-on-aws) on `scale_rows` generated rows of its own |
+| `agg_rows` | empty (`scale_rows`) | with `agg_bench`: the rows its benchmark loads; required above 100,000,000 `scale_rows`; its ids start above the load's last id |
+| `load_streams` | 1 | load requests in flight at once, 1 to 8 (built 2026-12-28, not yet run on AWS). 1 sends them one at a time, as every earlier run. See [parallel load streams](#parallel-load-streams-load_streams-index_shards-load_sweep) |
+| `index_shards` | empty (the image's 1) | primary shards of the data index, 1 to 24, set in the engine's config before it creates the indices; read back from the domain and checked |
+| `load_sweep` | false | instead of the load and the projections: `scale_rows` rows at 1, 2, 4 and 8 streams in turn, results under `load_sweep` |
+
+### Parallel load streams (`load_streams`, `index_shards`, `load_sweep`)
+
+Built 2026-12-28 for [the 100 GB load plan](../../../benchmarks/LOAD_100GB_PLAN.md); **not yet run on AWS**, so no speed is claimed here. The defaults (1 stream, the
+image's 1 shard, no sweep) send exactly the requests of every earlier run.
+
+- **`load_streams`** (1 to 8): the script keeps that many load requests in flight at once. Every request is sent once; its ids are the row numbers, so no two
+  streams share an id. One failed request stops new ones, lets those in flight end, and `bulk_load.error` names it; no rate is recorded. The engine's REST
+  client keeps 10 connections per host, so 8 is the most. `bulk_load` gains `workers`, `request_seconds_p50` and `request_seconds_p95`.
+- **`index_shards`**: `smoke.sh engine_conf` appends `opensearch.index.shards = N` to the engine's config, so every entity and relation index is created with N
+  primary shards (saved results stay at 1). The script reads `index.number_of_shards` of `horse` back and fails the run when it differs. Latency on N shards is
+  not comparable with a run on another count: `bulk_load.shards` and the report show it.
+- **Checkpoints and partial results.** A load of 100,000,000 rows or more runs in segments that end at 10%, 50% and 100% of its requests (`--load-checkpoints`).
+  At each one the requests in flight have ended, the index is refreshed, and the domain's count minus the count before must equal the rows the engine said it
+  stored; a difference stops the load (the rate would mean nothing). `results.json` is written at each checkpoint, at the end of the load and after each
+  projection with `"partial": true`; the final write replaces it. A run that is cut off keeps what was measured. `ec2.sh collect` already fetches
+  `results.json`; going on after an instance is lost is not built.
+- **`load_sweep`**: `scale_rows` rows at 1, 2, 4 and 8 streams in turn into one index (ids continue where the step before ended), no projections. Per step
+  in `load_sweep.steps`: `rows_per_second`, `failed_rows`, `rows_stored` against `count_reconciled`, `request_seconds_p50/p95`, `loader_cpu_seconds` (the load
+  script's own), the domain's write rejections during the step and its CPU and heap after it (read as the engine role; `null` when refused), and
+  `engine_cpu_percent` / `engine_heap_percent`, which are **not measured**: the harness does not sample the engine. `load_sweep.go` is `true` when the 4- or
+  8-stream step reached 90,000 rows/s with 0 failed rows and a matching count, `false` when neither did, `null` when neither has a speed. A step with a
+  failed row or a lost row ends the sweep. The caps (`maxNodes`, `timeoutMs`, `default_search_size`) are sized to all four loads. Needs `load_streams` 1.
+- **Never over 2,147,483,647.** `default_search_size` is twice the rows, but the engine casts it to a 32-bit integer ([Q100](../../../revival/KNOWN_ISSUES.md)): above
+  1,073,741,823 rows the doubled figure overflowed. `smoke.sh budget_overrides` now caps it, `maxNodes` and `timeoutMs` at 2,147,483,647.
+- **The projection at 1.4 billion rows.** The filter `h.distance < k` keeps at least 0.1% of the rows, so "100,000" would pick 1,400,000. When the load is more than
+  1,000 times the target the query uses a second field (every 2,000th, 3,000th or 6,000th row) instead; at 1.4 billion rows "100,000" still saves 233,334, the finest the generated rows allow. (No `LIMIT`: the projection cursors refuse one; a filter on `id` was not used: [Q90](../../../revival/KNOWN_ISSUES.md).) The second-field filters run against the engine in the CI rehearsal (a 10-row projection of 20,000 rows) and on AWS; a first run on a large load is the check.
+
+Dispatch of the 40,000,000-row sweep (the plan's go / no-go): `scale_rows=10000000`, `projection_sizes` empty, `load_sweep=true`, `index_shards=6`,
+`load_streams=1`, `engine_heap=8g`, `instance_type=m7g.2xlarge`, `data_nodes=3`, `engine_image` the workflow's default, `long_run` false, on a standing domain of 3 x `r8g.2xlarge.search` with 250 GiB each (the plan's shape; spin it up first with `aws-domain-up`).
 
 ### How it works
 
@@ -535,7 +569,10 @@ containers; the script outside the VM; rows/s of two rounds, 500,000 generated r
 ### Cypher aggregation benchmark (`agg_bench`, built 2026-12-28, not yet run on AWS)
 
 With `agg_bench` on, and only after a normal run that passed (and after the slice test, if on), the instance runs [agg_bench.py](agg_bench.py) with `--rows` set to
-`scale_rows`. It registers its own ontology variant, loads `scale_rows` generated Horse rows with keys of 10, 1,000, 10,000 and 1,000,000 distinct values (one skewed),
+`agg_rows` (empty: `scale_rows`). **Its ids start above the load's:** the load's ids run from 10,000,000 to 10,000,000 + rows - 1, and the benchmark's first id is the next multiple of
+1,000,000,000 above that (`--load-rows`), never below 1,000,000,000, so every earlier run keeps its ids and a 1,400,000,000-row load (last id 1,409,999,999) leaves the benchmark
+the range from 2,000,000,000: its inserts never meet a stored id. `agg_rows` keeps it from loading a second 100 GB: with more than 100,000,000 `scale_rows` the run is refused until `agg_rows` is set.
+It registers its own ontology variant, loads `agg_rows` generated Horse rows with keys of 10, 1,000, 10,000 and 1,000,000 distinct values (one skewed),
 times the F18 aggregate cases on the engine (1 cold and 3 warm runs, p50 and p95), and **checks every answer against an aggregation of its own over OpenSearch**: a mismatch
 fails the case and the workflow run. A syntax the engine refuses is `skipped`, never a failure. The plan, the data, the case table and the run sequence:
 [AGG_BENCHMARK_PLAN](../../../benchmarks/AGG_BENCHMARK_PLAN.md). Result key `agg_bench` in `results.json` (schema in the script's docstring); `null` is "not measured" (engine heap, GC and

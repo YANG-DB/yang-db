@@ -81,5 +81,20 @@ class SizePlan(unittest.TestCase):
         self.assertEqual(GB // 64, json.loads(out)["rows"])
 
 
+    def test_a_decimal_target_counts_gigabytes_of_a_billion_bytes_and_the_volumes_stay_in_gib(self):
+        p = sp.plan(100, 71.4, unit=sp.DECIMAL_GB)
+        self.assertEqual(int(100 * 10 ** 9 // 71.4), p["rows"])
+        self.assertAlmostEqual(1.4e9, p["rows"], delta=2e6)
+        self.assertEqual(100 * GB // 64, sp.plan(100, 64)["rows"], "the default stays GiB")
+        w = sp.plan(100, 71.4, nodes=3, volume_gb=250, unit=sp.DECIMAL_GB)
+        self.assertEqual(int(3 * 250 * GB * 0.85), w["watermark_bytes"])
+        self.assertTrue(w["fits"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(0, sp.main(["--target-gb", "100", "--decimal", "--bytes-per-row", "71.4", "--nodes", "3", "--volume-gb", "250"]))
+        self.assertIn("rows to load: 1,400,560,224", out.getvalue())
+        self.assertIn("primary on disk: 100.0 GB", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

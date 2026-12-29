@@ -72,7 +72,15 @@ results.json (--results-json PATH, schema_version 1; the benchmark report docs/b
   engine_budget ({maxNodes, timeoutMs, opensearch.default_search_size} smoke.sh raised for a bulk load, from --engine-budget; null = the image's own caps),
   bulk_load {seconds, rows_per_second (both null unless every request was answered), requests, request_rows,
   requests_answered, rows_stored (the domain's Horse count after minus before), failed_rows, error (the HTTP status and the
-  start of the answer of the request that stopped the load, or the first failed row; masked)}, projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
+  start of the answer of the request that stopped the load, or the first failed row; masked)},
+  and, for a load run by this version, bulk_load also has: workers (load requests in flight at once, --load-streams), request_seconds_p50 / request_seconds_p95,
+  shards (the domain's number_of_shards of the data index, read back, only with --index-shards), checkpoints [{requests_answered, rows_answered,
+  rows_stored, seconds, reconciled}] (only a load of 100,000,000 rows or more); then
+  load_sweep (only --load-sweep: {rows_per_step, request_rows, shards, go_rows_per_second, go (true | false | null: no speed at 4 or 8 streams),
+  steps [{streams, rows, seconds, rows_per_second (null unless the step finished), requests, requests_answered, failed_rows, rows_stored,
+  count_reconciled, request_seconds_p50/p95, loader_cpu_seconds, domain_write_rejected_during, domain_cpu_percent_after, domain_heap_percent_after
+  (null when the domain refused the reading), engine_cpu_percent, engine_heap_percent (always null: not sampled), not_measured, error}]}),
+  partial (true only in a file written part-way: a run that was cut off; the final write has no such key), projection [{target_rows, saved_rows, normal_run_ms, write_ms, read_back_ms,
   read_back_pages, aggregate_p50_ms, rerun_first_page_p50_ms, read_first_page_p50_ms; after a failed write also write_error
   (the HTTP status and the start of the engine's answer, masked; for a failed background projection its progress and up to
   2,000 characters of its `error`, masked) and write_failed_after_ms}], latency_ms {probe: {p50, p95, max, runs}},
@@ -414,6 +422,26 @@ def projection_where(target_rows, bulk_rows):
     return f"h.distance < {k}"
 
 
+# Finer filters than distance < 1 (every 1,000th row): a second field narrows it. The generated rows have distance = row % 1000, weight = 100 + row % 400,
+# maxSpeed = 10 + row % 30, so (distance < 1 and weight < 101) is every 2,000th row, (distance < 1 and maxSpeed < 11) every 3,000th, all three every 6,000th.
+FINE_FILTERS = [(6000, "h.distance < 1 AND h.weight < 101 AND h.maxSpeed < 11"), (3000, "h.distance < 1 AND h.maxSpeed < 11"), (2000, "h.distance < 1 AND h.weight < 101")]
+
+
+def projection_query(target_rows, bulk_rows):
+    """The query a projection of about target_rows rows runs on the generated Horse rows: the filter of projection_where, and when even
+    its finest filter (distance < 1, 0.1% of the rows) picks more than the target (a load of more than 1,000 times the target: 1.4 billion
+    rows against "100,000" picks 1,400,000) the FINE_FILTERS entry with the fewest rows that still keeps at least the target. When even every 6,000th
+    row is more than the target (233,334 rows at 1.4 billion) the finest is used and the run saves more than asked: saved_rows says how many. (A LIMIT is not
+    used: the projection cursors refuse one, and a filter on id answers no rows, KNOWN_ISSUES Q90.)"""
+    if bulk_rows <= 1000 * target_rows:
+        return f"MATCH (h:Horse) WHERE {projection_where(target_rows, bulk_rows)} RETURN *"
+    where = "h.distance < 1"   # keeps at least the target: bulk_rows > 1000 * target_rows
+    for every, text in sorted(FINE_FILTERS):   # the largest step that still keeps at least the target
+        if -(-bulk_rows // every) >= target_rows:
+            where = text
+    return f"MATCH (h:Horse) WHERE {where} RETURN *"
+
+
 RUN_PAGE_SIZE = 10000   # rows asked per page when a normal run is counted: pages, never one page of everything
 
 
@@ -535,8 +563,8 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
     query run normally, run with the projection cursor (the write), read back page by page and aggregated. Every time is
     measured here. The rows saved must equal the rows of the normal run (a FAIL otherwise)."""
     for target in targets:
-        where, label = projection_where(target, bulk_rows), f"about {target} rows"
-        q = f"MATCH (h:Horse) WHERE {where} RETURN *"
+        label = f"about {target} rows"
+        q = projection_query(target, bulk_rows)
         entry = {"target_rows": target, "saved_rows": None, "normal_run_ms": None, "write_ms": None, "read_back_ms": None,
                  "read_back_pages": None, "aggregate_p50_ms": None, "rerun_first_page_p50_ms": None, "read_first_page_p50_ms": None}
         results.setdefault("projection", []).append(entry)
@@ -586,6 +614,7 @@ def check_projection_scale(fuse, domain, bulk_rows, targets, page_size=1000):
             # an HTTPError body can be read once: the write's handler above already did
             add(f"projection, {label}", "-", entry.get("write_error", error_text(e))
                 + (f" after {entry['write_failed_after_ms']} ms" if "write_failed_after_ms" in entry else ""), False)
+        save_partial()
 
 
 def parse_projection_sizes(text, bulk_rows):
@@ -610,16 +639,18 @@ def init_engine(fuse):
     add("engine init (id generator, Dragons ontology, indices)", "-", "done", True)
 
 
-def pool_snapshot(domain):
+def pool_snapshot(domain, quiet=False):
     """As the master user: the write and search thread pool rejection counters (sum over the data nodes) and the highest CPU and heap
-    percent of any node, now. None for a figure the domain did not answer."""
+    percent of any node, now. None for a figure the domain did not answer. quiet: a refusal (403) is not recorded as a failure of the
+    run, the figure is just null (the load sweep reads this as the engine role)."""
+    call = getattr(domain, "call_quiet", domain.call) if quiet else domain.call
     snap = {"write_rejected": None, "search_rejected": None, "cpu_percent_max": None, "heap_percent_max": None}
-    status, text = domain.call("GET", "/_nodes/stats/thread_pool")
+    status, text = call("GET", "/_nodes/stats/thread_pool")
     if status == 200:
         nodes = json.loads(text or "{}").get("nodes", {})
         for pool in ("write", "search"):
             snap[pool + "_rejected"] = sum((n.get("thread_pool", {}).get(pool, {}) or {}).get("rejected", 0) for n in nodes.values())
-    status, text = domain.call("GET", "/_nodes/stats/os,jvm")
+    status, text = call("GET", "/_nodes/stats/os,jvm")
     if status == 200:
         nodes = json.loads(text or "{}").get("nodes", {}).values()
         cpu = [(n.get("os", {}).get("cpu", {}) or {}).get("percent") for n in nodes]
@@ -651,56 +682,270 @@ def bulk_requests(n, request_rows):
     return [(i, min(step, n - i)) for i in range(0, n, step)]
 
 
-def check_bulk_load(fuse, domain, n, restore=False, request_rows=0):
-    """n generated Horse rows through the engine's CSV route, in requests of at most request_rows rows (0: one request).
-    The engine holds a whole request in memory while it loads it (the CSV, a document per row, an index request per row, the
-    id of every stored row in the answer), so the request size is the client's lever on the engine's heap. A request that
-    gets no answer or an error status stops the load: results.json then keeps why (bulk_load.error), how far it got
-    (requests_answered, rows_stored) and no speed, so a failed load is diagnosable without the run's logs."""
+LOAD_FIRST_ID = 10_000_000          # the first id of the generated Horse rows; the tutorial's own ids are far below
+MAX_LOAD_STREAMS = 8                # most parallel load requests one run starts (the REST client of the engine keeps 10 connections per host)
+MAX_INDEX_SHARDS = 24
+MAX_SEARCH_SIZE = 2_147_483_647     # the engine casts opensearch.default_search_size to a 32-bit integer (KNOWN_ISSUES Q100)
+SWEEP_STREAMS = (1, 2, 4, 8)
+SWEEP_GO_ROWS_PER_SECOND = 90_000   # go / no-go of docs/benchmarks/LOAD_100GB_PLAN.md: 4 or 8 streams at least this fast, 0 failed rows
+CHECKPOINT_PERCENTS = (10, 50, 100)
+CHECKPOINT_MIN_ROWS = 100_000_000   # a load of fewer rows runs as one segment, as always
+partial = {"path": None, "written": False}   # results.json written part-way (save_partial); the final write replaces it
+
+
+def parse_percents(text):
+    """The checkpoint percents of --load-checkpoints (comma-separated whole numbers 1 to 100, rising) as ints, or None when it is not that."""
+    if not re.fullmatch(r"[1-9][0-9]{0,2}(,[1-9][0-9]{0,2})*", text or ""):
+        return None
+    out = [int(x) for x in text.split(",")]
+    return out if all(1 <= x <= 100 for x in out) and out == sorted(set(out)) else None
+
+
+def segment_bounds(n_parts, n_rows, percents):
+    """Request indexes where a segment of a load ends: one per percent (rounded up), the last always n_parts. A load of fewer
+    than CHECKPOINT_MIN_ROWS rows is one segment."""
+    if n_rows < CHECKPOINT_MIN_ROWS or not percents:
+        return [n_parts]
+    bounds = sorted({min(n_parts, max(1, -(-p * n_parts // 100))) for p in percents} | {n_parts})
+    return bounds
+
+
+def save_partial():
+    """Writes what is measured so far to results.json (marked "partial": true), so a run that is cut off keeps its numbers. The
+    final write replaces it. Never overwrites a file this run did not start: another phase's results are not ours to replace."""
+    path = partial["path"]
+    if not path or (os.path.exists(path) and not partial["written"]):
+        return
+    tally_checks()
+    out = dict(results)
+    out["partial"] = True
+    tmp = path + ".part"
+    with open(tmp, "w") as f:
+        json.dump(scrubbed(out), f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+    partial["written"] = True
+
+
+def send_requests(fuse, parts, first_id, streams, base_k=0, total=None, t_start=None):
+    """Sends the requests of parts (the (first row, rows) pairs of bulk_requests), at most `streams` at a time, each exactly once.
+    Request ids are first_id + first row, so no two requests share an id. One failed request (no answer, an error status) stops
+    new requests; those in flight end. With streams 1 the requests go one after the other in order, as the load always did.
+    {answered, answered_rows, ok, bad, first, size, error, req_seconds: [of each answered request]}; base_k and total only number the
+    requests in the error text when the load runs in segments."""
+    total = total or len(parts)
+    t_start = t_start or time.time()
+    lock = threading.Lock()
+    st = {"next": 0, "stop": False}
+    out = {"answered": 0, "answered_rows": 0, "ok": 0, "bad": 0, "first": None, "size": 0, "error": None, "req_seconds": []}
+
+    def worker():
+        while True:
+            with lock:
+                if st["stop"] or st["next"] >= len(parts):
+                    return
+                k = st["next"]
+                st["next"] += 1
+            start, rows_in = parts[k]
+            body = bulk_csv(rows_in, first_id=first_id + start)
+            t0 = time.time()
+            try:
+                resp = engine_http("POST", f"{fuse}/load/ontology/Dragons/csv/load?" + urllib.parse.urlencode(
+                    {"directive": "INSERT", "type": "vertex", "label": "Horse"}), body)
+            except Exception as e:  # noqa: BLE001 - an HTTP error status, a timeout or a closed connection: recorded, load stops
+                with lock:
+                    st["stop"] = True
+                    out["size"] += len(body)
+                    out["error"] = out["error"] or (f"request {base_k + k + 1} of {total} ({rows_in} rows, after "
+                                                    f"{round(time.time() - t_start)} s): {error_text(e)}")
+                return
+            r_ok, r_bad, r_first = load_tutorial.count_outcomes(resp)
+            if isinstance(resp, dict) and resp.get("error"):
+                r_bad, r_first = max(r_bad, 1), r_first or load_tutorial.error_text(resp["error"])
+            with lock:
+                out["size"] += len(body)
+                out["answered"] += 1
+                out["answered_rows"] += rows_in
+                out["ok"] += r_ok
+                out["bad"] += r_bad
+                out["first"] = out["first"] or r_first
+                out["req_seconds"].append(time.time() - t0)
+    if streams <= 1:
+        worker()
+    else:
+        threads = [threading.Thread(target=worker, daemon=True) for _ in range(min(streams, len(parts)))]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+    return out
+
+
+def load_rows(fuse, domain, n, request_rows=0, streams=1, first_id=LOAD_FIRST_ID, percents=CHECKPOINT_PERCENTS):
+    """Loads n generated Horse rows through the engine's CSV route with `streams` requests in flight, in segments (checkpoints at
+    `percents` of the requests for a load of CHECKPOINT_MIN_ROWS rows or more; one segment otherwise). At the end of each segment but
+    the last the requests in flight have ended, the index is refreshed and its count must equal the rows the engine said it stored
+    (a difference stops the load: the speed would mean nothing), and results.json is written. Returns the figures of the load; the
+    caller turns them into rows and results."""
     before = domain.count("horse")
     parts = bulk_requests(n, request_rows)
-    entry = {"seconds": None, "rows_per_second": None, "requests": len(parts), "request_rows": parts[0][1] if parts else 0,
-             "requests_answered": 0, "rows_stored": None, "failed_rows": 0, "error": None}
-    results["bulk_load"] = entry
-    ok = bad = size = 0
-    first = None
-    t = time.time()
-    for k, (start, rows_in) in enumerate(parts, 1):
-        body = bulk_csv(rows_in, first_id=10_000_000 + start)
-        size += len(body)
-        try:
-            resp = engine_http("POST", f"{fuse}/load/ontology/Dragons/csv/load?" + urllib.parse.urlencode(
-                {"directive": "INSERT", "type": "vertex", "label": "Horse"}), body)
-        except Exception as e:  # noqa: BLE001 - an HTTP error status, a timeout or a closed connection: recorded, load stops
-            entry["error"] = f"request {k} of {len(parts)} ({rows_in} rows, after {round(time.time() - t)} s): {error_text(e)}"
+    t0 = time.time()
+    cpu0 = time.process_time()
+    tot = {"answered": 0, "answered_rows": 0, "ok": 0, "bad": 0, "first": None, "size": 0, "error": None, "req_seconds": []}
+    checkpoints = []
+    bounds = segment_bounds(len(parts), n, percents)
+    lo = 0
+    for hi in bounds:
+        seg = send_requests(fuse, parts[lo:hi], first_id, streams, base_k=lo, total=len(parts), t_start=t0)
+        for k in ("answered", "answered_rows", "ok", "bad", "size"):
+            tot[k] += seg[k]
+        tot["req_seconds"] += seg["req_seconds"]
+        tot["first"] = tot["first"] or seg["first"]
+        tot["error"] = tot["error"] or seg["error"]
+        lo = hi
+        if tot["error"] or tot["bad"] or hi == bounds[-1]:
             break
-        entry["requests_answered"] = k
-        r_ok, r_bad, r_first = load_tutorial.count_outcomes(resp)
-        if isinstance(resp, dict) and resp.get("error"):
-            r_bad, r_first = max(r_bad, 1), r_first or load_tutorial.error_text(resp["error"])
-        ok, bad, first = ok + r_ok, bad + r_bad, first or r_first
-    secs = time.time() - t
-    entry["failed_rows"] = bad
+        domain.call("POST", "/horse/_refresh")
+        counted = domain.count("horse")
+        stored = counted - before if isinstance(counted, int) and isinstance(before, int) else None
+        cp = {"requests_answered": tot["answered"], "rows_answered": tot["ok"], "rows_stored": stored,
+              "seconds": round(time.time() - t0, 1), "reconciled": stored == tot["ok"]}
+        checkpoints.append(cp)
+        add(f"bulk load checkpoint at {tot['answered']} of {len(parts)} requests: the domain's count against the rows the engine stored",
+            tot["ok"], stored, cp["reconciled"])
+        if not cp["reconciled"]:
+            tot["error"] = f"checkpoint after {tot['answered']} requests: the domain holds {stored} rows, the engine said {tot['ok']}"
+            save_partial()
+            break
+        save_partial()
+    return {"before": before, "parts": parts, "seconds": time.time() - t0, "loader_cpu_seconds": time.process_time() - cpu0,
+            "checkpoints": checkpoints, "first_id": first_id, **tot}
+
+
+def request_percentiles(seconds):
+    """(p50, p95) of the seconds each answered request took, rounded to 0.1 s; (None, None) for no request."""
+    if not seconds:
+        return None, None
+    return round(percentile(seconds, 50), 1), round(percentile(seconds, 95), 1)
+
+
+def read_shards(domain, index="horse"):
+    """The number of primary shards the domain holds for the index (read from its settings), or None when it did not say."""
+    try:
+        status, text = getattr(domain, "call_quiet", domain.call)("GET", f"/{index}/_settings/index.number_of_shards")
+        if status != 200:
+            return None
+        for body in json.loads(text or "{}").values():
+            return _int_or_none((((body or {}).get("settings") or {}).get("index") or {}).get("number_of_shards"))
+    except Exception:  # noqa: BLE001 - an optional reading: not measured
+        return None
+    return None
+
+
+def check_bulk_load(fuse, domain, n, restore=False, request_rows=0, streams=1, shards=None, percents=CHECKPOINT_PERCENTS):
+    """n generated Horse rows through the engine's CSV route, in requests of at most request_rows rows (0: one request), with up to
+    `streams` requests in flight (1: one at a time, as always; ids are disjoint by request). The engine holds a whole request in memory
+    while it loads it (the CSV, a document per row, an index request per row, the id of every stored row in the answer), so the request
+    size is the client's lever on the engine's heap. A request that gets no answer or an error status stops the load: results.json
+    then keeps why (bulk_load.error), how far it got (requests_answered, rows_stored) and no speed, so a failed load is diagnosable
+    without the run's logs. `shards` is the primary shard count the run asked for: the domain's real count is read back and must match."""
+    r = load_rows(fuse, domain, n, request_rows, streams, percents=percents)
+    before, parts, ok, bad, first, size = r["before"], r["parts"], r["ok"], r["bad"], r["first"], r["size"]
+    entry = {"seconds": None, "rows_per_second": None, "requests": len(parts), "request_rows": parts[0][1] if parts else 0,
+             "requests_answered": r["answered"], "rows_stored": None, "failed_rows": bad, "error": r["error"], "workers": streams}
+    entry["request_seconds_p50"], entry["request_seconds_p95"] = request_percentiles(r["req_seconds"])
+    if r["checkpoints"]:
+        entry["checkpoints"] = r["checkpoints"]
+    results["bulk_load"] = entry
+    secs = r["seconds"]
     if first and not entry["error"]:
         entry["error"] = masked(str(first))[:300]
     domain.call("POST", "/horse/_refresh")
     after = domain.count("horse")
     if isinstance(before, int) and isinstance(after, int):
         entry["rows_stored"] = after - before
+    if shards is not None:
+        entry["shards"] = read_shards(domain)
     want = before + n if isinstance(before, int) else "?"
     how = "in one request" if len(parts) == 1 else f"in {len(parts)} requests of at most {entry['request_rows']} rows"
+    if streams > 1:
+        how += f", {streams} at a time"
     got = f"{ok} loaded, {bad} failed" + (f" (first: {str(first)[:80]})" if first else "") + f"; domain {after}"
     if entry["error"] and entry["requests_answered"] < len(parts):
         got = f"stopped at {entry['error'][:200]}; " + got
     add(f"bulk load of {n} Horse rows {how} ({size / 1e6:.1f} MB sent): stored after", want, got,
         bad == 0 and after == want and entry["requests_answered"] == len(parts))
+    if shards is not None:
+        add(f"primary shards of the data index: asked, read back from the domain", shards, entry["shards"], entry["shards"] == shards)
     if entry["requests_answered"] == len(parts):   # a speed only for a load that was answered in full
         entry["seconds"], entry["rows_per_second"] = round(secs, 1), round(n / max(secs, 0.001))
         add("bulk load speed", "-", f"{secs:.0f} s, {n / max(secs, 0.001):.0f} rows/s", None)
     if entry["requests_answered"] == len(parts):   # a load that stopped has no size worth reading
         record_storage(domain, "after_bulk_load", rows_loaded=entry["rows_stored"])
+    save_partial()
     if restore:   # the CI rehearsal shares its OpenSearch with the steps after it: put the tutorial data back
         restore_tutorial(fuse, domain)
+
+
+def sweep_go(steps, threshold=SWEEP_GO_ROWS_PER_SECOND):
+    """The go / no-go of the load plan from the measured steps: True when the 4-stream or the 8-stream step loaded at least
+    `threshold` rows per second with no failed row and a count that matched; False when both ran and neither did; None when
+    neither of them has a speed (not measured: a go or no-go from nothing is not given)."""
+    judged = [s for s in steps if s.get("streams") in (4, 8)]
+    fast = [s for s in judged if isinstance(s.get("rows_per_second"), (int, float)) and s["rows_per_second"] >= threshold
+            and s.get("failed_rows") == 0 and s.get("count_reconciled") is True]
+    if fast:
+        return True
+    return False if any(s.get("rows_per_second") is not None for s in judged) else None
+
+
+def check_load_sweep(fuse, domain, rows_per_step, request_rows=0, streams_list=SWEEP_STREAMS, shards=None):
+    """The load sweep of docs/benchmarks/LOAD_100GB_PLAN.md: rows_per_step Horse rows at each stream count in turn, into one index, with
+    ids that continue where the step before ended. Each step records rows/s, failed rows, the count reconciled against the domain, the
+    seconds per request (p50, p95), the loader's own CPU seconds and the domain's write rejections, CPU and heap (read as the engine
+    role: null when the domain refuses it). The engine's CPU and heap are not sampled by this harness: "not measured". The steps run
+    in order and each step's numbers are written to results.json when it ends, so a run that is cut off keeps them."""
+    sweep = {"rows_per_step": rows_per_step, "request_rows": request_rows, "shards": shards, "go_rows_per_second": SWEEP_GO_ROWS_PER_SECOND,
+             "go": None, "steps": []}
+    results["load_sweep"] = sweep
+    first_id = LOAD_FIRST_ID
+    for streams in streams_list:
+        step = {"streams": streams, "rows": rows_per_step, "seconds": None, "rows_per_second": None, "requests": None,
+                "requests_answered": None, "failed_rows": None, "rows_stored": None, "count_reconciled": None,
+                "request_seconds_p50": None, "request_seconds_p95": None, "loader_cpu_seconds": None, "error": None,
+                "domain_write_rejected_during": None, "domain_cpu_percent_after": None, "domain_heap_percent_after": None,
+                "engine_cpu_percent": None, "engine_heap_percent": None, "not_measured": ["engine_cpu_percent", "engine_heap_percent"]}
+        sweep["steps"].append(step)
+        snap0 = pool_snapshot(domain, quiet=True)
+        r = load_rows(fuse, domain, rows_per_step, request_rows, streams, first_id=first_id, percents=())
+        first_id += rows_per_step
+        domain.call("POST", "/horse/_refresh")
+        after = domain.count("horse")
+        snap1 = pool_snapshot(domain, quiet=True)
+        before, parts = r["before"], r["parts"]
+        step.update(requests=len(parts), requests_answered=r["answered"], failed_rows=r["bad"], loader_cpu_seconds=round(r["loader_cpu_seconds"], 1),
+                    error=r["error"] or (masked(str(r["first"]))[:300] if r["first"] else None))
+        step["request_seconds_p50"], step["request_seconds_p95"] = request_percentiles(r["req_seconds"])
+        if isinstance(before, int) and isinstance(after, int):
+            step["rows_stored"] = after - before
+            step["count_reconciled"] = after - before == r["ok"]
+        done = r["answered"] == len(parts) and r["bad"] == 0 and r["error"] is None
+        if done:
+            step["seconds"], step["rows_per_second"] = round(r["seconds"], 1), round(rows_per_step / max(r["seconds"], 0.001))
+        if isinstance(snap0.get("write_rejected"), int) and isinstance(snap1.get("write_rejected"), int) and snap1["write_rejected"] >= snap0["write_rejected"]:
+            step["domain_write_rejected_during"] = snap1["write_rejected"] - snap0["write_rejected"]
+        step["domain_cpu_percent_after"], step["domain_heap_percent_after"] = snap1.get("cpu_percent_max"), snap1.get("heap_percent_max")
+        add(f"load sweep, {streams} stream(s): {rows_per_step} rows, count of the domain against the rows the engine stored",
+            r["ok"], step["rows_stored"], step["count_reconciled"] is True and done)
+        add(f"load sweep, {streams} stream(s): speed", "-", (f"{step['seconds']} s, {step['rows_per_second']} rows/s" if done else f"not measured ({step['error'] or 'the load did not finish'})")
+            + f"; failed rows {step['failed_rows']}; request p50 / p95 {step['request_seconds_p50']} / {step['request_seconds_p95']} s", None)
+        save_partial()
+        if not done or step["count_reconciled"] is not True:
+            break   # a step with failures or lost rows has no speed, and the next step would only add rows on top of it
+    sweep["go"] = sweep_go(sweep["steps"])
+    results["bulk_rows"] = sum(s["rows"] for s in sweep["steps"] if s["rows_stored"])
+    add(f"load sweep go / no-go ({SWEEP_GO_ROWS_PER_SECOND} rows/s at 4 or 8 streams, 0 failed rows)", "-",
+        {True: "go", False: "no-go", None: "not measured"}[sweep["go"]], None)
 
 
 def percentile(values, q):
@@ -2127,6 +2372,10 @@ def main(argv=None):
                    "'java -jar fuse-mcp-<version>-jar-with-dependencies.jar'; it talks to --fuse's engine over plain HTTP (no AWS credential is passed)")
     p.add_argument("--bulk-rows", type=int, default=0, help="checks phase: also load this many generated Horse rows in one request")
     p.add_argument("--bulk-request-rows", type=int, default=0, help="with --bulk-rows: at most this many rows per load request (0: one request)")
+    p.add_argument("--load-streams", type=int, default=1, help="with --bulk-rows: this many load requests in flight at once, 1 to %d (default 1: one at a time, as always)" % MAX_LOAD_STREAMS)
+    p.add_argument("--index-shards", type=int, help="primary shards the data index was created with (smoke.sh puts it in the engine's config); read back from the domain and checked. Default: not checked")
+    p.add_argument("--load-sweep", action="store_true", help="--phase projection: instead of the load and the projections, load --bulk-rows rows at 1, 2, 4 and 8 streams in turn (the plan's sweep) into one index and record load_sweep in results.json")
+    p.add_argument("--load-checkpoints", default=",".join(str(x) for x in CHECKPOINT_PERCENTS), help="with a load of %d rows or more: the percents of its requests after which the load pauses, refreshes, reconciles the domain's count and writes results.json" % CHECKPOINT_MIN_ROWS)
     p.add_argument("--projection-sizes", default="", help="checks phase, with --bulk-rows: comma-separated target row counts for the projection write/read test")
     p.add_argument("--rerun-after-bulk", action="store_true", help="with --bulk-rows: rerun latency, concurrency and the budget checks after the bulk load and projection test, and time reads of the bulk rows")
     p.add_argument("--restore-after-bulk", action="store_true", help="rehearsal: reload the tutorial data after the bulk load")
@@ -2173,7 +2422,17 @@ def main(argv=None):
         p.error("--tasks needs the URLs of two or more engine tasks (one task needs no balancer)")
     if bool(tasks) != bool(a.balancer):
         p.error("--tasks and --balancer go together")
+    if not 1 <= a.load_streams <= MAX_LOAD_STREAMS:
+        p.error(f"--load-streams must be 1 to {MAX_LOAD_STREAMS}")
+    if a.index_shards is not None and not 1 <= a.index_shards <= MAX_INDEX_SHARDS:
+        p.error(f"--index-shards must be 1 to {MAX_INDEX_SHARDS}")
+    percents = parse_percents(a.load_checkpoints) if a.load_checkpoints else []
+    if percents is None:
+        p.error("--load-checkpoints must be rising whole percents from 1 to 100, like 10,50,100")
+    if a.load_sweep and (a.phase != "projection" or not a.bulk_rows):
+        p.error("--load-sweep needs --phase projection and --bulk-rows (the rows of each step)")
     domain = Domain(a.endpoint, a.region, a.local_opensearch)
+    partial["path"] = a.results_json
     mask_extra[:] = [a.endpoint, os.environ.get("GITHUB_RUN_ID"), os.environ.get("SMOKE_DOMAIN"), os.environ.get("ENGINE_ROLE_NAME")]
     if a.phase == "cleanup" and not a.standing_domain:
         p.error("--phase cleanup deletes indices: it runs only with --standing-domain")
@@ -2195,12 +2454,17 @@ def main(argv=None):
                     add("check_multi_node", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
         elif a.phase == "projection":
             sizes = parse_projection_sizes(a.projection_sizes, a.bulk_rows)
-            if not sizes:
+            if not sizes and not a.load_sweep:
                 p.error("--phase projection needs --bulk-rows and --projection-sizes (positive whole numbers, each at most --bulk-rows)")
             load_tutorial.http = protect(domain)
             finish_renewals = start_renewals(a.renew_cmd, a.renew_every) if a.renew_every else None   # the projections outlast the credentials' hour
-            for step in (lambda: init_engine(a.fuse), lambda: check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows),
-                         lambda: check_projection_scale(a.fuse, domain, a.bulk_rows, sizes)):
+            if a.load_sweep:
+                steps = (lambda: init_engine(a.fuse), lambda: check_load_sweep(a.fuse, domain, a.bulk_rows, a.bulk_request_rows, shards=a.index_shards))
+            else:
+                steps = (lambda: init_engine(a.fuse), lambda: check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows,
+                                                                              streams=a.load_streams, shards=a.index_shards, percents=percents),
+                         lambda: check_projection_scale(a.fuse, domain, a.bulk_rows, sizes))
+            for step in steps:
                 try:
                     step()
                 except Exception as e:  # noqa: BLE001 - a failed init or load is a failed row; the run goes on to say so
@@ -2279,7 +2543,7 @@ def main(argv=None):
         mcp_step(a.fuse, a.mcp_cmd, a.engine_image)
     if a.bulk_rows:
         try:
-            check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows)
+            check_bulk_load(a.fuse, domain, a.bulk_rows, request_rows=a.bulk_request_rows, streams=a.load_streams, shards=a.index_shards, percents=percents)
         except Exception as e:  # noqa: BLE001
             add("check_bulk_load", "-", f"{type(e).__name__}: {str(e)[:200]}", False)
         if a.projection_sizes:   # on the generated rows, so before the rehearsal puts the tutorial data back
@@ -2315,6 +2579,8 @@ def main(argv=None):
 
 def finish_results(a):
     if a.results_json:
+        if partial["written"] and os.path.exists(a.results_json):
+            os.remove(a.results_json)   # the part-way file of this run: the final one replaces it (write_results would add to it)
         tally_checks()
         write_results(a.results_json)
 
