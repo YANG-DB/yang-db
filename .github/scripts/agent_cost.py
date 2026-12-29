@@ -15,8 +15,10 @@ import argparse, collections, datetime, glob, json, os, pathlib, re, subprocess
 # model: (input, output, cache read, cache write 5m, cache write 1h)
 PRICES = {
     "claude-fable-5-2":  (8.00, 40.00, 0.20, 10.00, 16.00),
+    "claude-opus-5-6":   (4.00, 20.00, 0.20, 5.00, 8.00),
     "claude-opus-5-5":   (4.00, 20.00, 0.20, 5.00, 8.00),
     "claude-opus-5":     (5.00, 25.00, 0.50, 6.25, 10.00),
+    "claude-sonnet-5-6": (2.00, 10.00, 0.10, 2.50, 4.00),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10, 2.50, 4.00),
     "claude-sonnet-5":   (2.00, 10.00, 0.20, 2.50, 4.00),
     "claude-haiku-5-5":  (0.10, 0.50, 0.01, 0.125, 0.20),
