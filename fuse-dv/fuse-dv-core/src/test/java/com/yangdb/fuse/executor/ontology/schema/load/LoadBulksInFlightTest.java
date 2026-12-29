@@ -36,6 +36,8 @@ public class LoadBulksInFlightTest {
 
     static {
         Mockito.when(RESOLVER.getPartition(Mockito.anyString())).thenReturn(new StaticIndexPartitions("idx_dragon"));
+        // log4j can't be initialized on an interrupted thread: do it here, not in the tests that interrupt a load
+        ChunkedBulkLoader.isRejection(rejection());
     }
 
     private static LoadSettings settings(int maxRows, int retries, int inFlight) {
