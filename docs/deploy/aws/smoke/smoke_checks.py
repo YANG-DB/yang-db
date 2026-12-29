@@ -69,7 +69,7 @@ Production questions (every figure is measured in the run, no threshold is assum
 results.json (--results-json PATH, schema_version 1; the benchmark report docs/benchmarks/aws.html is built from it):
   scale, instance_type, volume_gb (from --scale, --instance-type, --volume-gb), bulk_rows, opensearch_version, date (UTC day),
   engine_host (the EC2 instance type the engine ran on, null = the GitHub runner),
-  engine_budget ({maxNodes, timeoutMs, opensearch.default_search_size} smoke.sh raised for a bulk load, from --engine-budget; null = the image's own caps),
+  engine_budget ({maxNodes, timeoutMs, opensearch.default_search_size, with agg_bench also maxFrontier, maxEdgesPerNode} smoke.sh raised for a bulk load, from --engine-budget; null = the image's own caps),
   bulk_load {seconds, rows_per_second (both null unless every request was answered), requests, request_rows,
   requests_answered, rows_stored (the domain's Horse count after minus before), failed_rows, error (the HTTP status and the
   start of the answer of the request that stopped the load, or the first failed row; masked)},
@@ -1737,7 +1737,7 @@ def zone_split_problems(rows_, zone_of):
 # use_existing_domain: the indices this smoke test (and the engine it starts) creates, and nothing else. Exact names, or a prefix the
 # smoke owns. Cleanup deletes only an index that matches, one DELETE per index (never a wildcard); anything else, and every dot index
 # (the service's and the security plugin's), is left alone.
-OWNED_EXACT = frozenset(p for p in PATTERNS if "*" not in p) | {"smoke_knn", "projection_dragons", "fuse_system", MULTI_NODE_SCRATCH}
+OWNED_EXACT = frozenset(p for p in PATTERNS if "*" not in p) | {"smoke_knn", "projection_dragons", "projection_dragonsaggbench", "fuse_system", MULTI_NODE_SCRATCH}
 OWNED_PREFIXES = tuple(p[:-1] for p in PATTERNS if p.endswith("*")) + ("smoke_probe_", "projection_slicetest_")
 SAFE_INDEX_NAME = re.compile(r"^[a-z0-9_][a-z0-9_.-]*$")
 

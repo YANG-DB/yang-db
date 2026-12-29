@@ -1,6 +1,7 @@
 # Cypher aggregation benchmark: plan
 
-Status: **harness built 2026-12-28, not run yet.** No number on this page is measured; every time and cost is an estimate, marked as one.
+Status: **harness built 2026-12-28; two AWS runs started on 2026-12-29, none reached a case** ([below](#the-first-aws-runs-2026-12-29)). Only the load has a
+measured number, from one run; every other time and cost is an estimate, marked as one.
 
 How fast, and how right, are the new Cypher aggregate functions ([F18](../revival/F18_AGGREGATIONS_DESIGN.md)) at large scale? The harness is
 [agg_bench.py](https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws/smoke/agg_bench.py), an opt-in step of the engine-on-EC2 workflow (the same shape as
@@ -40,8 +41,9 @@ For the hop cases each row also gets one `Own` edge (a Person owns it) and one `
 hop cases are `skipped: not measured` at 100,000,000. By default (`--scope bench`) every query keeps only these rows with `WHERE h.k10 >= 0`, because the Horse index also
 holds the run's own bulk rows (no keys): the scale is then exactly `scale_rows`. **Calibration before any case:** the rows with `k10` must equal `--rows`, and each
 key's distinct count read back from OpenSearch must be within 5% of its design (a key that was not indexed with its values ends the run, exit 1). The load speed and the
-largest group's share of each key go into the results. Not yet checked against a real engine: whether the engine's CSV load indexes the new properties as designed;
-the calibration exists to catch that before any time is taken. The Horse index grows by `scale_rows` documents: at 100,000,000 rows read
+largest group's share of each key go into the results. The engine's CSV load writes every value as a JSON string, so **the harness maps the keys as `integer` in the `horse` index before its first row**
+(without that OpenSearch makes them `text` and refuses to aggregate them); the calibration's reads are also tried once before the load. A run without the tutorial's rows
+gets 100 Persons and 8 Kingdoms, so the edges have ends. The Horse index grows by `scale_rows` documents: at 100,000,000 rows read
 [SIZING_1TB](SIZING_1TB.md) before dispatching.
 
 ## Cases
@@ -72,14 +74,36 @@ against a Docker engine.
 
 ## Expected run time and cost (estimates, not measured)
 
-The only measured speed nearby is the smoke's bulk load, 29,799 rows/s ([SLICING_5M](SLICING_5M.md)); a load of the benchmark's own rows should take the order of
-35 seconds, 6 minutes and 1 hour for 1M, 10M and 100M rows, with the edges adding up to twice that at 1M and 10M. The cases then run 4 times each, and the grouped
+**Load, measured once** (AWS, 2026-12-29, 10,000,000 rows with both edges, one request at a time): **2,470.2 s**, about 41 minutes. The first estimate here was 6 minutes, up to
+three times that with the edges. The run's "4,048 rows/s" divided the Horse rows by the time of the Horse rows *and* the edges: 10,000,000 rows and 20,000,000 edge rows were sent, and
+an edge is stored as two documents, so 50,000,000 documents went in, about 20,200 a second (derived). The smoke's 45,162 rows/s in the same run is Horse rows only. The edges cost
+the most: in a local run of 500,000 rows (laptop, OpenSearch 2.19.7, one run) Horse took 9.6 s, `Own` 51.4 s and `OriginatedIn` 25.5 s. The engine also reads each edge's
+two ends back to copy their fields. The request size (250,000 rows) is the smoke's, so it is not the cause. `load_parts` in the results now has each part's own seconds.
+By rows alone (not measured), 1M rows would take about 4 minutes; 100M loads no edges. Parallel load requests are not used: the engine fails on them when rows hold dates, as the edges do
+([KNOWN_ISSUES](../revival/KNOWN_ISSUES.md) Q107).
+
+The cases then run 4 times each, and the grouped
 ones read every row: estimated minutes at 1M, up to a few hours at 100M. **AWS cost: not measured**; it is the run's hours times the instance and domain rates of the
 run, which the run does not read.
+
+## The first AWS runs (2026-12-29)
+
+The first stopped on a file that was not shipped to the instance (fixed). The second loaded its 10,000,000 rows and failed the calibration: "None distinct values read" for every key.
+Reproduced with 20,000 rows on a local OpenSearch 2.19.7 and engine, where the same harness gave the same message, and fixed:
+
+| Found | Effect at 10,000,000 rows | Fixed by |
+|---|---|---|
+| The keys were `text`: OpenSearch answered the aggregation HTTP 400, and the harness turned that into `None` | the calibration failed after the load | keys mapped before the load; every refused read is reported with its status |
+| No Person and no Kingdom in the index (the EC2 run loads no tutorial rows) | all 6 hop cases would have failed | the harness loads them when missing |
+| The engine's `maxNodes` was sized to `scale_rows` only, and `maxFrontier` and `maxEdgesPerNode` were the image's own (1,000,000 and 100,000) | the hop cases would have been cut short or refused | `smoke.sh` sizes them to the benchmark's rows too |
+| Saved rows were counted in `projection_dragons`, but the engine writes this ontology's to `projection_dragonsaggbench`; the count was also never passed to the check | both projection cases would have failed | the right index and count; the cleanup deletes that index |
+
+After the fixes all 37 cases of slices 1 to 3 passed locally at 20,000 rows, with the budgets in the same proportion to the rows as on AWS. **Not covered by that:** the run's own scale, OpenSearch 3.9,
+signed calls and the role's permissions.
 
 ## Run sequence
 
 1. After slice 1 merges: run `count` at **1M**, then **10M** (the whole slice-1 table; slices 2 and 3 show as skipped).
 2. After slices 2 and 3: the full matrix at 1M and 10M, then 100M for the cases that fit (no hops).
-3. **Each AWS run only on the owner's explicit word.** Nothing here has been run on AWS.
+3. **Each AWS run only on the owner's explicit word.** Two were started on 2026-12-29; no case has run on AWS yet.
 4. A person checks the `agg_bench` key, commits the result file, and fills the "measured" column of this page.

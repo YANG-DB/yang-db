@@ -424,7 +424,7 @@ Standing domain only: it never creates, resizes or deletes a domain.
 | `instance_type` | `m7g.2xlarge` | `c7g`, `m7g` or `r7g`, each `.xlarge`, `.2xlarge` or `.4xlarge` (Graviton) |
 | `long_run` | false | the run may outlast one job, see below |
 | `slice_test` | false | also measure [one projection in slices](#one-projection-in-slices-slice_test-built-2026-12-27-run-on-aws-at-5000000-rows); `scale_rows` at most 10,000,000 |
-| `agg_bench` | false | also run the [Cypher aggregation benchmark](#cypher-aggregation-benchmark-agg_bench-built-2026-12-28-not-yet-run-on-aws) on `scale_rows` generated rows of its own |
+| `agg_bench` | false | also run the [Cypher aggregation benchmark](#cypher-aggregation-benchmark-agg_bench) on `scale_rows` generated rows of its own |
 | `agg_rows` | empty (`scale_rows`) | with `agg_bench`: the rows its benchmark loads; required above 100,000,000 `scale_rows`; its ids start above the load's last id |
 | `load_streams` | 1 | load requests in flight at once, 1 to 8 (built 2026-12-28, not yet run on AWS). 1 sends them one at a time, as every earlier run. See [parallel load streams](#parallel-load-streams-load_streams-index_shards-load_sweep) |
 | `index_shards` | empty (the image's 1) | primary shards of the data index, 1 to 24, set in the engine's config before it creates the indices; read back from the domain and checked |
@@ -566,7 +566,10 @@ containers; the script outside the VM; rows/s of two rounds, 500,000 generated r
   322 ms against 90 ms (one round). So `slice/own` at 10,000,000 rows can be slow; not measured.
 - No row was refused.
 
-### Cypher aggregation benchmark (`agg_bench`, built 2026-12-28, not yet run on AWS)
+### Cypher aggregation benchmark (`agg_bench`)
+
+**Two AWS runs were started, none reached a case** (2026-12-29); what failed and what was changed: [AGG_BENCHMARK_PLAN](../../../benchmarks/AGG_BENCHMARK_PLAN.md#the-first-aws-runs-2026-12-29).
+With `agg_bench` on, the engine's traversal budgets are sized to the benchmark's rows too (`smoke.sh` `budget_overrides`), and `results.json` is rewritten after the load and every case.
 
 With `agg_bench` on, and only after a normal run that passed (and after the slice test, if on), the instance runs [agg_bench.py](agg_bench.py) with `--rows` set to
 `agg_rows` (empty: `scale_rows`). **Its ids start above the load's:** the load's ids run from 10,000,000 to 10,000,000 + rows - 1, and the benchmark's first id is the next multiple of
@@ -576,8 +579,8 @@ It registers its own ontology variant, loads `agg_rows` generated Horse rows wit
 times the F18 aggregate cases on the engine (1 cold and 3 warm runs, p50 and p95), and **checks every answer against an aggregation of its own over OpenSearch**: a mismatch
 fails the case and the workflow run. A syntax the engine refuses is `skipped`, never a failure. The plan, the data, the case table and the run sequence:
 [AGG_BENCHMARK_PLAN](../../../benchmarks/AGG_BENCHMARK_PLAN.md). Result key `agg_bench` in `results.json` (schema in the script's docstring); `null` is "not measured" (engine heap, GC and
-bytes read are never read). It adds documents to the `horse` index (and `own`, `originatedin` up to 10,000,000 rows) that the run's cleanup does not remove: run it on a domain
-you are about to reset, and do not commit the `results.json` of a run that also ran the slice test as a benchmark file.
+bytes read are never read). It adds documents to the `horse` index (and, up to 10,000,000 rows, to `own`, `originatedin`, and `person` and `kingdom` if they are empty) and saves
+projections; the cleanup at the end of a standing-domain run deletes those indices. Do not commit the `results.json` of a run that also ran the slice test as a benchmark file.
 
 ### One-time setup
 
@@ -713,7 +716,7 @@ What changes in the run:
   sweeps `yangdb-smoke-*` skips a tagged domain (see "Spin up and tear down the standing domain" below).
 - Cleanup, as the master user, at the start and at the end: only the indices the smoke and its engine create are deleted,
   one `DELETE` per index, matched by an exact allow-list or a smoke prefix: `dragon`, `person`, `horse`, `kingdom`,
-  `guild`, `know`, `memberof`, `originatedin`, `own`, `registeredin`, `subjectof`, `projection_dragons`, `fuse_system`,
+  `guild`, `know`, `memberof`, `originatedin`, `own`, `registeredin`, `subjectof`, `projection_dragons`, `projection_dragonsaggbench`, `fuse_system`,
   `smoke_knn`, `smoke_scratch_replicas`, and the prefixes `idx_fire_`, `idx_freeze_`, `smoke_probe_`, `projection_slicetest_`
   (`OWNED_EXACT` and `OWNED_PREFIXES` in [smoke_checks.py](smoke_checks.py)). Every other index, and every index whose name
   starts with a dot (the service's and the security plugin's), is left alone. **Do not keep your own data under these names

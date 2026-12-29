@@ -33,8 +33,8 @@ def matches(doc, q):
 
 class FakeDomain:
     """Answers _count and _search of an index of documents: composite (terms sources with missing_bucket, sum/avg/min/max sub-aggregations), cardinality, terms."""
-    def __init__(self, docs):
-        self.docs, self.calls = docs, []
+    def __init__(self, docs, text_fields=()):
+        self.docs, self.calls, self.text, self.mapped = docs, [], set(text_fields), {}
 
     def count(self, index, query=None):
         return len([d for d in self.docs if matches(d, (query or {"query": {"match_all": {}}})["query"])])
@@ -46,7 +46,16 @@ class FakeDomain:
             return 200, json.dumps({"count": len(hits)})
         if path.endswith("/_refresh"):
             return 200, "{}"
+        if path.endswith("/_mapping"):
+            taken = self.text & set(body["properties"])
+            if taken:
+                return 400, json.dumps({"error": {"reason": f"mapper [{min(taken)}] cannot be changed from type [text] to [integer]"}})
+            self.mapped.update({k: v["type"] for k, v in body["properties"].items()})
+            return 200, '{"acknowledged":true}'
         aggs, out = body["aggs"], {}
+        fields = {a["field"] for spec in aggs.values() for a in spec.values() if "field" in a}
+        if fields & self.text:   # what OpenSearch 2.19.7 answered for a key the load had mapped by itself
+            return 400, json.dumps({"error": {"reason": f"Text fields are not optimised for operations that require per-document field data: set fielddata=true on [{min(fields & self.text)}]"}})
         for name, spec in aggs.items():
             if "composite" in spec:
                 out[name] = self.composite(hits, spec)
@@ -369,6 +378,155 @@ class Skipped(unittest.TestCase):
         self.assertIn("not measured", e["message"])
 
 
+class LoadingDomain(FakeDomain):
+    """An OpenSearch the engine loads into: a key that was not mapped before its first row becomes text, as the CSV load sends strings."""
+    def __init__(self, persons=0):
+        super().__init__([])
+        self.persons, self.loaded = persons, []
+
+    def call(self, method, path, body=None):
+        if path in ("/person/_count", "/kingdom/_count"):
+            return 200, json.dumps({"count": self.persons})
+        return super().call(method, path, body)
+
+    def load(self, engine, label, kind, make, n):
+        self.loaded.append((label, n))
+        if label == "Horse":
+            self.docs = docs_of(n)
+            self.text |= {k for k in [*ab.KEYS, "v"] if k not in self.mapped}
+
+
+class LoadToCalibration(unittest.TestCase):
+    """The path from the load to the calibration, with OpenSearch's own refusal of an aggregation on a text field (the 10,000,000-row AWS run)."""
+    def dataset(self, domain, n=N, edges=False):
+        with mock.patch.object(ab, "register"), mock.patch.object(ab, "load_chunks", side_effect=domain.load), contextlib.redirect_stdout(io.StringIO()):
+            return ab.ensure_dataset(None, domain, n, edges)
+
+    def test_the_keys_are_mapped_as_integers_before_the_load_so_the_calibration_reads_them(self):
+        domain = LoadingDomain()
+        out, problems = self.dataset(domain)
+        self.assertEqual([], problems)
+        self.assertEqual({k: "integer" for k in [*ab.KEYS, "v"]}, domain.mapped)
+        self.assertEqual([10, 1000, N, N], [k["distinct_read"] for k in out["keys"]][:4])
+        self.assertTrue(all(k["largest_group_share"] for k in out["keys"]))
+
+    def test_a_refused_read_is_reported_with_its_status_and_reason_never_as_none_values_read(self):
+        keys, problems = ab.calibrate(FakeDomain(docs_of(), text_fields=["k10"]), N)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("k10: ", problems[0])
+        self.assertIn("HTTP 400", problems[0])
+        self.assertIn("fielddata", problems[0])
+        self.assertNotIn("None", problems[0])
+        self.assertIsNone(keys[0]["distinct_read"])
+        self.assertEqual(1000, keys[1]["distinct_read"], "the other keys are still read")
+
+    def test_a_refused_row_count_raises_instead_of_loading_the_rows_again(self):
+        domain = LoadingDomain()
+        with mock.patch.object(domain, "call", side_effect=lambda method, path, body=None: (200, "{}") if method == "PUT" else (403, "no permissions for [indices:data/read/search]")):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 403: no permissions"):
+                self.dataset(domain)
+        self.assertEqual([], domain.loaded)
+
+    def test_an_index_whose_keys_are_already_text_ends_the_run_before_the_load(self):
+        domain = LoadingDomain()
+        domain.text = {"k10"}
+        with self.assertRaisesRegex(RuntimeError, "_mapping: HTTP 400: .*cannot be changed from type"):
+            self.dataset(domain)
+        self.assertEqual([], domain.loaded)
+
+    def test_an_aggregation_the_role_may_not_run_ends_the_run_before_the_load(self):
+        domain = LoadingDomain()
+        real = domain.call
+        with mock.patch.object(domain, "call", side_effect=lambda method, path, body=None: (403, "denied") if path.endswith("/_search") else real(method, path, body)):
+            _, problems = self.dataset(domain)
+        self.assertEqual(len(ab.KEYS), len(problems))
+        self.assertTrue(all(p.startswith("before the load: ") and "HTTP 403: denied" in p for p in problems), problems)
+        self.assertEqual([], domain.loaded)
+
+    def test_the_ends_of_the_edges_are_loaded_only_when_the_run_has_none(self):
+        empty, tutorial = LoadingDomain(), LoadingDomain(persons=8)
+        out, _ = self.dataset(empty, edges=True)
+        self.dataset(tutorial, edges=True)
+        self.assertEqual([("Person", 100), ("Kingdom", 8), ("Horse", N), ("Own", N), ("OriginatedIn", N)], empty.loaded)
+        self.assertEqual([("Horse", N), ("Own", N), ("OriginatedIn", N)], tutorial.loaded)
+        self.assertEqual('"id","name"\n"0","Agg end 0"\n"1","Agg end 1"\n', ab.ends_csv(0, 2).decode())
+        self.assertEqual([("Horse", N), ("Own", 2 * N), ("OriginatedIn", 2 * N)], [(p["label"], p["documents"]) for p in out["load_parts"]])
+
+    def test_a_rerun_whose_edges_are_missing_or_cut_short_says_so_and_a_complete_one_goes_on(self):
+        for own, origin, bad in ((2 * N, 2 * N, None), (0, 2 * N, "own holds 0"), (2 * N, N, f"originatedin holds {N}")):
+            domain = FakeDomain(docs_of())
+            real, counts = domain.call, {"/own/_count": own, "/originatedin/_count": origin}
+            with mock.patch.object(domain, "call", side_effect=lambda m, p, b=None: (200, json.dumps({"count": counts[p]})) if p in counts else real(m, p, b)), \
+                    mock.patch.object(ab, "register"):
+                out, problems = ab.ensure_dataset(None, domain, N, True)
+            self.assertEqual(bad is None, out["edges_loaded"])
+            self.assertEqual([], problems) if bad is None else self.assertIn(bad, problems[0])
+
+    def test_a_load_that_fails_in_its_edges_keeps_the_seconds_of_the_rows(self):
+        domain = LoadingDomain(persons=8)
+        load = domain.load
+
+        def stop_at_own(engine, label, kind, make, n):
+            if label == "Own":
+                raise RuntimeError("load of Own: HTTP 500")
+            load(engine, label, kind, make, n)
+        domain.load = stop_at_own
+        out, problems = self.dataset(domain, edges=True)
+        self.assertEqual(["RuntimeError: load of Own: HTTP 500"], problems)
+        self.assertEqual(["Horse"], [p["label"] for p in out["load_parts"]])
+
+    def test_the_names_and_limits_the_smoke_scripts_repeat_are_the_benchmarks(self):
+        self.assertTrue(ab.sc.smoke_owned_index(ab.PROJECTION_INDEX))
+        with open(os.path.join(ROOT, "docs", "deploy", "aws", "smoke", "smoke.sh")) as f:
+            self.assertIn(f'"$AGG_ROWS" -le {ab.HOP_MAX_ROWS} ]', f.read())
+
+    def test_the_load_speed_is_the_horse_rows_alone_and_the_edges_have_their_own_seconds(self):
+        clock = iter([0, 10, 10, 60, 60, 90])   # Horse 10 s, Own 50 s, OriginatedIn 30 s
+        with mock.patch.object(ab.time, "time", lambda: next(clock)):
+            out, _ = self.dataset(LoadingDomain(persons=8), edges=True)
+        self.assertEqual((90, N // 10), (out["load_seconds"], out["load_rows_per_second"]))
+        self.assertEqual([10, 50, 30], [p["seconds"] for p in out["load_parts"]])
+
+    def test_main_reports_the_refusal_and_the_rows_in_the_index(self):
+        d = tempfile.mkdtemp()
+        out = os.path.join(d, "results.json")
+        for text, rows in (((), N + 3), (["k10"], None)):
+            domain = FakeDomain(docs_of(bare=3), text_fields=text)
+            with mock.patch.object(ab, "register"), contextlib.redirect_stdout(io.StringIO()):
+                code = ab.main(["--local-opensearch", "http://x", "--rows", str(N), "--cases", "count/k10", "--results-json", out],
+                               engine=FakeEngine(lambda q: (400, "not supported")), domain=domain)
+            with open(out) as f:
+                bench = json.load(f)["agg_bench"]
+            self.assertEqual((1 if text else 0, rows), (code, bench["index_rows"]))
+        self.assertIn("HTTP 400", bench["cases"][0]["message"])
+
+
+class Projection(unittest.TestCase):
+    """The projection cases count the saved rows in the index the engine writes for this ontology."""
+    class Engine:
+        def call(self, method, path, body=None, timeout=0):
+            return 200, {"data": {"resourceId": "q1", "state": "done"}}
+
+    class Domain(FakeDomain):
+        def __init__(self, docs, saved):
+            super().__init__(docs)
+            self.saved = saved
+
+        def call(self, method, path, body=None):
+            if path.startswith("/projection_"):
+                if not path.startswith("/projection_dragonsaggbench/"):
+                    return 404, "index_not_found_exception"
+                return 200, json.dumps({"count": self.saved})
+            return super().call(method, path, body)
+
+    def test_a_projection_that_saved_every_row_is_ok_and_one_that_did_not_fails(self):
+        docs = docs_of()
+        for saved, status in ((N, "ok"), (N - 1, "failed")):
+            e = ab.run_case(case("compare/hop1-projection"), {**ctx_for(docs, None), "engine": self.Engine(), "domain": self.Domain(docs, saved)})
+            self.assertEqual((status, saved), (e["status"], e["comparator_rows"]), e["message"])
+        self.assertIn(f"rows saved {N - 1}", e["message"])
+
+
 class Main(unittest.TestCase):
     def go(self, solver, extra=()):
         docs = docs_of(bare=3)
@@ -393,6 +551,19 @@ class Main(unittest.TestCase):
         self.assertEqual(N + 3, bench["index_rows"])
         self.assertIn("engine heap peak", bench["not_measured"])
         self.assertIn("| count/k10 | 1 | ok |", summary)
+
+    def test_the_results_file_holds_the_cases_so_far_while_the_run_goes_on(self):
+        seen, real = [], ab.write_results
+
+        def spy(path, result, partial=False):
+            real(path, result, partial)
+            with open(path) as f:
+                out = json.load(f)
+            seen.append((out["agg_bench"].get("partial"), [c["id"] for c in out["agg_bench"]["cases"]], out["checks"]))
+        with mock.patch.object(ab, "write_results", spy):
+            self.go(lambda q: (400, "not supported"))
+        both, kept = ["count/all", "count/k10"], {"passed": 3}
+        self.assertEqual([(True, [], kept), (True, both[:1], kept), (True, both, kept), (None, both, kept)], seen)
 
     def test_a_mismatch_exits_one_and_a_refusal_exits_zero(self):
         code, results, _, _ = self.go(lambda q: ([[0]], None))
@@ -450,8 +621,9 @@ class IdsAboveTheLoad(unittest.TestCase):
     def test_ensure_dataset_loads_every_kind_with_the_base_and_main_passes_it_on(self):
         sent = []
         with mock.patch.object(ab, "register"), mock.patch.object(ab, "calibrate", return_value=([], [])), \
-                mock.patch.object(ab, "load_chunks", side_effect=lambda engine, label, kind, make, n, edges=False: sent.append((label, make(0, 1).decode()))):
-            ab.ensure_dataset(None, FakeDomain([]), 1, True, 4_000_000_000)
+                mock.patch.object(ab, "load_chunks", side_effect=lambda engine, label, kind, make, n: sent.append((label, make(0, 1).decode()))), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ab.ensure_dataset(None, LoadingDomain(persons=8), 1, True, 4_000_000_000)
         self.assertEqual(["Horse", "Own", "OriginatedIn"], [l for l, _ in sent])
         self.assertTrue(all('"4000000000"' in text for _, text in sent), sent)
         seen = []
