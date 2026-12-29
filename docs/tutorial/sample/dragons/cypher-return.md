@@ -253,7 +253,7 @@ For `MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN p, d.name`:
 | Cursor (`cursorType`) | Result |
 |---|---|
 | default, `paths`, `forwardPaths`, `findPaths`, `inner`, `hierarchyFlatten` | rows with `p` (all properties) and `d` (`name` only); ids, types and tags always; no `o` |
-| `graph`, `graphHierarchy`, `projection` | the same elements merged by id. A returned relationship (`RETURN o`) brings its unreturned ends as id-only entities, so no edge dangles |
+| `graph`, `graphHierarchy`, `projection` | the same elements merged by type and id. A returned relationship (`RETURN o`) brings its unreturned ends as id-only entities, so no edge dangles |
 | `csv` | columns follow `RETURN`: `p.id`, `p.<each property>`, `d.name`; an explicit `csvElements` wins |
 | `count` | counts the returned elements only (here `Person` and `Dragon`, not `Own`) |
 

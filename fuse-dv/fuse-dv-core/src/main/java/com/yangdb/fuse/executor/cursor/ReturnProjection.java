@@ -22,6 +22,9 @@ package com.yangdb.fuse.executor.cursor;
 
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.query.Rel;
+import com.yangdb.fuse.model.query.entity.EEntityBase;
+import javaslang.Tuple3;
 
 import java.util.*;
 
@@ -62,6 +65,17 @@ public final class ReturnProjection {
     /** is the element with this tag part of the result */
     public boolean returned(String tag) {
         return !isActive() || pTypesByTag.containsKey(tag);
+    }
+
+    /** the tags of the ends of the returned relationships, out of the query's; none without a return spec (7.11b) */
+    public Set<String> returnedRelationshipEnds(Collection<Tuple3<EEntityBase, Rel, EEntityBase>> relationships) {
+        Set<String> ends = new HashSet<>();
+        if (!isActive()) return ends;
+        relationships.stream().filter(r -> returned(r._2().geteTag())).forEach(r -> {
+            ends.add(r._1().geteTag());
+            ends.add(r._3().geteTag());
+        });
+        return ends;
     }
 
     /** is the element returned with all its properties */

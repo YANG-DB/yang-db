@@ -65,7 +65,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
     public NewGraphHierarchyTraversalCursor(TraversalCursorContext context, Iterable<String> countTags) {
         super(context);
         this.countTags = Stream.ofAll(countTags).toJavaSet();
-        this.distinctIds = new HashSet<>();
+        this.distinctKeys = new HashSet<>();
 
         this.context = context;
         this.ont = new Ontology.Accessor(context.getOntology());
@@ -78,13 +78,6 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                 context.getCursorRequest().getInclude().equals(CreateCursorRequest.Include.relationships);
 
         Plan flatPlan = PlanUtil.flat(context.getQueryResource().getExecutionPlan().getPlan());
-        if (this.includeEntities) {
-            this.eEntityBases = Stream.ofAll(flatPlan.getOps())
-                    .filter(planOp -> planOp instanceof EntityOp)
-                    .map(planOp -> (EntityOp) planOp)
-                    .toJavaMap(planOp -> new Tuple2<>(planOp.getAsgEbase().geteBase().geteTag(), planOp.getAsgEbase().geteBase()));
-        }
-
         if (this.includeRelationships) {
             this.eRels = Stream.ofAll(flatPlan.getOps())
                     .filter(planOp -> planOp instanceof RelationOp)
@@ -104,26 +97,29 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                                         relationOp.getAsgEbase().geteBase(),
                                         nextEntityOp.get().getAsgEbase().geteBase()));
                     });
+            this.endStubTags = this.returnProjection.returnedRelationshipEnds(this.eRels.values());
         }
     }
     //endregion
 
     //region Cursor Implementation
     /**
-     * a page is one row, read on until it has {@code numResults} counted ids that no earlier page had. After the first
-     * page, one that finds no match has no row
+     * a page is one row, read on until it has {@code numResults} counted elements (an element is its type and id: a
+     * Person 0 and a Dragon 0 are two, Q103) that no earlier page had. After the first page, one that finds no match
+     * has no row
      */
     @Override
     public QueryResultBase getNextResults(int numResults) {
-        final int countedBefore = this.distinctIds.size();
+        final int countedBefore = this.distinctKeys.size();
         boolean matched = false;
-        Map<String, Map<Vertex, Set<String>>> idVertexEtagsMap = new HashMap<>();
-        Map<String, Tuple2<Edge, String>> idEdgeEtagMap = new HashMap<>();
+        Map<String, Map<Vertex, Set<String>>> keyVertexEtagsMap = new HashMap<>();
+        Map<String, Tuple2<Edge, String>> keyEdgeEtagMap = new HashMap<>();
+        Map<String, Entity> endStubs = new HashMap<>();
         final Query pattern = getContext().getQueryResource().getQuery();
         final Assignment.Builder builder = Assignment.Builder.instance();
 
         try {
-            while(this.distinctIds.size() - countedBefore < numResults) {
+            while(this.distinctKeys.size() - countedBefore < numResults) {
                 List<Path> paths = context.next();
                 if(paths.isEmpty()) {
                     break;
@@ -139,86 +135,62 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
                 for (int objectIndex = 0; objectIndex < path.objects().size(); objectIndex++) {
                     Element element = (Element) pathObjects.get(objectIndex);
                     String pathLabel = pathLabels.get(objectIndex).iterator().next();
+                    String key = GraphTraversalCursor.key(element);
 
                     if (this.countTags.contains(pathLabel)) {
-                        this.distinctIds.add(element.id().toString());
+                        this.distinctKeys.add(key);
                     }
 
-                    if (Vertex.class.isAssignableFrom(element.getClass()) && this.includeEntities) {
-                        if (!returnProjection.returned(pathLabel)) {
-                            continue; // matched (and counted above), but not part of RETURN
+                    if (Vertex.class.isAssignableFrom(element.getClass())) {
+                        if (this.includeEntities && returnProjection.returned(pathLabel)) {
+                            Map<Vertex, Set<String>> vertexEtagsMap = keyVertexEtagsMap.computeIfAbsent(key, k -> new HashMap<>());
+                            vertexEtagsMap.computeIfAbsent((Vertex)element, vertex -> new HashSet<>()).add(pathLabel);
+                        } else if (this.endStubTags.contains(pathLabel)) {
+                            // from the match: the relationship's own end can have another type, a Filter entity's base (F51.1)
+                            endStubs.computeIfAbsent(key, k -> PathsTraversalCursor.toEntityStub((Vertex)element, pathLabel));
                         }
-                        Map<Vertex, Set<String>> vertexEtagsMap = idVertexEtagsMap.computeIfAbsent(element.id().toString(), id -> new HashMap<>());
-                        vertexEtagsMap.computeIfAbsent((Vertex)element, vertex -> new HashSet<>()).add(pathLabel);
                     } else if (Edge.class.isAssignableFrom(element.getClass()) && this.includeRelationships) {
                         if (!returnProjection.returned(this.eRels.get(pathLabel)._2().geteTag())) {
                             continue;
                         }
-                        idEdgeEtagMap.computeIfAbsent(element.id().toString(), id -> new Tuple2<>((Edge)element, pathLabel));
+                        keyEdgeEtagMap.computeIfAbsent(key, k -> new Tuple2<>((Edge)element, pathLabel));
                     }
                 }
             }
         } catch (NoSuchElementException ex) {
             //
         }
-        this.countedInPage = this.distinctIds.size() - countedBefore;
+        this.countedInPage = this.distinctKeys.size() - countedBefore;
         if (!matched && this.pageReturned) {
             return pageOf(pattern).build();
         }
         this.pageReturned = true;
 
-        for(Map.Entry<String, Map<Vertex, Set<String>>> idVertexEtagsEntry : idVertexEtagsMap.entrySet()) {
-            Vertex mergedVertex = mergeVertices(Stream.ofAll(idVertexEtagsEntry.getValue().keySet()).toJavaList());
-            Set<String> etags = Stream.ofAll(idVertexEtagsEntry.getValue().values()).flatMap(etags1 -> etags1).toJavaSet();
+        for(Map<Vertex, Set<String>> vertexEtagsMap : keyVertexEtagsMap.values()) {
+            Vertex mergedVertex = mergeVertices(Stream.ofAll(vertexEtagsMap.keySet()).toJavaList());
+            Set<String> etags = Stream.ofAll(vertexEtagsMap.values()).flatMap(etags1 -> etags1).toJavaSet();
             builder.withEntity(toEntity(mergedVertex, etags));
         }
 
-        for(Map.Entry<String, Tuple2<Edge, String>> idEdgeEtagEntry : idEdgeEtagMap.entrySet()) {
-            Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(idEdgeEtagEntry.getValue()._2());
+        for(Tuple2<Edge, String> edgeEtag : keyEdgeEtagMap.values()) {
+            Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(edgeEtag._2());
             builder.withRelationship(toRelationship(
-                    idEdgeEtagEntry.getValue()._1(),
+                    edgeEtag._1(),
                     relTuple._1(),
                     relTuple._2(),
                     relTuple._3()));
         }
 
-        addRelationshipEndStubs(idVertexEtagsMap, idEdgeEtagMap, builder);
+        endStubs.keySet().removeAll(keyVertexEtagsMap.keySet());
+        endStubs.values().forEach(builder::withEntity);
 
         return pageOf(pattern).withAssignment(builder.build()).build();
     }
 
-    /** the page has at most one row, whatever it read; reading stops short of the counted ids asked for only when no rows are left */
+    /** the page has at most one row, whatever it read; reading stops short of the counted elements asked for only when no rows are left */
     @Override
     public boolean isExhausted(int asked, int returned) {
         return this.countedInPage < asked;
-    }
-
-    /**
-     * A returned relationship whose end is not returned brings that end in as an id-only stub, so the graph has no
-     * dangling edge (7.11b). Never happens without a return spec.
-     */
-    private void addRelationshipEndStubs(Map<String, Map<Vertex, Set<String>>> idVertexEtagsMap,
-                                         Map<String, Tuple2<Edge, String>> idEdgeEtagMap,
-                                         Assignment.Builder builder) {
-        if (!returnProjection.isActive()) return;
-        Set<String> stubbed = new HashSet<>(idVertexEtagsMap.keySet());
-        for (Tuple2<Edge, String> edgeAndLabel : idEdgeEtagMap.values()) {
-            Tuple3<EEntityBase, Rel, EEntityBase> relTuple = this.eRels.get(edgeAndLabel._2());
-            Edge edge = edgeAndLabel._1();
-            boolean right = relTuple._2().getDir() != Rel.Direction.L;
-            String outTag = (right ? relTuple._1() : relTuple._3()).geteTag();
-            String inTag = (right ? relTuple._3() : relTuple._1()).geteTag();
-            for (Tuple2<Vertex, String> end : Arrays.asList(new Tuple2<>(edge.outVertex(), outTag), new Tuple2<>(edge.inVertex(), inTag))) {
-                if (stubbed.add(end._1().id().toString())) {
-                    builder.withEntity(Entity.Builder.instance()
-                            .withEID(end._1().id().toString())
-                            .withEType(end._1().label())
-                            .withETag(new HashSet<>(Collections.singleton(end._2())))
-                            .withProperties(new ArrayList<>())
-                            .build());
-                }
-            }
-        }
     }
 
     private AssignmentsQueryResult.Builder pageOf(Query pattern) {
@@ -296,16 +268,13 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
 
         return firstVertex;
     }
-
-    private Edge mergeEdges(List<Edge> edges) {
-        return edges.get(0);
-    }
     //endregion
 
     //region Fields
     private Set<String> countTags;
-    private Set<String> distinctIds;
-    /** the ids the last page counted that no page before it had */
+    /** the type and id of every counted element, of all pages */
+    private Set<String> distinctKeys;
+    /** the elements the last page counted that no page before it had */
     private int countedInPage;
     private boolean pageReturned;
     private final com.yangdb.fuse.executor.cursor.DistinctMatches distinctMatches = new com.yangdb.fuse.executor.cursor.DistinctMatches();
@@ -313,8 +282,8 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
 
     private com.yangdb.fuse.model.ontology.Property typeProperty;
 
-    private Map<String, EEntityBase> eEntityBases;
     private Map<String, Tuple3<EEntityBase, Rel, EEntityBase>> eRels;
+    private Set<String> endStubTags = Collections.emptySet();
 
     boolean includeEntities;
     boolean includeRelationships;

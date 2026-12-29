@@ -280,7 +280,7 @@ public class PathsTraversalCursor extends BaseCursor {
     }
 
     /** an entity with its id, type and tag only: the unreturned end of a returned relationship */
-    protected Entity toEntityStub(Vertex vertex, String tag) {
+    protected static Entity toEntityStub(Vertex vertex, String tag) {
         Entity.Builder builder = Entity.Builder.instance();
         builder.withEID(vertex.id().toString());
         builder.withEType(vertex.label());
@@ -297,19 +297,10 @@ public class PathsTraversalCursor extends BaseCursor {
         return returnProjection;
     }
 
-    /** tags of unreturned entities that are an end of a returned relationship */
+    /** tags of the ends of the returned relationships */
     private Set<String> endStubTags() {
         if (endStubTags == null) {
-            endStubTags = new HashSet<>();
-            if (projection().isActive() && eRels != null) {
-                eRels.values().forEach(t -> {
-                    if (projection().returned(t._2().geteTag())) {
-                        endStubTags.add(t._1().geteTag());
-                        endStubTags.add(t._3().geteTag());
-                    }
-                });
-                endStubTags.removeIf(projection()::returned);
-            }
+            endStubTags = eRels == null ? Collections.emptySet() : projection().returnedRelationshipEnds(eRels.values());
         }
         return endStubTags;
     }
