@@ -32,7 +32,14 @@ class GcpReport(unittest.TestCase):
         self.assertEqual((0, 59), (d["checks"]["failed"], d["checks"]["passed"]))
         for want in ("GKE, 10,000,000 rows", "22,870", "484,800 ms", "130 ms", "6,152 ms", "n2-standard-4"):
             self.assertIn(want, self.page)
-        self.assertIn("2 runs so far", self.page)
+        self.assertIn("3 runs so far", self.page)
+
+    def test_the_100m_run_is_on_the_page_with_its_numbers(self):
+        d = self.runs["gke-100m"]
+        self.assertEqual((100000000, 0, 25714, 400), (d["bulk_load"]["rows_stored"], d["bulk_load"]["failed_rows"], d["bulk_load"]["rows_per_second"], d["bulk_load"]["requests"]))
+        self.assertEqual((0, 60), (d["checks"]["failed"], d["checks"]["passed"]))
+        for want in ("GKE, 100,000,000 rows", "25,714", "54,668 ms", "79 of 79"):
+            self.assertIn(want, self.page)
 
     def test_the_headline_counts_both_suites(self):
         self.assertIn("78 of 78", self.page)

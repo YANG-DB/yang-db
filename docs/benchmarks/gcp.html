@@ -132,10 +132,81 @@ details.all{margin-top:16px}details.all summary{cursor:pointer;font-weight:700;p
   <div class="wrap">
     <div class="eyebrow">Benchmarks</div>
     <h1>YANG-DB on Google Cloud.</h1>
-    <p class="lead">YANG-DB next to a self-managed OpenSearch on Google Kubernetes Engine (GKE), as a small test setup. 2 runs so far.
+    <p class="lead">YANG-DB next to a self-managed OpenSearch on Google Kubernetes Engine (GKE), as a small test setup. 3 runs so far.
       A measure that a run did not produce says "not measured".</p>
   </div>
 </section>
+<section id="gke-100m"><div class="wrap"><div class="eyebrow">Run of 2026-12-29 (UTC)</div><h2>GKE, 100,000,000 rows</h2>
+<div class="fact"><span>Machines <b>3 x n2-standard-4</b></span><span>Zone <b>us-central1-a</b></span><span>OpenSearch <b>3.10.1, self-managed, one node</b></span><span>Engine <b>0.20.0</b></span><span>Engine heap <b>2 GB</b></span><span>Disk <b>50 GB</b></span></div>
+<div class="tiles">
+<div class="tile"><div class="k">Checks passed</div><div class="v">79 of 79<span class="u">smoke test and fraud showcase</span></div></div>
+<div class="tile"><div class="k">Loading</div><div class="v">25,714<span class="u">rows per second, 100,000,000 rows in 3,889.0 s</span></div></div>
+<div class="tile"><div class="k">One hop</div><div class="v">61 ms<span class="u">median, with 100,000,000 rows loaded</span></div></div>
+<div class="tile"><div class="k">At once</div><div class="v">59.3<span class="u">queries per second, 10 workers, 50 of 50 right</span></div></div>
+</div>
+<div class="card"><h3>Query time</h3><p class="sub">With 100,000,000 rows loaded. p50 is the median; 95 of 100 queries were faster than p95.</p>
+<div class="row"><div class="name">count of Dragon<small>20 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:15.2%"></span><span class="val">99 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:65.0%"></span><span class="val">422 ms</span></div></div></div></div>
+<div class="row"><div class="name">first page of 10 Horses<small>10 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:18.6%"></span><span class="val">121 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:30.3%"></span><span class="val">197 ms</span></div></div></div></div>
+<div class="row"><div class="name">first page of 10 Persons<small>20 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:4.3%"></span><span class="val">28 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:4.8%"></span><span class="val">31 ms</span></div></div></div></div>
+<div class="row"><div class="name">one hop MemberOf<small>20 runs</small></div><div><div class="b"><span class="t">p50</span><div class="track"><span class="bar" style="--c:var(--s1);width:9.4%"></span><span class="val">61 ms</span></div></div><div class="b"><span class="t">p95</span><div class="track"><span class="bar" style="--c:var(--s2);width:12.0%"></span><span class="val">78 ms</span></div></div></div></div>
+</div>
+<div class="cols">
+<div class="card"><h3>Whole result, 100,000 rows</h3><p class="sub">One run each.</p>
+<div class="row"><div class="name">Normal run<small>the query alone</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s1);width:65.0%"></span><span class="val">54,668 ms</span></div></div></div></div>
+<div class="row"><div class="name">Run and save<small>the query, also saving its result</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s1);width:12.5%"></span><span class="val">10,552 ms</span></div></div></div></div>
+<div class="row"><div class="name">Read back<small>every saved row</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s1);width:5.8%"></span><span class="val">4,867 ms</span></div></div></div></div>
+</div>
+<div class="card"><h3>First page of the same result</h3><p class="sub">Median. A saved result pays off for its first pages and for counts.</p>
+<div class="row"><div class="name">Run again<small>first page of 100</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s3);width:65.0%"></span><span class="val">276 ms</span></div></div></div></div>
+<div class="row"><div class="name">Saved result<small>first page of 100</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s3);width:3.5%"></span><span class="val">15 ms</span></div></div></div></div>
+<div class="row"><div class="name">Count per group<small>over the saved rows</small></div><div><div class="b"><span class="t">ms</span><div class="track"><span class="bar" style="--c:var(--s3);width:16.7%"></span><span class="val">71 ms</span></div></div></div></div>
+</div>
+</div>
+<details class="all"><summary>Every number as a table</summary><div class="tbl"><table>
+<thead><tr><th>Measure</th><th>Value</th></tr></thead>
+<tbody>
+<tr><th scope="row">Bulk load, seconds</th><td>3,889.0 s</td></tr>
+<tr><th scope="row">Bulk load, rows per second</th><td>25,714 rows/s</td></tr>
+<tr><th scope="row">Bulk load, requests in flight at once (streams)</th><td>1</td></tr>
+<tr><th scope="row">Bulk load, seconds per request, p50 / p95</th><td>9.1 / 10.2 s</td></tr>
+<tr><th scope="row">Bulk load checkpoint after 40 requests: domain count against rows stored</th><td>10,000,000 against 10,000,000, matched</td></tr>
+<tr><th scope="row">Bulk load checkpoint after 200 requests: domain count against rows stored</th><td>50,000,000 against 50,000,000, matched</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: rows saved</th><td>16,800</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: normal run</th><td>13,805 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: write (run with the projection cursor)</th><td>1,590 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: read back, all pages</th><td>925 ms in 17 pages</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: aggregate, p50</th><td>35 ms</td></tr>
+<tr><th scope="row">Projection of about 1,000 rows: first page of 100, re-run p50 / read p50</th><td>294 / 16 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: rows saved</th><td>100,000</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: normal run</th><td>54,668 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: write (run with the projection cursor)</th><td>10,552 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: read back, all pages</th><td>4,867 ms in 100 pages</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: aggregate, p50</th><td>71 ms</td></tr>
+<tr><th scope="row">Projection of about 100,000 rows: first page of 100, re-run p50 / read p50</th><td>276 / 15 ms</td></tr>
+<tr><th scope="row">Latency, count of Dragon (p50 / p95 / max)</th><td>139 / 175 / 182 ms</td></tr>
+<tr><th scope="row">Latency, one hop MemberOf (p50 / p95 / max)</th><td>92 / 108 / 108 ms</td></tr>
+<tr><th scope="row">Latency, first page of 10 Persons (p50 / p95 / max)</th><td>41 / 46 / 46 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, count of Dragon (p50 / p95 / max)</th><td>99 / 422 / 622 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, one hop MemberOf (p50 / p95 / max)</th><td>61 / 78 / 96 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, first page of 10 Persons (p50 / p95 / max)</th><td>28 / 31 / 32 ms</td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, count of Horse (bulk rows) (p50 / p95 / max)</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">Latency with the bulk rows loaded, first page of 10 Horses (p50 / p95 / max)</th><td>121 / 197 / 197 ms</td></tr>
+<tr><th scope="row">Concurrency, one-hop queries answered right</th><td>50 of 50 (10 workers)</td></tr>
+<tr><th scope="row">Concurrency, queries per second</th><td>49.4</td></tr>
+<tr><th scope="row">Concurrency, cursors created at once</th><td>10</td></tr>
+<tr><th scope="row">Concurrency with the bulk rows loaded, one-hop queries answered right</th><td>50 of 50 (10 workers)</td></tr>
+<tr><th scope="row">Concurrency with the bulk rows loaded, queries per second</th><td>59.3</td></tr>
+<tr><th scope="row">Concurrency with the bulk rows loaded, cursors created at once</th><td>10</td></tr>
+<tr><th scope="row">Engine restart: healthy again after</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">OpenSearch write thread pool: requests rejected</th><td>0</td></tr>
+<tr><th scope="row">OpenSearch search thread pool: requests rejected</th><td>0</td></tr>
+<tr><th scope="row">Saved-results index on disk</th><td>12,247,244 bytes</td></tr>
+<tr><th scope="row">Checks passed / failed / info</th><td>60 / 0 / 40</td></tr>
+<tr><th scope="row">Cost of the run</th><td><span class="notm">not measured</span></td></tr>
+<tr><th scope="row">Fraud showcase: checks failed</th><td>0</td></tr>
+<tr><th scope="row">Fraud showcase: whole run</th><td>11.5 s</td></tr>
+</tbody></table></div></details>
+<div class="links"><a href="https://github.com/YANG-DB/yang-db/blob/main/docs/benchmarks/gcp/gke-100m.json">Raw file of this run</a></div></div></section>
 <section id="gke-10m"><div class="wrap"><div class="eyebrow">Run of 2026-12-29 (UTC)</div><h2>GKE, 10,000,000 rows</h2>
 <div class="fact"><span>Machines <b>3 x n2-standard-4</b></span><span>Zone <b>us-central1-a</b></span><span>OpenSearch <b>3.10.1, self-managed, one node</b></span><span>Engine <b>0.20.0</b></span><span>Engine heap <b>2 GB</b></span><span>Disk <b>50 GB</b></span></div>
 <div class="tiles">

@@ -1,0 +1,171 @@
+{
+ "bulk_load": {
+  "checkpoints": [
+   {
+    "reconciled": true,
+    "requests_answered": 40,
+    "rows_answered": 10000000,
+    "rows_stored": 10000000,
+    "seconds": 370.5
+   },
+   {
+    "reconciled": true,
+    "requests_answered": 200,
+    "rows_answered": 50000000,
+    "rows_stored": 50000000,
+    "seconds": 1916.6
+   }
+  ],
+  "error": null,
+  "failed_rows": 0,
+  "request_rows": 250000,
+  "request_seconds_p50": 9.1,
+  "request_seconds_p95": 10.2,
+  "requests": 400,
+  "requests_answered": 400,
+  "rows_per_second": 25714,
+  "rows_stored": 100000000,
+  "seconds": 3889.0,
+  "workers": 1
+ },
+ "bulk_rows": 100000000,
+ "checks": {
+  "failed": 0,
+  "failed_names": [],
+  "failure_messages": {},
+  "info": 40,
+  "passed": 60
+ },
+ "cleanup": null,
+ "cloud": {
+  "machine_type": "n2-standard-4",
+  "nodes": 3,
+  "provider": "gcp",
+  "service": "self-managed OpenSearch on GKE",
+  "zone": "us-central1-a"
+ },
+ "cluster": null,
+ "concurrency": {
+  "asked_again": 1,
+  "cursors_created": 10,
+  "queries": 50,
+  "queries_per_second": 49.4,
+  "right": 50,
+  "workers": 10
+ },
+ "concurrency_with_bulk_rows": {
+  "asked_again": 0,
+  "cursors_created": 10,
+  "queries": 50,
+  "queries_per_second": 59.3,
+  "right": 50,
+  "workers": 10
+ },
+ "date": "2026-12-29",
+ "date_timezone": "UTC",
+ "engine_budget": {
+  "maxNodes": 200000000,
+  "opensearch.default_search_size": 200000000,
+  "timeoutMs": 34000000
+ },
+ "engine_heap": "2g",
+ "engine_host": "n2-standard-4",
+ "engine_image": "ghcr.io/yang-db/yang.db:0.20.0",
+ "fraud": {
+  "failed": 0,
+  "seconds": 11.5
+ },
+ "instance_type": "n2-standard-4",
+ "latency_ms": {
+  "count of Dragon": {
+   "max": 182,
+   "p50": 139,
+   "p95": 175,
+   "runs": 20
+  },
+  "first page of 10 Persons": {
+   "max": 46,
+   "p50": 41,
+   "p95": 46,
+   "runs": 20
+  },
+  "one hop MemberOf": {
+   "max": 108,
+   "p50": 92,
+   "p95": 108,
+   "runs": 20
+  }
+ },
+ "latency_ms_with_bulk_rows": {
+  "count of Dragon": {
+   "max": 622,
+   "p50": 99,
+   "p95": 422,
+   "runs": 20
+  },
+  "first page of 10 Horses": {
+   "max": 197,
+   "p50": 121,
+   "p95": 197,
+   "runs": 10
+  },
+  "first page of 10 Persons": {
+   "max": 32,
+   "p50": 28,
+   "p95": 31,
+   "runs": 20
+  },
+  "one hop MemberOf": {
+   "max": 96,
+   "p50": 61,
+   "p95": 78,
+   "runs": 20
+  }
+ },
+ "multi_task": null,
+ "opensearch_version": "3.10.1",
+ "probe": {
+  "projection_index_bytes": 12247244,
+  "search_rejected": 0,
+  "write_rejected": 0
+ },
+ "projection": [
+  {
+   "aggregate_p50_ms": 35,
+   "normal_run_ms": 13805,
+   "read_back_ms": 925,
+   "read_back_pages": 17,
+   "read_first_page_p50_ms": 16,
+   "rerun_first_page_p50_ms": 294,
+   "saved_rows": 16800,
+   "target_rows": 1000,
+   "write_ms": 1590
+  },
+  {
+   "aggregate_p50_ms": 71,
+   "normal_run_ms": 54668,
+   "read_back_ms": 4867,
+   "read_back_pages": 100,
+   "read_first_page_p50_ms": 15,
+   "rerun_first_page_p50_ms": 276,
+   "saved_rows": 100000,
+   "target_rows": 100000,
+   "write_ms": 10552
+  }
+ ],
+ "restart_healthy_seconds": 0,
+ "scale": "gke",
+ "schema_version": 1,
+ "standing_domain": false,
+ "standing_template": null,
+ "storage": {
+  "bytes_per_row_primary": 90.4,
+  "docs": 100000500,
+  "index": "horse",
+  "primary_store_bytes": 9041433370,
+  "replicas": 0,
+  "shards": 1,
+  "total_store_bytes": 9041433370
+ },
+ "volume_gb": 50
+}

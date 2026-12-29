@@ -16,7 +16,8 @@ DATA = os.path.join(base.ROOT, "docs", "benchmarks", "gcp")
 OUT = os.path.join(base.ROOT, "docs", "benchmarks", "gcp.html")
 # What a run's file does not hold: its title, and how many checks the fraud showcase has (counted in the run's checks.log).
 RUNS = {"gke-1m": {"title": "GKE, 1,000,000 rows", "fraud_checks": 19},
-        "gke-10m": {"title": "GKE, 10,000,000 rows", "fraud_checks": 19}}
+        "gke-10m": {"title": "GKE, 10,000,000 rows", "fraud_checks": 19},
+        "gke-100m": {"title": "GKE, 100,000,000 rows", "fraud_checks": 19}}
 # The rows of the AWS table that need another name here.
 LABELS = {"AWS cost of the run": "Cost of the run",
           "Domain write thread pool: requests rejected": "OpenSearch write thread pool: requests rejected",

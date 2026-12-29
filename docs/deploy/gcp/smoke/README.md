@@ -120,7 +120,7 @@ BULK_ROWS=100000000 MACHINE_TYPE=n2-standard-4 ./gke.sh run
 
 The same 3-node cluster as the 10M run (one OpenSearch pod, one engine pod, the client pod), just more rows. **Not covered:** more
 data nodes, more shards, the slicing test: those are the later steps of the [plan](../../../benchmarks/GCP_BENCHMARK_PLAN.md).
-Nothing here has run at 100,000,000 rows yet; every number for it below is derived and marked.
+The run passed on 2026-12-29 (after a first attempt on 2026-12-28/29 that failed in its check phase): see [the results](../../../benchmarks/gcp/README.md#third-run-100000000-rows-2026-12-29). The numbers below are the plan's estimates, made before the run and marked as such; the measured numbers are in the results.
 
 **Budgets.** The same formulas: 200,000,000 `maxNodes`, 34,000,000 ms `timeoutMs` (a starting value, not measured) and 200,000,000
 `opensearch.default_search_size`. All three stay under 2,147,483,647: the engine casts the scan size to 32 bits (KNOWN_ISSUES Q100),
