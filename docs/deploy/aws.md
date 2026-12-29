@@ -688,6 +688,14 @@ sizing guidance for your domain.
 Relations are stored twice (one document per end), so count the relation indices at twice the CSV size. Measured
 store sizes with and without the codec are in the pull request that added the setting (`bench.py --codec-compare`).
 
+## Partial answers from the domain
+From **0.22.0** a query fails with HTTP 500 (`Incomplete search, ...`) when OpenSearch could answer only part of a search: a
+shard without an active copy (a red index), a shard that failed or rejected the search under load, or a search that timed
+out (for example under the cluster setting `search.default_search_timeout`). Before, the rows of the other shards came back
+as if they were all. A lost node doesn't cause it while a replica of each shard is active, so keep at least one replica on
+domains with more than one data node. An open scroll or Point in Time reads the shard copies it started on, so its next page
+can still fail when their node is lost: run the query again. There is no setting to turn it off (KNOWN_ISSUES Q103).
+
 ## Traversal budgets
 
 From 0.17.0 (F26) the engine caps what one cursor's traversal may read, so that a hop through a node with millions of

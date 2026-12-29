@@ -21,7 +21,6 @@ package com.yangdb.fuse.unipop.controller.discrete;
  */
 
 import com.yangdb.fuse.dispatcher.provision.PointInTimes;
-import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.controller.common.context.CompositeControllerContext;
 import com.yangdb.fuse.unipop.controller.discrete.context.DiscreteElementControllerContext;
 import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
@@ -107,7 +106,7 @@ public final class VertexGroups {
                 .addAggregation(groups(keys, counted, measured, size))
                 .addAggregation(AggregationBuilders.filter(UNPROVEN, unproven));
         pointInTime.ifPresent(pit -> SearchHitScrollIterable.readPointInTime(search, pit));
-        return read(BudgetedSearch.whole(search.get()), keys.size(), counted.size(), measured.size());
+        return read(search.get(), keys.size(), counted.size(), measured.size());
     }
 
     private static AggregationBuilder groups(List<String> keys, List<String> counted, List<String> measured, int size) {

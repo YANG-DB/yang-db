@@ -23,13 +23,11 @@ package com.yangdb.fuse.unipop.controller.common;
 import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
 import com.yangdb.fuse.model.budget.BudgetScope;
-import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
 import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Element;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
-import org.opensearch.action.search.SearchResponse;
 import org.unipop.query.StepDescriptor;
 import org.unipop.query.search.SearchVertexQuery;
 
@@ -104,21 +102,6 @@ public final class BudgetedSearch {
             }
             scope.breached(BudgetBreach.SCAN_LIMIT, limit, hop);
         });
-    }
-
-    /**
-     * F18: the response of a search, as it is; under an aggregate, one that lacks the hits of a shard that failed or ran
-     * out of time is an error, because the number computed from it would be too low without saying so
-     */
-    public static SearchResponse whole(SearchResponse response) {
-        BudgetScope scope = BudgetScope.current();
-        if (scope != null && scope.isAggregate() && (response.getFailedShards() > 0 || response.isTimedOut())) {
-            String why = "a search of the aggregate is incomplete (" + response.getFailedShards() + " of "
-                    + response.getTotalShards() + " shards failed" + (response.isTimedOut() ? ", timed out" : "")
-                    + "), so its numbers would be wrong: run the query again";
-            throw new FuseError.FuseErrorException(why, new FuseError("Incomplete search", why));
-        }
-        return response;
     }
 
     /** Q73: the engine's cap lowered the query's limit to {@code limit} and rows were left out */

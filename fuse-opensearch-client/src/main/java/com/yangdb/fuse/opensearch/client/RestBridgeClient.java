@@ -82,10 +82,13 @@ import org.opensearch.action.search.ClearScrollAction;
 import org.opensearch.action.search.ClearScrollRequest;
 import org.opensearch.action.search.MultiSearchAction;
 import org.opensearch.action.search.MultiSearchRequest;
+import org.opensearch.action.search.MultiSearchResponse;
 import org.opensearch.action.search.SearchAction;
 import org.opensearch.action.search.SearchRequest;
+import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.search.SearchScrollAction;
 import org.opensearch.action.search.SearchScrollRequest;
+import org.opensearch.action.search.ShardSearchFailure;
 import org.opensearch.action.update.UpdateAction;
 import org.opensearch.action.update.UpdateRequest;
 import org.opensearch.client.Request;
@@ -222,10 +225,12 @@ public class RestBridgeClient extends AbstractClient {
     private static Map<ActionType<?>, Handler> handlers() {
         Map<ActionType<?>, Handler> h = new LinkedHashMap<>();
         // reads
-        h.put(SearchAction.INSTANCE, (c, r, l) -> c.rest.searchAsync((SearchRequest) r, c.options, l(l)));
-        h.put(SearchScrollAction.INSTANCE, (c, r, l) -> c.rest.scrollAsync((SearchScrollRequest) r, c.options, l(l)));
+        h.put(SearchAction.INSTANCE, RestBridgeClient::search);
+        h.put(SearchScrollAction.INSTANCE, (c, r, l) -> c.rest.scrollAsync((SearchScrollRequest) r, c.options, ActionListener.wrap(
+                response -> l.onResponse(whole(response)), l::onFailure)));
         h.put(ClearScrollAction.INSTANCE, (c, r, l) -> c.rest.clearScrollAsync((ClearScrollRequest) r, c.options, l(l)));
-        h.put(MultiSearchAction.INSTANCE, (c, r, l) -> c.rest.msearchAsync((MultiSearchRequest) r, c.options, l(l)));
+        h.put(MultiSearchAction.INSTANCE, (c, r, l) -> c.rest.msearchAsync((MultiSearchRequest) r, c.options, ActionListener.wrap(
+                response -> l.onResponse(whole(response)), l::onFailure)));
         // Point in Time (consistent cursors, ROADMAP 7.8); a search reads a PIT through SearchAction (source.pit)
         h.put(CreatePitAction.INSTANCE, (c, r, l) -> c.rest.createPitAsync((CreatePitRequest) r, c.options, l(l)));
         h.put(DeletePitAction.INSTANCE, (c, r, l) -> c.rest.deletePitAsync((DeletePitRequest) r, c.options, l(l)));
@@ -264,6 +269,59 @@ public class RestBridgeClient extends AbstractClient {
     @SuppressWarnings("unchecked")
     private static <T> ActionListener<T> l(ActionListener<Object> listener) {
         return (ActionListener<T>) (ActionListener<?>) listener;
+    }
+
+    /**
+     * Q103: OpenSearch answers HTTP 200 with the hits it has when a shard failed or time ran out. That is an error here,
+     * unless the request itself allows partial results ({@code setAllowPartialSearchResults(true)}).
+     */
+    private static void search(RestBridgeClient c, ActionRequest r, ActionListener<Object> l) {
+        SearchRequest request = (SearchRequest) r;
+        boolean partial = Boolean.TRUE.equals(request.allowPartialSearchResults());
+        c.rest.searchAsync(request, c.options, ActionListener.wrap(response -> {
+            if (!partial && request.scroll() != null && incomplete(response)) {
+                c.clearScroll(response.getScrollId()); // the caller gets the error, not the id to clear it with
+            }
+            l.onResponse(partial ? response : whole(response));
+        }, l::onFailure));
+    }
+
+    private void clearScroll(String scrollId) {
+        ClearScrollRequest clear = new ClearScrollRequest();
+        clear.addScrollId(scrollId);
+        rest.clearScrollAsync(clear, options, ActionListener.wrap(cleared -> {
+        }, e -> logger.warn("scroll {} not cleared: {}", scrollId, e.toString())));
+    }
+
+    /**
+     * A shard without an active copy is missing from {@code failed} too, so successful is compared with total. Skipped
+     * shards count as successful, and a copy that failed counts only when no other copy of its shard answered.
+     */
+    private static boolean incomplete(SearchResponse response) {
+        return response.isTimedOut() || response.getFailedShards() > 0
+                || response.getSuccessfulShards() < response.getTotalShards();
+    }
+
+    private static SearchResponse whole(SearchResponse response) {
+        if (!incomplete(response)) {
+            return response;
+        }
+        int missing = response.getTotalShards() - response.getSuccessfulShards();
+        ShardSearchFailure[] failures = response.getShardFailures();
+        throw new OpenSearchStatusException("Incomplete search, its results would be missing rows: "
+                + (response.isTimedOut() ? "it timed out" + (missing > 0 ? ", " : "") : "")
+                + (missing > 0 ? missing + " of " + response.getTotalShards() + " shards failed or are unavailable" : "")
+                + (failures.length > 0 ? ": " + failures[0].reason() : ""),
+                RestStatus.SERVICE_UNAVAILABLE);
+    }
+
+    private static MultiSearchResponse whole(MultiSearchResponse response) {
+        for (MultiSearchResponse.Item item : response) {
+            if (!item.isFailure()) {
+                whole(item.getResponse());
+            }
+        }
+        return response;
     }
 
     private static void indicesExists(RestBridgeClient c, ActionRequest r, ActionListener<Object> l) {
@@ -472,7 +530,7 @@ public class RestBridgeClient extends AbstractClient {
     //endregion
 
     //region Exception translation
-    private static final Pattern ERROR_TYPE = Pattern.compile("type=([a-z_]+), reason=(.*)\\]$", Pattern.DOTALL);
+    private static final Pattern ERROR_TYPE = Pattern.compile("^OpenSearch exception \\[type=([a-z_]+), reason=(.*)\\]$", Pattern.DOTALL);
     private static final Pattern NO_SUCH_INDEX = Pattern.compile("no such index \\[([^\\]]*)\\]");
     /** "index [name/uuid] already exists" and similar: the name before the uuid */
     private static final Pattern INDEX_IN_REASON = Pattern.compile("index \\[([^\\]/]+)");
