@@ -3,6 +3,8 @@
 Status: **step 1 is done; steps 2 to 4 are plans, not run.** The runs so far are the [1,000,000-row smoke](gcp/README.md) (2026-12-27) and the
 [10,000,000-row smoke](gcp/README.md#second-run-10000000-rows-2026-12-29) (2026-12-29). Each run below starts only on the owner's explicit word.
 
+The tests, inputs, result format and per-cloud status of every cloud are in the [cloud benchmark spec](CLOUD_BENCHMARK_SPEC.md).
+
 ## AWS test to GCP equivalent
 
 | AWS test | On Google Cloud today | What is missing |
