@@ -1,6 +1,6 @@
 # F35: one projection saved by several engines (design note, 0.22.0)
 
-Status: **proposal, 2026-12-27; owner decisions recorded 2026-12-27 (see the last section; row order is still open). Nothing is built.** It follows [F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) (a projection can be taken over,
+Status: **proposal, 2026-12-27; owner decisions recorded 2026-12-27 (see the last section; row order decided 2026-12-29). Nothing is built.** It follows [F35_PR_C_DESIGN](F35_PR_C_DESIGN.md) (a projection can be taken over,
 #593) and the split item of the [0.22.0 plan](RELEASE_0.22_PLAN.md). Code references are to `main` at `4f2aaebef`. Costs are
 **estimates, not measured**.
 
@@ -255,4 +255,4 @@ unit used in PR C's note would give about 3. If run 1 favours one index with K s
 3. **The first version is one-scan only.**
 4. **The domain type is resolved:** 3 data nodes of `r8g.large.search` (see the caveat above).
 5. **The caps of 8 slices and 64 split indices are not fixed:** to be explored by experiment.
-6. **Row order: still open.** The owner asked for an explanation of whether a different row order, with gaps until `done`, is acceptable.
+6. **Row order: decided 2026-12-29, option A.** Rows are in load order with dense numbers 0 to n-1, final when written (each slice is counted on the Point in Time first, section 3). A split projection is readable with `page=n` only when it is `done`, because until then rows of later slices exist while earlier slices are still missing. Numbering each slice from 0 with offsets added at read time, and completion order, are not used. The cost of the count search per slice is not measured; the first slice run measures it.
