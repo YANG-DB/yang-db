@@ -444,7 +444,7 @@ jobs:
       # Rehearsal of the AWS smoke test's checks (docs/deploy/aws/smoke): the same loads, counts, hops and fuse_system
       # calls on this plain OpenSearch, so a flaw in a check shows here and not in a paid run on a real domain. It
       # reloads the same tutorial data (--reset), so the steps after it see what they did before. The bulk load runs in 4 requests, 2 at a
-      # time (--load-streams), and the projection of 10 rows is the LIMIT path of projection_query (the finest filter picks 20). Takes about 90 s,
+      # time (--load-streams), and the projection of 10 rows is the second-field filter of projection_query (distance < 1 alone picks 20). Takes about 90 s,
       # of which 70 are the wait that makes the saved projection old enough for DELETE /fuse/projection?olderThan=1m; it also
       # runs the production rows (latency, concurrency, a restart of the engine) and the index-settings probe.
       - name: AWS smoke checks, rehearsal (no AWS)

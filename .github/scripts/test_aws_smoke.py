@@ -5191,13 +5191,23 @@ class ParallelLoadStreams(unittest.TestCase):
         self.assertIsNone(sc.sweep_go([step(1, 30000), step(2, 50000)]))
         self.assertIsNone(sc.sweep_go([step(4, None), step(8, None)]))
 
-    def test_the_projection_never_selects_more_rows_than_asked_even_at_1_4_billion_rows(self):
+    def test_the_projection_filter_gets_finer_when_the_load_is_over_1000_times_the_target(self):
         sc = self.sc()
-        self.assertEqual("MATCH (h:Horse) WHERE h.distance < 50 RETURN *", sc.projection_query(1000, 20000))
-        self.assertEqual("MATCH (h:Horse) WHERE h.distance < 1 RETURN *", sc.projection_query(100000, 100_000_000), "exactly 0.1%: the filter alone is enough")
-        self.assertEqual("MATCH (h:Horse) WHERE h.distance < 1 RETURN * LIMIT 100000", sc.projection_query(100000, 1_400_000_000))
-        self.assertEqual("MATCH (h:Horse) WHERE h.distance < 1 RETURN * LIMIT 10000000", sc.projection_query(10_000_000, 14_000_000_001))
-        self.assertEqual("MATCH (h:Horse) WHERE h.distance < 1000 RETURN *", sc.projection_query(1_400_000_000, 1_400_000_000))
+        q = lambda w: f"MATCH (h:Horse) WHERE {w} RETURN *"
+        self.assertEqual(q("h.distance < 50"), sc.projection_query(1000, 20000))
+        self.assertEqual(q("h.distance < 1"), sc.projection_query(100000, 100_000_000), "exactly 0.1%: the filter alone is enough")
+        self.assertEqual(q("h.distance < 1 AND h.weight < 101"), sc.projection_query(10, 20000), "every 2,000th row: exactly 10 of 20,000")
+        self.assertEqual(q("h.distance < 1 AND h.maxSpeed < 11"), sc.projection_query(5, 20000), "every 3,000th row: 7 rows, never fewer than asked")
+        self.assertEqual(q("h.distance < 1 AND h.weight < 101 AND h.maxSpeed < 11"), sc.projection_query(100000, 1_400_000_000), "233,334 rows: the finest, still over")
+        self.assertEqual(q("h.distance < 1"), sc.projection_query(10_000_000, 14_000_000_001), "the finer ones would keep fewer than asked")
+        self.assertEqual(q("h.distance < 1000"), sc.projection_query(1_400_000_000, 1_400_000_000))
+        self.assertNotIn("LIMIT", sc.projection_query(10, 20000), "the projection cursors refuse a LIMIT")
+        # the generated rows really are every 2,000th / 3,000th / 6,000th for those filters
+        rows = range(12000)
+        pick = lambda f: sum(1 for i in rows if f(i))
+        self.assertEqual(6, pick(lambda i: i % 1000 < 1 and 100 + i % 400 < 101))
+        self.assertEqual(4, pick(lambda i: i % 1000 < 1 and 10 + i % 30 < 11))
+        self.assertEqual(2, pick(lambda i: i % 1000 < 1 and 100 + i % 400 < 101 and 10 + i % 30 < 11))
 
     def test_the_sweep_phase_runs_init_and_the_sweep_only_and_the_arguments_are_checked(self):
         sc = self.sc()

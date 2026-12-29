@@ -454,8 +454,7 @@ image's 1 shard, no sweep) send exactly the requests of every earlier run.
 - **Never over 2,147,483,647.** `default_search_size` is twice the rows, but the engine casts it to a 32-bit integer ([Q100](../../../revival/KNOWN_ISSUES.md)): above
   1,073,741,823 rows the doubled figure overflowed. `smoke.sh budget_overrides` now caps it, `maxNodes` and `timeoutMs` at 2,147,483,647.
 - **The projection at 1.4 billion rows.** The filter `h.distance < k` keeps at least 0.1% of the rows, so "100,000" would pick 1,400,000. When the load is more than
-  1,000 times the target the query gets `LIMIT <target>` as well. (A filter on `id` was not used: [Q90](../../../revival/KNOWN_ISSUES.md).) The `LIMIT` path runs
-  against the engine only in the CI rehearsal and on AWS; its first run on a large load is the check.
+  1,000 times the target the query uses a second field (every 2,000th, 3,000th or 6,000th row) instead; at 1.4 billion rows "100,000" still saves 233,334, the finest the generated rows allow. (No `LIMIT`: the projection cursors refuse one; a filter on `id` was not used: [Q90](../../../revival/KNOWN_ISSUES.md).) The second-field filters run against the engine in the CI rehearsal (a 10-row projection of 20,000 rows) and on AWS; a first run on a large load is the check.
 
 Dispatch of the 40,000,000-row sweep (the plan's go / no-go): `scale_rows=10000000`, `projection_sizes` empty, `load_sweep=true`, `index_shards=6`,
 `load_streams=1`, `engine_heap=8g`, `instance_type=m7g.2xlarge`, `data_nodes=3`, `engine_image` the workflow's default, `long_run` false, on a standing domain of 3 x `r8g.2xlarge.search` with 250 GiB each (the plan's shape; spin it up first with `aws-domain-up`).

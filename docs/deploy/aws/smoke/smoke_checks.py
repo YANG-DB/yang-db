@@ -422,13 +422,24 @@ def projection_where(target_rows, bulk_rows):
     return f"h.distance < {k}"
 
 
+# Finer filters than distance < 1 (every 1,000th row): a second field narrows it. The generated rows have distance = row % 1000, weight = 100 + row % 400,
+# maxSpeed = 10 + row % 30, so (distance < 1 and weight < 101) is every 2,000th row, (distance < 1 and maxSpeed < 11) every 3,000th, all three every 6,000th.
+FINE_FILTERS = [(6000, "h.distance < 1 AND h.weight < 101 AND h.maxSpeed < 11"), (3000, "h.distance < 1 AND h.maxSpeed < 11"), (2000, "h.distance < 1 AND h.weight < 101")]
+
+
 def projection_query(target_rows, bulk_rows):
     """The query a projection of about target_rows rows runs on the generated Horse rows: the filter of projection_where, and when even
     its finest filter (distance < 1, 0.1% of the rows) picks more than the target (a load of more than 1,000 times the target: 1.4 billion
-    rows against "100,000" picks 1,400,000) that filter with a LIMIT of the target, so it never selects more rows than asked."""
-    where = projection_where(target_rows, bulk_rows)
-    limit = f" LIMIT {target_rows}" if bulk_rows > 1000 * target_rows else ""
-    return f"MATCH (h:Horse) WHERE {where} RETURN *{limit}"
+    rows against "100,000" picks 1,400,000) the FINE_FILTERS entry with the fewest rows that still keeps at least the target. When even every 6,000th
+    row is more than the target (233,334 rows at 1.4 billion) the finest is used and the run saves more than asked: saved_rows says how many. (A LIMIT is not
+    used: the projection cursors refuse one, and a filter on id answers no rows, KNOWN_ISSUES Q90.)"""
+    if bulk_rows <= 1000 * target_rows:
+        return f"MATCH (h:Horse) WHERE {projection_where(target_rows, bulk_rows)} RETURN *"
+    where = "h.distance < 1"   # keeps at least the target: bulk_rows > 1000 * target_rows
+    for every, text in sorted(FINE_FILTERS):   # the largest step that still keeps at least the target
+        if -(-bulk_rows // every) >= target_rows:
+            where = text
+    return f"MATCH (h:Horse) WHERE {where} RETURN *"
 
 
 RUN_PAGE_SIZE = 10000   # rows asked per page when a normal run is counted: pages, never one page of everything
