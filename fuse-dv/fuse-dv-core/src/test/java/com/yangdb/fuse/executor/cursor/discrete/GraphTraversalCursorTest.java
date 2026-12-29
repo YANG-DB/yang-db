@@ -37,6 +37,7 @@ import org.junit.Assert;
 import org.junit.Test;
 import org.mockito.Mockito;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -165,6 +166,53 @@ public class GraphTraversalCursorTest {
         Assert.assertTrue("one row of two", cursor.isExhausted(2, 1));
         Assert.assertEquals(1, cursor.getNextResults(1).getSize());
         Assert.assertTrue("no row, though the page is not empty", cursor.isExhausted(1, 1));
+    }
+
+    private static final AssignmentsQueryResult NO_ROWS = AssignmentsQueryResult.Builder.instance().build();
+
+    /** reads pages of one row until one has no row, as the Python client's pages() does; fails when none comes */
+    private static List<List<String>> readToTheEnd(GraphTraversalCursor cursor) {
+        List<List<String>> graphs = new ArrayList<>();
+        while (graphs.size() < 10) {
+            AssignmentsQueryResult<Entity, Relationship> page = cursor.getNextResults(1);
+            if (page.getSize() == 0) {
+                Assert.assertTrue(cursor.isExhausted(1, 0));
+                Assert.assertEquals("and so does every later page", 0, cursor.getNextResults(1).getSize());
+                return graphs;
+            }
+            graphs.add(keys(page));
+        }
+        throw new AssertionError("no page without rows: " + graphs);
+    }
+
+    /** Q104: the graph is repeated once, for a client that reads until it stops growing */
+    @Test
+    public void testGraphEndsWithAPageWithoutRowsAfterRepeatingTheGraphOnce() {
+        GraphTraversalCursor cursor = new GraphTraversalCursor(inner(
+                page(Collections.singletonList(entity("Person", "1", "p")), Collections.emptyList()),
+                page(Collections.singletonList(entity("Person", "2", "p")), Collections.emptyList()), NO_ROWS));
+
+        List<String> whole = Arrays.asList("Person:1", "Person:2");
+        Assert.assertEquals(Arrays.asList(Collections.singletonList("Person:1"), whole, whole), readToTheEnd(cursor));
+    }
+
+    @Test
+    public void testGraphPageWhoseRowsAddNothingIsNotTheEnd() {
+        AssignmentsQueryResult<Entity, Relationship> one = page(
+                Collections.singletonList(entity("Person", "1", "p")), Collections.emptyList());
+        GraphTraversalCursor cursor = new GraphTraversalCursor(inner(one, one, one,
+                page(Collections.singletonList(entity("Person", "2", "p")), Collections.emptyList()), NO_ROWS));
+
+        List<List<String>> graphs = readToTheEnd(cursor);
+
+        Assert.assertEquals(5, graphs.size());
+        Assert.assertEquals(Arrays.asList("Person:1", "Person:2"), graphs.get(4));
+    }
+
+    @Test
+    public void testGraphOfAQueryWithoutMatchesIsAnEmptyGraphAndEnds() {
+        Assert.assertEquals(Arrays.asList(Collections.emptyList(), Collections.emptyList()),
+                readToTheEnd(new GraphTraversalCursor(inner(NO_ROWS))));
     }
 
     @Test

@@ -360,6 +360,13 @@ public class StandardPageDriverBudgetTest {
     }
 
     @Test
+    public void testALoweredLimitFlagsTheRepeatedGraphAfterAFullLastPage() {
+        // Q104: the rows ended with a full page, so the page that repeats the graph is the first to know the end
+        Cursor<?> graph = new GraphTraversalCursor(GraphTraversalCursorTest.inner(rows(2), rows(2), rows(0)));
+        assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(graph, 2, 2, 2));
+    }
+
+    @Test
     public void testALoweredLimitFlagsOnlyTheLastPageOfAGraphHierarchyCursor() {
         // Q97, Q96b: as above, for a client that repeats one page size
         Cursor<?> hierarchy = NewGraphHierarchyTraversalCursorTest.cursor(5);

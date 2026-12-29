@@ -108,6 +108,10 @@ for page in db.pages(res.query_id, ref.cursor_id, page_size=100):
 (`graph`, `count`, `csv` and others) are not built by the client yet; `Cursor({"cursorType": "count"})` sends the dict as
 it is.
 
+A page of a `graph` cursor is one row, the whole graph so far, so keep only the last page `pages()` yields: the whole graph,
+or what was found when it is `truncated`. `rows()` yields every such graph. This needs an engine from 0.22: on an older one `pages()` never ends for a `graph` cursor, unless a page is
+`truncated` (KNOWN_ISSUES Q104). Any client version works.
+
 The async client is the same with `await` and `async for`:
 
 <!-- docs-test: cypher_run cypher_next_page_1 cypher_next_page_2 health -->

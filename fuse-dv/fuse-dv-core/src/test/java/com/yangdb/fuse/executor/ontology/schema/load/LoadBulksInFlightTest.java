@@ -252,4 +252,31 @@ public class LoadBulksInFlightTest {
         Assert.assertEquals(Arrays.asList("bulk 1 of 3 interrupted while waiting to retry",
                 "bulk 3 of 3 (1 rows) failed: not sent, the load was interrupted"), errors(upload[0]));
     }
+
+    @Test
+    public void testFailedBulksAreReportedInTheOrderOfTheFileWhateverTheOrderTheyFailedIn() throws Exception {
+        BlockingQueue<Held> held = new LinkedBlockingQueue<>();
+        BulkClient client = new BulkClient((request, listener) -> {
+            // on the loading thread, with a free slot: the load sees the interrupt before it waits for any answer
+            if (BulkClient.ids(request).contains("e1"))
+                Thread.currentThread().interrupt();
+            held.add(new Held(request, listener));
+        });
+        Response[] upload = new Response[1];
+        Thread loading = inBackground(() -> upload[0] = load(client, settings(1, 0, 3), 4));
+        Held first = next(held);
+        Held second = next(held);
+        awaitState(loading, Thread.State.WAITING);
+        second.listener.onFailure(rejection());
+        first.listener.onFailure(rejection());
+        loading.join(10_000);
+
+        Assert.assertFalse(loading.isAlive());
+        Assert.assertEquals("no other bulk", 2, client.sent.size());
+        Assert.assertTrue(upload[0].getSuccesses().isEmpty());
+        List<String> errors = errors(upload[0]);
+        Assert.assertEquals(errors.toString(), 4, errors.size());
+        for (int i = 0; i < 4; i++)
+            Assert.assertTrue(errors.toString(), errors.get(i).startsWith("bulk " + (i + 1) + " of 4 (1 rows) failed: "));
+    }
 }
