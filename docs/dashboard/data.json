@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-29T04:21:48Z",
+ "generated_at": "2026-12-29T18:05:35Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -295,10 +295,6 @@
      "title": "The engine casts opensearch.default_search_size to a 32-bit integer: above 1,073,741,823 rows every query without a lim\u2026"
     },
     {
-     "id": "Q101",
-     "title": "A load request keeps one bulk in flight: a single load cannot use more than one write at a time"
-    },
-    {
      "id": "Q76",
      "title": "A graph JSON load ends on a partition date it cannot read"
     },
@@ -336,119 +332,20 @@
   }
  },
  "next_release": {
-  "version": "0.22.0",
-  "theme": "Aggregations, fixes and benchmark harnesses",
-  "items_text": "Decided 2026-12-29. Merged: F18 slice 1 (#616, Cypher count with grouping, ORDER BY, SKIP, LIMIT, new result type table), slice 2 (#622, a count over one node counted by OpenSearch) and slice 3 (#627, sum, avg, min, max and exact count(DISTINCT); decimal sum and avg use the fold); the fixes Q96b (#628), Q97 (#609), Q98 (#610), Q99 (#616) and Q102 (#627); the AWS harness (#619, #620: load streams, index shards, load sweep, partial results, aggregation benchmark ids) and the Google Cloud smoke harness (#615 10M, #624 up to 100M, ready, not run). Not in 0.22.0 (later, 0.23+): business entities and scale (F48, F49, F51.3, Terraform part 2, the 1 TB run), OpenTelemetry step 1, the F18 pushdown for hops with derived ends (then F39), the projection split across engines as a redesign (a projection index per engine, or a shared index with several shards, see SLICING_5M), and F56 (sketches, an idea). Release notes TODO: name the minimum Python client for resultType: \"table\"; the #616 description says 0.22, but clients/python reads table already (results.py) and its pyproject.toml still says 0.18.0.dev0 and is not on PyPI, so the number is not settled: decide it when the client is versioned, do not guess. Also say that an older client shows no rows and no error for a count, and to finish a rolling upgrade before using counts (stub: RELEASE_0.22_PLAN)",
+  "version": "0.23.0",
+  "theme": "Business entities and scale",
+  "items_text": "F48 (R2RML/RML import, RDF export), F49 (constraints the planner uses), F51.3 (materialized entities), Terraform part 2, the 1 TB run, OpenTelemetry step 1, F18 pushdown for hops with derived ends then F39, the projection split redesign (owner decision 2026-12-27, now after 0.22.0), F56 sketches (idea), the join-transfer follow-ups (JOIN_TRANSFER_RESEARCH). Moved out of 0.22.0 on 2026-12-29",
   "ids": [
-   "F18",
-   "Q96",
-   "Q97",
-   "Q98",
-   "Q99",
-   "Q102",
-   "22.0",
-   "0.23",
    "F48",
+   "R2",
    "F49",
    "F51.3",
+   "F18",
    "F39",
-   "F56",
-   "0.22"
+   "22.0",
+   "F56"
   ],
   "items": [
-   {
-    "id": "F18",
-    "found": true,
-    "title": "Aggregations in graph queries",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "Q96",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q97",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q98",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q99",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q102",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "22.0",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "0.23",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
    {
     "id": "F48",
     "found": true,
@@ -464,6 +361,17 @@
      "rate": 5.5,
      "size": "medium"
     }
+   },
+   {
+    "id": "R2",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
    },
    {
     "id": "F49",
@@ -498,6 +406,22 @@
     }
    },
    {
+    "id": "F18",
+    "found": true,
+    "title": "Aggregations in graph queries",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
     "id": "F39",
     "found": true,
     "title": "Cypher RETURN expressions",
@@ -514,6 +438,17 @@
     }
    },
    {
+    "id": "22.0",
+    "found": false,
+    "title": "not found in ROADMAP",
+    "done": 0,
+    "total": 0,
+    "pending": [],
+    "model": "opus",
+    "model_why": "default",
+    "estimate": null
+   },
+   {
     "id": "F56",
     "found": true,
     "title": "Approximate aggregates with sketches (opt-in)",
@@ -528,23 +463,306 @@
      "rate": 5.5,
      "size": "medium"
     }
-   },
-   {
-    "id": "0.22",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
    }
   ],
   "done": 0,
   "total": 6
  },
  "releases": [
+  {
+   "version": "0.22.0",
+   "date": "2026-12-29T17:47:12Z",
+   "from": "2026-12-28T17:17:33Z",
+   "items": null,
+   "window": {
+    "cost": 25.84,
+    "by_model": {
+     "claude-sonnet-5-5": 25.84
+    },
+    "calls": 948,
+    "active_h": 7.0,
+    "tokens": {
+     "input": 2212,
+     "output": 649539,
+     "cache_read": 104353176,
+     "cache_write": 3125697
+    }
+   },
+   "tasks": [
+    {
+     "pr": "641",
+     "title": "Release prep 0.22.0: poms, Python client, notes, releases page, timeline, site",
+     "branch": "release/0.22.0-prep",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "640",
+     "title": "Docs: GCP 100M run failed (incomplete); Q106 in the 0.22.0 fixes",
+     "branch": "docs/batch-gcp100m-q106",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "639",
+     "title": "Q106: maxNodes counts per page on a graphHierarchy plain scan",
+     "branch": "fix/maxnodes-pages",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "638",
+     "title": "Docs: AWS 40M sweep and 100 GB load results, 0.22 fix notes, v0.16.0 correction",
+     "branch": "docs/batch-bench-results-2",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "636",
+     "title": "Q105: graphHierarchy keeps two entities of different types that share an id apart",
+     "branch": "fix/q36a-hierarchy-type-key",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "637",
+     "title": "Q101: list failed bulks by number (fixes the flaky interrupt test on main)",
+     "branch": "fix/q101-flaky-interrupt-test",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "633",
+     "title": "Q104: paging a graph cursor ends with a page without rows",
+     "branch": "fix/graph-cursor-paging-end",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "634",
+     "title": "Q103: a search OpenSearch answered only in part is an error, not a smaller result",
+     "branch": "fix/search-failed-shards-timeout",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "635",
+     "title": "Q101: load.bulk.inFlight lets one load keep several bulks in flight (default 1)",
+     "branch": "feat/q101-parallel-bulks",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "632",
+     "title": "F35 split projections: record the row order decision",
+     "branch": "docs/f35-row-order",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "631",
+     "title": "docs: ROADMAP, site and snapshot after the 0.22.0 wave",
+     "branch": "docs/batch-0220-merged",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "628",
+     "title": "Q96b: a graph hierarchy page size no longer counts earlier pages",
+     "branch": "fix/q96b-hierarchy-page-size",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "627",
+     "title": "F18 slice 3: add sum, avg, min and max with grouping to Cypher",
+     "branch": "feature/f18-aggregates",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "624",
+     "title": "GCP smoke: BULK_ROWS up to 100,000,000 (plan step 3, partial)",
+     "branch": "gcp/smoke-100m",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "630",
+     "title": "Docs: cloud benchmark spec, Kubernetes column and EKS port (G10)",
+     "branch": "docs/batch-spec-eks",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "629",
+     "title": "Docs: shared cloud benchmark spec (AWS, GCP, Oracle Cloud column)",
+     "branch": "docs/batch-benchmark-spec",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "625",
+     "title": "Docs: map for aggregation (keyword, numbers, dates, doc_values, cardinality)",
+     "branch": "docs/mapping-for-aggregation",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "626",
+     "title": "Roadmap: F56 approximate aggregates with sketches (idea)",
+     "branch": "docs/batch-sketches-roadmap",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "622",
+     "title": "F18 slice 2: add counting by OpenSearch for a Cypher count over one node",
+     "branch": "feature/f18-count-pushdown",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "623",
+     "title": "Benchmark results: K-shard slicing, 20M calibration, GCP 10M smoke",
+     "branch": "docs/batch-bench-results",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "619",
+     "title": "AWS harness: parallel load streams, index shards, load sweep, partial results",
+     "branch": "aws/parallel-load-streams",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "620",
+     "title": "agg_bench: own row count and ids above the load's id range",
+     "branch": "aws/agg-bench-ids",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "616",
+     "title": "F18 slice 1: Cypher count with grouping, ORDER BY, SKIP and LIMIT (computed by the fold)",
+     "branch": "feature/f18-count-fold",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "614",
+     "title": "Add opt-in Cypher aggregation benchmark harness (agg_bench)",
+     "branch": "aws/agg-benchmark-harness",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "615",
+     "title": "GCP smoke: run 10,000,000 rows (step 1 of the GCP benchmark plan)",
+     "branch": "gcp/smoke-10m",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "618",
+     "title": "Plan: load 100 GB with parallel streams",
+     "branch": "docs/parallel-load-plan",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "617",
+     "title": "Dashboard snapshot 2026-12-28",
+     "branch": "docs/batch-2026-12-28-snapshot",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "613",
+     "title": "GCP benchmark plan; DELAY_MINUTES for gke.sh down",
+     "branch": "docs/gcp-benchmark-plan",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "609",
+     "title": "Q97: a lowered LIMIT flags only the last page of a graph cursor",
+     "branch": "fix/q97-truncated-flag",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "611",
+     "title": "AWS smoke: record size on disk and node disk percent per stage; size_plan.py",
+     "branch": "aws/record-disk-size",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "610",
+     "title": "Q98: a page names its own cursor, not the query's latest",
+     "branch": "fix/q98-cursor-id",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "612",
+     "title": "F18 design note: aggregations in Cypher (count, sum, avg with grouping)",
+     "branch": "docs/f18-design-note",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "608",
+     "title": "After 0.21.0: main to 0.22.0-SNAPSHOT, site, PROJECT.md and the AWS guide",
+     "branch": "post-release/0.21.0",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "607",
+     "title": "0.21.0 notes: fuse_system mapping version is 7",
+     "branch": "docs/release-021-mapping-version",
+     "actual": null,
+     "source": null,
+     "trace": null
+    }
+   ]
+  },
   {
    "version": "0.21.0",
    "date": "2026-12-28T17:17:33Z",
@@ -3209,13 +3427,13 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 91.88,
+      "cost": 97.7,
       "by_model": {
-       "claude-sonnet-5-5": 73.87,
+       "claude-sonnet-5-5": 79.69,
        "claude-opus-5-5": 17.91,
        "claude-haiku-5-5": 0.1
       },
-      "active_min": 1043
+      "active_min": 1116
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -3470,7 +3688,7 @@
    "from": "2026-12-08T17:43:22Z",
    "items": [
     "The release timeline page matches the released state (2026-12-10): F15 listed under 0.15.0, the V1 fixes under 0.16.0, the AWS smoke test under 0.17.0.",
-    "Branch release/0.16.x cut from main at da92d6caf (includes PR #340); PR release-prep-0.16.0 to it sets the poms to 0.16.0 and carries the notes docs/releases/v0.16.0.md, the releases page and the timeline entry. Not merged, not tagged. Contents: F1a API authentication, F1b OpenSearch credentials, F35.1 to F35.4, Q39 (400), Q40, Q44 (breaking), Q36a (graph cursors keep a Person 0 and a Dragon 0 ap\u2026",
+    "Branch release/0.16.x cut from main at da92d6caf (includes PR #340); PR release-prep-0.16.0 to it sets the poms to 0.16.0 and carries the notes docs/releases/v0.16.0.md, the releases page and the timeline entry. Not merged, not tagged. Contents: F1a API authentication, F1b OpenSearch credentials, F35.1 to F35.4, Q39 (400), Q40, Q44 (breaking), Q36a (the graph cursor keeps a Person 0 and a Dragon \u2026",
     "The upgrade note for fuse_system is written from the code: the engine creates the version 5 mapping only for a new index and never updates an existing one; the put-mapping body is in the notes. What fails without it is not verified and the notes say so.",
     "The AWS blueprint smoke test was NOT done for 0.16.0 and is in the 0.17.0 plan. SigV4 and the blueprint are untested on a real domain; the ZSTD codec is unchecked on Amazon OpenSearch Service. The notes say so and the sidecar stays the default.",
     "The coverage line (59.7% of lines, measured from the CI run on the release commit, record 0.16.0), the release date (2026-12-09) and the known issues are in the notes and the timeline.",
@@ -3773,7 +3991,7 @@
     "After the release: main is 0.16.0-SNAPSHOT; the site, the compatibility page, PROJECT.md and the AWS guide point at 0.15.0; the release timeline lists 0.15.0 as latest; the release notes are on main.",
     "0.15.0 shipped without PR #318 and #319 (they only touch docs/benchmark and the Q40 issue entry, and were merged to main after the branch was cut). Q40 is fixed for 0.16.0 (PR #327).",
     "Q39 (for 0.16.0): a Cypher the translator refuses answers HTTP 400 with the same message, not 500 (a FuseError.Refusal; other errors stay 500). Client-visible status change; see KNOWN_ISSUES Q39.",
-    "Q36 (for 0.16.0): the graph and graphHierarchy cursors keep a Person 0 and a Dragon 0 apart (they merged elements by id only). Changes answers for ids shared by two types. The tag-filter bullet is dead code (no effect); the SPARQL projection bullet is open (no projected fields at all). See KNOWN_ISSUES Q36."
+    "Q36 (for 0.16.0): the graph cursor keeps a Person 0 and a Dragon 0 apart (it merged elements by id only). Changes answers for ids shared by two types. Correction (2026-12-29): the graphHierarchy cursor was not fixed then (the change went into a class no cursor type uses); it was fixed in 0.22.0, Q105 (#636). The tag-filter bullet is dead code (no effect); the SPARQL projection bullet is open (no \u2026"
    ],
    "window": {
     "cost": 74.26,
@@ -6537,6 +6755,26 @@
    "cost_per_pr": 0.57,
    "cost_per_h": 2.55,
    "coverage": 65.6
+  },
+  {
+   "version": "0.22.0",
+   "date": "2026-12-29T17:47:12Z",
+   "cost": 25.84,
+   "by_model": {
+    "claude-sonnet-5-5": 25.84
+   },
+   "tokens": {
+    "input": 2212,
+    "output": 649539,
+    "cache_read": 104353176,
+    "cache_write": 3125697
+   },
+   "calls": 948,
+   "prs": 34,
+   "active_h": 7.0,
+   "cost_per_pr": 0.76,
+   "cost_per_h": 3.69,
+   "coverage": 66.6
   }
  ],
  "units": {
@@ -6564,7 +6802,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 25185.9,
+    "age_min": 26009.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -6584,7 +6822,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 25190.4,
+    "age_min": 26014.2,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -6604,7 +6842,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 25190.8,
+    "age_min": 26014.6,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -6624,7 +6862,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 25216.5,
+    "age_min": 26040.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -6644,7 +6882,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 30591.8,
+    "age_min": 31415.5,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -6664,7 +6902,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 30791.1,
+    "age_min": 31614.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -6684,7 +6922,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 30792.6,
+    "age_min": 31616.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -6704,7 +6942,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 30851.5,
+    "age_min": 31675.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -6724,7 +6962,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 30856.9,
+    "age_min": 31680.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -6744,7 +6982,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 30857.4,
+    "age_min": 31681.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -6764,7 +7002,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 30930.7,
+    "age_min": 31754.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -6784,7 +7022,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 30953.4,
+    "age_min": 31777.1,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -6804,7 +7042,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 31777.3,
+    "age_min": 32601.0,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -6824,7 +7062,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 31788.6,
+    "age_min": 32612.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -6844,7 +7082,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 32083.9,
+    "age_min": 32907.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -6864,7 +7102,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 32099.3,
+    "age_min": 32923.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -6884,74 +7122,22 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 32105.6,
+    "age_min": 32929.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a8f617aae075cd127",
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a829badd42c35e3dc",
     "kind": "subagent",
-    "task": "Q101 parallel bulks in one load request",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 11,
-    "first": "2026-12-29T03:02:33Z",
-    "last": "2026-12-29T04:21:51Z",
-    "last_write_min": -0.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acda18f8eba4f3631",
-    "kind": "subagent",
-    "task": "graph cursor never-empty paging",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 11,
-    "first": "2026-12-29T03:02:33Z",
-    "last": "2026-12-29T04:21:45Z",
-    "last_write_min": 0.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abb23c68f4fcce75c",
-    "kind": "subagent",
-    "task": "Docs batch after 0.22.0 PRs",
+    "task": "0.22.0 post-release + coverage PR",
     "model": "claude-sonnet-5-5",
-    "cost": 0.51,
-    "active_min": 11,
-    "first": "2026-12-29T03:02:33Z",
-    "last": "2026-12-29T04:21:45Z",
-    "last_write_min": 0.1,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3d2ba092622ed14a",
-    "kind": "subagent",
-    "task": "Q36a graphHierarchy key repro+fix",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 11,
-    "first": "2026-12-29T03:02:33Z",
-    "last": "2026-12-29T04:21:37Z",
-    "last_write_min": 0.2,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a25233f2dd3e8f944",
-    "kind": "subagent",
-    "task": "Shard/timeout check on engine searches",
-    "model": "\u2014",
-    "cost": 0.0,
-    "active_min": 11,
-    "first": "2026-12-29T03:02:33Z",
-    "last": "2026-12-29T04:21:25Z",
-    "last_write_min": 0.4,
+    "cost": 0.39,
+    "active_min": 15,
+    "first": "2026-12-29T07:07:01Z",
+    "last": "2026-12-29T18:05:34Z",
+    "last_write_min": 0.0,
     "branch": "fix/scroll-clear-failure",
     "writing": true
    },
@@ -6960,13 +7146,221 @@
     "kind": "main",
     "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
     "model": "claude-sonnet-5-5",
-    "cost": 106.57,
-    "active_min": 3732,
+    "cost": 109.44,
+    "active_min": 3836,
     "first": "2026-12-07T16:34:10Z",
-    "last": "2026-12-29T04:19:42Z",
-    "last_write_min": 2.1,
+    "last": "2026-12-29T18:04:08Z",
+    "last_write_min": 1.5,
     "branch": "fix/scroll-clear-failure",
     "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1c8a6db900e23549",
+    "kind": "subagent",
+    "task": "0.22.0 release prep PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.52,
+    "active_min": 20,
+    "first": "2026-12-29T06:59:18Z",
+    "last": "2026-12-29T16:32:33Z",
+    "last_write_min": 93.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a290f2e6fef7a2920",
+    "kind": "subagent",
+    "task": "Audit release notes facts",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 13,
+    "first": "2026-12-29T06:59:18Z",
+    "last": "2026-12-29T16:25:19Z",
+    "last_write_min": 100.3,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ada943a591ae0d40a",
+    "kind": "subagent",
+    "task": "GCP 100M result + Q106 docs",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.22,
+    "active_min": 9,
+    "first": "2026-12-29T06:58:44Z",
+    "last": "2026-12-29T15:24:53Z",
+    "last_write_min": 160.7,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ae9a97cd5e1a5b03d",
+    "kind": "subagent",
+    "task": "Fix maxNodes over pages",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 24,
+    "first": "2026-12-29T06:57:36Z",
+    "last": "2026-12-29T07:42:10Z",
+    "last_write_min": 623.4,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac7217ed8be35f730",
+    "kind": "subagent",
+    "task": "Self-audit of the diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 17,
+    "first": "2026-12-29T06:57:36Z",
+    "last": "2026-12-29T07:15:01Z",
+    "last_write_min": 650.6,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a624c102773959f81",
+    "kind": "subagent",
+    "task": "Results docs batch",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.8,
+    "active_min": 5,
+    "first": "2026-12-29T06:57:36Z",
+    "last": "2026-12-29T07:02:32Z",
+    "last_write_min": 663.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3d2ba092622ed14a",
+    "kind": "subagent",
+    "task": "Q36a graphHierarchy key repro+fix",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 55,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T06:47:27Z",
+    "last_write_min": 678.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-acda18f8eba4f3631",
+    "kind": "subagent",
+    "task": "graph cursor never-empty paging",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 71,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T05:21:56Z",
+    "last_write_min": 763.6,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a8f617aae075cd127",
+    "kind": "subagent",
+    "task": "Q101 parallel bulks in one load request",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 46,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T05:21:00Z",
+    "last_write_min": 764.6,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad730de97ab82dac9",
+    "kind": "subagent",
+    "task": "Opus audit of flaky fix",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 21,
+    "first": "2026-12-29T04:17:55Z",
+    "last": "2026-12-29T05:20:45Z",
+    "last_write_min": 764.8,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a25233f2dd3e8f944",
+    "kind": "subagent",
+    "task": "Shard/timeout check on engine searches",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 32,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:53:27Z",
+    "last_write_min": 792.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3d66be695c005fe5",
+    "kind": "subagent",
+    "task": "Audit the q36a diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 10,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:32:54Z",
+    "last_write_min": 812.7,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a00006d56d5fedb22",
+    "kind": "subagent",
+    "task": "Audit shardcheck diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 20,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:30:29Z",
+    "last_write_min": 815.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac7d0ed9302705be3",
+    "kind": "subagent",
+    "task": "Fresh-context diff audit",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 2,
+    "first": "2026-12-29T04:27:36Z",
+    "last": "2026-12-29T04:29:45Z",
+    "last_write_min": 815.8,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ac9eb8a7006056c0b",
+    "kind": "subagent",
+    "task": "Opus audit of Q101 diff",
+    "model": "\u2014",
+    "cost": 0.0,
+    "active_min": 15,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:25:45Z",
+    "last_write_min": 819.8,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abb23c68f4fcce75c",
+    "kind": "subagent",
+    "task": "Docs batch after 0.22.0 PRs",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.54,
+    "active_min": 11,
+    "first": "2026-12-29T03:02:33Z",
+    "last": "2026-12-29T04:22:08Z",
+    "last_write_min": 823.5,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a08b9db68a6ec7248",
@@ -6977,7 +7371,7 @@
     "active_min": 13,
     "first": "2026-12-29T02:49:30Z",
     "last": "2026-12-29T03:19:39Z",
-    "last_write_min": 62.1,
+    "last_write_min": 885.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -6990,7 +7384,7 @@
     "active_min": 59,
     "first": "2026-12-29T01:42:46Z",
     "last": "2026-12-29T03:12:53Z",
-    "last_write_min": 68.9,
+    "last_write_min": 892.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7003,7 +7397,7 @@
     "active_min": 15,
     "first": "2026-12-29T02:49:53Z",
     "last": "2026-12-29T03:05:16Z",
-    "last_write_min": 76.5,
+    "last_write_min": 900.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7016,7 +7410,7 @@
     "active_min": 8,
     "first": "2026-12-29T02:49:30Z",
     "last": "2026-12-29T02:57:25Z",
-    "last_write_min": 84.4,
+    "last_write_min": 908.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7029,7 +7423,7 @@
     "active_min": 10,
     "first": "2026-12-29T01:42:46Z",
     "last": "2026-12-29T02:43:52Z",
-    "last_write_min": 97.9,
+    "last_write_min": 921.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7042,7 +7436,7 @@
     "active_min": 14,
     "first": "2026-12-29T01:42:46Z",
     "last": "2026-12-29T02:28:10Z",
-    "last_write_min": 113.6,
+    "last_write_min": 937.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7055,7 +7449,7 @@
     "active_min": 10,
     "first": "2026-12-29T01:41:03Z",
     "last": "2026-12-29T02:22:25Z",
-    "last_write_min": 119.4,
+    "last_write_min": 943.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7068,7 +7462,7 @@
     "active_min": 72,
     "first": "2026-12-28T23:23:39Z",
     "last": "2026-12-29T02:21:29Z",
-    "last_write_min": 120.3,
+    "last_write_min": 944.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7081,7 +7475,7 @@
     "active_min": 9,
     "first": "2026-12-29T01:41:03Z",
     "last": "2026-12-29T02:21:15Z",
-    "last_write_min": 120.5,
+    "last_write_min": 944.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7094,7 +7488,7 @@
     "active_min": 8,
     "first": "2026-12-29T01:41:03Z",
     "last": "2026-12-29T02:19:46Z",
-    "last_write_min": 122.0,
+    "last_write_min": 945.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7107,7 +7501,7 @@
     "active_min": 10,
     "first": "2026-12-28T23:23:39Z",
     "last": "2026-12-29T01:48:11Z",
-    "last_write_min": 153.6,
+    "last_write_min": 977.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7120,7 +7514,7 @@
     "active_min": 81,
     "first": "2026-12-28T22:34:42Z",
     "last": "2026-12-29T01:44:49Z",
-    "last_write_min": 157.0,
+    "last_write_min": 980.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7133,7 +7527,7 @@
     "active_min": 34,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-29T00:48:59Z",
-    "last_write_min": 212.8,
+    "last_write_min": 1036.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7146,7 +7540,7 @@
     "active_min": 124,
     "first": "2026-12-28T21:39:21Z",
     "last": "2026-12-29T00:40:02Z",
-    "last_write_min": 221.8,
+    "last_write_min": 1045.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7159,7 +7553,7 @@
     "active_min": 3,
     "first": "2026-12-28T23:14:43Z",
     "last": "2026-12-28T23:17:14Z",
-    "last_write_min": 304.6,
+    "last_write_min": 1128.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7172,7 +7566,7 @@
     "active_min": 27,
     "first": "2026-12-28T22:31:27Z",
     "last": "2026-12-28T22:58:26Z",
-    "last_write_min": 323.4,
+    "last_write_min": 1147.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7185,7 +7579,7 @@
     "active_min": 35,
     "first": "2026-12-28T22:13:38Z",
     "last": "2026-12-28T22:49:01Z",
-    "last_write_min": 332.8,
+    "last_write_min": 1156.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7198,7 +7592,7 @@
     "active_min": 4,
     "first": "2026-12-28T22:33:38Z",
     "last": "2026-12-28T22:37:29Z",
-    "last_write_min": 344.3,
+    "last_write_min": 1168.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7211,7 +7605,7 @@
     "active_min": 46,
     "first": "2026-12-28T21:41:47Z",
     "last": "2026-12-28T22:28:10Z",
-    "last_write_min": 353.6,
+    "last_write_min": 1177.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7224,7 +7618,7 @@
     "active_min": 30,
     "first": "2026-12-28T21:49:45Z",
     "last": "2026-12-28T22:19:26Z",
-    "last_write_min": 362.4,
+    "last_write_min": 1186.1,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7237,7 +7631,7 @@
     "active_min": 21,
     "first": "2026-12-28T20:58:16Z",
     "last": "2026-12-28T21:59:40Z",
-    "last_write_min": 382.1,
+    "last_write_min": 1205.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7250,7 +7644,7 @@
     "active_min": 20,
     "first": "2026-12-28T20:58:16Z",
     "last": "2026-12-28T21:58:44Z",
-    "last_write_min": 383.1,
+    "last_write_min": 1206.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7263,7 +7657,7 @@
     "active_min": 24,
     "first": "2026-12-28T20:47:37Z",
     "last": "2026-12-28T21:52:39Z",
-    "last_write_min": 389.2,
+    "last_write_min": 1212.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7276,7 +7670,7 @@
     "active_min": 24,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-28T21:37:07Z",
-    "last_write_min": 404.7,
+    "last_write_min": 1228.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7289,20 +7683,7 @@
     "active_min": 17,
     "first": "2026-12-28T19:02:45Z",
     "last": "2026-12-28T21:02:24Z",
-    "last_write_min": 439.4,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a64392bc8e62b33ec",
-    "kind": "subagent",
-    "task": "Post-release 0.21.0 PR",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.23,
-    "active_min": 2,
-    "first": "2026-12-28T17:34:50Z",
-    "last": "2026-12-28T17:36:52Z",
-    "last_write_min": 644.9,
+    "last_write_min": 1263.2,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    }
@@ -7311,22 +7692,6 @@
  "next": {
   "agents": [],
   "unassigned": [
-   {
-    "id": "F18",
-    "found": true,
-    "title": "Aggregations in graph queries",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
    {
     "id": "F48",
     "found": true,
@@ -7376,6 +7741,22 @@
     }
    },
    {
+    "id": "F18",
+    "found": true,
+    "title": "Aggregations in graph queries",
+    "done": 0,
+    "total": 1,
+    "pending": [],
+    "model": "opus",
+    "model_why": "design / planner / executors",
+    "estimate": {
+     "units": 3,
+     "usd": 16.5,
+     "rate": 5.5,
+     "size": "medium"
+    }
+   },
+   {
     "id": "F39",
     "found": true,
     "title": "Cypher RETURN expressions",
@@ -7410,7 +7791,7 @@
   ]
  },
  "snapshot": true,
- "snapshot_at": "2026-12-29T04:21:48Z",
+ "snapshot_at": "2026-12-29T18:05:35Z",
  "merged_prs": [
   1,
   89,
@@ -7872,6 +8253,17 @@
   627,
   628,
   629,
-  630
+  630,
+  631,
+  632,
+  633,
+  634,
+  635,
+  636,
+  637,
+  638,
+  639,
+  640,
+  641
  ]
 }
