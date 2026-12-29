@@ -135,6 +135,16 @@ public class NewGraphHierarchyTraversalCursorTest {
         Assert.assertTrue(cursor.isExhausted(2, 1));
     }
 
+    @Test
+    public void testALastPageWithoutNewIdsStillReturnsItsMatches() {
+        NewGraphHierarchyTraversalCursor cursor = cursor(Arrays.asList("h", "k"), Arrays.asList(horses(0, 1), horses(1, 0)));
+        Assert.assertEquals(2, entities(cursor, 2));
+        Assert.assertFalse(cursor.isExhausted(2, 1));
+        Assert.assertEquals("h1 and h0 again, in a new match", 2, entities(cursor, 2));
+        Assert.assertTrue(cursor.isExhausted(2, 1));
+        assertNoRow(cursor, 2);
+    }
+
     /** a query's row cap can lower the size a page is read with: the end is told from the size asked for */
     @Test
     public void testAPageReadWithALowerSizeThanAskedIsTheLast() {

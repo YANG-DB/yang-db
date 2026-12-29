@@ -365,4 +365,15 @@ public class StandardPageDriverBudgetTest {
         Cursor<?> hierarchy = NewGraphHierarchyTraversalCursorTest.cursor(5);
         assertEquals(Arrays.asList(null, null, BudgetBreach.LIMIT_CAP), flagsOfALoweredLimit(hierarchy, 2, 2, 2));
     }
+
+    @Test
+    public void testALoweredLimitFlagsThePageWithoutRowsAfterAFullGraphHierarchyPage() {
+        CursorResource resource = new CursorResource("1", NewGraphHierarchyTraversalCursorTest.cursor(2), null, new CreateGraphCursorRequest());
+        resource.setBudgetScope(new BudgetScope(new TraversalBudget(), false));
+        resource.getBudgetScope().flag(BudgetBreach.LIMIT_CAP, 2, "A");
+        assertNull(driver(null).nextResults(HOP, resource, 2).getTruncated());
+        QueryResultBase end = driver(null).nextResults(HOP, resource, 2);
+        assertEquals(0, end.getSize());
+        assertEquals(BudgetBreach.LIMIT_CAP, end.getTruncated().getBudget());
+    }
 }

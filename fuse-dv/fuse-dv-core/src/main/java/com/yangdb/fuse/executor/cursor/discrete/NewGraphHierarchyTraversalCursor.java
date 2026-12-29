@@ -109,7 +109,10 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
     //endregion
 
     //region Cursor Implementation
-    /** a page reads on until it has {@code numResults} counted ids that no earlier page had; one asked for after the last match has no row */
+    /**
+     * a page is one row, read on until it has {@code numResults} counted ids that no earlier page had. After the first
+     * page, one that finds no match has no row
+     */
     @Override
     public QueryResultBase getNextResults(int numResults) {
         final int countedBefore = this.distinctIds.size();
@@ -184,7 +187,7 @@ public class NewGraphHierarchyTraversalCursor extends BaseCursor {
         return pageOf(pattern).withAssignment(builder.build()).build();
     }
 
-    /** the page is one row whatever it read; reading stops short of the counted ids asked for only when no rows are left */
+    /** the page has at most one row, whatever it read; reading stops short of the counted ids asked for only when no rows are left */
     @Override
     public boolean isExhausted(int asked, int returned) {
         return this.countedInPage < asked;
