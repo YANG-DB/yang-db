@@ -107,7 +107,7 @@ did not change the single query's plan.
 - **Overlap:** drop repeats by matched elements. An id alone is not enough: a dragon and a person can share one.
 - **Missing values:** a row without the sliced field is in no slice. Compare the total with an unsliced count.
 - **Slicing by id does not work:** `h.id >= '10000000'` and `h.id STARTS WITH '1000000'` answer no rows and no error, although 600,496
-  stored ids are in that range. `h.id = ...` works. (Fixed in 0.23.0, KNOWN_ISSUES Q90; slicing by id was not measured again.)
+  stored ids are in that range. `h.id = ...` works. (Fixed in 0.22.2 and 0.23.0, KNOWN_ISSUES Q90; slicing by id was not measured again.)
 - **Changing data:** each slice reads the index at its own moment, so rows written during the run can be missed or doubled.
 
 ## Is it worth building? (a recommendation; nothing is built)
@@ -164,7 +164,7 @@ After these runs, it got stricter checks for empty data and failed loads, and th
 - **Deleting a query answers 500 once an engine has been up for 30 minutes** (3 of 3 tries; a second delete answers 404). The store that
   deletes the saved copy keeps one client for the engine's whole life, and that client refuses searches when it is older
   than `fuse.cursor.timeout`, 30 minutes in the image.
-- **Range and prefix filters on `id` answer nothing, without an error** (above; fixed in 0.23.0, Q90).
+- **Range and prefix filters on `id` answer nothing, without an error** (above; fixed in 0.22.2 and 0.23.0, Q90).
 - **Two Cypher queries with a `WHERE`, translated at the same moment on one engine, could answer 500** (a `NullPointerException` in
   `CypherUtils.applyStrategies`, KNOWN_ISSUES Q82). It happened on an engine that had already answered queries, so it is not
   limited to the first requests. In the code, building a translator refills a list that all requests share. The script starts
