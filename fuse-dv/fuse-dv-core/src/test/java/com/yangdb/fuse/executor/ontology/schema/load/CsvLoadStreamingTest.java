@@ -39,6 +39,10 @@ public class CsvLoadStreamingTest {
     private static final int ROWS = Integer.getInteger("csv.heap.rows", 20_000);
 
     static CSVTransformer horseTransformer(Client client) throws Exception {
+        return transformer(horseSchema(), client);
+    }
+
+    static CSVTransformer transformer(RawSchema schema, Client client) throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         IndexProvider provider;
         Ontology ontology;
@@ -48,7 +52,7 @@ public class CsvLoadStreamingTest {
         try (InputStream stream = CsvLoadStreamingTest.class.getClassLoader().getResourceAsStream("schema/Dragons.json")) {
             ontology = mapper.readValue(stream, Ontology.class);
         }
-        return new CSVTransformer(new Ontology.Accessor(ontology), provider, horseSchema(), null, client);
+        return new CSVTransformer(new Ontology.Accessor(ontology), provider, schema, null, client);
     }
 
     static RawSchema horseSchema() {

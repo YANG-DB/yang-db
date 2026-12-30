@@ -35,7 +35,6 @@ import java.util.TimeZone;
 public final class DateBuilder {
 
     private static final ZoneId UTC_ZONE_ID = ZoneId.of("UTC");
-    private static final ZoneOffset DEFAULT_OFFSET = OffsetDateTime.now().getOffset();
 
     int week;
     int year;
@@ -81,10 +80,8 @@ public final class DateBuilder {
         if (!zoneOffsetSetted) {
             return toCalendar().getTime();
         }
-        LocalDateTime dateTime = toLocalDateTime();
-        long second = dateTime.toEpochSecond(DEFAULT_OFFSET);
-        long ns = dateTime.getNano();
-        return new Date(second * 1000 + ns / 1000000);
+        // never through the default zone: its offset depends on the date (KNOWN_ISSUES Q108)
+        return Date.from(toOffsetDateTime().toInstant());
     }
 
     /**
@@ -101,12 +98,7 @@ public final class DateBuilder {
             calendar.setTimeZone(zone);
         }
         if (zoneOffsetSetted) {
-            String[] ids = TimeZone.getAvailableIDs(zoneOffset * 60000);
-            if (ids.length == 0) {
-                throw new DateTimeException("Can't build Calendar, because the zoneOffset[" + zoneOffset
-                        + "] can't be converted to an valid TimeZone.");
-            }
-            calendar.setTimeZone(TimeZone.getTimeZone(ids[0]));
+            calendar.setTimeZone(TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(zoneOffset * 60)));
         }
         calendar.set(Calendar.YEAR, year);
         calendar.set(Calendar.MONTH, month - 1);
@@ -122,21 +114,14 @@ public final class DateBuilder {
      * Convert this instance into LocalDateTime
      */
     LocalDateTime toLocalDateTime() {
-        this.prepare();
         if (unixsecond > 0) {
             return LocalDateTime.ofEpochSecond(unixsecond, ns, ZoneOffset.UTC);
         }
-        LocalDateTime dateTime = LocalDateTime.of(year, month, day, hour, minute, second, ns);
-        int zoneSecond = 0;
-        // with TimeZone
-        if (zone != null) {
-            zoneSecond = (TimeZone.getDefault().getRawOffset() - zone.getRawOffset()) / 1000;
+        if (zoneOffsetSetted || zone != null) {
+            return toOffsetDateTime().atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
         }
-        // with ZoneOffset
-        if (zoneOffsetSetted) {
-            zoneSecond = TimeZone.getDefault().getRawOffset() / 1000 - zoneOffset * 60;
-        }
-        return zoneSecond == 0 ? dateTime : dateTime.plusSeconds(zoneSecond);
+        this.prepare();
+        return LocalDateTime.of(year, month, day, hour, minute, second, ns);
     }
 
     /**
@@ -150,8 +135,7 @@ public final class DateBuilder {
         LocalDateTime dateTime = LocalDateTime.of(year, month, day, hour, minute, second, ns);
         // with ZoneOffset
         if (zoneOffsetSetted) {
-            ZoneOffset offset = ZoneOffset.ofHoursMinutes(zoneOffset / 60, Math.abs(zoneOffset % 60));
-            return dateTime.atOffset(offset);
+            return dateTime.atOffset(ZoneOffset.ofTotalSeconds(zoneOffset * 60));
         }
         // with TimeZone
         if (zone != null) {
