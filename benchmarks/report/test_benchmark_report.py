@@ -543,7 +543,7 @@ class BenchmarkReport(unittest.TestCase):
         cols, rows = self.table_of(page)
         self.assertEqual([c[0] for c in br.RUN_COLUMNS], cols)
         self.assertEqual([r["key"] for r in self.blob_of(page)["runs"]], list(rows))
-        for hook in ('id="runs"', 'id="runq"', 'data-filter="kind"', 'data-filter="os"', 'data-filter="result"', 'id="runreset"', 'aria-sort="none"', "16 of 16 runs"):
+        for hook in ('id="runs"', 'id="runq"', 'data-filter="kind"', 'data-filter="os"', 'data-filter="result"', 'id="runreset"', 'aria-sort="none"', f"{len(rows)} of {len(rows)} runs"):
             self.assertIn(hook, page)
         self.assertEqual(len(rows), len(re.findall(r'<a href="#run=[\w-]+" data-run="', page)))
 

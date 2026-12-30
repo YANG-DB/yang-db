@@ -323,11 +323,12 @@
   }
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("#runs-table a[data-run]");
+    if (a && (e.metaKey || e.ctrlKey || e.shiftKey)) return;
     if (a) { e.preventDefault(); selectRun(a.getAttribute("data-run"), true); return; }
     var tr = e.target.closest && e.target.closest("#runs-table tbody tr");
     if (tr && !e.target.closest("a")) { selectRun(tr.getAttribute("data-key"), true); return; }
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
-    if (b.hasAttribute("data-run")) selectRun(b.getAttribute("data-run"), true);
+    if (b.hasAttribute("data-run")) selectRun(b.getAttribute("data-run"), false);
     else if (b.hasAttribute("data-scale")) { state.scale[b.getAttribute("data-scale")] = b.getAttribute("data-v"); drawPanel({ lat: "latency", latb: "latency", proj: "proj" }[b.getAttribute("data-scale")]); }
     else if (b.hasAttribute("data-metric")) { state.metric = b.getAttribute("data-metric"); drawPanel("compare"); }
   });
@@ -354,7 +355,7 @@
     function applyFilter() {
       var text = q.value.trim().toLowerCase(), shown = 0;
       rows.forEach(function (tr) {
-        var ok = !text || tr.textContent.toLowerCase().indexOf(text) >= 0;
+        var ok = !text || Array.prototype.some.call(tr.cells, function (c) { return !c.hidden && c.textContent.toLowerCase().indexOf(text) >= 0; });
         sels.forEach(function (s) { if (ok && s.value && cellOf(tr, s.getAttribute("data-filter")).textContent !== s.value) ok = false; });
         tr.hidden = !ok; if (ok) shown++;
       });

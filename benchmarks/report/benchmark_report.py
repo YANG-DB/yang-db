@@ -440,7 +440,7 @@ def runs_table(results):
         tds = []
         for c, _, k, _, _ in RUN_COLUMNS:
             text, v = cells[c]
-            inner = html.escape(text) if text is not None else f'<span class="notm" title="not measured">{DASH}</span>'
+            inner = html.escape(text) if text is not None else f'<span class="notm" title="no single value in the file">{DASH}</span>'
             if c == "run":
                 inner = f'<a href="#run={html.escape(key)}" data-run="{html.escape(key)}">{inner}</a>'
             attr = f' data-v="{html.escape(str(v))}"' if v is not None else ""
@@ -454,8 +454,8 @@ def runs_table(results):
     colbox = "".join(f'<label><input type="checkbox" data-showcol="{c}"{" checked" if on else ""}> {html.escape(h)}</label>' for c, h, _, on, _ in RUN_COLUMNS if c != "run")
     return (f'<section id="runs"><div class="wrap"><div class="eyebrow">Runs</div><h2>All runs</h2>\n'
             '<p class="muted" style="margin:0">One row per run file. Click a column header to sort (again to reverse), filter by text or by column, '
-            'choose the columns, and click a run to see its charts below. A dash means the run did not record that field.</p>\n'
-            '<div class="rtools"><label class="flt grow">Filter <input type="search" id="runq" placeholder="text in any column" autocomplete="off"></label>'
+            'choose the columns, and click a run to see its charts below. A dash means the file has no single value for that field.</p>\n'
+            '<div class="rtools"><label class="flt grow">Filter <input type="search" id="runq" placeholder="text in a shown column" autocomplete="off"></label>'
             f'{filters}<details class="colmenu"><summary>Columns</summary><div class="colbox">{colbox}</div></details>'
             '<button type="button" id="runreset" class="pill">Reset</button>'
             f'<span class="small" id="runcount" role="status" aria-live="polite">{len(rows)} of {len(rows)} runs</span></div>\n'
