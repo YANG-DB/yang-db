@@ -545,6 +545,24 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **What to do:** the fix doesn't change stored documents. Load the affected files again (`UPSERT`) with a fixed engine, or start an older engine with `-Duser.timezone=UTC` (then dates without a zone are read as UTC too).
 - **Seen and not fixed:** an offset after `am` or `pm` is misread without an error (`2020-07-15 1:20:30 pm +02:00` is read as 14:00:30, `... PM +0200` as the year 200).
 
+### Q109 — Elements were looked up by id alone in saved projections, the hierarchy cursor and the join step, so two types that share an id could mix · **fixed** on `main` (for 0.23.0; filed 2026-12-29, fixed 2026-12-30; first noted in Q105)
+- **Seen** (reproduced in unit tests with a Person 0 and a Dragon 0, not on a running engine):
+  - **Saved projections, writing** (`ProjectionTransformer`): in a row where Person 0 owns Dragon 0, which originated in Kingdom 0, every node got both relationships, and a relationship's target type (`entityB.type`) was that of the first entity with the id. **The saved rows were wrong without an error.**
+  - **Saved projections, reading** (`ProjectionReader`, found while fixing): the tag of a relationship's target was that of the first entity with the id.
+  - **`hierarchyFlatten` cursor:** a parent and child of two types with one id were refused as a cycle; two such entities elsewhere in the tree shared their children.
+  - **Join step** (`JoinStep`, suspected before, now confirmed for the step itself): a Person 1 of one branch was joined with a Dragon 1 of the other. In a query this needs a join node with no type or several, and only the M2 planner makes joins, which only test configurations use (`application.engine2.dev.M2.discrete*.conf`). No query was run to show it.
+- **Cause:** the key was the id. Ids are unique within a type, not across types.
+- **Fix:** the hierarchy cursor and the join step match by type and id. In the hierarchy a Filter entity (F51.1) counts as its base type, so a vertex matched as both stays one. A relationship names its ends by id and tag, not by type, so the projection finds them by id and tag. The reader finds a target by its saved type and id.
+- **Fixed with it, end tags of undirected relationships** (the projection now relies on them): in `(a)-[r]-(b), (a)-[s]-(c)`, when the plan goes back to `a` for `s`, the tags of `s`'s two ends could be swapped in every cursor that builds its rows with `PathsTraversalCursor` (not the GraphQL one). The end was compared with the element before `s` in the path (`b`), now with the one bound to `a`.
+- **What clients see** (changes answers where two types share an id, and the end tags just described):
+  - a saved row has each relationship once, under its source, with the right target type;
+  - a CSV column of such an undirected relationship names its two end tags. For `s` above, where it is stored from `a` to `c`, a column declared `c`, `a` was filled and is now empty, and one declared `a`, `c` was empty and is now filled, as without going back;
+  - `hierarchyFlatten` answers where it refused, and no longer lists another entity's children. Its lines are still ids only, so a Person 0 and a Dragon 0 both read `0`.
+- **Rows saved before the fix stay wrong:** run the projection again.
+- **Left as is:** an entity matched under two tags is saved with one of them, so a relationship read back can name the other tag's entity by that one.
+- **Found, not fixed:** `AssignmentDescriptor`, the text form of a row, still looks up a relationship's ends by id alone, so both ends of Person 0 owning Dragon 0 print as the same entity. No lost rows were found from it.
+- Tests: `ProjectionRoundTripTest`, `HierarchyFlattenCursorTest`, `PathsTraversalCursorTest`, `JoinStepTest`.
+
 ### Q112 — A CSV load stored a relationship without its copied fields when the read of the side entity failed · **fixed** on `main` (for 0.23.0) (filed 2026-12-29 from the code; first noted in Q103)
 - **Was:** `CSVTransformer.sideSources` reads the side entities with a multi-get and skipped an item that failed, exactly as one that isn't stored yet. The relationship was stored without the copied (redundant) fields and counted as a success, so a filter the planner moves onto a copied field missed it without an error (the effect described in Q32). Releases 0.13.0 to 0.22.1.
 - **Now:** the row fails. Neither of its two documents is stored, and the answer's `Transformation` part lists it: `row 2 was not loaded: the stored Dragon d3 could not be read for the fields copied from it: <reason>`. The other rows load. Load the failed rows again.

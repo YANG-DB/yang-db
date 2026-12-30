@@ -57,9 +57,10 @@ public class HierarchyFlattenCursor extends BaseCursor {
     //region Cursor Implementation
     @Override
     public QueryResultBase getNextResults(int numResults) {
+        // the rows show the id only
         Map<String, Set<String>> childMap = new HashMap<>();
         List<String> roots = new ArrayList<>();
-        Set<String> allVertices = new HashSet<>();
+        Map<String, String> idByVertex = new HashMap<>();
 
         AssignmentsQueryResult<Entity,Relationship> nextResults;
         do{
@@ -68,13 +69,15 @@ public class HierarchyFlattenCursor extends BaseCursor {
                 Entity child = Stream.ofAll(assignment.getEntities()).find(e -> e.geteTag().contains("Child")).get();
                 Option<Entity> parent = Stream.ofAll(assignment.getEntities()).find(e -> e.geteTag().contains("Parent"));
 
-                allVertices.add(child.geteID());
+                String childKey = key(child);
+                idByVertex.put(childKey, child.geteID());
                 if(!parent.isEmpty()){
-                    Set<String> children = childMap.computeIfAbsent(parent.get().geteID(), p -> new HashSet<>());
-                    children.add(child.geteID());
-                    allVertices.add(parent.get().geteID());
+                    String parentKey = key(parent.get());
+                    Set<String> children = childMap.computeIfAbsent(parentKey, p -> new HashSet<>());
+                    children.add(childKey);
+                    idByVertex.put(parentKey, parent.get().geteID());
                 }else{
-                    roots.add(child.geteID());
+                    roots.add(childKey);
                 }
             }
         }
@@ -88,7 +91,7 @@ public class HierarchyFlattenCursor extends BaseCursor {
             paths.addAll(visitNode(root, nodeStack, handledVertices, childMap));
         }
 
-        if(handledVertices.size() != allVertices.size()){
+        if(handledVertices.size() != idByVertex.size()){
             throw new IllegalArgumentException("Hierarchy contains cycle, cannot flatten");
         }
 
@@ -97,7 +100,7 @@ public class HierarchyFlattenCursor extends BaseCursor {
         for (HierarchyPath path : paths) {
             StringWriter writer = new StringWriter();
             CSVWriter csvWriter = new CSVWriter(writer, separator, quotechar,"");
-            csvWriter.writeNext(new String[] {path.getParent(), path.getChild(), Integer.toString(path.getDist())});
+            csvWriter.writeNext(new String[] {idByVertex.get(path.getParent()), idByVertex.get(path.getChild()), Integer.toString(path.getDist())});
             builder.withLine(writer.getBuffer().toString());
         }
         return builder.build();
@@ -105,6 +108,17 @@ public class HierarchyFlattenCursor extends BaseCursor {
     //endregion
 
     //region Private Methods
+    /**
+     * Entities of different types may share an id, so the key is type and id (Q109). A Filter entity (F51.1) is a stored
+     * entity of its base type: matched as the filter in one row and as the base in another, it is one vertex.
+     */
+    private String key(Entity entity) {
+        String type = Stream.ofAll(getContext().getSchemaProvider().getVertexSchemas(entity.geteType()))
+                .flatMap(schema -> Option.ofOptional(schema.getFilterOf()))
+                .headOption().getOrElse(entity.geteType());
+        return type + ":" + entity.geteID();
+    }
+
     private Collection<? extends HierarchyPath> visitNode(String node, Stack<String> nodeStack, Set<String> handledVertices,  Map<String, Set<String>> childMap) {
         List<HierarchyPath> paths = new ArrayList<>();
 

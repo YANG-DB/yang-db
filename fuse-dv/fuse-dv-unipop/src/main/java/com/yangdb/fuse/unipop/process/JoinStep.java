@@ -155,7 +155,10 @@ public class JoinStep<S, E extends Element> extends AbstractStep<S, E> implement
             return Collections.emptyList();
         }
 
-        return Stream.ofAll(rightTraversers).map(rightTraverser -> mergePaths(leftTraverser.asAdmin(), rightTraverser.asAdmin()));
+        // the traversers share the id, not always the type: a Person 1 is not a Dragon 1 (Q109)
+        return Stream.ofAll(rightTraversers)
+                .filter(rightTraverser -> rightTraverser.get().label().equals(leftTraverser.get().label()))
+                .map(rightTraverser -> mergePaths(leftTraverser.asAdmin(), rightTraverser.asAdmin()));
     }
 
     private Traverser<E> mergePaths(Traverser.Admin<E> leftTraverser, Traverser.Admin<E> rightTraverser) {
