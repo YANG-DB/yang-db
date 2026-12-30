@@ -32,7 +32,7 @@ class GcpReport(unittest.TestCase):
         self.assertEqual((0, 59), (d["checks"]["failed"], d["checks"]["passed"]))
         for want in ("GKE, 10,000,000 rows", "22,870", "484,800 ms", "130 ms", "6,152 ms", "n2-standard-4"):
             self.assertIn(want, self.page)
-        self.assertIn("4 runs so far", self.page)
+        self.assertIn("5 runs so far", self.page)
 
     def test_the_100m_run_is_on_the_page_with_its_numbers(self):
         d = self.runs["gke-100m"]
@@ -109,6 +109,14 @@ class GcpReport(unittest.TestCase):
             self.assertIn(want, self.page)
         self.assertIn("Total time and cost: not measured", self.page)
         self.assertEqual(1, self.page.count("Failed: 25 cases"))   # told once, not 25 times
+
+    def test_the_8g_rerun_of_the_1m_aggregation_run_is_on_the_page_with_all_37_cases_right(self):
+        d = self.runs["agg-1m"]
+        cases = d["agg_bench"]["cases"]
+        self.assertEqual((37, 37, 37), (len(cases), sum(c["status"] == "ok" for c in cases), sum(bool(c["correct"]) for c in cases)))
+        self.assertEqual("8g", d["engine_heap"])
+        for want in ("8g engine heap", "that cause remains not established", "Aggregation cases right</div><div class=\"v\">37 of 37"):
+            self.assertIn(want, self.page)
 
     def test_failures_for_the_same_reason_are_told_once_and_a_single_failure_as_before(self):
         cases = [{"id": f"c{i}", "title": f"t{i}", "status": "failed", "message": "engine unreachable since case c0; see pods.txt", "groups_returned": None, "wall_ms": None}

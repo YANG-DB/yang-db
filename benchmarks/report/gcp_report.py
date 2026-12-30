@@ -24,7 +24,12 @@ RUNS = {"gke-1m": {"title": "GKE, 1,000,000 rows", "fraud_checks": 19},
                                    "did not answer (Connection refused), so the other 25 cases are not measured. The cause is not established: the engine log has no "
                                    "out-of-memory text but ends with a fresh start, so the engine pod probably restarted, and the pod's state was not saved (the harness gap "
                                    "KNOWN_ISSUES Q117). The engine pod had a 4 GiB limit and a 2g heap; the AWS run of the same data used an 8g heap and passed 37 of 37. "
-                                   "Total time and cost: not measured. A rerun with an 8g heap is pending.")}}
+                                   "Total time and cost: not measured. The rerun with an 8g heap in an 11 GiB pod passed all 37 cases (the agg-1m run below); that does not establish the cause of this failure.")},
+        # the rerun with the engine at an 8g heap in an 11 GiB pod: all 37 cases ran and were right
+        "agg-1m": {"title": "GKE, 1,000,000 rows, aggregation benchmark, 8g engine heap", "fraud_checks": None,
+                   "note": ("The rerun of the failed run above with the engine at an 8g heap in an 11 GiB pod (the AWS setting). All 37 cases ran and were right; the smoke and "
+                            "the fraud showcase passed. That the larger heap passed does not establish why the 2g run failed: that cause remains not established. "
+                            "Total time and cost: not measured.")}}
 # The rows of the AWS table that need another name here.
 LABELS = {"AWS cost of the run": "Cost of the run",
           "Domain write thread pool: requests rejected": "OpenSearch write thread pool: requests rejected",
