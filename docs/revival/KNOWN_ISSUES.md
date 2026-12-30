@@ -535,7 +535,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   - The DOT output names nodes by id alone, so there the two still share one node, as in `graph`.
 - Tests: `NewGraphHierarchyTraversalCursorTest`.
 - **Left as is:** `GraphHierarchyTraversalCursor`, the class no cursor type uses, could be deleted with its two tests.
-- **Found, not fixed** (now Q109; by reading the code, not reproduced): `ProjectionTransformer` looks up a row's relationships and their target by id alone, so in a projection of Person 0 owning Dragon 0 the dragon's node would also get the `Own` edge, and the edge's target type could be the wrong one. `HierarchyFlattenCursor` keys by id alone and its rows are ids only, so a parent and child of two types with one id look like a cycle and are refused. (`NeighbourhoodCursor` keys by id too, but within one type.) A relationship in any graph answer names its ends by id and tag, not by type.
+- **Found, not fixed here** (fixed since, Q109): `ProjectionTransformer` looks up a row's relationships and their target by id alone, so in a projection of Person 0 owning Dragon 0 the dragon's node would also get the `Own` edge, and the edge's target type could be the wrong one. `HierarchyFlattenCursor` keys by id alone and its rows are ids only, so a parent and child of two types with one id look like a cycle and are refused. (`NeighbourhoodCursor` keys by id too, but within one type.) A relationship in any graph answer names its ends by id and tag, not by type.
 
 ### Q108 — An ISO date with a zone may be an hour off when the engine starts in daylight saving time in a zone other than UTC · **open, not reproduced** (read from the code on 2026-12-29 while preparing 0.22.1)
 - **Seen:** nothing yet; this is a reading of the code, not a run or a test. `DateBuilder` (the parser behind `DateParserUtils`, used for dates that are not in the default format, such as ISO) keeps its default zone offset in a `static final` field set once when the class is first used (`OffsetDateTime.now().getOffset()`), and uses the raw offset of the default time zone (without daylight saving) in other places. If the engine starts while daylight saving time is in force in a non-UTC zone, dates that carry a zone may be stored an hour off for the life of the process.
@@ -578,13 +578,15 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   - **`hierarchyFlatten` cursor:** a parent and child of two types with one id were refused as a cycle; two such entities elsewhere in the tree shared their children.
   - **Join step** (`JoinStep`, suspected before, now confirmed for the step itself): a Person 1 of one branch was joined with a Dragon 1 of the other. In a query this needs a join node with no type or several, and only the M2 planner makes joins, which only test configurations use (`application.engine2.dev.M2*.conf`). No query was run to show it.
 - **Cause:** the key was the id. Ids are unique within a type, not across types.
-- **Fix:** the hierarchy cursor and the join step key by type and id, with the existing `GraphTraversalCursor.key` and `UniGraphVertexStep.vertexKey`. A relationship names its ends by id and tag, not by type, so the projection finds them by id and tag. The reader finds a target by its saved type and id. The join still narrows its left branch's search by ids alone; the match after it is exact.
-- **What clients see** (changes answers, only where two types share an id):
-  - a saved row has each relationship once, under its source, with the right target type and tag;
+- **Fix:** the hierarchy cursor and the join step match by type and id. In the hierarchy a Filter entity (F51.1) counts as its base type, so a vertex matched as both stays one. A relationship names its ends by id and tag, not by type, so the projection finds them by id and tag. The reader finds a target by its saved type and id.
+- **Fixed with it, end tags of undirected relationships** (the projection now relies on them): in `(a)-[r]-(b), (a)-[s]-(c)`, when the plan goes back to `a` for `s`, the tags of `s`'s two ends could be swapped in every cursor built on `PathsTraversalCursor`. The end was compared with the element before `s` in the path (`b`), now with the one bound to `a`.
+- **What clients see** (changes answers where two types share an id, and the end tags just described):
+  - a saved row has each relationship once, under its source, with the right target type;
   - `hierarchyFlatten` answers where it refused, and no longer lists another entity's children. Its lines are still ids only, so a Person 0 and a Dragon 0 both read `0`.
 - **Rows saved before the fix stay wrong:** run the projection again.
+- **Left as is:** an entity matched under two tags is saved with one of them, so a relationship read back can name the other tag's entity by that one.
 - **Not covered:** the `promise` configurations, whose vertices all have the label `promise`, so their joins still match by id alone (test configurations only).
-- Tests: `ProjectionRoundTripTest`, `HierarchyFlattenCursorTest`, `JoinStepTest`.
+- Tests: `ProjectionRoundTripTest`, `HierarchyFlattenCursorTest`, `PathsTraversalCursorTest`, `JoinStepTest`.
 
 ### Q110 — `PromiseVertexController` turns a failed search into an empty answer · **open, read from the code** (filed 2026-12-29; first noted in Q103)
 - **Seen:** `PromiseVertexController.java:95-100` catches every exception, prints the stack trace and returns no edges. A failed search looks like a pattern without matches.

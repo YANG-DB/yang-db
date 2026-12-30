@@ -27,7 +27,6 @@ import org.apache.tinkerpop.gremlin.process.traversal.step.ByModulating;
 import org.apache.tinkerpop.gremlin.process.traversal.step.TraversalParent;
 import org.apache.tinkerpop.gremlin.process.traversal.step.util.AbstractStep;
 import org.apache.tinkerpop.gremlin.structure.Element;
-import org.unipop.process.vertex.UniGraphVertexStep;
 
 import java.util.*;
 import java.util.function.BiFunction;
@@ -117,28 +116,25 @@ public class JoinStep<S, E extends Element> extends AbstractStep<S, E> implement
             return Collections.emptyIterator();
         }
 
-        // by type and id (Q109); the left branch's search is narrowed by the ids alone
         Map<Object, List<Traverser<E>>> rightSet = new HashMap<>();
-        Set<Object> rightIds = new HashSet<>();
         while(true) {
             try {
                 Traverser<E> elementTraverser = this.rightTraversal.nextTraverser();
-                List<Traverser<E>> idTraversers = rightSet.computeIfAbsent(UniGraphVertexStep.vertexKey(elementTraverser.get()), (key) -> new ArrayList<>());
+                List<Traverser<E>> idTraversers = rightSet.computeIfAbsent(elementTraverser.get().id(), (id) -> new ArrayList<>());
                 idTraversers.add(elementTraverser);
-                rightIds.add(elementTraverser.get().id());
             } catch(NoSuchElementException ex){
                 break;
             }
 
         }
 
-        Traversal.Admin<S, E> integratedWithIdsLeftTraversal = integrateIdsToTraversal(this.leftTraversal, rightIds);
+        Traversal.Admin<S, E> integratedWithIdsLeftTraversal = integrateIdsToTraversal(this.leftTraversal, rightSet.keySet());
         Iterator<Traverser.Admin<E>> leftIterator = integratedWithIdsLeftTraversal.getEndStep();
 
         // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
         // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
         return javaslang.collection.Iterator.ofAll(leftIterator)
-                .flatMap(leftTraverser -> mergePaths(leftTraverser, rightSet.get(UniGraphVertexStep.vertexKey(leftTraverser.get()))))
+                .flatMap(leftTraverser -> mergePaths(leftTraverser, rightSet.get(leftTraverser.get().id())))
                 .map(Traverser::asAdmin)
                 .iterator();
     }
@@ -159,7 +155,10 @@ public class JoinStep<S, E extends Element> extends AbstractStep<S, E> implement
             return Collections.emptyList();
         }
 
-        return Stream.ofAll(rightTraversers).map(rightTraverser -> mergePaths(leftTraverser.asAdmin(), rightTraverser.asAdmin()));
+        // the traversers share the id, not always the type: a Person 1 is not a Dragon 1 (Q109)
+        return Stream.ofAll(rightTraversers)
+                .filter(rightTraverser -> rightTraverser.get().label().equals(leftTraverser.get().label()))
+                .map(rightTraverser -> mergePaths(leftTraverser.asAdmin(), rightTraverser.asAdmin()));
     }
 
     private Traverser<E> mergePaths(Traverser.Admin<E> leftTraverser, Traverser.Admin<E> rightTraverser) {

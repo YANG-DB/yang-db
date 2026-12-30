@@ -102,4 +102,57 @@ public class PathsTraversalCursorTest {
         Assert.assertEquals("B", r.geteTag1());
         Assert.assertEquals("A", r.geteTag2());
     }
+
+    /**
+     * {@code (A)-[r]-(B), (A)-[s]-(C)} planned as A, r, B, back to A, s, C: the path has B before s, yet s was reached
+     * from A (Q109: a saved projection finds a relationship's ends by these tags)
+     */
+    @Test
+    public void testUndirectedRelationshipReachedByGoingBackToAnEarlierEntity() {
+        Vertex a = dragon("1"), b = dragon("2"), c = dragon("3");
+
+        Relationship fromA = goingBack(a, b, c, fire("Fire:s", a, c));
+        Assert.assertEquals("1", fromA.geteID1());
+        Assert.assertEquals("A", fromA.geteTag1());
+        Assert.assertEquals("C", fromA.geteTag2());
+
+        Relationship toA = goingBack(a, b, c, fire("Fire:s", c, a));
+        Assert.assertEquals("3", toA.geteID1());
+        Assert.assertEquals("C", toA.geteTag1());
+        Assert.assertEquals("A", toA.geteTag2());
+    }
+
+    private static Relationship goingBack(Vertex a, Vertex b, Vertex c, DetachedEdge s) {
+        PathsTraversalCursor cursor = Mockito.mock(PathsTraversalCursor.class, Mockito.CALLS_REAL_METHODS);
+        ETyped eA = new ETyped(1, "A", "Dragon", 2);
+        Map<String, Tuple3<EEntityBase, Rel, EEntityBase>> rels = new HashMap<>();
+        rels.put("A--B", new Tuple3<>(eA, undirected("r"), new ETyped(3, "B", "Dragon", 0)));
+        rels.put("A--C", new Tuple3<>(eA, undirected("s"), new ETyped(5, "C", "Dragon", 0)));
+        cursor.eRels = rels;
+        cursor.includeEntities = true;
+        cursor.includeRelationships = true;
+
+        Assignment<?, Relationship> row = cursor.toAssignment(ImmutablePath.make()
+                .extend(a, Collections.singleton("A"))
+                .extend(fire("Fire:r", a, b), Collections.singleton("A--B"))
+                .extend(b, Collections.singleton("B"))
+                .extend(s, Collections.singleton("A--C"))
+                .extend(c, Collections.singleton("C")));
+        return row.getRelationByTag("s").get();
+    }
+
+    private static Rel undirected(String tag) {
+        Rel rel = new Rel(2, "Fire", Rel.Direction.RL, null, 3);
+        rel.seteTag(tag);
+        return rel;
+    }
+
+    private static DetachedEdge fire(String id, Vertex out, Vertex in) {
+        DetachedEdge.Builder edge = DetachedEdge.build();
+        edge.setId(id);
+        edge.setLabel("Fire");
+        edge.setOutV((DetachedVertex) out);
+        edge.setInV((DetachedVertex) in);
+        return edge.create();
+    }
 }
