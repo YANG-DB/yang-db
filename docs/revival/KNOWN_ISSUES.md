@@ -579,10 +579,11 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Cause:** the key is the id. Ids are unique within a type, not across types.
 - **Fix idea:** key by type and id, as the `graph` cursors do (`GraphTraversalCursor.key`, Q105). A relationship names its ends by id and tag, so the projection can find them by tag. Characterization tests first.
 
-### Q110 — `PromiseVertexController` turns a failed search into an empty answer · **open, read from the code** (filed 2026-12-29; first noted in Q103)
+### Q110 — `PromiseVertexController` turns a failed search into an empty answer · **fixed by removal** (0.23.0; filed 2026-12-29; first noted in Q103)
 - **Seen:** `PromiseVertexController.java:95-100` catches every exception, prints the stack trace and returns no edges. A failed search looks like a pattern without matches.
 - **Affected:** no shipped configuration. The controller is wired only by the `promise` `M1ElasticUniGraphProvider`, which two test configurations name (`application.engine2.dev.conf`, `application.engine2.dev.M2.conf`).
-- **Fix idea:** let the exception through, as Q87 did for the other controllers; or delete the promise controllers if nobody needs them (a decision for the owner).
+- **Fix:** the owner knew of no user, so the promise controllers are deleted (`PromiseElementVertexController`, `PromiseElementEdgeController`, `PromiseVertexController`, `PromiseVertexFilterController`, the promise `M1ElasticUniGraphProvider`, the appenders, contexts and converters only they used, their tests, and the two test configurations that named the provider). Release note: RELEASE_0.23.0_SCOPE.md, "Release notes: removed".
+- **Kept on purpose:** the promise data types (`Promise`, `PromiseVertex`, ...) and `controller/promise` helpers (`SizeSearchAppender`, `SearchQueryAppenderBase`, `SizeAppenderContext`, `PromiseEdgeIndexAppender`, `PromiseVertexControllerContext`, `FilterIndexSearchAppender`) are shared with the discrete controllers or covered by tests of partition pruning; moving them out of the `promise` package is a later cleanup.
 
 ### Q111 — The dashboard's element count shows a type without a number when its search fails · **open, read from the code** (filed 2026-12-29; first noted in Q103)
 - **Seen:** `StandardDashboardDriver.collectIndexMetadata` (line 144; the catch is on line 198) catches every failure of the search and only logs `Failed fetching index info for storage`. The caller (`graphElementCount`, line 120) then puts the type in the answer with an empty object, and the request still succeeds. The reader can't tell "failed" from "none stored".

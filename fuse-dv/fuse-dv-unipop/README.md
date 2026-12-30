@@ -17,7 +17,8 @@ The full module map is in [the architecture tutorial](../../docs/tutorial/archit
   - `DiscreteVertexFilterController` fetches and filters the vertices at the far end;
   - `DiscreteElementReduceController` counts.
 
-  An older "promise" family of controllers is in `controller/promise`.
+  The older "promise" family of controllers was removed in 0.23.0 (Q110); `controller/promise` keeps a few shared
+  helpers.
 - **Search building** (`controller/common/appender`, `controller/search`). A chain of *search appenders* fills a
   `SearchBuilder`:
   - some pick the indices and partitions from the physical schema;
@@ -49,7 +50,7 @@ fuse-dv-gta ── traversal ──> unipop-core (steps) ──> fuse-dv-unipop 
 | Package (`com.yangdb.fuse.unipop`) | Contents |
 |---|---|
 | `structure` | `FuseUniGraph`, and the discrete and promise element types |
-| `controller.discrete`, `controller.promise` | the controllers |
+| `controller.discrete` | the controllers |
 | `controller.common.appender`, `controller.search` | search appenders, `SearchBuilder`, `QueryBuilder`, sort order |
 | `controller.utils`, `converter` | hit iteration (scroll and PIT), hit → element converters |
 | `schemaProviders`, `schemaProviders.indexPartitions` | the physical-schema model |
