@@ -133,6 +133,14 @@ public class CsvCopiedFieldsTest {
         Assert.assertFalse(context.getRelations().get(0).getNode().get("entityA").has("name"));
     }
 
+    /** the loader writes to the lower-case name, so the entities are read from it too */
+    @Test
+    public void testEntitiesAreReadFromTheLowerCaseIndexTheyWereWrittenTo() throws Exception {
+        Client client = client(item -> item.index().equals("dragon") ? found(item) : failed(item, new IndexNotFoundException(item.index())));
+        DataTransformerContext<Object> context = transform(schema("Dragon"), client, HEADER + row(1, "d1", "d2"));
+        Assert.assertEquals("name of d1", context.getRelations().get(1).getNode().get("entityA").get("name").asText());
+    }
+
     /** an entity type in several indices is read from each: one that has the entity is enough, a failed one may have had it */
     @Test
     public void testEntityTypeInTwoIndicesFailsOnlyWhenNoIndexHadTheEntity() throws Exception {

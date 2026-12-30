@@ -393,7 +393,8 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         }
         wanted.forEach((type, ids) -> {
             List<String> indices = new ArrayList<>();
-            schema.getPartitions(type).forEach(partition -> partition.getIndices().forEach(indices::add));
+            // lower case, as LoadUtils writes them
+            schema.getPartitions(type).forEach(partition -> partition.getIndices().forEach(index -> indices.add(index.toLowerCase())));
             if (indices.isEmpty()) {
                 return;
             }
