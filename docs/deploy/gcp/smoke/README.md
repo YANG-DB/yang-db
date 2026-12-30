@@ -74,12 +74,15 @@ function that deletes the cluster). That is an option, **not built**, and it nee
 | `MACHINE_TYPE` | `n2-standard-2` | |
 | `BULK_ROWS` | `1000000` | 1 to 100,000,000. Above 2,000,000 the engine's traversal budgets are raised, see [10 million rows](#10-million-rows) and [100 million rows](#100-million-rows) |
 | `PROJECTION_SIZES` | `1000,100000` | sizes of the saved results |
-| `ENGINE_IMAGE` | `ghcr.io/yang-db/yang.db:0.20.0` | |
+| `ENGINE_IMAGE` | `ghcr.io/yang-db/yang.db:0.20.0`; `0.22.0` with `AGG_BENCH=1` | |
 | `ENGINE_HEAP`, `OS_HEAP` | `2g` | |
 | `OS_VERSION` | `3.10.1` | |
 | `CHECK_MINUTES` | `90`; `180` above 2,000,000 rows; `360` above 10,000,000 | how long to wait for the checks (a limit, not a measured time) |
 | `READ_BACK_CAP` | `10000000` | above this many loaded rows the full count of every bulk row is skipped, with an info row "not measured: skipped above N rows" (the 100M run did not finish it) |
 | `VOLUME_GB` | `50` | the OpenSearch data disk; `preflight` refuses a size that cannot hold the planned data ([disk](#100-million-rows)) |
+| `AGG_BENCH` | `0` | `1`: the [aggregation benchmark](#aggregation-benchmark) after the checks passed. Set it for `deploy` and `checks` alike |
+| `AGG_ROWS` | `BULK_ROWS` | with `AGG_BENCH=1`: the rows it adds, 1 to 100,000,000 |
+| `AGG_MINUTES` | `120`; `360` above 2,000,000 rows; `720` above 10,000,000 | its own wait, from its start (a guess with room, not a measured time) |
 | `DELAY_MINUTES` | `0` | `down` only: delete after this many minutes (0 to 270) |
 
 ## 10 million rows
@@ -154,9 +157,33 @@ must print `nothing of the smoke test is left`.
 pages through 100,000,000 rows, OpenSearch's heap (2g) with 8 GiB of data against the file cache of a 16 GB node, and whether a
 count pass stays linear. The cost of the run is not measured either (Billing, Reports, after the run).
 
+## Aggregation benchmark
+
+How fast, and how right, the Cypher aggregates are: the [plan](../../../benchmarks/AGG_BENCHMARK_PLAN.md) has the cases. **Not run on Google Cloud yet.**
+
+```bash
+export GCP_PROJECT=your-project-id
+AGG_BENCH=1 ./gke.sh run                  # 1,000,000 rows of the smoke, then 1,000,000 of its own
+```
+
+It is the same script as on AWS, `agg_bench.py`, started by `run_agg.py` in the client pod once the smoke checks and the fraud showcase have passed. It
+registers its own ontology (`DragonsAggBench`) over the API, maps its keys, checks its reads, loads its rows and then runs the cases, each compared with
+OpenSearch's own aggregation. A wrong answer fails the run. The results are the key `agg_bench` of `results.json`; its log is `agg.log`.
+
+- **Engine.** It needs 0.22.0 or later, which is the default image with `AGG_BENCH=1`. On an older engine every case is recorded as skipped.
+- **Budgets.** `gke.sh` raises the engine's budgets for the load and the benchmark together, with the formulas of the AWS smoke, at any size. Up to 10,000,000
+  benchmark rows that includes `maxFrontier` and `maxEdgesPerNode`, for the cases with hops; above that no edges are loaded and those cases are skipped. So with
+  `AGG_BENCH=1` the smoke's own numbers come from an engine with other budgets and, by default, another version than without it.
+- **Disk.** `preflight` plans 13 documents a row up to 10,000,000 benchmark rows (the row, its edges, the saved rows of the projection cases), at the same 87 bytes and factor
+  of 3 as the load; the real size of an edge or a saved row is **not measured**. `BULK_ROWS=10000000 AGG_BENCH=1` fits the default 50 GB; 100,000,000 of both does not.
+- **Memory.** The client pod (limit 3 GiB) keeps no rows. Its largest structure is the 1,000,000 groups of the `k1m` case: about 0.3 GB in a local test with made-up
+  answers, the same at every row count. The engine's memory during these cases (heap 2g, pod limit 4 GiB) is **not measured**.
+- **Time.** Not measured here. On AWS 10,000,000 rows with their edges took 41 minutes to load. When `AGG_MINUTES` runs out, the cases so far are in
+  `results.json` with `"partial": true`, copied every minute like the checks' results; a run cut off during its load has only `agg.log`.
+
 ## Rehearse without Google Cloud
 
-The workflow `gcp-smoke-rehearsal.yml` does this on every pull request that touches these files. On your own kind cluster:
+The workflow `gcp-smoke-rehearsal.yml` does this, with the aggregation benchmark at 20,000 rows, on every pull request that touches these files. On your own kind cluster:
 
 ```bash
 KUBE_CONTEXT=kind-smoke MACHINE_TYPE=laptop VOLUME_GB=10 BULK_ROWS=20000 PROJECTION_SIZES=1000 ./gke.sh deploy

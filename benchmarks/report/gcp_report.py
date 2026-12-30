@@ -78,6 +78,23 @@ def table_rows(d):
                    ("Fraud showcase: whole run", base.num(base.get(d, "fraud", "seconds"), "s"))]
 
 
+def agg_section(a):
+    """(tile, card) of the aggregation benchmark (key agg_bench, run_agg.py), or two empty strings for a run without it. The table has every case."""
+    cases = a.get("cases") if a else None
+    if not cases:
+        return "", ""
+    of = {s: [c for c in cases if c["status"] == s] for s in ("ok", "skipped", "failed")}
+    ran = len(of["ok"]) + len(of["failed"])
+    rows = base.num(a.get("rows"))
+    cut = "INCOMPLETE: the run was cut off, the later cases did not run. " if a.get("partial") else ""
+    body = bars([(c["title"], f"{base.num(c['groups_returned'])} groups or rows", [c["wall_ms"]["p50"], c["wall_ms"]["p95"]]) for c in of["ok"]], [("p50", "--s1"), ("p95", "--s2")])
+    body += "".join(f'<p class="callout"><b>Failed: {esc(c["title"])}.</b> {esc(c["message"] or "")}</p>' for c in of["failed"])
+    if of["skipped"]:
+        body += f'<p class="callout"><b>Skipped, not measured:</b> {esc("; ".join(c["title"] for c in of["skipped"]))}. The table says why.</p>'
+    return (tile("Aggregation cases right", f"{len(of['ok'])} of {ran}", f"{cut}{len(of['skipped'])} skipped; {rows} rows of its own"),
+            card("Aggregation in Cypher", f"{cut}Over {rows} generated rows of its own, {base.num(a.get('warm_runs'))} warm runs a case; every answer drawn here equals OpenSearch's own.", body))
+
+
 def run_section(name, d):
     info, get, num = RUNS[name], base.get, base.num
     failed = (get(d, "checks", "failed") or 0) + (get(d, "fraud", "failed") or 0)
@@ -87,6 +104,7 @@ def run_section(name, d):
     conc = d.get("concurrency_with_bulk_rows") or {}
     load_ = d.get("bulk_load") or {}
     heap = base.heap_text(d.get("engine_heap"))
+    agg_tile, agg_card = agg_section(d.get("agg_bench"))
     facts = [("Machines", f"{get(d, 'cloud', 'nodes')} x {get(d, 'cloud', 'machine_type')}"),
              ("Zone", get(d, "cloud", "zone")), ("OpenSearch", f"{d.get('opensearch_version')}, self-managed, one node"),
              ("Engine", (d.get("engine_image") or "").rsplit(":", 1)[-1]), ("Engine heap", heap),
@@ -99,7 +117,7 @@ def run_section(name, d):
            tile("Loading", num(load_.get("rows_per_second")), f"rows per second, {num(load_.get('rows_stored'))} rows in {num(load_.get('seconds'), 's')}"),
            tile("One hop", num(get(lat, "one hop MemberOf", "p50"), "ms"), f"median, with {num(d.get('bulk_rows'))} rows loaded"),
            tile("At once", num(conc.get("queries_per_second")), f"queries per second, {conc.get('workers')} workers, {conc.get('right')} of {conc.get('queries')} right"),
-           "</div>"]
+           agg_tile + "</div>"]
     quick = [(k, f"{v['runs']} runs", [v.get("p50"), v.get("p95")]) for k, v in lat.items() if not k.startswith(SCAN)]
     slow = "".join(f'<p class="callout"><b>Not drawn: {esc(k)}, {num(v["p50"], "ms")}</b> (median of {v["runs"]} runs). It reads every loaded row '
                    "through the engine, page by page. It is not a typical graph query.</p>" for k, v in lat.items() if k.startswith(SCAN))
@@ -115,6 +133,8 @@ def run_section(name, d):
             ("Run again", "first page of 100", [p.get("rerun_first_page_p50_ms")]), ("Saved result", "first page of 100", [p.get("read_first_page_p50_ms")]),
             ("Count per group", "over the saved rows", [p.get("aggregate_p50_ms")])], [("ms", "--s3")])))
         out.append("</div>")
+    if agg_card:
+        out.append(agg_card)
     body = "".join(f'<tr><th scope="row">{esc(l)}</th><td>{base.cell(v)}</td></tr>\n' for l, v in table_rows(d))
     out.append('<details class="all"><summary>Every number as a table</summary><div class="tbl"><table>\n<thead><tr><th>Measure</th><th>Value</th></tr></thead>\n'
                f'<tbody>\n{body}</tbody></table></div></details>')

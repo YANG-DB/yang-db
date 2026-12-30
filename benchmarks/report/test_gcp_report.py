@@ -66,6 +66,39 @@ class GcpReport(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.load_one(name, {**self.run_, **change})
 
+    AGG = {"rows": 1000000, "index_rows": 2000100, "max_groups": 10000, "cold_runs": 1, "warm_runs": 3, "cases": [
+        {"id": "count/k10", "title": "count grouped by k10", "status": "ok", "message": None, "groups_returned": 10, "partial_flag": None,
+         "wall_ms": {"cold": 900, "warm": [700, 710, 720], "p50": 710, "p95": 720}},
+        {"id": "sum/k10", "title": "sum grouped by <k10>", "status": "skipped", "message": "not supported by this engine version: x", "wall_ms": None},
+        {"id": "count/k1k", "title": "count grouped by k1k", "status": "failed", "message": "group (1,) & more missing", "wall_ms": None}]}
+
+    def test_a_run_with_the_aggregation_benchmark_shows_a_tile_a_card_and_its_table_rows(self):
+        page = g.render({"gke-1m": dict(self.run_, agg_bench=self.AGG)})
+        self.assertIn('Aggregation cases right</div><div class="v">1 of 2', page)
+        self.assertIn("1 skipped; 1,000,000 rows of its own", page)
+        for want in ("710 ms", "720 ms", "10 groups or rows", "Failed: count grouped by k1k.", "group (1,) &amp; more missing",
+                     "Skipped, not measured:</b> sum grouped by &lt;k10&gt;", "2,000,100"):
+            self.assertIn(want, page)
+        self.assertNotIn("INCOMPLETE", page)
+
+    def test_an_aggregation_benchmark_that_was_cut_off_says_so(self):
+        tile, card = g.agg_section(dict(self.AGG, partial=True))
+        self.assertIn("INCOMPLETE", tile)
+        self.assertIn("INCOMPLETE", card)
+
+    def test_a_benchmark_whose_data_did_not_load_shows_the_failure_and_no_bar(self):
+        tile, card = g.agg_section(dict(self.AGG, cases=[{"id": "dataset", "title": "the benchmark's rows", "slice": 0, "status": "failed",
+                                                         "message": "load of Horse: HTTP 500", "correct": False}]))
+        self.assertIn("0 of 1", tile)
+        self.assertIn("load of Horse: HTTP 500", card)
+        self.assertNotIn('class="bar"', card)
+
+    def test_a_run_without_the_aggregation_benchmark_renders_as_before(self):
+        want = g.render({"gke-1m": self.run_})
+        self.assertNotIn("Aggregation", want)
+        for agg in (None, {"cases": []}):
+            self.assertEqual(want, g.render({"gke-1m": dict(self.run_, agg_bench=agg)}))
+
     def test_no_run_is_said_plainly(self):
         self.assertIn("No run recorded yet", g.render({}))
 

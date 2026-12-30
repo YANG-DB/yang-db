@@ -5,6 +5,7 @@ and a fake kubectl on the PATH that write down every call.
     python3 -m unittest discover -s .github/scripts -p 'test_gcp_smoke.py'
 """
 import base64, shlex, http.server, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest, urllib.request
+from unittest import mock
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SMOKE = os.path.join(ROOT, "docs", "deploy", "gcp", "smoke")
@@ -202,6 +203,131 @@ class GkeScript(unittest.TestCase):
             self.assertEqual(want, aws, rows)
             self.assertEqual(aws, gcp, rows)
 
+    def budgets(self, script, rows, agg_rows, prelude):
+        r = subprocess.run(["bash", "-c", f"BULK_ROWS={rows}; AGG_ROWS={agg_rows}; {prelude}; eval \"$(sed -n '/^budget_overrides() {{/,/^}}/p' "
+                            + shlex.quote(script) + ")\"; budget_overrides"], capture_output=True, text=True)
+        self.assertEqual("", r.stderr)
+        return r.stdout.strip()
+
+    def test_with_the_aggregation_benchmark_the_budgets_are_those_of_the_aws_smoke_at_every_size(self):
+        aws = os.path.join(ROOT, "docs", "deploy", "aws", "smoke", "smoke.sh")
+        for rows, agg in ((20000, 20000), (1000000, 1000000), (1000000, 10000000), (10000000, 10000000), (100000000, 10000001), (MAX_ROWS, MAX_ROWS)):
+            want = self.budgets(aws, rows, agg, f"SCALE=large LOAD_TOTAL_ROWS={rows} MAX_SEARCH_SIZE=2147483647")
+            self.assertEqual(agg <= 10000000, "maxFrontier=" in want, agg)
+            self.assertEqual(want, self.budgets(GKE, rows, agg, "AGG_HOP_MAX_ROWS=10000000"), (rows, agg))
+            self.assertTrue(all(int(v) < 2147483647 for v in re.findall(r"=(\d+)", want)), want)
+
+    def test_deploy_gives_the_engine_the_benchmarks_budgets_and_an_image_with_the_aggregates(self):
+        r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", AGG_BENCH="1")
+        self.assertEqual(0, r.returncode, r.stderr)
+        conf = "\n".join(self.applied(calls))
+        for want in ("maxNodes = 5000000", "maxFrontier = 2000000", "maxEdgesPerNode = 1000000"):
+            self.assertIn("fuse.traversal.budget." + want, conf)
+        self.assertIn("image: ghcr.io/yang-db/yang.db:0.22.0", conf)
+        self.assertNotRegex(conf, r"__[A-Z_]+__")
+        r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", AGG_BENCH="1", ENGINE_IMAGE="my/engine:1")
+        self.assertIn("image: my/engine:1", "\n".join(self.applied(calls)))
+
+    def test_without_the_benchmark_deploy_is_as_before_even_when_agg_rows_is_set(self):
+        r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", AGG_ROWS="5000000")
+        self.assertEqual(0, r.returncode, r.stderr)
+        conf = "\n".join(self.applied(calls))
+        self.assertNotRegex(conf, r"maxNodes|maxFrontier|maxEdgesPerNode|__[A-Z_]+__")
+        self.assertIn("image: ghcr.io/yang-db/yang.db:0.20.0", conf)
+
+    def test_a_bad_benchmark_setting_is_refused_before_any_call(self):
+        for env, word in (({"AGG_BENCH": "yes"}, "AGG_BENCH"), *(({"AGG_BENCH": "1", "AGG_ROWS": v}, "AGG_ROWS") for v in ("0", "-5", "1e6", "100000001", "9" * 20)),
+                          ({"AGG_BENCH": "1", "AGG_MINUTES": "2h"}, "AGG_MINUTES")):
+            r, calls = self.run_script("deploy", GCP_PROJECT="trial-1", **env)
+            self.assertEqual(2, r.returncode, env)
+            self.assertIn(word, r.stderr, env)
+            self.assertEqual([], calls, env)
+
+    def test_the_disk_plan_counts_the_benchmarks_rows_edges_and_saved_rows(self):
+        r, _ = self.run_script("preflight", GCP_PROJECT="trial-1", BULK_ROWS="10000000", AGG_BENCH="1")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("disk: 140000000 rows", r.stdout)
+        r, calls = self.run_script("up", GCP_PROJECT="trial-1", BULK_ROWS="100000000", AGG_BENCH="1")   # two copies of 100M rows
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("DOES NOT FIT", r.stdout)
+        self.assertEqual([], calls)
+
+    def test_the_documents_planned_per_row_are_those_agg_bench_writes(self):
+        sys.path.insert(0, os.path.join(ROOT, "docs", "deploy", "aws", "smoke"))
+        self.addCleanup(sys.path.remove, os.path.join(ROOT, "docs", "deploy", "aws", "smoke"))
+        import agg_bench as ab
+        with open(GKE) as f:
+            text = f.read()
+        docs, hop_max = (int(re.search(rf"^{k}=(\d+)", text, re.M).group(1)) for k in ("AGG_HOP_DOCS", "AGG_HOP_MAX_ROWS"))
+        saved = sum(c["kind"] == "projection" for c in ab.CASES) * (ab.COLD_RUNS + ab.WARM_RUNS)
+        self.assertEqual((1 + 2 + 2 + saved, ab.HOP_MAX_ROWS), (docs, hop_max))
+
+    def test_the_benchmarks_wait_grows_with_its_rows_and_a_set_value_wins(self):
+        def wait(rows, **env):
+            r = subprocess.run(["bash", "-c", f"AGG_BENCH=1; BULK_ROWS={rows}; eval \"$(sed -n '/^MAX_BULK_ROWS=/,/^DISK_MARGIN=/p' {shlex.quote(GKE)})\"; echo $AGG_MINUTES"],
+                               capture_output=True, text=True, env={**os.environ, **env})
+            return r.stdout.strip()
+        self.assertEqual(["120", "360", "720"], [wait(n) for n in (1000000, 10000000, 10000001)])
+        self.assertEqual("5", wait(10000000, AGG_MINUTES="5"))
+
+    def pod_run(self, checks_exit="0", agg_exit="0", **env):
+        """gke.sh checks with a client pod that runs its commands for real, in a folder of the test instead of /work; python3 there is a stub that
+        notes its arguments, writes the results as the scripts do and ends with the given code (none: it hangs)."""
+        work, out = os.path.join(self.dir, "pod"), os.path.join(self.dir, "out")
+        os.makedirs(work, exist_ok=True)
+        scripts = {"kubectl": '''#!/usr/bin/env bash
+case "$*" in *"exec -i"*) cat > /dev/null; exit 0 ;; *"get pod"*) echo client-pod; exit 0 ;; *" exec "*) ;; *) exit 0 ;; esac
+while [ "$1" != -- ]; do shift; done; shift
+exec "${@//\/work/$POD}"
+''', "nohup": '#!/bin/sh\nexec "$@"\n', "sleep": "#!/bin/sh\nexec /bin/sleep 0.05\n", "python3": '''#!/usr/bin/env bash
+echo "$*" >> "$POD/ran"
+case "$*" in
+    *run_agg.py*) echo '{"checks": 1, "agg_bench": {"partial": true}}' > results.json; echo "agg line"; code=$AGG_EXIT ;;
+    *) echo '{"checks": 1}' > results.json; echo "check line"; code=$CHECKS_EXIT ;;
+esac
+[ "$code" != none ] || exec /bin/sleep 20
+exit "$code"
+'''}
+        for name, text in scripts.items():
+            with open(os.path.join(self.dir, name), "w") as f:
+                f.write(text)
+            os.chmod(os.path.join(self.dir, name), 0o755)
+        r, _ = self.run_script("checks", KUBE_CONTEXT="kind-x", OUT=out, POD=work, CHECKS_EXIT=checks_exit, AGG_EXIT=agg_exit, **env)
+        with open(os.path.join(work, "ran")) as f:
+            return r, f.read().splitlines(), out
+
+    def test_the_benchmark_runs_after_checks_that_passed_with_ids_above_the_load(self):
+        r, ran, out = self.pod_run(AGG_BENCH="1", AGG_ROWS="3000", BULK_ROWS="5000")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual(2, len(ran), ran)
+        self.assertIn("run_checks.py", ran[0])
+        self.assertIn("run_agg.py --rows 3000 --load-rows 5000 --results-json results.json", ran[1])
+        for name, text in (("checks.log", "check line"), ("agg.log", "agg line"), ("results.json", "agg_bench")):
+            with open(os.path.join(out, name)) as f:
+                self.assertIn(text, f.read())
+
+    def test_the_benchmark_is_off_by_default_and_not_started_after_failed_checks(self):
+        r, ran, out = self.pod_run()
+        self.assertEqual((0, 1), (r.returncode, len(ran)), r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(out, "agg.log")))
+        os.unlink(os.path.join(self.dir, "pod", "ran"))
+        os.unlink(os.path.join(self.dir, "pod", "checks.exit"))   # the real pod starts from an empty /work
+        r, ran, _ = self.pod_run(checks_exit="3", AGG_BENCH="1")
+        self.assertEqual((3, 1), (r.returncode, len(ran)))
+
+    def test_a_failed_benchmark_fails_the_run(self):
+        r, ran, _ = self.pod_run(agg_exit="1", AGG_BENCH="1")
+        self.assertEqual((1, 2), (r.returncode, len(ran)))
+
+    def test_a_benchmark_cut_off_by_its_own_limit_keeps_its_log_and_partial_results(self):
+        r, ran, out = self.pod_run(agg_exit="none", AGG_BENCH="1", AGG_MINUTES="2")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("the aggregation benchmark did not finish in 2 minutes", r.stderr)
+        self.assertIn("last lines of agg.log", r.stdout)
+        self.assertIn("agg line", r.stdout)
+        with open(os.path.join(out, "results.json")) as f:
+            self.assertTrue(json.load(f)["agg_bench"]["partial"])
+
     def test_at_the_most_rows_every_budget_stays_under_the_engines_32_bit_cap(self):
         """The engine casts opensearch.default_search_size to 32 bits (KNOWN_ISSUES Q100): a bigger value wraps around."""
         r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", BULK_ROWS=str(MAX_ROWS))
@@ -341,10 +467,10 @@ class GkeScript(unittest.TestCase):
             shutil.copy(os.path.join(ROOT, name), os.path.join(work, name))
         code = """import os, sys
 sys.path.insert(0, "docs/deploy/gcp/smoke")
-import run_checks, doc_queries, smoke_checks, load_tutorial
+import run_checks, run_agg, agg_bench, register_animals, doc_queries, smoke_checks, load_tutorial
 sys.path.insert(0, doc_queries.FRAUD_DIR)
 import fraud_data, fraud_queries, load_fraud
-for path in (load_tutorial.CSV_DIR, load_tutorial.ONTOLOGY, load_fraud.ONTOLOGY, "docs/examples/fraud/data.js"):
+for path in (load_tutorial.CSV_DIR, load_tutorial.ONTOLOGY, register_animals.PROVIDER, load_fraud.ONTOLOGY, "docs/examples/fraud/data.js"):
     assert os.path.exists(path), path
 """
         r = subprocess.run([sys.executable, "-c", code], cwd=work, capture_output=True, text=True)
@@ -460,6 +586,24 @@ class SignIn(unittest.TestCase):
         load("run_checks").sign_in(opensearch, "admin", "pw")
         urllib.request.urlopen(opensearch + "/person/_count").close()
         urllib.request.urlopen(engine + "/fuse/health").close()
+        self.assertEqual(["Basic " + base64.b64encode(b"admin:pw").decode()], at_opensearch)
+        self.assertEqual([None], at_engine)
+
+    def test_the_benchmark_signs_in_to_opensearch_only_and_passes_its_arguments_on(self):
+        self.addCleanup(urllib.request.install_opener, None)
+        opensearch, at_opensearch = self.server()
+        engine, at_engine = self.server()
+        ra = load("run_agg")
+
+        def bench(argv):
+            seen.append(argv)
+            for url in (opensearch + "/horse/_count", engine + "/fuse/health"):
+                urllib.request.urlopen(url).close()
+            return 7
+        seen = []
+        with mock.patch.object(ra.agg_bench, "main", bench), mock.patch.dict(os.environ, OPENSEARCH_PASSWORD="pw"):
+            self.assertEqual(7, ra.main(["--opensearch", opensearch, "--fuse", engine + "/fuse", "--rows", "5", "--results-json", "r.json"]))
+        self.assertEqual([["--local-opensearch", opensearch, "--fuse", engine + "/fuse", "--rows", "5", "--results-json", "r.json"]], seen)
         self.assertEqual(["Basic " + base64.b64encode(b"admin:pw").decode()], at_opensearch)
         self.assertEqual([None], at_engine)
 

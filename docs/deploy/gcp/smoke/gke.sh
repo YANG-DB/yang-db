@@ -5,7 +5,8 @@
 #   gke.sh preflight   read only: the project, its quota, the tools (needs the Compute Engine API on)
 #   gke.sh up          create the cluster (this costs credit until `down`)
 #   gke.sh deploy      OpenSearch, the engine and the client pod
-#   gke.sh checks      run the checks in the client pod; results.json and checks.log land in OUT
+#   gke.sh checks      run the checks in the client pod; results.json and checks.log land in OUT. With AGG_BENCH=1 (set it for
+#                      deploy too) the aggregation benchmark follows when they passed; its log is agg.log
 #   gke.sh down        delete the cluster and its disks, then list what is left; DELAY_MINUTES=n (0 to 270) does it n minutes later
 #
 # GCP_PROJECT is always required and passed to every gcloud call: gcloud's own default project is never used. The kubeconfig
@@ -24,7 +25,14 @@ BOOT_GB=30
 VOLUME_GB="${VOLUME_GB:-50}"
 OS_VERSION="${OS_VERSION:-3.10.1}"
 OS_HEAP="${OS_HEAP:-2g}"
-ENGINE_IMAGE="${ENGINE_IMAGE:-ghcr.io/yang-db/yang.db:0.20.0}"
+# AGG_BENCH=1: the aggregation benchmark (agg_bench.py of the AWS smoke, through run_agg.py) after checks that passed. It needs an
+# engine with the Cypher aggregates (0.22.0 or later): on an older one every case is recorded as skipped.
+AGG_BENCH="${AGG_BENCH:-0}"
+case "$AGG_BENCH" in
+    0) ENGINE_IMAGE="${ENGINE_IMAGE:-ghcr.io/yang-db/yang.db:0.20.0}" ;;
+    1) ENGINE_IMAGE="${ENGINE_IMAGE:-ghcr.io/yang-db/yang.db:0.22.0}" ;;
+    *) echo "AGG_BENCH must be 0 or 1" >&2; exit 2 ;;
+esac
 ENGINE_HEAP="${ENGINE_HEAP:-2g}"
 BULK_ROWS="${BULK_ROWS:-1000000}"
 PROJECTION_SIZES="${PROJECTION_SIZES:-1000,100000}"
@@ -39,6 +47,12 @@ case "$BULK_ROWS" in
     '' | *[!0-9]* | 0*) echo "BULK_ROWS must be a whole number from 1 to $MAX_BULK_ROWS" >&2; exit 2 ;;
 esac
 { [ "${#BULK_ROWS}" -le 9 ] && [ "$BULK_ROWS" -le "$MAX_BULK_ROWS" ]; } || { echo "BULK_ROWS is at most $MAX_BULK_ROWS here" >&2; exit 2; }
+# The rows the aggregation benchmark adds on top of the load (default: as many again); 0 when it is off.
+if [ "$AGG_BENCH" = 1 ]; then
+    AGG_ROWS="${AGG_ROWS:-$BULK_ROWS}"
+    case "$AGG_ROWS" in *[!0-9]* | 0*) echo "AGG_ROWS must be a whole number from 1 to $MAX_BULK_ROWS" >&2; exit 2 ;; esac
+    { [ "${#AGG_ROWS}" -le 9 ] && [ "$AGG_ROWS" -le "$MAX_BULK_ROWS" ]; } || { echo "AGG_ROWS is at most $MAX_BULK_ROWS here" >&2; exit 2; }
+else AGG_ROWS=0; fi
 # The checks of a bigger load take longer: more time to wait unless CHECK_MINUTES is set (an upper bound, not a measured time).
 # Above 10,000,000 rows: the 10M run took 437 s to load and the full-row count took about 485 s a pass, two passes (measured). Scaled
 # linearly to 100M that is about 73 min of load plus 162 min of counting (ESTIMATES, linear scaling), 235 min with the other
@@ -46,6 +60,12 @@ esac
 if [ "$BULK_ROWS" -gt 10000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-360}"
 elif [ "$BULK_ROWS" -gt 2000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-180}"
 else CHECK_MINUTES="${CHECK_MINUTES:-90}"; fi
+# The benchmark's own wait, counted from its start. Guesses with room, NOT measured: the one measured load of 10,000,000 rows with
+# their edges took 41 min (on AWS), and each case then runs 4 times.
+if [ "$AGG_ROWS" -gt 10000000 ]; then AGG_MINUTES="${AGG_MINUTES:-720}"
+elif [ "$AGG_ROWS" -gt 2000000 ]; then AGG_MINUTES="${AGG_MINUTES:-360}"
+else AGG_MINUTES="${AGG_MINUTES:-120}"; fi
+case "$AGG_MINUTES" in *[!0-9]*) echo "AGG_MINUTES must be a whole number of minutes" >&2; exit 2 ;; esac
 # Above this many rows the full count of every bulk row is skipped (an info row says "not measured"): it keeps every id in memory.
 READ_BACK_CAP="${READ_BACK_CAP:-10000000}"
 case "$READ_BACK_CAP" in '' | *[!0-9]*) echo "READ_BACK_CAP must be a whole number of rows" >&2; exit 2 ;; esac
@@ -53,6 +73,10 @@ case "$READ_BACK_CAP" in '' | *[!0-9]*) echo "READ_BACK_CAP must be a whole numb
 # 85% of the volume of the one OpenSearch pod (size_plan.py, the AWS smoke's; checked in preflight). Not measured at 100M rows.
 BYTES_PER_ROW=87
 DISK_MARGIN=3
+# What one benchmark row stores: itself, and up to AGG_HOP_MAX_ROWS rows (agg_bench.py HOP_MAX_ROWS) its two edges (two documents
+# each) and a saved row in each of the 4 runs of the 2 projection cases. Planned at BYTES_PER_ROW each: an edge's size is not measured.
+AGG_HOP_MAX_ROWS=10000000
+AGG_HOP_DOCS=13
 
 case "$DELAY_MINUTES" in
     0 | [1-9] | [1-9][0-9] | 1[0-9][0-9] | 2[0-6][0-9] | 270) ;;
@@ -61,17 +85,23 @@ esac
 
 project() { : "${GCP_PROJECT:?set GCP_PROJECT to the project id to use (gcloud projects list)}"; }
 gc() { gcloud --project "$GCP_PROJECT" --quiet "$@"; }
-# The engine's traversal budgets for a bulk load, one name=value per word; nothing up to 2,000,000 rows (the image's caps stay).
+# The engine's traversal budgets for a bulk load, one name=value per word; nothing up to 2,000,000 rows without the aggregation
+# benchmark (the image's caps stay). With it, its rows count too, and its hop cases also raise maxFrontier and maxEdgesPerNode.
 # The formulas and the reasons are those of budget_overrides in docs/deploy/aws/smoke/smoke.sh: maxNodes twice the rows (never
 # below the image's 5,000,000), timeoutMs 0.34 ms a row (never below 600,000; a starting value, NOT measured at this size) and
 # opensearch.default_search_size twice the rows (never below the image's 10,000,000: a scan that reaches it answers 422).
 budget_overrides() {
-    [ "$BULK_ROWS" -gt 2000000 ] || return 0
-    local nodes=$((BULK_ROWS * 2)) ms=$((BULK_ROWS * 34 / 100)) scan=$((BULK_ROWS * 2))
+    [ "$BULK_ROWS" -gt 2000000 ] || [ "$AGG_ROWS" -gt 0 ] || return 0
+    local rows=$((BULK_ROWS + AGG_ROWS)) agg=""
+    local nodes=$((rows * 2)) ms=$((rows * 34 / 100)) scan=$((rows * 2))
+    if [ "$AGG_ROWS" -gt 0 ] && [ "$AGG_ROWS" -le "$AGG_HOP_MAX_ROWS" ]; then
+        [ "$nodes" -ge $((AGG_ROWS * 4)) ] || nodes=$((AGG_ROWS * 4))
+        agg=" maxFrontier=$((AGG_ROWS > 500000 ? AGG_ROWS * 2 : 1000000)) maxEdgesPerNode=$((AGG_ROWS > 100000 ? AGG_ROWS : 100000))"
+    fi
     [ "$nodes" -ge 5000000 ] || nodes=5000000
     [ "$ms" -ge 600000 ] || ms=600000
     [ "$scan" -ge 10000000 ] || scan=10000000
-    echo "maxNodes=$nodes timeoutMs=$ms opensearch.default_search_size=$scan"
+    echo "maxNodes=$nodes timeoutMs=$ms opensearch.default_search_size=$scan$agg"
 }
 
 # the manifest's budget lines: the config key and value, or nothing (an empty line) up to 2,000,000 rows
@@ -90,10 +120,15 @@ credentials() {
 # Does the planned data fit the volume? The numbers are those above; one OpenSearch pod, no replicas (yangdb-gke.yaml).
 check_disk() {
     case "$VOLUME_GB" in '' | *[!0-9]* | 0*) echo "VOLUME_GB must be a whole number of GB, 1 or more" >&2; return 1 ;; esac
-    echo "disk: $BULK_ROWS rows x $BYTES_PER_ROW bytes x $DISK_MARGIN (merge and translog room) on 1 volume of $VOLUME_GB GB:"
+    local docs=$((BULK_ROWS + AGG_ROWS))
+    if [ "$AGG_ROWS" -gt 0 ]; then
+        [ "$AGG_ROWS" -gt "$AGG_HOP_MAX_ROWS" ] || docs=$((BULK_ROWS + AGG_ROWS * AGG_HOP_DOCS))
+        echo "aggregation benchmark: $AGG_ROWS rows of its own, planned as $((docs - BULK_ROWS)) documents (edges and saved rows included)"
+    fi
+    echo "disk: $docs rows x $BYTES_PER_ROW bytes x $DISK_MARGIN (merge and translog room) on 1 volume of $VOLUME_GB GB:"
     python3 "$REPO/docs/deploy/aws/smoke/size_plan.py" --bytes-per-row $((BYTES_PER_ROW * DISK_MARGIN)) --replicas 0 --nodes 1 \
-        --volume-gb "$VOLUME_GB" --target-gb "$(python3 -c "print($BULK_ROWS * $BYTES_PER_ROW * $DISK_MARGIN / 2**30)")" \
-        || { echo "the data would not fit: raise VOLUME_GB or lower BULK_ROWS" >&2; return 1; }
+        --volume-gb "$VOLUME_GB" --target-gb "$(python3 -c "print($docs * $BYTES_PER_ROW * $DISK_MARGIN / 2**30)")" \
+        || { echo "the data would not fit: raise VOLUME_GB or lower BULK_ROWS (or AGG_ROWS)" >&2; return 1; }
 }
 
 cmd_preflight() {
@@ -134,7 +169,9 @@ cmd_deploy() {
         -e "s|__ENGINE_IMAGE__|$ENGINE_IMAGE|g" -e "s|__ENGINE_HEAP__|$ENGINE_HEAP|g" \
         -e "s|__MAX_NODES_LINE__|$(budget_line fuse.traversal.budget.maxNodes maxNodes)|g" \
         -e "s|__TIMEOUT_MS_LINE__|$(budget_line fuse.traversal.budget.timeoutMs timeoutMs)|g" \
-        -e "s|__SCAN_LIMIT_LINE__|$(budget_line opensearch.default_search_size opensearch.default_search_size)|g" "$HERE/../yangdb-gke.yaml" | kc apply -f -
+        -e "s|__SCAN_LIMIT_LINE__|$(budget_line opensearch.default_search_size opensearch.default_search_size)|g" \
+        -e "s|__MAX_FRONTIER_LINE__|$(budget_line fuse.traversal.budget.maxFrontier maxFrontier)|g" \
+        -e "s|__MAX_EDGES_LINE__|$(budget_line fuse.traversal.budget.maxEdgesPerNode maxEdgesPerNode)|g" "$HERE/../yangdb-gke.yaml" | kc apply -f -
     local what
     for what in statefulset/opensearch deployment/yangdb deployment/smoke-client; do
         kc rollout status "$what" --timeout=10m || { diagnose; return 1; }
@@ -153,63 +190,74 @@ diagnose() {
 # Masks 12-digit numbers, e-mail addresses and IPv4 addresses, then cuts each line at 300 characters.
 redact() { sed -E 's/[0-9]{12}/[removed]/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[removed]/g; s/[0-9]{1,3}(\.[0-9]{1,3}){3}/[removed]/g' | cut -c1-300; }
 
-# Copies the checks log and the results file of the client pod to OUT; a copy that fails leaves the earlier one.
+# fetch_progress POD NAME: copies NAME.log and the results file of the client pod to OUT; a copy that fails leaves the earlier one.
 fetch_progress() {
     local f
-    for f in checks.log results.json; do
+    for f in "$2.log" results.json; do
         if kc exec "$1" -- cat "/work/$f" > "$OUT/$f.new" 2>/dev/null; then mv "$OUT/$f.new" "$OUT/$f"; else rm -f "$OUT/$f.new"; fi
     done
 }
 
-# The checks run detached in the client pod and are polled: a dropped connection does not end them.
 cmd_checks() {
     credentials
     mkdir -p "$OUT"
-    rm -f "$OUT/checks.log" "$OUT/results.json" "$OUT/checks.log.new" "$OUT/results.json.new"   # nothing of an earlier run is reported as this one's
-    local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" i code="" budget=""
+    rm -f "${OUT:?}"/{checks.log,agg.log,results.json}{,.new}   # nothing of an earlier run is reported as this one's
+    local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" budget=""
     [ -z "$(budget_overrides)" ] || budget=" --engine-budget $(budget_overrides | tr ' ' ',')"
     [ -z "$KUBE_CONTEXT" ] || { provider=kind; service="rehearsal on kind"; zone=none; }
     client="$(kc get pod -l app=smoke-client -o jsonpath='{.items[0].metadata.name}')"
     (cd "$REPO" && git ls-files -z docker/e2e docs/deploy docs/examples/fraud examples/fraud examples/flights \
             docs/tutorial/sample/dragons/csv distribution/resources/assembly/Dragons/ontology/Dragons.json \
+            distribution/resources/assembly/Dragons/indexProvider/DragonsIndexProvider.conf \
             examples/dragons/ext/src/main/resources/dragons/playground/openapi.json \
         | COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf -) | kc exec -i "$client" -- sh -c 'rm -rf /work && mkdir /work && tar -xf - -C /work'
-    # shellcheck disable=SC2016  # the pod's shell expands these, not this one
-    kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > exit" > checks.log 2>&1 &' sh \
+    run_in_client "$client" checks "the checks" "$CHECK_MINUTES" \
         "python3 -u docs/deploy/gcp/smoke/run_checks.py --version $OS_VERSION --engine-image $ENGINE_IMAGE --engine-heap $ENGINE_HEAP \
 --provider $provider --service '$service' --zone $zone --machine-type $MACHINE_TYPE --nodes $NODES --volume-gb $VOLUME_GB \
 --scale gke --bulk-rows $BULK_ROWS --projection-sizes $PROJECTION_SIZES --read-back-cap $READ_BACK_CAP$budget"
-    local lost=0 miss=0
-    for i in $(seq 1 $((CHECK_MINUTES * 4))); do
+    # checks that failed or were cut off have ended the script (set -e)
+    [ "$AGG_BENCH" = 1 ] || return 0
+    echo "aggregation benchmark: $AGG_ROWS rows of its own, at most $AGG_MINUTES minutes"
+    run_in_client "$client" agg "the aggregation benchmark" "$AGG_MINUTES" \
+        "python3 -u docs/deploy/gcp/smoke/run_agg.py --rows $AGG_ROWS --load-rows $BULK_ROWS --results-json results.json"
+}
+
+# run_in_client POD NAME WHAT MINUTES COMMAND: the command runs detached in the client pod and is polled, so a dropped connection does
+# not end it. Its output goes to NAME.log; its exit code is this function's. A command still running after MINUTES is a failure.
+run_in_client() {
+    local client="$1" name="$2" what="$3" minutes="$4" i code="" lost=0 miss=0
+    # shellcheck disable=SC2016  # the pod's shell expands these, not this one
+    kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > $2.exit" > "$2.log" 2>&1 &' sh "$5" "$name"
+    for i in $(seq 1 $((minutes * 4))); do
         sleep 15
-        code="$(kc exec "$client" -- cat /work/exit 2>/dev/null || true)"
+        code="$(kc exec "$client" -- cat "/work/$name.exit" 2>/dev/null || true)"
         [ -z "$code" ] || break
         [ $((i % 4)) -ne 0 ] || {
-            echo "$((i / 4)) min: $(kc exec "$client" -- tail -n 1 /work/checks.log 2>/dev/null | redact | cut -c1-150 || true)"
-            fetch_progress "$client"   # a copy every minute: a pod that is lost takes its files with it
+            echo "$((i / 4)) min: $(kc exec "$client" -- tail -n 1 "/work/$name.log" 2>/dev/null | redact | cut -c1-150 || true)"
+            fetch_progress "$client" "$name"   # a copy every minute: a pod that is lost takes its files with it
             # the 100M run's pod lost /work and the wait went on for 4 hours: two minutes without the log end the wait
             # only the pod's own "no" counts: a failed exec (API server, connection) says nothing about the files
-            case "$(kc exec "$client" -- sh -c 'test -f /work/checks.log && echo yes || echo no' 2>/dev/null || true)" in
+            case "$(kc exec "$client" -- sh -c "test -f /work/$name.log && echo yes || echo no" 2>/dev/null || true)" in
                 no) miss=$((miss + 1)) ;;
                 yes) miss=0 ;;
             esac
             [ "$miss" -lt 2 ] || { lost=1; break; }
         }
     done
-    fetch_progress "$client"
+    fetch_progress "$client" "$name"
     kc logs deployment/yangdb > "$OUT/engine.log" 2>&1 || true
     if [ -z "$code" ]; then
-        # cut off: what the checks wrote so far, before the caller deletes the cluster
+        # cut off: what the step wrote so far, before the caller deletes the cluster
         if [ "$lost" -eq 1 ]; then
             echo "the client pod lost /work (restarts and last state: $(kc get pod "$client" -o jsonpath='{.status.containerStatuses[0].restartCount} {.status.containerStatuses[0].lastState.terminated.reason}' 2>/dev/null || true))" >&2
         fi
-        echo "last lines of checks.log (saved in $OUT):"
-        tail -n 40 "$OUT/checks.log" 2>/dev/null | redact || true
+        echo "last lines of $name.log (saved in $OUT):"
+        tail -n 40 "$OUT/$name.log" 2>/dev/null | redact || true
         [ -f "$OUT/results.json" ] && echo "partial results: $OUT/results.json"
-        if [ "$lost" -eq 1 ]; then echo "the checks stopped: the client pod lost its files (see above)" >&2; else echo "the checks did not finish in $CHECK_MINUTES minutes" >&2; fi
+        if [ "$lost" -eq 1 ]; then echo "$what stopped: the client pod lost its files (see above)" >&2; else echo "$what did not finish in $minutes minutes" >&2; fi
         return 1
     fi
-    cat "$OUT/checks.log"
+    cat "$OUT/$name.log"
     echo "results: $OUT"
     return "$code"
 }
@@ -266,5 +314,5 @@ cmd_run() {
 
 case "${1:-}" in
     preflight | up | deploy | checks | down | run) "cmd_$1" ;;
-    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
