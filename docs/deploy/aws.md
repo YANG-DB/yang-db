@@ -135,6 +135,9 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor
   documents carry the caller's name in `owner` (recorded only: any `read` principal still sees every query until F14).
   The same `index` permission on `fuse_system` covers them;
+- a CSV load of relationships reads the entity indices (a multi-get, for the fields copied onto the relationship), so the
+  role needs read there too. Since 0.23.0 a row whose entity can't be read fails and is listed in the answer (Q112);
+  before, it was stored without those fields;
 - the cluster actions `indices:data/read/scroll` and `indices:data/read/scroll/clear`: an answer of more than one page opens a
   scroll and the engine clears it when it has read the rows. Run 8 on a managed domain showed the role without the clear
   action; the engine now logs a warning and still answers (Q51), but the scroll then stays open until its keep-alive ends, so
