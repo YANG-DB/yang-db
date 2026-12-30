@@ -43,20 +43,20 @@ its messages. No query ran against an engine for this note, so "works" for aggre
 
 Not proposed: `CALL` (no procedures here) and `UNWIND` of literal lists. With item 2, `IN $list` covers the useful case (F44).
 
-F18's pushdown for hops with derived ends (3 units) makes counts faster. It adds no Cypher, so it isn't ranked.
+F18's pushdown for hops with derived ends (3 units) makes counts faster. It adds no Cypher, so it isn't ranked. The ROADMAP and the 0.23.0 draft put it before F39; this plan proposes F39 first, because users see it.
 **F49** (constraints for the planner) blocks nothing here. Known unique keys could save work for `DISTINCT` and loops.
 **Q35** is fixed: it made later clauses a refusal instead of being dropped. Items 7, 8 and 11 are the features behind that refusal.
 
 ## Each item
 
 ### 1. Refuse values that aren't literals (Q119)
-- **Today:** `WHERE p.name = $x` filters on the text `{x}`. `p.name = q.name`, `toUpper('a')`, `1 + 2` and `null` are read as text too, and `IN $list` is an empty list. No refusal. A number property should fail later, with an unclear error (read from the code).
+- **Today:** `WHERE p.name = $x` filters on the text `{x}`. `p.name = q.name`, `toUpper('a')`, `1 + 2` and `null` are read as text too, and `IN $list` is an empty list. No refusal. On a relationship property the translator crashes. A number property should fail later, with an unclear error (read from the code).
 - **Why it matters:** parameters are how applications send values. With `<>` or `NOT IN`, every row most likely comes back.
 - **Also decide:** `=~` understands only `.*`; other patterns are compared as plain text. Refuse them or run them as real regular expressions.
 - **When:** it is a silent error, so it fits the 0.23.0 bug list better than waiting for 0.24.0.
 
 ### 2. Parameters
-- **Today:** the request already carries `parameters`, but only `knn()` reads them. `LIMIT $n`: `LIMIT must be an integer number, not an expression or a parameter`.
+- **Today:** the request already carries `parameters`, but only `knn()` reads them. `LIMIT $n` with an aggregate: `LIMIT must be an integer number, not an expression or a parameter`.
 - **Why:** safe values without building query text, for the Python client, MCP agents and dashboards.
 - **Slice:** values in `WHERE` and property maps, `IN $list`, `LIMIT` / `SKIP`. A missing parameter is refused by name. `GET /query/cypher/run` has no `parameters` yet. The V1 named parameters of `/query/call` are another mechanism; the Cypher translator doesn't use it.
 
@@ -112,7 +112,7 @@ General `WITH` is the real multi-step pipeline (top 10 customers, then their ord
 ## Recommended order
 
 1. **Item 1**, in 0.23.0 if the owner agrees.
-2. **Items 2, 4a, 3, 5, 6, 4b**, one PR per slice, tests first. This is the 0.24.0 must-have.
+2. **Items 2, 4 (4a, then 4b), 3, 5, 6**, one PR per slice, tests first. This is the 0.24.0 must-have.
 3. **Items 7a, 8, 7b, 9, 10**, each behind a short design note.
 4. **Items 11 to 13** after that.
 
@@ -127,7 +127,7 @@ The [page](../cypher-compatibility.html) was mostly right: aggregates, ordering 
 |---|---|---|
 | parameters | refused, "no handling found" | **wrong** (Q119); works in `knn()` |
 | arithmetic; string, math and list functions; `CASE` | refused | **wrong** on the right of a `WHERE` comparison (Q119), refused elsewhere |
-| comparisons | supported | partial: a property on the left, a literal on the right |
+| comparisons, `IN`, `STARTS WITH`, `ENDS WITH`, `CONTAINS`, property maps | supported | partial: a property on the left, a literal on the right |
 | `WHERE` | supported | partial: the forms of item 5 are refused |
 | `=~` | partial, "accepted un-negated" | partial: only `.*` is understood |
 | path variable | refused | partial: `MATCH p = ...` is accepted, `RETURN p` only for some paths |

@@ -67,8 +67,8 @@ Q41 (untyped relationships) on Dragons, and updates the Cypher tutorials and the
 
 1. **Version:** is 0.24.0 right, or should this be 1.0.0, or come before the business entities of 0.23.0?
 2. **Q119:** fix it in 0.23.0, with the other silent errors (recommended), or here?
-3. **F39 and the F18 pushdown** are should-have in the 0.23.0 draft: leave them there or move them here (recommended for F39)?
-4. **Cut line:** should a second `MATCH` or filtering groups be must-have? Agents often write both. That adds about 5 units.
+3. **F39 and the F18 pushdown** are should-have in the 0.23.0 draft: leave them there or move them here (recommended for F39)? Today the ROADMAP puts the pushdown before F39; this draft reverses that.
+4. **Cut line:** should a second `MATCH` or filtering groups be must-have? Agents often write both. A second `MATCH` adds ~2 units, filtering groups ~3.
 5. **Loops:** is fraud a main use case for this release? If so, loops move up, at about 5 units and the highest risk.
 6. **`(n:A:B)`** matches any of the labels; openCypher means all. Keep it, or change it (a breaking change)?
 7. **`CALL` and `UNWIND`:** confirm out of scope (F44)?

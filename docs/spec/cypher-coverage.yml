@@ -39,7 +39,7 @@ rows:
     status: partial
     evidence: test:CypherWhereFormsTranslatorTest#testConditionsThatDoNotStartWithAPropertyAreRefused
     tck: "clauses/match-where"
-    note: "conditions on a property of a pattern variable joined with AND, OR and NOT; refused (F42): a pattern as a condition, ranges (1 < p.x < 5), type(r), id(n), a value on the left; a value that is not a literal is Q119"
+    note: "conditions on a property of a pattern variable, labels, count(...) and search.* joined with AND, OR and NOT; refused (F42): a pattern as a condition, ranges (1 < p.x < 5), type(r), id(n), a value on the left; a value that is not a literal is Q119"
   - id: return-vars
     feature: "RETURN whole variables, properties, *"
     group: clause
@@ -168,9 +168,9 @@ rows:
   - id: pat-node-props
     feature: "node property map"
     group: pattern
-    status: supported
+    status: partial
     evidence: test:CypherNodePropertiesTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: pat-rel-directed
     feature: "directed relationship"
     group: pattern
@@ -192,9 +192,9 @@ rows:
   - id: pat-rel-props
     feature: "relationship property map"
     group: pattern
-    status: supported
+    status: partial
     evidence: test:CypherRelationshipPropertiesTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: pat-rel-typeunion
     feature: "relationship type union [:A|B]"
     group: pattern
@@ -267,31 +267,31 @@ rows:
     status: partial
     evidence: test:CypherMatchGreaterThanEqualWithWhereOrOpLabelTranslatorTest
     tck: "expressions/comparison"
-    note: "a property on the left and a literal on the right; any other value on the right is read as text (Q119)"
+    note: "a property on the left and a literal on the right; a variable on the right is refused, any other value is read as text on a node and crashes on a relationship (Q119)"
   - id: op-in
     feature: "IN"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "a list of literals only; any other value is Q119"
   - id: op-starts
     feature: "STARTS WITH"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: op-ends
     feature: "ENDS WITH"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: op-contains
     feature: "CONTAINS"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: op-regex
     feature: "=~ regular expression"
     group: operator
@@ -396,7 +396,7 @@ rows:
     group: expression
     status: wrong
     evidence: test:CypherWhereFormsTranslatorTest#testParameterIsReadAsTextQ119
-    note: "Q119: in WHERE and in property maps $x is read as text, and IN $list as an empty list, without an error; it works as the vector of knn(); in LIMIT, search.* and RETURN it is refused"
+    note: "Q119: in WHERE and in property maps of a node $x is read as text, and IN $list as an empty list, without an error; on a relationship it crashes; it works as the vector of knn(); in LIMIT, search.* and RETURN it is refused"
   - id: expr-listmap
     feature: "list and map literals, comprehensions"
     group: expression

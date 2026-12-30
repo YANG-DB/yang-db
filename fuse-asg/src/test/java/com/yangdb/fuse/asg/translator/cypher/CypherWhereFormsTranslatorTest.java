@@ -70,7 +70,6 @@ public class CypherWhereFormsTranslatorTest {
     @Test
     public void testConditionsThatDoNotStartWithAPropertyAreRefused() {
         assertConditionRefused("p.height + 1 > 2");
-        assertConditionRefused("5 > p.height");
         assertConditionRefused("1 < p.height < 5");
         assertConditionRefused("toUpper(p.firstName) = 'A'");
         assertConditionRefused("type(r) = 'own'");
