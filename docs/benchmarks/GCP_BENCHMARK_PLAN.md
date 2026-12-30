@@ -1,6 +1,6 @@
 # Google Cloud benchmark plan
 
-Status: **step 1 is done; step 3 (100M, one OpenSearch pod) failed on 2026-12-28/29 and the rerun of 2026-12-29 passed; steps 2 and 4 are plans, not run; step 5 (aggregations) ran once at 1,000,000 rows and failed after 12 of 37 cases (2026-12-30), rerun pending.** The runs so far are the [1,000,000-row smoke](gcp/README.md) (2026-12-27) and the
+Status: **step 1 is done; step 3 (100M, one OpenSearch pod) failed on 2026-12-28/29 and the rerun of 2026-12-29 passed; steps 2 and 4 are plans, not run; step 5 (aggregations) at 1,000,000 rows: the first run (2g heap) failed after 12 of 37 cases and the rerun with an 8g heap passed, 37 of 37 right (2026-12-30).** The runs so far are the [1,000,000-row smoke](gcp/README.md) (2026-12-27) and the
 [10,000,000-row smoke](gcp/README.md#second-run-10000000-rows-2026-12-29) (2026-12-29 UTC) and the [100,000,000-row rerun](gcp/README.md#third-run-100000000-rows-2026-12-29) (2026-12-29). Each run below starts only on the owner's explicit word.
 
 The tests, inputs, result format and per-cloud status of every cloud are in the [cloud benchmark spec](CLOUD_BENCHMARK_SPEC.md).
@@ -16,7 +16,7 @@ The tests, inputs, result format and per-cloud status of every cloud are in the 
 | Slicing / shards ([slice_test](../deploy/aws/smoke/README.md), [AWS result](SLICING_5M.md)) | Not run | `slice_test.py` signs with SigV4; it needs a path that sends the OpenSearch password instead |
 | Disk-size calibration (`size_plan.py`) | Three measures: the 1M run stored **73.2 bytes per row** for small generated rows, the 10M run **86.1** right after the load (69.7 at the end of the run); none is the AWS data, and the AWS 20M run stored [71.6](aws.html#ec2-20m-standing). The 100M run stored **90.4** (9,041,433,370 bytes for 100,000,500 documents; reading taken at a moment the file does not record). | a calibration run at a size near the target; `size_plan.py` takes it with `--from-results` |
 | Multi-engine, 2 engines ([MULTI_ENGINE_DISJOINT](MULTI_ENGINE_DISJOINT.md)) | One engine pod | a second engine pod, and a client that splits the work |
-| Aggregation benchmark ([plan](AGG_BENCHMARK_PLAN.md)) | **Run once at 1,000,000 rows (2026-12-30), failed after 12 of 37 cases** ([results](gcp/README.md#aggregation-benchmark-1000000-rows-failed-2026-12-30); rerun with an 8g engine heap pending). `AGG_BENCH=1` runs the same `agg_bench.py` after the checks ([how to run](../deploy/gcp/smoke/README.md#aggregation-benchmark)); the CI rehearsal runs it at 20,000 rows on kind | the 1,000,000-row rerun with `ENGINE_HEAP=8g ENGINE_MEM=11Gi`, then 10,000,000, each on the owner's word |
+| Aggregation benchmark ([plan](AGG_BENCHMARK_PLAN.md)) | **Run twice at 1,000,000 rows (2026-12-30): the 2g-heap run failed after 12 of 37 cases ([results](gcp/README.md#aggregation-benchmark-1000000-rows-failed-2026-12-30)); the rerun with an 8g engine heap passed, 37 of 37 right ([results](gcp/README.md#aggregation-benchmark-1000000-rows-rerun-with-an-8g-heap-passed-2026-12-30)).** `AGG_BENCH=1` runs the same `agg_bench.py` after the checks ([how to run](../deploy/gcp/smoke/README.md#aggregation-benchmark)); the CI rehearsal runs it at 20,000 rows on kind | 10,000,000 rows, on the owner's word |
 
 Google Cloud has no managed OpenSearch. The 100M run therefore needs 3 OpenSearch nodes that we run ourselves: a StatefulSet
 of 3 pods on `n2-highmem-8` nodes with `pd-ssd` volumes, or 3 Compute Engine VMs. The StatefulSet reuses the manifest and
@@ -29,7 +29,7 @@ open. Disk sizes come from `size_plan.py` with a measured bytes per row, never a
 2. **Projections:** 100K and 10M, as in the AWS projection smoke.
 3. **3-node cluster, then 100M and slicing.** *Partial, run once (rerun passed):* `BULK_ROWS=100000000` on the same 3-node GKE cluster (one OpenSearch pod), no slicing. **Estimates made before the run (linear scaling of the 10M run):** load about 73 minutes, two counts of all rows about 162 minutes, so `CHECK_MINUTES` waits 360. **The first run (2026-12-28/29) failed and the rerun (2026-12-29) passed, see "100M run" below.** The rerun's load took 3,889 s (about 65 minutes) against the estimate of about 73; the estimated count of all rows was not run (skipped above 10,000,000 rows). Still open: OpenSearch on 3 data nodes, then the slicing test.
 4. **Multi-engine (2 pods).** Not built.
-5. **Aggregation benchmark** (`AGG_BENCH=1`): 1,000,000 rows, then 10,000,000. Run once at 1,000,000 rows and **failed after 12 of 37 cases** (2026-12-30); the rerun with an 8g heap is pending. It needs only one engine and one OpenSearch pod, so it does not wait for steps 2 to 4.
+5. **Aggregation benchmark** (`AGG_BENCH=1`): 1,000,000 rows, then 10,000,000. Run at 1,000,000 rows (2026-12-30): **failed after 12 of 37 cases** with a 2g heap; the rerun with an 8g heap **passed, 37 of 37 right**. It needs only one engine and one OpenSearch pod, so it does not wait for steps 2 to 4.
 
 Steps 1 to 4 each need the one before to pass. Disk calibration comes before any size that is chosen from it.
 

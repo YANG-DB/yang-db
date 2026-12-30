@@ -76,10 +76,10 @@ against a Docker engine.
 
 `AGG_BENCH=1 ./gke.sh run` ([runbook](../deploy/gcp/smoke/README.md#aggregation-benchmark)) runs the same `agg_bench.py`, unchanged, in the client pod after the smoke
 checks and the fraud showcase passed, with `AGG_ROWS` rows (default: `BULK_ROWS`) and ids above the load's. A small wrapper, `run_agg.py`, only adds the OpenSearch
-password. The key `agg_bench` goes into the same `results.json`; [gcp.html](gcp.html) shows a tile, a chart and the table rows when a committed file has it. **Run once, failed
-(2026-12-30, 1,000,000 rows, engine heap 2g in a 4 GiB pod):** smoke and fraud passed, the benchmark loaded in 462.3 s and 12 of 37 cases ran and were right; from
+password. The key `agg_bench` goes into the same `results.json`; [gcp.html](gcp.html) shows a tile, a chart and the table rows when a committed file has it. **Run twice (2026-12-30, 1,000,000 rows).** With the engine heap at 2g in a 4 GiB pod the run failed: smoke and fraud passed, the benchmark loaded in 462.3 s and 12 of 37 cases ran and were right; from
 `compare/hop2-projection` the engine did not answer (Connection refused) and the other 25 cases are not measured. The cause is not established (the pod's state was not saved, KNOWN_ISSUES Q117, since fixed in the harness);
-total time and cost are not measured. Results: [agg-1m-failed](gcp/README.md#aggregation-benchmark-1000000-rows-failed-2026-12-30). **Rerun pending** with `ENGINE_HEAP=8g`, the AWS setting. The setup differs from AWS (one self-managed OpenSearch node), so the two will not rank the clouds.
+results: [agg-1m-failed](gcp/README.md#aggregation-benchmark-1000000-rows-failed-2026-12-30). **The rerun with `ENGINE_HEAP=8g ENGINE_MEM=11Gi`, the AWS setting, passed:** exit 0, all 37 cases ran and were right, smoke and fraud passed, no pod restarted
+([agg-1m](gcp/README.md#aggregation-benchmark-1000000-rows-rerun-with-an-8g-heap-passed-2026-12-30)); that the larger heap passed does not establish the earlier cause. Total time and cost are not measured. The setup differs from AWS (one self-managed OpenSearch node), so the two will not rank the clouds.
 
 ## Expected run time and cost (estimates, not measured)
 
