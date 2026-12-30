@@ -418,10 +418,33 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
 - **Ideas, not decided:** a cap across all running cursors; a separate, higher cap for `count`.
 
-### Q82 — A possible `NullPointerException` in `CypherUtils.applyStrategies` on four simultaneous first requests · **open, unconfirmed** (flagged 2026-12-24)
-- **Seen** once in 3 trials of four simultaneous first requests; not reproduced in 4 restarts; the cause is not confirmed and not investigated.
-- **Seen again** (2026-12-25, [MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): two simultaneous Cypher queries with a `WHERE` on an engine that had already answered queries, so it is not limited to the first requests.
-- **Likely cause, from the code, not run:** `M1CypherAsgStrategyRegistrar` is a singleton and refills a list that all requests share each time a translator is built.
+### Q82 — Requests in parallel could fail, or get another query's conditions without an error · **fixed** (0.23, on `main`); **0.8.0 to 0.22.1 are affected** · severity: **critical, silent wrong answers** (flagged 2026-12-24, cause and size found 2026-12-30)
+- **Am I affected?** Yes, if an engine of these releases gets two or more query requests at the same time. Releases before 0.8.0 were not checked. Nothing wrong is stored in your indices by the queries themselves, but a projection saved from a wrong query keeps its wrong rows. Run the query again, alone, to check an answer.
+- **Seen first:** a `NullPointerException` in `CypherUtils.applyStrategies`, once in 3 trials of four simultaneous first requests, and again on an engine that had already answered queries ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)).
+- **There were three causes**, all in state shared by requests:
+  1. **Cypher:** `M1CypherAsgStrategyRegistrar` is one instance for the engine, but every request makes a new translator and so refilled its lists while other requests read them. A translator could miss a strategy, have it twice, or meet a `null`.
+  2. **Queries with parameters:** `AsgNamedParametersStrategy`, also one instance, kept the current query in a field, and every query of any language set it. Parameters are used by `POST /query/call` and by V1 queries with an inner query.
+  3. **SPARQL:** `M1SparqlAsgStrategyRegistrar` added its strategies again on every query request of any language and never removed them. This needs no parallel requests: the lists grew for as long as the engine ran, and in the test the second translator already gave another translation than the first.
+- **Measured before the fix**, with 8 threads that do nothing but translate (a real request also waits for OpenSearch, so expect lower rates, not zero):
+
+  | Requests in parallel | Requests | Failed | Other translation, no error | Of these, more than a repeated condition |
+  |---|---|---|---|---|
+  | 11 different Cypher queries | 200,000 | 816 | 324 | 75 |
+  | The same, with the SPARQL module, as shipped | 200,000 | 662 | 281 | 76 |
+  | One Cypher query | 200,000 | 3,147 | 270 | 2 |
+  | Queries with parameters, and one without | 20,000 | 4,140 | 7,633 | not counted |
+
+  About half of the failed Cypher requests were refused as "condition not supported", the others were mostly `NullPointerException`. After the fix all are 0, in 200,000 requests a line (the last one was run longer than before the fix).
+- **The answers could be wrong, not only fail.** A condition that is only repeated selects the same rows. The others don't:
+  - **too many rows:** `WHERE (a:Dragon OR a:Person) AND c:fire` lost `c:fire`, or lost both labels of `a`;
+  - **too few rows:** in `p.firstName IN [...] OR p.lastName ENDS WITH 'c' OR p.height > 170`, one branch of the `OR` also got the condition of another;
+  - **another request's answer:** a query with parameters ran with the pattern and the values of another request, and a query without parameters got the filter of another. With authentication on, that can be another user's.
+
+  This was read from the translated queries; the wrong rows were not reproduced against OpenSearch.
+- **Until you upgrade:** send queries to an engine one at a time. A pause between them (0.1 s in our benchmark script) makes it rarer, not impossible.
+- **Fix:** the two registrars build their lists for each call and keep none; the parameter strategy passes the query on instead of keeping it.
+- **Tests:** `ParallelCypherTranslationTest`, `AsgNamedParametersStrategyTest` and `SparqlSimpleSelectQueryTranslatorTest` fail without the fix (`-Drequests.race.rounds=1000` runs the parallel ones longer). `ParallelCypherRewriteM2Test` guards the other rewrite strategies, which had no such bug. `parallel_queries_check` in `docker/e2e/doc_queries.py` compares the rows of the playground's Cypher queries on a running engine; it has no query with parameters.
+- **Also looked at:** the static and instance fields of the rewrite, planning and Gremlin translation steps. By reading, one more has the same fault: `AsgMappingStrategy` keeps the ontologies of the current query in fields. No configuration uses it, only its test, so it is not fixed here. The planner has no parallel unit test.
 
 ### Q83 — LDBC query L10 on SF0.1 answers 422 on the default maxPaths · **open** (flagged 2026-12-24, cause not investigated)
 - **Found** while recording the LDBC page (#552): L10 is the one query of the page without a recorded answer (the others are recorded). Not known whether the budget is right to refuse it or the query plan multiplies partial paths.

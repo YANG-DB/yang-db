@@ -43,8 +43,12 @@ public class M1SparqlAsgStrategyRegistrar implements SparqlAsgStrategyRegistrar 
 
     //endregion
 
+    /** Builds new strategies on each call and keeps none, like {@code M1CypherAsgStrategyRegistrar} (Q82) */
     @Override
     public Iterable<SparqlTranslatorStrategy> register() {
+        final List<SparqlElementTranslatorStrategy> translatorStrategies = new ArrayList<>();
+        final List<ExpressionStrategies> whereExpressionStrategies = new ArrayList<>();
+
         //expressions
         whereExpressionStrategies.add(new CompareExpressionStrategy());
 
@@ -67,9 +71,6 @@ public class M1SparqlAsgStrategyRegistrar implements SparqlAsgStrategyRegistrar 
 
         return Collections.singleton(new RootTranslatorStrategy(translatorStrategies, whereExpressionStrategies));
     }
-
-    private List<SparqlElementTranslatorStrategy> translatorStrategies = new ArrayList<>();
-    private List<ExpressionStrategies> whereExpressionStrategies = new ArrayList<>();
 
 }
 
