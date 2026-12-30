@@ -408,20 +408,44 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Flagged, not fixed:** (1) an ontology whose name contains "transformation" is written but skipped at the next startup, because such files belong to the transformer provider. (2) `DirectoryOntologyMappingProvider` and `DirectoryOntologyTransformerProvider` still read a broken file as an empty one. (3) `POST /fuse/mapping/register` doesn't look at the answer of `addOntology`, so it says "registered" when the ontology was refused or couldn't be written. (4) `OntologyStructure.json` is not read by any code. (5) `DirectiveType` has no constructor Jackson can use, so an ontology file with `directives` (the OWL importer makes them) can't be read: it was loaded as empty, now it stops startup.
 - **Tests:** `DirectoryOntologyProviderTest`, and the POST tests of `CatalogOntologyAiContextTest`.
 
-### Q88 — `DELETE /fuse/query/{id}` answers 500 once the engine has been up as long as a cursor timeout · **fixed for the saved queries and cursors** (F35.3b PR B, 0.21.0; found by the multi-engine experiment)
+### Q88 — `DELETE /fuse/query/{id}` answers 500 once the engine has been up as long as a cursor timeout · **fixed for the saved queries and cursors** (F35.3b PR B, 0.21.0; found by the multi-engine experiment); what else the store serves: not checked
 - **Measured:** 3 of 3 in a direct test, with the image's timeout of 30 minutes. A second delete of the same query answers 404.
 - **Cause:** the `PersistentResourceStore` singleton keeps the request-scoped client it was built with, and `TimeoutClientAdvisor.checkTime` compares that client's age to the timeout. `PersistentResourceStore.deleteDocuments` runs into it after the query's own document is deleted, so its cursors and pages may stay.
 - **It also broke reading a saved query back** (measured in PR B, two engines up 14 minutes): the search for the query's saved cursors is refused the same way, so a new cursor or a next page on another task answered 500. The timeout is that of the engine's *first* request that needed the store: 10 minutes when that request made a cursor.
 - **Fix:** the store uses the engine-wide client, as the node status and id generator do. Test: `PersistentResourceStoreClientTest`.
+- **Remains:** not checked. The fix and its test cover saved queries and their cursors and pages; whether another caller of the store, or a run on an engine up longer than the timeout on AWS, still fails was not looked at (the ROADMAP's older "open" line for Q88 predated the fix).
 
 ### Q81 — The engine runs out of memory on a large path query; the maxPaths budget is not a memory limit · **open** (flagged 2026-12-24, ideas only, nothing built)
 - **Measured** in [MAXPATHS_COST.md](../benchmarks/MAXPATHS_COST.md) (#551), on one local node with a 1 GB engine, not AWS: a `*1..3` paths query with 183,144 paths ran the engine out of memory with the budget off or set large. Two simultaneous queries that each stayed under the default budget (100,000 partial paths per level per variable-length relationship) also did, 3 of 3 runs.
 - **Ideas, not decided:** a cap across all running cursors; a separate, higher cap for `count`.
 
-### Q82 — A possible `NullPointerException` in `CypherUtils.applyStrategies` on four simultaneous first requests · **open, unconfirmed** (flagged 2026-12-24)
-- **Seen** once in 3 trials of four simultaneous first requests; not reproduced in 4 restarts; the cause is not confirmed and not investigated.
-- **Seen again** (2026-12-25, [MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): two simultaneous Cypher queries with a `WHERE` on an engine that had already answered queries, so it is not limited to the first requests.
-- **Likely cause, from the code, not run:** `M1CypherAsgStrategyRegistrar` is a singleton and refills a list that all requests share each time a translator is built.
+### Q82 — Requests in parallel could fail, or get another query's conditions without an error · **fixed** (0.23, on `main`); **0.8.0 to 0.22.1 are affected** · severity: **critical, silent wrong answers** (flagged 2026-12-24, cause and size found 2026-12-30)
+- **Am I affected?** Yes, if an engine of these releases gets two or more query requests at the same time. Releases before 0.8.0 were not checked. Nothing wrong is stored in your indices by the queries themselves, but a projection saved from a wrong query keeps its wrong rows. Run the query again, alone, to check an answer.
+- **Seen first:** a `NullPointerException` in `CypherUtils.applyStrategies`, once in 3 trials of four simultaneous first requests, and again on an engine that had already answered queries ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)).
+- **There were three causes**, all in state shared by requests:
+  1. **Cypher:** `M1CypherAsgStrategyRegistrar` is one instance for the engine, but every request makes a new translator and so refilled its lists while other requests read them. A translator could miss a strategy, have it twice, or meet a `null`.
+  2. **Queries with parameters:** `AsgNamedParametersStrategy`, also one instance, kept the current query in a field, and every query of any language set it. Parameters are used by `POST /query/call` and by V1 queries with an inner query.
+  3. **SPARQL:** `M1SparqlAsgStrategyRegistrar` added its strategies again on every query request of any language and never removed them. This needs no parallel requests: the lists grew for as long as the engine ran, and in the test the second translator already gave another translation than the first.
+- **Measured before the fix**, with 8 threads that do nothing but translate (a real request also waits for OpenSearch, so expect lower rates, not zero):
+
+  | Requests in parallel | Requests | Failed | Other translation, no error | Of these, more than a repeated condition |
+  |---|---|---|---|---|
+  | 11 different Cypher queries | 200,000 | 816 | 324 | 75 |
+  | The same, with the SPARQL module, as shipped | 200,000 | 662 | 281 | 76 |
+  | One Cypher query | 200,000 | 3,147 | 270 | 2 |
+  | Queries with parameters, and one without | 20,000 | 4,140 | 7,633 | not counted |
+
+  About half of the failed Cypher requests were refused as "condition not supported", the others were mostly `NullPointerException`. After the fix all are 0, in 200,000 requests a line (the last one was run longer than before the fix).
+- **The answers could be wrong, not only fail.** A condition that is only repeated selects the same rows. The others don't:
+  - **too many rows:** `WHERE (a:Dragon OR a:Person) AND c:fire` lost `c:fire`, or lost both labels of `a`;
+  - **too few rows:** in `p.firstName IN [...] OR p.lastName ENDS WITH 'c' OR p.height > 170`, one branch of the `OR` also got the condition of another;
+  - **another request's answer:** a query with parameters ran with the pattern and the values of another request, and a query without parameters got the filter of another. With authentication on, that can be another user's.
+
+  This was read from the translated queries; the wrong rows were not reproduced against OpenSearch.
+- **Until you upgrade:** send queries to an engine one at a time. A pause between them (0.1 s in our benchmark script) makes it rarer, not impossible.
+- **Fix:** the two registrars build their lists for each call and keep none; the parameter strategy passes the query on instead of keeping it.
+- **Tests:** `ParallelCypherTranslationTest`, `AsgNamedParametersStrategyTest` and `SparqlSimpleSelectQueryTranslatorTest` fail without the fix (`-Drequests.race.rounds=1000` runs the parallel ones longer). `ParallelCypherRewriteM2Test` guards the other rewrite strategies, which had no such bug. `parallel_queries_check` in `docker/e2e/doc_queries.py` compares the rows of the playground's Cypher queries on a running engine; it has no query with parameters.
+- **Also looked at:** the static and instance fields of the rewrite, planning and Gremlin translation steps. By reading, one more has the same fault: `AsgMappingStrategy` keeps the ontologies of the current query in fields. No configuration uses it, only its test, so it is not fixed here. The planner has no parallel unit test.
 
 ### Q83 — LDBC query L10 on SF0.1 answers 422 on the default maxPaths · **open** (flagged 2026-12-24, cause not investigated)
 - **Found** while recording the LDBC page (#552): L10 is the one query of the page without a recorded answer (the others are recorded). Not known whether the budget is right to refuse it or the query plan multiplies partial paths.
@@ -517,7 +541,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **May now fail where rows came back before:** a query over several indices of which one can't run it (for example a field mapped as `text` there and sorted or aggregated on). Its rows were silently missing.
 - **Two reads still take partial results,** set on the request: the dashboard's elements-created-over-time chart, which reads every index of the cluster, and the evidence of the mapping suggestions, which reads groups of indices that may be mapped differently.
 - **Smoke and benchmark scripts:** `Domain.call` in `docs/deploy/aws/smoke/smoke_checks.py` (also used by `agg_bench.py`, `slice_test.py` and the GCP run) answers 503 for a partial `_search` or `_count`.
-- **Left as is** (filed since as Q110, Q111, Q112 and Q116)**:** the planner reads a failed count as 0 (`LoggingReduceController`, Q87), which affects the plan, not the answer. The promise controllers (`PromiseVertexController`, in no shipped configuration) print any failed search and return no edges. The dashboard's element count logs a failed search and leaves the type out. The CSV load's multi-get skips an item that failed, so the relationship is stored without the copied fields (fixed since, Q112). Scripts that ask OpenSearch directly on a test cluster (`docker/e2e`, `examples`, `benchmarks`) don't check.
+- **Left as is** (filed since as Q110, Q111, Q112 and Q116)**:** the planner reads a failed count as 0 (`LoggingReduceController`, Q87), which affects the plan, not the answer. The promise controllers (`PromiseVertexController`, in no shipped configuration) print any failed search and return no edges. The dashboard's element count logged a failed search and left the type out (fixed, Q111). The CSV load's multi-get skips an item that failed, so the relationship is stored without the copied fields (fixed since, Q112). Scripts that ask OpenSearch directly on a test cluster (`docker/e2e`, `examples`, `benchmarks`) don't check.
 - **Tests:** `IncompleteSearchTest` (the real client on a stub server), `test_aws_smoke.py`, and in CI's Docker e2e job `missing_index.py` (an alias with one unallocated index). A real timeout or a rejected shard was not run.
 
 ### Q104 — A `graph` cursor never answered a page without rows, so the Python client's `pages()` did not end on it · **fixed** (0.22.0; found 2026-12-28 in the Q96b review)
@@ -604,9 +628,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix:** the owner knew of no user, so the promise controllers are deleted (`PromiseElementVertexController`, `PromiseElementEdgeController`, `PromiseVertexController`, `PromiseVertexFilterController`, the promise `M1ElasticUniGraphProvider`, the appenders, contexts and converters only they used, their tests, and the two test configurations that named the provider). Release note: RELEASE_0.23.0_SCOPE.md, "Release notes: removed".
 - **Kept on purpose:** the promise data types (`Promise`, `PromiseVertex`, ...) and `controller/promise` helpers (`SizeSearchAppender`, `SearchQueryAppenderBase`, `SizeAppenderContext`, `PromiseEdgeIndexAppender`, `PromiseVertexControllerContext`, `FilterIndexSearchAppender`) are shared with the discrete controllers or covered by tests of partition pruning; moving them out of the `promise` package is a later cleanup.
 
-### Q111 — The dashboard's element count shows a type without a number when its search fails · **open, read from the code** (filed 2026-12-29; first noted in Q103)
-- **Seen:** `StandardDashboardDriver.collectIndexMetadata` (line 144; the catch is on line 198) catches every failure of the search and only logs `Failed fetching index info for storage`. The caller (`graphElementCount`, line 120) then puts the type in the answer with an empty object, and the request still succeeds. The reader can't tell "failed" from "none stored".
-- **Fix idea:** put an error on that type in the answer, or fail the request. The first changes the answer's format.
+### Q111 — The dashboard's element count shows a type without a number when its search fails · **fixed** (filed 2026-12-29; first noted in Q103)
+- **Seen:** `StandardDashboardDriver.collectIndexMetadata` caught every failure of the search and only logged `Failed fetching index info for storage`. `graphElementCount` then put the type in the answer with an empty object, and the request still succeeded. The reader couldn't tell "failed" from "none stored". Characterized first: the failing type came back `{}` and the other types were counted.
+- **Fix:** a type whose search failed now has `{"error": {"type": "<type name>", "message": "<message>"}}` in the answer; the other types are counted as before and the request still answers 200. A type whose search works and has none stored stays `{}`. **Client-visible:** a reader that treats every type's object as `name: count` must skip the `error` key.
+- **Tests:** `StandardDashboardDriverTest` (a mock HTTP server answers 500 for one index): the failed type carries the error, the other type is counted. Not run in Docker or on a real cluster.
 
 ### Q112 — A CSV load stored a relationship without its copied fields when the read of the side entity failed · **fixed** on `main` (for 0.23.0) (filed 2026-12-29 from the code; first noted in Q103)
 - **Was:** `CSVTransformer.sideSources` reads the side entities with a multi-get and skipped an item that failed, exactly as one that isn't stored yet. The relationship was stored without the copied (redundant) fields and counted as a success, so a filter the planner moves onto a copied field missed it without an error (the effect described in Q32). Releases 0.13.0 to 0.22.1.
