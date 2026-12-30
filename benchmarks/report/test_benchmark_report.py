@@ -117,6 +117,35 @@ class BenchmarkReport(unittest.TestCase):
         self.assertIn("not supported by this engine version", body_text(page))
         self.assertIn("not measured", body_text(page))
 
+    def test_the_aggregation_table_groups_the_cases_and_shows_p50_p95_cold_reference_time_and_correctness(self):
+        w = {"cold": 900, "p50": 710, "p95": 720}
+        cases = [{"id": "count/k10", "title": "count by k10", "status": "ok", "correct": True, "wall_ms": w, "reference_took_ms": 7, "groups_returned": 10},
+                 {"id": "count/k1m-limit", "title": "count by k1m", "status": "ok", "correct": True, "wall_ms": w, "reference_took_ms": 8, "groups_returned": 10000, "partial_flag": "truncated: {\"budget\": \"maxGroups\"}"},
+                 {"id": "count/hop1", "title": "one hop", "status": "ok", "correct": True, "wall_ms": w, "reference_took_ms": 4, "groups_returned": 10},
+                 {"id": "pushdown/k10", "title": "pushdown k10", "status": "ok", "correct": True, "wall_ms": w, "reference_took_ms": 2, "groups_returned": 10},
+                 {"id": "avg/k10", "title": "avg by k10", "status": "ok", "correct": True, "wall_ms": w, "reference_took_ms": 2, "groups_returned": 10},
+                 {"id": "fold/k10", "title": "fold k10", "status": "ok", "correct": True, "wall_ms": w, "reference_took_ms": 2, "groups_returned": 10},
+                 {"id": "compare/hop1-paths", "title": "paths", "status": "ok", "correct": True, "wall_ms": w, "reference_took_ms": 2, "groups_returned": 10},
+                 {"id": "other/x", "title": "odd", "status": "failed", "message": "boom", "wall_ms": {}}]
+        t = br.agg_table({"cases": cases, "warm_runs": 3, "max_groups": 10000})
+        order = [t.index(x) for x in ("Counts", "Pushdown to OpenSearch", "Sum, average, minimum, maximum", "Fold in the engine", "Hops", "Compared with saving", "Other")]
+        self.assertEqual(sorted(order), order)
+        self.assertIn("<th scope=\"row\">count by k10</th><td>710 ms</td><td>720 ms</td><td>900 ms</td><td>7 ms</td><td>10</td><td>yes</td>", t)
+        self.assertIn("cut at the 10,000-group limit, by design", t)
+        self.assertIn("<th scope=\"row\">odd</th><td><span class=\"notm\">not measured</span></td>", t)
+        self.assertEqual("", br.agg_table(None))
+        self.assertEqual("", br.agg_table({"cases": []}))
+        self.assertIn("Aggregation benchmark, case by case", br.render({"small": dict(FAKE, agg_bench={"cases": cases})}))
+        self.assertNotIn("case by case", br.render({"small": FAKE}))
+
+    def test_the_committed_aggregation_run_shows_its_37_cases_and_its_setup(self):
+        d = br.load()["agg-1m-standing"]
+        self.assertEqual(37, len(d["agg_bench"]["cases"]))
+        self.assertTrue(all(c["status"] == "ok" and c["correct"] for c in d["agg_bench"]["cases"]))
+        page = open(br.OUT).read()
+        self.assertIn("Engine on AWS (EC2), aggregation benchmark, 1,000,000 rows, 2026-12-29, standing domain, r8g.2xlarge, 8 GB engine heap, 3 data nodes", page)
+        self.assertEqual(37, page.count("<td>yes</td>"))
+
     def test_the_committed_second_10m_run_is_a_failed_run_shown_beside_the_first_with_no_storage_figure(self):
         results = br.load(br.DATA)
         d = results["large-10m-2-standing"]
@@ -401,10 +430,10 @@ class BenchmarkReport(unittest.TestCase):
     def test_the_multi_engine_run_is_a_run_of_the_page_with_its_label_and_its_numbers(self):
         page = self.committed()
         blob = self.blob_of(page)
-        self.assertEqual(["small", "medium", "small-multi-task", "ec2-100gb-standing", "ec2-1m-standing", "ec2-20m-standing", "ec2-shards-standing", "ec2-standing", "ec2-sweep-40m-standing", "large-10m-2-standing", "large-10m-3-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
-        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][12]["label"])
-        self.assertTrue(blob["runs"][13]["label"].startswith("Medium, standing domain, r8g.large"))
-        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][14]["label"])
+        self.assertEqual(["small", "medium", "small-multi-task", "agg-1m-standing", "ec2-100gb-standing", "ec2-1m-standing", "ec2-20m-standing", "ec2-shards-standing", "ec2-standing", "ec2-sweep-40m-standing", "large-10m-2-standing", "large-10m-3-standing", "large-1m-standing", "large-standing", "medium-standing", "small-standing"], [r["key"] for r in blob["runs"]])
+        self.assertEqual("Large, standing domain, r8g.large, 2 GB engine heap, 3 data nodes", blob["runs"][13]["label"])
+        self.assertTrue(blob["runs"][14]["label"].startswith("Medium, standing domain, r8g.large"))
+        self.assertEqual("Small, standing domain, r8g.medium", blob["runs"][15]["label"])
         self.assertIs(True, blob["data"]["small-standing"]["standing_domain"])
         self.assertEqual("Small, 3 engines", blob["runs"][2]["label"])
         m = blob["data"]["small-multi-task"]["multi_task"]

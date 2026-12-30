@@ -1,0 +1,1279 @@
+{
+  "agg_bench": {
+    "cases": [
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1,
+        "id": "count/all",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 2,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count(*) of the rows, one node",
+        "wall_ms": {
+          "cold": 183,
+          "p50": 104,
+          "p95": 111,
+          "warm": [
+            111,
+            103,
+            104
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "count/k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 66,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by k10 (10 uniform groups)",
+        "wall_ms": {
+          "cold": 157,
+          "p50": 104,
+          "p95": 106,
+          "warm": [
+            103,
+            104,
+            106
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "count/k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 36,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by k1k (1000 uniform groups)",
+        "wall_ms": {
+          "cold": 139,
+          "p50": 117,
+          "p95": 123,
+          "warm": [
+            123,
+            116,
+            117
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "count/k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 93,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by k10k (10000 uniform groups)",
+        "wall_ms": {
+          "cold": 231,
+          "p50": 179,
+          "p95": 182,
+          "warm": [
+            182,
+            166,
+            179
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.kskew AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "count/kskew",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 16,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by kskew (1000 skewed groups)",
+        "wall_ms": {
+          "cold": 119,
+          "p50": 118,
+          "p95": 120,
+          "warm": [
+            118,
+            120,
+            116
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1m AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "count/k1m-limit",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_counts_exact": true,
+        "partial_flag": "truncated: {\"budget\": \"maxGroups\", \"limit\": 10000, \"effect\": \"only the first 10000 groups found are counted and the others are missing, so ORDER BY with LIMIT can leave out a group that belongs in the answer\", \"alternatives\": [\"raise fuse.aggregate.maxGroups (at most 65535)\", \"group by a property with fewer va",
+        "reference_took_ms": 3619,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by k1m (1,000,000 groups): hits maxGroups, a flagged partial result",
+        "wall_ms": {
+          "cold": 12823,
+          "p50": 12672,
+          "p95": 12702,
+          "warm": [
+            12672,
+            12589,
+            12702
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k1k < 10 AND h.k10 >= 0 RETURN count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1,
+        "id": "count/filter",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 1,
+        "rows_matched": 10000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count(*) with a selective filter (k1k < 10, 1% of the rows)",
+        "wall_ms": {
+          "cold": 116,
+          "p50": 101,
+          "p95": 104,
+          "warm": [
+            104,
+            98,
+            101
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k1k < 10 AND h.k10 >= 0 RETURN h.k10 AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "count/filter-k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 13,
+        "rows_matched": 10000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by k10 with the same filter",
+        "wall_ms": {
+          "cold": 115,
+          "p50": 103,
+          "p95": 103,
+          "warm": [
+            103,
+            103,
+            102
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (p:Person)-[o:Own]->(h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "count/hop1",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 4,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "fold over 1 hop (Person-Own->Horse), grouped by k10",
+        "wall_ms": {
+          "cold": 40232,
+          "p50": 40029,
+          "p95": 40595,
+          "warm": [
+            40029,
+            39401,
+            40595
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (p:Person)-[o:Own]->(h:Horse)-[r:OriginatedIn]->(g:Kingdom) WHERE h.k10 >= 0 RETURN h.k10 AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "count/hop2",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 3,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "fold over 2 hops (Person-Own->Horse-OriginatedIn->Kingdom), grouped by k10",
+        "wall_ms": {
+          "cold": 61890,
+          "p50": 62740,
+          "p95": 62865,
+          "warm": [
+            62740,
+            62475,
+            62865
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (p:Person)-[o:Own]->(h:Horse) WHERE h.k10 >= 0 RETURN *",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000000,
+        "id": "compare/hop1-paths",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 4,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "reading the rows of the 1-hop query with the paths cursor",
+        "wall_ms": {
+          "cold": 135345,
+          "p50": 134019,
+          "p95": 134104,
+          "warm": [
+            134104,
+            133981,
+            134019
+          ]
+        }
+      },
+      {
+        "comparator_rows": 1000000,
+        "correct": true,
+        "cypher": "MATCH (p:Person)-[o:Own]->(h:Horse) WHERE h.k10 >= 0 RETURN *",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000000,
+        "id": "compare/hop1-projection",
+        "message": "time = the write plus one aggregate over the saved rows; the aggregate's groups are not compared, the rows saved are",
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 4,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "saving the rows of the 1-hop query as a projection, then aggregating them",
+        "wall_ms": {
+          "cold": 70658,
+          "p50": 70550,
+          "p95": 70604,
+          "warm": [
+            70604,
+            70542,
+            70550
+          ]
+        }
+      },
+      {
+        "comparator_rows": 1000000,
+        "correct": true,
+        "cypher": "MATCH (p:Person)-[o:Own]->(h:Horse)-[r:OriginatedIn]->(g:Kingdom) WHERE h.k10 >= 0 RETURN *",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000000,
+        "id": "compare/hop2-projection",
+        "message": "time = the write plus one aggregate over the saved rows; the aggregate's groups are not compared, the rows saved are",
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 3,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "saving the rows of the 2-hop query as a projection, then aggregating them",
+        "wall_ms": {
+          "cold": 100459,
+          "p50": 105539,
+          "p95": 105676,
+          "warm": [
+            105676,
+            105424,
+            105539
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (p:Person)-[o:Own]->(h:Horse)-[r:OriginatedIn]->(g:Kingdom) WHERE h.k10 >= 0 RETURN *",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000000,
+        "id": "compare/hop2-paths",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 3,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "reading the rows of the 2-hop query with the paths cursor",
+        "wall_ms": {
+          "cold": 188269,
+          "p50": 187352,
+          "p95": 188470,
+          "warm": [
+            187352,
+            188470,
+            186769
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.kskew AS k, count(*) AS n ORDER BY n DESC LIMIT 10",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "count/topn-kskew",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 5,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by kskew, ORDER BY n DESC LIMIT 10",
+        "wall_ms": {
+          "cold": 120,
+          "p50": 102,
+          "p95": 102,
+          "warm": [
+            102,
+            101,
+            102
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, count(*) AS n ORDER BY n DESC LIMIT 10",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "count/topn-k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 5,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by k1k, ORDER BY n DESC LIMIT 10 (all groups tie)",
+        "wall_ms": {
+          "cold": 102,
+          "p50": 99,
+          "p95": 102,
+          "warm": [
+            102,
+            99,
+            97
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "count/paged-k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 25,
+        "rows_matched": 1000000,
+        "slice": 1,
+        "status": "ok",
+        "title": "count grouped by k10k, the table read in pages of 1,000",
+        "wall_ms": {
+          "cold": 442,
+          "p50": 437,
+          "p95": 441,
+          "warm": [
+            434,
+            441,
+            437
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "pushdown/k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 2,
+        "rows_matched": 1000000,
+        "slice": 2,
+        "status": "ok",
+        "title": "pushdown: count grouped by k10 (10 groups)",
+        "wall_ms": {
+          "cold": 96,
+          "p50": 93,
+          "p95": 98,
+          "warm": [
+            93,
+            93,
+            98
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "pushdown/k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 5,
+        "rows_matched": 1000000,
+        "slice": 2,
+        "status": "ok",
+        "title": "pushdown: count grouped by k1k (1000 groups)",
+        "wall_ms": {
+          "cold": 103,
+          "p50": 100,
+          "p95": 100,
+          "warm": [
+            100,
+            100,
+            98
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, count(*) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "pushdown/k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 28,
+        "rows_matched": 1000000,
+        "slice": 2,
+        "status": "ok",
+        "title": "pushdown: count grouped by k10k (10000 groups)",
+        "wall_ms": {
+          "cold": 153,
+          "p50": 155,
+          "p95": 155,
+          "warm": [
+            155,
+            155,
+            154
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, count(DISTINCT h.id) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "fold/k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 2,
+        "rows_matched": 1000000,
+        "slice": 2,
+        "status": "ok",
+        "title": "fold: count(DISTINCT h.id) grouped by k10 (10 groups)",
+        "wall_ms": {
+          "cold": 14154,
+          "p50": 13521,
+          "p95": 13743,
+          "warm": [
+            13743,
+            13521,
+            13390
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, count(DISTINCT h.id) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "fold/k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 5,
+        "rows_matched": 1000000,
+        "slice": 2,
+        "status": "ok",
+        "title": "fold: count(DISTINCT h.id) grouped by k1k (1000 groups)",
+        "wall_ms": {
+          "cold": 13955,
+          "p50": 13927,
+          "p95": 14148,
+          "warm": [
+            13650,
+            13927,
+            14148
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, count(DISTINCT h.id) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "fold/k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 27,
+        "rows_matched": 1000000,
+        "slice": 2,
+        "status": "ok",
+        "title": "fold: count(DISTINCT h.id) grouped by k10k (10000 groups)",
+        "wall_ms": {
+          "cold": 13810,
+          "p50": 14048,
+          "p95": 14127,
+          "warm": [
+            13892,
+            14127,
+            14048
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, sum(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "sum/k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 49,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "sum grouped by k10 (10 uniform groups)",
+        "wall_ms": {
+          "cold": 149,
+          "p50": 95,
+          "p95": 101,
+          "warm": [
+            101,
+            94,
+            95
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, sum(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "sum/k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 41,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "sum grouped by k1k (1000 uniform groups)",
+        "wall_ms": {
+          "cold": 185,
+          "p50": 123,
+          "p95": 128,
+          "warm": [
+            128,
+            123,
+            120
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, sum(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "sum/k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 151,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "sum grouped by k10k (10000 uniform groups)",
+        "wall_ms": {
+          "cold": 354,
+          "p50": 288,
+          "p95": 289,
+          "warm": [
+            289,
+            288,
+            288
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, avg(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "avg/k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 43,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "avg grouped by k10 (10 uniform groups)",
+        "wall_ms": {
+          "cold": 105,
+          "p50": 94,
+          "p95": 95,
+          "warm": [
+            95,
+            94,
+            93
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, avg(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "avg/k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 36,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "avg grouped by k1k (1000 uniform groups)",
+        "wall_ms": {
+          "cold": 130,
+          "p50": 117,
+          "p95": 119,
+          "warm": [
+            119,
+            116,
+            117
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, avg(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "avg/k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 103,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "avg grouped by k10k (10000 uniform groups)",
+        "wall_ms": {
+          "cold": 325,
+          "p50": 319,
+          "p95": 319,
+          "warm": [
+            319,
+            319,
+            315
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, min(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "min/k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 18,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "min grouped by k10 (10 uniform groups)",
+        "wall_ms": {
+          "cold": 98,
+          "p50": 94,
+          "p95": 95,
+          "warm": [
+            95,
+            94,
+            94
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, min(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "min/k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 24,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "min grouped by k1k (1000 uniform groups)",
+        "wall_ms": {
+          "cold": 122,
+          "p50": 116,
+          "p95": 116,
+          "warm": [
+            116,
+            116,
+            116
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, min(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "min/k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 91,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "min grouped by k10k (10000 uniform groups)",
+        "wall_ms": {
+          "cold": 285,
+          "p50": 283,
+          "p95": 284,
+          "warm": [
+            283,
+            284,
+            281
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, max(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "max/k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 18,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "max grouped by k10 (10 uniform groups)",
+        "wall_ms": {
+          "cold": 95,
+          "p50": 94,
+          "p95": 97,
+          "warm": [
+            93,
+            97,
+            94
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k1k AS k, max(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1000,
+        "id": "max/k1k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 25,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "max grouped by k1k (1000 uniform groups)",
+        "wall_ms": {
+          "cold": 120,
+          "p50": 115,
+          "p95": 115,
+          "warm": [
+            115,
+            115,
+            115
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10k AS k, max(h.v) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10000,
+        "id": "max/k10k",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 92,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "max grouped by k10k (10000 uniform groups)",
+        "wall_ms": {
+          "cold": 286,
+          "p50": 285,
+          "p95": 288,
+          "warm": [
+            288,
+            285,
+            284
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN sum(h.v) AS s, avg(h.v) AS a, min(h.v) AS lo, max(h.v) AS hi",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 1,
+        "id": "sum/all",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 11,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "sum(h.v), avg, min and max of all rows, no key",
+        "wall_ms": {
+          "cold": 105,
+          "p50": 98,
+          "p95": 98,
+          "warm": [
+            96,
+            98,
+            98
+          ]
+        }
+      },
+      {
+        "comparator_rows": null,
+        "correct": true,
+        "cypher": "MATCH (h:Horse) WHERE h.k10 >= 0 RETURN h.k10 AS k, count(DISTINCT h.k1k) AS n",
+        "engine_gc": null,
+        "engine_heap_peak": null,
+        "groups_returned": 10,
+        "id": "distinct/k1k-by-k10",
+        "message": null,
+        "os_bytes_read": null,
+        "partial_flag": null,
+        "reference_took_ms": 42,
+        "rows_matched": 1000000,
+        "slice": 3,
+        "status": "ok",
+        "title": "count(DISTINCT h.k1k) grouped by k10",
+        "wall_ms": {
+          "cold": 14837,
+          "p50": 15309,
+          "p95": 15347,
+          "warm": [
+            15309,
+            15347,
+            14853
+          ]
+        }
+      }
+    ],
+    "cold_runs": 1,
+    "dataset": {
+      "edges_loaded": true,
+      "keys": [
+        {
+          "distinct_expected": 10,
+          "distinct_read": 10,
+          "field": "k10",
+          "largest_group_share": 0.1,
+          "shape": "uniform"
+        },
+        {
+          "distinct_expected": 1000,
+          "distinct_read": 1000,
+          "field": "k1k",
+          "largest_group_share": 0.0002,
+          "shape": "uniform"
+        },
+        {
+          "distinct_expected": 10000,
+          "distinct_read": 10000,
+          "field": "k10k",
+          "largest_group_share": 0.0,
+          "shape": "uniform"
+        },
+        {
+          "distinct_expected": 1000000,
+          "distinct_read": 1001963,
+          "field": "k1m",
+          "largest_group_share": 0.0,
+          "shape": "uniform"
+        },
+        {
+          "distinct_expected": 1000,
+          "distinct_read": 1000,
+          "field": "kskew",
+          "largest_group_share": 0.1,
+          "shape": "skewed"
+        }
+      ],
+      "load_parts": [
+        {
+          "documents": 1000000,
+          "label": "Horse",
+          "rows": 1000000,
+          "seconds": 24.1
+        },
+        {
+          "documents": 2000000,
+          "label": "Own",
+          "rows": 1000000,
+          "seconds": 137.7
+        },
+        {
+          "documents": 2000000,
+          "label": "OriginatedIn",
+          "rows": 1000000,
+          "seconds": 76.4
+        }
+      ],
+      "load_rows_per_second": 41494,
+      "load_seconds": 238.2
+    },
+    "first_id": 1000000000,
+    "index_rows": 2000000,
+    "max_groups": 10000,
+    "not_measured": [
+      "engine heap peak",
+      "engine GC",
+      "bytes OpenSearch read",
+      "OpenSearch took time of the engine's own searches"
+    ],
+    "rows": 1000000,
+    "scope": "bench",
+    "warm_runs": 3
+  },
+  "bulk_load": {
+    "error": null,
+    "failed_rows": 0,
+    "request_rows": 250000,
+    "request_seconds_p50": 4.7,
+    "request_seconds_p95": 5.9,
+    "requests": 4,
+    "requests_answered": 4,
+    "rows_per_second": 46400,
+    "rows_stored": 1000000,
+    "seconds": 21.6,
+    "shards": 6,
+    "workers": 1
+  },
+  "bulk_rows": 1000000,
+  "checks": {
+    "failed": 0,
+    "failed_names": [],
+    "failure_messages": {},
+    "info": 13,
+    "passed": 5
+  },
+  "cleanup": {
+    "end": {
+      "deleted": 22,
+      "left_alone": 16,
+      "stage": "end",
+      "warnings": []
+    },
+    "start": {
+      "deleted": 0,
+      "left_alone": 16,
+      "stage": "start",
+      "warnings": []
+    }
+  },
+  "cluster": {
+    "data_nodes": 3,
+    "dedicated_masters": false,
+    "shards_per_node": null,
+    "status": null,
+    "zone_aware": false
+  },
+  "concurrency": null,
+  "concurrency_with_bulk_rows": null,
+  "date": "2026-12-29",
+  "engine_budget": {
+    "maxEdgesPerNode": 1000000,
+    "maxFrontier": 2000000,
+    "maxNodes": 5000000,
+    "opensearch.default_search_size": 10000000,
+    "timeoutMs": 680000
+  },
+  "engine_heap": "8g",
+  "engine_host": "m7g.2xlarge",
+  "engine_image": "ghcr.io/yang-db/yang.db:0.22.0",
+  "instance_type": "r8g.2xlarge.search",
+  "latency_ms": {},
+  "latency_ms_with_bulk_rows": {},
+  "multi_task": null,
+  "opensearch_version": "3.9",
+  "probe": {
+    "projection_index_bytes": null,
+    "search_rejected": null,
+    "write_rejected": null
+  },
+  "projection": [
+    {
+      "aggregate_p50_ms": 43,
+      "normal_run_ms": 4869,
+      "read_back_ms": 4829,
+      "read_back_pages": 100,
+      "read_first_page_p50_ms": 22,
+      "rerun_first_page_p50_ms": 139,
+      "saved_rows": 100000,
+      "target_rows": 100000,
+      "write_ms": 3487
+    }
+  ],
+  "projection_pool": {
+    "cpu_percent_after_max": 0,
+    "cpu_percent_before_max": 3,
+    "heap_percent_after_max": 43,
+    "heap_percent_before_max": 46,
+    "search_rejected_during": 0,
+    "write_rejected_during": 0
+  },
+  "restart_healthy_seconds": null,
+  "scale": "agg-1m",
+  "schema_version": 1,
+  "standing_domain": true,
+  "standing_template": "absent",
+  "storage": {
+    "bytes_per_row_primary": 71.7,
+    "bytes_per_row_total": 71.7,
+    "disk_used_percent_max": 0.0,
+    "docs": 1000000,
+    "index": "horse",
+    "primary_store_bytes": 71737203,
+    "replicas": 0,
+    "shards": 6,
+    "stages": [
+      {
+        "disk_used_percent_max": 0.0,
+        "indices": {
+          "horse": {
+            "bytes_per_row_primary": 71.7,
+            "bytes_per_row_total": 71.7,
+            "docs": 1000000,
+            "primary_store_bytes": 71737203,
+            "replicas": 0,
+            "rows": 1000000,
+            "shards": 6,
+            "total_store_bytes": 71737203
+          },
+          "projection_dragons": {
+            "bytes_per_row_primary": null,
+            "bytes_per_row_total": null,
+            "docs": null,
+            "primary_store_bytes": null,
+            "replicas": null,
+            "rows": null,
+            "shards": null,
+            "total_store_bytes": null
+          }
+        },
+        "node_disk": [
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 100196352,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 100474880,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 100450304,
+            "disk_used_percent": 0.0
+          }
+        ],
+        "not_measured": [
+          "projection_dragons: HTTP 404"
+        ],
+        "stage": "after_bulk_load",
+        "target_rows": null
+      },
+      {
+        "disk_used_percent_max": 0.0,
+        "indices": {
+          "horse": {
+            "bytes_per_row_primary": 77.8,
+            "bytes_per_row_total": 77.8,
+            "docs": 1000000,
+            "primary_store_bytes": 77845027,
+            "replicas": 0,
+            "rows": 1000000,
+            "shards": 6,
+            "total_store_bytes": 77845027
+          },
+          "projection_dragons": {
+            "bytes_per_row_primary": 64.8,
+            "bytes_per_row_total": 64.8,
+            "docs": 200000,
+            "primary_store_bytes": 12953385,
+            "replicas": 0,
+            "rows": 200000,
+            "shards": 1,
+            "total_store_bytes": 12953385
+          }
+        },
+        "node_disk": [
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 145178624,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 100724736,
+            "disk_used_percent": 0.0
+          },
+          {
+            "disk_total_bytes": 264023511040,
+            "disk_used_bytes": 100507648,
+            "disk_used_percent": 0.0
+          }
+        ],
+        "not_measured": [],
+        "stage": "after_projection",
+        "target_rows": 100000
+      }
+    ],
+    "total_store_bytes": 71737203
+  },
+  "volume_gb": 250
+}
