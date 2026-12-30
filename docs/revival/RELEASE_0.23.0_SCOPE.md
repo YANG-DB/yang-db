@@ -60,12 +60,12 @@ Reason: the largest cost and cloud time, and most wait for a measurement or a de
 |---|---|---|---|---|
 | 1 | Q90 range and prefix filters on `id` | no rows, no error | reproduced; cause unknown | ~2 |
 | 2 | Q109 ids shared across types | wrong rows in saved projections | code; the join step only suspected | ~2 |
-| 3 | Q112 failed read during a CSV load | copied fields missing, later filters miss rows | code | ~1 |
-| 4 | Q108 ISO dates with a zone | stored an hour off outside UTC | code; test it first | ~1 |
+| 3 | Q112 failed read during a CSV load | copied fields missing, later filters miss rows | code; **fixed** 2026-12-30 | ~1 |
+| 4 | Q108 ISO dates with a zone | stored an hour off outside UTC | reproduced by a test, **fixed** 2026-12-30 | ~1 |
 | 5 | Q82 parallel Cypher requests | errors, and wrong answers without an error | **fixed** 2026-12-30, with tests | done |
 | 6 | Q111 dashboard count | a failed type shows no number | code | ~1 |
 | 7 | Q114 `float` in the ontology, `double` in the index | sums differ from the 8th digit | code | ~1 |
-| 8 | Q110 promise controller | failed search looks empty; no shipped configuration | code | ~1 |
+| 8 | Q110 promise controller | failed search looks empty; no shipped configuration | decided: deleted (see Release notes: removed) | ~0 |
 | 9 | Q113 `SnifferFuseClient` | stops finding engines after one error | code | ~1 |
 | 10 | Q116 direct scripts | a test can be wrong about its expected value | code | ~1 |
 | 11 | Q117 Google Cloud harness | long wait, leftover file; 100M cause unknown | one part run, the rest code | ~1 |
@@ -81,7 +81,13 @@ Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say wh
 1. **Cut line:** is "silent errors, F51.3 and F48" the right must-have, or is F49 or OpenTelemetry worth more than F48? Should Q94, Q36 or F45 (SPARQL) come in?
 2. **Cloud runs:** which are approved: aggregations at 10M / 100M on AWS, at 1M / 10M on Google Cloud, the 8-check verification? Each needs your word and its own estimate.
 3. **Q115:** may OpenSearch add decimals if the docs say the last digits can differ? For everyone, or opt-in?
-4. **Q110:** fix the promise controllers, or delete them?
+4. **Q110:** answered: delete them (nobody known uses them); done.
 5. **Q108 and Q90:** if Q108's test shows wrong stored dates, or Q90 is easy to fix, do they go out earlier as 0.22.2?
 6. **Size:** is a must-have of about 19 units fine, and is there a target date or a budget cap?
 7. **1 TB run:** does it stay after 0.23.0?
+
+## Release notes: removed
+
+- **The "promise" controllers** (KNOWN_ISSUES Q110) are removed: `PromiseElementVertexController`, `PromiseElementEdgeController`, `PromiseVertexController` and `PromiseVertexFilterController`, with the appenders, contexts and converters only they used, the `promise` `M1ElasticUniGraphProvider` that wired them, and their tests. `PromiseVertexController` turned any failed search into an empty answer.
+- **Nothing shipped used them.** No distribution or example configuration named the `promise` provider; only two test configurations did (`application.engine2.dev.conf`, `application.engine2.dev.M2.conf` in `fuse-service/src/test/conf`), which are removed too. The standard path (`discrete`) is unchanged.
+- **If you used them:** a configuration with `fuse.unigraph_provider = com.yangdb.fuse.executor.ontology.promise.M1ElasticUniGraphProvider` no longer starts. Switch it to `com.yangdb.fuse.executor.ontology.discrete.M1ElasticUniGraphProvider` (and the `discrete` plan translator), or stay on 0.22.x.

@@ -60,6 +60,7 @@ import org.opensearch.action.get.GetAction;
 import org.opensearch.action.get.GetRequest;
 import org.opensearch.action.get.GetResponse;
 import org.opensearch.action.get.MultiGetAction;
+import org.opensearch.action.get.MultiGetItemResponse;
 import org.opensearch.action.get.MultiGetRequest;
 import org.opensearch.action.get.MultiGetResponse;
 import org.opensearch.action.index.IndexAction;
@@ -226,7 +227,11 @@ public class RestBridgeClientTest {
     @Test
     public void multiGet() {
         MultiGetRequest request = client.prepareMultiGet().add("idx", "1").request();
-        assertForwarded(MultiGetAction.INSTANCE, request, MultiGetResponse.class, "mgetAsync");
+        MultiGetItemResponse item = new MultiGetItemResponse(mock(GetResponse.class), null);
+        MultiGetResponse result = (MultiGetResponse) roundTrip(MultiGetAction.INSTANCE, request,
+                new MultiGetResponse(new MultiGetItemResponse[]{item}), "mgetAsync");
+        assertSame("the request reaches the RHLC unchanged", request, lastRequest);
+        assertSame("an item that was read reaches the caller unchanged", item, result.getResponses()[0]);
     }
 
     @Test
