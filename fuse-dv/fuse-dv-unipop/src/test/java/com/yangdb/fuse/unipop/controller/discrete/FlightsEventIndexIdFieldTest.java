@@ -14,6 +14,7 @@ import com.yangdb.fuse.unipop.promise.Constraint;
 import com.yangdb.fuse.unipop.schemaProviders.*;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
 import com.yangdb.fuse.unipop.structure.FuseUniGraph;
+import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.apache.tinkerpop.gremlin.structure.Edge;
@@ -29,6 +30,7 @@ import org.opensearch.common.xcontent.XContentType;
 import org.opensearch.transport.client.Client;
 import org.unipop.configuration.UniGraphConfiguration;
 import org.unipop.process.predicate.ExistsP;
+import org.unipop.process.predicate.Text;
 import org.unipop.query.controller.ControllerManager;
 import org.unipop.query.controller.UniQueryController;
 import org.unipop.structure.UniGraph;
@@ -311,6 +313,31 @@ public class FlightsEventIndexIdFieldTest {
         List<Vertex> departing = g.V().has(CONSTRAINT, Constraint.by(__.has(T.id, hub).has(T.label, "Airport")))
                 .in("DepartsFrom").toList();
         Assert.assertEquals(flightsWhere("OriginAirportID", hub), ids(departing));
+    }
+
+    // ---------------------------------------------------------------- range and prefix filters on an id (Q90)
+
+    @Test
+    public void testRangeAndPrefixFiltersOnTheIdFieldOfAnEventIndex() {
+        String middle = (String) flight(0).get("FlightNum");
+        String prefix = middle.substring(0, 1);
+        Set<String> all = flights.stream().map(f -> (String) f.get("FlightNum")).collect(Collectors.toSet());
+        Assert.assertEquals(all.stream().filter(id -> id.compareTo(middle) >= 0).collect(Collectors.toSet()),
+                ids(g.V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Flight").has("id", P.gte(middle)))).toList()));
+        Assert.assertEquals(all.stream().filter(id -> id.startsWith(prefix)).collect(Collectors.toSet()),
+                ids(g.V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Flight").has("id", Text.prefix(prefix)))).toList()));
+    }
+
+    @Test
+    public void testRangeAndPrefixFiltersOnTheIdOfADerivedEntity() {
+        String middle = (String) flight(0).get("OriginAirportID");
+        String prefix = middle.substring(0, 1);
+        Set<String> all = flights.stream().flatMap(f -> java.util.stream.Stream.of("OriginAirportID", "DestAirportID").map(f::get))
+                .map(Object::toString).collect(Collectors.toSet());
+        Assert.assertEquals(all.stream().filter(id -> id.compareTo(middle) >= 0).collect(Collectors.toSet()),
+                ids(g.V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Airport").has("id", P.gte(middle)))).toList()));
+        Assert.assertEquals(all.stream().filter(id -> id.startsWith(prefix)).collect(Collectors.toSet()),
+                ids(g.V().has(CONSTRAINT, Constraint.by(__.has(T.label, "Airport").has("id", Text.prefix(prefix)))).toList()));
     }
 
     // ---------------------------------------------------------------- two hops: connections at the destination
