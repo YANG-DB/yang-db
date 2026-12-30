@@ -63,6 +63,8 @@ import static org.opensearch.index.query.QueryBuilders.*;
  * Created by lior.perry on 20/02/2017.
  */
 public class StandardDashboardDriver implements DashboardDriver {
+    /** the key under a type in the element count answer when that type's search failed */
+    public static final String ERROR_KEY = "error";
     private Logger logger = LoggerFactory.getLogger(StandardDashboardController.class);
 
     public static final String CREATION_TIME = "creationTime";
@@ -125,14 +127,14 @@ public class StandardDashboardDriver implements DashboardDriver {
         schemaProviderFactory.get(ontology).getVertexSchemas().forEach(vertex -> {
             if (vertex.getIndexPartitions().isPresent()) {
                 ObjectNode node = objectMapper.createObjectNode();
-                collectIndexMetadata(node, true, vertex.getIndexPartitions().get());
+                collectIndexMetadata(vertex.getLabel(), node, true, vertex.getIndexPartitions().get());
                 root.put(vertex.getLabel(), node);
             }
         });
         schemaProviderFactory.get(ontology).getEdgeSchemas().forEach(edgeSchema -> {
             if (edgeSchema.getIndexPartitions().isPresent()) {
                 ObjectNode node = objectMapper.createObjectNode();
-                collectIndexMetadata(node, false, edgeSchema.getIndexPartitions().get());
+                collectIndexMetadata(edgeSchema.getLabel(), node, false, edgeSchema.getIndexPartitions().get());
                 root.put(edgeSchema.getLabel(), node);
             }
         });
@@ -141,7 +143,7 @@ public class StandardDashboardDriver implements DashboardDriver {
         return root;
     }
 
-    private ObjectNode collectIndexMetadata(ObjectNode statistics, boolean vertex, IndexPartitions indexPartitions) {
+    private ObjectNode collectIndexMetadata(String type, ObjectNode statistics, boolean vertex, IndexPartitions indexPartitions) {
         final SearchRequestBuilder builder = client.prepareSearch();
         builder.setSize(0);
         builder.setIndices(IteratorUtils.toList(indexPartitions.getIndices().iterator()).toArray(new String[0]));
@@ -196,8 +198,11 @@ public class StandardDashboardDriver implements DashboardDriver {
                 edgeDestCount.forEach((key, value) -> statistics.put(key.toString(), value));
             }
         } catch (Throwable err) {
-            //log error
+            //log error, and say so in the answer: an empty object would read as "none stored" (Q111)
             logger.warn("Failed fetching index info for storage", err);
+            ObjectNode error = statistics.putObject(ERROR_KEY);
+            error.put("type", type);
+            error.put("message", String.valueOf(err.getMessage()));
         }
 
         return statistics;
