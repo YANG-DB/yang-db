@@ -263,8 +263,8 @@ The OpenSearch backend for `unipop-core`.
 - `unipop/structure/FuseUniGraph`: the graph the traversals run on.
 - **Controllers** (`unipop/controller/discrete/`): `DiscreteElementVertexController` finds vertices.
   `DiscreteVertexController` finds edges from a batch of vertices. `DiscreteVertexFilterController` fetches and filters
-  the vertices at the far end. `DiscreteElementReduceController` counts. A second, "promise" family
-  (`controller/promise/`) also exists.
+  the vertices at the far end. `DiscreteElementReduceController` counts. (A second, "promise" family
+  was removed in 0.23.0.)
 - **Search building** (`unipop/controller/common/appender/`, `controller/search/`): a chain of *search appenders*
   fills a `SearchBuilder`. Some pick the indices, some set the size, and `ConstraintSearchAppender` translates the
   Gremlin constraint into an OpenSearch bool query. `EdgeBulkSearchAppender` restricts a search to the current batch
